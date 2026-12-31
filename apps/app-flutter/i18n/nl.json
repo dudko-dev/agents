@@ -39,18 +39,12 @@
   "fl.voice.linuxNote": "De stemmen van het apparaat zijn die van speech-dispatcher (spd-say): ze lezen voor op dit apparaat en de meeste werken offline.",
   "fl.voice.linuxCannotRead": "Dit apparaat heeft geen stemmen waarmee de app kan voorlezen: installeer daarvoor speech-dispatcher (spd-say). Tot die tijd leest de stem van een aanbieder de antwoorden voor.",
   "fl.checking": "controleren…",
-  "fl.offNeeds": "uit: vereist {what}",
   "fl.caps.title": "Wat de agent mag",
   "fl.caps.helpers": "Hulpagenten laten starten (spawn_subagent)",
   "fl.caps.helpersLead": "Hulpagenten: voor een onafhankelijke deeltaak start de agent een eigen helper — uit zijn modellen en een deel van zijn tools, onder dezelfde toestemming en binnen het budget van deze run. Elke helper verschijnt in de chat met een Stop-knop.",
   "fl.caps.offDevice": "uit bij een model op het apparaat",
   "fl.caps.hostsNote": "{wildcard} omvat subdomeinen.",
-  "fl.caps.decision": "Een beslismodel gebruiken ({model})",
-  "fl.caps.decisionLead": "Als een stap mislukt of een obstakel meldt, gaat de vraag ‘doorgaan, afronden of herzien?’ eerst naar het kleine beslismodel van Google; zijn antwoord wordt alleen gebruikt bij een waarschijnlijkheid van 0,8 of meer. Nooit voor toestemming.",
-  "fl.caps.decisionOn": "aan: Google",
-  "fl.caps.noReplanner": "uit: geen planner om te vragen",
-  "fl.caps.needsGoogleModel": "uit: vereist een gebruikt Google-model",
-  "fl.caps.aGoogleKey": "een Google-sleutel",
+  "fl.caps.decisionOn": "aan: {name}",
   "fl.caps.googleKey": "Google AI Studio-sleutel (het beslismodel)",
   "fl.caps.googleKeyNote": "Bewaard in de kluis van dit apparaat, alleen naar Google gestuurd.",
   "fl.getKey": "Een sleutel halen →",
@@ -302,5 +296,6 @@
   "fl.quit.text": "Antwoorden en downloads stoppen, en wat je hebt getypt en niet verstuurd, gaat verloren.",
   "fl.leave.title": "De app verlaten?",
   "fl.drop.title": "Getypte tekst weggooien?",
-  "fl.drop.text": "Wat in andere chats is getypt, gaat verloren."
+  "fl.drop.text": "Wat in andere chats is getypt, gaat verloren.",
+  "fl.keyRefusedName": "{name} kan niet worden ingesteld."
 }

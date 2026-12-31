@@ -39,18 +39,12 @@
   "fl.voice.linuxNote": "The device's voices are speech-dispatcher's (spd-say): they read on this device, and most work offline.",
   "fl.voice.linuxCannotRead": "This device has no voices the app can read with: install speech-dispatcher (spd-say) for them. Until then a provider's voice reads the answers.",
   "fl.checking": "checking…",
-  "fl.offNeeds": "off: needs {what}",
   "fl.caps.title": "What the agent can do",
   "fl.caps.helpers": "Let it start helpers (spawn_subagent)",
   "fl.caps.helpersLead": "Helper agents: for an independent sub-task the agent starts a helper of its own, from its models and a part of its tools, under the same consent and inside this run’s budget. Each shows in the chat with a Stop button.",
   "fl.caps.offDevice": "off on a device model",
   "fl.caps.hostsNote": "{wildcard} covers subdomains.",
-  "fl.caps.decision": "Use a decision model ({model})",
-  "fl.caps.decisionLead": "When a step fails or reports a blocker, the question \"carry on, finish or revise?\" goes first to Google’s small decision model; its answer is used only at a probability of 0.8 or more. Never used for consent.",
-  "fl.caps.decisionOn": "on: Google",
-  "fl.caps.noReplanner": "off: no replanner to ask",
-  "fl.caps.needsGoogleModel": "off: needs a Google model in use",
-  "fl.caps.aGoogleKey": "a Google key",
+  "fl.caps.decisionOn": "on: {name}",
   "fl.caps.googleKey": "Google AI Studio key (decision model)",
   "fl.caps.googleKeyNote": "Kept in this device’s vault, sent only to Google.",
   "fl.getKey": "Get a key →",
@@ -302,5 +296,6 @@
   "fl.quit.text": "Answers and downloads stop, and what is typed and not sent is lost.",
   "fl.leave.title": "Leave the app?",
   "fl.drop.title": "Drop what is typed?",
-  "fl.drop.text": "What is typed in other chats is lost."
+  "fl.drop.text": "What is typed in other chats is lost.",
+  "fl.keyRefusedName": "{name} cannot be set."
 }

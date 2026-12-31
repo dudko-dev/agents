@@ -84,6 +84,11 @@ const OLD: { file: string; source: string; note: string }[] = [
         'the Flutter app: the manifest counts three chats, there are two',
       ],
       ['newer', 'flutter-newer', 'the Flutter app: a version 2'],
+      [
+        'v1_sites',
+        'flutter-v1-sites',
+        "the Flutter app, version 1: a site's headers under the passphrase",
+      ],
     ] as const
   ).map(([from, to, note]) => ({
     file: `old/${to}.zip`,

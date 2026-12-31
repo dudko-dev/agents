@@ -174,6 +174,16 @@ const CARRIED: Record<string, Check> = {
   maxToolCalls: pref('maxToolCalls', 40),
   maxIterations: pref('maxIterations', 9),
   autoCompact: pref('compaction', false),
+  compactionThreshold: pref('threshold', 70),
+  summariser: (s) =>
+    assert.deepStrictEqual(s.agentPrefs?.summariser, {
+      provider: 'google',
+      id: 'gemini-flash-fake-1',
+    }),
+  maxPlanSteps: pref('maxPlanSteps', 5),
+  maxRevisions: pref('maxRevisions', 0),
+  helpersPerRun: pref('helpersPerRun', 1),
+  stepTimeoutSec: pref('stepTimeoutSec', 300),
   // The Flutter person's skills that are not switched on there are off here.
   enabledSkills: is('skillsOff', ['notes-helper']),
   learning: is('memory', false),
@@ -184,11 +194,20 @@ const CARRIED: Record<string, Check> = {
   egress: is('egress', false),
   egressAllow: is('egressAllow', 'example.com, *.example.org'),
   egressFromChat: is('egressFromChat', ['example.com']),
+  siteKeys: is('siteKeys', [
+    { host: 'api.example.com', headers: ['Authorization'], bearer: true, write: true },
+  ]),
   askUser: is('askUser', false),
   helpers: is('subagents', false),
-  // Off there: nothing to choose here (the two below say what is chosen when on).
-  decision: is('decisionRole', undefined),
-  decisionBy: is('decisionRole', undefined),
+  pinnedModels: is('pinnedModels', [{ provider: 'anthropic', id: 'claude-opus-fake-1' }]),
+  recentModels: is('recentModels', [
+    { provider: 'google', id: 'gemini-flash-fake-1' },
+    { provider: 'anthropic', id: 'claude-sonnet-fake-1' },
+  ]),
+  decision: is('decisionRole', { engine: 'device' }),
+  decisionBy: is('decisionRole', { engine: 'device' }),
+  // A server's model: with a server chosen (below).
+  decisionModel: is('decisionRole', { engine: 'device' }),
   selfSettings: is('selfSettings', false),
   selfSettingsOff: is('selfSettingsOff', ['set_setting']),
   webSearch: is('webSearch', true),
@@ -305,7 +324,20 @@ describe('a backup of the Flutter app: its settings', () => {
       [{ decision: true, decisionBy: 'device' }, undefined, { engine: 'device' }],
       [{ decision: true, decisionBy: 'google' }, undefined, google],
       [{ decision: true }, undefined, google],
-      [{ decisionBy: 'device' }, undefined, { engine: 'device' }],
+      [
+        { decision: true, decisionBy: 'openai' },
+        undefined,
+        { engine: 'provider', model: { provider: 'openai', id: 'gpt-6-luna' } },
+      ],
+      [
+        { decision: true, decisionBy: 'local:gw1', decisionModel: 'llama-fake-8b' },
+        undefined,
+        { engine: 'provider', model: { provider: 'local:gw1', id: 'llama-fake-8b' } },
+      ],
+      // A server that is not in the backup, or none of its models chosen: nothing is said.
+      [{ decision: true, decisionBy: 'local:gone0000', decisionModel: 'x' }, undefined, undefined],
+      // Who answers, picked but never switched on: off there, so nothing is said here.
+      [{ decisionBy: 'device' }, undefined, undefined],
       // Never chosen there: not said, whatever the run's models are.
       [{}, 'google', undefined],
       [{}, undefined, undefined],
@@ -314,6 +346,7 @@ describe('a backup of the Flutter app: its settings', () => {
       const archive = await withSettings((set) => {
         delete set.decision
         delete set.decisionBy
+        delete set.decisionModel
         delete set.modelRoles
         Object.assign(set, chosen)
         if (chat) set.modelRoles = { roles: {}, chat: { provider: chat, id: 'gemini-pro-fake-1' } }
@@ -322,7 +355,7 @@ describe('a backup of the Flutter app: its settings', () => {
       assert.deepStrictEqual(role, expected, JSON.stringify([chosen, chat]))
       // Over a device that decides on its own model: kept unless chosen there.
       const over = (await restoredOverEvery(archive)).decisionRole
-      const here = Object.keys(chosen).length ? expected : EVERY_SETTING.decisionRole
+      const here = 'decision' in chosen && expected ? expected : EVERY_SETTING.decisionRole
       assert.deepStrictEqual(over, here, JSON.stringify([chosen, chat]))
     }
     const off = await withSettings((set) => {
@@ -381,8 +414,6 @@ const restoredOverEvery = async (
 /** What the Flutter app has no setting for: never in a backup of its. */
 const FLUTTER_SAYS_NOTHING: readonly (keyof AppSettings)[] = [
   'v',
-  'pinnedModels',
-  'recentModels',
   'deviceVoice',
   'ownVoices',
   'voiceApi',
@@ -390,7 +421,6 @@ const FLUTTER_SAYS_NOTHING: readonly (keyof AppSettings)[] = [
   'cloneVoice',
   'cloneModel',
   'deviceEmbeddingModel',
-  'siteKeys',
   'voiceChat',
   'voiceChatWay',
   'voiceChatName',

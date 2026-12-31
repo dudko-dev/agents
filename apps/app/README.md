@@ -1611,7 +1611,7 @@ the start screen, or in Settings → App and data) and pick the file.
 | Keys | ONLY with a passphrase: every connected provider's key (and region), each of your servers' form with its key and extra headers, the MCP header values and the values of the sites' headers |
 
 Not in it: the search index of your files and chats - it is built again from them after a restore.
-The Flutter app restores such a backup without the sites' keys: it has no sites with keys.
+The Flutter app restores such a backup, its sites with keys included.
 
 - **Without a passphrase the file holds no key at all**, and the dialog says so: after a restore
   you enter the keys again.
@@ -1664,6 +1664,7 @@ whole. A Flutter backup of a newer version is refused in words.
 | Flutter app | Here |
 | --- | --- |
 | Chats | the same records; a chat with the agent on a server comes back as a plain chat |
+| Sites with keys | the same records; their header values with the keys, under the passphrase |
 | Settings | the same switches (helpers → helpers, learning → memory, its dictation by the platform → the browser's recognition), the thinking level and the roles' own levels, the language, its look (Standard, Glass, Paper, High contrast), the search, speech, read-aloud, picture and search-by-meaning providers with their models as roles, the run's limits, its skills switched off |
 | Model choice | its cloud provider is the chat's; "Your server" becomes one of your servers (named by its host), its address and key with the keys - only an address this app may call (https, or plain http on this computer); which of a server's models are in use comes with it |
 | Skills | your own; one named as a built-in skill here is left out |

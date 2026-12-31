@@ -39,18 +39,12 @@
   "fl.voice.linuxNote": "Vwa aparèy la se vwa speech-dispatcher (spd-say): yo li sou aparèy sa a epi pifò mache san entènèt.",
   "fl.voice.linuxCannotRead": "Aparèy sa a pa gen vwa aplikasyon an ka li avè l: enstale speech-dispatcher (spd-say) pou yo. Jiska lè sa a, vwa yon founisè li repons yo.",
   "fl.checking": "ap verifye…",
-  "fl.offNeeds": "etenn: bezwen {what}",
   "fl.caps.title": "Sa ajan an ka fè",
   "fl.caps.helpers": "Kite l lanse asistan (spawn_subagent)",
   "fl.caps.helpersLead": "Ajan asistan: pou yon ti travay endepandan, ajan an lanse pwòp asistan li — ak modèl li yo ak yon pati nan zouti li yo, anba menm konsantman an epi nan bidjè egzekisyon sa a. Chak parèt nan konvèsasyon an ak yon bouton Kanpe.",
   "fl.caps.offDevice": "etenn sou yon modèl aparèy",
   "fl.caps.hostsNote": "{wildcard} kouvri soudomèn yo.",
-  "fl.caps.decision": "Itilize yon modèl desizyon ({model})",
-  "fl.caps.decisionLead": "Lè yon etap echwe oswa li di gen yon obstak, kesyon “kontinye, fini oswa revize?” ale anvan bay ti modèl desizyon Google la; repons li itilize sèlman ak yon pwobabilite 0,8 oswa plis. Pa janm pou konsantman.",
-  "fl.caps.decisionOn": "limen: Google",
-  "fl.caps.noReplanner": "etenn: pa gen planifikatè pou mande",
-  "fl.caps.needsGoogleModel": "etenn: bezwen yon modèl Google k ap sèvi",
-  "fl.caps.aGoogleKey": "yon kle Google",
+  "fl.caps.decisionOn": "limen: {name}",
   "fl.caps.googleKey": "Kle Google AI Studio (modèl desizyon an)",
   "fl.caps.googleKeyNote": "Sere nan kòfrefò aparèy sa a, voye sèlman bay Google.",
   "fl.getKey": "Jwenn yon kle →",
@@ -302,5 +296,6 @@
   "fl.quit.text": "Repons ak telechajman yo sispann, epi sa ou tape men ou pa voye a pèdi.",
   "fl.leave.title": "Kite aplikasyon an?",
   "fl.drop.title": "Jete sa ou tape a?",
-  "fl.drop.text": "Sa ou tape nan lòt konvèsasyon yo ap pèdi."
+  "fl.drop.text": "Sa ou tape nan lòt konvèsasyon yo ap pèdi.",
+  "fl.keyRefusedName": "Ou pa ka mete {name}."
 }

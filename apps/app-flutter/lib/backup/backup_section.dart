@@ -16,6 +16,7 @@ import '../app/controls.dart';
 import '../app/key_form.dart';
 import '../settings/controls.dart';
 import '../settings/look.dart';
+import '../settings/site_keys.dart';
 import 'file_error.dart' if (dart.library.js_interop) 'file_error_web.dart';
 import 'format.dart';
 import 'keys.dart';
@@ -936,6 +937,7 @@ class _RestoreBodyState extends State<_RestoreBody> {
     await _turn();
     ({List<BackupKey> keys, Map<String, Map<String, String>> headers})? keys;
     var modelPatch = const <String, Object?>{};
+    var siteHeaders = const <String, Map<String, String>>{};
     var keysLeftOut = 0;
     final envelope = backup.keys;
     if (withKeys && envelope != null && envelope.ok) {
@@ -960,6 +962,11 @@ class _RestoreBodyState extends State<_RestoreBody> {
         final servers = _chosen['mcp']! && (backup.mcp?.ok ?? false)
             ? backup.mcp!.value!
             : const <BackupServer>[];
+        // A site's values are only those of a site of the backup's settings.
+        final sites = (backup.settings?.ok ?? false)
+            ? parseSiteKeys(backup.settings!.value!['siteKeys']) ?? const <SiteKeyRecord>[]
+            : const <SiteKeyRecord>[];
+        if (sites.isNotEmpty) siteHeaders = checkSiteValues(plain.siteHeaders, sites);
         if (web != null) {
           final checked = checkWebKeys(
             KeysPlain(
@@ -1014,6 +1021,7 @@ class _RestoreBodyState extends State<_RestoreBody> {
           replaceSkills: _replaceSkills,
           keys: keys,
           modelPatch: modelPatch,
+          siteHeaders: siteHeaders,
         ),
         widget.deps.io,
       );

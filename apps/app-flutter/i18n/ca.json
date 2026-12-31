@@ -39,18 +39,12 @@
   "fl.voice.linuxNote": "Les veus del dispositiu són les de speech-dispatcher (spd-say): llegeixen en aquest dispositiu i la majoria funcionen sense connexió.",
   "fl.voice.linuxCannotRead": "Aquest dispositiu no té veus amb què l’aplicació pugui llegir: instal·la speech-dispatcher (spd-say) per tenir-ne. Fins aleshores, les respostes les llegeix la veu d’un proveïdor.",
   "fl.checking": "s’està comprovant…",
-  "fl.offNeeds": "desactivat: cal {what}",
   "fl.caps.title": "Què pot fer l’agent",
   "fl.caps.helpers": "Permet iniciar ajudants (spawn_subagent)",
   "fl.caps.helpersLead": "Agents ajudants: per a una subtasca independent, l’agent inicia el seu propi ajudant — amb els seus models i una part de les seves eines, amb el mateix consentiment i dins del pressupost d’aquesta execució. Cadascun apareix al xat amb un botó Atura.",
   "fl.caps.offDevice": "desactivat amb un model del dispositiu",
   "fl.caps.hostsNote": "{wildcard} inclou els subdominis.",
-  "fl.caps.decision": "Fes servir un model de decisió ({model})",
-  "fl.caps.decisionLead": "Quan un pas falla o informa d’un obstacle, la pregunta «continuar, acabar o revisar?» va primer al petit model de decisió de Google; la seva resposta només es fa servir amb una probabilitat de 0,8 o més. Mai per a un consentiment.",
-  "fl.caps.decisionOn": "activat: Google",
-  "fl.caps.noReplanner": "desactivat: no hi ha cap planificador a qui preguntar",
-  "fl.caps.needsGoogleModel": "desactivat: cal un model de Google en ús",
-  "fl.caps.aGoogleKey": "una clau de Google",
+  "fl.caps.decisionOn": "activat: {name}",
   "fl.caps.googleKey": "Clau de Google AI Studio (el model de decisió)",
   "fl.caps.googleKeyNote": "Desada a la caixa forta d’aquest dispositiu, enviada només a Google.",
   "fl.getKey": "Obtén una clau →",
@@ -307,5 +301,6 @@
   "fl.quit.text": "Les respostes i les baixades s’aturen, i el que has escrit i no has enviat es perd.",
   "fl.leave.title": "Vols sortir de l’aplicació?",
   "fl.drop.title": "Vols descartar el que has escrit?",
-  "fl.drop.text": "El que has escrit en altres xats es perd."
+  "fl.drop.text": "El que has escrit en altres xats es perd.",
+  "fl.keyRefusedName": "No es pot definir {name}."
 }

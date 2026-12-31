@@ -39,18 +39,12 @@
   "fl.voice.linuxNote": "As vozes do dispositivo são as do speech-dispatcher (spd-say): elas leem neste dispositivo e a maioria funciona offline.",
   "fl.voice.linuxCannotRead": "Este dispositivo não tem vozes com as quais o aplicativo possa ler: instale o speech-dispatcher (spd-say) para tê-las. Até lá, as respostas são lidas pela voz de um provedor.",
   "fl.checking": "verificando…",
-  "fl.offNeeds": "desligado: precisa de {what}",
   "fl.caps.title": "O que o agente pode fazer",
   "fl.caps.helpers": "Permitir iniciar auxiliares (spawn_subagent)",
   "fl.caps.helpersLead": "Agentes auxiliares: para uma subtarefa independente, o agente inicia um auxiliar próprio — com os modelos dele e parte das ferramentas, sob o mesmo consentimento e dentro do orçamento desta execução. Cada um aparece no chat com um botão Parar.",
   "fl.caps.offDevice": "desligado em um modelo do dispositivo",
   "fl.caps.hostsNote": "{wildcard} inclui os subdomínios.",
-  "fl.caps.decision": "Usar um modelo de decisão ({model})",
-  "fl.caps.decisionLead": "Quando um passo falha ou informa um obstáculo, a pergunta “continuar, concluir ou revisar?” vai primeiro para o pequeno modelo de decisão do Google; a resposta dele só é usada com probabilidade de 0,8 ou mais. Nunca para um consentimento.",
-  "fl.caps.decisionOn": "ligado: Google",
-  "fl.caps.noReplanner": "desligado: não há planejador para perguntar",
-  "fl.caps.needsGoogleModel": "desligado: precisa de um modelo do Google em uso",
-  "fl.caps.aGoogleKey": "uma chave do Google",
+  "fl.caps.decisionOn": "ligado: {name}",
   "fl.caps.googleKey": "Chave do Google AI Studio (o modelo de decisão)",
   "fl.caps.googleKeyNote": "Guardada no cofre deste dispositivo, enviada só ao Google.",
   "fl.getKey": "Obter uma chave →",
@@ -307,5 +301,6 @@
   "fl.quit.text": "As respostas e os downloads param, e o que você digitou e não enviou se perde.",
   "fl.leave.title": "Sair do app?",
   "fl.drop.title": "Descartar o que foi digitado?",
-  "fl.drop.text": "O que foi digitado em outras conversas se perde."
+  "fl.drop.text": "O que foi digitado em outras conversas se perde.",
+  "fl.keyRefusedName": "Não é possível definir {name}."
 }

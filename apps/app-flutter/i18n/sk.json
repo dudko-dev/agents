@@ -39,18 +39,12 @@
   "fl.voice.linuxNote": "Hlasy zariadenia sú hlasy speech-dispatcher (spd-say): čítajú na tomto zariadení a väčšina funguje offline.",
   "fl.voice.linuxCannotRead": "Toto zariadenie nemá hlasy, ktorými by aplikácia mohla čítať: nainštalujte pre ne speech-dispatcher (spd-say). Dovtedy číta odpovede hlas poskytovateľa.",
   "fl.checking": "kontrola…",
-  "fl.offNeeds": "vyp.: potrebuje {what}",
   "fl.caps.title": "Čo agent dokáže",
   "fl.caps.helpers": "Povoliť spúšťať pomocníkov (spawn_subagent)",
   "fl.caps.helpersLead": "Pomocní agenti: pre nezávislú podúlohu agent spustí vlastného pomocníka — zo svojich modelov a časti svojich nástrojov, pod rovnakým súhlasom a v rámci rozpočtu tohto behu. Každý sa v chate zobrazí s tlačidlom Stop.",
   "fl.caps.offDevice": "vyp. na modeli zariadenia",
   "fl.caps.hostsNote": "{wildcard} zahŕňa subdomény.",
-  "fl.caps.decision": "Používať rozhodovací model ({model})",
-  "fl.caps.decisionLead": "Keď krok zlyhá alebo ohlási prekážku, otázka „pokračovať, skončiť, alebo prepracovať?“ ide najprv malému rozhodovaciemu modelu Googlu; jeho odpoveď sa použije len pri pravdepodobnosti 0,8 a vyššej. Nikdy sa nepoužíva na súhlas.",
-  "fl.caps.decisionOn": "zap.: Google",
-  "fl.caps.noReplanner": "vyp.: žiadny preplánovač, ktorého sa pýtať",
-  "fl.caps.needsGoogleModel": "vyp.: potrebuje používaný model Google",
-  "fl.caps.aGoogleKey": "kľúč Google",
+  "fl.caps.decisionOn": "zap.: {name}",
   "fl.caps.googleKey": "Kľúč Google AI Studio (rozhodovací model)",
   "fl.caps.googleKeyNote": "Uložený v trezore tohto zariadenia, posielaný len Googlu.",
   "fl.getKey": "Získať kľúč →",
@@ -312,5 +306,6 @@
   "fl.quit.text": "Odpovede a sťahovanie sa zastavia a napísaný a neodoslaný text sa stratí.",
   "fl.leave.title": "Opustiť aplikáciu?",
   "fl.drop.title": "Zahodiť napísaný text?",
-  "fl.drop.text": "Text napísaný v ostatných chatoch sa stratí."
+  "fl.drop.text": "Text napísaný v ostatných chatoch sa stratí.",
+  "fl.keyRefusedName": "{name} nemožno nastaviť."
 }

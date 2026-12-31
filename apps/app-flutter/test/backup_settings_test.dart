@@ -119,6 +119,12 @@ final Map<String, void Function(_Here here)> _carried = {
     'cheap': {'provider': 'local:srv00001', 'id': 'llama-fake-8b'},
   }),
   'autoAcross': (h) => expect(h.roles['across'], true),
+  'pinnedModels': (h) => expect(h.set['pinnedModels'], [
+    {'provider': 'openai', 'id': 'gpt-fake-1'},
+  ]),
+  'recentModels': (h) => expect(h.set['recentModels'], [
+    {'provider': 'google', 'id': 'gemini-flash-fake-1'},
+  ]),
   'servers': (h) {
     final server = h.model.servers.firstWhere((s) => s.id == 'srv00001');
     expect(server.name, 'Home');
@@ -153,6 +159,14 @@ final Map<String, void Function(_Here here)> _carried = {
   'egress': (h) => expect(h.set['egress'], false),
   'egressAllow': (h) => expect(h.set['egressAllow'], 'example.com, *.example.org'),
   'egressFromChat': (h) => expect(h.set['egressFromChat'], ['example.com']),
+  'siteKeys': (h) => expect(h.set['siteKeys'], [
+    {
+      'host': 'api.example.com',
+      'headers': ['Authorization'],
+      'bearer': true,
+      'write': true,
+    },
+  ]),
   'askUser': (h) => expect(h.set['askUser'], false),
   'selfSettings': (h) => expect(h.set['selfSettings'], false),
   'selfSettingsOff': (h) => expect(h.set['selfSettingsOff'], ['set_setting']),
@@ -182,9 +196,6 @@ final Map<String, void Function(_Here here)> _carried = {
 /// The web app's settings that have nothing to mean here, and why.
 const Map<String, String> _notCarried = {
   'v': 'the version of the file, not a setting',
-  'pinnedModels': 'this app pins no models',
-  'siteKeys': 'this app has no headers of a site\'s own',
-  'recentModels': 'this app keeps no list of recent models',
   'deviceVoice': 'a voice of the browser that made the backup; this app names its device\'s own',
   'ownVoices': 'this app makes no voices',
   'voiceApi': 'the way those voices are made',
@@ -208,18 +219,15 @@ const Map<String, String> _notCarried = {
 final Map<String, void Function(_Here here)> _carriedPrefs = {
   'compaction': (h) => expect(h.set['autoCompact'], false),
   'maxToolCalls': (h) => expect(h.set['maxToolCalls'], 40),
-  // 30 there; at most 20 here.
-  'maxIterations': (h) => expect(h.set['maxIterations'], 20),
+  'maxIterations': (h) => expect(h.set['maxIterations'], 30),
   'maxTotalTokens': (h) => expect(h.set['maxTotalTokens'], 500000),
-};
-
-const Map<String, String> _notCarriedPrefs = {
-  'threshold': 'this app compacts at the library\'s share of the window',
-  'summariser': 'this app summarises with the chat\'s model',
-  'maxPlanSteps': 'this app does not limit the steps of a plan by a setting',
-  'maxRevisions': 'this app does not limit the plan\'s revisions by a setting',
-  'helpersPerRun': 'this app does not limit helpers by a setting',
-  'stepTimeoutSec': 'this app does not limit a step\'s time by a setting',
+  'threshold': (h) => expect(h.set['compactionThreshold'], 70),
+  'summariser': (h) =>
+      expect(h.set['summariser'], {'provider': 'google', 'id': 'gemini-flash-fake-1'}),
+  'maxPlanSteps': (h) => expect(h.set['maxPlanSteps'], 5),
+  'maxRevisions': (h) => expect(h.set['maxRevisions'], 3),
+  'helpersPerRun': (h) => expect(h.set['helpersPerRun'], 2),
+  'stepTimeoutSec': (h) => expect(h.set['stepTimeoutSec'], 60),
 };
 
 void main() {
@@ -286,7 +294,7 @@ void main() {
       );
       expect(_carried.keys.toSet().intersection(_notCarried.keys.toSet()), isEmpty);
       final prefs = (web['agentPrefs']! as Map).keys.cast<String>().toSet();
-      expect({..._carriedPrefs.keys, ..._notCarriedPrefs.keys}, prefs);
+      expect(_carriedPrefs.keys.toSet(), prefs);
     });
 
     test('Search by meaning on a provider: its provider and model, on or off', () async {
@@ -331,6 +339,24 @@ void main() {
         expect(here.set['decision'], false);
       },
     );
+
+    test('a decision model of any provider, or of your server, comes over as it was', () async {
+      for (final (provider, id, by, model) in [
+        ('openai', 'gpt-6-luna', 'openai', ''),
+        ('openrouter', 'typesafe/jev-1.13', 'openrouter', ''),
+        ('local:srv00001', 'llama-fake-8b', 'local:srv00001', 'llama-fake-8b'),
+      ]) {
+        final here = await _restoreWeb((set) {
+          set['decisionRole'] = {
+            'engine': 'provider',
+            'model': {'provider': provider, 'id': id},
+          };
+        });
+        expect(here.set['decision'], true, reason: provider);
+        expect(here.set['decisionBy'], by, reason: provider);
+        expect(here.set['decisionModel'] ?? '', model, reason: provider);
+      }
+    });
 
     test('what is carried arrives', () async {
       final here = await _restoreWeb();

@@ -39,18 +39,12 @@
   "fl.voice.linuxNote": "Glasovi uređaja su glasovi speech-dispatchera (spd-say): čitaju na ovom uređaju i većina radi izvanmrežno.",
   "fl.voice.linuxCannotRead": "Ovaj uređaj nema glasove kojima aplikacija može čitati: instalirajte za njih speech-dispatcher (spd-say). Do tada odgovore čita glas pružatelja.",
   "fl.checking": "provjera…",
-  "fl.offNeeds": "isklj.: treba {what}",
   "fl.caps.title": "Što agent može",
   "fl.caps.helpers": "Dopusti pokretanje pomoćnika (spawn_subagent)",
   "fl.caps.helpersLead": "Agenti pomoćnici: za neovisan podzadatak agent pokreće vlastitog pomoćnika — od svojih modela i dijela svojih alata, pod istim pristankom i unutar proračuna ovog pokretanja. Svaki se prikazuje u razgovoru s gumbom Zaustavi.",
   "fl.caps.offDevice": "isklj. na modelu uređaja",
   "fl.caps.hostsNote": "{wildcard} obuhvaća poddomene.",
-  "fl.caps.decision": "Koristi model odluka ({model})",
-  "fl.caps.decisionLead": "Kad korak ne uspije ili prijavi prepreku, pitanje „nastaviti, završiti ili revidirati?” ide najprije Googleovu malom modelu odluka; njegov se odgovor koristi samo uz vjerojatnost od 0,8 ili više. Nikad se ne koristi za pristanak.",
-  "fl.caps.decisionOn": "uklj.: Google",
-  "fl.caps.noReplanner": "isklj.: nema planera kojeg bi se pitalo",
-  "fl.caps.needsGoogleModel": "isklj.: treba Googleov model u uporabi",
-  "fl.caps.aGoogleKey": "Googleov ključ",
+  "fl.caps.decisionOn": "uklj.: {name}",
   "fl.caps.googleKey": "Ključ za Google AI Studio (model odluka)",
   "fl.caps.googleKeyNote": "Čuva se u trezoru ovog uređaja, šalje se samo Googleu.",
   "fl.getKey": "Nabavite ključ →",
@@ -307,5 +301,6 @@
   "fl.quit.text": "Odgovori i preuzimanja staju, a upisano i neposlano gubi se.",
   "fl.leave.title": "Napustiti aplikaciju?",
   "fl.drop.title": "Odbaciti upisano?",
-  "fl.drop.text": "Ono što je upisano u drugim razgovorima gubi se."
+  "fl.drop.text": "Ono što je upisano u drugim razgovorima gubi se.",
+  "fl.keyRefusedName": "{name} se ne može postaviti."
 }

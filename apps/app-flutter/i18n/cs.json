@@ -39,18 +39,12 @@
   "fl.voice.linuxNote": "Hlasy zařízení jsou hlasy speech-dispatcher (spd-say): čtou na tomto zařízení a většina funguje offline.",
   "fl.voice.linuxCannotRead": "Toto zařízení nemá hlasy, kterými by aplikace mohla číst: nainstalujte pro ně speech-dispatcher (spd-say). Do té doby čte odpovědi hlas poskytovatele.",
   "fl.checking": "kontrola…",
-  "fl.offNeeds": "vyp.: potřebuje {what}",
   "fl.caps.title": "Co agent umí",
   "fl.caps.helpers": "Povolit spouštět pomocníky (spawn_subagent)",
   "fl.caps.helpersLead": "Pomocní agenti: pro nezávislý podúkol agent spustí vlastního pomocníka — ze svých modelů a části svých nástrojů, pod stejným souhlasem a v rámci rozpočtu tohoto běhu. Každý se v chatu zobrazí s tlačítkem Stop.",
   "fl.caps.offDevice": "vyp. na modelu zařízení",
   "fl.caps.hostsNote": "{wildcard} zahrnuje subdomény.",
-  "fl.caps.decision": "Používat rozhodovací model ({model})",
-  "fl.caps.decisionLead": "Když krok selže nebo ohlásí překážku, otázka „pokračovat, skončit, nebo přepracovat?“ jde nejdřív malému rozhodovacímu modelu Googlu; jeho odpověď se použije jen při pravděpodobnosti 0,8 a vyšší. Nikdy se nepoužívá pro souhlas.",
-  "fl.caps.decisionOn": "zap.: Google",
-  "fl.caps.noReplanner": "vyp.: žádný přeplánovač, kterého se ptát",
-  "fl.caps.needsGoogleModel": "vyp.: potřebuje používaný model Google",
-  "fl.caps.aGoogleKey": "klíč Google",
+  "fl.caps.decisionOn": "zap.: {name}",
   "fl.caps.googleKey": "Klíč Google AI Studio (rozhodovací model)",
   "fl.caps.googleKeyNote": "Uložen v trezoru tohoto zařízení, posílán jen Googlu.",
   "fl.getKey": "Získat klíč →",
@@ -312,5 +306,6 @@
   "fl.quit.text": "Odpovědi a stahování se zastaví a napsaný a neodeslaný text se ztratí.",
   "fl.leave.title": "Opustit aplikaci?",
   "fl.drop.title": "Zahodit napsaný text?",
-  "fl.drop.text": "Text napsaný v ostatních chatech se ztratí."
+  "fl.drop.text": "Text napsaný v ostatních chatech se ztratí.",
+  "fl.keyRefusedName": "{name} nelze nastavit."
 }

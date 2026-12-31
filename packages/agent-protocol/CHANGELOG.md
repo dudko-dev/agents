@@ -1,6 +1,7 @@
 # Unreleased
 
 ### :tada: Enhancements
+- A backup of the Flutter app (`agent.dudko.dev/flutter-demo-backup`) may carry the header values of sites with keys under the passphrase
 - `context.compacted` describes `fallback: true`: no summary could be written, and the older part was shortened without one. An old client ignores it
 - Storage: the backup format reads version 4 of the web app's backup, which adds the headers of its sites with keys under the passphrase (`WebKeysPlain` in `storage/spec/backup.schema.json`). The shared format has no sites
 

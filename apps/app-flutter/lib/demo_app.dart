@@ -28,6 +28,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'app/about.dart';
 import 'app/controls.dart';
 import 'app/empty_state.dart';
+import 'app/fit_history.dart';
 import 'app/gateway_model.dart';
 import 'app/helpers.dart';
 import 'app/images.dart';
@@ -41,10 +42,13 @@ import 'app/roles_screen.dart';
 import 'app/runs.dart';
 import 'app/search.dart';
 import 'app/search_ui.dart';
+import 'app/summariser.dart';
+import 'app/site_key_form.dart';
 import 'app/tools_ui.dart';
 import 'app/screens.dart';
 import 'app/solid.dart';
 import 'app/tune_screen.dart';
+import 'app/unwritten_claim.dart';
 import 'app/tuning.dart';
 import 'app/unavailable.dart';
 import 'app/unsaved.dart';
@@ -78,6 +82,7 @@ import 'search/device/platform.dart';
 import 'decisions/classifier.dart';
 import 'device_chat/built_in.dart';
 import 'device_chat/web_chat.dart';
+import 'decisions/decision_models.dart';
 import 'decisions/decision_ui.dart';
 import 'ondevice/device_option_picker.dart';
 import 'pictures/device_image_line.dart';
@@ -98,6 +103,7 @@ import 'settings/demo_settings.dart';
 import 'settings/look.dart';
 import 'settings/model_panel.dart';
 import 'settings/models.dart';
+import 'settings/site_keys.dart';
 import 'settings/sites.dart';
 import 'skills/import.dart';
 import 'skills/skills_section.dart';
@@ -495,6 +501,20 @@ class DemoAppState extends State<DemoApp> {
 
   AgentController? _controller;
 
+  /// The model's memory with its view for a small window, and the chats' fitting to the run's
+  /// window (`app/fit_history.dart`).
+  late final FittingStore _memory = FittingStore(_deps.storage.context);
+  late final ChatFit _fit = ChatFit(_memory)..addListener(_fitChanged);
+
+  /// The roles the chat was last fitted for, and the ones before them: their Smart model is the
+  /// first to summarise.
+  RolePicks? _fitRoles, _fitBefore;
+
+  /// The config the agent was last given; the chat and whether it answered when last looked at.
+  AgentConfig? _lastConfig;
+  String? _fitChat;
+  bool _fitRunning = false;
+
   /// The chat's host of MCP Apps (`mcp_apps.dart`), for [_appHostOf] - an agent on this device.
   McpAppHost? _appHost;
   AgentController? _appHostOf;
@@ -646,6 +666,7 @@ class DemoAppState extends State<DemoApp> {
     final moved = await migrateOwnServer(choice, keys: _keys, save: _store.saveModel);
     choice = moved?.choice ?? choice;
     final saved = await _readKeys();
+    final sites = await _readSiteKeys();
     await _listings.load();
     _listings
       ..useServers(choice.servers)
@@ -680,6 +701,7 @@ class DemoAppState extends State<DemoApp> {
       _settings = settings;
       _choice = choice;
       _savedKeys = saved;
+      _siteKeyHosts = sites;
       _loaded = true;
     });
     final mcpLoaded = _loadMcp();
@@ -1138,6 +1160,13 @@ class DemoAppState extends State<DemoApp> {
     }
     final m = _model;
     final providers = <String>{};
+    // A provider's decision model reads the message, the plan and the results so far.
+    if (_effect.decision) providers.add(_settings.decisionBy);
+    // Whoever writes the summaries reads the conversation.
+    if (_settings.summariser case final pick?
+        when _chatLists?.connected.contains(pick.provider) ?? false) {
+      providers.add(pick.provider);
+    }
     final roles = _roles;
     if (roles != null) {
       for (final t in tiers) {
@@ -1372,8 +1401,12 @@ class DemoAppState extends State<DemoApp> {
 
   Future<void> _keysChanged() async {
     final saved = await _readKeys();
+    final sites = await _readSiteKeys();
     if (!mounted) return;
-    setState(() => _savedKeys = saved);
+    setState(() {
+      _savedKeys = saved;
+      _siteKeyHosts = sites;
+    });
     _leaveKeyless();
     // A new key under the same ref: the agent is built again with it.
     _built = '';
@@ -1557,11 +1590,94 @@ class DemoAppState extends State<DemoApp> {
     _savedKeys ?? const {},
     modelWindow: _model.runtime == ModelRuntime.device ? _loader?.contextWindow : null,
     deviceDecisions: _deps.decisionModel?.status.ready ?? false,
-    stageProviders: switch (_roles) {
-      final roles? => {for (final t in tiers) roles[t].provider},
-      null => null,
-    },
+    decisionConnected: _decisionModelOf(_settings.decisionBy) != null,
   );
+
+  /// The decision model of [provider] here: its Decisions API's, or the model chosen of one of the
+  /// person's servers' listing. Null: not connected, or it offers none.
+  String? _decisionModelOf(String provider) {
+    if (!_cloudConnected.contains(provider)) return null;
+    if (decisionModels[provider] case final model?) return model;
+    if (!isServerProvider(provider)) return null;
+    final chosen = _settings.decisionModel;
+    final listed = _listings.of(provider)?.models ?? const <ModelInfo>[];
+    return listed.any((m) => m.id == chosen && canDecide(m)) ? chosen : null;
+  }
+
+  /// The chosen provider's decision model, asked only where the person allowed that provider to
+  /// receive their text (`_recipients` asks before a run). Null: none connected.
+  DecisionModel? _providerDecisions() {
+    final provider = _settings.decisionBy;
+    final model = _decisionModelOf(provider);
+    final to = model == null ? null : _recipientOf(provider);
+    if (model == null || to == null) return null;
+    return ProviderDecisions(
+      name: '$provider:$model',
+      allowed: () => _consent.has(to),
+      build: () => _buildDecisions(provider, model),
+    );
+  }
+
+  /// The core's decision model of [provider], with its key as the vault holds it now.
+  Future<DecisionModel> _buildDecisions(String provider, String model) async {
+    final spec = _specOn(provider, model);
+    if (spec == null) throw StateError('decisionModel: the provider is not connected');
+    if (_serverOn(provider) != null) {
+      // The person's own server: its key and headers are added at the call (`ServerCalls`).
+      return (await resolveDecisionModel(
+        DecisionModelSpec(
+          providerType: 'openai-compatible',
+          model: model,
+          baseURL: spec.baseURL,
+          headers: spec.headers,
+          allowPrivateNetwork: true,
+          httpClient: _decisionClient,
+        ),
+      ))!;
+    }
+    final ref = spec.credentialRef!;
+    final key = await _keys.keyFor(ref, providerType: spec.providerType, baseURL: spec.baseURL);
+    if (key == null) throw StateError('decisionModel: the provider is not connected');
+    return (await resolveDecisionModel(
+      DecisionModelSpec(
+        providerType: provider,
+        model: model,
+        credentialRef: ref,
+        // OpenRouter's Decisions API is on another path of its host than its chat models.
+        baseURL: spec.baseURL?.replaceFirst(RegExp(r'/api/v1/?$'), '/api/alpha'),
+        headers: spec.headers,
+        httpClient: _decisionClient,
+      ),
+      MapCredentialStore({ref: key}),
+    ))!;
+  }
+
+  late final http.Client _decisionClient = _serverCalls(_deps.modelClient ?? http.Client());
+
+  /// Who answers the decisions, chosen in Settings. A provider receives what it is asked about, so
+  /// it is allowed first - a no changes nothing. A server's model is one of its listing.
+  Future<void> _chooseDecisions(String by) async {
+    if (by != 'device') {
+      final to = _recipientOf(by);
+      if (to == null || !await _consentTo(to) || !mounted) return;
+    }
+    var model = '';
+    if (isServerProvider(by)) {
+      final listed = [for (final o in _serverDecisionModels(by)) o.value];
+      model = listed.contains(_settings.decisionModel)
+          ? _settings.decisionModel
+          : listed.firstOrNull ?? '';
+    }
+    _update({'decisionBy': by, 'decisionModel': model});
+  }
+
+  /// A server's models that can answer the decisions.
+  List<SelectOption<String>> _serverDecisionModels(String provider) => !isServerProvider(provider)
+      ? const []
+      : [
+          for (final m in _listings.of(provider)?.models ?? const <ModelInfo>[])
+            if (canDecide(m)) SelectOption(m.id, m.label),
+        ];
 
   /// The model as the core takes it - or null while there is nothing to talk to (no key yet, no
   /// model loaded, no address).
@@ -1597,7 +1713,7 @@ class DemoAppState extends State<DemoApp> {
       base: AgentConfig(
         model: stage,
         credentials: _keys,
-        memory: _deps.storage.context,
+        memory: _memory,
         httpClient: _modelClient,
         // The workspace's tools: the agent reads what was attached and writes reports, pages
         // and data the person opens from the chat. Files off (Settings → Tools):
@@ -1620,19 +1736,34 @@ class DemoAppState extends State<DemoApp> {
       userSkills: _skills.skills,
       deviceDecisionModel: _deps.decisionModel?.decisionModel(),
       onAllowHost: _allowSite,
+      summariser: onDevice ? null : _summariserModel(),
+      providerDecisions: onDevice ? null : _providerDecisions(),
+      siteHeaders: [
+        for (final site in _sitesInUse)
+          siteHeadersOf(
+            site,
+            settings: () => (egress: _settings.egress, sites: _settings.siteKeys),
+            vault: _deps.vault,
+          ),
+      ],
     );
     // The classifier asked from now on: loaded at once, so the first question finds it ready.
     if (config.decision != null) _deps.decisionModel?.warm();
     if (!_settings.localSearch) unawaited(_searchIndex.clear());
     final noted = _settings.learning ? _withMemory(config) : config;
+    // The window the run is held to, known before its instructions are written: a small one gets
+    // the short ones (`forWindow`).
+    final roles = _roles;
+    final compact = isSmallWindow(_windowOf(config, onDevice ? null : roles));
     // The app's order: "How you compute" (only while the tools are there), the pictures (what
     // generate_image is, the drawing, the rules of Settings → Images), the line about searching
     // the files and chats, then the notes.
-    final searched = _withImages(_withLocalSearch(_withSiteQuestion(noted)));
+    final searched = _withImages(_withLocalSearch(compact ? noted : _withSiteQuestion(noted)));
     final compute = computeInstruction(
       runJs: _settings.runJs,
       runSql: _settings.runSql,
       files: _settings.workspace,
+      compact: compact,
     );
     final memory = _withFiles(
       _withSandbox(
@@ -1641,7 +1772,6 @@ class DemoAppState extends State<DemoApp> {
             : searched.copyWith(systemPrompt: [compute, ?searched.systemPrompt].join('\n')),
       ),
     );
-    final roles = _roles;
     // A model of the person's server answering alone calls tools as its form says.
     final single = !onDevice && _model.server?.nativeTools == false
         ? memory.copyWith(toolMode: 'prompted')
@@ -1651,10 +1781,107 @@ class DemoAppState extends State<DemoApp> {
         ? picked
         : ownServerConfig(picked, picks: roles, server: _model.server != null);
     final withMcp = _settings.mcp ? _deps.mcp.applyTo(withRoles) : withRoles;
-    final full = helpersForWindow(onDevice ? withMcp : _withSearch(withMcp));
+    final full = forWindow(onDevice ? withMcp : _withSearch(withMcp));
     // The assistant changes the app's settings, each change asked (`self_settings.dart`); the
     // core keeps these tools from helpers.
-    return _settings.selfSettings ? full.copyWith(tools: {...?full.tools, ..._host.tools}) : full;
+    return _lastConfig = _settings.selfSettings
+        ? full.copyWith(tools: {...?full.tools, ..._host.tools})
+        : full;
+  }
+
+  /// What fitting the open chat to the run's window takes; null: nothing here to fit.
+  FitRequest? _fitRequest() {
+    final c = _controller;
+    final config = _lastConfig;
+    if (c is! LocalAgentController || config == null || c.value.sessionId.isEmpty) return null;
+    final roles = _roles;
+    if (_fitRoles case final was? when was.smart.key != roles?.smart.key) _fitBefore = was;
+    _fitRoles = roles;
+    final window = !_settings.autoCompact
+        ? null
+        : _settings.contextWindowTokens > 0
+        ? _settings.contextWindowTokens
+        : switch (_stage) {
+            final OnDeviceLanguageModel model => model.contextWindowTokens,
+            _ => knownRunWindow(roles),
+          };
+    final overhead = overheadTokens(config.systemPrompt ?? '');
+    final lists = _chatLists;
+    // Who may write the summary: a model of a known window whose provider the person allowed to
+    // receive their text.
+    Summariser? may(String provider, String id) {
+      final to = _recipientOf(provider);
+      if (to == null || !_consent.has(to)) return null;
+      final info = _listings.of(provider)?.models.where((m) => m.id == id).firstOrNull;
+      final window = info == null ? null : knownWindow(info);
+      if (window == null) return null;
+      return (
+        label: info!.label,
+        window: window,
+        model: () async {
+          final spec = _specOn(provider, id);
+          if (spec == null) return null;
+          return isGatewayProvider(provider)
+              ? _gatewayModel(spec, byHand: true, role: 'smart')
+              : await _modelOf(spec);
+        },
+      );
+    }
+
+    Summariser? largest(String provider) {
+      final models = eligibleModels(
+        provider,
+        _listings.of(provider)?.models ?? const [],
+      ).where((m) => !m.gone && knownWindow(m) != null);
+      if (models.isEmpty) return null;
+      final best = models.reduce((a, b) => knownWindow(b)! > knownWindow(a)! ? b : a);
+      return may(provider, best.id);
+    }
+
+    final before = _fitBefore?.smart;
+    final chosen = _settings.summariser;
+    return (
+      sessionId: c.value.sessionId,
+      window: window,
+      overhead: overhead,
+      ratio: window == null
+          ? defaultCompactionThresholdRatio
+          : thresholdShare(
+              config.copyWith(thinking: _settings.thinking == 'off' ? null : _settings.thinking),
+              window,
+              overhead,
+            ),
+      model: roles?.smart.model.label ?? _model.label,
+      onDevice: _model.runtime == ModelRuntime.device,
+      previous: before == null ? null : may(before.provider, before.model.id),
+      others: [for (final p in lists?.connected ?? const <String>[]) ?largest(p)],
+      chosen: chosen == null ? null : may(chosen.provider, chosen.id),
+    );
+  }
+
+  Future<void> _prepareFit() {
+    final request = _fitRequest();
+    return request == null ? Future.value() : _fit.prepare(request);
+  }
+
+  /// The open chat fitted once nothing answers in it (a switch of the models, a chat opened, a
+  /// run ended).
+  void _fitSoon() => scheduleMicrotask(() {
+    if (mounted && !(_controller?.value.isRunning ?? true)) unawaited(_prepareFit());
+  });
+
+  void _fitChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// The words "too small for this chat" for a model whose window cannot hold the open one.
+  bool _tooSmall(String provider, String id) {
+    final info = _listings.of(provider)?.models.where((m) => m.id == id).firstOrNull;
+    final window = info == null ? null : knownWindow(info);
+    final config = _lastConfig;
+    if (window == null || _fit.size <= 0 || config == null) return false;
+    final overhead = overheadTokens(config.systemPrompt ?? '');
+    return !historyFits(_fit.size, window, overhead, thresholdShare(config, window, overhead));
   }
 
   /// The app as the declaration reads and changes it (`self_settings.dart`).
@@ -2160,6 +2387,49 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
+  /// The hosts that have their values in the vault (a site restored without its key has none).
+  Set<String> _siteKeyHosts = const {};
+
+  /// The sites whose headers an agent is given: reading on, the values here.
+  List<SiteKeyRecord> get _sitesInUse => _settings.egress
+      ? [
+          for (final k in _settings.siteKeys)
+            if (_siteKeyHosts.contains(k.host)) k,
+        ]
+      : const [];
+
+  Future<Set<String>> _readSiteKeys() =>
+      siteKeyHosts(_deps.vault).catchError((Object _) => <String>{});
+
+  /// A site the person set up: its values first, so that the settings never name a key that is
+  /// not there, then what of it is not secret. A run that goes on keeps its agent.
+  Future<void> _saveSite(SiteKeyRecord record, Map<String, String> values) async {
+    await setSiteHeaders(_deps.vault, record.host, values);
+    if (!mounted) return;
+    final now = _settings.siteKeys;
+    final there = now.any((k) => k.host == record.host);
+    _siteKeyHosts = {..._siteKeyHosts, record.host};
+    _update({
+      'siteKeys': [
+        for (final k in now) (k.host == record.host ? record : k).toJson(),
+        if (!there) record.toJson(),
+      ],
+    });
+  }
+
+  /// A site's access taken away: the record first - from then on nothing is sent, also by a run
+  /// that goes on -, then the values.
+  Future<void> _removeSite(String host) async {
+    _siteKeyHosts = {..._siteKeyHosts}..remove(host);
+    _update({
+      'siteKeys': [
+        for (final k in _settings.siteKeys)
+          if (k.host != host) k.toJson(),
+      ],
+    });
+    await deleteSiteHeaders(_deps.vault, host);
+  }
+
   /// The hosts "Always" saved in this app's life: see [_takenBack].
   final _allowedHere = <String>{};
 
@@ -2222,6 +2492,25 @@ class DemoAppState extends State<DemoApp> {
   }
 
   /// A note the assistant kept, changed or forgot: the package's card with Undo.
+  /// On the web only: what a site that lets no browser in looks like, said in words.
+  Widget? _siteBlockedNote(ToolCallView call) {
+    if (!kIsWeb) return null;
+    final blocked = blockedSite(
+      name: call.name,
+      input: call.input,
+      output: call.output,
+      ok: call.ok,
+      keys: _settings.siteKeys,
+    );
+    return blocked == null
+        ? null
+        : SiteBlockedNote(
+            key: ValueKey('site-blocked-${blocked.host}'),
+            host: blocked.host,
+            write: blocked.write,
+          );
+  }
+
   Widget? _memoryCard(ToolCallView call) {
     final event = memoryEventOf(call);
     if (event == null) return null;
@@ -2347,6 +2636,15 @@ class DemoAppState extends State<DemoApp> {
     }
   }
 
+  /// The window a run of [config] is held to: the person's own, else the smallest of the roles'
+  /// models ([_withRoles]).
+  int? _windowOf(AgentConfig config, RolePicks? roles) {
+    final window = roles == null || _settings.contextWindowTokens > 0
+        ? 0
+        : windowOfModels([roles.smart.model, roles.medium.model, roles.cheap.model]);
+    return window > 0 ? window : config.compaction?.contextWindowTokens;
+  }
+
   /// The roles as the app gives them to the core (`agent/build.ts`): Balanced runs the steps,
   /// Smart plans and answers; with more than one model, Fast is the light executor and Smart the
   /// strong one, with escalation. Each model with ITS provider's key, bound to its endpoint.
@@ -2378,6 +2676,8 @@ class DemoAppState extends State<DemoApp> {
           : CompactionConfig(
               auto: _settings.autoCompact,
               contextWindowTokens: window,
+              thresholdRatio: config.compaction?.thresholdRatio,
+              model: config.compaction?.model,
               keepRecentTurns: 4,
             ),
       clear: {if (roles.distinct <= 1) 'executorTiers'},
@@ -2389,6 +2689,54 @@ class DemoAppState extends State<DemoApp> {
   List<HelperProfile> get _helperProfiles {
     final input = _rolesInput;
     return input == null ? const [] : helperProfiles(input.listings, _nameOf);
+  }
+
+  /// The model of Settings → Models → Advanced that writes the summaries; null: the answering one
+  /// (Auto), also when the chosen one's provider is not connected any more. It is asked only
+  /// where the person allowed that provider to receive their text (`_recipients` asks before a
+  /// run).
+  LanguageModel? _summariserModel() {
+    final pick = _settings.summariser;
+    if (pick == null || !(_chatLists?.connected.contains(pick.provider) ?? false)) return null;
+    final spec = _specOn(pick.provider, pick.id);
+    final to = _recipientOf(pick.provider);
+    if (spec == null || to == null) return null;
+    return SummaryModel(
+      spec: spec,
+      allowed: () => _consent.has(to),
+      build: () async => isGatewayProvider(pick.provider)
+          ? _gatewayModel(spec, byHand: true, role: 'smart')
+          : await _modelOf(spec),
+    );
+  }
+
+  /// The connected chat models, as the roles list them.
+  List<SummariserOption> get _summarisers {
+    final lists = _chatLists;
+    if (lists == null) return const [];
+    final chosen = _settings.summariser;
+    return [
+      for (final p in lists.connected)
+        for (final row in chatListOf(
+          p,
+          _listings.of(p)!.models,
+          showAll: false,
+          keep: [if (chosen?.provider == p) chosen!.id],
+        ))
+          (model: (provider: p, id: row.model.id), label: row.model.label, provider: _nameOf(p)),
+    ];
+  }
+
+  /// The summariser chosen in Settings; null: Auto. Its provider receives the conversation, so it
+  /// is allowed first - a no changes nothing.
+  Future<void> _chooseSummariser(RoleModel? model) async {
+    if (model != null) {
+      final to = _recipientOf(model.provider);
+      if (to == null || !await _consentTo(to) || !mounted) return;
+    }
+    _update({
+      'summariser': model == null ? '' : storedModels([model]).first,
+    });
   }
 
   /// [config] with `ask_model`: the run's workspace tools as the helpers' host tools (each call
@@ -2404,6 +2752,7 @@ class DemoAppState extends State<DemoApp> {
         ...createFileTools(_files),
         if (_settings.runSql) ..._sql.tools,
       }, on: _settings.workspace),
+      perRun: _settings.helpersPerRun,
       httpClient: _modelClient,
     );
     if (tool == null) return config;
@@ -2570,6 +2919,7 @@ class DemoAppState extends State<DemoApp> {
               '|search${_searchKey()}'
               '|js${_settings.runJs}|sql${_settings.runSql}|files${_settings.workspace}'
               '|not$_takenBack'
+              '|keys${[for (final k in _sitesInUse) '${k.host}${k.write ? '*' : ''}'].join(',')}'
               '|self${_settings.selfSettings ? '$appLanguage/${_settings.selfSettingsOff.join(',')}' : 'off'}'
               '|img${_imageKey()}|stt${_sttKey()}'
               '|${identityHashCode(stage is OnDeviceLanguageModel ? stage : model.id)}';
@@ -2582,6 +2932,7 @@ class DemoAppState extends State<DemoApp> {
           _pending = false;
           current.update(_configFor(stage));
           if (_activeId != model.id) setState(() => _activeId = model.id);
+          _fitSoon();
         }
       }
     } else {
@@ -2604,6 +2955,7 @@ class DemoAppState extends State<DemoApp> {
       _built = stage == null ? '' : key;
       _activeId = stage == null ? null : model.id;
       _swap(created, source: null);
+      _fitSoon();
     }
     _live();
   }
@@ -2648,6 +3000,10 @@ class DemoAppState extends State<DemoApp> {
     }
     if (patch.isNotEmpty) _update(patch, apply: false);
     _drawMenu();
+    final running = c.value.isRunning;
+    if (c.value.sessionId != _fitChat || (_fitRunning && !running)) _fitSoon();
+    _fitChat = c.value.sessionId;
+    _fitRunning = running;
     // A new level of the chip rebuilds too: the config carries the roles' and the models' own
     // thinking only while the chip is at its default.
     if (patch.containsKey('thinking') || (_pending && !c.value.isRunning)) {
@@ -2747,6 +3103,8 @@ class DemoAppState extends State<DemoApp> {
         if (!mounted || tag != _settings.lang || !appLanguageLoaded(tag)) return;
         setState(() {});
         _rebuildAll();
+        // The agent too: its cards of "App settings" speak the language that was just read.
+        _apply();
       }),
     );
   }
@@ -3004,11 +3362,15 @@ class DemoAppState extends State<DemoApp> {
             }
           case 'model':
             final roles = row.tiers ?? const [];
+            final notes = [
+              ...roles.map(tierName),
+              if (_tooSmall(row.provider!, row.model!.id)) tr('chat.tooSmall'),
+            ];
             options.add(
               ComposerModelOption(
                 id: row.id,
                 label: row.model!.label,
-                group: roles.isEmpty ? null : roles.map(tierName).join(' · '),
+                group: notes.isEmpty ? null : notes.join(' · '),
                 section: several ? _nameOf(row.provider!) : null,
               ),
             );
@@ -3073,16 +3435,28 @@ class DemoAppState extends State<DemoApp> {
       case 'auto' || 'across':
         _useAuto(across: q.kind == 'across');
       case 'model':
+        _usedModel(q.choice!);
         _useChatModel(q.choice!);
       default:
         return;
     }
   }
 
+  /// A model the person chose, for the chat or for a role: the picker's recent ones, it first.
+  void _usedModel(RoleModel model) => _update({
+    'recentModels': storedModels(withRecent(_settings.recentModels, model, recentMax)),
+  }, apply: false);
+
   /// Auto, or Auto across providers.
   void _useAuto({required bool across}) {
     unawaited(_listings.setAuto(across: across));
     _toListed(null);
+  }
+
+  /// A role's model picked on the roles' screen; null: Automatic.
+  void _chooseRole(String tier, RoleModel? model) {
+    if (model != null) _usedModel(model);
+    unawaited(_listings.choose(tier, model));
   }
 
   /// One model for everything.
@@ -3241,6 +3615,7 @@ class DemoAppState extends State<DemoApp> {
       t.cancel();
     }
     _searchIndex.dispose();
+    _fit.dispose();
     _deps.mcp.removeListener(_changed);
     if (_deps.mcp case final AppMcpServers mcp when mcp.askPlainHttp == _askPlainHttp) {
       mcp.askPlainHttp = null;
@@ -4015,7 +4390,9 @@ class DemoAppState extends State<DemoApp> {
     width: compact ? 132 : null,
     child: LanguageSelect(
       key: ValueKey(compact ? 'bar-lang' : 'select-lang'),
-      value: _settings.lang,
+      // Automatic: nothing kept, the device's language followed.
+      value: _settings.overrides['lang'] as String?,
+      detected: deviceLanguage(),
       names: appLocaleNames,
       onChanged: (v) => _update({'lang': v}),
     ),
@@ -4234,6 +4611,11 @@ class DemoAppState extends State<DemoApp> {
                   ),
               ],
               value: chosen,
+              pinned: _settings.pinnedModels,
+              recent: _settings.recentModels,
+              onPin: (model) => _update({
+                'pinnedModels': storedModels(togglePin(_settings.pinnedModels, model, pinnedMax)),
+              }, apply: false),
               hidden: [
                 for (final p in input.connected) hiddenCountOf(p, _listings.of(p)!.models),
               ].fold<int>(0, (a, b) => a + b),
@@ -4276,7 +4658,7 @@ class DemoAppState extends State<DemoApp> {
             inUse: inUse,
             showAll: _showAll,
             onShowAll: (v) => setState(() => _showAll = v),
-            onChoice: (tier, c) => unawaited(_listings.choose(tier, c)),
+            onChoice: _chooseRole,
             onAcross: (v) => unawaited(_listings.setAcross(v)),
             listingLines: _listingLines(input),
             onContinue: done,
@@ -4292,7 +4674,7 @@ class DemoAppState extends State<DemoApp> {
             input: input,
             inUse: inUse,
             showAll: _showAll,
-            onChoice: (tier, c) => unawaited(_listings.choose(tier, c)),
+            onChoice: _chooseRole,
             onRoles: () => _open2(const (name: 'tiers', provider: null)),
             listingLines: _listingLines(input, only: provider),
             onContinue: done,
@@ -4714,6 +5096,9 @@ class DemoAppState extends State<DemoApp> {
       onReset: _reset,
       model: _model,
       effect: _effect,
+      summarisers: group == SettingsGroup.advanced && !remote ? _summarisers : const [],
+      onSummariser: remote ? null : (model) => unawaited(_chooseSummariser(model)),
+      answering: _roles?.smart.model.label ?? _model.label,
       runWindow: switch (_roles) {
         final r? => switch (windowOfModels([r.smart.model, r.medium.model, r.cheap.model])) {
           > 0 && final window => window,
@@ -4734,12 +5119,27 @@ class DemoAppState extends State<DemoApp> {
       pickSkillFile: _deps.pickSkillFile,
       onOpenLink: _openLink,
       semantic: remote || group != SettingsGroup.memory ? null : _semanticSection(),
-      decisions: remote || group != SettingsGroup.abilities || _deps.decisionModel == null
+      decisionName: _nameOf(_settings.decisionBy),
+      decisionOffered: _cloudConnected.any(
+        (p) => decisionModels.containsKey(p) || isServerProvider(p),
+      ),
+      decisions: remote || group != SettingsGroup.abilities
           ? null
           : DecisionPicker(
-              device: _deps.decisionModel!,
+              device: _deps.decisionModel,
               by: _settings.decisionBy,
-              onBy: (by) => _update({'decisionBy': by}),
+              name: _nameOf(_settings.decisionBy),
+              providers: [
+                for (final p in _cloudConnected)
+                  if (decisionModels[p] case final model?)
+                    SelectOption(p, '${_nameOf(p)} · $model')
+                  else if (isServerProvider(p))
+                    SelectOption(p, _nameOf(p)),
+              ],
+              onBy: (by) => unawaited(_chooseDecisions(by)),
+              models: _serverDecisionModels(_settings.decisionBy),
+              model: _settings.decisionModel,
+              onModel: (id) => _update({'decisionModel': id}),
               runtimeNote: deviceRuntimeNote,
               keptWhere: deviceKeptWhere,
               onOpenLink: _openLink,
@@ -5085,6 +5485,13 @@ class DemoAppState extends State<DemoApp> {
                     on: _settings.egress,
                     hosts: _settings.egressAllow,
                     fromChat: _settings.egressFromChat,
+                    access: (
+                      sites: _settings.siteKeys,
+                      present: _siteKeyHosts,
+                      read: (record) => readSiteHeaders(_deps.vault, record),
+                      save: _saveSite,
+                      remove: _removeSite,
+                    ),
                     before: _sitesBefore,
                     onSwitch: (on) => _update({'egress': on}),
                     onHosts: (text) => _update({
@@ -5313,13 +5720,20 @@ class DemoAppState extends State<DemoApp> {
         // The app's readable column on a wide screen (`.app .awr-chat__body`: 52rem).
         columnMaxWidth: 832,
         // The consent asked before the box lets the message go: Cancel keeps it there. The send
-        // path asks again (`ConsentedAgentController`), answered at once once it is given.
-        beforeSend: c is ConsentedAgentController ? (_) => _gate.ensure() : null,
+        // path asks again (`ConsentedAgentController`), answered at once once it is given. Then
+        // the chat fitted to the run's window, when a switch to a smaller model left it too long.
+        beforeSend: c is ConsentedAgentController
+            ? (_) async {
+                if (!await _gate.ensure()) return false;
+                await _prepareFit();
+                return true;
+              }
+            : null,
         // A link of an answer opens in the platform's browser (a new tab on the web), as the
         // app's `target="_blank"`: only http(s) and mailto, on the person's tap.
         onOpenLink: (href) => _openLink(href, mail: true),
         // The assistant's notes: each change a card with Undo (the app's memory cards).
-        toolCardBuilder: (context, call, _) => _memoryCard(call),
+        toolCardBuilder: (context, call, _) => _memoryCard(call) ?? _siteBlockedNote(call),
         // A change the assistant made to the app: a line with Undo.
         hostSettings: c is RemoteAgentController ? null : _host,
         // A run that failed says so in the app's words (`RunError`), never the provider's text;
@@ -5351,13 +5765,23 @@ class DemoAppState extends State<DemoApp> {
               : (unavailable ?? _runError(context, c, m));
           final above = m.error ? null : unavailable;
           final failed = _searchFailures[run];
-          if ((failed == null || failed.isEmpty) && above == null) return content;
+          // It says it saved a file this answer never wrote (`app/unwritten_claim.dart`).
+          final claimed =
+              !m.isUser &&
+              !m.pending &&
+              !m.error &&
+              unwrittenClaims(m.content, writtenPaths(m)).isNotEmpty;
+          if ((failed == null || failed.isEmpty) && above == null && !claimed) return content;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
               if (above != null) ...[above, const SizedBox(height: 8)],
               content,
+              if (claimed) ...[
+                const SizedBox(height: 8),
+                Note(tr('chat.noFileWritten'), key: const ValueKey('no-file-written')),
+              ],
               if (failed != null && failed.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 SearchFailedNotice(
@@ -5423,7 +5847,11 @@ class DemoAppState extends State<DemoApp> {
         // `DeviceImageLine`). A piece the model on this device could not read (another
         // language): said above the composer until dismissed.
         composerBuilder:
-            _readOther == null && _readReplaced == null && _devicePictures == null && waits == null
+            _readOther == null &&
+                _readReplaced == null &&
+                _devicePictures == null &&
+                waits == null &&
+                _fit.notice == null
             ? null
             : (context, _, fallback) => Column(
                 mainAxisSize: MainAxisSize.min,
@@ -5431,6 +5859,14 @@ class DemoAppState extends State<DemoApp> {
                 children: [
                   // A server's models have to be chosen before it answers.
                   ?waits,
+                  // The chat summarised to fit a smaller window, or too long for it.
+                  if (_fit.notice case final notice?)
+                    ComposerNotice(
+                      boxKey: const ValueKey('fit-notice'),
+                      dismissKey: const ValueKey('fit-notice-dismiss'),
+                      text: fitWords(notice),
+                      onDismiss: _fit.dismiss,
+                    ),
                   if (_devicePictures case final pictures?) DeviceImageLine(device: pictures),
                   if (_readOther != null)
                     ReadOtherNotice(
