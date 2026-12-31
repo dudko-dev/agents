@@ -48,6 +48,7 @@ class StartScreen extends StatelessWidget {
     required this.onPick,
     this.tools = const [],
     this.restore,
+    this.legal,
   });
   final List<DemoProvider> providers;
   final Set<String> connected;
@@ -56,6 +57,9 @@ class StartScreen extends StatelessWidget {
 
   /// "Restore from a backup", under the providers (a new copy of the app).
   final Widget? restore;
+
+  /// The terms of use and support, at the foot.
+  final Widget? legal;
 
   @override
   Widget build(BuildContext context) {
@@ -92,6 +96,7 @@ class StartScreen extends StatelessWidget {
         ),
         Lead(tr('onb.more')),
         ?restore,
+        ?legal,
       ],
     );
   }

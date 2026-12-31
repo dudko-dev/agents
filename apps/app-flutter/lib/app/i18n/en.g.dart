@@ -286,6 +286,8 @@ const appWordsEn =
     'The embedding models of {provider} could not be read just now: nothing is sent until they are. Search by words works as it is.\u0001'
     'The provider’s per-minute limit was reached: trying again in a minute.\u0001'
     'The memory\'s index of your files and chats\u0001'
+    'Free and open source, provided as is, with no warranty.\u0001'
+    'Support the project\u0001'
     'Terms of use\u0001'
     'Address:\u0001'
     'Let it accept this page:\u0001'

@@ -4337,6 +4337,8 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
+  Widget _legal() => LegalLinks(openLink: _openLink, support: !_deps.distribution.store);
+
   /// Home (the chat, or the start screen while nothing is connected) and the screens above it,
   /// one page each: the system's Back (the Android gesture, the iOS swipe) goes one level up, as
   /// the Back button does.
@@ -4349,6 +4351,7 @@ class DemoAppState extends State<DemoApp> {
             onPick: _openConnect,
             tools: [_language(compact: true)],
             restore: _deps.pickBackup == null ? null : RestoreStart(deps: _backup),
+            legal: _legal(),
           )
         : _chat(context, tokens);
     final screens = Navigator(
@@ -5616,6 +5619,7 @@ class DemoAppState extends State<DemoApp> {
                   ),
                 ],
               ),
+              _legal(),
               const AppVersionLine(key: ValueKey('app-version')),
             ],
           ),
