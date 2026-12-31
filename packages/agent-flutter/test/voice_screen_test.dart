@@ -602,6 +602,17 @@ void main() {
       expect(r.calls, isEmpty);
     });
 
+    testWidgets('the background task that asks is named on the card', (tester) async {
+      final r = VoiceRig(tester, start: voiceOn(approval: voiceRequest));
+      await r.pump();
+      expect(find.textContaining('Trip to Rome'), findsNothing);
+      await r.show(voiceOn(approval: voiceRequest.withTask('Trip to Rome')));
+      expect(
+        find.text(r.labels.t('voice.taskOf', {'title': '\u2068Trip to Rome\u2069'})),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('a long request scrolls in its card, the buttons and End in view', (tester) async {
       final r = VoiceRig(
         tester,

@@ -28,6 +28,7 @@ class _Live {
     GeminiLiveThinking? thinkingLevel,
     VoiceChatWords words = const VoiceChatWords(),
     bool reads = false,
+    num openingGuardMs = 0,
   }) {
     voice = VoiceChat(
       chat: chat,
@@ -37,6 +38,7 @@ class _Live {
         connect: live.connect,
         createAudio: live.createAudio,
         instructions: instructions,
+        openingGuardMs: openingGuardMs,
         source: source,
         thinkingLevel: thinkingLevel,
         // What the app itself says is made by a call, and heard at once.
@@ -49,6 +51,7 @@ class _Live {
       listenFor: listenFor,
       assistantName: assistantName,
       autopilot: autopilot,
+      announce: true,
       tasks: null,
       now: clock.now,
       setTimer: clock.setTimer,
@@ -66,6 +69,7 @@ class _Live {
     GeminiLiveThinking? thinkingLevel,
     VoiceChatWords words = const VoiceChatWords(),
     bool reads = false,
+    num openingGuardMs = 0,
   }) => over(
     chat.chat,
     autopilot: autopilot,
@@ -76,6 +80,7 @@ class _Live {
     thinkingLevel: thinkingLevel,
     words: words,
     reads: reads,
+    openingGuardMs: openingGuardMs,
   );
 
   static Future<_Live> over(
@@ -88,6 +93,7 @@ class _Live {
     GeminiLiveThinking? thinkingLevel,
     VoiceChatWords words = const VoiceChatWords(),
     bool reads = false,
+    num openingGuardMs = 0,
   }) async {
     final h = _Live._(
       chat,
@@ -99,6 +105,7 @@ class _Live {
       thinkingLevel: thinkingLevel,
       words: words,
       reads: reads,
+      openingGuardMs: openingGuardMs,
     );
     await h.voice.start();
     h.socket.say({
@@ -212,6 +219,8 @@ void main() {
         ((setup['systemInstruction']! as Json)['parts']! as List).cast<Json>().first['text']!
             as String;
     expect(text, contains("Report only what a function's result says"));
+    expect(text, contains('Do not ask the person to confirm'));
+    expect(text, contains('say in one short sentence what was done'));
     expect(text, endsWith('Call me Sam.'));
     final functions = ((setup['tools']! as List).first as Json)['functionDeclarations']! as List;
     expect(
@@ -464,6 +473,19 @@ void main() {
     await until(() => c.kit.ran.length == 1, 'the mail');
   });
 
+  test('guard: a yes said during the wait is no word for the run, passed on or not', () async {
+    final c = await TestChat.open();
+    final h = await _announced(c);
+    await h.ask('yes, send it');
+    await h.call('c2', 'request');
+    expect((await h.resultOf('c2'))['state'], 'waiting for approval');
+    await h.flush(10000);
+    expect(c.kit.ran, isEmpty, reason: 'not allowed by it');
+    c.chat.approve(c.pending.first.id);
+    await until(() => c.kit.ran.length == 1 && !c.chat.value.isRunning, 'the run');
+    expect(c.model.calls.any((call) => call.user.contains('send it')), isFalse);
+  });
+
   test('guard: a connection made again in the wait asks: words may come late', () async {
     final c = await TestChat.open();
     final h = await _announced(c);
@@ -582,6 +604,35 @@ void main() {
     expect(c.said, hasLength(4));
     expect((await c.remembered()).join('\n'), isNot(contains('the news')));
     expect(c.kit.ran, isEmpty);
+  });
+
+  test('not_for_me said over an answer leaves the answer and its question', () async {
+    final c = await TestChat.open();
+    final h = await _Live.open(c);
+    await h.ask('tell me about Rome');
+    h.socket.speak('Rome is an old city.', 14000);
+    await h.live.hear(4000);
+    await h.ask('did you feed the cat');
+    h.socket.call('n1', 'not_for_me');
+    await h.flush();
+    expect(h.now.overheard?.text, 'did you feed the cat');
+    h.socket.done();
+    await h.live.hear(12000);
+    await h.flush(12000);
+    expect(c.said, ['user: tell me about Rome', startsWith('assistant: Rome')]);
+    expect((await c.remembered()).join('\n'), isNot(contains('cat')));
+  });
+
+  test('guard: the first answer of a conversation cannot be spoken over', () async {
+    final c = await TestChat.open();
+    final h = await _Live.open(c, openingGuardMs: voiceOpeningGuardMs);
+    await h.ask('tell me about Rome');
+    h.socket.speak('Rome is an old city.', 6000);
+    final before = h.socket.loudMs;
+    await h.live.hear(2400, level: 3000);
+    expect(h.socket.loudMs - before, 0);
+    await h.live.hear(600, level: 3000);
+    expect(h.socket.loudMs - before, 480);
   });
 
   test('guard: after not_for_me the model has no words to stop the task with', () async {

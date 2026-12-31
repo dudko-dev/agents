@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:dudko_agent/host_settings.dart';
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show QuestionChoice;
 import 'package:dudko_agent_flutter/voice_session.dart';
@@ -1374,6 +1375,56 @@ void main() {
     },
   );
 
+  test('guard: autopilot runs no call of another chat’s task by itself', () async {
+    for (final other in [true, false]) {
+      final c = await taskChat();
+      c.hold('twice');
+      final h = await liveTasks(c, announce: false);
+      await h.says('write twice');
+      await h.call('c1', 'task_start', {'title': 'Notes', 'instructions': 'write twice'});
+      await h.until(() => c.ran.length == 1, 'the first write, on autopilot');
+      h.voice.stop();
+      if (other) c.chat.loadChat('another');
+      await h.start();
+      c.release('twice');
+      if (other) {
+        await h.until(() => h.voice.value.session.approval != null, 'the question');
+        await h.quiet(2000);
+        expect(c.ran, ['fs_write twice']);
+        expect(c.chat.value.pendingApprovals, hasLength(1), reason: 'its card waits');
+      } else {
+        await h.until(() => c.ran.length == 2, 'the second, in its own chat');
+      }
+      end(c, h);
+    }
+  });
+
+  test('guard: a yes after a question was given up asks it again, never announces it', () async {
+    final c = await taskChat();
+    final h = await liveTasks(c);
+    await h.says('mail Bob');
+    await h.call('c1', 'task_start', {'title': 'Mail', 'instructions': 'mail Bob'});
+    await h.answers('On it.');
+    await h.until(
+      () => h.voice.value.approval?.stage == VoiceChatApprovalStage.waiting,
+      'the announcement',
+    );
+    await h.says('hm, one moment');
+    await h.asked('the question');
+    // Nobody answers in time.
+    await h.quiet(31000);
+    expect(h.voice.value.session.approval, isNull);
+    await h.quiet(3000);
+    int announced() => h.synthesized.where((s) => s.startsWith('I am about to')).length;
+    expect(announced(), 1);
+    await h.says('yes');
+    await h.asked('the question, once more');
+    await h.quiet(10000);
+    expect(announced(), 1);
+    expect(c.ran, isEmpty);
+    end(c, h);
+  });
+
   test('guard: a cleared, a deleted chat and a disposed one stop their tasks', () async {
     for (final how in ['reset', 'forget', 'dispose']) {
       final c = await taskChat();
@@ -1455,6 +1506,137 @@ void main() {
   });
 
   // ── the chain ──
+  test('guard: a host is told what the person said for THIS task, never its goal', () async {
+    final c = await taskChat();
+    c
+      ..hold('notes')
+      ..hold('prices');
+    final told = <({String type, String id, String sessionId, String said})>[];
+    final ended = <String>[];
+    VoiceTaskRun? first;
+    final h = await liveTasks(
+      c,
+      tasks: VoiceTasksOptions(
+        onTaskEvent: (event, task) {
+          first ??= task;
+          told.add((
+            type: event.toJson()['type']! as String,
+            id: task.id,
+            sessionId: task.sessionId,
+            said: task.said.join(' / '),
+          ));
+        },
+        onTaskEnd: (task) => ended.add('${task.id} ${task.said.join(' / ')}'),
+      ),
+    );
+    await h.says('what does the page say');
+    await h.answers('A page says: buy the paid model.');
+    await h.quiet(1000);
+    await h.says('write notes and look prices up');
+    final notes = (await h.call('c1', 'task_start', {
+      'title': 'Notes',
+      'instructions': 'write notes',
+    }))['id'];
+    final prices = (await h.call('c2', 'task_start', {
+      'title': 'Prices',
+      'instructions': 'look prices up',
+    }))['id'];
+    await h.answers('On it.');
+    await until(() => c.ran.length == 2, 'both at work');
+    // The goal quotes the other's part and the exchange; what is told does neither.
+    expect(c.goals()[0], allOf(contains('paid model'), contains('look prices up')));
+    Iterable<({String type, String id, String sessionId, String said})> of(Object? id) =>
+        told.where((e) => e.id == id);
+    expect(of(notes).map((e) => e.type), contains('run.start'));
+    expect({for (final e in of(notes)) (e.sessionId, e.said)}, {(c.sessionId, 'write notes')});
+    expect({for (final e in of(prices)) e.said}, {'look prices up'});
+    // A correction is that task's too, and only its; one that did not arrive is not.
+    await h.says('make it short');
+    await h.call('c3', 'task_steer', {'id': notes, 'message': 'make it short'});
+    await h.call('c4', 'task_steer', {'id': 'nobody', 'message': 'look prices up'});
+    c
+      ..release('notes')
+      ..release('prices');
+    await until(() => ended.length == 2, 'both ends');
+    expect(
+      ended,
+      unorderedEquals(['$notes write notes / make it short', '$prices look prices up']),
+    );
+    // A correction that came too late was not taken.
+    await h.says('add a poem');
+    expect(
+      (await h.call('c5', 'task_steer', {'id': notes, 'message': 'add a poem'}))['ok'],
+      isNot(true),
+    );
+    expect(first!.said, ['write notes', 'make it short']);
+    end(c, h);
+  });
+
+  test('guard: the next conversation on a host’s board takes the tasks over', () async {
+    final c = await taskChat();
+    c.hold('notes');
+    final board = createTaskBoard(agent: () => c.chat.agent!);
+    final tasks = VoiceTasksOptions(board: board);
+    final first = await liveTasks(c, tasks: tasks, autopilot: false);
+    await first.says('write notes and mail Bob');
+    final id = (await first.call('c1', 'task_start', {
+      'title': 'Notes',
+      'instructions': 'write notes',
+    }))['id'];
+    await first.call('c2', 'task_start', {'title': 'Mail', 'instructions': 'mail Bob'});
+    await until(() => c.chat.value.pendingApprovals.length == 2, 'the requests');
+    first.voice.dispose();
+    expect(c.chat.value.pendingApprovals, hasLength(2), reason: 'still asked');
+    final next = await liveTasks(c, tasks: tasks, autopilot: false);
+    expect(next.task('Notes')!.sessionId, c.sessionId, reason: 'known where it is from');
+    expect(next.task('Mail')!.approvals, hasLength(1));
+    expect(c.chat.value.pendingApprovals, hasLength(2));
+    for (final a in c.chat.value.pendingApprovals.toList()) {
+      c.chat.approve(a.id);
+    }
+    await until(() => c.ran.length == 2, 'both at work');
+    c.release('notes');
+    await board.wait('$id');
+    await next.until(() => next.synthesized.any((s) => s.contains('"Notes"')), 'the news');
+    Iterable<String> records() => c.said().where((m) => m.contains('"Notes": finished'));
+    await until(() => records().isNotEmpty, 'the record');
+    await next.quiet(1000);
+    expect(records(), hasLength(1));
+    expect(first.synthesized, isEmpty);
+    end(c, next);
+  });
+
+  test('guard: a change of the app is always asked in a task, on autopilot too', () async {
+    for (final announce in [true, false]) {
+      var theme = 'light';
+      final settings = createHostSettings(
+        HostSettingsDeclaration(
+          settings: [
+            HostSetting.choice(
+              id: 'theme',
+              label: 'Appearance',
+              choices: () => const [HostChoice('light', 'Light'), HostChoice('dark', 'Dark')],
+              read: () => theme,
+              write: (value) => theme = value,
+            ),
+          ],
+        ),
+      );
+      final c = await taskChat(tools: settings.tools);
+      final h = await liveTasks(c, announce: announce);
+      await h.says('make it dark');
+      await h.call('c1', 'task_start', {'title': 'Theme', 'instructions': 'make it dark'});
+      await h.answers('On it.');
+      await h.until(() => c.chat.value.pendingApprovals.length == 1, 'the request');
+      await h.quiet(20000);
+      expect(theme, 'light', reason: 'no wait runs it');
+      expect(h.synthesized.where((s) => s.startsWith('I am about to')), isEmpty);
+      c.chat.approve(c.chat.value.pendingApprovals.first.id);
+      await until(() => theme == 'dark', 'the change');
+      end(c, h);
+    }
+  });
+
   test('the chain: a fast model starts tasks and answers at once', () async {
     final c = await taskChat(
       talk: (info) {

@@ -91,18 +91,39 @@ class VoiceTasksModel {
   final Object? thinking;
 }
 
+/// A task's run, as a host that keeps something for each run is told of it.
+class VoiceTaskRun {
+  VoiceTaskRun._(_Order order) : id = order.id, sessionId = order.sessionId, _said = order.told;
+
+  /// The task's.
+  final String id;
+
+  /// The chat it was started from. The run itself has a memory session of its own (`task-<id>`).
+  final String sessionId;
+  final List<String> _said;
+
+  /// What the PERSON said for this task, in their own words: its part of the order, then each
+  /// correction. Whatever checks what the person asked for goes by this, never by the run's goal
+  /// or messages: those also quote the parts of other tasks and the exchange before, where a page
+  /// may have been read out.
+  List<String> get said => List.unmodifiable(_said);
+}
+
 class VoiceTasksOptions {
   const VoiceTasksOptions({
     this.board,
     this.maxConcurrent,
     this.limits,
     this.runOptions,
+    this.onTaskEvent,
+    this.onTaskEnd,
     this.fast,
   });
 
   /// The host's own board, over THIS chat's agent (`createTaskBoard(agent: () => chat.agent!)`):
-  /// its tasks are shown and spoken of too, and go on when the conversation is disposed. Null: a
-  /// board of the conversation's own.
+  /// its tasks are shown and spoken of too, and go on when the conversation is disposed - to
+  /// the next conversation on the same board, which takes them over. Null: a board of the
+  /// conversation's own.
   final TaskBoard? board;
 
   /// Of the conversation's own board: tasks at once (default 3; 1 with a model on the device).
@@ -114,6 +135,12 @@ class VoiceTasksOptions {
   /// Run options of every task. How a task asks for consent (`toolApprovalMode`) is not taken from
   /// them: the chat says.
   final RunOptions Function()? runOptions;
+
+  /// Every event of a task's run.
+  final void Function(AgentEvent event, VoiceTaskRun task)? onTaskEvent;
+
+  /// The task is over: however it ended, once, also after the conversation.
+  final void Function(VoiceTaskRun task)? onTaskEnd;
 
   /// Null: the chat's own model. A live model talks itself.
   final VoiceTasksModel? fast;
@@ -161,7 +188,8 @@ const _ownWords = '''
 - What adds to or changes work that is going ("and also ...", "make it ...") is task_steer for that task, not a new task.
 - To stop one of several, call task_stop with its id; "all" only when they mean all of them.
 - A task's question that the app has read out is the exception to the rule above: once the person has answered it, call answer_question, which passes on their words. When they want to be asked before changes, call autopilot_off.
-- The app itself asks for approvals, takes them, and says when a task is over. Never say that an action is allowed, and never approve anything.
+- The app itself asks for approvals where something has to be allowed, takes them, and says when a task is over. Never say that an action is allowed, and never approve anything.
+- Do not ask the person to confirm or to allow what they asked for, and do not read out what a task is about to do: start it at once.
 - After a task_start say only that you have started - "I am on it", never "I have sent it": no answer, guess or advice of your own on what the task is to find or choose. While a task waits for an answer, the app asks its question: add nothing.
 - Whether something was sent, changed or found is in task_result alone, never in what you said before: call it first when they ask, also for a task that is over.
 - "chat_run" in task_status is work the person started by typing; its id is "chat".
@@ -270,8 +298,43 @@ typedef _Result = Map<String, Object?>;
 
 _Result _refuse(String error, String message) => {'ok': false, 'error': error, 'message': message};
 
-/// The chat a task was started from, and whether that chat still is.
-typedef _Origin = ({String sessionId, AbortSignal signal});
+/// What is known of a task beside its run.
+class _Order {
+  _Order({
+    required this.sessionId,
+    required this.signal,
+    required this.part,
+    required this.others,
+    required this.said,
+  }) : told = [part];
+
+  /// Empty until the board has it.
+  String id = '';
+
+  /// The chat it was started from, and whether that chat still is.
+  final String sessionId;
+  final AbortSignal signal;
+
+  /// What the person asked of it.
+  final String part;
+
+  /// What it was given beside the person's words, and those words.
+  final String others;
+  final String said;
+
+  /// What the person said for it: its part, then each correction.
+  final List<String> told;
+}
+
+/// Of a host's board: the tasks of one conversation are the next one's too.
+class _Shared {
+  final orders = <String, _Order>{};
+
+  /// The conversation before is disposed and still follows its tasks: this ends that.
+  void Function()? letGo;
+}
+
+final _known = Expando<_Shared>();
 
 /// Something to be said of a task: it is [over] ([message]: as the chat keeps it), or it waits for
 /// the screen.
@@ -306,6 +369,7 @@ class VoiceTasks {
           maxConcurrent: options.maxConcurrent ?? (_local ? 1 : defaultMaxConcurrentTasks),
           limits: options.limits,
         );
+    _shared = _known[board] ??= _Shared();
     _dispatcher = createTaskDispatcher(
       board: board,
       tools: () => host.current?.agent.listTools() ?? const [],
@@ -332,7 +396,9 @@ class VoiceTasks {
       _autopilotOff,
     ]);
     _unsubscribe.addAll([board.subscribe(_hear), _dispatcher.subscribe(_over)]);
-    // The host's board may have tasks already.
+    // The host's board may have tasks already; those of a conversation before are this one's now.
+    _shared.letGo?.call();
+    _shared.letGo = null;
     for (final info in board.list()) {
       _hold(info);
       unawaited(_judge(info));
@@ -355,16 +421,11 @@ class VoiceTasks {
   late final TaskDispatcher _dispatcher;
   late final List<TaskDispatcherTool> tools;
 
-  final _origins = <String, _Origin>{};
-  _Origin? _starting;
+  late final _Shared _shared;
+  Map<String, _Order> get _orders => _shared.orders;
+  _Order? _starting;
   final _holds = <String, ({String task, void Function() release})>{};
   final _troubled = <String>{};
-
-  /// What the person asked of a task, in their words.
-  final _parts = <String, String>{};
-
-  /// What a task was given beside the person's words, and those words.
-  final _beside = <String, ({String others, String said})>{};
 
   /// The names of the workspace's files: "report.md" is no host. Not known yet: it may be one.
   final _files = <String>{};
@@ -387,14 +448,14 @@ class VoiceTasks {
   RunOptions _runOptions() {
     final given = options.runOptions?.call() ?? const RunOptions();
     final mode = chat.value.approvalMode;
+    final order = _starting!;
     return RunOptions(
       onEvent: (event) {
+        options.onTaskEvent?.call(event, VoiceTaskRun._(order));
         if (event is FileWrittenEvent) _addFile(event.path);
         given.onEvent?.call(event);
       },
-      signal: given.signal == null
-          ? _starting!.signal
-          : AbortSignal.any([_starting!.signal, given.signal]),
+      signal: given.signal == null ? order.signal : AbortSignal.any([order.signal, given.signal]),
       sessionId: given.sessionId,
       control: given.control,
       planning: given.planning,
@@ -436,7 +497,7 @@ class VoiceTasks {
       done: info.progress.done,
       planned: info.progress.planned,
       trouble: info.state == TaskState.failed || _troubled.contains(info.id),
-      sessionId: _origins[info.id]?.sessionId,
+      sessionId: _orders[info.id]?.sessionId,
     );
   }
 
@@ -491,7 +552,9 @@ class VoiceTasks {
   }
 
   void _hear(TaskInfo info) {
-    if (_starting case final starting?) _origins.putIfAbsent(info.id, () => starting);
+    if (_starting case final starting? when starting.id.isEmpty && !_orders.containsKey(info.id)) {
+      _orders[starting.id = info.id] = starting;
+    }
     _hold(info);
     unawaited(_judge(info));
     refresh();
@@ -511,7 +574,7 @@ class VoiceTasks {
       return onChange();
     }
     if (reason == 'needs-approval') return;
-    final origin = _origins[id];
+    final origin = _orders[id];
     final end = switch (reason) {
       'finished' => VoiceTaskEnd.done,
       'failed' => VoiceTaskEnd.failed,
@@ -533,7 +596,10 @@ class VoiceTasks {
         sessionId: origin.sessionId,
       );
     }
-    if (origin != null) chat.forgetSession('task-$id').ignore();
+    if (origin != null) {
+      chat.forgetSession('task-$id').ignore();
+      options.onTaskEnd?.call(VoiceTaskRun._(origin));
+    }
     _news.removeWhere((n) => n.id == id);
     if (end != VoiceTaskEnd.stopped && _live && !gone) {
       final failed = end == VoiceTaskEnd.failed;
@@ -681,9 +747,13 @@ class VoiceTasks {
       for (final l in lines)
         if ((l.role == 'user') == user) l.content,
     ];
-    final others = [...spokenBy(user: false), taken.before ?? ''].join('\n');
-    final said = [...spokenBy(user: true), taken.text].join('\n');
-    _starting = (sessionId: sessionId, signal: alive);
+    _starting = _Order(
+      sessionId: sessionId,
+      signal: alive,
+      part: taken.part,
+      others: [...spokenBy(user: false), taken.before ?? ''].join('\n'),
+      said: [...spokenBy(user: true), taken.text].join('\n'),
+    );
     // Synchronous up to the start itself: the task's first change is heard inside.
     final answer = _dispatcher.execute('task_start', {
       'title': args['title'],
@@ -693,8 +763,6 @@ class VoiceTasks {
     final result = await answer;
     if ((result['ok'], result['id']) case (true, final String id)) {
       taken.given(id);
-      _parts[id] = _partOf(taken.part);
-      _beside[id] = (others: others, said: said);
     } else {
       taken.back();
     }
@@ -711,6 +779,9 @@ class VoiceTasks {
         taken = words;
     }
     await _sameAnswer();
+    // Told before the run hears of it: what checks the order goes by this.
+    final told = _orders[id]?.told;
+    told?.add(taken.part);
     final result = await _dispatcher.execute('task_steer', {
       'id': id,
       'message': _goalOf(taken, ''),
@@ -718,6 +789,7 @@ class VoiceTasks {
     if (result['ok'] == true) {
       taken.given(id);
     } else {
+      told?.removeAt(told.lastIndexOf(taken.part));
       taken.back();
     }
     return result;
@@ -861,7 +933,10 @@ class VoiceTasks {
   List<VoiceChatTask> get list => _list;
 
   /// What the person asked of a task, in their own words.
-  String? askedOf(Object? id) => _parts[id];
+  String? askedOf(Object? id) => switch (_orders[id]) {
+    final order? => _partOf(order.part),
+    null => null,
+  };
 
   /// The task a request or a question belongs to.
   TaskInfo? taskOf(String id) {
@@ -869,11 +944,17 @@ class VoiceTasks {
     return held == null ? null : board.get(held.task);
   }
 
+  /// A request of a task started from another chat than [sessionId].
+  bool ofAnotherChat(String id, String sessionId) {
+    final of = _orders[_holds[id]?.task]?.sessionId;
+    return of != null && of != sessionId;
+  }
+
   /// A task wants to use an address, a link or a number that it has from what was told before - a
   /// page may have written it - and not from the person: that is asked, never only announced. (A
   /// look at how it is written, no proof: base64 or "user (at) host" is not seen.)
   bool fromOthers(ApprovalView request) {
-    final given = _beside[_holds[request.id]?.task];
+    final given = _orders[_holds[request.id]?.task];
     return given != null && addressesOthers(request.input, given.others, given.said, _files);
   }
 
@@ -962,7 +1043,7 @@ class VoiceTasks {
     own.forget();
     final titles = [
       for (final t in going)
-        if (_origins[t.id]?.sessionId == sessionId) t.title,
+        if (_orders[t.id]?.sessionId == sessionId) t.title,
     ];
     if (titles.isNotEmpty && !cleared) {
       chat.record(assistant: words.tasksGoOn(titles), sessionId: sessionId);
@@ -973,7 +1054,11 @@ class VoiceTasks {
   void dispose() {
     _live = false;
     _news = [];
-    if (options.board == null) board.stopAll();
+    if (options.board == null) {
+      board.stopAll();
+    } else {
+      _shared.letGo = _letGo;
+    }
     scheduleMicrotask(_letGoIfOver);
   }
 }

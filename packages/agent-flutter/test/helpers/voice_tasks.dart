@@ -110,7 +110,7 @@ var _ids = 0;
 
 /// "write X" calls `fs_write`, "mail X" `mail__send`, "look X" the read-only `look`, "choose" asks
 /// the person ("choose twice" two times, "choose freely" takes words of their own too); "fail" fails.
-/// A call for "contracts" fails, and the answer says that they are sent.
+/// "dark" `set_app_setting`. A call for "contracts" fails, and the answer says that they are sent.
 class TaskChat {
   TaskChat._(this.talk, this.judge);
   final Reply Function(CallInfo info) talk;
@@ -177,6 +177,16 @@ class TaskChat {
               {
                 'name': name,
                 'args': {'text': text},
+              },
+            ],
+          };
+        }
+        if (RegExp(r'\bdark\b').hasMatch(goal)) {
+          return {
+            'toolCalls': [
+              {
+                'name': 'set_app_setting',
+                'args': {'setting': 'theme', 'value': 'dark'},
               },
             ],
           };
@@ -370,6 +380,7 @@ Future<LiveTasks> liveTasks(
   TaskChat c, {
   VoiceTasksOptions? tasks = const VoiceTasksOptions(),
   bool autopilot = true,
+  bool announce = true,
   bool reads = true,
   num announceMs = voiceAnnounceMs,
   VoiceChatWords words = const VoiceChatWords(),
@@ -387,6 +398,7 @@ Future<LiveTasks> liveTasks(
       connect: h.live.connect,
       createAudio: h.live.createAudio,
       thinkingLevel: thinkingLevel,
+      openingGuardMs: 0,
       synthesize: (text, {lang, required signal}) async {
         if (h._mute-- > 0) throw StateError('no voice');
         h.synthesized.add(text);
@@ -397,6 +409,7 @@ Future<LiveTasks> liveTasks(
     now: h.clock.now,
     setTimer: h.clock.setTimer,
     autopilot: autopilot,
+    announce: announce,
     announceMs: announceMs,
     words: words,
     listenFor: listenFor,
@@ -436,6 +449,7 @@ Future<Chain> chain({
   String Function(String words)? judge,
   String? assistantName,
   bool autopilot = true,
+  bool announce = true,
   Object? askUser,
   bool hosted = false,
   Map<String, AgentTool>? tools,
@@ -451,6 +465,7 @@ Future<Chain> chain({
     ),
     assistantName: assistantName,
     autopilot: autopilot,
+    announce: announce,
   );
   await h.voice.start();
   return Chain._(c, h, fast, board);

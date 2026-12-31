@@ -15,6 +15,7 @@ import 'approvals.dart';
 import 'clock.dart';
 import 'endpointer.dart';
 import 'sentences.dart';
+import 'opening.dart';
 import 'speech_queue.dart';
 import 'transport.dart';
 
@@ -111,6 +112,7 @@ class ChainedTransport extends VoiceTransport {
     this.bargeInMs = bargeInAfterMs,
     this.lang,
     this.endpointer = const EndpointerOptions(),
+    this.openingGuardMs = voiceOpeningGuardMs,
     this.now = voiceNow,
   }) {
     if (inputs.isEmpty) throw ArgumentError('ChainedTransport needs an input');
@@ -131,6 +133,11 @@ class ChainedTransport extends VoiceTransport {
 
   /// When an utterance ends.
   final EndpointerOptions endpointer;
+
+  /// The first this many ms the assistant is heard in a conversation, its own sound cannot interrupt
+  /// it: the echo canceller has not settled yet. What the owner's microphone hears meanwhile is not
+  /// taken for speech. 0: none.
+  final num openingGuardMs;
 
   /// A monotonic clock in ms (tests).
   final num Function() now;
@@ -197,6 +204,7 @@ class _Listening {
   var ids = 0;
   var held = false;
   _Turn? turn;
+  late final openingGuard = OpeningGuard(o.openingGuardMs);
 
   /// Utterances of others waiting for their answer.
   final waiting = <({String text, VoiceSource source})>[];
@@ -531,6 +539,10 @@ class _Channel {
 
   void push(VoiceFrame frame) {
     if (l.closed) return;
+    // The first words come back before the echo canceller has settled: not speech.
+    if (source == VoiceSource.owner && l.openingGuard.covers(frame.ms, l.queue.speaking)) {
+      frame = VoiceFrame(speech: false, ms: frame.ms, lagMs: frame.lagMs, level: frame.level);
+    }
     if (source == VoiceSource.owner) l.queue.hear(frame);
     // When the frame was heard, not when it came.
     final end = now() - lagOf(frame);

@@ -699,6 +699,14 @@ await voice.start();
   (without it the agent hears itself and stops), `play` takes 24 kHz, `playedMs` says how much was
   heard, `silence` stops the sound at once, `close` lets everything go. `decode` is needed only
   with `synthesize`, your own text-to-speech for `say` and for questions.
+- **The first sentence** cannot be spoken over: until the device's echo canceller has learned the
+  loudspeaker, the assistant's own words come back through the microphone. For the first
+  `openingGuardMs` of sound it makes (2500; both transports take it, 0 turns it off) what the
+  microphone hears is taken for silence. `stop()` and a button work at once.
+- **When a streamed voice starts** is your player's to do. Start each piece where `VoiceLead` says:
+  `startOf(next, now)`, both in seconds of your output's clock, `next` being the end of the last
+  piece (0 at the start and after `silence`). It is 0.2 s after a first piece, and up to 0.4 s when
+  pieces keep coming too late. Without a lead the first words stutter on a phone's network.
 - **Your key.** Everything the microphone hears while the session runs, silence too, goes from the
   device to Google under Google's terms for that key: tell the person. The key is asked for with
   each connection, is not stored, and is in no event or error. Never ship your own key in an app:
@@ -706,7 +714,8 @@ await voice.start();
 - **Approvals by voice.** `requestApproval` asks aloud and completes with a decision; give
   `approvals: VoiceApprovalOptions(read: ...)`, your call to a model that reads the reply. A "yes"
   counts only from an input marked `VoiceSource.owner`, begun after the whole question was said.
-  Silence, an unclear reply and a question not said to its end are a "no". `strict` asks for a
+  A "yes" said over the question has it asked once more, and the question heard back through the
+  microphone is no reply. Silence, an unclear reply and a question not said to its end are a "no". `strict` asks for a
   two-digit code as well, or takes only the button (`answerApproval`). What a spoken approval
   cannot prevent is in
   [the web package's list](https://agent.dudko.dev/docs/ui/#the-gemini-live-transport): a function
@@ -780,12 +789,20 @@ ended), `overheard` (the last words not taken as said to the assistant, with an 
   answers a question it is an option of once. Said again as the next words, any stop phrase is an
   option of no question: it stops everything, whatever is asked by then. Other words in between, and
   it can be an answer again.
-- **Autopilot on** (the default; show it): a write that can be undone runs - the workspace's
-  `fs_write` and `fs_delete`, or what your `undoable` says. The workspace keeps no previous version
-  of a file: give your own `undoable` to have those announced as well. Any other write is said
-  aloud and runs after `announceMs` (four seconds), unless somebody speaks or the connection is
-  made again: then it is a question. A change of the app's settings, an app's own call, a server's
-  skill, an explicit rule and a read asked about are always a question.
+- **Autopilot on** (the default; show it): a write runs at once, one that cannot be undone too, and
+  nothing is read out before it. A change of the app's settings, an app's own call, a server's
+  skill, an explicit rule and a read asked about are always a question. So is what a task of another
+  chat asks for.
+- **`announce: true`** has a write that cannot be undone said aloud first. It runs after
+  `announceMs` (four seconds), unless somebody speaks or the connection is made again: then it is a
+  question. The workspace's `fs_write` and `fs_delete` count as undoable, or what your `undoable`
+  says; the workspace keeps no previous version of a file, so give your own `undoable` to have those
+  announced as well.
+- **A question is one short sentence**: what is done and the one argument that tells which (a
+  recipient, a file, an address), then "details on the screen". `toolTitle: (name) => ...` gives a
+  tool's own title to say. The card shows everything: `session.approval.detail`. A "yes" that comes
+  too early or too late to be the answer is never passed to the agent: the question is asked once
+  more.
 - **Autopilot off**: every request is a question: the card, and a spoken yes, whichever answers
   first. Without `approvals.read` only the card allows. A reader that answers
   `VoiceApprovalVerdict.none` - the words were for somebody else, which the model that reads has to
@@ -802,6 +819,13 @@ ended), `overheard` (the last words not taken as said to the assistant, with an 
 - **The words** (`words: VoiceChatWords(...)`): what is said and listened for, in English unless you
   give your own. A call that waits for approval is described by `describeVoiceCall` with your
   sentences (`VoiceCallPhrases`), and a tool can have a whole sentence of its own (`tools`).
+  `voiceWordsFromCatalog(catalog)` makes all of it from a map of strings, English where a key is
+  missing (`englishVoiceCatalog` lists the keys). The web package's catalogs
+  (`@dudko.dev/agent-web-ui/locales/voice/<tag>`, 33 languages) have the same keys: this package
+  carries only the English one.
+- **Accents count** in what is listened for: "annulé" is no "annule". Words written without any are
+  also looked for without them. Words that say only yes (`words.allowPhrases`) are never sent to the
+  agent while a request waits.
 
 What the chain needs of the host:
 
@@ -838,6 +862,7 @@ chain on a model that runs on the device and no `fast` model.
 | `board` | one of its own | your own board, over this chat's agent |
 | `maxConcurrent`, `limits` | 3 (1 on a device's model), none | of its own board |
 | `runOptions()` | - | run options of every task: `limits`, `onEvent`, ... |
+| `onTaskEvent(event, task)`, `onTaskEnd(task)` | - | every event of a task's run, and its end. `task` is a `VoiceTaskRun`: `id`, `sessionId` and `said`, what the person said for this task and nothing else |
 | `fast` | the chat's own model | the chain's model that talks and starts tasks: `VoiceTasksModel(model: ..., credentials: ...)` |
 
 `voice.value.tasks` is a list of `VoiceChatTask`: `id`, `title`, `state` (`queued`, `running`,
@@ -869,7 +894,7 @@ ends; show it while there is anything in it. `stopTask(id)` is for a Stop button
   model quotes, or the one with the assistant's name, else the newest; what was heard before it goes
   along as data. So does the exchange (up to a minute of silence), which may quote a page: a change
   that uses an address, a link or a long number from there that the person did not say is asked
-  about, never only announced. They are compared however they are written (`mailto:`,
+  about, never made or announced by itself. They are compared however they are written (`mailto:`,
   percent-encoded, a link's path, the spaces of a number), but not in base64 and not spelled out
   ("user (at) host"): a guard for what a model copies, not a proof. Dates, times, the workspace's
   file names and what can be undone are not asked for that. The task's title is the model's: for the
@@ -885,9 +910,9 @@ ends; show it while there is anything in it. `stopTask(id)` is for a Stop button
   done of is kept for a minute, and tried again when the person next speaks to the assistant.
 - **Consent:** every task asks about its writes, as a run of a conversation does, and the rules of
   the autopilot above decide. Requests of several tasks are read out one at a time, each with its
-  task's title, and an answer is for that one only. `stop` as the reply stops that task. Changes
-  that cannot be undone are announced one after another, each with a wait of its own; when somebody
-  speaks in one, what the other tasks already wanted to do is asked too. While words of the person
+  task's title, and an answer is for that one only. `stop` as the reply stops that task. With
+  `announce`, changes that cannot be undone are announced one after another, each with a wait of its
+  own; when somebody speaks in one, what the other tasks already wanted to do is asked too. While words of the person
   are still with a model, a change is asked about and not announced: they may forbid it. A looser
   approval mode chosen for the chat does not loosen a task.
 - **A task's question** (`ask_user`) is read out, and answered by words said after it, or on the
@@ -904,7 +929,7 @@ ends; show it while there is anything in it. `stopTask(id)` is for a Stop button
   the person then: a change waits as the chat's card, also in another chat, and is refused after the
   core's approval timeout. A task whose chat is cleared or deleted is stopped, and nothing of it is
   kept. Disposing the controller stops every task; `voice.dispose()` those of its own board (yours
-  goes on).
+  goes on, and the next conversation on it takes its tasks over).
 - **Consent of the app:** a host that asks before anything is sent (in front of `run`) asks here
   too, by overriding `LocalAgentController.beforeTask()`: tasks do not go through `run`.
 - **Tasks share** the workspace's files (the last write wins), the agent's notebook, its MCP
@@ -954,7 +979,8 @@ void show([Object? failure]) {
             question: 'Allow ${asked.name}?', // your words for this call
             attempt: 0,
             waiting: asked.stage != VoiceChatApprovalStage.announcing,
-            detail: jsonEncode(asked.input),
+            detail: now.session.approval?.detail ?? jsonEncode(asked.input),
+            task: now.tasks.where((t) => t.id == asked.taskId).firstOrNull?.title,
             auto: asked.stage == VoiceChatApprovalStage.asking
                 ? null
                 : (line: 'It runs in a moment. Speak to be asked.', stop: 'Stop'),
@@ -1011,7 +1037,7 @@ Dispose the controller after the chat that shows it. Its options (`VoiceScreenOp
 - **A request for approval** (`VoiceViewState.approval`) is a card with Allow and Deny. The card with
   the same id is then left out of the chat, so use the id of the chat's request. `allow` comes only
   from a tap on Allow. With `auto` (an action that runs by itself after a wait) there is one button
-  that answers `deny`.
+  that answers `deny`. `task` names the background task that asks.
 - **A failure** (`error`, or your own `problem`) is shown with what to do about it, Retry and Close;
   closed, it stays closed until the next start.
 - `onMute` adds the microphone's switch: set `muted` in the state and stop listening yourself. Without

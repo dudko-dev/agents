@@ -344,6 +344,75 @@ void main() {
     expect(h.result, isNull);
   });
 
+  test('guard: a yes said before the question was said to its end: asked again after it', () async {
+    final h = Harness()..request();
+    h.begin();
+    await h.clock.advance(500);
+    await h.hear('yes, send it');
+    expect(h.asked, hasLength(1), reason: 'not over itself: the question is said to its end first');
+    await h.finish();
+    expect(h.asked, hasLength(2));
+    expect(h.result, isNull, reason: 'those words allowed nothing');
+    await h.ask();
+    await h.hear('yes');
+    expect(h.result?.decision, VoiceApprovalDecision.allow);
+  });
+
+  const echoed = 'May I use send of mail? To stop it, say no.';
+  // A reader that hears a refusal in whatever says "no".
+  Future<VoiceApprovalVerdict> anyNo(String question, String reply) async =>
+      RegExp(r'\bno\b', caseSensitive: false).hasMatch(reply)
+      ? deny
+      : RegExp('^yes', caseSensitive: false).hasMatch(reply)
+      ? allow
+      : unclear;
+
+  test('guard: the question heard again through the microphone answers nothing', () async {
+    for (final after in [false, true]) {
+      final h = Harness(read: anyNo)..request('a', echoed);
+      h.begin();
+      await h.clock.advance(500);
+      // Also its end, heard as the echo guard still runs.
+      if (after) {
+        await h.finish();
+        await h.clock.advance(100);
+      }
+      expect(
+        await h.hear('use send of mail to stop it say no'),
+        isTrue,
+        reason: 'not for the run either',
+      );
+      expect(h.result, isNull, reason: 'after: $after');
+    }
+  });
+
+  test('guard: a refusal in other words, a short one, or a late one, is no echo', () async {
+    for (final (reply, late) in [
+      ('no, do not send that mail', false),
+      ('say no', false),
+      // Well after the question: whatever it repeats, the person said it.
+      ('to stop it say no', true),
+    ]) {
+      final h = Harness(read: anyNo)..request('a', echoed);
+      h.begin();
+      await h.clock.advance(500);
+      if (late) {
+        await h.finish();
+        await h.clock.advance(1000);
+      }
+      await h.hear(reply);
+      expect(h.result?.decision, VoiceApprovalDecision.deny, reason: reply);
+    }
+  });
+
+  test('the request’s detail is what a screen shows while it is asked', () {
+    final h = Harness()
+      ..requested(VoiceApprovalRequest(id: 'a', question: 'May I send?', detail: 'To bob: hi'));
+    final pending = h.approvals.pending!;
+    expect(pending.detail, 'To bob: hi');
+    expect(VoiceViewApproval.of(pending).detail, 'To bob: hi');
+  });
+
   test('guard: silence is a refusal', () async {
     final h = Harness()..request();
     await h.ask();

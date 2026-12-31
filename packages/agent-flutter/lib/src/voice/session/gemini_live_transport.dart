@@ -21,6 +21,7 @@ import 'gemini_live_audio.dart';
 import 'gemini_live_connection.dart';
 import 'gemini_live_reader.dart';
 import 'gemini_live_socket.dart';
+import 'opening.dart';
 import 'transport.dart';
 
 /// What the model does with a function's result when it comes.
@@ -325,6 +326,7 @@ class GeminiLiveTransport extends VoiceTransport {
     this.turnDetection = const GeminiLiveTurnDetection(),
     this.source = VoiceSource.owner,
     this.synthesize,
+    this.openingGuardMs = voiceOpeningGuardMs,
     this.connect = openGeminiLiveSocket,
     this.now = voiceNow,
     this.setTimer = voiceTimer,
@@ -360,6 +362,11 @@ class GeminiLiveTransport extends VoiceTransport {
   /// Make the audio of [say] and of questions for approval with a text-to-speech model of yours.
   /// Without it Gemini reads them, and a question it reads otherwise than written is refused.
   final SynthesizeSpeech? synthesize;
+
+  /// The first this many ms the assistant is heard in a conversation, its own sound cannot interrupt
+  /// it: the echo canceller has not settled yet. Silence is sent in place of the microphone's sound
+  /// meanwhile. 0: none.
+  final num openingGuardMs;
 
   /// Default: the platform's WebSocket.
   final GeminiLiveConnect connect;
@@ -557,11 +564,15 @@ class _Listening {
         : clip.heard;
   }
 
-  /// Something that may be spoken over is being heard right now.
-  bool get audible {
+  /// Something of the assistant's comes out of the loudspeaker now.
+  bool get sounding {
     final p = playing;
-    return p != null && !asking && heardOf(p.clip) < p.clip.samples;
+    return p != null && heardOf(p.clip) < p.clip.samples;
   }
+
+  /// Something that may be spoken over is being heard right now.
+  bool get audible => sounding && !asking;
+  late final openingGuard = OpeningGuard(o.openingGuardMs);
 
   /// Stop what plays, to go on from there or not at all.
   void halt() {
@@ -1178,6 +1189,10 @@ class _Listening {
 
   void hearMicrophone(Int16List pcm) {
     if (closed) return;
+    // The first words come back before the echo canceller has settled: silence goes instead.
+    if (openingGuard.covers(pcm.length * 1000 / geminiLiveInputRate, sounding)) {
+      pcm = Int16List(pcm.length);
+    }
     if (live) return sendAudio(pcm, now());
     // Nobody was told yet that it listens.
     if (!opened) return;

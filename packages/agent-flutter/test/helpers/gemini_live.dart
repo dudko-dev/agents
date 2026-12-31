@@ -47,6 +47,13 @@ class FakeSocket implements GeminiLiveSocket {
 
   Json get setup => sent.first['setup']! as Json;
 
+  /// How much of the sound it was sent was not silence, in ms.
+  num get loudMs => [
+    for (final m in sent)
+      if ((m['realtimeInput'] as Map?)?['audio'] case {'data': final String data})
+        if (base64.decode(data) case final bytes when bytes.any((b) => b != 0)) bytes.length / 32,
+  ].fold(0, (ms, piece) => ms + piece);
+
   /// What was sent besides the setup and the microphone's sound.
   List<Json> get messages => [...sent.skip(1).where((m) => _audioOf(m) == null)];
   num get audioMs => sent
@@ -163,10 +170,10 @@ class FakeLive {
   GeminiLiveAudio createAudio() => _FakeAudio(this);
 
   /// The microphone hears `ms` of something, while the clock runs.
-  Future<void> hear(num ms) async {
+  Future<void> hear(num ms, {int level = 0}) async {
     for (var t = 0; t < ms; t += 40) {
       await _clock.advance(40);
-      _onAudio?.call(Int16List(640));
+      _onAudio?.call(Int16List(640)..fillRange(0, 640, level));
     }
     await settled();
   }

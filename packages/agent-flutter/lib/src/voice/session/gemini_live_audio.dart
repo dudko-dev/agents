@@ -24,7 +24,10 @@ abstract class GeminiLiveAudio {
     required void Function(Object error) onLost,
   });
 
-  /// Play at 24 kHz, right after what was given before.
+  /// Play at 24 kHz, right after what was given before. A network brings the pieces unevenly: a
+  /// player begins a little after the first of them, and gives itself more time once the sound ran
+  /// out in the middle of an answer. When, `VoiceLead` says: one for each player, asked for every
+  /// piece with where the last one ends and what the output's clock is.
   void play(Int16List pcm);
 
   /// How much of what was given since the last [silence] has been HEARD, in ms.

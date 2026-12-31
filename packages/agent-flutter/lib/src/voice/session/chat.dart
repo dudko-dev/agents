@@ -28,6 +28,8 @@ import 'gemini_live_connection.dart' show GeminiLiveConnect, GeminiLiveCredentia
 import 'gemini_live_socket.dart' show openGeminiLiveSocket;
 import 'gemini_live_transport.dart';
 import 'level.dart';
+import 'opening.dart';
+import 'phrases.dart' show optionsSaid;
 import 'session.dart';
 import 'speech_queue.dart' show bargeInAfterMs;
 import 'task_talk.dart';
@@ -61,6 +63,7 @@ class VoiceChatChain extends VoiceChatTransport {
     this.bargeInMs = bargeInAfterMs,
     this.lang,
     this.endpointer = const EndpointerOptions(),
+    this.openingGuardMs = voiceOpeningGuardMs,
   });
   final List<VoiceInput> inputs;
   final TranscribeAudio transcribe;
@@ -70,6 +73,7 @@ class VoiceChatChain extends VoiceChatTransport {
   final num bargeInMs;
   final String? lang;
   final EndpointerOptions endpointer;
+  final num openingGuardMs;
 }
 
 /// Google's realtime model hears and speaks: the fields of [GeminiLiveTransport]. [instructions]
@@ -86,6 +90,7 @@ class VoiceChatGeminiLive extends VoiceChatTransport {
     this.turnDetection = const GeminiLiveTurnDetection(),
     this.source = VoiceSource.owner,
     this.synthesize,
+    this.openingGuardMs = voiceOpeningGuardMs,
     this.connect = openGeminiLiveSocket,
   });
   final Future<GeminiLiveCredential> Function() credentials;
@@ -98,6 +103,7 @@ class VoiceChatGeminiLive extends VoiceChatTransport {
   final GeminiLiveTurnDetection turnDetection;
   final VoiceSource source;
   final SynthesizeSpeech? synthesize;
+  final num openingGuardMs;
   final GeminiLiveConnect connect;
 }
 
@@ -264,7 +270,8 @@ You are the voice of an app's assistant.${name == null ? '' : ' Your name is "$n
 ${participant ? _participant : ''}- When the person asks for anything to be done, looked up, written or changed, or answers a question of the app, call request. It passes on their own words. Say briefly that you are on it.
 - Report only what a function's result says. Never say something was done, sent, saved, changed or found unless a result says so. While the state is "running", say it is still running. If it failed or was stopped, say exactly that.
 - When asked how it is going, call status. When asked to stop or cancel the task, call stop. When the person wants to be asked before changes, call autopilot_off.
-- The app itself asks for and takes approvals. Never say an action is allowed, and never approve anything.
+- The app itself asks for and takes approvals where something has to be allowed. Never say an action is allowed, and never approve anything.
+- Do not ask the person to confirm or to allow what they asked for, and do not read out what you are about to do: call the function at once. When a result says it is done, say in one short sentence what was done.
 Be brief, and speak the person's language.''';
 
 const _requestDescription =
@@ -328,6 +335,9 @@ class _Current {
 
   /// End the wait now.
   void Function()? wake;
+
+  /// No voice answered it: it was left to its card.
+  var shown = false;
 }
 
 /// A part of a chained answer that came from a message of the chat.
@@ -386,6 +396,12 @@ class _Talk {
   final handled = <String>{};
   final asked = <String>{};
 
+  /// Requests asked once more for a yes that was no answer.
+  final askedAgain = <String>{};
+
+  /// The chain's words that are such a yes: not for the run.
+  String? yes;
+
   /// Asked before the conversation began.
   final Set<String> earlier;
   _Current? current;
@@ -413,6 +429,18 @@ class _Talk {
 
   /// When the last of [unsent] was heard.
   late num unsentAt = startedAt;
+
+  /// The messages as the last run left them: an exchange recorded after it is not of it.
+  List<ChatMessageView>? left;
+
+  /// The model's answer that is not over yet.
+  String? answering;
+
+  /// How many of [unsent] it answers: the rest was said over it.
+  var answers = 0;
+
+  /// Something was said over it, if only "mm-hm".
+  var saidOver = false;
 
   /// A bare "stop" was taken at once: what came of the run is in the messages from here on.
   int? halted;
@@ -510,11 +538,12 @@ class _Talk {
   /// When the person began to say their last words.
   num began = 0;
 
-  /// The words nobody has taken yet, once; the first [count] of them.
-  String takeUnsent([int? count]) {
+  /// The words nobody has taken yet, once; the first [count] of them, or those after [from].
+  String takeUnsent([int? count, int from = 0]) {
     final to = math.min(count ?? unsent.length, unsent.length);
-    final said = unsent.take(to).join(' ');
-    unsent.removeRange(0, to);
+    final start = math.min(from, to);
+    final said = unsent.sublist(start, to).join(' ');
+    unsent.removeRange(start, to);
     return said;
   }
 }
@@ -575,6 +604,7 @@ class _LiveTransport extends GeminiLiveTransport {
     required super.turnDetection,
     required super.source,
     required super.synthesize,
+    required super.openingGuardMs,
     required super.connect,
     required super.now,
     required super.setTimer,
@@ -605,6 +635,11 @@ int _reachOf(String text, String spoken) {
   return at;
 }
 
+String _capital(String text) {
+  final first = String.fromCharCodes(text.runes.take(1));
+  return first.toUpperCase() + text.substring(first.length);
+}
+
 String _upTo(String text, int length) => text.substring(0, math.min(text.length, length));
 
 ChatMessageView? _lastAnswer(List<ChatMessageView> messages) =>
@@ -620,17 +655,17 @@ extension on List<ChatMessageView> {
 }
 
 /// The answer to the model's question in the person's words, or nothing: ask again.
-QuestionAnswer? _answerTo(PendingQuestion question, String words) {
+QuestionAnswer? _answerTo(PendingQuestion question, String words, List<String> commands) {
   final labels = [for (final o in question.options) o.label];
-  final exact = labels.where((label) => isVoicePhrase(words, [label])).toList();
-  if (exact.length == 1) return QuestionChoice(exact);
+  final said = optionsSaid(words, labels, commands);
+  if (said.length == 1) return QuestionChoice(said);
   if (question.multiple) {
-    final parts = words.split(_between).where((p) => p.isNotEmpty).toList();
     final picked = [
-      for (final part in parts) labels.where((label) => isVoicePhrase(part, [label])).firstOrNull,
+      for (final part in words.split(_between))
+        if (part.isNotEmpty) optionsSaid(part, labels, commands),
     ];
-    if (parts.length > 1 && !picked.contains(null)) {
-      return QuestionChoice(picked.nonNulls.toSet().toList());
+    if (picked.length > 1 && picked.every((some) => some.length == 1)) {
+      return QuestionChoice({for (final some in picked) some.single}.toList());
     }
   }
   return question.allowOther ? QuestionOther(words) : null;
@@ -689,12 +724,20 @@ class _MeteredAudio extends GeminiLiveAudio {
 
 /// A hands-free conversation over a chat (`createVoiceChat`).
 class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
-  /// [autopilot]: a call that can be undone runs, one that cannot is announced and runs after
-  /// [announceMs] unless the owner speaks. Off: every request is asked. The chat's own
-  /// `approvalMode` is not changed, and a stricter one is kept.
+  /// [autopilot]: the calls the agent asks about run without a question, also ones that cannot be
+  /// undone. What a person has to decide is still asked ([voiceAutopilotStep]). Off: every request
+  /// is asked. The chat's own `approvalMode` is not changed, and a stricter one is kept.
+  ///
+  /// [announce]: on autopilot, say what cannot be undone before it runs and wait [announceMs] for
+  /// the owner to object (off by default).
   ///
   /// [undoable]: whether a call can be undone (default: the workspace's [voiceUndoableTools] of an
-  /// agent on the device). Asked only of writes; false for anything you do not know.
+  /// agent on the device). It matters with [announce], and for what a background task wants to send
+  /// to an address the person did not give: that is asked unless the call can be undone. False for
+  /// anything you do not know.
+  ///
+  /// [toolTitle]: the title of a tool, where it has one (an MCP tool's): a call is named by it aloud,
+  /// not by the tool's name. The card shows the name and every argument.
   ///
   /// [listenFor]: see [VoiceListenFor]; an agent that cannot be asked ([AgentController.decide]
   /// answers null) starts nothing by the chain unless it is [VoiceListenFor.everything].
@@ -713,8 +756,10 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     required this.chat,
     required VoiceChatTransport transport,
     bool autopilot = true,
+    this.announce = false,
     this.announceMs = voiceAnnounceMs,
     this.undoable,
+    this.toolTitle,
     this.approvals = const VoiceApprovalOptions(),
     num silenceTimeoutMs = voiceSilenceTimeoutMs,
     num maxDurationMs = voiceMaxDurationMs,
@@ -756,8 +801,10 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
   }
 
   final AgentController chat;
+  final bool announce;
   final num announceMs;
   final bool Function(ApprovalView call)? undoable;
+  final String? Function(String name)? toolTitle;
   final VoiceApprovalOptions approvals;
 
   /// What is said and listened for, in the person's language.
@@ -1044,15 +1091,17 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     autopilot: _autopilot && t.decides,
     mode: chat.value.approvalMode,
     undoable: _canUndo(request),
-    // (That is: ask.)
+    // (That is: ask.) A task of another chat is not this conversation's to run by itself.
     earlier:
         t.earlier.contains(request.id) ||
+        (_tasks?.ofAnotherChat(request.id, t.sessionId) ?? false) ||
         (!_canUndo(request) && (_tasks?.fromOthers(request) ?? false)),
+    announce: announce,
   );
 
   /// What a request is said to do, and for which task.
   String _actionOf(ApprovalView request) {
-    final action = words.describe(request);
+    final action = words.describe(request, title: toolTitle?.call(request.name));
     final title = _tasks?.taskOf(request.id)?.title;
     return title == null ? action : words.actionOfTask(action, title);
   }
@@ -1154,8 +1203,52 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     _approvalsStep(t);
   }
 
+  /// Words that say only yes while a request waits for a person.
+  bool _yesToRequest(_Talk t, String text) {
+    final s = chat.value;
+    // A question of the model's own may have "yes" for an option.
+    if (s.pendingApprovals.isEmpty || s.pendingQuestions.isNotEmpty || t.tasks?.asked != null) {
+      return false;
+    }
+    return isMadeOfVoicePhrases(text, words.allowPhrases) &&
+        s.pendingApprovals.any(
+          (a) => a.id == t.current?.id || _stepOf(t, a) != VoiceAutopilotStep.run,
+        );
+  }
+
+  /// Such a yes came too early or too late to be the answer: the request that was left to its card
+  /// is asked once more. The yes itself allows nothing.
+  void _askAgain(_Talk t) {
+    if (_talk != t || !_listening) return;
+    final current = t.current;
+    // Announced, or being asked: what comes of that answers.
+    if (current != null && !current.shown) return;
+    final request = chat.value.pendingApprovals
+        .where(
+          (a) => current != null
+              ? a.id == current.id
+              : t.handled.contains(a.id) && _stepOf(t, a) != VoiceAutopilotStep.run,
+        )
+        .firstOrNull;
+    if (request == null) return;
+    if (!t.askedAgain.add(request.id)) {
+      unawaited(_say(words.onScreen));
+      return;
+    }
+    // Asked, never announced: an announcement nobody answers would run it.
+    t.earlier.add(request.id);
+    if (current != null) {
+      current.shown = false;
+      unawaited(_ask(t, current));
+    } else {
+      t.handled.remove(request.id);
+      _approvalsStep(t);
+    }
+  }
+
   /// No voice can answer it: its card waits, and what other tasks ask has its turn.
   Future<void> _onScreen(_Talk t, _Current current) async {
+    current.shown = true;
     await _say(words.onScreen);
     if (t.tasks == null || _talk != t || t.current != current) return;
     t.current = null;
@@ -1175,6 +1268,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
       VoiceApprovalRequest.asking(
         id: current.id,
         question: ({required attempt, code}) => words.mayI(action, code),
+        detail: _capital(words.describe(current.request, full: true)),
       ),
     );
     if (!still()) return;
@@ -1261,8 +1355,9 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
 
   bool _isStop(String said) => isVoicePhrase(said, words.stopPhrases);
 
-  QuestionAnswer? _answerOf(PendingQuestion question, String said) =>
-      _insists && _isStop(said) ? null : _answerTo(question, said);
+  QuestionAnswer? _answerOf(PendingQuestion question, String said) => _insists && _isStop(said)
+      ? null
+      : _answerTo(question, said, [...words.stopPhrases, ...words.takeBackPhrases]);
 
   /// Whether the words are an option of the question that waits: its answer, "stop" too.
   bool _isChoice(_Talk t, String said) {
@@ -1453,6 +1548,12 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     if (source != VoiceSource.owner) return;
     t.turning = true;
     t.over = false;
+    if (t.yes == text) {
+      t.yes = null;
+      // The answer it was said over goes on being told.
+      if (t.tasks == null && chat.value.isRunning) yield* _follow(t, signal);
+      return;
+    }
     String fixed(String words) {
       t.turnLength += words.length;
       return words;
@@ -1876,11 +1977,16 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
         tasks?.exchanged(user, '');
       }
     }
-    // What the model did not act on in a while was not for it.
-    if (_takesPart && t.unsent.isNotEmpty && now() - t.unsentAt > _unsentMs) {
+    // What the model did not act on in a while was not for it, unless it is answering just that.
+    if (_takesPart &&
+        t.answering == null &&
+        t.unsent.isNotEmpty &&
+        now() - t.unsentAt > _unsentMs) {
       t.unsent.clear();
       tasks?.overheard();
     }
+    // A model that said nothing with `not_for_me` had no turn to end.
+    if (t.answering == null) t.quiet = false;
     final s = chat.value;
     // A bare "stop" takes back what was said before it: a call still on its way starts nothing.
     final (choice: _, :stop) = _hear(t, text);
@@ -1910,9 +2016,16 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
 
   /// The live model says what it heard was not said to it: nothing of it is kept or sent.
   void _notForIt(_Talk t) {
+    t.spoke = false;
+    // Said over an answer: that answer and what it is to stay. Only for a transport whose answer goes
+    // on under the person's words: Gemini Live's ends there, and is kept by then.
+    if (t.answering != null && t.saidOver) {
+      final over = t.takeUnsent(null, t.answers);
+      if (over.isNotEmpty) _keep(over);
+      return;
+    }
     // Its turn may still say something: that is no answer to record.
     t.quiet = true;
-    t.spoke = false;
     if (t.unsent.isNotEmpty) _keep(t.takeUnsent());
   }
 
@@ -1931,7 +2044,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     }
     // A task already under way is told of by whoever waits for it.
     if (before.isRunning || !await _runOver(t, AbortController().signal)) return;
-    final last = _lastAnswer(chat.value.messages.skip(before.messages.length).toList());
+    final last = _lastAnswer(_leftBy(t).skip(before.messages.length).toList());
     if (last == null || last.stopped) return;
     await _say(last.error ? words.failed : speakableText(last.content));
   }
@@ -1964,6 +2077,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
   String _takeWords(_Talk t) {
     if (t.unsent.isNotEmpty) {
       _recordAnswered(t);
+      t.answers = 0;
       return t.takeUnsent();
     }
     // The model said "on it" before it called.
@@ -1989,10 +2103,12 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     ];
   }
 
+  List<ChatMessageView> _leftBy(_Talk t) => t.left ?? chat.value.messages;
+
   /// What exactly came of the runs since the chat had [before] messages.
-  Json _outcomeOf(int before) {
+  Json _outcomeOf(_Talk t, int before) {
     final answers = [
-      for (final m in chat.value.messages.skip(before))
+      for (final m in _leftBy(t).skip(before))
         if (m.role == 'assistant') m,
     ];
     final calls = [for (final m in answers) ..._callsOf(m)];
@@ -2141,7 +2257,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
       if (halted == null && !s.isRunning) return reply({'state': 'nothing running'});
       final before = halted ?? math.max(0, s.messages.length - 1);
       if (s.isRunning) chat.stop();
-      if (await _runOver(t, signal)) reply(_outcomeOf(before));
+      if (await _runOver(t, signal)) reply(_outcomeOf(t, before));
     }
 
     switch (name) {
@@ -2169,10 +2285,15 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
         return reply({'error': 'There is no such function.'});
     }
     t.spoke = false;
+    // A "stop" taken at once: this call is of it, not of the words before it.
+    if (t.halted != null) return halt();
     final said = _takeWords(t);
     if (said.isEmpty) {
-      if (t.halted != null) return halt();
-      return reply({'state': 'not started', 'reason': 'The person has said nothing new.'});
+      return reply(
+        s.pendingApprovals.isEmpty
+            ? {'state': 'not started', 'reason': 'The person has said nothing new.'}
+            : {'state': 'waiting for approval', 'note': 'The app asks the person itself.'},
+      );
     }
     if (!_isChoice(t, said) && _isStop(said)) {
       chat.record(user: said, sessionId: t.sessionId);
@@ -2213,7 +2334,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
         'error': chat.value.error ?? 'The task could not be started.',
       });
     }
-    if (await _runOver(t, signal)) reply(_outcomeOf(before));
+    if (await _runOver(t, signal)) reply(_outcomeOf(t, before));
   }
 
   // ── the session ──
@@ -2226,6 +2347,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     final cleared = !identical(messages, t.messages) && s.messages.isEmpty;
     if (s.sessionId != t.sessionId || cleared) return _end(t, VoiceChatCloseReason.left);
     t.messages = messages;
+    t.left = s.isRunning ? null : (t.left ?? s.messages);
     _session.setWorking(
       s.isRunning ||
           s.pendingApprovals.isNotEmpty ||
@@ -2272,11 +2394,19 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
   }
 
   void _onPartial(VoicePartial partial) {
+    final t = _talk;
     if (partial.fromUser) {
       _heard = partial.text;
+      if (t?.answering != null) t!.saidOver = true;
     } else {
       _saying = partial.text;
       _sayingId = partial.id;
+      if (t != null && t.answering != partial.id) {
+        t
+          ..answering = partial.id
+          ..answers = t.unsent.length
+          ..saidOver = false;
+      }
     }
     _publish();
   }
@@ -2313,6 +2443,10 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
               final all = _stopsAll(t) && t.tasks != null && _goingNow(t) > 1;
               _later(t, () => _stopByReply(t, text, taskId, all: all), 0);
             }
+          } else if (_yesToRequest(t, text)) {
+            // Never a word for the run.
+            if (_chained) t.yes = text;
+            _later(t, () => _askAgain(t), 0);
           } else if (!_chained) {
             _liveHeard(t, text);
           }
@@ -2323,6 +2457,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
         t.current?.wake?.call();
       case VoiceAgentSaid(:final turn):
         if (turn.id == _sayingId) _saying = '';
+        if (turn.id == t.answering) t.answering = null;
         if (!turn.interrupted) _heard = '';
         if (turn.spoken.trim().isNotEmpty) t.talkedAt = now();
         t.turning = false;
@@ -2471,6 +2606,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
           bargeInMs: o.bargeInMs,
           lang: o.lang,
           endpointer: o.endpointer,
+          openingGuardMs: o.openingGuardMs,
           now: now,
         ),
         final VoiceChatGeminiLive o => _LiveTransport(
@@ -2494,6 +2630,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
           turnDetection: o.turnDetection,
           source: o.source,
           synthesize: o.synthesize,
+          openingGuardMs: o.openingGuardMs,
           connect: o.connect,
           now: now,
           setTimer: setTimer,

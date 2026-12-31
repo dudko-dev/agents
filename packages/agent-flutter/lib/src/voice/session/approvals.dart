@@ -21,6 +21,8 @@ import 'dart:math' as math;
 
 import 'package:dudko_agent/dudko_agent.dart' show AbortController, AbortSignal;
 
+import 'own_words.dart' show isSameWord, wordsOf;
+
 /// Whose voice it is: the owner's own microphone, or anybody else's channel (a call).
 enum VoiceSource { owner, other }
 
@@ -59,17 +61,20 @@ enum VoiceApprovalStrictness {
 }
 
 class VoiceApprovalRequest {
-  VoiceApprovalRequest({required this.id, required String question})
+  VoiceApprovalRequest({required this.id, required String question, this.detail})
     : question = (({required attempt, code}) => question);
 
   /// A question made anew every time it is asked; with [VoiceApprovalStrictness.code] it must say
   /// `code`.
-  const VoiceApprovalRequest.asking({required this.id, required this.question});
+  const VoiceApprovalRequest.asking({required this.id, required this.question, this.detail});
 
   final String id;
 
   /// What the agent asks, naming the whole action ("Send the report to Ivan by e-mail?").
   final String Function({required int attempt, String? code}) question;
+
+  /// Everything about it, for a screen: the question says it short.
+  final String? detail;
 }
 
 enum VoiceApprovalReason {
@@ -146,11 +151,15 @@ class PendingVoiceApproval {
     required this.attempt,
     required this.strict,
     required this.waiting,
+    this.detail,
   });
   final String id;
 
   /// The question as it was last asked.
   final String question;
+
+  /// The request's [VoiceApprovalRequest.detail].
+  final String? detail;
   final int attempt;
   final VoiceApprovalStrictness strict;
 
@@ -162,11 +171,12 @@ class PendingVoiceApproval {
       other is PendingVoiceApproval &&
       other.id == id &&
       other.question == question &&
+      other.detail == detail &&
       other.attempt == attempt &&
       other.strict == strict &&
       other.waiting == waiting;
   @override
-  int get hashCode => Object.hash(id, question, attempt, strict, waiting);
+  int get hashCode => Object.hash(id, question, detail, attempt, strict, waiting);
 }
 
 const voiceApprovalTimeoutMs = 30000;
@@ -175,6 +185,26 @@ const voiceApprovalEchoGuardMs = 250;
 
 /// A question that has not been said to its end by then never will be.
 const _askCapMs = 60000;
+
+/// Fewer words than this are never taken for an echo: "no" stands, whatever the question says.
+const _echoWords = 4;
+const _echoShare = 0.8;
+
+/// Whether a reply is the question heard again: nearly all of its words, in the question's order.
+bool _isEcho(String reply, String question) {
+  final heard = wordsOf(reply);
+  if (heard.length < _echoWords) return false;
+  final asked = wordsOf(question);
+  var from = 0;
+  var found = 0;
+  for (final said in heard) {
+    final at = asked.indexWhere((q) => isSameWord(q.word, said.word), from);
+    if (at < 0) continue;
+    found++;
+    from = at + 1;
+  }
+  return found >= heard.length * _echoShare;
+}
 
 /// Set a timer; gives what cancels it.
 typedef VoiceSetTimer = void Function() Function(void Function() run, num ms);
@@ -217,6 +247,9 @@ class _Current {
   /// Counts what the owner says, begun and ended: an "allow" read before the last is out of date.
   var version = 0;
   var earlyAsked = false;
+
+  /// A "yes" was said over it: asked again as soon as it has been said.
+  var again = false;
 
   /// Aborts the asking and the reading.
   final controller = AbortController();
@@ -274,6 +307,7 @@ class VoiceApprovals {
     final c => PendingVoiceApproval(
       id: c.request.id,
       question: c.question,
+      detail: (c.request.detail ?? '').isEmpty ? null : c.request.detail,
       attempt: c.attempt,
       strict: _options.strict,
       waiting: c.askedAt != null,
@@ -345,11 +379,14 @@ class VoiceApprovals {
         mine &&
         !_speaking &&
         utterance.at >= math.max(c.askedAt ?? double.infinity, _quietAt) + _echoGuardMs;
+    // The agent's own question, come back through the microphone, answers nothing: not even "no".
+    // (What begins once the echo guard is over is the person's, whatever it repeats.)
+    final echo = !counts && _isEcho(reply, c.question);
     // Also when nothing is left of it: a lost "no" must not leave the "yes" before it standing.
     if (incomplete && (counts || (mine && c.said.isNotEmpty))) c.incomplete = true;
     if (counts && reply.isNotEmpty) {
       c.said.add(reply);
-    } else if (mine && reply.isNotEmpty) {
+    } else if (mine && reply.isNotEmpty && !echo) {
       unawaited(_read(c, reply, counts: false));
     }
     // Read as a whole, and again after a noise: "yes" is not lost by a cough.
@@ -414,6 +451,7 @@ class VoiceApprovals {
   void _ask(_Current c) {
     c.attempt++;
     c.askedAt = null;
+    c.again = false;
     c.deadline = double.infinity;
     c.said = [];
     c.incomplete = false;
@@ -457,6 +495,7 @@ class VoiceApprovals {
     }
     if (_current != c || c.attempt != attempt) return;
     if (!completed) return _settle(c, VoiceApprovalDecision.deny, VoiceApprovalReason.notSpoken);
+    if (c.again) return _ask(c);
     final askedAt = c.askedAt = _now();
     c.deadline = askedAt + _options.timeoutMs;
     c.clearTimer?.call();
@@ -509,9 +548,14 @@ class VoiceApprovals {
     if (!counts) {
       // "Yes" over the end of the question: it never counts, but the person thinks they have
       // answered - asked again, once.
-      if (allow && c.askedAt != null && !c.earlyAsked && c.attempt < _maxAsks) {
+      if (allow && !c.earlyAsked && c.attempt < _maxAsks) {
         c.earlyAsked = true;
-        _ask(c);
+        // A question still being said is said to its end first.
+        if (c.askedAt == null) {
+          c.again = true;
+        } else {
+          _ask(c);
+        }
       }
       return;
     }

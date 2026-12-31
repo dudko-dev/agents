@@ -21,6 +21,7 @@ String _step({
   String mode = 'autopilot',
   bool undoable = true,
   bool earlier = false,
+  bool announce = true,
   Map<String, Object?> over = const {},
 }) => voiceAutopilotStep(
   _call(over),
@@ -28,6 +29,7 @@ String _step({
   mode: mode,
   undoable: undoable,
   earlier: earlier,
+  announce: announce,
 ).name;
 
 /// Feed [ms] of a level in frames of 20 ms; what was judged of the last.
@@ -45,6 +47,36 @@ void main() {
     expect(_step(undoable: false), 'announce');
     expect(_step(mode: 'ask-writes'), 'run');
     expect(_step(mode: 'ask-writes', undoable: false), 'announce');
+  });
+
+  test('guard: by default nothing is announced, and what a person decides is asked', () {
+    expect(
+      voiceAutopilotStep(
+        _call(),
+        autopilot: true,
+        mode: 'autopilot',
+        undoable: false,
+        earlier: false,
+      ),
+      VoiceAutopilotStep.run,
+    );
+    expect(_step(announce: false), 'run');
+    expect(_step(announce: false, undoable: false, mode: 'ask-writes'), 'run');
+    expect(_step(announce: false, undoable: false, autopilot: false), 'ask');
+    expect(_step(announce: false, undoable: false, earlier: true), 'ask');
+    for (final mode in ['ask-all', 'read-only']) {
+      expect(_step(announce: false, undoable: false, mode: mode), 'ask');
+    }
+    for (final over in <Map<String, Object?>>[
+      {'rule': 'mail__*'},
+      {'readOnly': true},
+      {
+        'mcpSkills': ['s/n'],
+      },
+      {'beyondGrant': true},
+    ]) {
+      expect(_step(announce: false, undoable: false, over: over), 'ask', reason: '$over');
+    }
   });
 
   test('guard: off, from before the conversation, or a stricter chat: asked', () {
@@ -74,6 +106,7 @@ void main() {
         'mcpSkills': ['s/n'],
       },
       {'readOnly': true},
+      {'beyondGrant': true},
     ]) {
       expect(_step(over: over), 'ask', reason: '$over');
       expect(_step(undoable: false, over: over), 'ask', reason: '$over');
@@ -96,6 +129,7 @@ void main() {
         address: (url) => 'на $url',
         tool: (tool, server) => 'инструмент $tool${server == null ? '' : ' из $server'}',
         more: 'и ещё на экране',
+        details: 'подробности на экране',
         on: 'вкл',
         off: 'выкл',
         tools: {
@@ -103,19 +137,26 @@ void main() {
         },
       ),
     );
-    String said(Map<String, Object?> over) => say(_call(over));
+    String said(Map<String, Object?> over, {bool full = false}) => say(_call(over), full: full);
     expect(
       said({
         'input': {'to': 'bob'},
       }),
-      'инструмент send из mail: to bob',
+      'инструмент send из mail: bob',
     );
+    final write = {
+      'name': 'fs_write',
+      'input': {'path': '/a\u202e.md', 'content': 'x'},
+    };
+    // Said whole, and that there is more; on a card, only when nothing is left out of it.
+    expect(said(write), 'записать файл /a .md, подробности на экране');
+    expect(said(write, full: true), 'инструмент fs write: path /a .md, content x');
     expect(
       said({
         'name': 'fs_write',
-        'input': {'path': '/a\u202e.md', 'content': 'x'},
-      }),
-      'записать файл /a .md',
+        'input': {'path': '/a.md'},
+      }, full: true),
+      'записать файл /a.md',
     );
     // Cut, and said to be; a tool it has no words for, and one that gives none, are said as any.
     expect(
@@ -130,7 +171,7 @@ void main() {
         'name': 'fs_write',
         'input': {'content': 'x'},
       }),
-      'инструмент fs write: content x',
+      'инструмент fs write, подробности на экране',
     );
     expect(
       said({
@@ -146,24 +187,81 @@ void main() {
     );
   });
 
-  test('what is said of a call', () {
-    String describe(Map<String, Object?> over) => words.describe(_call(over));
+  test('guard: a call is said short: what, the one telling argument, that there is more', () {
+    String describe(Map<String, Object?> over, {String? title, bool full = false}) =>
+        words.describe(_call(over), title: title, full: full);
     expect(
       describe({
-        'input': {'to': 'bob', 'body': 'hi'},
+        'input': {'body': 'hi', 'subject': 'News', 'to': 'bob@files.example'},
       }),
-      'use send of mail: to bob, body hi',
+      'use send of mail: bob@files.example, details on the screen',
     );
+    // Recipient, file, address, title: the first there is. A list is said, its names as they are.
+    expect(
+      describe({
+        'input': {
+          'to': ['ann', 'bob'],
+        },
+      }),
+      'use send of mail: ann, bob',
+    );
+    expect(
+      describe({
+        'name': 'docs__read',
+        'input': {'max': 3, 'filePath': '/a.md'},
+      }),
+      'use read of docs: /a.md, details on the screen',
+    );
+    expect(
+      describe({
+        'name': 'docs__add',
+        'input': {'subject': 'News', 'url': 'https://a.example'},
+      }),
+      'use add of docs: https://a.example, details on the screen',
+    );
+    // Nothing telling: no value is read out, and it is said that there is something.
+    for (final input in [
+      {'body': 'hi'},
+      {
+        'to': {'name': 'bob'},
+      },
+      {'to': ''},
+    ]) {
+      expect(describe({'input': input}), 'use send of mail, details on the screen');
+    }
     expect(describe({'name': 'run_js', 'input': null}), 'use run js');
+    expect(describe({'name': 'run_js'}), 'use run js');
+    // The tool's own title, cut, in place of its name.
+    expect(
+      describe({
+        'input': {'to': 'bob'},
+      }, title: 'Send\u202e an e-mail'),
+      'use Send an e-mail of mail: bob',
+    );
+    expect(describe({}, title: 'T' * 500).length, lessThan(100));
     expect(
       describe({'name': 'fs_write', 'summary': 'notes.md, 3 lines'}),
       'use fs write: notes.md, 3 lines',
     );
+    expect(
+      describe({
+        'name': 'web_fetch',
+        'input': {'url': 'https://api.example/v1', 'method': 'POST', 'body': '{}'},
+        'siteWrite': {
+          'method': 'POST',
+          'url': 'https://api.example/v1',
+          'host': 'api.example',
+          'body': '{}',
+          'headers': <String>[],
+        },
+      }),
+      'use web fetch: POST https://api.example/v1, details on the screen',
+    );
     // Nothing that hides or reorders the words, and no endless value.
     final long = describe({
-      'input': {'body': 'a\n\u202eb ${'x' * 400}'},
+      'input': {'to': 'a\n\u202eb ${'x' * 400}'},
     });
-    expect(long, matches(r'^use send of mail: body a b x+ and more, on the screen$'));
+    expect(long, matches(r'^use send of mail: a b x+, details on the screen$'));
     expect(long.length, lessThan(180));
     expect(
       describe({
@@ -190,18 +288,23 @@ void main() {
       }),
       'change the setting "Search" from off to on. It costs more',
     );
+    final connect = {
+      'change': {
+        'kind': 'action',
+        'id': 'connect',
+        'label': 'Connect a server',
+        'lines': [
+          {'label': 'Name', 'value': 'Docs'},
+        ],
+        'url': 'https://example.com/mcp',
+      },
+    };
     expect(
-      describe({
-        'change': {
-          'kind': 'action',
-          'id': 'connect',
-          'label': 'Connect a server',
-          'lines': [
-            {'label': 'Name', 'value': 'Docs'},
-          ],
-          'url': 'https://example.com/mcp',
-        },
-      }),
+      describe(connect),
+      'do "Connect a server", at https://example.com/mcp, details on the screen',
+    );
+    expect(
+      describe(connect, full: true),
       'do "Connect a server", Name Docs, at https://example.com/mcp',
     );
     expect(
@@ -209,6 +312,46 @@ void main() {
         'skill': {'server': 'docs', 'name': 'docs/pdf'},
       }),
       'read the skill "docs/pdf" of the server docs',
+    );
+  });
+
+  test('guard: in full, for a card: every argument, uncut, under the tool’s own name', () {
+    String full(Map<String, Object?> over) =>
+        words.describe(_call(over), full: true, title: 'A friendly title');
+    expect(
+      full({
+        'input': {'to': 'bob', 'body': 'x' * 400},
+      }),
+      'use send of mail: to bob, body ${'x' * 400}',
+    );
+    expect(
+      full({
+        'name': 'fs_write',
+        'input': {'path': 'notes.md', 'content': 'hi'},
+      }),
+      'use fs write: path notes.md, content hi',
+    );
+    expect(
+      full({
+        'name': 'fs_delete',
+        'input': {'path': 'notes.md'},
+      }),
+      'use fs delete: path notes.md',
+    );
+    expect(
+      full({
+        'name': 'fs_write',
+        'summary': '3 lines',
+        'input': {'path': 'a.md', 'content': 'x'},
+      }),
+      'use fs write: 3 lines. path a.md, content x',
+    );
+    // Even here not without an end, and said to be cut.
+    expect(
+      full({
+        'input': {'body': 'x' * 20000},
+      }),
+      endsWith('and more, on the screen'),
     );
   });
 
@@ -236,6 +379,57 @@ void main() {
     // Letters of any language, not only of English.
     expect(isVoicePhrase('Стоп.', ['стоп']), isTrue);
     expect(isVoicePhrase('ΑΚΥΡΩΣ', ['ακυρως']), isTrue);
+  });
+
+  test('guard: only yes: one or several of the allow phrases, and nothing else', () {
+    final allow = words.allowPhrases;
+    for (final said in ['Yes', 'yes, send it!', 'OK. Go ahead, please', 'Sure, do it']) {
+      expect(isMadeOfVoicePhrases(said, allow), isTrue, reason: said);
+    }
+    for (final said in [
+      'yes, but not now',
+      'send it to Bob',
+      'do not send it',
+      'no',
+      'yesterday',
+      '',
+      'please',
+    ]) {
+      expect(isMadeOfVoicePhrases(said, allow), isFalse, reason: said);
+    }
+    // Scripts without spaces, and letters written without their accents.
+    expect(isMadeOfVoicePhrases('はい、どうぞ', ['はい', 'どうぞ']), isTrue);
+    expect(isMadeOfVoicePhrases('si, envia-lo', ['sí', 'envia lo']), isTrue);
+  });
+
+  group('the first sound', () {
+    test('a piece starts 0.2 s ahead, later while the sound keeps running out', () {
+      final lead = VoiceLead();
+      var next = 0.0;
+      double start(double now) {
+        final at = lead.startOf(next, now);
+        // Pieces of half a second.
+        next = at + 0.5;
+        return double.parse(at.toStringAsFixed(3));
+      }
+
+      expect([start(10), start(10.1)], [10.2, 10.7], reason: 'the next right after the one before');
+      // Ran out at 11.2: given more time, and more again, up to 0.4 s.
+      expect([start(11.4), start(12.4), start(13.5)], [11.7, 12.8, 13.9]);
+      expect(start(20), 20.2, reason: 'long after: something new begins');
+      // So it does after it was silenced.
+      next = 0;
+      expect(start(21), 21.2);
+    });
+
+    test('guard: only the assistant’s own sound uses the guard up, and it ends', () {
+      final guard = OpeningGuard();
+      expect(guard.covers(5000, false), isFalse);
+      expect(guard.left, 2500);
+      expect([guard.covers(2400, true), guard.covers(400, true)], [true, true]);
+      expect((guard.left, guard.covers(20, true)), (0, false));
+      expect(OpeningGuard(0).covers(20, true), isFalse);
+    });
   });
 
   group('the detector', () {

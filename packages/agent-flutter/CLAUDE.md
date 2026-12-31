@@ -179,14 +179,21 @@ avoided goes in the README.
   one, the Unicode normalization is `unorm_dart`'s. NOT ported: the browser's sound of
   `gemini-live-audio.ts` and the browser's detector of `detector.ts` (its worklet).
   The conversation that drives a chat, ported file for file too: `chat.dart` (`VoiceChat`:
-  `createVoiceChat`), `addressed.dart` (was it said to the assistant), `chat_words.dart`, `autopilot.dart` (`voiceAutopilotStep`), `choose.dart`,
+  `createVoiceChat`), `addressed.dart` (was it said to the assistant), `chat_words.dart` (the
+  defaults, `describeVoiceCall`), `phrases.dart` (stop, options, yes: which phrase was said),
+  `words_catalog.dart` (`locales/voice/build.ts`; of the web's 33 catalogs only `en.ts` is here,
+  without the token budget of the tasks, which the port has not), `opening.dart` (the guard of the
+  first sound; `VoiceLead` is for the host's player), `autopilot.dart` (`voiceAutopilotStep`),
+  `choose.dart`,
   `level.dart`, `detector.dart` (`EnergyVad`; `EnergyVoiceDetector` cuts a host's PCM into frames),
   and its BACKGROUND TASKS: `tasks.dart` (the board, the dispatcher's tools, the news),
   `own_words.dart` (which of the person's words a task gets), `addresses.dart`, `task_talk.dart`,
   `task_words.dart`, `reply_question.dart`, and `ChatTaskHost` (`controller.dart`,
   `local_controller.dart`). The pure parts are held to the TypeScript by
   `tool/gen_voice_task_fixtures.mjs` (`test/voice_task_fixtures_test.dart`; `VOICE_UI_DIR` names
-  another agent-web-ui). Different on purpose: there is no `Intl.Segmenter`, so a script written
+  another agent-web-ui), and the phrases, `describeVoiceCall`, `opening.dart` and the words of
+  fourteen real catalogs by `tool/gen_voice_words_fixtures.mjs` (`test/voice_words_fixtures_test.dart`).
+  Different on purpose: what is cut in a description has no blank left before the comma; there is no `Intl.Segmenter`, so a script written
   without spaces is taken character by character (a part is matched with a neighbour), and left out
   of the fixtures; the option is `tasks: null`, not `false`; `beforeTask` is a host's consent. Its
   tests are ported case by case: `voice_chat_tasks`, `voice_tasks_words`, `voice_own_words`,
@@ -198,7 +205,8 @@ avoided goes in the README.
   `voice_autopilot` (with the detector and `voiceWays`), `voice_chat`, `voice_chat_live`, `voice_addressed`,
   `controller_voice`, `controller_voice_lanes` (`test/*_test.dart`; `test/helpers/voice_chat.dart` is a real core with a
   scripted model, `voice_sound.dart` the microphone and loudspeaker). No counterpart here: a run of
-  another tab, a core with no mode per run. A follow-up of a run that asked about its writes asks
+  another tab, a core with no mode per run, one token budget for all tasks with its question (the
+  Dart core's board cannot begin it anew), the tasks' tokens in the chat's total. A follow-up of a run that asked about its writes asks
   too, shown or not (the web's shown one only while a view still holds the chat). Not tried with a real
   microphone, on a device or against Google's servers.
   The conversation's SCREEN is an entry of its own too (`lib/voice_screen.dart`, `voice/screen/`):
@@ -509,8 +517,11 @@ otherwise than written never heard; what the model does of an overheard "yes" re
 credential in no event, error or log - the `guard:` tests of `test/voice_approvals_test.dart`,
 `test/voice_session_test.dart`, `test/voice_gemini_live_test.dart`,
 `test/voice_live_socket_test.dart`), the voice conversation (nothing
-held or opened before `start()`; what runs by itself, is announced or is asked -
-`voiceAutopilotStep`, a server agent's requests always asked; a held run asking to its end and in
+held or opened before `start()`; what runs by itself, is announced (off by default) or is asked -
+`voiceAutopilotStep`, a server agent's requests always asked, another chat's task too; a yes that is
+no answer allowing nothing, never sent to the run, asked again once and never announced then; the
+question heard back no reply; an option said with its accents, each of several clear; the first
+2.5 s of the assistant's sound not spoken over; a held run asking to its end and in
 its follow-up; no announced call after anybody spoke, may have spoken unheard, the card
 answered, autopilot went off or the conversation is closing; autopilot switched on by the button
 only; only the owner drives, stops or approves; the chain starting nothing without a clear "addressed"
@@ -519,7 +530,7 @@ sent once and by the person only, the name cleaned; a server's skill on the card
 functions carry the person's words, never the model's, and say only what happened; a recording
 never read with older sound, a clipped one never a yes; every end releasing the microphone, the
 timers and the hold - the `guard:` tests of `test/voice_autopilot_test.dart`,
-`test/controller_voice_lanes_test.dart`,
+`test/voice_words_fixtures_test.dart`, `test/controller_voice_lanes_test.dart`,
 `test/voice_chat_test.dart`, `test/voice_addressed_test.dart`,
 `test/voice_chat_live_test.dart`, `test/voice_chained_test.dart`,
 `test/voice_speech_queue_test.dart`, `test/controller_voice_test.dart`), the conversation's screen
@@ -530,7 +541,7 @@ never answering the next; a failure put away staying away; the state told and ne
 focus never into the message box by itself; nothing moving with reduced motion - the `guard:`
 groups of `test/voice_screen_test.dart`), background tasks by voice
 (an order only of the person's words, one part once; a change with an address they did not say
-asked; nothing started by words for somebody else; "never mind" taking back the latest request only;
+asked; a host told the person's own words only (`VoiceTaskRun.said`); nothing started by words for somebody else; "never mind" taking back the latest request only;
 an option's words before the stop words, but a stop phrase only once: the next one in a row is no
 option and stops everything, several tasks too, and without tasks only when it was begun after the
 question was read out (`_goesOn`, `_insists`, `_Talk.read` / `began` in `chat.dart`); a turn that only started tasks told

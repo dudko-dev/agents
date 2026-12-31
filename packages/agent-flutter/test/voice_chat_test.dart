@@ -27,6 +27,40 @@ Future<void> _asked(Chained h, TestChat c) async {
   await h.tick();
 }
 
+/// What the chat is answered when [said] is the reply to a question with these options.
+Future<List<String>> _answersTo(
+  List<String> labels,
+  String said, {
+  bool multiple = false,
+  VoiceChatWords words = const VoiceChatWords(),
+}) async {
+  final chat = NotingChat({'isReady': true, 'isRunning': true});
+  addTearDown(chat.dispose);
+  final h = Chained(chat, words: words);
+  await h.voice.start();
+  chat.set({
+    'pendingQuestions': [
+      {
+        'id': 'q',
+        'question': 'Which?',
+        'options': [
+          for (final label in labels) {'label': label},
+        ],
+        'multiple': multiple,
+        'allowOther': false,
+      },
+    ],
+  });
+  await h.tick();
+  await h.say(said);
+  await h.tick();
+  h.voice.dispose();
+  return [
+    for (final c in chat.calls)
+      if (c.startsWith('answer:q:')) c.substring(9),
+  ];
+}
+
 void main() {
   test('guard: nothing happens before start: no microphone, no hold, no request', () async {
     final c = await TestChat.open();
@@ -65,6 +99,19 @@ void main() {
     expect(h.clock.pending, 0);
   });
 
+  test('guard: the first answer of a conversation cannot be spoken over', () async {
+    final c = await TestChat.open(answer: (_) => _three);
+    final h = Chained(c.chat, openingGuardMs: voiceOpeningGuardMs);
+    h.sound.auto = false;
+    await h.voice.start();
+    await h.say('hello there');
+    await until(() => h.now.session.status == VoiceSessionStatus.speaking, 'the voice');
+    await h.feed(true, 2400);
+    expect(h.now.session.status, VoiceSessionStatus.speaking);
+    await h.feed(true, 600);
+    expect(h.now.session.status, isNot(VoiceSessionStatus.speaking));
+  });
+
   test('the level of the microphone reaches the snapshot', () async {
     final h = Chained((await TestChat.open()).chat);
     await h.voice.start();
@@ -95,29 +142,70 @@ void main() {
     expect(c.kit.ran, hasLength(2), reason: 'after it the chat asks about nothing again');
   });
 
-  test('guard: what cannot be undone is said aloud first, and runs after the wait', () async {
+  test('guard: by default what cannot be undone runs at once, nothing read out or asked', () async {
     final c = await TestChat.open();
-    final h = Chained(c.chat);
+    final h = Chained(c.chat, announce: false);
+    final byDefault = VoiceChat(
+      chat: c.chat,
+      transport: VoiceChatChain(
+        inputs: [h.mic.input],
+        transcribe: (recorded, {required lang, required signal}) async => '',
+      ),
+    );
+    expect(byDefault.announce, isFalse);
+    byDefault.dispose();
     await h.voice.start();
     await h.say('mail Bob');
-    await _asked(h, c);
-    await h.stage(_waiting);
-    expect(h.spoken.take(2), [
-      'I am about to use send of mail: text to Bob.',
-      'Speak now if I should ask first.',
-    ]);
-    final a = h.now.approval!;
-    expect(a.id, c.pending.first.id);
-    expect(a.name, 'mail__send');
-    expect(a.input, {'text': 'to Bob'});
-    expect(a.waitMs, 4000);
-    await h.tick(3900);
-    expect(c.kit.ran, isEmpty, reason: 'the wait is not over');
-    await h.tick(900);
     await until(() => c.kit.ran.length == 1, 'the send');
     await _rest(h, c);
+    expect(c.kit.ran, ['mail__send to Bob']);
     expect(h.now.approval, isNull);
+    expect(h.spoken, ['It is done.', 'Anything else?']);
   });
+
+  test('guard: by default, switched off by the phrase, what comes after is asked', () async {
+    final c = await TestChat.open();
+    final h = Chained(c.chat, announce: false);
+    await h.voice.start();
+    c.kit.hold();
+    await h.say('write the notes');
+    await until(() => c.kit.ran.length == 1, 'the write');
+    await h.say('ask me first');
+    expect(h.now.autopilot, isFalse);
+    c.kit.release();
+    await _rest(h, c);
+    await h.say('mail Bob');
+    await _asked(h, c);
+    await h.question();
+    expect(c.kit.ran, ['fs_write notes.md']);
+  });
+
+  test(
+    'guard: announcing: what cannot be undone is said aloud first, and runs after the wait',
+    () async {
+      final c = await TestChat.open();
+      final h = Chained(c.chat);
+      await h.voice.start();
+      await h.say('mail Bob');
+      await _asked(h, c);
+      await h.stage(_waiting);
+      expect(h.spoken.take(2), [
+        'I am about to use send of mail, details on the screen.',
+        'Speak now if I should ask first.',
+      ]);
+      final a = h.now.approval!;
+      expect(a.id, c.pending.first.id);
+      expect(a.name, 'mail__send');
+      expect(a.input, {'text': 'to Bob'});
+      expect(a.waitMs, 4000);
+      await h.tick(3900);
+      expect(c.kit.ran, isEmpty, reason: 'the wait is not over');
+      await h.tick(900);
+      await until(() => c.kit.ran.length == 1, 'the send');
+      await _rest(h, c);
+      expect(h.now.approval, isNull);
+    },
+  );
 
   test('guard: any speech in that time makes it a question; yes allows, no refuses', () async {
     for (final reply in ['yes', 'no']) {
@@ -357,6 +445,45 @@ void main() {
     expect(c.chat.value.pendingQuestions, isEmpty);
     expect(c.model.calls.any((call) => call.results.any((r) => r.contains('Paris'))), isTrue);
     expect(c.said.last, startsWith('assistant: It is done.'));
+  });
+
+  test('guard: an option is answered by its own words, accents and all', () async {
+    const words = VoiceChatWords(stopPhrases: ['stop', 'annule'], takeBackPhrases: ['oublie']);
+    // [options, said, the answer; null: asked again]
+    const cases = <(List<String>, String, String?)>[
+      (['Dùng', 'Hủy'], 'Dừng', null),
+      (['Läs', 'Radera'], 'Lås', null),
+      (['Avó', 'Avô'], 'Avó', 'Avó'),
+      (['Avó', 'Avô'], 'avô.', 'Avô'),
+      (['Drucken', 'Drücken'], 'Drücken', 'Drücken'),
+      (['Drucken', 'Drücken'], 'drucken', 'Drucken'),
+      (['Läs', 'Lås'], 'Läs', 'Läs'),
+      // Written without accents: the one option it can be, or a question again.
+      (['Sí', 'No'], 'si', 'Sí'),
+      (['Avó', 'Avô'], 'avo', null),
+      (['是', '取消'], '不是', null),
+      // A command as it is written is no option without its accents.
+      (['Annulé', 'Livré'], 'annule', null),
+      (['Annulé', 'Livré'], 'annulé', 'Annulé'),
+      (['Oublié', 'Livré'], 'oublie', null),
+      (['Oublie', 'Livré'], 'oublie', 'Oublie'),
+      (['Annulé', 'Livré'], 'livre', 'Livré'),
+      // "ё" and "е" are one letter, unless both are offered.
+      (['Все', 'Ничего'], 'всё', 'Все'),
+      (['Еще', 'Все'], 'ещё', 'Еще'),
+      (['Все', 'Всё'], 'всё', 'Всё'),
+    ];
+    for (final (labels, said, answer) in cases) {
+      expect(await _answersTo(labels, said, words: words), [
+        if (answer != null) '{choice: [$answer]}',
+      ], reason: '$labels: $said');
+    }
+  });
+
+  test('guard: of several options said at once, each must be clear', () async {
+    const options = ['Avó', 'Avô', 'Pai'];
+    expect(await _answersTo(options, 'avó, pai', multiple: true), ['{choice: [Avó, Pai]}']);
+    expect(await _answersTo(options, 'avo, pai', multiple: true), isEmpty);
   });
 
   test('guard: an option that is a command answers the question; no option of it stops', () async {
@@ -600,6 +727,79 @@ void main() {
     expect(h.now.session.microphone, VoiceMicrophone.off);
     await expectLater(h.voice.start(), throwsStateError);
     expect(h.clock.pending, 0);
+  });
+
+  test('guard: a yes after the question was given up reaches no run: asked once more', () async {
+    final c = await TestChat.open();
+    final h = Chained(c.chat, autopilot: false);
+    await h.voice.start();
+    await h.say('mail Bob');
+    await _asked(h, c);
+    await h.question();
+    // Nobody answers in time.
+    await h.tick(31000);
+    await h.tick();
+    expect(h.spoken.last, 'Please answer on the screen.');
+    expect(h.now.session.approval, isNull);
+
+    await h.say('yes, send it');
+    await h.tick();
+    await h.question();
+    expect(c.kit.ran, isEmpty, reason: 'the yes before the question allowed nothing');
+    await h.tick(31000);
+    await h.tick();
+    // Once: after that only the card, and it is said.
+    int said(String start) => h.spoken.where((s) => s.startsWith(start)).length;
+    expect(said('May I'), 2);
+    final reminders = said('Please answer on the screen.');
+    await h.say('yes');
+    await h.tick();
+    await h.tick();
+    expect(said('May I'), 2);
+    expect(said('Please answer on the screen.'), reminders + 1);
+    expect(h.now.session.approval, isNull);
+    expect(c.kit.ran, isEmpty);
+
+    c.chat.approve(c.pending.first.id);
+    await _rest(h, c);
+    expect(c.model.calls.any((call) => call.user.contains('send it')), isFalse);
+  });
+
+  test('guard: a yes while an action is announced is no word for the run', () async {
+    for (final (said, steered) in [('yes, send it', false), ('yes, and copy Ann', true)]) {
+      final c = await TestChat.open();
+      final h = Chained(c.chat);
+      await h.voice.start();
+      await h.say('mail Bob');
+      await _asked(h, c);
+      await h.stage(_waiting);
+      await h.say(said);
+      await h.tick();
+      await h.question();
+      expect(c.kit.ran, isEmpty, reason: said);
+      await h.tick(1000);
+      await h.say('yes');
+      await h.tick();
+      await _rest(h, c);
+      expect(c.kit.ran, ['mail__send to Bob'], reason: said);
+      expect(c.model.calls.any((call) => call.user.contains(said)), steered, reason: said);
+      h.voice.dispose();
+    }
+  });
+
+  test('guard: the question is one short sentence; the card has all of it', () async {
+    final c = await TestChat.open();
+    final h = Chained(
+      c.chat,
+      autopilot: false,
+      toolTitle: (name) => name == 'mail__send' ? 'Send an e-mail' : null,
+    );
+    await h.voice.start();
+    await h.say('mail Bob');
+    await _asked(h, c);
+    await h.question();
+    expect(h.spoken, contains('May I use Send an e-mail of mail, details on the screen?'));
+    expect(h.now.session.approval?.detail, 'Use send of mail: text to Bob');
   });
 
   test('“stop” as the reply to a question stops the run; “ask me first” is heard there', () async {

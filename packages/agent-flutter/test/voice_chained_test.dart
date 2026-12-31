@@ -22,6 +22,8 @@ class _Setup {
     this.synthesize,
     ReadApprovalReply? read,
     num maxDurationMs = voiceMaxDurationMs,
+    // Barge-in from the first word; the guard of the opening has its own tests.
+    num openingGuardMs = 0,
   }) {
     session = VoiceSession(
       transport: ChainedTransport(
@@ -48,6 +50,7 @@ class _Setup {
           return soundOf(text);
         },
         createPlayer: sound.create,
+        openingGuardMs: openingGuardMs,
         now: clock.now,
       ),
       now: clock.now,
@@ -228,6 +231,56 @@ void main() {
     h.mic.say('Wait, only December');
     await h.feed(h.mic, false, 800);
     expect(h.heard.last.text, 'Wait, only December');
+  });
+
+  test('guard: the first sound of a conversation cannot be spoken over', () async {
+    final h = _Setup(openingGuardMs: voiceOpeningGuardMs);
+    await h.session.start();
+    await h.say('What is new?');
+    expect(h.now.status, VoiceSessionStatus.speaking);
+    await h.feed(h.mic, true, 2400);
+    expect(h.of<VoiceBargeIn>(), isEmpty, reason: 'its own voice, say, come back');
+    expect(h.of<VoiceUserSaid>(), hasLength(1), reason: 'and no words are made of it');
+    await h.feed(h.mic, true, 600);
+    expect(h.of<VoiceBargeIn>(), hasLength(1), reason: 'after 2.5 s of it the person is heard');
+    h.mic.say('Wait, only December');
+    await h.feed(h.mic, false, 800);
+    expect(h.heard.last.text, 'Wait, only December');
+  });
+
+  test('what is said right after the first sound is heard', () async {
+    final h = _Setup(openingGuardMs: voiceOpeningGuardMs);
+    await h.session.start();
+    await h.say('What is new?');
+    for (var i = 0; i < 3; i++) {
+      await h.sound.end();
+    }
+    await h.feed(h.mic, false, 400);
+    await h.say('And in December?');
+    expect(h.heard.last.text, 'And in December?');
+  });
+
+  test('the transports guard the opening unless they are told not to', () {
+    expect(voiceOpeningGuardMs, 2500);
+    final h = _Setup();
+    expect(
+      ChainedTransport(
+        inputs: [h.mic.input],
+        transcribe: (recorded, {required lang, required signal}) async => '',
+        respondTo: (text, {required source, required signal}) => const Stream.empty(),
+      ).openingGuardMs,
+      voiceOpeningGuardMs,
+    );
+    GeminiLiveAudio sound() => throw StateError('not opened');
+    Future<GeminiLiveCredential> key() async => const GeminiLiveCredential.apiKey('k');
+    expect([
+      GeminiLiveTransport(credentials: key, lang: 'en', createAudio: sound).openingGuardMs,
+      VoiceChatGeminiLive(credentials: key, lang: 'en', createAudio: sound).openingGuardMs,
+      VoiceChatChain(
+        inputs: [h.mic.input],
+        transcribe: (recorded, {required lang, required signal}) async => '',
+      ).openingGuardMs,
+    ], everyElement(voiceOpeningGuardMs));
   });
 
   test('an "uh-huh" under the agent’s voice does not stop it, and is not sent anywhere', () async {

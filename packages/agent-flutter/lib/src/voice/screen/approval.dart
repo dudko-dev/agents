@@ -101,6 +101,16 @@ class VoiceApprovalCard extends StatelessWidget {
           ],
         ),
         SizedBox(height: gap),
+        if ((approval.task ?? '').isNotEmpty) ...[
+          Text(
+            // (Apart from the words around it, whatever its own direction.)
+            l.t('voice.taskOf', {'title': '\u2068${approval.task}\u2069'}),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: quiet,
+          ),
+          SizedBox(height: gap),
+        ],
         about,
         SizedBox(height: gap),
         Text.rich(TextSpan(children: spans), style: quiet),

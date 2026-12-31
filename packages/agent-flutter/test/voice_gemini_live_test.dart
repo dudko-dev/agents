@@ -47,6 +47,7 @@ class Harness {
     String model = geminiLiveModel,
     String? voice,
     String? instructions,
+    num openingGuardMs = voiceOpeningGuardMs,
   }) {
     transport = GeminiLiveTransport(
       credentials: () {
@@ -59,6 +60,7 @@ class Harness {
       now: clock.now,
       setTimer: clock.setTimer,
       functions: functions,
+      openingGuardMs: openingGuardMs,
       synthesize: synthesize,
       thinkingLevel: thinkingLevel,
       turnDetection: turnDetection,
@@ -1968,6 +1970,47 @@ void main() {
       await t.session.start();
       expect(t.live.sockets, hasLength(2));
       expect(t.last.setup['sessionResumption'], isEmpty, reason: 'a new conversation');
+    });
+  });
+
+  group('the beginning of the conversation', () {
+    const rain = 'Из-за рассеяния света.';
+    test('guard: the first sound cannot be spoken over: Google is sent silence', () async {
+      final t = Harness();
+      await t.start();
+      await t.ask('Почему небо голубое?');
+      t.socket.speak(rain, 6000);
+      final before = t.socket.loudMs;
+      await t.live.hear(2400, level: 3000);
+      expect(t.socket.loudMs - before, 0, reason: 'what the echo canceller let through');
+      await t.live.hear(600, level: 3000);
+      expect(t.socket.loudMs - before, 480, reason: 'after 2.5 s of it, everything');
+      t.session.dispose();
+    });
+
+    test('quiet does not use it up, and it can be off', () async {
+      final t = Harness();
+      await t.start();
+      await t.live.hear(5000, level: 3000);
+      expect(t.socket.loudMs, 5000, reason: 'nothing is played: nothing is held back');
+      await t.ask('Почему небо голубое?');
+      t.socket
+        ..speak('Свет.', 400)
+        ..done();
+      await t.clock.advance(1000);
+      final before = t.socket.loudMs;
+      await t.live.hear(1000, level: 3000);
+      expect(t.socket.loudMs - before, 1000, reason: 'heard as soon as it is silent');
+      t.session.dispose();
+
+      final off = Harness(openingGuardMs: 0);
+      await off.start();
+      await off.ask('Почему небо голубое?');
+      off.socket.speak(rain, 6000);
+      final told = off.socket.loudMs;
+      await off.live.hear(400, level: 3000);
+      expect(off.socket.loudMs - told, 400);
+      off.session.dispose();
     });
   });
 

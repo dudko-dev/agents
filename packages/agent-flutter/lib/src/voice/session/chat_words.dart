@@ -2,11 +2,16 @@
 // agent-web-ui's `voice/chat-words.ts`. A host gives its own (`VoiceChat`'s `words`), in the
 // person's language.
 
-import 'package:unorm_dart/unorm_dart.dart' show nfkc;
-
 import '../../state/json.dart' show jsStringify;
 import '../../state/types.dart' show ApprovalView;
 import 'task_words.dart';
+
+export 'phrases.dart' show hasVoicePhrase, isMadeOfVoicePhrases, isVoicePhrase;
+
+/// What a call would do, in words ([VoiceChatWords.describe], [describeVoiceCall]): short, to be
+/// heard; with `full` every argument, for a screen. `title`: the tool's own, where it has one, said
+/// instead of its name.
+typedef DescribeVoiceCall = String Function(ApprovalView call, {String? title, bool full});
 
 class VoiceChatWords {
   const VoiceChatWords({
@@ -50,6 +55,26 @@ class VoiceChatWords {
       'disable autopilot',
       'stop autopilot',
       'ask me first',
+    ],
+    this.allowPhrases = const [
+      'yes',
+      'yeah',
+      'yep',
+      'sure',
+      'ok',
+      'okay',
+      'of course',
+      'go ahead',
+      'go on',
+      'do it',
+      'send it',
+      'send',
+      'send that',
+      'allow',
+      'allow it',
+      'confirm',
+      'approved',
+      'fine',
     ],
     this.tasksOver = defaultTasksOver,
     this.tasksOnScreen = defaultTasksOnScreen,
@@ -96,8 +121,9 @@ class VoiceChatWords {
   /// The spoken answer is none of the options.
   final String Function(List<String> options) chooseOption;
 
-  /// What a call would do, to follow "I am about to" and "May I".
-  final String Function(ApprovalView call) describe;
+  /// What a call would do, to follow "I am about to" and "May I": short, to be heard. With `full`,
+  /// everything about it, for a card.
+  final DescribeVoiceCall describe;
 
   /// An utterance that is exactly one of these stops the run.
   final List<String> stopPhrases;
@@ -109,6 +135,10 @@ class VoiceChatWords {
 
   /// An utterance with one of these in it switches autopilot off.
   final List<String> autopilotOffPhrases;
+
+  /// What says yes and nothing else. While a request for approval is pending, words made of these
+  /// that are no answer to the question are never given to the run: it is asked again.
+  final List<String> allowPhrases;
 
   // ── background tasks ──
 
@@ -163,9 +193,25 @@ String _question(String question, List<String> options) =>
 
 String _chooseOption(List<String> options) => 'Please choose one of: ${options.join(', ')}.';
 
-/// The longest value of an argument, and all of a call, as they are read aloud.
+/// The longest value and title said aloud; of a value and of all of a call on a card.
 const _valueChars = 100;
-const _callChars = 300;
+const _titleChars = 60;
+const _cardValueChars = 4000;
+const _cardChars = 12000;
+
+/// The names of the arguments that tell one call from another, the most telling first: who gets it,
+/// which file, which address, what it is called. Compared without case, `_` and `-`.
+const _telling = [
+  ...['to', 'recipient', 'recipients', 'email', 'emails'],
+  ...['path', 'filepath', 'file', 'filename', 'files', 'paths'],
+  ...['url', 'uri', 'address', 'host', 'domain'],
+  ...['title', 'subject', 'name'],
+];
+
+/// A text, a number, or a list of them: what can be said as it is.
+bool _isSaid(Object? value) => value is List
+    ? value.every((one) => one is String || one is num)
+    : value is String || value is num;
 
 final _hidden = RegExp(
   r'[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]+',
@@ -188,6 +234,7 @@ class VoiceCallPhrases {
     this.address = _address,
     this.tool = _tool,
     this.more = 'and more, on the screen',
+    this.details = 'details on the screen',
     this.on = 'on',
     this.off = 'off',
     this.tools = const {},
@@ -200,41 +247,79 @@ class VoiceCallPhrases {
   /// [server] is the MCP server the tool belongs to.
   final String Function(String tool, String? server) tool;
 
-  /// Said where a long value is cut.
+  /// Said where a long value is cut: what is left out is on the screen.
   final String more;
+
+  /// Said when not all of a call was said: the rest is on the screen.
+  final String details;
   final String on;
   final String off;
 
-  /// A sentence of a tool's own, by its name, from the call's string arguments; one that gives
-  /// `null` falls back to [tool].
+  /// A sentence of a tool's own, by its name, from the call's string arguments, cleaned and cut as
+  /// they are said; one that gives `null` falls back to [tool].
   final Map<String, String? Function(Map<String, String> args)> tools;
 
   static String _skill(String name, String server) =>
       'read the skill "$name" of the server $server';
   static String _setting(String label, String? from, String? to) =>
       'change the setting "$label"'
-      '${from == null ? '' : ' from $from'}${to == null ? '' : ' to $to'}';
+      '${from == null || from.isEmpty ? '' : ' from $from'}'
+      '${to == null || to.isEmpty ? '' : ' to $to'}';
   static String _action(String label) => 'do "$label"';
   static String _address(String url) => 'at $url';
   static String _tool(String tool, String? server) =>
       'use $tool${server == null ? '' : ' of $server'}';
 }
 
-/// Says a call aloud: what [VoiceChatWords.describe] is made with.
-String Function(ApprovalView call) describeVoiceCall([
-  VoiceCallPhrases phrases = const VoiceCallPhrases(),
-]) {
-  /// What is left out is said to be: an ellipsis is not heard, and a yes would cover it.
+/// What a call would do, in words: what [VoiceChatWords.describe] is made with. One line, without the
+/// characters that hide or reorder text. Said aloud it is short - what is done, and the one argument
+/// that tells which - and says when something was left out, as a yes covers all of the call. With
+/// `full`, every argument.
+DescribeVoiceCall describeVoiceCall([VoiceCallPhrases phrases = const VoiceCallPhrases()]) {
+  String cut(String text, int max) =>
+      text.length <= max ? text : String.fromCharCodes(text.runes.take(max));
+
+  /// What is left out is said to be: an ellipsis is not heard.
   String clip(String text, int max) =>
-      text.length <= max ? text : '${String.fromCharCodes(text.runes.take(max))} ${phrases.more}';
+      text.length <= max ? text : '${cut(text, max)} ${phrases.more}';
 
   String argumentsOf(Object? input) {
     if (input == null) return '';
-    if (input is! Map) return _plain(input);
+    if (input is! Map) return clip(_plain(input), _cardValueChars);
     return [
       for (final MapEntry(:key, :value) in input.entries)
-        '${_plain('$key')} ${clip(_plain(value), _valueChars)}',
+        '${_plain('$key')} ${clip(_plain(value), _cardValueChars)}',
     ].join(', ');
+  }
+
+  /// The one argument that tells which, and whether it is all the call is given.
+  ({String value, bool whole}) telling(Object? input) {
+    if (input == null) return (value: '', whole: true);
+    if (input is! Map) {
+      final value = _plain(input);
+      return (value: cut(value, _valueChars).trim(), whole: value.length <= _valueChars);
+    }
+    for (final name in _telling) {
+      final found = input.entries
+          .where(
+            (e) =>
+                '${e.key}'.replaceAll(RegExp('[_-]'), '').toLowerCase() == name && _isSaid(e.value),
+          )
+          .firstOrNull
+          ?.value;
+      if (found == null) continue;
+      final value = _plain(
+        found is List
+            ? [for (final one in found) one is String ? one : jsStringify(one)].join(', ')
+            : found,
+      );
+      if (value.isEmpty) continue;
+      return (
+        value: cut(value, _valueChars).trim(),
+        whole: input.length == 1 && value.length <= _valueChars,
+      );
+    }
+    return (value: '', whole: input.isEmpty);
   }
 
   String? settingOf(Map<String, Object?>? side) {
@@ -242,12 +327,13 @@ String Function(ApprovalView call) describeVoiceCall([
     if (side['text'] case final String text) return _plain(text);
     return _plain(switch (side['value']) {
       final bool on => on ? phrases.on : phrases.off,
-      final String text => text,
-      final value => jsStringify(value),
+      final value => value,
     });
   }
 
-  return (call) {
+  String whole(String said, bool all) => all ? said : '$said, ${phrases.details}';
+
+  return (call, {title, full = false}) {
     if (call.skill case final skill?) {
       return phrases.skill(_plain(skill.name), _plain(skill.server));
     }
@@ -257,54 +343,53 @@ String Function(ApprovalView call) describeVoiceCall([
       if (change.kind == 'setting') {
         return '${phrases.setting(label, settingOf(change.from), settingOf(change.to))}$note';
       }
-      final lines = [
-        for (final line in change.lines) ', ${_plain(line.label)} ${_plain(line.value)}',
-      ].join();
+      final lines = full
+          ? [
+              for (final line in change.lines) ', ${_plain(line.label)} ${_plain(line.value)}',
+            ].join()
+          : '';
       final url = (change.url ?? '').isEmpty ? '' : ', ${phrases.address(_plain(change.url))}';
-      return '${phrases.action(label)}$lines$url$note';
+      final said = whole('${phrases.action(label)}$lines$url', full || change.lines.isEmpty);
+      return '$said$note';
     }
     final input = call.input;
-    if (phrases.tools[call.name] case final own? when input is Map) {
+    // (An input that is no object has one thing in it, or none.)
+    final one = input is! Map || input.length <= 1;
+    // On a card, only when it cannot leave anything out.
+    if (phrases.tools[call.name] case final own? when input is Map && (!full || one)) {
       final said = own({
         for (final MapEntry(:key, :value) in input.entries)
-          if (value is String) '$key': clip(_plain(value), _callChars),
+          if (value is String) '$key': clip(_plain(value), _valueChars),
       });
-      if (said != null && said.isNotEmpty) return said;
+      if (said != null && said.isNotEmpty) return whole(said, full || one);
     }
     // "server__tool" is the tool "tool" of the server "server".
     final name = call.name;
     final at = name.indexOf('__');
-    final tool = (at > 0 ? name.substring(at + 2) : name).replaceAll(RegExp('_+'), ' ');
+    final named = (at > 0 ? name.substring(at + 2) : name).replaceAll(RegExp('_+'), ' ');
     final server = at > 0 ? _plain(name.substring(0, at)) : null;
+    final own = full ? '' : _plain(title ?? '');
+    final tool = phrases.tool(own.isEmpty ? _plain(named) : cut(own, _titleChars).trim(), server);
     final summary = _plain(call.summary ?? '');
-    final what = summary.isEmpty ? argumentsOf(input) : summary;
-    return '${phrases.tool(_plain(tool), server)}'
-        '${what.isEmpty ? '' : ': ${clip(what, _callChars)}'}';
+    if (full) {
+      final what = [summary, argumentsOf(input)].where((part) => part.isNotEmpty).join('. ');
+      return '$tool${what.isEmpty ? '' : ': ${clip(what, _cardChars)}'}';
+    }
+    if (call.siteWrite case final write?) {
+      final url = cut(_plain(write.url), _valueChars).trim();
+      return whole('$tool: ${_plain(write.method)} $url', false);
+    }
+    if (summary.isNotEmpty) {
+      return whole(
+        '$tool: ${cut(summary, _valueChars).trim()}',
+        summary.length <= _valueChars && one,
+      );
+    }
+    final said = telling(input);
+    return whole(said.value.isEmpty ? tool : '$tool: ${said.value}', said.whole);
   };
 }
 
 final _describeInEnglish = describeVoiceCall();
-String _describe(ApprovalView call) => _describeInEnglish(call);
-
-final _notWord = RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true);
-final _filler = RegExp(r' (?:please|the)(?= )');
-
-/// Words alone, small, without "please" and "the". The Greek sigma at a word's end is written as
-/// the other one: it has no small form of its own in Dart.
-String _bare(String text) => ' ${nfkc(text).toLowerCase()} '
-    .replaceAll('ς', 'σ')
-    .replaceAll(_notWord, ' ')
-    .replaceAll(_filler, '')
-    .trim();
-
-/// Whether all of an utterance is one of the phrases.
-bool isVoicePhrase(String utterance, List<String> phrases) {
-  final said = _bare(utterance);
-  return said.isNotEmpty && phrases.any((phrase) => _bare(phrase) == said);
-}
-
-/// Whether one of the phrases is in an utterance, as whole words.
-bool hasVoicePhrase(String utterance, List<String> phrases) {
-  final said = ' ${_bare(utterance)} ';
-  return phrases.map(_bare).any((phrase) => phrase.isNotEmpty && said.contains(' $phrase '));
-}
+String _describe(ApprovalView call, {String? title, bool full = false}) =>
+    _describeInEnglish(call, title: title, full: full);

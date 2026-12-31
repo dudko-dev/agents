@@ -252,7 +252,12 @@ class Chained implements Talking {
     AgentController chat, {
     this.call = false,
     bool autopilot = true,
+    // Most tests of what waits are of the announcing mode; the default has its own.
+    bool announce = true,
+    // Barge-in from the first word; the guard of the opening has its own tests.
+    num openingGuardMs = 0,
     num announceMs = voiceAnnounceMs,
+    String? Function(String name)? toolTitle,
     bool Function(ApprovalView call)? undoable,
     bool reads = true,
     num silenceTimeoutMs = voiceSilenceTimeoutMs,
@@ -288,11 +293,14 @@ class Chained implements Talking {
           return soundOf(text);
         },
         createPlayer: sound.create,
+        openingGuardMs: openingGuardMs,
       ),
       now: clock.now,
       setTimer: clock.setTimer,
       autopilot: autopilot,
+      announce: announce,
       announceMs: announceMs,
+      toolTitle: toolTitle,
       undoable: undoable,
       silenceTimeoutMs: silenceTimeoutMs,
       maxDurationMs: maxDurationMs,

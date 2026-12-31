@@ -30,15 +30,23 @@ class VoiceViewApproval {
     this.detail,
     this.say,
     this.auto,
+    this.task,
   });
 
   /// The session's request, as it is.
-  VoiceViewApproval.of(PendingVoiceApproval p, {this.title, this.detail, this.say, this.auto})
-    : id = p.id,
-      question = p.question,
-      attempt = p.attempt,
-      strict = p.strict,
-      waiting = p.waiting;
+  VoiceViewApproval.of(
+    PendingVoiceApproval p, {
+    this.title,
+    String? detail,
+    this.say,
+    this.auto,
+    this.task,
+  }) : id = p.id,
+       detail = detail ?? p.detail,
+       question = p.question,
+       attempt = p.attempt,
+       strict = p.strict,
+       waiting = p.waiting;
 
   final String id;
 
@@ -53,7 +61,7 @@ class VoiceViewApproval {
   /// What is asked, in short ("Create the file?"); without it the card says so itself.
   final String? title;
 
-  /// What it is about (a path and a size, an address); without it the question.
+  /// All of what it is about (the request's own `detail`); without it the question.
   final String? detail;
 
   /// What to say ("yes, create it" / "no"); without it the language's yes and no.
@@ -63,16 +71,23 @@ class VoiceViewApproval {
   /// does, and the card has one button, `stop`, which answers "deny".
   final ({String line, String stop})? auto;
 
-  VoiceViewApproval withDetail(String text) => VoiceViewApproval(
+  /// The title of the background task that asks, said on the card (`VoiceChatApproval.taskId`).
+  final String? task;
+
+  VoiceViewApproval withDetail(String text) => _with(detail: text);
+  VoiceViewApproval withTask(String title) => _with(task: title);
+
+  VoiceViewApproval _with({String? detail, String? task}) => VoiceViewApproval(
     id: id,
     question: question,
     attempt: attempt,
     strict: strict,
     waiting: waiting,
     title: title,
-    detail: text,
+    detail: detail ?? this.detail,
     say: say,
     auto: auto,
+    task: task ?? this.task,
   );
 
   @override
@@ -86,10 +101,12 @@ class VoiceViewApproval {
       other.title == title &&
       other.detail == detail &&
       other.say == say &&
-      other.auto == auto;
+      other.auto == auto &&
+      other.task == task;
 
   @override
-  int get hashCode => Object.hash(id, question, attempt, strict, waiting, title, detail, say, auto);
+  int get hashCode =>
+      Object.hash(id, question, attempt, strict, waiting, title, detail, say, auto, task);
 }
 
 /// Why a conversation could not go on: the permission refused, no microphone, one held by another

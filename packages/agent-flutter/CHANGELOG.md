@@ -17,7 +17,17 @@
   (`toolInputPreview`).
 - `describeVoiceCall(VoiceCallPhrases(...))` says a call that waits for approval in the person's
   language: the sentences of a setting, a skill, a tool, and a tool's own where the host has one.
-  It is what `VoiceChatWords(describe:)` takes; without it the call is said in English.
+  It is what `VoiceChatWords(describe:)` takes; without it the call is said in English. Said aloud
+  it is short - what is done and the one argument that tells which, by the tool's `title` -, and
+  with `full: true` it is all of it, for a card (`VoiceApprovalRequest.detail`).
+- **The words of a voice conversation from a catalog**: `voiceWordsFromCatalog(map)` makes
+  `VoiceChatWords` from strings with the keys of the web package's 33 catalogs
+  (`@dudko.dev/agent-web-ui/locales/voice/<tag>`). `englishVoiceCatalog` is the English one, the
+  only one in this package.
+- **The assistant's first sentence is said to its end**: for its first 2.5 s of sound the
+  microphone is taken for silent (`openingGuardMs` of both transports and of `VoiceChatChain` /
+  `VoiceChatGeminiLive`; 0 turns it off). `VoiceLead` says when a host's player starts each piece of
+  a streamed voice.
 - **Voice session** (`package:dudko_agent_flutter/voice_session.dart`): the logic of a hands-free
   conversation, as in the web package. `VoiceSession` (a `ValueListenable`) listens only from
   `start()` to its end, closes itself after a silence and at its longest, and asks for approvals by
@@ -28,8 +38,10 @@
   chat's agent, its answer is read aloud, both are messages of the chat. By Google's Live API or by
   a chain of speech-to-text, the agent and text-to-speech (`ChainedTransport`, `SpeechQueue`), with
   the host's microphone and player. It acts only when it is spoken to (`listenFor`,
-  `assistantName`, `sendOverheard`). On autopilot a write that cannot be undone is announced first
-  and asked about when somebody speaks; off, every request is asked. With it `EnergyVoiceDetector`,
+  `assistantName`, `sendOverheard`). On autopilot a write runs at once, also one that cannot be undone;
+  `announce: true` has that one said aloud first and asked about when somebody speaks. Off, every
+  request is asked. A yes said too early or too late has the question asked once more and never
+  reaches the agent. With it `EnergyVoiceDetector`,
   `voiceWays`, and on the controllers `askAboutWrites`, `record`, `showSpoken` and `decide`
   (`ChatMessageView.written`), `ApprovalView.mcpSkills`. Needs the core release that has
   `RunOptions.toolApprovalMode` and `agent.decide`.
@@ -38,7 +50,10 @@
   in the snapshot and `stopTask`. New: `createApprovalReader` and the reply verdict `none` (words
   for somebody else leave the question waiting), `LocalAgentController.beforeTask` (a host's consent
   for tasks) and `taskHost`. The chain now waits 5 s to learn whether words were for the assistant,
-  and then goes by its name and the talk. Needs the core release that has the task dispatcher.
+  and then goes by its name and the talk. What a task of another chat asks for is always a
+  question; `VoiceTasksOptions.onTaskEvent` / `onTaskEnd` tell a host of each task's run and what the
+  person said for it (`VoiceTaskRun`); the next conversation on a host's board takes its tasks over.
+  Needs the core release that has the task dispatcher.
 - **The screen of a voice conversation** (`package:dudko_agent_flutter/voice_screen.dart`,
   `AgentChat(voice: VoiceScreenController(...))`, off unless given): a button in the header, the
   dialog before a start with its price, limits and the autopilot warning, the microphone's
@@ -51,7 +66,8 @@
   an option answer it, also when the option is called "Stop" or "Cancel" - once: a stop phrase said
   again right after it stops everything, and so does the second "stop" in a row when several tasks
   go. With one run at a time such an option counts only when the person began to say it after the
-  question was read out. `VoiceUserSaid.at` says when an utterance began.
+  question was read out. `VoiceUserSaid.at` says when an utterance began. Accents count: "annulé" is
+  no "annule", and of two options an accent apart the one that was said is taken.
 - `LocalAgentController.run` shows the run as under way at once, also while the page context is
   still being read for it: `stop` works meanwhile. `RemoteAgentController.run` too; there `stop`
   works once the server has given the chat a session.

@@ -20,15 +20,17 @@ export 'src/voice/session/gemini_live_connection.dart'
     show GeminiLiveConnect, GeminiLiveCredential, GeminiLiveError, GeminiLiveSocket;
 export 'src/voice/session/gemini_live_transport.dart';
 export 'src/voice/session/level.dart' show levelOfDb, levelOfRms;
+export 'src/voice/session/opening.dart';
 export 'src/voice/session/reply_question.dart';
 export 'src/voice/session/sentences.dart';
 export 'src/voice/session/session.dart';
 export 'src/voice/session/speech_queue.dart';
 export 'src/voice/session/task_words.dart' show VoiceTaskEnd, VoiceTaskNews;
 export 'src/voice/session/tasks.dart'
-    show VoiceChatTask, VoiceTasksModel, VoiceTasksOptions, geminiFunctionsOf;
+    show VoiceChatTask, VoiceTaskRun, VoiceTasksModel, VoiceTasksOptions, geminiFunctionsOf;
 export 'src/voice/session/transport.dart';
 export 'src/voice/session/view.dart';
+export 'src/voice/session/words_catalog.dart';
 export 'src/voice/recognizer.dart' show TranscribeAudio;
 export 'src/voice/record.dart' show MicError, MicProblem, RecordedAudio, Recording;
 export 'src/voice/speak.dart'
