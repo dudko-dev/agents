@@ -113,7 +113,7 @@ has (the app's Voice is not here yet):
   "Choose another model"; nothing is switched by itself. What the agent can do: start helper
   agents (`spawn_subagent`: at most 4 per answer, 2 at once, and none when the context window is
   16,384 tokens or less), and Google's small decision model for the replanner's continue /
-  finish (in use when a Google key is saved and the chat is on Google) - or, "Answered by: On this
+  finish (off until turned on; in use when a Google key is saved and the chat is on Google) - or, "Answered by: On this
   device", a classifier downloaded to the device (see
   [Decisions on this device](#decisions-on-this-device)); and Advanced: thinking, tokens / run,
   tool calls / run, steps / run, rounds / step, the context window, auto-compact, and "skip the

@@ -9,7 +9,9 @@ import 'package:dudko_agent_app/settings/agent_config.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_app/settings/models.dart';
 import 'package:dudko_agent_app/settings/sites.dart';
+import 'package:dudko_agent_app/storage/records.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sembast/sembast_memory.dart';
 
 ModelOption _model(String id) => modelOptions(device: true).firstWhere((m) => m.id == id);
 
@@ -55,9 +57,38 @@ void main() {
     expect(c.askUser, isTrue);
     expect(c.learning, isNotNull);
     expect(c.skills?.map((s) => s.name), ['precise-answers']);
-    expect((c.decisionModel! as DecisionModelSpec).model, decisionModelId);
+    expect(c.decisionModel, isNull, reason: 'off until turned on');
+    expect(
+      (_config({'decision': true}).decisionModel! as DecisionModelSpec).model,
+      decisionModelId,
+    );
     expect(c.executorTiers, isNull, reason: 'the roles come from the listings (the app)');
   });
+
+  test(
+    'guard: the decision model is off until turned on; a record saved before keeps it',
+    () async {
+      final records = SembastRecords.main(await databaseFactoryMemory.openDatabase('decision'));
+      final store = SettingsStore(records);
+      Future<bool> read() async => (await store.load()).decision;
+      Future<void> before(Map<String, Object?> set) =>
+          records.put('settings', {'v': settingsVersion, 'set': set});
+
+      expect(await read(), isFalse, reason: 'nothing saved yet');
+      // Saved while the model was on by default: what was in force stays, also once saved again.
+      await before({'maxIterations': 4});
+      expect(await read(), isTrue);
+      await store.save((await store.load()).update({'showUsage': false}));
+      expect(await read(), isTrue);
+      await before({'decision': false});
+      expect(await read(), isFalse, reason: 'turned off there');
+      // Saved from now on: on only where it was turned on.
+      await store.save(DemoSettings({'maxIterations': 4}));
+      expect(await read(), isFalse);
+      await store.save(DemoSettings({'decision': true}));
+      expect(await read(), isTrue);
+    },
+  );
 
   test('tool consent', () {
     for (final (mode, parsed) in [
@@ -210,8 +241,8 @@ void main() {
   });
 
   test('the decision model needs a Google key and a Google model in use', () {
-    expect(_config(const {}, keys: const {}).decisionModel, isNull, reason: 'no key');
-    final s = DemoSettings();
+    expect(_config({'decision': true}, keys: const {}).decisionModel, isNull, reason: 'no key');
+    final s = DemoSettings({'decision': true});
     final other = effectOf(s, _model('anthropic'), {'anthropic', 'google'});
     expect(other.decision, isFalse);
     expect(other.decisionNeedsGoogleModel, isTrue);
@@ -329,7 +360,7 @@ void main() {
       {'learning': false},
       {'localSearch': false},
       {'askUser': false},
-      {'decision': false},
+      {'decision': true},
       {'fastAnswers': true},
       {'autoCompact': false},
       {'contextWindowTokens': 8000},

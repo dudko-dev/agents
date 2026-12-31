@@ -190,8 +190,8 @@ const CARRIED: Record<string, Check> = {
   askUser: is('askUser', false),
   helpers: is('subagents', false),
   // Off there: nothing to choose here (the two below say what is chosen when on).
-  decision: is('decisionRole', undefined),
-  decisionBy: is('decisionRole', undefined),
+  decision: is('decisionRole', { engine: 'device' }),
+  decisionBy: is('decisionRole', { engine: 'device' }),
   selfSettings: is('selfSettings', false),
   selfSettingsOff: is('selfSettingsOff', ['set_setting']),
   webSearch: is('webSearch', true),
@@ -308,7 +308,8 @@ describe('a backup of the Flutter app: its settings', () => {
       [{ decision: true, decisionBy: 'device' }, undefined, { engine: 'device' }],
       [{ decision: true, decisionBy: 'google' }, undefined, google],
       [{ decision: true }, undefined, google],
-      [{ decisionBy: 'device' }, undefined, { engine: 'device' }],
+      // Who answers, picked but never switched on: off there, so nothing is said here.
+      [{ decisionBy: 'device' }, undefined, undefined],
       // Never chosen there: not said, whatever the run's models are.
       [{}, 'google', undefined],
       [{}, undefined, undefined],
@@ -325,7 +326,7 @@ describe('a backup of the Flutter app: its settings', () => {
       assert.deepStrictEqual(role, expected, JSON.stringify([chosen, chat]))
       // Over a device that decides on its own model: kept unless chosen there.
       const over = (await restoredOverEvery(archive)).decisionRole
-      const here = Object.keys(chosen).length ? expected : EVERY_SETTING.decisionRole
+      const here = 'decision' in chosen ? expected : EVERY_SETTING.decisionRole
       assert.deepStrictEqual(over, here, JSON.stringify([chosen, chat]))
     }
     const off = await withSettings((set) => {

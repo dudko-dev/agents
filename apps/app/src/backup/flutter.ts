@@ -233,7 +233,6 @@ const FLUTTER_DEFAULTS: Record<string, unknown> = {
   theme: 'dark',
   deviceImageModel: 'lcm-dreamshaper-v7',
   readModel: 'kokoro-82m-en',
-  decision: true,
   decisionBy: 'google',
 }
 
@@ -648,10 +647,10 @@ export const flutterSettings = (
     const one = choice(chat)
     if (one) out.chatModel = one
   }
-  // Decisions: on by default in the Flutter app, off here until chosen. Carried only where it
-  // was chosen there: a default is nobody's choice, and here it would switch something on.
-  if (Object.hasOwn(s, 'decision') || Object.hasOwn(s, 'decisionBy')) {
-    out.decisionRole = !(flag('decision') ?? FLUTTER_DEFAULTS.decision)
+  // Decisions: off by default in both apps. Carried only where the switch was set there: who
+  // answers, picked without it, switches nothing on or off.
+  if (Object.hasOwn(s, 'decision')) {
+    out.decisionRole = !flag('decision')
       ? undefined
       : (text('decisionBy') ?? FLUTTER_DEFAULTS.decisionBy) === 'device'
         ? { engine: 'device' }

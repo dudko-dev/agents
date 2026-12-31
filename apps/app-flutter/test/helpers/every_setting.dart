@@ -42,7 +42,7 @@ const everySetting = <String, Object?>{
   ],
   'helpers': false,
   'askUser': false,
-  'decision': false,
+  'decision': true,
   'decisionBy': 'device',
   'showToolCalls': false,
   'showUsage': false,

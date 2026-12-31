@@ -364,7 +364,8 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'siteKeys': const <Object?>[],
   'helpers': true,
   'askUser': true,
-  'decision': true,
+  // Off until turned on, as in the web app (a record from before keeps it: [SettingsStore.load]).
+  'decision': false,
   'decisionBy': 'google',
   'showToolCalls': true,
   'showUsage': true,
@@ -721,13 +722,20 @@ class SettingsStore {
   SettingsStore(this.records);
   final Records records;
 
+  /// Beside a record's `set`: written since the decision model is off by default. A record without
+  /// it was saved while that model was on, and keeps it unless it says otherwise.
+  static const _decisionMark = 'decisionDefault';
+
   Future<DemoSettings> load() async {
     final raw = await records.get('settings');
     final set = migrateSettings(raw);
-    return set == null ? DemoSettings() : DemoSettings(set);
+    if (set == null) return DemoSettings();
+    if ((raw! as Map)[_decisionMark] != 'off') set.putIfAbsent('decision', () => true);
+    return DemoSettings(set);
   }
 
-  Future<void> save(DemoSettings settings) => records.put('settings', settings.toStored());
+  Future<void> save(DemoSettings settings) =>
+      records.put('settings', {...settings.toStored(), _decisionMark: 'off'});
 
   Future<ModelChoice> loadModel() async => ModelChoice.fromStored(await records.get('model'));
 

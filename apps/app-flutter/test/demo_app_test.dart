@@ -1692,7 +1692,7 @@ void main() {
     expect((helpers?.maxChildren, helpers?.maxConcurrent, helpers?.maxDepth), (4, 2, 1));
     expect(helpers?.defaultTools, 'read-only');
     expect(h.config.askUser, isNotNull);
-    expect((h.config.decisionModel! as DecisionModelSpec).model, decisionModelId);
+    expect(h.config.decisionModel, isNull);
     expect(h.config.tools!.keys, containsAll(['remember_fact', 'forget_fact']));
     // The app's order: how it computes, the pictures, the search line, the notes last (data about
     // the person).
@@ -1716,7 +1716,7 @@ void main() {
     await tap(tester, find.byKey(const ValueKey('check-helpers')));
     expect(h.config.subagents, isNull);
     await tap(tester, find.byKey(const ValueKey('check-decision')));
-    expect(h.config.decisionModel, isNull);
+    expect((h.config.decisionModel! as DecisionModelSpec).model, decisionModelId);
     // Reading the web and asking are tools: on their tab, not among the models.
     const tools = ['check-egress', 'check-askUser', 'approvals-setting'];
     for (final key in tools) {
@@ -2432,6 +2432,12 @@ void main() {
 
   testWidgets('one model of another provider answers with a Google key saved', (tester) async {
     final h = await harness(tester);
+    await tester.runAsync(
+      () => SembastRecords.main(h.db).put('settings', {
+        'v': settingsVersion,
+        'set': {'decision': true},
+      }),
+    );
     await h.keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: 'test-anthropic');
     await pumpApp(tester, h);
     AgentConfig config() => (chatOf(tester).controller as LocalAgentController).config;
