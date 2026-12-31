@@ -33,10 +33,11 @@ import {
   isFrozen,
   isKeeping,
   keepBeforeRestart,
+  onDiscard,
   restartKept,
   watchKeeping,
 } from '../state/other-tabs.ts'
-import { approvalModeToSave, type AppSettings, type PictureChoice } from '../state/settings.ts'
+import type { AppSettings, PictureChoice } from '../state/settings.ts'
 import { getChats, type AppChats } from '../state/stores.ts'
 import { guardUnsavedChats } from '../state/unsaved-chats.ts'
 import type { ProviderId } from '../providers/types.ts'
@@ -269,6 +270,7 @@ export default function ChatRoute(props: {
     ownServer: props.voice.ownServer,
     voiceOn: props.voiceOn,
     approvalMode: props.approvalMode,
+    onApprovalMode: props.onApprovalMode,
     tuning: props.tuning,
     thinking: thinking.level,
     subagents: props.subagents,
@@ -283,16 +285,7 @@ export default function ChatRoute(props: {
     languageName: LOCALE_META[locale].name,
   })
 
-  // The consent mode the user picks in the composer outlives the page. One changed in another tab
-  // comes in through the settings (`props.approvalMode`) and is the agent's to take, not to undo.
-  const { onApprovalMode, onRunning, onHiddenDrafts, covered } = props
-  const shownMode = useRef(agent.approvalMode as ToolApprovalMode)
-  useEffect(() => {
-    const now = agent.approvalMode as ToolApprovalMode
-    const save = approvalModeToSave(shownMode.current, now, props.approvalMode)
-    shownMode.current = now
-    if (save) onApprovalMode(save)
-  }, [agent.approvalMode, props.approvalMode, onApprovalMode])
+  const { onRunning, onHiddenDrafts, covered } = props
   // Answers of THIS tab under way: the chat shown - a run of another tab followed here is not
   // this tab's - and those answered while another chat is shown (`backgroundRuns`).
   const mine =
@@ -315,9 +308,9 @@ export default function ChatRoute(props: {
   // Not once the tab is going away (`isFrozen`: another tab deleted everything or restored a
   // backup, or this one wipes): a write of what this tab read before would bring it back - and the
   // chats' database, which no longer waits for this tab to close (the libraries close on
-  // `versionchange`), would be made again with it. Read at each render: the one after the stop
-  // already has it. But for a restore with something unsaved here (`keeping`): the chats' saves go
-  // on, merged into the restored chats like another tab's, until the page may load again.
+  // `versionchange`), would be made again with it. But for a restore with something unsaved here
+  // (`keeping`): the chats' saves go on, merged into the restored chats like another tab's, until
+  // the page may load again.
   const keeping = useSyncExternalStore(watchKeeping, isKeeping)
   // A chat begun by a voice message is titled by its transcript once the run has it, else
   // "Voice message" in the UI language (the React package's `chatTitle`).
@@ -334,7 +327,8 @@ export default function ChatRoute(props: {
     // Only the app's own address (and the voice one) opens the latest chat; one that names a chat
     // opens that one.
     resumeLatest: startAt.kind === 'home' || startAt.kind === 'voice',
-    enabled: !isFrozen() || keeping,
+    // Asked at every write: shut as the tab freezes, before the next render.
+    enabled: () => !isFrozen() || isKeeping(),
     labels: titleLabels,
     // Saved while it is answered, whichever store the chats are in.
     drafts: true,
@@ -393,18 +387,23 @@ export default function ChatRoute(props: {
       }),
     [],
   )
-  // Closing or reloading the page ends them too: the browser asks first. Not once this tab is to
-  // start again (another tab deleted or restored the data).
+  // The device's data deleted, here or in another tab: nothing of this page is the person's to
+  // keep, and nothing is asked before it goes.
+  const discarded = useRef(false)
+  useEffect(() => onDiscard(() => (discarded.current = true)), [])
+  // Closing or reloading the page ends the answers, and loses what is typed in a chat not shown:
+  // the browser asks first. A tab that is to start again (another tab restored a backup) has
+  // stopped its answers, and asks only for those words.
   useEffect(() => {
-    if (!answering) return
+    if (!answering && !drafts) return
     const ask = (event: BeforeUnloadEvent) => {
-      if (isFrozen()) return
+      if (discarded.current || (isFrozen() && !drafts)) return
       event.preventDefault()
       event.returnValue = true
     }
     window.addEventListener('beforeunload', ask)
     return () => window.removeEventListener('beforeunload', ask)
-  }, [answering])
+  }, [answering, drafts])
   // The page hidden or going: what has been answered so far is saved at once, in every chat. A
   // draft otherwise waits its turn, and a page a phone ends waits for nothing.
   useEffect(() => {
@@ -606,7 +605,8 @@ export default function ChatRoute(props: {
   const chatId = chats.currentId
   const run = useMemo<typeof agentRun>(
     () => async (goal, options) => {
-      const moved = applyMoves(goal, options?.attachments, files.takeMoves())
+      const paths = (options?.attachments ?? []).flatMap((a) => (a.path ? [a.path] : []))
+      const moved = applyMoves(goal, options?.attachments, files.takeMoves(paths))
       const clips = getPersonClips()
       // Noted beside the run, not before it: a wait here would let the message go to a chat
       // opened meanwhile.

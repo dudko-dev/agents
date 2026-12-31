@@ -27,7 +27,7 @@ export const webRun = ({
    */
   hosts: readonly string[] | undefined
   /** "Always" on a site the chat asked about: the host, for the app to keep. */
-  onAllowHost?: ((host: string) => void) | undefined
+  onAllowHost?: ((host: string, from?: { sessionId?: string }) => void) | undefined
   /** The sites with access set up (`state/site-keys.ts`): of no use without `hosts`. */
   siteHeaders?: readonly IEgressSiteHeaders[] | undefined
   /** Hosts no request of the run's goes to (the Chrome extension's sites set to Deny). */

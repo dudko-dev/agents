@@ -1,6 +1,7 @@
 // Several chats answered at once: what the app keeps on its side. The work that goes on in the
 // page (`state/work.ts`), a server's questions by chat, and the lock a conversation by voice holds.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { marksWithQuestions, questionsOf, type RunQuestion } from '../src/agent/runs.ts'
 import { askToEnd, isWorking, registerWork, saveWork, stopWork, until } from '../src/state/work.ts'
@@ -31,6 +32,15 @@ describe("a server's questions, by the chat whose run asked", () => {
   test('a chat not shown that is asked waits for the person', () => {
     const chats = { a: 'working', b: 'unseen', c: 'working' }
     assert.deepEqual(marksWithQuestions(chats, all), { a: 'waiting', b: 'unseen', c: 'working' })
+  })
+
+  // (The card itself is kept from another chat twice: by this filter, and by the component, by
+  // run. A browser test sees either one; the filter alone shows a helper's question, asked under
+  // a run of its own, in its chat.)
+  test('the chat shown is given the questions of its own chat', () => {
+    const route = readFileSync(new URL('../src/ui/ChatRoute.tsx', import.meta.url), 'utf8')
+    assert.match(route, /questionsOf\(mcp\.elicitations, agent\.sessionId\)/)
+    assert.match(route, /elicitations=\{questions\}/)
   })
 
   test('nobody asked: the marks as they are, the same object', () => {

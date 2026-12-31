@@ -112,7 +112,8 @@ export const createAttachConverter =
      */
     reader?: () => 'run_js' | 'fs_read' | 'none'
   }) =>
-  async (file: File): Promise<AttachedFile> => {
+  /** `of.chat`: the chat whose box the file goes into (several are answered at once). */
+  async (file: File, of?: { chat?: string }): Promise<AttachedFile> => {
     const { t } = deps
     if (!isPdf(file))
       throw new AttachError(t(file.type.startsWith('image/') ? 'att.noImages' : 'att.noFiles'))
@@ -158,7 +159,7 @@ export const createAttachConverter =
         note: textPart ? t('pdf.mixedNoImages', { pages: scannedCount }) : t('pdf.scanNoImages'),
       }
     }
-    const reading = deps.readings?.start(name, plan.pages.length)
+    const reading = deps.readings?.start(name, plan.pages.length, of?.chat)
     const { pages, end } = await readScanPages(
       deps.scanWorker,
       { bytes: bytes.slice(), pages: plan.pages },
@@ -237,6 +238,8 @@ export const keepSentAttachments = (files: Workspace, held: HeldAttachments): ((
     const entry = held.take(content)
     if (!entry) return
     if (!entry.pdf.bytes) files.report({ path: entry.pdf.path, problem: 'not-kept' })
+    // (What an earlier send of this path left unread is not this one's.)
+    files.takeMoves([path])
     const writes: [string, string | Uint8Array, string][] = [
       ...(entry.pdf.bytes
         ? ([[entry.pdf.path, entry.pdf.bytes, 'application/pdf']] as [string, Uint8Array, string][])
@@ -248,6 +251,6 @@ export const keepSentAttachments = (files: Workspace, held: HeldAttachments): ((
     for (const [to, what, mimeType] of writes) {
       // A failure is reported by the workspace itself; the other file is still tried.
       // Placed, like the attachment itself: never over another message's file.
-      await files.placeAttachment(to, what, { mimeType }).catch(() => {})
+      await files.placeAttachment(to, what, { mimeType }, path).catch(() => {})
     }
   })

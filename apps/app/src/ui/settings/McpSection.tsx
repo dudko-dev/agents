@@ -27,7 +27,7 @@ import {
   type McpToolPermission,
 } from '../../mcp/servers.ts'
 import { useMcp } from '../../mcp/use-mcp.ts'
-import { askToEnd, stopWork } from '../../state/work.ts'
+import { askToEnd, endWork } from '../../state/work.ts'
 import type { McpPrefill } from '../../agent/self-settings.ts'
 import { SelfSettingsCard, type SelfCardProps } from './SelfSettingsCard.tsx'
 import { RevealButton } from '../KeyForm.tsx'
@@ -781,6 +781,16 @@ const ServerRow = ({
       .catch(() => {})
       .finally(() => setBusy(false))
   }
+  /**
+   * A change that closes the server's connection, which the answers being written may be using:
+   * they are asked about, stopped and saved first. `question`: what the change asks anyway.
+   */
+  const actEnding = (run: () => Promise<McpProblem | void>, question?: string) => {
+    if (askToEnd(question, t('chats.stops'))) act(() => endWork(run))
+  }
+  /** A switch of the server: off closes what it uses, on only adds to the next run. */
+  const set = (on: boolean, run: () => Promise<McpProblem | void>) =>
+    on ? act(run) : actEnding(run)
   return (
     <li className="card prow" data-mcp={record.name} data-status={status}>
       <div className="prow__head">
@@ -793,7 +803,7 @@ const ServerRow = ({
             checked={record.enabled}
             disabled={busy}
             label={t('mcp.use', { name: record.name })}
-            onChange={(on) => act(() => manager.setEnabled(record.id, on))}
+            onChange={(on) => set(on, () => manager.setEnabled(record.id, on))}
           />
         </span>
       </div>
@@ -811,7 +821,7 @@ const ServerRow = ({
           checked={record.skills}
           disabled={busy}
           label={t('mcp.skillsFor', { name: record.name })}
-          onChange={(on) => act(() => manager.setSkills(record.id, on))}
+          onChange={(on) => set(on, () => manager.setSkills(record.id, on))}
         />
       </div>
       <p className="hint">{t('mcp.skillsNote')}</p>
@@ -822,7 +832,7 @@ const ServerRow = ({
           checked={record.apps}
           disabled={busy}
           label={t('mcp.appsFor', { name: record.name })}
-          onChange={(on) => act(() => manager.setApps(record.id, on))}
+          onChange={(on) => set(on, () => manager.setApps(record.id, on))}
         />
       </div>
       <p className="hint">{t('mcp.appsNote')}</p>
@@ -892,11 +902,7 @@ const ServerRow = ({
             type="button"
             className="btn btn--small"
             disabled={busy}
-            onClick={() => {
-              // The answers being written may be using the server: they stop first.
-              if (askToEnd(undefined, t('chats.stops')))
-                act(() => stopWork().then(() => manager.signOut(record.id)))
-            }}
+            onClick={() => actEnding(() => manager.signOut(record.id))}
           >
             {t('mcp.signOut')}
           </button>
@@ -905,10 +911,12 @@ const ServerRow = ({
           type="button"
           className="btn btn--small btn--danger"
           disabled={busy}
-          onClick={() => {
-            if (askToEnd(t('mcp.removeConfirm', { name: record.name }), t('chats.stops')))
-              act(() => stopWork().then(() => manager.remove(record.id)))
-          }}
+          onClick={() =>
+            actEnding(
+              () => manager.remove(record.id),
+              t('mcp.removeConfirm', { name: record.name }),
+            )
+          }
         >
           {t('mcp.remove')}
         </button>

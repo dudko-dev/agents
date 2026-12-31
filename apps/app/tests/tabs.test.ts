@@ -361,15 +361,6 @@ describe('settings written in another tab', () => {
     assert.equal(s.pictures, 'ask')
     assert.deepEqual(s.skillsOff, ['a'])
   })
-
-  test('the consent mode the chat shows is stored only when the person changed it there', () => {
-    // Another tab changed the stored mode; the agent still shows the old one for a render.
-    assert.equal(settings.approvalModeToSave('ask-writes', 'ask-writes', 'autopilot'), undefined)
-    // ...and then takes it: nothing to store either.
-    assert.equal(settings.approvalModeToSave('ask-writes', 'autopilot', 'autopilot'), undefined)
-    // The person picked one in the composer: stored.
-    assert.equal(settings.approvalModeToSave('ask-writes', 'read-only', 'ask-writes'), 'read-only')
-  })
 })
 
 const recordOf = (fetchedAt: number, imageModel?: string) => ({
@@ -620,6 +611,15 @@ describe('one place for every channel', () => {
     // The call's options, on one line or several.
     const calls = [...route.matchAll(/useChatHistory\(\w+, \{([\s\S]*?)\}\)/g)].map((m) => m[1])
     assert.equal(calls.length, 1)
-    assert.match(calls[0], /enabled: !isFrozen\(\) \|\| keeping,/)
+    // A function: asked at every write, so shut before the next render.
+    assert.match(calls[0], /enabled: \(\) => !isFrozen\(\) \|\| isKeeping\(\),/)
+  })
+
+  // (A browser test would need the chat shown to wait for another tab's answer while a chat not
+  // shown is answered, and a third tab to restore.)
+  test('a restore elsewhere waits for the answers of chats not shown, whatever the one shown does', () => {
+    const route = readFileSync(join(SRC, 'ui/ChatRoute.tsx'), 'utf8')
+    const kept = /keepBeforeRestart\(\(\) => \{([\s\S]*?)\}\)/.exec(route)?.[1] ?? ''
+    assert.match(kept, /\(\(!submitted && !sessionBusy\) \|\| unseenRef\.current\)/)
   })
 })

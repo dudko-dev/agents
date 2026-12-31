@@ -30,7 +30,8 @@ import { useI18n } from '../../i18n/react.tsx'
 import { BUILTIN_SKILLS } from '../../skills/index.ts'
 import { getSkillsStore } from '../../skills/store.ts'
 import { saveHeldChats, setAsideForRestore } from '../../state/unsaved-chats.ts'
-import { askToEnd, saveWork, stopWork } from '../../state/work.ts'
+import { stopForRestore } from '../../state/other-tabs.ts'
+import { askToEnd, endWork, saveWork } from '../../state/work.ts'
 import { tellOtherTabs } from '../../storage.ts'
 import { Dialog } from '../Dialog.tsx'
 import { RevealButton } from '../KeyForm.tsx'
@@ -488,20 +489,24 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
     // The restore writes over what the answers being written go into: they stop first, asked, and
     // are saved, so that the restore merges what was written.
     if (!askToEnd(undefined, t('chats.stops'))) return setView({ at: 'summary', busy: false })
-    await stopWork()
-    if (field) field.value = ''
-    // What this window could not save waits while the chats are written, and comes back after.
-    const giveBack = chosen.chats ? setAsideForRestore() : undefined
-    let result: RestoreResult
-    try {
-      result = await restoreBackup(
-        backup,
-        { ...chosen, replaceSkills, ...(keys ? { keys } : {}) },
-        appRestoreTarget(),
-      )
-    } finally {
-      giveBack?.()
-    }
+    // (No new run until the restore is over, and none after it: the page starts again.)
+    const result = await endWork(async () => {
+      if (field) field.value = ''
+      // What this window could not save waits while the chats are written, and comes back after.
+      const giveBack = chosen.chats ? setAsideForRestore() : undefined
+      let written: RestoreResult
+      try {
+        written = await restoreBackup(
+          backup,
+          { ...chosen, replaceSkills, ...(keys ? { keys } : {}) },
+          appRestoreTarget(),
+        )
+      } finally {
+        giveBack?.()
+      }
+      stopForRestore()
+      return written
+    })
     // Every other tab of the app holds what it read before: told, it starts again (this one does
     // when the dialog closes) - so none writes its older copy over what was restored.
     tellOtherTabs('restored')

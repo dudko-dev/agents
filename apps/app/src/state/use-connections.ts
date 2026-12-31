@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ProviderError } from '../providers/errors.ts'
 import { PROVIDERS, listModels } from '../providers/registry.ts'
 import {
@@ -14,6 +14,7 @@ import { readSettings, updateSettings } from './settings.ts'
 import { modelsStore } from '../models/store.ts'
 import { pickTiers } from '../models/tiers.ts'
 import { onOtherTabChange } from '../storage.ts'
+import { endWork, isWorking } from './work.ts'
 import {
   connectedProviders,
   forgetRemovedProviders,
@@ -61,6 +62,8 @@ export const useConnections = () => {
   // The last read of the vault failed (it reads as none connected): not known, not "none".
   const [failed, setFailed] = useState(false)
   const [reads, setReads] = useState(0)
+  const shown = useRef(connected)
+  shown.current = connected
   // Another tab stored or removed a key (the vault's notice says no more than that): the
   // connected providers are listed again - by their refs, nothing decrypted. A provider that came
   // or went changes the roles' picks, and the agent is built again from them (with the keys as
@@ -75,7 +78,11 @@ export const useConnections = () => {
         (ids) => ({ ids, ok: true }),
         () => ({ ids: [] as ProviderId[], ok: false }),
       )
-      .then(({ ids, ok }) => {
+      .then(async ({ ids, ok }) => {
+        if (!active) return
+        // The last key was removed elsewhere: the chat screen goes with it, so its answers are
+        // stopped and saved first, as before a restore.
+        if (ids.length === 0 && shown.current.length > 0 && isWorking()) await endWork()
         if (!active) return
         setConnected(ids)
         setFailed(!ok)

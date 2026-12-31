@@ -37,9 +37,10 @@ import { isDeviceStt, type SttChoice } from '../state/use-voice.ts'
 import { PROVIDERS, buildModel } from '../providers/registry.ts'
 import { serverIdOf, type ProviderId, type ServerProviderId } from '../providers/types.ts'
 import { mediaMakerOf, type MediaMaker } from '../models/maker.ts'
-import { onFreeze } from '../state/other-tabs.ts'
+import { isFrozen, onFreeze } from '../state/other-tabs.ts'
 import { siteHeadersOf, useSiteKeys } from '../state/site-keys.ts'
 import type { SiteKeyRecord } from './site-keys.ts'
+import { isEnding } from '../state/work.ts'
 import { getCredential } from '../state/vault.ts'
 import type { Credential } from '../providers/types.ts'
 import { getSessions } from '../state/stores.ts'
@@ -63,7 +64,7 @@ import {
   type HelperProfile,
 } from './helpers.ts'
 import type { ModelFailure } from './use-unavailable.ts'
-import { appRuns, ownRuns } from './runs.ts'
+import { appRuns, modeOfCall, ownRuns } from './runs.ts'
 import { createDocTools } from '../tools/docs/tools.ts'
 import { createSqlTools } from '../tools/sql/tools.ts'
 import { agentRules } from './consent.ts'
@@ -240,6 +241,8 @@ export const useAppAgent = (options: {
    */
   knowledge: { on: boolean; index: KnowledgeService; chats: ChatSource }
   approvalMode: ToolApprovalMode
+  /** The person picked a consent mode in the chat: kept for the next time. */
+  onApprovalMode: (mode: ToolApprovalMode) => void
   /** When the person asks for a picture: ask, always generate, always draw (Settings: Images). */
   pictures: PictureChoice
   locale: string
@@ -626,12 +629,11 @@ export const useAppAgent = (options: {
 
   // The host's part of the run (`src/host/`: the browser's tabs and pages in the Chrome
   // extension; nothing on the web): its tools, their consent rules, a paragraph of the
-  // instruction. They read the chat's mode and the roles' providers at each call.
-  const modeRef = useRef<ToolApprovalMode>(options.approvalMode)
+  // instruction. They read the calling run's mode and the roles' providers at each call.
   const picksRef = useRef(picks)
   picksRef.current = picks
   const hosted = host.useRunTools({
-    mode: () => modeRef.current,
+    mode: modeOfCall,
     seesPictures: () => seesToolPictures(picksRef.current),
   })
 
@@ -697,14 +699,16 @@ export const useAppAgent = (options: {
   const denyKey = hosted?.denyHosts?.join(' ') ?? ''
   const allowSiteRef = useRef(options.onAllowSite)
   allowSiteRef.current = options.onAllowSite
-  /** A site "Always" could not add to the list: said in the chat until dismissed. */
-  const [siteNotSaved, setSiteNotSaved] = useState<{ host: string; full: boolean }>()
-  const onAllowHost = useCallback((host: string) => {
+  /** A site "Always" could not add to the list: said in the chat that asked, until dismissed. */
+  const [notSaved, setNotSaved] = useState<Record<string, { host: string; full: boolean }>>({})
+  const onAllowHost = useCallback((host: string, from?: { sessionId?: string }) => {
     saved.current.add(host)
     const refused = allowSiteRef.current?.(host)
     if (!refused) return
     saved.current.delete(host)
-    setSiteNotSaved({ host, full: refused === 'full' })
+    // (One that names no chat is said in whichever is shown.)
+    const chat = from?.sessionId ?? ''
+    setNotSaved((all) => ({ ...all, [chat]: { host, full: refused === 'full' } }))
   }, [])
   // What the run gets of the web: `web_search` and `web_fetch` (`egress.ts`).
   const web = useMemo(
@@ -1071,6 +1075,11 @@ export const useAppAgent = (options: {
     backgroundRuns: { maxRuns: host.features.chatsAtOnce },
     onRunEvent: owned.observe,
     onRunEnd,
+    // Only what the person picked: the mode of a chat shown again is that chat's, not a choice.
+    onApprovalModeChosen: options.onApprovalMode,
+    // While the answers are being ended (a key or a server removed, a restore), and in a tab
+    // that is to start again: no new one; the message stays in the box.
+    runsHeld: () => isEnding() || isFrozen(),
     deps: [
       ready?.key ?? '',
       extrasKey(extras),
@@ -1092,7 +1101,6 @@ export const useAppAgent = (options: {
   // The controller goes with this view (`useAgent`'s effect disposes it, and was declared before
   // this one): what its runs still hold goes too.
   useEffect(() => () => owned.drop(), [owned])
-  modeRef.current = agent.approvalMode as ToolApprovalMode
   // Another tab deleted everything or restored a backup: this tab starts again, and its runs -
   // every chat's (`stopAll` never reaches another tab's) - are stopped first, so that they write
   // nothing more (`state/other-tabs.ts`).
@@ -1161,8 +1169,9 @@ export const useAppAgent = (options: {
     window: facts?.window,
     /** The helpers' profiles in use (for their model's name in the chat). */
     helpers: ready?.helpers.map((h) => h.profile) ?? [],
-    siteNotSaved,
-    dismissSiteNotSaved: () => setSiteNotSaved(undefined),
+    siteNotSaved: notSaved[agent.sessionId] ?? notSaved[''],
+    dismissSiteNotSaved: () =>
+      setNotSaved(({ [agent.sessionId]: _shown, '': _any, ...rest }) => rest),
     ready: Boolean(ready),
     building: Boolean(key) && !ready,
   }
