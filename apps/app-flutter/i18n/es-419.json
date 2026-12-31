@@ -302,5 +302,9 @@
   "fl.leave.title": "¿Salir de la aplicación?",
   "fl.drop.title": "¿Descartar lo escrito?",
   "fl.drop.text": "Lo escrito en otros chats se pierde.",
-  "fl.keyRefusedName": "No se puede definir {name}."
+  "fl.keyRefusedName": "No se puede definir {name}.",
+  "fl.talk.readDevice": "Las voces de su dispositivo leen las respuestas en voz alta.",
+  "fl.talk.micDenied": "El micrófono está bloqueado para esta aplicación. Permítalo en los ajustes del sistema e inténtelo de nuevo.",
+  "fl.talk.hintOpening": "Permita el micrófono si el sistema lo pide",
+  "fl.talk.hintSpeaking": "Vuelve a escuchar cuando termine la respuesta"
 }

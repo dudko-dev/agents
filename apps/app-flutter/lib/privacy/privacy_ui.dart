@@ -2,6 +2,8 @@
 // receives a message (`consent.dart`), and Settings → App and data → Your data - what the app
 // keeps and sends, the privacy policy, and the consents given with a way to withdraw each.
 
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -150,8 +152,11 @@ String get yourDataText => tr('fl.priv.yourData');
 
 /// Settings → App and data → Your data: the facts, the privacy policy, the consents given.
 class PrivacyParts extends StatelessWidget {
-  const PrivacyParts({super.key, required this.consent, required this.openLink});
+  const PrivacyParts({super.key, required this.consent, required this.openLink, this.onWithdraw});
   final ConsentStore consent;
+
+  /// What else goes when a consent is withdrawn.
+  final void Function(String key)? onWithdraw;
   final void Function(String href) openLink;
 
   @override
@@ -185,7 +190,10 @@ class PrivacyParts extends StatelessWidget {
                     label: tr('fl.priv.withdraw'),
                     semanticLabel: tr('fl.priv.withdrawFor', {'name': g.name}),
                     small: true,
-                    onPressed: () => consent.withdraw(g.key),
+                    onPressed: () {
+                      onWithdraw?.call(g.key);
+                      unawaited(consent.withdraw(g.key));
+                    },
                   ),
                 ],
               ),

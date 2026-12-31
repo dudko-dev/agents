@@ -614,6 +614,11 @@ Future<RestoreResult> restoreBackup(
         for (final e in settings.value!.entries)
           e.key: switch (e.value) {
             final String v => providerHere(v),
+            // GUARD: a file grants no server its sound: only the person does, on this device.
+            final List<Object?> v when e.key == 'voiceChatConsent' => [
+              for (final k in v)
+                if (k is String && k.startsWith('provider:')) k,
+            ],
             final v => v,
           },
         if (sites.isNotEmpty) 'siteKeys': [for (final k in sites) k.toJson()],

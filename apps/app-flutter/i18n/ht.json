@@ -297,5 +297,9 @@
   "fl.leave.title": "Kite aplikasyon an?",
   "fl.drop.title": "Jete sa ou tape a?",
   "fl.drop.text": "Sa ou tape nan lòt konvèsasyon yo ap pèdi.",
-  "fl.keyRefusedName": "Ou pa ka mete {name}."
+  "fl.keyRefusedName": "Ou pa ka mete {name}.",
+  "fl.talk.readDevice": "Vwa aparèy ou a li repons yo awotvwa.",
+  "fl.talk.micDenied": "Mikwofòn nan bloke pou aplikasyon sa a. Pèmèt li nan paramèt sistèm nan, epi eseye ankò.",
+  "fl.talk.hintOpening": "Pèmèt mikwofòn nan si sistèm nan mande",
+  "fl.talk.hintSpeaking": "L ap koute ankò lè repons lan fini"
 }

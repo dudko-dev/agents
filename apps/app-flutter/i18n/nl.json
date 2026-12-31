@@ -297,5 +297,9 @@
   "fl.leave.title": "De app verlaten?",
   "fl.drop.title": "Getypte tekst weggooien?",
   "fl.drop.text": "Wat in andere chats is getypt, gaat verloren.",
-  "fl.keyRefusedName": "{name} kan niet worden ingesteld."
+  "fl.keyRefusedName": "{name} kan niet worden ingesteld.",
+  "fl.talk.readDevice": "De stemmen van uw apparaat lezen de antwoorden voor.",
+  "fl.talk.micDenied": "De microfoon is geblokkeerd voor deze app. Sta hem toe in de systeeminstellingen en probeer het opnieuw.",
+  "fl.talk.hintOpening": "Sta de microfoon toe als het systeem erom vraagt",
+  "fl.talk.hintSpeaking": "Luistert weer zodra het antwoord klaar is"
 }

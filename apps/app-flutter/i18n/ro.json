@@ -302,5 +302,9 @@
   "fl.leave.title": "Părăsiți aplicația?",
   "fl.drop.title": "Renunțați la ce ați scris?",
   "fl.drop.text": "Ce ați scris în alte conversații se pierde.",
-  "fl.keyRefusedName": "{name} nu poate fi setat."
+  "fl.keyRefusedName": "{name} nu poate fi setat.",
+  "fl.talk.readDevice": "Vocile dispozitivului dvs. citesc răspunsurile cu voce tare.",
+  "fl.talk.micDenied": "Microfonul este blocat pentru această aplicație. Permiteți-l din setările sistemului și încercați din nou.",
+  "fl.talk.hintOpening": "Permiteți microfonul dacă sistemul întreabă",
+  "fl.talk.hintSpeaking": "Ascultă din nou după ce se termină răspunsul"
 }

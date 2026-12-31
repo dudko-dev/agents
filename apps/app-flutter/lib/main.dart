@@ -200,6 +200,7 @@ Future<void> runAgentApp({
     // played through audioplayers.
     speechEngine: platformSpeechEngine(),
     audioPlayer: platformAudioPlayer,
+    talkPlayer: platformTalkPlayer,
     voiceWords: kIsWeb
         ? browserVoiceWords
         : defaultTargetPlatform == TargetPlatform.linux

@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'audio_player.dart';
+import 'live_audio/headphones.dart';
 import 'spd_say.dart';
 import 'tts_plugin.dart';
 
@@ -37,6 +38,40 @@ SpeechAudioPlayer platformAudioPlayer() => AudioPlayersSpeech(
     _ => bytesSource,
   },
 );
+
+/// The player of a provider's voice in a conversation. The microphone is open meanwhile, so it
+/// takes no audio focus (Android: `record` pauses the microphone on a focus loss) and keeps the
+/// session the microphone needs: a call's mode on Android, play-and-record on iOS.
+SpeechAudioPlayer platformTalkPlayer() => AudioPlayersSpeech(
+  sourceOf: switch (defaultTargetPlatform) {
+    TargetPlatform.iOS || TargetPlatform.macOS || TargetPlatform.linux => fileSource,
+    _ => bytesSource,
+  },
+  context: switch (defaultTargetPlatform) {
+    TargetPlatform.android || TargetPlatform.iOS => talkAudioContext,
+    _ => null,
+  },
+);
+
+/// [headphones]: what is there now; without them the sound goes to the loudspeaker.
+Future<AudioContext> talkAudioContext({
+  Future<bool> Function() headphones = headphonesConnected,
+}) async {
+  final speaker = !await headphones();
+  return AudioContext(
+    android: AudioContextAndroid(
+      audioFocus: AndroidAudioFocus.none,
+      audioMode: AndroidAudioMode.inCommunication,
+      isSpeakerphoneOn: speaker,
+      usageType: AndroidUsageType.voiceCommunication,
+      contentType: AndroidContentType.speech,
+    ),
+    iOS: AudioContextIOS(
+      category: AVAudioSessionCategory.playAndRecord,
+      options: const {AVAudioSessionOptions.defaultToSpeaker, AVAudioSessionOptions.allowBluetooth},
+    ),
+  );
+}
 
 final _random = Random.secure();
 

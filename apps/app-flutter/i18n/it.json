@@ -302,5 +302,9 @@
   "fl.leave.title": "Uscire dall’app?",
   "fl.drop.title": "Eliminare ciò che è scritto?",
   "fl.drop.text": "Ciò che è scritto nelle altre chat va perso.",
-  "fl.keyRefusedName": "Non è possibile impostare {name}."
+  "fl.keyRefusedName": "Non è possibile impostare {name}.",
+  "fl.talk.readDevice": "Le voci del dispositivo leggono le risposte ad alta voce.",
+  "fl.talk.micDenied": "Il microfono è bloccato per questa app. Consentilo nelle impostazioni di sistema e riprova.",
+  "fl.talk.hintOpening": "Consenti il microfono se il sistema lo chiede",
+  "fl.talk.hintSpeaking": "Torna ad ascoltare quando la risposta è finita"
 }

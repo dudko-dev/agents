@@ -11,3 +11,6 @@ DeviceSpeechEngine? platformSpeechEngine() => browserSpeechEngine();
 
 /// A player of a provider's voice, one per reading.
 SpeechAudioPlayer platformAudioPlayer() => AudioPlayersSpeech();
+
+/// The player of a provider's voice in a conversation: the browser mixes it with the microphone.
+SpeechAudioPlayer platformTalkPlayer() => AudioPlayersSpeech();

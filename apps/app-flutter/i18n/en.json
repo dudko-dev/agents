@@ -297,5 +297,9 @@
   "fl.leave.title": "Leave the app?",
   "fl.drop.title": "Drop what is typed?",
   "fl.drop.text": "What is typed in other chats is lost.",
-  "fl.keyRefusedName": "{name} cannot be set."
+  "fl.keyRefusedName": "{name} cannot be set.",
+  "fl.talk.readDevice": "Your device’s voices read the answers aloud.",
+  "fl.talk.micDenied": "The microphone is blocked for this app. Allow it in the system’s settings, then try again.",
+  "fl.talk.hintOpening": "Allow the microphone if the system asks",
+  "fl.talk.hintSpeaking": "It listens again once the answer ends"
 }
