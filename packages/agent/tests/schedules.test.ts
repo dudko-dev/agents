@@ -804,6 +804,26 @@ test('a board that takes nothing: a repeating one is left out, a single one wait
   assert.deepEqual(await p.schedules.list(), [])
 })
 
+test('a single one is not lost when the host cannot say its tools as it comes due', async () => {
+  let broken = false
+  const p = page({
+    tools: () => {
+      if (broken) throw new Error('offline')
+      return TOOLS
+    },
+  })
+  await p.set('look in 5 minutes', { ...work, in_minutes: 5 })
+  broken = true
+  await p.clock.pass(6 * MIN)
+  assert.deepEqual(p.types(), ['created', 'skipped', 'missed'])
+  assert.equal(p.runs.length, 0)
+  assert.match(String(p.errors[0]), /offline/)
+  broken = false
+  const [record] = await p.schedules.list()
+  assert.equal(await p.schedules.settleMissed(record.id, 'run'), true)
+  assert.equal(p.runs.length, 1)
+})
+
 test('a store that fails is told of, and does not end the schedules', async () => {
   const store = createMemoryScheduleStore()
   let broken = false
