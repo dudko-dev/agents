@@ -112,6 +112,7 @@
  "commandDescriptions.ask": "Ask before tools that run code or change data",
  "commandDescriptions.askAll": "Ask before every tool call",
  "commandDescriptions.readOnly": "Only read; refuse changes",
+ "commandDescriptions.voice": "Start a voice conversation",
  "memorySaved": "Remembered",
  "memoryUpdated": "Memory updated",
  "memoryForgotten": "Forgotten",

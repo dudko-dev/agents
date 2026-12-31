@@ -112,6 +112,7 @@
  "commandDescriptions.ask": "Пытацца перад інструментамі, якія запускаюць код або мяняюць даныя",
  "commandDescriptions.askAll": "Пытацца перад кожным выклікам інструмента",
  "commandDescriptions.readOnly": "Толькі чытаць; змены адхіляць",
+ "commandDescriptions.voice": "Пачаць размову голасам",
  "memorySaved": "Запомнена",
  "memoryUpdated": "Памяць абноўлена",
  "memoryForgotten": "Забыта",

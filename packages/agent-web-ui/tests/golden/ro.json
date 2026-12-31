@@ -112,6 +112,7 @@
  "commandDescriptions.ask": "Întreabă înainte de instrumentele care rulează cod sau schimbă date",
  "commandDescriptions.askAll": "Întreabă înainte de fiecare apel de instrument",
  "commandDescriptions.readOnly": "Doar citire; schimbările sunt refuzate",
+ "commandDescriptions.voice": "Începeți o conversație vocală",
  "memorySaved": "Ținut minte",
  "memoryUpdated": "Memorie actualizată",
  "memoryForgotten": "Uitat",

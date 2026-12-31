@@ -112,6 +112,7 @@
  "commandDescriptions.ask": "Kod çalıştıran ya da veri değiştiren araçlardan önce sor",
  "commandDescriptions.askAll": "Her araç çağrısından önce sor",
  "commandDescriptions.readOnly": "Yalnızca oku; değişiklikleri reddet",
+ "commandDescriptions.voice": "Sesli görüşme başlat",
  "memorySaved": "Hatırlandı",
  "memoryUpdated": "Bellek güncellendi",
  "memoryForgotten": "Unutuldu",

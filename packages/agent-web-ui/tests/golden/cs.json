@@ -112,6 +112,7 @@
  "commandDescriptions.ask": "Ptát se před nástroji, které spouštějí kód nebo mění data",
  "commandDescriptions.askAll": "Ptát se před každým voláním nástroje",
  "commandDescriptions.readOnly": "Jen číst; změny odmítat",
+ "commandDescriptions.voice": "Zahájit hlasový rozhovor",
  "memorySaved": "Zapamatováno",
  "memoryUpdated": "Paměť aktualizována",
  "memoryForgotten": "Zapomenuto",

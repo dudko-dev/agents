@@ -112,6 +112,7 @@
  "commandDescriptions.ask": "Mande anvan zouti ki lanse kòd oswa ki chanje done",
  "commandDescriptions.askAll": "Mande anvan chak apèl zouti",
  "commandDescriptions.readOnly": "Li sèlman; refize chanjman",
+ "commandDescriptions.voice": "Kòmanse yon konvèsasyon ak vwa",
  "memorySaved": "Sonje",
  "memoryUpdated": "Memwa mete ajou",
  "memoryForgotten": "Bliye",

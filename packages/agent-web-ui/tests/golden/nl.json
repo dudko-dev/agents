@@ -112,6 +112,7 @@
  "commandDescriptions.ask": "Vragen vóór tools die code uitvoeren of gegevens wijzigen",
  "commandDescriptions.askAll": "Vóór elke toolaanroep vragen",
  "commandDescriptions.readOnly": "Alleen lezen; wijzigingen weigeren",
+ "commandDescriptions.voice": "Een spraakgesprek starten",
  "memorySaved": "Onthouden",
  "memoryUpdated": "Geheugen bijgewerkt",
  "memoryForgotten": "Vergeten",

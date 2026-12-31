@@ -112,6 +112,7 @@
  "commandDescriptions.ask": "Ερώτηση πριν από εργαλεία που τρέχουν κώδικα ή αλλάζουν δεδομένα",
  "commandDescriptions.askAll": "Ερώτηση πριν από κάθε κλήση εργαλείου",
  "commandDescriptions.readOnly": "Μόνο ανάγνωση· οι αλλαγές απορρίπτονται",
+ "commandDescriptions.voice": "Έναρξη φωνητικής συνομιλίας",
  "memorySaved": "Αποθηκεύτηκε στη μνήμη",
  "memoryUpdated": "Η μνήμη ενημερώθηκε",
  "memoryForgotten": "Ξεχάστηκε",

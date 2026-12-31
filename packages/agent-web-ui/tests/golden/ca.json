@@ -112,6 +112,7 @@
  "commandDescriptions.ask": "Pregunta abans de les eines que executen codi o canvien dades",
  "commandDescriptions.askAll": "Pregunta abans de cada crida a una eina",
  "commandDescriptions.readOnly": "Només lectura; rebutja els canvis",
+ "commandDescriptions.voice": "Comença una conversa de veu",
  "memorySaved": "Recordat",
  "memoryUpdated": "Memòria actualitzada",
  "memoryForgotten": "Oblidat",

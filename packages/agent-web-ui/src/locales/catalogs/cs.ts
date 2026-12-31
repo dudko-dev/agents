@@ -161,6 +161,7 @@ export const catalog: AgentLabelCatalog = {
   'cmd.askAll': 'Ptát se před každým voláním nástroje',
   'cmd.readOnly': 'Jen číst; změny odmítat',
   'cmd.think': 'Nastavit přemýšlení: {levels}',
+  'cmd.voice': 'Zahájit hlasový rozhovor',
   thinking: 'Přemýšlení',
   'thinking.off': 'Výchozí',
   'thinking.none': 'Bez přemýšlení',

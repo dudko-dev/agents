@@ -177,6 +177,7 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
       askAll: t('cmd.askAll'),
       readOnly: t('cmd.readOnly'),
       think: (levels) => t('cmd.think', { levels }),
+      voice: t('cmd.voice'),
     },
     thinking: t('thinking'),
     thinkingLevels: {
