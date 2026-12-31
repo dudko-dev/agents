@@ -74,9 +74,11 @@ across a restart), All models… (every model of every connected provider, your 
 Switching keeps the conversation; the next run is on the choice.
 
 **Several chats at once**: a chat goes on answering while you read another. Up to three chats
-answer at a time, one with a model on this device; one more message is refused in words and stays
-in the box, its attachments with it. The list of chats marks each: working, waits for you, a new
-answer, failed. A consent card or a question waits in its own chat. A change of model or of a
+answer at a time, one with a model on this device; one more message is refused in words, with a
+button to each chat that is answering, and stays in the box, its attachments with it. With more
+than one chat answering, "Stop all" stands beside Send. The list of chats marks each: working,
+waits for you, a new answer, failed. A consent card or a question waits in its own chat, under
+the chat's name. A change of model or of a
 setting does not stop a run: it goes on with the agent it began with, and the next one is on the
 new choice. The chats share the files of the workspace: when two of them write the same file, the
 last write wins.
