@@ -40,6 +40,8 @@ export {
   type ElevenLabsUse,
 } from './voice/elevenlabs-connection.js'
 export * from './voice/elevenlabs-speech.js'
+export { GeminiDuplexError, type GeminiDuplexCredential } from './voice/gemini-duplex-connection.js'
+export * from './voice/gemini-duplex-transport.js'
 export * from './voice/session.js'
 export * from './voice/chat.js'
 export * from './voice/chat-words.js'

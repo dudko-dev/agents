@@ -42,6 +42,15 @@ import {
   type VoiceSessionSnapshot,
 } from './session.js'
 import { optionsSaid } from './phrases.js'
+import {
+  createGeminiDuplexTransport,
+  type GeminiDuplexTransportOptions,
+} from './gemini-duplex-transport.js'
+import { createOpenAIRealtimeAudio } from './openai-realtime-audio.js'
+import {
+  createOpenAIRealtimeTransport,
+  type OpenAIRealtimeTransportOptions,
+} from './openai-realtime-transport.js'
 import { speakableText } from './speak.js'
 import { createTaskTalk, type TaskTalk } from './task-talk.js'
 import {
@@ -79,10 +88,12 @@ export type VoiceChatController = Pick<
 export type VoiceChatTransport =
   | ({ kind: 'chain' } & Omit<ChainedTransportOptions, 'respond'>)
   | ({ kind: 'gemini-live' } & Omit<GeminiLiveTransportOptions, 'functions'>)
+  | ({ kind: 'openai-realtime' } & Omit<OpenAIRealtimeTransportOptions, 'functions'>)
+  | ({ kind: 'gemini-duplex' } & Omit<GeminiDuplexTransportOptions, 'functions'>)
 
 export interface VoiceChatOptions {
   chat: VoiceChatController
-  /** With `gemini-live`, `instructions` are added to the conversation's own. */
+  /** With a live model, `instructions` are added to the conversation's own. */
   transport: VoiceChatTransport
   /**
    * Autopilot in the conversation (default true): a call that can be undone runs, one that cannot
@@ -357,6 +368,14 @@ interface Talk {
   spoke: boolean
   /** When the last of `unsent` was heard. */
   unsentAt: number
+  /** The messages as the last run left them: an exchange recorded after it is not of it. */
+  left?: readonly ChatMessage[]
+  /** The model's answer that is not over yet. */
+  answering?: string
+  /** How many of `unsent` it answers: the rest was said over it. */
+  answers: number
+  /** Something was said over it, if only "mm-hm". */
+  saidOver: boolean
   /** A bare "stop" was taken at once: what came of the run is in the messages from here on. */
   halted?: number
   /** The turn under way answers words the model says were not for it: nothing of it is kept. */
@@ -1381,11 +1400,13 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         t.tasks?.exchanged(user, '')
       }
     }
-    // What the model did not act on in a while was not for it.
-    if (participant && t.unsent.length && now() - t.unsentAt > UNSENT_MS) {
+    // What the model did not act on in a while was not for it, unless it is answering just that.
+    if (participant && !t.answering && t.unsent.length && now() - t.unsentAt > UNSENT_MS) {
       t.unsent.length = 0
       t.tasks?.overheard()
     }
+    // A model that said nothing with `not_for_me` had no turn to end.
+    if (!t.answering) t.quiet = false
     const s = chat.getSnapshot()
     // A bare "stop" takes back what was said before it: a call still on its way starts nothing.
     const { stop } = hear(t, text)
@@ -1417,9 +1438,14 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
 
   /** The live model says what it heard was not said to it: nothing of it is kept or sent. */
   const notForIt = (t: Talk) => {
+    t.spoke = false
+    // Said over an answer: that answer and what it is to stay.
+    if (t.answering && t.saidOver) {
+      const over = t.unsent.splice(t.answers).join(' ')
+      return over ? keep(over) : undefined
+    }
     // Its turn may still say something: that is no answer to record.
     t.quiet = true
-    t.spoke = false
     if (t.unsent.length) keep(t.unsent.splice(0).join(' '))
   }
 
@@ -1448,6 +1474,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
   const takeWords = (t: Talk): string => {
     if (t.unsent.length) {
       recordAnswered(t)
+      t.answers = 0
       return t.unsent.splice(0).join(' ')
     }
     // The model said "on it" before it called.
@@ -1467,11 +1494,12 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         result: call.status === 'calling' ? 'running' : call.ok === false ? 'failed' : 'done',
       }))
 
+  const leftBy = (t: Talk) => t.left ?? chat.getSnapshot().messages
+
   /** What exactly came of the runs since the chat had `before` messages. */
-  const outcomeOf = (before: number) => {
-    const answers = chat
-      .getSnapshot()
-      .messages.slice(before)
+  const outcomeOf = (t: Talk, before: number) => {
+    const answers = leftBy(t)
+      .slice(before)
       .filter((m) => m.role === 'assistant')
     const last = answers.at(-1)
     const calls = answers.flatMap(callsOf)
@@ -1602,7 +1630,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       if (halted === undefined && !s.isRunning) return reply({ state: 'nothing running' })
       const before = halted ?? Math.max(0, s.messages.length - 1)
       if (s.isRunning) stopRun(s)
-      if (await runOver(t, signal)) reply(outcomeOf(before))
+      if (await runOver(t, signal)) reply(outcomeOf(t, before))
     }
     switch (call.name) {
       case 'not_for_me':
@@ -1625,11 +1653,11 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       // falls through
       case 'request': {
         t.spoke = false
+        // A "stop" taken at once: this call is of it, not of the words before it.
+        if (t.halted !== undefined) return halt()
         const said = takeWords(t)
-        if (!said) {
-          if (t.halted !== undefined) return halt()
+        if (!said)
           return reply({ state: 'not started', reason: 'The person has said nothing new.' })
-        }
         if (!isChoice(t, said) && isStop(said)) {
           chat.record({ user: said }, t.sessionId)
           return halt()
@@ -1668,7 +1696,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
             error: chat.getSnapshot().error ?? 'The task could not be started.',
           })
         }
-        if (await runOver(t, signal)) reply(outcomeOf(before))
+        if (await runOver(t, signal)) reply(outcomeOf(t, before))
         return
       }
       default:
@@ -1685,6 +1713,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     if (s.sessionId !== t.sessionId || (s.messages !== t.messages && s.messages.length === 0))
       return end(t, 'left')
     t.messages = s.messages
+    t.left = s.isRunning ? undefined : (t.left ?? s.messages)
     session.setWorking(
       s.isRunning ||
         s.pendingApprovals.length > 0 ||
@@ -1751,6 +1780,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
           break
         case 'agent':
           if (event.id === sayingId) saying = ''
+          if (event.id === t.answering) t.answering = undefined
           if (!event.interrupted) heard = ''
           if (event.spoken.trim()) t.talkedAt = now()
           t.turning = false
@@ -1841,7 +1871,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     if (reply !== undefined) return void say(reply)
     // A task already under way is told of by whoever waits for it.
     if (isRunning || !(await runOver(t, new AbortController().signal))) return
-    const last = lastAnswer(chat.getSnapshot().messages.slice(messages.length))
+    const last = lastAnswer(leftBy(t).slice(messages.length))
     if (last && !last.stopped) void say(last.error ? words.failed : speakableText(last.content))
   }
 
@@ -1901,12 +1931,14 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         respond,
       })
     }
-    const { kind: _, createAudio, instructions, ...live } = options.transport
-    return createGeminiLiveTransport({
+    const { kind, createAudio, instructions, ...live } = options.transport
+    const deviceAudio =
+      kind === 'openai-realtime' ? createOpenAIRealtimeAudio : createGeminiLiveAudio
+    const all = {
       now: options.now,
       setTimer: options.setTimer,
       ...live,
-      createAudio: () => meteredAudio(createAudio ? createAudio() : createGeminiLiveAudio(live)),
+      createAudio: () => meteredAudio(createAudio ? createAudio() : deviceAudio(live)),
       // Read at every connection: the name of the moment.
       get instructions() {
         const own =
@@ -1919,12 +1951,20 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         : participant
           ? PARTICIPANT_FUNCTIONS
           : LIVE_FUNCTIONS,
-    })
+    }
+    // Which options go with which kind is lost above.
+    if (kind === 'openai-realtime')
+      return createOpenAIRealtimeTransport(all as OpenAIRealtimeTransportOptions)
+    if (kind === 'gemini-duplex')
+      return createGeminiDuplexTransport(all as GeminiDuplexTransportOptions)
+    return createGeminiLiveTransport(all as GeminiLiveTransportOptions)
   }
+  const live = options.transport
+  // The duplex model has no scheduling at all.
   const silentAnswers =
-    options.transport.kind !== 'gemini-live' ||
-    !options.transport.thinkingLevel ||
-    options.transport.thinkingLevel === 'minimal'
+    live.kind === 'gemini-live'
+      ? !live.thinkingLevel || live.thinkingLevel === 'minimal'
+      : live.kind !== 'gemini-duplex'
 
   /** The live transport is told its functions when it is made: made anew when these change. */
   const liveTransport = (): VoiceTransport => {
@@ -1956,10 +1996,17 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     setTimer: options.setTimer,
     onEvent,
     onPartial: ({ from, id, text }) => {
-      if (from === 'user') heard = text
-      else {
+      if (from === 'user') {
+        heard = text
+        if (talk?.answering) talk.saidOver = true
+      } else {
         saying = text
         sayingId = id
+        if (talk && talk.answering !== id) {
+          talk.answering = id
+          talk.answers = talk.unsent.length
+          talk.saidOver = false
+        }
       }
       publish()
     },
@@ -2065,6 +2112,8 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         turnLength: 0,
         cuts: new Map(),
         unsent: [],
+        answers: 0,
+        saidOver: false,
         unsentAt: now(),
         spoke: false,
         quiet: false,

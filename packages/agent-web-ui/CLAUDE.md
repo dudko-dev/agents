@@ -291,6 +291,16 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   the history). `tests/voice-openai-realtime.test.ts` runs it against
   `tests/helpers/openai-realtime.ts`, a server that keeps the conversation and refuses what OpenAI
   refuses, written from the docs: NOBODY HAS RUN IT WITH OPENAI YET.
+  The Gemini duplex transport (`gemini-live-duplex-1`, the Live Interactions API: paid by the
+  connected minute, never a default, never called by a test): `gemini-duplex-connection.ts` (makes
+  or joins an interaction, one socket; the credential, below), `gemini-duplex-transport.ts` (this
+  API has no turns and marks no speech: utterances by `createEnergyVad` + `createEndpointer` with
+  the transcripts' words, closed also in noise that never stops; an answer open for `turnEndMs`;
+  "mm-hm" is no turn; questions and `say` through the Live API). `tests/voice-gemini-duplex.test.ts`
+  runs it against `tests/helpers/gemini-duplex.ts`, written from the docs: NOBODY HAS RUN IT WITH
+  GOOGLE.
+  `createVoiceChat` over the two: `tests/voice-chat-openai.test.ts`, `voice-chat-duplex.test.ts`. Its
+  `instructions` are a getter, read at every connection: never spread the object that has it.
   `tests/voice-gemini-live.test.ts` plays Google's messages in the order the API was seen to send
   them (`tests/helpers/gemini-live.ts`); no test needs a key. Of the browser's audio only the
   worklet and a suspended context are tested, on stand-ins: try it in Chromium after a change
@@ -541,6 +551,22 @@ test must fail with its guard taken out. Never weaken one to make a test pass.
   its beginning was not kept, or when it is in sound that is sent again from a cut (a connection
   that hangs tells of no speech, and 10 s are kept: what was said before them is lost, so none of
   it is a yes). A call that waited for words waits for them there too.
+  The Gemini duplex transport's half (`voice-gemini-duplex.test.ts`) - the ONE exception to "a
+  transport never lets the model act on words not released": this model cannot be held back, so it
+  is not given the words. From `ask` / `hold(true)` until the question is over it is sent ZEROS
+  (`apart`), a question and its reply go through an inner `createGeminiLiveTransport` without
+  functions, whose rules above hold, and `refusedSince` refuses every call - those waiting, those
+  made meanwhile, and late ones, at once, even while new words are being said - until `respond` for
+  an utterance that BEGAN after the question was over (the rest of a reply, and late words of
+  before, are dated to before it; words that may be of before are `doubtful`). `interrupt`
+  does the same, and mutes it. A call made while the person speaks waits for their words.
+- **The credential of the Gemini duplex transport** (`src/voice/gemini-duplex-connection.ts`): the
+  key only in a header to Google's one origin, no redirect followed, no cookies (the inner Gemini
+  Live connections for questions and `say` have it in their address, as below); the token in this
+  socket's address, so the socket and every constructor's or `fetch`'s error stay in that file, and
+  Google's texts go through `scrub`, with every secret of the conversation (`secrets`: a resumed
+  connection knows them too, and the part of a token Google calls it by). Nothing more is asked with
+  the key after `close`.
 - **The credential of the OpenAI Realtime transport** (`src/voice/openai-realtime-connection.ts`):
   a subprotocol, so the constructor's error and the socket never leave that file, and every text of
   OpenAI's goes through `scrub` (from its first 8 characters on, and anything like `sk-` / `ek_`).
