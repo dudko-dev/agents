@@ -1,6 +1,6 @@
 // The microphone and the loudspeaker of a voice conversation in the browser: `createGeminiLiveAudio`
 // of agent-web-ui (`voice/gemini-live-audio.ts`) in Dart, line for line; a change there is made
-// here too.
+// here too. The microphone's pause and resume are its speech detector's (`voice/detector.ts`).
 
 import 'dart:async';
 import 'dart:js_interop';
@@ -13,6 +13,7 @@ import 'package:web/web.dart' as web;
 
 import 'capture_worklet.dart';
 import 'mic_errors.dart';
+import 'pausable.dart';
 
 /// The sound of one voice session (`GeminiLiveTransport.createAudio`).
 GeminiLiveAudio platformLiveAudio() => WebLiveAudio();
@@ -23,11 +24,17 @@ bool liveAudioBargeIn(GeminiLiveAudio audio) => true;
 /// A context that does not run for this long hears and says nothing: the session must end.
 const _stuck = Duration(seconds: 5);
 
-class WebLiveAudio extends GeminiLiveAudio {
+class WebLiveAudio extends GeminiLiveAudio implements PausableLiveAudio {
   bool _closed = false;
   web.MediaStream? _stream;
   web.AudioContext? _input;
   web.AudioContext? _output;
+  web.AudioWorkletNode? _capture;
+  web.MediaStreamAudioSourceNode? _source;
+  void Function(Object error)? _onLost;
+  var _paused = false;
+  // Which microphone is the one wanted: a pause and a resume pass one over.
+  var _turn = 0;
   final _nodes = <({web.AudioBufferSourceNode node, double at, double duration})>[];
 
   /// What has played out and is no longer in [_nodes].
@@ -63,10 +70,74 @@ class WebLiveAudio extends GeminiLiveAudio {
   static Stream<web.Event> _stateChanges(web.AudioContext context) =>
       const web.EventStreamProvider<web.Event>('statechange').forTarget(context);
 
-  void _release() {
-    for (final track in _stream?.getTracks().toDart ?? const <web.MediaStreamTrack>[]) {
+  static void _stop(web.MediaStream? stream) {
+    for (final track in stream?.getTracks().toDart ?? const <web.MediaStreamTrack>[]) {
       track.stop();
     }
+  }
+
+  static Future<web.MediaStream> _microphone() async {
+    try {
+      return await web.window.navigator.mediaDevices
+          .getUserMedia(
+            web.MediaStreamConstraints(
+              audio: web.MediaTrackConstraints(
+                echoCancellation: true.toJS,
+                noiseSuppression: true.toJS,
+                autoGainControl: true.toJS,
+                channelCount: 1.toJS,
+              ),
+            ),
+          )
+          .toDart;
+    } catch (error) {
+      throw microphoneRefused('$error');
+    }
+  }
+
+  /// Hear [stream], once there is something to hear it with.
+  void _connect(web.MediaStream stream) {
+    final input = _input;
+    final capture = _capture;
+    if (input == null || capture == null) return;
+    _source?.disconnect();
+    _source = input.createMediaStreamSource(stream)..connect(capture);
+    final turn = _turn;
+    for (final track in stream.getAudioTracks().toDart) {
+      track.addEventListener(
+        'ended',
+        ((web.Event _) {
+          if (!_closed && turn == _turn) _onLost?.call(StateError('The microphone was lost'));
+        }).toJS,
+      );
+    }
+  }
+
+  @override
+  void pauseMicrophone() {
+    if (_closed || _paused) return;
+    _paused = true;
+    _turn++;
+    _source?.disconnect();
+    _source = null;
+    _stop(_stream);
+    _stream = null;
+  }
+
+  @override
+  Future<void> resumeMicrophone() async {
+    if (_closed || !_paused) return;
+    _paused = false;
+    final turn = ++_turn;
+    final stream = await _microphone();
+    // Closed or paused again while the browser asked.
+    if (_closed || turn != _turn) return _stop(stream);
+    _stream = stream;
+    _connect(stream);
+  }
+
+  void _release() {
+    _stop(_stream);
     for (final context in [_input, _output]) {
       if (context != null && context.state != 'closed') {
         context.close().toDart.ignore();
@@ -91,25 +162,20 @@ class WebLiveAudio extends GeminiLiveAudio {
     for (final context in contexts) {
       context.resume().toDart.ignore();
     }
-    final web.MediaStream stream;
-    try {
-      stream = _stream = await web.window.navigator.mediaDevices
-          .getUserMedia(
-            web.MediaStreamConstraints(
-              audio: web.MediaTrackConstraints(
-                echoCancellation: true.toJS,
-                noiseSuppression: true.toJS,
-                autoGainControl: true.toJS,
-                channelCount: 1.toJS,
-              ),
-            ),
-          )
-          .toDart;
-    } catch (error) {
-      throw microphoneRefused('$error');
+    _onLost = onLost;
+    final turn = _turn;
+    final stream = await _microphone();
+    // Closed while the browser asked: the microphone goes at once. Paused then: it goes too, and
+    // a resume asks for its own.
+    if (_closed) {
+      _stop(stream);
+      return _release();
     }
-    // Closed while the browser asked: the microphone goes at once.
-    if (_closed) return _release();
+    if (turn == _turn) {
+      _stream = stream;
+    } else {
+      _stop(stream);
+    }
     final url = web.URL.createObjectURL(
       web.Blob([captureWorklet.toJS].toJS, web.BlobPropertyBag(type: 'text/javascript')),
     );
@@ -125,19 +191,12 @@ class WebLiveAudio extends GeminiLiveAudio {
       web.AudioWorkletNodeOptions(channelCount: 1, channelCountMode: 'explicit'),
     );
     capture.port.onmessage = ((web.MessageEvent event) {
-      if (!_closed) onAudio((event.data! as JSInt16Array).toDart);
+      if (!_closed && !_paused) onAudio((event.data! as JSInt16Array).toDart);
     }).toJS;
-    input.createMediaStreamSource(stream).connect(capture);
+    _capture = capture;
+    if (_stream case final now?) _connect(now);
     // It writes silence; a node that leads nowhere may not run.
     capture.connect(input.destination);
-    for (final track in stream.getAudioTracks().toDart) {
-      track.addEventListener(
-        'ended',
-        ((web.Event _) {
-          if (!_closed) onLost(StateError('The microphone was lost'));
-        }).toJS,
-      );
-    }
     await Future.wait(contexts.map(_run));
     if (_closed) return;
     for (final context in contexts) {

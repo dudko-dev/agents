@@ -17,10 +17,12 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_app/app/voice_ui.dart' show readProviderLabel;
 import 'package:dudko_agent_app/demo_app.dart';
 import 'package:dudko_agent_app/engines/live_audio/mic_errors.dart';
+import 'package:dudko_agent_app/engines/live_audio/pausable.dart';
 import 'package:dudko_agent_app/engines/speech_out_native.dart' show talkAudioContext;
 import 'package:dudko_agent_app/privacy/consent.dart';
 import 'package:dudko_agent_app/voice_chat/conversation.dart';
 import 'package:dudko_agent_app/voice_chat/logic.dart' show Hearing, voiceWayChain;
+import 'package:dudko_agent_app/voice_chat/microphone.dart';
 import 'package:dudko_agent_app/voice_chat/session.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_app/storage/records.dart';
@@ -35,6 +37,21 @@ import 'package:sembast/sembast_memory.dart' hide Finder;
 import 'demo_app_test.dart';
 
 /// The microphone and the loudspeaker, scripted: how often they were opened and let go.
+/// One that lets its microphone go and takes it again, as the browser's does.
+class PausableFakeAudio extends FakeLiveAudio implements PausableLiveAudio {
+  var paused = 0;
+  var resumed = 0;
+  Object? refuse;
+
+  @override
+  void pauseMicrophone() => paused++;
+  @override
+  Future<void> resumeMicrophone() async {
+    resumed++;
+    if (refuse case final error?) throw error;
+  }
+}
+
 class FakeLiveAudio implements GeminiLiveAudio {
   static final made = <FakeLiveAudio>[];
   FakeLiveAudio() {
@@ -80,6 +97,14 @@ class FakeLiveAudio implements GeminiLiveAudio {
   Future<Int16List> decode(SpeechAudio audio) async => Int16List(0);
   @override
   void close() => closed++;
+}
+
+class _RefusedAudio extends FakeLiveAudio {
+  @override
+  Future<void> open({
+    required void Function(Int16List pcm) onAudio,
+    required void Function(Object error) onLost,
+  }) async => throw StateError('refused');
 }
 
 Finder _key(String key) => find.byKey(ValueKey(key));
@@ -335,6 +360,68 @@ Conversation _conversation(
 );
 
 void main() {
+  test('turn by turn: the microphone is let go while the agent works, and taken again', () async {
+    FakeLiveAudio.made.clear();
+    final microphone = ChainMicrophone(audio: FakeLiveAudio.new, agentSpeaks: () => false);
+    final heard = <VoiceFrame>[];
+    await microphone.start(heard.add, (error) => fail('$error'));
+    final first = FakeLiveAudio.made.single;
+    await first.hear(200, loud: false);
+    var count = heard.length;
+    expect(count, greaterThan(0));
+    microphone.pause();
+    expect(FakeLiveAudio.listening, isEmpty, reason: 'it is let go, not only unheard');
+    await first.hear(200, loud: true);
+    expect(heard, hasLength(count), reason: 'what was on its way is dropped');
+    await microphone.resume();
+    final second = FakeLiveAudio.listening.single;
+    expect(second, isNot(same(first)));
+    await first.hear(200, loud: true);
+    expect(heard, hasLength(count), reason: 'nothing of the one let go');
+    await second.hear(200, loud: true);
+    expect(heard.length, greaterThan(count));
+    microphone.stop();
+    expect(FakeLiveAudio.listening, isEmpty);
+    await microphone.resume();
+    expect(FakeLiveAudio.listening, isEmpty, reason: 'stopped stays stopped');
+
+    // Not had again: the one asked for is let go, the caller is told.
+    var opens = 0;
+    final refused = ChainMicrophone(
+      audio: () => opens++ == 0 ? FakeLiveAudio() : _RefusedAudio(),
+      agentSpeaks: () => false,
+    );
+    await refused.start((_) {}, (error) => fail('$error'));
+    refused.pause();
+    await expectLater(refused.resume(), throwsStateError);
+    expect(FakeLiveAudio.made.last.closed, 1);
+    refused.stop();
+  });
+
+  test('turn by turn: a microphone that pauses is kept; one not had again fails', () async {
+    FakeLiveAudio.made.clear();
+    final audio = PausableFakeAudio();
+    final microphone = ChainMicrophone(audio: () => audio, agentSpeaks: () => false);
+    final heard = <VoiceFrame>[];
+    await microphone.start(heard.add, (error) => fail('$error'));
+    await audio.hear(100, loud: false);
+    final count = heard.length;
+    microphone.pause();
+    microphone.pause();
+    expect((audio.paused, audio.closed), (1, 0));
+    await audio.hear(100, loud: true);
+    expect(heard, hasLength(count));
+    await microphone.resume();
+    expect((audio.resumed, audio.opened), (1, 1));
+    await audio.hear(100, loud: true);
+    expect(heard.length, greaterThan(count));
+    microphone.pause();
+    audio.refuse = StateError('refused');
+    await expectLater(microphone.resume(), throwsStateError);
+    microphone.stop();
+    expect(audio.closed, 1);
+  });
+
   test('GUARD: a spoken request runs the app\'s own agent, and its answer is read', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     FakeLiveAudio.made.clear();
