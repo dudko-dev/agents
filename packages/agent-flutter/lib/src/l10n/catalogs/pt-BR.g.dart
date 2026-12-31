@@ -161,6 +161,7 @@ const Map<String, Object> catalogPtBR = {
   'cmd.askAll': 'Perguntar antes de cada chamada de ferramenta',
   'cmd.readOnly': 'Só ler; recusar alterações',
   'cmd.think': 'Definir o raciocínio: {levels}',
+  'cmd.voice': 'Começar uma conversa por voz',
   'thinking': 'Raciocínio',
   'thinking.off': 'Padrão',
   'thinking.none': 'Sem raciocínio',

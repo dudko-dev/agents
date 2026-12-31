@@ -166,6 +166,7 @@ const Map<String, Object> catalogPl = {
   'cmd.askAll': 'Pytaj przed każdym wywołaniem narzędzia',
   'cmd.readOnly': 'Tylko odczyt; odrzucaj zmiany',
   'cmd.think': 'Ustaw myślenie: {levels}',
+  'cmd.voice': 'Rozpocznij rozmowę głosową',
   'thinking': 'Myślenie',
   'thinking.off': 'Domyślnie',
   'thinking.none': 'Bez myślenia',

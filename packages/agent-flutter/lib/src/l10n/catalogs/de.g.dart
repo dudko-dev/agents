@@ -159,6 +159,7 @@ const Map<String, Object> catalogDe = {
   'cmd.askAll': 'Vor jedem Werkzeugaufruf fragen',
   'cmd.readOnly': 'Nur lesen; Änderungen ablehnen',
   'cmd.think': 'Denken einstellen: {levels}',
+  'cmd.voice': 'Sprachgespräch starten',
   'thinking': 'Denken',
   'thinking.off': 'Standard',
   'thinking.none': 'Kein Denken',

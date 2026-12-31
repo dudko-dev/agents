@@ -160,6 +160,7 @@ const Map<String, Object> catalogBg = {
   'cmd.askAll': 'Питай преди всяко извикване на инструмент',
   'cmd.readOnly': 'Само четене; отказвай промени',
   'cmd.think': 'Задай мислене: {levels}',
+  'cmd.voice': 'Започни гласов разговор',
   'thinking': 'Мислене',
   'thinking.off': 'По подразбиране',
   'thinking.none': 'Без мислене',

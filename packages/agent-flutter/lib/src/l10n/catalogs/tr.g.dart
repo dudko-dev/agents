@@ -155,6 +155,7 @@ const Map<String, Object> catalogTr = {
   'cmd.askAll': 'Her araç çağrısından önce sor',
   'cmd.readOnly': 'Yalnızca oku; değişiklikleri reddet',
   'cmd.think': 'Düşünmeyi ayarla: {levels}',
+  'cmd.voice': 'Sesli görüşme başlat',
   'thinking': 'Düşünme',
   'thinking.off': 'Varsayılan',
   'thinking.none': 'Düşünme yok',

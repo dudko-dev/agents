@@ -156,6 +156,7 @@ const Map<String, Object> catalogHu = {
   'cmd.askAll': 'Minden eszközhívás előtt rákérdez',
   'cmd.readOnly': 'Csak olvasás; a módosításokat elutasítja',
   'cmd.think': 'Gondolkodás beállítása: {levels}',
+  'cmd.voice': 'Hangbeszélgetés indítása',
   'thinking': 'Gondolkodás',
   'thinking.off': 'Alapértelmezett',
   'thinking.none': 'Nincs gondolkodás',

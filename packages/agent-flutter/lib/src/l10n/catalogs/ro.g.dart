@@ -161,6 +161,7 @@ const Map<String, Object> catalogRo = {
   'cmd.askAll': 'Întreabă înainte de fiecare apel de instrument',
   'cmd.readOnly': 'Doar citire; schimbările sunt refuzate',
   'cmd.think': 'Setează gândirea: {levels}',
+  'cmd.voice': 'Începeți o conversație vocală',
   'thinking': 'Gândire',
   'thinking.off': 'Implicit',
   'thinking.none': 'Fără gândire',

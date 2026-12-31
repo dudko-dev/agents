@@ -156,6 +156,7 @@ const Map<String, Object> catalogGn = {
   'cmd.askAll': 'Eporandu peteĩteĩ herramienta ñehenói mboyve',
   'cmd.readOnly': 'Moñe’ẽ añoite; ojejoko ñemoambue',
   'cmd.think': 'Emoĩ jepy’amongeta: {levels}',
+  'cmd.voice': 'Eñepyrũ ñomongeta ñe’ẽ rupive',
   'thinking': 'Jepy’amongeta',
   'thinking.off': 'Ojeporúva meme',
   'thinking.none': 'Jepy’amongeta’ỹre',

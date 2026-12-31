@@ -152,6 +152,7 @@ const Map<String, Object> catalogHt = {
   'cmd.askAll': 'Mande anvan chak apèl zouti',
   'cmd.readOnly': 'Li sèlman; refize chanjman',
   'cmd.think': 'Chwazi refleksyon: {levels}',
+  'cmd.voice': 'Kòmanse yon konvèsasyon ak vwa',
   'thinking': 'Refleksyon',
   'thinking.off': 'Pa defo',
   'thinking.none': 'San refleksyon',

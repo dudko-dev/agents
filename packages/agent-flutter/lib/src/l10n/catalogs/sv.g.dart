@@ -155,6 +155,7 @@ const Map<String, Object> catalogSv = {
   'cmd.askAll': 'Fråga före varje verktygsanrop',
   'cmd.readOnly': 'Endast läsning; neka ändringar',
   'cmd.think': 'Ställ in tänkande: {levels}',
+  'cmd.voice': 'Starta ett röstsamtal',
   'thinking': 'Tänkande',
   'thinking.off': 'Standard',
   'thinking.none': 'Inget tänkande',

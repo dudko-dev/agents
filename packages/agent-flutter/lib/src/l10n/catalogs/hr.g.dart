@@ -162,6 +162,7 @@ const Map<String, Object> catalogHr = {
   'cmd.askAll': 'Pitaj prije svakog poziva alata',
   'cmd.readOnly': 'Samo čitaj; odbij promjene',
   'cmd.think': 'Postavi razmišljanje: {levels}',
+  'cmd.voice': 'Pokreni glasovni razgovor',
   'thinking': 'Razmišljanje',
   'thinking.off': 'Zadano',
   'thinking.none': 'Bez razmišljanja',

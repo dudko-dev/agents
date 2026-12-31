@@ -158,6 +158,7 @@ const Map<String, Object> catalogSr = {
   'cmd.askAll': 'Питај пре сваког позива алатке',
   'cmd.readOnly': 'Само читај; одбиј измене',
   'cmd.think': 'Подеси размишљање: {levels}',
+  'cmd.voice': 'Почни гласовни разговор',
   'thinking': 'Размишљање',
   'thinking.off': 'Подразумевано',
   'thinking.none': 'Без размишљања',
