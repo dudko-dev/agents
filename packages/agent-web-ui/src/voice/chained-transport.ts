@@ -7,7 +7,7 @@ import {
   type VoiceFrame,
 } from './endpointer.js'
 import type { TranscribeAudio } from './recognizer.js'
-import { createOpeningGuard } from './opening.js'
+import { createOpeningGuard, OPENING_GUARD_MS } from './opening.js'
 import { MicError, startRecording, type RecordedAudio, type Recording } from './record.js'
 import { createSentenceSegmenter } from './sentences.js'
 import { languageOfText, speakableText } from './speak.js'
@@ -73,6 +73,20 @@ export interface ChainedTransportOptions extends Pick<
   now?: () => number
 }
 
+/** After the microphone was opened again (`mute(false)`) the echo canceller settles anew. */
+const REOPEN_GUARD_MS = 800
+
+/** A chained transport whose microphone can be closed for a while. */
+export interface ChainedTransport extends VoiceTransport {
+  /**
+   * Close the microphone, or open it again: while closed nothing is heard, recorded or kept, and
+   * what was heard of an utterance that had not ended is dropped. Of an open session. A detector
+   * with `pause`/`resume` lets the device's microphone go meanwhile. Rejects when it cannot be had
+   * again.
+   */
+  mute(on: boolean): Promise<void>
+}
+
 /** In quiet a new recording is started this often: how much of it an utterance can bring along. */
 const RENEW_MS = 2000
 /**
@@ -100,11 +114,14 @@ const microphone = () => {
   }
   return {
     record: () => startRecording({ getUserMedia: async () => (await (stream ??= open())).clone() }),
-    close: () =>
+    close: () => {
+      // The next recording asks for the microphone anew.
       void stream?.then(
         (s) => s.getTracks().forEach((t) => t.stop()),
         () => {},
-      ),
+      )
+      stream = undefined
+    },
   }
 }
 
@@ -121,7 +138,7 @@ interface Turn {
  * `respond` -> its sentences -> `synthesize` (or a browser voice, `speak`). Works with any
  * provider of each; the answer starts after its first sentence, not after its last.
  */
-export const createChainedTransport = (options: ChainedTransportOptions): VoiceTransport => {
+export const createChainedTransport = (options: ChainedTransportOptions): ChainedTransport => {
   const inputs = [options.inputs].flat() as VoiceInput[]
   // Nobody is taken for the owner by an omission.
   if (inputs.length > 1 && inputs.some((i) => i.source !== 'owner' && i.source !== 'other'))
@@ -138,7 +155,8 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
     let ids = 0
     let held = false
     let turn: Turn | undefined
-    const openingGuard = createOpeningGuard(options.openingGuardMs)
+    let openingGuard = createOpeningGuard(options.openingGuardMs)
+    let muted = false
     /** Utterances of others waiting for their answer. */
     const waiting: { text: string; source: VoiceSource }[] = []
     const closed = () => closing.signal.aborted
@@ -252,7 +270,7 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
       const source: VoiceSource = (input.source ?? 'owner') === 'owner' ? 'owner' : 'other'
       const mic = input.record ? undefined : microphone()
       const record = input.record ?? mic!.record
-      const endpointer = createEndpointer(options.endpointer)
+      let endpointer = createEndpointer(options.endpointer)
       /** What runs now, the oldest first: in quiet two for a moment, so that none begins too late. */
       let takes: Take[] = []
       /** The recordings of utterances that ended, until they have stopped: `close` lets them go. */
@@ -284,8 +302,8 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
             take.from = now()
           },
           (err) => {
-            // While it opens, `open` rejects with it.
-            if (opened && !closed()) handlers.onError(err, { fatal: true })
+            // While it opens, `open` rejects with it. A take that was let go may fail.
+            if (opened && !closed() && takes.includes(take)) handlers.onError(err, { fatal: true })
           },
         )
       }
@@ -383,7 +401,7 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
       }
 
       const push = (frame: VoiceFrame) => {
-        if (closed()) return
+        if (closed() || muted) return
         // The first words come back before the echo canceller has settled: not speech.
         if (source === 'owner' && openingGuard.covers(frame.ms, queue.speaking))
           frame = { ...frame, speech: false }
@@ -408,6 +426,22 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
         },
         bargedIn() {
           if (utterance) utterance.bargedIn = true
+        },
+        mute() {
+          if (utterance) talking.delete(utterance.id)
+          utterance = undefined
+          endpointer = createEndpointer(options.endpointer)
+          drop([...takes])
+          mic?.close()
+          input.detector.pause?.()
+        },
+        async unmute() {
+          await input.detector.resume?.()
+          // Closed again, or for good, while the microphone was asked for.
+          if (muted || closed() || takes.length) return
+          clean = now()
+          start()
+          await takes.at(-1)!.recording
         },
         async open() {
           input.partials?.((text) => {
@@ -483,6 +517,21 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
         held = on
         queue.kick()
       },
+      async mute(on: boolean) {
+        if (closed() || on === muted) return
+        muted = on
+        if (on) {
+          for (const channel of channels) channel.mute()
+          return
+        }
+        openingGuard = createOpeningGuard(
+          Math.max(
+            openingGuard.left,
+            Math.min(options.openingGuardMs ?? OPENING_GUARD_MS, REOPEN_GUARD_MS),
+          ),
+        )
+        await Promise.all(channels.map((c) => c.unmute()))
+      },
       interrupt() {
         waiting.length = 0
         stopTurn()
@@ -515,6 +564,7 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
     say: (text) => running().say(text),
     ask: (text, context) => running().ask(text, context),
     hold: (on) => session?.hold(on),
+    mute: (on) => running().mute(on),
     interrupt: () => session?.interrupt(),
   }
 }

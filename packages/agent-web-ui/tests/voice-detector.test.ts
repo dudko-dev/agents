@@ -158,7 +158,7 @@ const fakeBrowser = () => {
     close = async () => {
       this.state = 'closed'
     }
-    createMediaStreamSource = () => ({ connect: () => {} })
+    createMediaStreamSource = () => ({ connect: () => {}, disconnect: () => {} })
     addEventListener(_: string, listener: () => void) {
       this.listeners.add(listener)
     }
@@ -238,6 +238,40 @@ const listen = async (detector: ReturnType<typeof createBrowserVoiceDetector>) =
   )
   return { heard, errors }
 }
+
+test('paused it lets the microphone go and keeps its sound; resumed it asks again', async () => {
+  const browser = fakeBrowser()
+  try {
+    const detector = createBrowserVoiceDetector()
+    const { heard, errors } = await listen(detector)
+    detector.pause!()
+    await settled()
+    assert.equal(browser.tracks[0].stopped, true)
+    assert.equal(browser.contexts[0].state, 'running')
+    // The track it stopped itself is no lost microphone.
+    browser.tracks[0].end()
+    await detector.resume!()
+    assert.equal(browser.asked.length, 2)
+    assert.equal(browser.contexts.length, 1, 'the same context: none is made outside a tap')
+    assert.equal(browser.tracks[1].stopped, false)
+    browser.nodes[0].port.onmessage!({ data: { rms: 0.5, ms: 20, end: 0 } })
+    assert.equal(heard.length, 1)
+    assert.deepEqual(errors, [])
+    // Lost now is lost.
+    browser.tracks[1].end()
+    assert.equal(errors.length, 1)
+    // Paused again while the microphone is still being asked for: that one is let go too.
+    detector.pause!()
+    const again = detector.resume!()
+    detector.pause!()
+    await again
+    await settled()
+    assert.equal(browser.tracks[2].stopped, true)
+    detector.stop()
+  } finally {
+    browser.restore()
+  }
+})
 
 test('it opens the microphone with echo cancellation, hands over frames and lets all go', async () => {
   const browser = fakeBrowser()

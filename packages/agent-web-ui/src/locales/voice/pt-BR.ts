@@ -31,6 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   autopilotOffPhrases: 'me pergunte, desative o piloto automático',
   allowPhrases:
     'sim, claro, pode, pode ser, pode enviar, pode mandar, manda, envia, enviar, faça, faz isso, autorizo, confirmo, beleza, ok, tá bom',
+  denyPhrases: 'não, não faça isso, não envie, recuse, negar, agora não',
   quote: '“{text}”',
   please: 'por favor',
   stopPhrases:

@@ -31,6 +31,7 @@ export const catalog = {
     'ask me, ask me first, autopilot off, turn off autopilot, turn autopilot off, switch off autopilot, switch autopilot off, disable autopilot, stop autopilot',
   allowPhrases:
     'yes, yeah, yep, sure, ok, okay, of course, go ahead, go on, do it, send it, send, send that, allow, allow it, confirm, approved, fine',
+  denyPhrases: 'no, nope, no thanks, don’t, do not, don’t do it, decline, deny, reject, not now',
   quote: '"{text}"',
   please: 'please',
   stopPhrases:

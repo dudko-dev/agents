@@ -31,6 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   autopilotOffPhrases: 'kérdezz meg, robotpilóta ki, kapcsold ki a robotpilótát',
   allowPhrases:
     'igen, jó, rendben, persze, mehet, csináld, küldd, küldd el, engedélyezem, megerősítem, oké',
+  denyPhrases: 'nem, ne tedd, ne küldd el, utasítsd el, elutasítom, most nem',
   quote: '„{text}”',
   please: 'kérlek, légy szíves, kérem',
   stopPhrases:

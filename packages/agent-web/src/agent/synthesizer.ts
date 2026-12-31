@@ -64,7 +64,7 @@ export const synthesizeAnswer = async (
     ...(ctx.updatesShared ? { updatesShared: true } : {}),
     ...(ctx.pageContext?.() ? { pageContext: ctx.pageContext() } : {}),
     ...(ctx.sandbox ? { sandbox: ctx.sandbox.synthesizer } : {}),
-    ...(ctx.attachmentsNote ? { attachments: ctx.attachmentsNote } : {}),
+    ...(ctx.messageNote ? { attachments: ctx.messageNote } : {}),
     ...(options.direct ? { direct: true as const, history: ctx.history } : {}),
     ...(options.effects ? { effects: options.effects } : {}),
   })

@@ -30,6 +30,7 @@ export const catalog: VoiceWordsCatalog = {
   off: 'fikur',
   autopilotOffPhrases: 'më pyet, fike autopilotin',
   allowPhrases: 'po, në rregull, sigurisht, vazhdo, bëje, dërgo, dërgoje, lejoj, konfirmoj, ok',
+  denyPhrases: 'jo, mos, mos e bëj, mos e dërgo, refuzo, jo tani',
   quote: '«{text}»',
   please: 'të lutem, ju lutem',
   stopPhrases:

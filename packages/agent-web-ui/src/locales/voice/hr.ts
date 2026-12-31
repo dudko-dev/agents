@@ -31,6 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   autopilotOffPhrases: 'pitaj me, isključi autopilot',
   allowPhrases:
     'da, može, dobro, naravno, samo daj, napravi to, pošalji, pošalji to, dopuštam, potvrđujem, ok',
+  denyPhrases: 'ne, nemoj, nemoj to napraviti, nemoj poslati, odbij, ne sada',
   quote: '„{text}”',
   please: 'molim, molim te, molim vas',
   stopPhrases:

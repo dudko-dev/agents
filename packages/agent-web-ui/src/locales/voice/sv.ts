@@ -31,6 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   autopilotOffPhrases: 'fråga mig, stäng av autopiloten, autopilot av',
   allowPhrases:
     'ja, okej, ok, visst, självklart, kör, gör det, skicka, skicka det, tillåt, jag tillåter, bekräfta',
+  denyPhrases: 'nej, gör det inte, skicka inte, neka, avvisa, inte nu',
   quote: '”{text}”',
   please: 'tack, snälla',
   stopPhrases:

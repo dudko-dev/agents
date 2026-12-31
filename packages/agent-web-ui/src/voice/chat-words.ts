@@ -51,6 +51,11 @@ export interface VoiceChatWords extends VoiceTaskWords {
    * that are no answer to the question are never given to the run: it is asked again.
    */
   allowPhrases: readonly string[]
+  /**
+   * What says no and nothing else. Voice turn by turn takes it for a "no" to a request for
+   * approval where there is no model to read the reply.
+   */
+  denyPhrases: readonly string[]
 }
 
 /** How a call is said: short (the default), or all of it. */
@@ -288,6 +293,20 @@ export const DEFAULT_VOICE_CHAT_WORDS: VoiceChatWords = {
     'confirm',
     'approved',
     'fine',
+  ],
+  denyPhrases: [
+    'no',
+    'nope',
+    'no thanks',
+    'don’t',
+    "don't",
+    'do not',
+    'don’t do it',
+    "don't do it",
+    'decline',
+    'deny',
+    'reject',
+    'not now',
   ],
   autopilotOffPhrases: [
     'autopilot off',

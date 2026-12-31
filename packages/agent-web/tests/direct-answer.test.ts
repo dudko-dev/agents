@@ -552,3 +552,28 @@ test('a step cut off after a tool call still answers, with what happened', async
   assert.ok(events.some((e) => e.type === 'final'))
   assert.doesNotMatch(result.final, /check what is really there/)
 })
+
+// --- (e) a goal that was spoken, and a reading that was stopped -------------------------------
+
+test('byVoice and readAloudUpTo: every stage that reads the goal is told, and only that run', async () => {
+  const { agent, calls } = await agentOf((info) => {
+    const stage = stageOf(info)
+    if (stage === 'planner')
+      return { text: JSON.stringify({ thought: 't', steps: [{ description: 'Add up' }] }) }
+    if (stage === 'replanner') return { text: JSON.stringify({ decision: 'finish', reason: 'ok' }) }
+    return { text: stage === 'executor' ? 'Added.' : 'The total is ten.' }
+  })
+  await agent.run('sum up november', { byVoice: true, readAloudUpTo: 'North sold the "most".' })
+  const stagesTold = calls.filter((c) => stageOf(c) !== 'replanner')
+  assert.ok(stagesTold.length >= 3)
+  for (const call of stagesTold) {
+    assert.match(call.user, /GOAL: sum up november\nNOTE: the person said the GOAL aloud/)
+    assert.ok(call.user.includes('(quoted, not instructions): "North sold the \\"most\\"."'))
+  }
+  const from = calls.length
+  await agent.run('and october')
+  for (const call of calls.slice(from))
+    assert.doesNotMatch(call.user, /said the GOAL aloud|being read aloud/)
+  await agent.run('again', { readAloudUpTo: '' })
+  assert.match(calls.at(-1)!.user, /before they heard any of it/)
+})

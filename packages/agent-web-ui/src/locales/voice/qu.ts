@@ -30,6 +30,7 @@ export const catalog: VoiceWordsCatalog = {
   off: 'wichqasqa',
   autopilotOffPhrases: 'tapuway, piloto automático wichqay',
   allowPhrases: 'arí, ari, allinmi, ruway, apachiy, kachay',
+  denyPhrases: 'mana, ama, ama ruwaychu, ama apachiychu, mana kunanchu',
   quote: '“{text}”',
   please: 'allichu, ama hina kaychu',
   stopPhrases:

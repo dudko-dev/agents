@@ -31,6 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   autopilotOffPhrases: 'pregunteu-m’ho, pregunta-m’ho, desactiva el pilot automàtic',
   allowPhrases:
     'sí, d’acord, és clar, endavant, fes-ho, envia, envia-ho, envia’l, envieu-ho, ho permeto, confirmo, val',
+  denyPhrases: 'no, no ho facis, no ho enviïs, denega, rebutja, ara no',
   quote: '«{text}»',
   please: 'si us plau, sisplau',
   stopPhrases:

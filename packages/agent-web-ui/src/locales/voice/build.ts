@@ -116,5 +116,6 @@ export const voiceWordsFromCatalog = (catalog: VoiceWordsCatalog): VoiceChatWord
     takeBackPhrases,
     autopilotOffPhrases: phrases('autopilotOffPhrases', 'autopilot off'),
     allowPhrases: phrases('allowPhrases'),
+    denyPhrases: phrases('denyPhrases'),
   }
 }

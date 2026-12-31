@@ -31,6 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   autopilotOffPhrases: 'bana sor, otopilotu kapat',
   allowPhrases:
     'evet, tamam, olur, tabii, devam, yap, yapın, gönder, gönderin, izin veriyorum, onaylıyorum',
+  denyPhrases: 'hayır, yapma, gönderme, reddet, şimdi değil, olmaz',
   quote: '“{text}”',
   please: 'lütfen',
   stopPhrases:

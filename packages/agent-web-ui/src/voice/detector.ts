@@ -128,7 +128,19 @@ interface Run {
   stream: Promise<MediaStream>
   context: AudioContext
   closed: boolean
+  /** Counts `pause` and `resume`: a stream asked for before one of them is let go. */
+  turn: number
+  paused: boolean
+  /** Feeds the measuring node from a stream, once it is there. */
+  connect?: (media: MediaStream) => void
+  source?: MediaStreamAudioSourceNode
 }
+
+const stopStream = (stream: Promise<MediaStream>) =>
+  void stream.then(
+    (s) => s.getTracks().forEach((track) => track.stop()),
+    () => {},
+  )
 
 export const createBrowserVoiceDetector = (
   options: BrowserVoiceDetectorOptions = {},
@@ -139,10 +151,7 @@ export const createBrowserVoiceDetector = (
     if (run.closed) return
     run.closed = true
     // Also a stream that is given only after this.
-    void run.stream.then(
-      (stream) => stream.getTracks().forEach((track) => track.stop()),
-      () => {},
-    )
+    stopStream(run.stream)
     if (run.context.state !== 'closed') void run.context.close().catch(() => {})
   }
 
@@ -154,7 +163,7 @@ export const createBrowserVoiceDetector = (
       context.resume().catch(() => {})
       const stream = (options.getStream ?? microphone)()
       stream.catch(() => {})
-      const run: Run = { stream, context, closed: false }
+      const run: Run = { stream, context, closed: false, turn: 0, paused: false }
       current = run
       const closed = () => run.closed
       try {
@@ -176,9 +185,7 @@ export const createBrowserVoiceDetector = (
           channelCountMode: 'explicit',
         })
         const speech = createEnergyVad(options)
-        const [track] = media.getAudioTracks()
-        // What the device holds the sound back before the page gets it, where it says.
-        const capture = ((track?.getSettings?.() as { latency?: number })?.latency ?? 0) * 1000
+        let capture = 0
         node.port.onmessage = ({ data }) => {
           if (run.closed) return
           const { rms, ms, end } = data as { rms: number; ms: number; end: number }
@@ -187,12 +194,21 @@ export const createBrowserVoiceDetector = (
           const lagMs = Math.max(0, (context.currentTime - end) * 1000) + capture
           onFrame({ speech: speech(db, ms), ms, lagMs, level: levelOfDb(db) })
         }
-        context.createMediaStreamSource(media).connect(node)
+        run.connect = (from) => {
+          const [track] = from.getAudioTracks()
+          // What the device holds the sound back before the page gets it, where it says.
+          capture = ((track?.getSettings?.() as { latency?: number })?.latency ?? 0) * 1000
+          run.source = context.createMediaStreamSource(from)
+          run.source.connect(node)
+          const turn = run.turn
+          track?.addEventListener('ended', () => {
+            if (!run.closed && run.turn === turn)
+              onError(new MicError('failed', 'The microphone was lost'))
+          })
+        }
+        if (!run.paused) run.connect(media)
         // It writes silence; a node that leads nowhere may not run.
         node.connect(context.destination)
-        track?.addEventListener('ended', () => {
-          if (!run.closed) onError(new MicError('failed', 'The microphone was lost'))
-        })
         await keepRunning([context], { closed, onLost: onError })
       } catch (err) {
         release(run)
@@ -203,6 +219,29 @@ export const createBrowserVoiceDetector = (
     stop() {
       if (current) release(current)
       current = undefined
+    },
+    pause() {
+      const run = current
+      if (!run || run.paused) return
+      run.paused = true
+      run.turn++
+      run.source?.disconnect()
+      run.source = undefined
+      stopStream(run.stream)
+    },
+    async resume() {
+      const run = current
+      if (!run || !run.paused) return
+      run.paused = false
+      const turn = ++run.turn
+      const stream = (options.getStream ?? microphone)()
+      run.stream = stream
+      const media = await stream.catch((err) => {
+        throw err instanceof MicError ? err : new MicError(micProblemOf(err))
+      })
+      // Paused or stopped again while it was asked for.
+      if (run.closed || run.turn !== turn) return stopStream(stream)
+      run.connect?.(media)
     },
     record() {
       const run = current

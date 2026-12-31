@@ -30,6 +30,7 @@ export const catalog: VoiceWordsCatalog = {
   off: 'ogue',
   autopilotOffPhrases: 'eporandu chéve, embogue piloto automático',
   allowPhrases: 'héẽ, heẽ, néi, ejapo, emondo, emoneĩ, oĩma',
+  denyPhrases: 'nahániri, ahániri, ani, ani rejapo, ani remondo',
   quote: '“{text}”',
   please: 'ikatúramo, mína',
   stopPhrases: 'epyta, epytána, ejoko, ejokóna, ejoko upéva, embogue, ejoko tembiapo, anive, eheja',

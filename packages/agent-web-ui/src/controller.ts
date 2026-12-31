@@ -42,6 +42,7 @@ import type {
 } from '@dudko.dev/agent-web'
 import { createApprovalQueue, type ApprovalQueue } from './approval-queue.js'
 import { newChatId } from './chat-history.js'
+import { heardTail } from './voice/read-position.js'
 import {
   askUserWith,
   createQuestionQueue,
@@ -234,6 +235,11 @@ export interface RunGoalOptions {
   files?: RunFile[]
   /** What the transcript shows as attached to this turn (thumbnails, chips). */
   attachments?: ChatAttachment[]
+  /**
+   * The words were recognized from the person's voice: the message keeps it, and the agent is told
+   * that this is their spoken request, which speech to text may have misheard.
+   */
+  byVoice?: boolean
   /**
    * The page context for this message: given (the composer collected it), `false` (the person
    * turned sharing off for this message), or absent - collected now from `options.pageContext`.
@@ -591,6 +597,12 @@ export interface AgentController extends AgentControllerActions {
    */
   showSpoken: (messageId: string, spoken: string, sessionId?: string) => void
   /**
+   * Reading this answer aloud was stopped at `offset` of its text, or (`undefined`) no longer is:
+   * the message shows it (`ChatMessage.heardUpTo`), and the run after it is told how far the
+   * person heard. `sessionId`: the chat the message is of (default: the one shown).
+   */
+  markHeard: (messageId: string, offset: number | undefined, sessionId?: string) => void
+  /**
    * A closed question to a quick model of the agent's (`Agent.decide`), outside any run: nothing of
    * it is a message or memory; its tokens count in the conversation's total. Resolves with the id
    * of the chosen option, or undefined: no answer in time, or an agent that cannot be asked (a
@@ -623,6 +635,7 @@ export type AgentControllerMethods = Omit<
   | 'askAboutWrites'
   | 'record'
   | 'showSpoken'
+  | 'markHeard'
   | 'decide'
   | 'followRefusals'
 >
@@ -1342,6 +1355,19 @@ export const createAgentController = (
   const showSpoken = (messageId: string, spoken: string, session: string = shown.sessionId): void =>
     landIn(session, { type: 'spoken', id: messageId, spoken })
 
+  const markHeard: AgentController['markHeard'] = (messageId, offset, session = shown.sessionId) =>
+    landIn(session, { type: 'heard', id: messageId, offset })
+
+  /** What the last answer of a chat was read aloud up to, when the reading was stopped. */
+  const heardOf = (messages: readonly ChatMessage[]): string | undefined => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i]!
+      if (m.role !== 'assistant') continue
+      return m.heardUpTo === undefined ? undefined : heardTail(m.content, m.heardUpTo)
+    }
+    return undefined
+  }
+
   // ── the methods ──
   /** A lane not shown whose run is over is let go of: the saved chat is what is left of it. */
   const retire = (lane: Lane, ended: LaneRun): void => {
@@ -1414,6 +1440,8 @@ export const createAgentController = (
     // Whether it began (its run.start): a run stopped while it only waited began nothing.
     let began = false
     const shownGoal = runOptions?.label ?? goal
+    // (Read before this message's turn is there.)
+    const cut = heardOf(lane.state.messages)
     // A chat that was left without its run going on hears nothing more.
     const say = (action: AgentAction): void => {
       if (!lane.detached) dispatchTo(lane, action)
@@ -1428,6 +1456,7 @@ export const createAgentController = (
         goal: shownGoal,
         ...(runId ? { runId } : {}),
         ...(runOptions?.attachments?.length ? { attachments: runOptions.attachments } : {}),
+        ...(runOptions?.byVoice ? { byVoice: true } : {}),
       })
     }
     let over = () => {}
@@ -1474,6 +1503,7 @@ export const createAgentController = (
           ...(start && runOptions?.attachments?.length
             ? { attachments: runOptions.attachments }
             : {}),
+          ...(start && runOptions?.byVoice ? { byVoice: true } : {}),
         })
         try {
           options.onEvent?.(event)
@@ -1505,6 +1535,8 @@ export const createAgentController = (
         ...(runOptions?.images?.length ? { images: runOptions.images } : {}),
         ...(runOptions?.files?.length ? { files: runOptions.files } : {}),
         ...(runOptions?.mode ? { mode: runOptions.mode } : {}),
+        ...(runOptions?.byVoice ? { byVoice: true } : {}),
+        ...(cut === undefined ? {} : { readAloudUpTo: cut }),
         ...(running.thinking ? { thinking: running.thinking } : {}),
         // Its chat's mode among several; a run a view answers never begins on 'autopilot'.
         // With tasks beside the chat the agent's own mode only ever gets stricter (`tellAgent`).
@@ -2115,6 +2147,7 @@ export const createAgentController = (
     askAboutWrites,
     record,
     showSpoken,
+    markHeard,
     taskHost,
   }
 }

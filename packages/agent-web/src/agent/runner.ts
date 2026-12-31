@@ -56,7 +56,14 @@ import {
 import type { StoredMessage } from '../memory/store.js'
 import { fileToolBindingOf } from '../files/tools.js'
 import { buildModelFromStage, resolveStage } from '../providers/registry.js'
-import { defaultPrompts, hasAttachedMark, NO_ATTACHMENT_NOTE, type Prompts } from '../prompts.js'
+import {
+  defaultPrompts,
+  hasAttachedMark,
+  NO_ATTACHMENT_NOTE,
+  readAloudNote,
+  SPOKEN_REQUEST_NOTE,
+  type Prompts,
+} from '../prompts.js'
 import {
   createMcpSkills,
   createSkillTools,
@@ -272,6 +279,12 @@ export const directPlan = (goal: string): IPlan => {
   }
 }
 
+/** What the stages are told of THIS message, when there is anything to tell. */
+const messageNoteOf = (notes: readonly string[]): { messageNote?: string } => {
+  const messageNote = notes.filter(Boolean).join('\n')
+  return messageNote ? { messageNote } : {}
+}
+
 export interface RunOptions {
   onEvent?: AgentEventHandler
   signal?: AbortSignal
@@ -373,6 +386,18 @@ export interface RunOptions {
    * and a write with a site's key still hold. Not kept for a resume.
    */
   toolGrantApproved?: boolean
+  /**
+   * The goal is what the person SAID, turned into text by speech recognition and sent as their own
+   * message: the planner, the executor and the synthesizer are told that it is their request and
+   * that words may be misheard. Not kept for a resume.
+   */
+  byVoice?: boolean
+  /**
+   * The reading aloud of the previous answer was stopped by the person: the last words they heard
+   * ('' for none of it), so that "what was next?" can be answered. Shown to the same stages as
+   * quoted data. Not kept for a resume.
+   */
+  readAloudUpTo?: string
 }
 
 export interface RunResult {
@@ -1900,11 +1925,15 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         currentStep = step
       },
       images: images.length ? images : undefined,
-      // No file now, but one in an earlier turn: the model is told, or it answers about a
-      // picture it only read the name of.
-      ...(!images.length && history.some((m) => m.role === 'user' && hasAttachedMark(m.content))
-        ? { attachmentsNote: NO_ATTACHMENT_NOTE }
-        : {}),
+      ...messageNoteOf([
+        // No file now, but one in an earlier turn: the model is told, or it answers about a
+        // picture it only read the name of.
+        !images.length && history.some((m) => m.role === 'user' && hasAttachedMark(m.content))
+          ? NO_ATTACHMENT_NOTE
+          : '',
+        opts.byVoice ? SPOKEN_REQUEST_NOTE : '',
+        opts.readAloudUpTo === undefined ? '' : readAloudNote(opts.readAloudUpTo),
+      ]),
       userUpdates: () => userUpdates.map((u) => u.text),
       pageContext: () => renderPageContext(pageContext),
       ...(port

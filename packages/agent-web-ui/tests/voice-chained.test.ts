@@ -936,3 +936,79 @@ test('the detector is started before the first recording is asked of it', async 
   assert.deepEqual(order, ['start', 'record'])
   session.dispose()
 })
+
+test('muted, the microphone hears and keeps nothing; opened again, its sound is guarded anew', async () => {
+  const mic = fakeInput('owner')
+  const audio = fakeAudio()
+  const clock = fakeClock()
+  const log: string[] = []
+  mic.input.detector.pause = () => void log.push('pause')
+  mic.input.detector.resume = async () => void log.push('resume')
+  const transport = createChainedTransport({
+    inputs: mic.input,
+    transcribe: async (recorded) => recorded.blob.text(),
+    respond: async function* () {},
+    synthesize: async (text) => new Blob([text]),
+    createAudio: () => audio.element,
+    objectUrl: audio.objectUrl,
+    now: clock.now,
+  })
+  const nothing = () => {}
+  await transport.open(
+    {
+      onUtteranceStart: () => void log.push('start'),
+      onUtteranceEnd: () => void log.push('end'),
+      onTranscript: (_id, text) => void log.push(`heard ${text}`),
+      onAgentSpeech: nothing,
+      onBargeIn: () => void log.push('barge-in'),
+      onTurnStart: nothing,
+      onTurnEnd: nothing,
+      onFunctionCall: nothing,
+      onFunctionCallCancelled: nothing,
+      onReconnecting: nothing,
+      onError: (err) => void log.push(`error ${err}`),
+    },
+    { echoGuardMs: 0 },
+  )
+  const feed = async (isSpeech: boolean, ms: number) => {
+    for (const f of frames(isSpeech, ms)) {
+      await clock.advance(f.ms)
+      mic.frame(f)
+    }
+    await settled()
+  }
+  await feed(true, 400)
+  await transport.mute(true)
+  await settled()
+  assert.deepEqual(log, ['start', 'pause'])
+  assert.equal(mic.recording(), 0)
+  await feed(true, 2000)
+  await feed(false, 2000)
+  assert.deepEqual(log, ['start', 'pause'], 'the dropped utterance never ends, nothing new starts')
+  await transport.mute(false)
+  assert.equal(mic.recording(), 1)
+  await feed(false, 500)
+  mic.say('hello')
+  await feed(true, 400)
+  await feed(false, 800)
+  assert.deepEqual(log.slice(2), ['resume', 'start', 'end', 'heard hello'])
+  // The first sound of the assistant cannot be spoken over; after a reopening, a shorter while.
+  log.length = 0
+  void transport.say('A long sentence to say.')
+  await settled()
+  await feed(true, 2000)
+  assert.ok(!log.includes('barge-in'), 'the opening guard')
+  await feed(true, 1000)
+  assert.ok(log.includes('barge-in'))
+  await feed(false, 2000)
+  await transport.mute(true)
+  await transport.mute(false)
+  log.length = 0
+  void transport.say('Another one, said after it was opened again.')
+  await settled()
+  await feed(true, 700)
+  assert.ok(!log.includes('barge-in'), 'the reopening guard')
+  await feed(true, 600)
+  assert.ok(log.includes('barge-in'))
+  transport.close()
+})

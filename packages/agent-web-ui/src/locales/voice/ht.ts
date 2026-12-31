@@ -30,6 +30,7 @@ export const catalog: VoiceWordsCatalog = {
   off: 'etenn',
   autopilotOffPhrases: 'mande mwen, etenn pilòt otomatik la',
   allowPhrases: 'wi, dakò, dako, byen sur, ale, fè li, voye, voye li, mwen dakò, konfime',
+  denyPhrases: 'non, pa fè l, pa voye l, refize, pa kounye a',
   quote: '“{text}”',
   please: 'tanpri, silvouplè',
   stopPhrases:

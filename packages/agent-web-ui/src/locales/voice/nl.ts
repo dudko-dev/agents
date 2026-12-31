@@ -31,6 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   autopilotOffPhrases: 'vraag het me, automatische piloot uit',
   allowPhrases:
     'ja, oké, ok, goed, natuurlijk, ga je gang, doe maar, doe het, verstuur, verstuur het, stuur, stuur het, toestaan, ik sta het toe, bevestig, akkoord',
+  denyPhrases: 'nee, doe het niet, niet versturen, weiger, afwijzen, nu niet',
   quote: '„{text}”',
   please: 'alsjeblieft, alstublieft',
   stopPhrases:

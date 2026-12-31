@@ -1164,5 +1164,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     askAboutWrites: () => undefined,
     record: () => false,
     showSpoken: () => {},
+    // On the view alone: the server's agent is not told how far was heard.
+    markHeard: (id, offset) => apply({ type: 'heard', id, offset }),
   }
 }

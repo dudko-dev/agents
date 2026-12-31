@@ -29,6 +29,13 @@ export interface VoiceActivityDetector {
   start(onFrame: (frame: VoiceFrame) => void, onError: (err: unknown) => void): Promise<void> | void
   /** Stop listening and let the microphone go. Called once, also while `start` is pending. */
   stop(): void
+  /**
+   * Let the device's microphone go and keep the rest ready, so that `resume` needs no tap of the
+   * person (iOS). Without them the microphone stays open while it is not listened to.
+   */
+  pause?(): void
+  /** Take the microphone again after `pause`. Rejects when it cannot be had. */
+  resume?(): Promise<void>
 }
 
 export interface EndpointerOptions {

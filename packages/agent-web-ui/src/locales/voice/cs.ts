@@ -31,6 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   autopilotOffPhrases: 'ptej se mě, vypni autopilota',
   allowPhrases:
     'ano, jo, dobře, jasně, do toho, udělej to, pošli, pošli to, odešli, odešli to, povoluji, potvrzuji, klidně',
+  denyPhrases: 'ne, nedělej to, neposílej to, zamítni, odmítni, teď ne',
   quote: '„{text}“',
   please: 'prosím',
   stopPhrases:

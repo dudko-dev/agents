@@ -40,6 +40,7 @@ const LISTS = [
   'takeBackPhrases',
   'autopilotOffPhrases',
   'allowPhrases',
+  'denyPhrases',
   'please',
 ] as const
 /** What stands in quotes; an apostrophe inside a word is no mark. */
@@ -126,6 +127,7 @@ describe('the words of a voice conversation in 33 languages', () => {
       'takeBackPhrases',
       'autopilotOffPhrases',
       'allowPhrases',
+      'denyPhrases',
     ] as const)
       for (const phrase of defaults[key])
         assert.ok(isVoicePhrase(phrase, english[key]), `${key}: ${phrase}`)
@@ -216,6 +218,18 @@ describe('the commands', () => {
       // The first of them: said alone and twice over, it is a yes still.
       const [yes] = words.allowPhrases
       assert.ok(isMadeOfVoicePhrases(`${yes}, ${yes}!`, words.allowPhrases), tag)
+    })
+  })
+
+  test('guard: a phrase that says no says no yes', () => {
+    each((tag, { words }) => {
+      assert.ok(words.denyPhrases.length >= 3, tag)
+      for (const phrase of words.denyPhrases)
+        for (const said of [phrase, plain(phrase)])
+          assert.ok(!isMadeOfVoicePhrases(said, words.allowPhrases), `${tag}: ${said}`)
+      for (const phrase of words.allowPhrases)
+        for (const said of [phrase, plain(phrase)])
+          assert.ok(!isVoicePhrase(said, words.denyPhrases), `${tag}: ${said}`)
     })
   })
 

@@ -534,3 +534,33 @@ test('lanes: what no run made and what was heard land in their own chat, hidden 
   assert.equal(shown.at(-1)!.content, 'said to the first')
   c.dispose()
 })
+
+test('a spoken message is marked and the agent told; a stopped reading goes with the next one', async () => {
+  const note = noting(undefined, 0)
+  const { c } = make(note)
+  await ready(c)
+  const promptsOfRun = (from: number) =>
+    note.calls
+      .slice(from)
+      .map((call) => call.user)
+      .join('\n')
+  await c.run('typed')
+  assert.ok(!promptsOfRun(0).includes('said the GOAL aloud'))
+  let from = note.calls.length
+  await c.run('sum up November', { byVoice: true })
+  const [user, answer] = c.getSnapshot().messages.slice(-2)
+  assert.equal(user!.byVoice, true)
+  assert.equal(user!.content, 'sum up November', 'the words are the message itself')
+  assert.match(promptsOfRun(from), /said the GOAL aloud/)
+  assert.doesNotMatch(promptsOfRun(from), /was being read aloud/)
+  c.markHeard(answer!.id, 'All done, '.length)
+  assert.equal(c.getSnapshot().messages.at(-1)!.heardUpTo, 'All done, '.length)
+  from = note.calls.length
+  await c.run('what was next?')
+  assert.match(promptsOfRun(from), /last words they heard[^"]*"All done,"/)
+  // Said once: the run after that follows another answer.
+  from = note.calls.length
+  await c.run('thanks')
+  assert.doesNotMatch(promptsOfRun(from), /was being read aloud/)
+  c.dispose()
+})
