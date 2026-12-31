@@ -102,3 +102,136 @@ class AgentChatVoiceCover extends InheritedWidget {
   @override
   bool updateShouldNotify(AgentChatVoiceCover oldWidget) => oldWidget.covered != covered;
 }
+
+// ── voice turn by turn (the web's `<AgentChat voiceTurns>`) ──
+
+/// The colour of the message box while the mode is on: whose turn it is.
+enum ChatTurnsTone { person, working, answer }
+
+/// Voice turn by turn in the message box (the web's `ComposerVoiceTurns`): the waveform button,
+/// and while the mode is on the box's face and what stands in Send's place.
+@immutable
+class ComposerVoiceTurns {
+  const ComposerVoiceTurns({
+    required this.label,
+    required this.onToggle,
+    required this.register,
+    required this.onPause,
+    required this.onSent,
+    this.on = false,
+    this.paused = false,
+    this.tone = ChatTurnsTone.person,
+    this.face,
+    this.slot,
+    this.showButton = true,
+    this.disabled = false,
+  });
+
+  /// The button's name and tooltip.
+  final String label;
+
+  /// Switch the mode on or off, or open its dialog. Called inside the person's tap, so the
+  /// microphone may be opened from here. Gives back the words heard and not sent.
+  final String Function() onToggle;
+
+  /// The message box's way to send what was heard (with what is attached to it): false when it
+  /// did not go. Gives back the removal.
+  final VoidCallback Function(Future<bool> Function(String words) send) register;
+
+  /// The person taps the box or types while the mode is on: the microphone is closed. Gives back
+  /// the words heard and not sent.
+  final String Function() onPause;
+
+  /// What was typed with the mode paused has gone: it listens again.
+  final VoidCallback onSent;
+
+  final bool on;
+  final bool paused;
+  final ChatTurnsTone tone;
+
+  /// Over the box's own text while the mode is on; paused, the line under it.
+  final Widget? face;
+
+  /// In Send's place while the mode is on and the agent does not work.
+  final Widget? slot;
+
+  /// The waveform button in the toolbar.
+  final bool showButton;
+
+  /// The button is off (a mode that is on can still be switched off).
+  final bool disabled;
+}
+
+/// What voice turn by turn does to the answers of the transcript.
+@immutable
+class ChatTurnsReading {
+  const ChatTurnsReading({
+    required this.read,
+    required this.stop,
+    required this.finish,
+    this.on = false,
+    this.current,
+    this.showReadMark = true,
+    this.showFinishReading = true,
+    this.showPlayingMark = true,
+  });
+
+  /// The mode is on: Listen and "Finish reading" go through it.
+  final bool on;
+
+  /// The answer being read now, and from where.
+  final ({String messageId, int from})? current;
+  final void Function(String messageId) read;
+  final VoidCallback stop;
+  final void Function(String messageId) finish;
+
+  /// The "read up to here" line, and the text after it quieter.
+  final bool showReadMark;
+
+  /// "Finish reading" beside Listen.
+  final bool showFinishReading;
+
+  /// The outline around the answer being read.
+  final bool showPlayingMark;
+}
+
+/// What voice turn by turn puts into [AgentChat], and where.
+@immutable
+class AgentChatTurnsParts {
+  const AgentChatTurnsParts({
+    this.active = false,
+    this.header,
+    this.composer,
+    this.reading,
+    this.dock,
+    this.extra,
+  });
+
+  /// The mode is on: the header offers no conversation by voice, and what is pressed in the chat
+  /// is 44 px high.
+  final bool active;
+
+  /// The mode's indicator in the header (autopilot and the clock).
+  final Widget? header;
+  final ComposerVoiceTurns? composer;
+  final ChatTurnsReading? reading;
+
+  /// Right above the message box.
+  final Widget? dock;
+
+  /// Over the whole chat: what a screen reader is told. It takes no taps of its own.
+  final Widget? extra;
+}
+
+/// Voice turn by turn for `AgentChat(voiceTurns: ...)`: the chat asks it for its [parts]
+/// whenever it is drawn, and is drawn again when it notifies.
+abstract interface class AgentChatTurns implements Listenable {
+  /// [compact]: the chat is narrow, or low. [chatId]: the chat shown. [composer]: the chat
+  /// draws the message box.
+  AgentChatTurnsParts parts(
+    BuildContext context, {
+    required bool compact,
+    required String chatId,
+    bool composer = true,
+  });
+}

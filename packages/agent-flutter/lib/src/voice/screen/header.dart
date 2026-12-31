@@ -18,13 +18,16 @@ TextStyle _style(AgentChatTheme t, Color color, [FontWeight? weight]) =>
 
 double _pill(BuildContext context) => 2.3 * 0.93 * emOf(context);
 
-BoxDecoration _box(AgentChatTheme t, {Color? under}) => BoxDecoration(
-  color: under == null
-      ? tint(t.accent, 0.12)
-      : Color.alphaBlend(tint(t.accent, 0.12), under.withValues(alpha: 1)),
-  borderRadius: BorderRadius.circular(999),
-  border: Border.all(color: t.accent),
-);
+BoxDecoration _box(AgentChatTheme t, {Color? under, Color? tone}) {
+  final color = tone ?? t.accent;
+  return BoxDecoration(
+    color: under == null
+        ? tint(color, 0.12)
+        : Color.alphaBlend(tint(color, 0.12), under.withValues(alpha: 1)),
+    borderRadius: BorderRadius.circular(999),
+    border: Border.all(color: color),
+  );
+}
 
 /// The header's way into a conversation by voice.
 class VoiceEntry extends StatelessWidget {
@@ -70,8 +73,16 @@ class VoiceTimer extends StatelessWidget {
     this.onPressed,
     this.action,
     this.over = false,
+    this.name,
+    this.tone,
   });
   final int seconds;
+
+  /// The mode's name (default: a conversation's).
+  final String? name;
+
+  /// The pill's colour, its words in the text's (default: the accent for both).
+  final Color? tone;
 
   /// The dot and the time alone, inside the header's one pill.
   final bool compact;
@@ -88,11 +99,14 @@ class VoiceTimer extends StatelessWidget {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
     final em = 0.93 * emOf(context);
-    final style = _style(t, t.accent).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    final style = _style(
+      t,
+      tone == null ? t.accent : t.fg,
+    ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
     final face = Container(
       constraints: BoxConstraints(minHeight: compact ? 0 : _pill(context)),
       padding: EdgeInsets.symmetric(horizontal: (compact ? 0.7 : 0.95) * em),
-      decoration: compact ? null : _box(t, under: over ? t.bg : null),
+      decoration: compact ? null : _box(t, under: over ? t.bg : null, tone: tone),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 0.5 * em,
@@ -100,12 +114,12 @@ class VoiceTimer extends StatelessWidget {
           Container(
             width: 0.55 * em,
             height: 0.55 * em,
-            decoration: BoxDecoration(color: t.accent, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: tone ?? t.accent, shape: BoxShape.circle),
           ),
           if (!compact) ...[
             Flexible(
               child: Text(
-                l.t('voice.conversation'),
+                name ?? l.t('voice.conversation'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: style,
@@ -132,7 +146,7 @@ class VoiceTimer extends StatelessWidget {
     if (onPressed == null) {
       return Semantics(
         container: true,
-        label: l.t('voice.title'),
+        label: name ?? l.t('voice.title'),
         value: formatVoiceClock(seconds),
         child: ExcludeSemantics(child: face),
       );
@@ -211,8 +225,11 @@ class _Target extends StatelessWidget {
 
 /// A narrow or low chat: the shield, the dot and the time in one pill.
 class VoicePill extends StatelessWidget {
-  const VoicePill({super.key, required this.children});
+  const VoicePill({super.key, required this.children, this.tone});
   final List<Widget> children;
+
+  /// Its colour (default: the accent).
+  final Color? tone;
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -220,7 +237,10 @@ class VoicePill extends StatelessWidget {
     children: [
       Positioned.fill(
         child: Center(
-          child: Container(height: _pill(context), decoration: _box(AgentChatTheme.of(context))),
+          child: Container(
+            height: _pill(context),
+            decoration: _box(AgentChatTheme.of(context), tone: tone),
+          ),
         ),
       ),
       ConstrainedBox(

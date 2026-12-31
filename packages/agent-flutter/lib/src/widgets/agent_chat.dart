@@ -576,6 +576,7 @@ class AgentChat extends StatefulWidget {
     this.speech,
     this.voiceMessage,
     this.voice,
+    this.voiceTurns,
     this.composerToolbar,
     this.model,
     this.thinking,
@@ -785,6 +786,11 @@ class AgentChat extends StatefulWidget {
   /// A conversation by voice (off without it): its button and indicator in the header, its bar or
   /// screen in the chat. `VoiceScreenController` of `package:dudko_agent_flutter/voice_screen.dart`.
   final AgentChatVoice? voice;
+
+  /// Voice turn by turn (off without it): the waveform button of the message box, whose face the
+  /// mode is while it is on, and the answer read aloud after it. Not with [textOnly].
+  /// `VoiceTurnsController` of `package:dudko_agent_flutter/voice_screen.dart`.
+  final AgentChatTurns? voiceTurns;
   final Widget? composerToolbar;
 
   /// The composer's model chip (and switcher: a menu, or the picker for a long list) and thinking
@@ -1776,7 +1782,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       child: AgentLabelsScope(
         labels: labels,
         child: ListenableBuilder(
-          listenable: Listenable.merge([widget.controller, widget.voice]),
+          listenable: Listenable.merge([widget.controller, widget.voice, widget.voiceTurns]),
           builder: (context, _) => McpAppApprovalScope(
             onApprove: (id, {required remember}) =>
                 widget.controller.approve(id, remember: remember),
@@ -1819,6 +1825,13 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
           compact: narrow || low,
           composer: widget.showComposer,
         );
+        // Voice turn by turn: the same, for the mode that stays in the chat.
+        final turns = widget.voiceTurns?.parts(
+          context,
+          compact: narrow || low,
+          chatId: s.sessionId,
+          composer: widget.showComposer && !widget.textOnly && !remote,
+        );
         final main = _main(
           context,
           t,
@@ -1831,6 +1844,8 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
           historyOpen,
           filesOpen,
           talk,
+          turns,
+          tiny: box.maxHeight < tinyChat,
         );
         // `.awr-chat--narrow > .awr-chat__sidebar`: min(88%, 360px).
         final over = math.min(box.maxWidth * 0.88, 360.0);
@@ -2056,6 +2071,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                         Positioned.fill(
                           child: AgentChatVoiceCover(covered: overlay, child: extra),
                         ),
+                      if (turns?.extra case final extra?) Positioned.fill(child: extra),
                     ],
                   ),
                 ),
@@ -2079,8 +2095,18 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     bool historyOpen,
     bool filesOpen,
     AgentChatVoiceParts? talk,
-  ) {
+    AgentChatTurnsParts? turns, {
+    required bool tiny,
+  }) {
     final c = widget.controller;
+    final talking = talk?.active ?? false;
+    final taking = turns?.active ?? false;
+    // One microphone, one mode: while turn by turn is on, no way into a conversation.
+    final entry = taking ? null : talk?.entry;
+    final heads = [if (!taking || talking) ?talk?.header, ?turns?.header];
+    final Widget? head = heads.length > 1
+        ? Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: heads)
+        : heads.firstOrNull;
     final several = _several;
     // A card folding away is its chat's: it does not follow into another one.
     if (several && _consentChat != s.sessionId) {
@@ -2103,7 +2129,9 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
               onApprove: (id, {required remember}) => c.approve(id, remember: remember),
               onDeny: (id, reason) => c.deny(id, reason),
             );
-            return widget.approvalBuilder?.call(context, asked, fallback) ?? fallback;
+            final card = widget.approvalBuilder?.call(context, asked, fallback) ?? fallback;
+            // The voice mode is used from a step away: what is pressed in it is 44 px.
+            return taking ? ChatPointerScope(coarse: true, child: card) : card;
           })()
         : null;
     final questions = widget.showQuestions && s.pendingQuestions.isNotEmpty
@@ -2188,43 +2216,13 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       ready: s.isReady,
       queued: s.queued,
       undelivered: s.undelivered,
-      onSend: (text, attachments) async {
-        // Whether this message shares the page context: the chip's switch as it is NOW.
-        final share = _sharing.value;
-        final chat = c.value.sessionId;
-        // The host's gate first: refused, the box keeps the message (no notice: the host said why).
-        final gate = widget.beforeSend;
-        if (gate != null && !await gate(text)) return '';
-        // The attachments go into the workspace first (all or nothing), named to the model there.
-        final vfs = widget.files;
-        if (vfs != null && widget.keepAttachments && attachments.isNotEmpty && !textOnly) {
-          final saved = await saveAttachments(vfs, attachments);
-          if (saved.failed.isNotEmpty) {
-            if (!mounted) return '';
-            return AgentLabels.of(
-              this.context,
-            ).t('attachmentSaveFailed', {'names': saved.failed.join(', ')});
-          }
-        }
-        final message = composerMessage(text, attachments, longText: widget.longText);
-        final toSend = _contextToSend(share);
-        final pageCtx = toSend is Future ? await toSend : toSend;
-        if (!mounted) return null;
-        // Another chat is on screen by now: the message stays in its own box, not sent here.
-        if (several && c.value.sessionId != chat) return '';
-        // A limit reached meanwhile: the box keeps the message and says why.
-        if (several && c.runRefusal() != null) return '';
-        unawaited(
-          c.run(
-            message.goal,
-            label: attachments.isEmpty ? null : text,
-            attachments: attachments.isEmpty ? null : [for (final a in attachments) a.toJson()],
-            files: message.files.isEmpty ? null : message.files,
-            context: pageCtx,
-          ),
-        );
-        return null;
-      },
+      onSend: (text, attachments) => _sendMessage(text, attachments, textOnly: textOnly),
+      // What voice turn by turn heard goes the same way, marked as spoken.
+      voiceTurns: talking ? null : turns?.composer,
+      onSendSpoken: talking || turns?.composer == null
+          ? null
+          : (text, attachments) =>
+                _sendMessage(text, attachments, textOnly: textOnly, byVoice: true),
       commands: [
         ...agentCommands(
           c,
@@ -2235,7 +2233,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
           // Saved chats: "/new" is the list's "New chat", whether the list is shown or not.
           onNewChat: widget.history == null ? null : _newChat,
           newChatDisabled: several ? false : null,
-          onVoice: switch (talk?.entry) {
+          onVoice: switch (entry) {
             final entry? when !entry.disabled => entry.onStart,
             _ => null,
           },
@@ -2243,7 +2241,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
         ...widget.commands,
       ],
       showCommands: widget.showCommands,
-      voiceEntry: talk?.entry,
+      voiceEntry: entry,
       model: widget.model,
       thinking: thinkingChip,
       longText: widget.longText,
@@ -2340,6 +2338,8 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
             messageBuilder: widget.messageBuilder,
             contentBuilder: widget.contentBuilder,
             readAloud: widget.readAloud,
+            turns: turns?.reading,
+            onHeard: c.markHeard,
             toolCallBuilder: widget.toolCallBuilder,
             blockedText: widget.blockedText,
             emptyState: widget.emptyState,
@@ -2440,8 +2440,16 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     }
 
     final bodyBase = phone ? t.gap(10) : t.gap(16);
-    final dock = talk?.dock;
-    final dockAlone = dock != null && talk!.dockAlone;
+    final dockAlone = talk?.dock != null && talk!.dockAlone;
+    final dock = switch ((talk?.dock, turns?.dock)) {
+      (final a?, final b?) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: t.gap(8),
+        children: [a, b],
+      ),
+      (final a, final b) => a ?? b,
+    };
     Widget footerOf(double width, double most) {
       // A low chat keeps less around the box.
       final around = low ? const EdgeInsets.fromLTRB(8, 4, 8, 4) : footer;
@@ -2449,6 +2457,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
         constraints: BoxConstraints(maxHeight: most),
         child: ChatRoom(
           low: low,
+          tiny: tiny,
           composer: math.max(0, most - around.vertical),
           // The footer is no pane of its own on glass: only the header and the message box are
           // (`:is(.awr-chat__header, .awr-composer2)`).
@@ -2500,6 +2509,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                             child: LayoutBuilder(
                               builder: (context, box) => ChatRoom(
                                 low: low,
+                                tiny: tiny,
                                 composer: dock == null
                                     ? math.max(0, most - around.vertical)
                                     : box.maxHeight,
@@ -2525,9 +2535,9 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
         // for a conversation's indicator, or its offer, among its buttons.
         final margin = lowHeader ? null : widget.headerStyle?.margin;
         final below =
-            talk != null &&
+            head != null &&
             !narrow &&
-            box.maxWidth - (margin?.horizontal ?? 0) < _voiceRoom(context, on: talk.active);
+            box.maxWidth - (margin?.horizontal ?? 0) < _voiceRoom(context, on: talking || taking);
         final header = widget.showHeader
             ? _header(
                 context,
@@ -2540,6 +2550,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                 historyOpen,
                 filesOpen,
                 talk,
+                head: head,
                 low: lowHeader,
                 voiceBelow: below,
               )
@@ -2554,7 +2565,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
             // A header of the host's own or none, or one with no room: the conversation's indicator
             // has a row.
             if (header == null || below)
-              if (talk?.header case final own?)
+              if (head case final own?)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
                   child: Align(alignment: AlignmentDirectional.centerEnd, child: own),
@@ -2596,6 +2607,54 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     );
   }
 
+  /// The message box's send: the gate, the attachments into the workspace, the page context,
+  /// then the run. [byVoice]: the words were heard by voice turn by turn.
+  Future<String?> _sendMessage(
+    String text,
+    List<ComposerAttachment> attachments, {
+    required bool textOnly,
+    bool byVoice = false,
+  }) async {
+    final c = widget.controller;
+    final several = _several;
+    // Whether this message shares the page context: the chip's switch as it is NOW.
+    final share = _sharing.value;
+    final chat = c.value.sessionId;
+    // The host's gate first: refused, the box keeps the message (no notice: the host said why).
+    final gate = widget.beforeSend;
+    if (gate != null && !await gate(text)) return '';
+    // The attachments go into the workspace first (all or nothing), named to the model there.
+    final vfs = widget.files;
+    if (vfs != null && widget.keepAttachments && attachments.isNotEmpty && !textOnly) {
+      final saved = await saveAttachments(vfs, attachments);
+      if (saved.failed.isNotEmpty) {
+        if (!mounted) return '';
+        return AgentLabels.of(
+          context,
+        ).t('attachmentSaveFailed', {'names': saved.failed.join(', ')});
+      }
+    }
+    final message = composerMessage(text, attachments, longText: widget.longText);
+    final toSend = _contextToSend(share);
+    final pageCtx = toSend is Future ? await toSend : toSend;
+    if (!mounted) return null;
+    // Another chat is on screen by now: the message stays in its own box, not sent here.
+    if (several && c.value.sessionId != chat) return '';
+    // A limit reached meanwhile: the box keeps the message and says why.
+    if (several && c.runRefusal() != null) return '';
+    unawaited(
+      c.run(
+        message.goal,
+        label: attachments.isEmpty ? null : text,
+        attachments: attachments.isEmpty ? null : [for (final a in attachments) a.toJson()],
+        files: message.files.isEmpty ? null : message.files,
+        context: pageCtx,
+        byVoice: byVoice,
+      ),
+    );
+    return null;
+  }
+
   ChatMessageView? _runMessage(AgentSnapshot s) =>
       s.messages.where((m) => m.id == s.runMessageId).firstOrNull;
 
@@ -2634,6 +2693,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     bool historyOpen,
     bool filesOpen,
     AgentChatVoiceParts? talk, {
+    required Widget? head,
     required bool low,
     required bool voiceBelow,
   }) {
@@ -2746,7 +2806,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
               child: UsagePart(usage: s.totalUsage, index: i, title: l.t('totalUsage')),
             ),
       ],
-      if (!voiceBelow) ?talk?.header,
+      if (!voiceBelow) ?head,
       if (_workspace != null && widget.showFiles)
         ChatIconButton(
           key: const ValueKey('files-open'),
