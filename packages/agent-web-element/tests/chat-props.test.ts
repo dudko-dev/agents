@@ -53,6 +53,7 @@ const LEFT_OUT: Record<string, string> = {
   components: 'React components',
   style: 'the page styles the element with CSS',
   voice: "the result of a React hook (useVoiceChat of the React package's ./voice)",
+  voiceTurns: "the result of a React hook (useVoiceTurns of the React package's ./voice)",
 }
 
 /** The members of an interface in a source file of the React package. */

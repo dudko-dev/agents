@@ -25,6 +25,10 @@
   --awr-danger-fg: #ffffff;
   --awr-warn: #b45309;
   --awr-ok: #16a34a;
+  /* Voice turn by turn: the person's turn (calm and neutral - the accent stays the
+     conversation's), and the voice that reads an answer. */
+  --awr-turn: color-mix(in srgb, var(--awr-fg) 82%, var(--awr-bg));
+  --awr-turn-answer: #1d6f60;
   --awr-radius: 12px;
   --awr-font: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
   --awr-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -90,10 +94,12 @@
     --awr-danger-fg: #1c0606;
     --awr-warn: #fbbf24;
     --awr-ok: #4ade80;
+    --awr-turn-answer: #5fd0bd;
     --awr-scrim: rgb(0 0 0 / 0.5);
   }
 }
 :where(.awr-chat, .awr-theme)[data-awr-theme='dark'] {
+  --awr-turn-answer: #5fd0bd;
   --awr-bg: #0f1115;
   --awr-fg: #e6e7ea;
   --awr-muted: #9aa1ab;
@@ -1622,39 +1628,6 @@
   flex-wrap: wrap;
   gap: 6px;
   padding: 0 4px;
-}
-/* A voice message being recorded: a strip above the input, the dot, the time, Cancel / Attach. */
-.awr-voicebtn.is-on {
-  color: var(--awr-danger);
-}
-.awr-recording {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 4px 6px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--awr-danger) 10%, transparent);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-.awr-recording__dot {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--awr-danger);
-  animation: awr-pulse 1.4s ease-in-out infinite;
-}
-.awr-recording__time {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.awr-recording__done:not(:disabled) {
-  color: var(--awr-accent);
 }
 /* An answer's Listen / Pause / Resume / Stop. */
 .awr-readaloud {
@@ -6290,6 +6263,12 @@ button.awr-voiceauto {
   text-align: center;
   overflow-wrap: anywhere;
 }
+button.awr-voicebar__mic {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+}
 button.awr-voicectl,
 button.awr-voicebar__mic {
   cursor: pointer;
@@ -7429,6 +7408,338 @@ button.awr-voicebar__mic {
   .awr-voicetasklist .awr-spin {
     animation: none;
   }
+}
+
+/* ── Voice turn by turn ───────────────────────────────────────────────────── */
+/* The mode lives in the ordinary chat: the message box is its face, one height in every state of
+   it. Whose turn it is is said in words; the tint and the shape of the wave say it too. */
+.awr-composer2.awr-composer2--turns {
+  border: 2px solid var(--awr-turn);
+  box-shadow: none;
+}
+.awr-composer2.awr-composer2--turns.is-turns-reading {
+  border-color: var(--awr-turn-answer);
+}
+.awr-composer2.awr-composer2--turns.is-turns-working {
+  border-color: color-mix(in srgb, var(--awr-muted) 55%, transparent);
+}
+.awr-composer2.awr-composer2--turns:has(.awr-composer2__input:focus-visible) {
+  box-shadow: 0 0 0 1px var(--awr-focus, var(--awr-accent));
+}
+.awr-composer2.awr-composer2--turns:is(.has-face, .is-turns-paused) > .awr-composer2__inputrow {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  flex: none;
+  height: 128px;
+  overflow: hidden;
+}
+/* The box's own field lies unseen over the face: a tap on it pauses the mode and brings the
+   keyboard, as a tap on the box always does. */
+.awr-composer2.awr-composer2--turns.has-face > .awr-composer2__inputrow > .awr-composer2__input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  opacity: 0;
+}
+.awr-composer2.awr-composer2--turns.is-turns-paused
+  > .awr-composer2__inputrow
+  > .awr-composer2__input {
+  width: 100%;
+  height: 72px;
+}
+.awr-face {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  gap: 4px;
+  height: 100%;
+  padding: 2px 6px 0;
+}
+.awr-face__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  color: var(--awr-fg);
+  line-height: 22px;
+  white-space: nowrap;
+}
+.awr-face__head > svg {
+  flex: none;
+}
+.awr-face__head > b {
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+.awr-face__mode {
+  min-width: 0;
+  overflow: hidden;
+  margin-inline-start: auto;
+  color: var(--awr-muted);
+  font-size: 0.86em;
+  text-overflow: ellipsis;
+}
+/* A 44 px target that takes no more height than the line it stands in. */
+.awr-face__cancel {
+  position: relative;
+  z-index: 2;
+  min-width: 64px;
+  height: 44px;
+  margin-block: -11px;
+  margin-inline: auto -4px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--awr-fg);
+  font: inherit;
+  text-align: end;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.awr-turnswave {
+  display: block;
+  flex: none;
+  width: 100%;
+  height: 52px;
+  color: var(--awr-turn);
+}
+.awr-composer2.is-turns-reading :is(.awr-turnswave, .awr-face__head > svg) {
+  color: var(--awr-turn-answer);
+}
+.awr-composer2.is-turns-working :is(.awr-turnswave, .awr-face__head) {
+  color: var(--awr-muted);
+}
+.awr-face__words,
+.awr-face__hint {
+  max-height: 42px;
+  margin: 0;
+  overflow: hidden;
+  line-height: 21px;
+}
+/* The latest words stay in view: what does not fit leaves at the top. */
+.awr-face__words {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow-wrap: anywhere;
+}
+.awr-face__hint {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--awr-muted);
+  font-size: 0.93em;
+  text-align: center;
+}
+.awr-turnspause {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 6px;
+  color: var(--awr-muted);
+  font-size: 0.86em;
+  line-height: 1.3;
+}
+.awr-turnspause b {
+  display: block;
+  color: var(--awr-fg);
+}
+.awr-turnspause .awr-btn {
+  flex: none;
+  min-height: 44px;
+  border-radius: 999px;
+}
+/* The mode's button, and Send's place in it: the toolbar is as high with and without. */
+.awr-composer2.awr-composer2--turns > .awr-toolbar {
+  min-height: 46px;
+}
+.awr-composer2.awr-composer2--turns .awr-toolbar .awr-turnsbtn.is-on {
+  margin-inline: 4px;
+  border-radius: 50%;
+  background: var(--awr-turn);
+  box-shadow:
+    0 0 0 2px var(--awr-bg),
+    0 0 0 4px var(--awr-turn);
+  color: var(--awr-bg);
+}
+.awr-composer2.awr-composer2--turns.is-turns-paused .awr-toolbar .awr-turnsbtn.is-on {
+  border: 2px dashed var(--awr-turn);
+  background: transparent;
+  box-shadow: none;
+  color: var(--awr-fg);
+}
+.awr-face__slot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+}
+.awr-face__slot > * {
+  grid-area: 1 / 1;
+}
+.awr-face__ring {
+  width: 48px;
+  height: 48px;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: var(--awr-border);
+  stroke-width: 3;
+  pointer-events: none;
+}
+/* A clock, not a motion: it lasts as long as the countdown (set on the element) and runs evenly. */
+.awr-face__ringrun {
+  animation-name: awr-turnring;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+  stroke: var(--awr-turn);
+  stroke-linecap: round;
+}
+@keyframes awr-turnring {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 138.2;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .awr-face__ringrun {
+    animation: none;
+  }
+}
+:where(.awr-chat, .awr-theme):is([data-awr-motion='reduced'], [data-awr-motion='none'])
+  .awr-face__ringrun {
+  animation: none;
+}
+/* Little height: a shorter face, one line under the wave. */
+.awr-chat--short
+  .awr-composer2.awr-composer2--turns:is(.has-face, .is-turns-paused)
+  > .awr-composer2__inputrow {
+  height: 88px;
+}
+.awr-chat--short .awr-composer2--turns .awr-turnswave {
+  height: 22px;
+}
+.awr-chat--short .awr-composer2--turns :is(.awr-face__words, .awr-face__hint) {
+  max-height: 21px;
+  -webkit-line-clamp: 1;
+}
+.awr-chat--short
+  .awr-composer2.awr-composer2--turns.is-turns-paused
+  > .awr-composer2__inputrow
+  > .awr-composer2__input {
+  height: 40px;
+}
+.awr-chat--tiny
+  .awr-composer2.awr-composer2--turns:is(.has-face, .is-turns-paused)
+  > .awr-composer2__inputrow {
+  height: 46px;
+}
+.awr-chat--tiny .awr-composer2--turns :is(.awr-turnswave, .awr-turnspause > span) {
+  display: none;
+}
+/* The header's indicator of the mode. */
+.awr-voicehead.is-turn .awr-voicechip {
+  color: var(--awr-fg);
+}
+.awr-voicehead.is-turn .awr-voicechip__face,
+.awr-voicehead.is-turn.is-compact:has(.awr-voicechip) {
+  border-color: var(--awr-turn);
+  background: color-mix(in srgb, var(--awr-turn) 12%, transparent);
+}
+.awr-voicehead.is-turn.is-compact .awr-voicechip__face {
+  background: none;
+}
+/* The mode's dialogs: its own tint where the conversation's have the accent. */
+.awr-voicedialog.is-turn .awr-voicedialog__actions .awr-btn--primary {
+  border-color: var(--awr-turn);
+  background: var(--awr-turn);
+  color: var(--awr-bg);
+}
+.awr-voicedialog.is-turn .awr-voiceway.is-on {
+  border-color: var(--awr-turn);
+  background: color-mix(in srgb, var(--awr-turn) 9%, transparent);
+}
+.awr-turntitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.awr-turntitle__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--awr-turn) 16%, transparent);
+  color: var(--awr-turn);
+}
+.awr-turnlink {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  margin: -4px 0 -10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--awr-fg);
+  font: inherit;
+  font-size: 0.93em;
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* The answer being read, and where a reading stopped: the text is whole, only the voice stopped. */
+.awr-msg__bubble.is-reading {
+  outline: 2px solid var(--awr-turn);
+  outline-offset: 2px;
+}
+.awr-readmark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+  color: var(--awr-muted);
+  font-size: 0.8em;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.awr-readmark::before,
+.awr-readmark::after {
+  content: '';
+  flex: 1 1 0;
+  border-top: 2px solid var(--awr-turn);
+}
+.awr-unread {
+  color: var(--awr-muted);
+}
+/* The mode is used from a step away: what is pressed in it is 44 px. */
+.awr-chat--turns .awr-approval button.awr-btn,
+.awr-chat--turns button.awr-readaloud__btn {
+  min-height: 44px;
+}
+.awr-turnsclosed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--awr-border);
+  border-radius: var(--awr-radius-card);
+  color: var(--awr-muted);
+  font-size: 0.93em;
 }
 
 /* ── Motion ───────────────────────────────────────────────────────────────── */

@@ -1,3 +1,15 @@
+# Unreleased
+
+### :tada: Enhancements
+- **Voice turn by turn** (`./voice-session`): `createVoiceTurns`, hands-free and one turn at a time in the ordinary chat. A pause ends the phrase, a countdown, the words go as the person's message, the microphone is closed while the agent works, the answer is read aloud, speaking stops the reading and "finish reading" goes on from where it stopped. With the `turns` group of the labels in all 33 languages, its styles, and `denyPhrases` in the voice words
+- `ChatMessage.byVoice` and `heardUpTo`, the controller's `markHeard`, and `byVoice` / `readAloudUpTo` of a run
+
+### :boom: Changes
+- The labels of a recorded voice message are gone (`recordVoiceMessage`, `recording`, `recordingDone`, `recordingCancel`, `recordingLimit`)
+
+### :bug: Fixes
+- The microphone button in the bar of a voice conversation no longer has the browser's grey square around it
+
 # 1.16.0 / 2026-12-31
 
 ### :tada: Enhancements

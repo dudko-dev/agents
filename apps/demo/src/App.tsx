@@ -506,8 +506,6 @@ export const App = () => {
     convertFile: pdfToMarkdown,
     // Drop files anywhere on the page.
     dropZone: 'window',
-    // Record a voice message: with a media provider's key it is transcribed before planning.
-    voiceMessage: true,
     // The message box holds 4,000 characters: a longer paste (or dictation) becomes a text file
     // attachment, and the model gets its beginning and the file's path in the workspace (the
     // agents have `createFileTools`' fs_read over the same workspace to read on).

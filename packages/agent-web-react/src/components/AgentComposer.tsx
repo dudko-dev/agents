@@ -32,7 +32,6 @@ import {
   parseSlash,
   steerIntent,
   waitingSendStep,
-  voiceMessageName,
   withAttachments,
   type AttachmentOverLimit,
   type AttachmentTransform,
@@ -63,16 +62,14 @@ import { RunRefusalNotice, type AnsweringChat } from './RunRefusalNotice.js'
 import { SubagentTree } from './SubagentTree.js'
 import { useSpeechToText, type SpeechRecognizerLike } from '../hooks/use-speech-to-text.js'
 import { useMenuKeys } from './menu-keys.js'
-import { useAudioRecorder } from '../hooks/use-audio-recorder.js'
-import { audioExtensionOf, type RecordedAudio } from '@dudko.dev/agent-web-ui'
 import { downscaleImage, imageSizeOf } from '@dudko.dev/agent-web-ui'
+import type { VoiceTurnsStatus } from '@dudko.dev/agent-web-ui/voice-session'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
 import type { ChatAttachment } from '@dudko.dev/agent-web-ui'
 import {
   AlertIcon,
   BoltIcon,
   BotIcon,
-  CheckIcon,
   ClockIcon,
   EyeIcon,
   FileIcon,
@@ -156,7 +153,7 @@ export interface ComposerVoiceEntry {
   /**
    * Where the button is. `'send'`: in Send's place while there is nothing to send (nothing typed
    * or attached, nothing running) - Send again as soon as there is. `'toolbar'`: a button of its
-   * own beside the voice message button.
+   * own in the toolbar.
    */
   place: 'send' | 'toolbar'
   /**
@@ -174,6 +171,35 @@ export interface ComposerVoiceEntry {
   /** Set to where the focus goes back after a conversation: the button, or one beside it while
    * the button is Send. */
   buttonRef?: MutableRefObject<HTMLElement | null>
+}
+
+/**
+ * Voice turn by turn in the message box (`useVoiceTurns` of the `./voice` entry makes it,
+ * `<AgentChat voiceTurns>` passes it): the waveform button beside "+", and while the mode is on
+ * the box is its face - a tap on the box pauses the mode and gives the box back.
+ */
+export interface ComposerVoiceTurns {
+  status: VoiceTurnsStatus
+  /** The button's name and tooltip. */
+  label: string
+  /**
+   * The button: on (or the mode's dialog), or off. Called inside the person's tap, so the
+   * microphone may be opened from here. Gives back words said and not sent, to keep in the box.
+   */
+  onToggle: () => string
+  /** The message box's own way of sending what was said; answers whether it went. */
+  register: (send: (words: string) => Promise<boolean>) => () => void
+  /** The box was tapped or typed in: pause; gives back the words not sent. */
+  onPause: () => string
+  /** The person sent what they wrote while the mode was paused. */
+  onSent: () => void
+  /** The face over the box; without it the box stays as it is. */
+  face?: ReactNode
+  /** What stands in Send's place while the mode is on. */
+  slot?: ReactNode
+  /** The waveform button (default true). */
+  showButton?: boolean
+  disabled?: boolean
 }
 
 export interface AgentComposerProps {
@@ -195,6 +221,9 @@ export interface AgentComposerProps {
   builtinCommands?: boolean
   /** A conversation by voice can be started here: its button and "/voice" (`<AgentChat voice>`). */
   voiceEntry?: ComposerVoiceEntry
+  /** Voice turn by turn (`<AgentChat voiceTurns>`). While it is on there is no dictation and no
+   * way into a conversation: one microphone, one mode. */
+  voiceTurns?: ComposerVoiceTurns
   /**
    * Where chats are saved: start a new, empty chat, as the chat list's "New chat" button does
    * (`useChatHistory().newChat`). "/new" then does this and is named "New chat"; the chat left
@@ -285,16 +314,10 @@ export interface AgentComposerProps {
    */
   speech?: boolean | { lang?: string; createRecognizer?: () => SpeechRecognizerLike }
   /**
-   * A voice-message button beside "+" (default false): tap to record, then attach the recording
-   * (or discard it); it is sent as an audio attachment - for an agent whose core transcribes audio
-   * (`media.transcriptionModel`). Needs `attachments`. `maxMs`: the longest (default 5 min).
-   */
-  voiceMessage?: boolean | { maxMs?: number }
-  /**
    * A text-only box (default false) - e.g. a public support widget, or an agent on a server
    * (`useRemoteAgent`), which takes text only: no "+" button, no paste or drop of files and
-   * images, no mic (dictation), no voice message - whatever `attachments`, `speech` and
-   * `voiceMessage` say. Text pasted or typed is the box's as ever (`longText` over its limit is
+   * images, no mic (dictation), no voice turn by turn - whatever `attachments`, `speech` and
+   * `voiceTurns` say. Text pasted or typed is the box's as ever (`longText` over its limit is
    * refused in words, as with `attachments` off).
    */
   textOnly?: boolean
@@ -578,7 +601,8 @@ export const AgentComposer = ({
   labels: labelsOverride,
   commands = [],
   builtinCommands = true,
-  voiceEntry,
+  voiceEntry: voiceEntryProp,
+  voiceTurns: voiceTurnsProp,
   onNewChat,
   newChatDisabled,
   skillCommands = true,
@@ -589,7 +613,6 @@ export const AgentComposer = ({
   files: vfs,
   dropZone = 'self',
   speech: speechProp = true,
-  voiceMessage: voiceMessageProp = false,
   textOnly = false,
   showTimer = true,
   showAgents = true,
@@ -621,7 +644,13 @@ export const AgentComposer = ({
   // Text only: every way in for a file or a voice is off, whatever the props say.
   const attachments = textOnly ? false : attachmentsProp
   const speech = textOnly ? false : speechProp
-  const voiceMessage = textOnly ? false : voiceMessageProp
+  const turns = textOnly ? undefined : voiceTurnsProp
+  const turnsOn = turns !== undefined && turns.status !== 'off'
+  // The mode's face stands over the box; paused, the box is the person's again.
+  const faceOn = turnsOn && turns.status !== 'paused' && turns.face !== undefined
+  const slotOn = turnsOn && turns.status !== 'paused' && turns.slot !== undefined
+  // One microphone, one mode: no way into a conversation while this one is on.
+  const voiceEntry = turnsOn ? undefined : voiceEntryProp
   const L = useLabels(labelsOverride)
   const MODE_CHIP = L.modes
   const DEFAULT_THINKING = thinkingDefaults(L)
@@ -856,15 +885,10 @@ export const AgentComposer = ({
         dictatedIn.current = left
         stt.stop()
       }
-      // And a recording ends here: it goes to the chat it was begun in.
-      if (recorder.state !== 'idle')
-        void recorder.stop().then((audio) => (audio ? addRecording(audio) : undefined))
     },
   })
   // The chat of a dictation that a switch stopped.
   const dictatedIn = useRef<string | undefined>(undefined)
-  // The chat a voice recording was begun in.
-  const recordedIn = useRef<string | undefined>(undefined)
   /** Change the box of the chat `of` (`undefined`: the one box). */
   const changeBox = (
     of: string | undefined,
@@ -898,24 +922,14 @@ export const AgentComposer = ({
         }))
     },
   })
-  const showMic = speech !== false && stt.supported
+  const showMic = speech !== false && stt.supported && !turnsOn
   // Listening, and not finishing yet (`stop` keeps `listening` until the recognizer ends).
   const micOn = stt.listening && !stt.finishing
 
-  // ── voice message ───────────────────────────────────────────────────────────
-  const recorder = useAudioRecorder({
-    maxMs: typeof voiceMessage === 'object' ? voiceMessage.maxMs : undefined,
-  })
-  const showVoice = voiceMessage !== false && attachments !== false && recorder.supported
-  const recordingOn = recorder.state !== 'idle'
-  const [voiceNote, setVoiceNote] = useState<string | undefined>()
   // A button that is put away takes its microphone with it: nothing listens without its sign.
   useEffect(() => {
     if (!showMic && stt.listening) stt.stop()
   }, [showMic, stt.listening, stt.stop])
-  useEffect(() => {
-    if (!showVoice && recordingOn) recorder.cancel()
-  }, [showVoice, recordingOn, recorder.state, recorder.cancel])
 
   // ── run timer ───────────────────────────────────────────────────────────────
   // With several chats answered each has its own clock: the run's own start once it has begun, so
@@ -1319,53 +1333,6 @@ export const AgentComposer = ({
     if (fileRef.current) fileRef.current.value = ''
   }
 
-  // A recording becomes an attachment like a file of "+", typed as what it is (no converter, no
-  // refusal: the host turned voice messages on for an agent that transcribes them).
-  const addRecording = (audio: RecordedAudio) => whileReading(() => readRecording(audio))
-  const readRecording = async (audio: RecordedAudio) => {
-    const origin = recordedIn.current
-    if (audio.blob.size === 0) return
-    const name = voiceMessageName(new Date(), audioExtensionOf(audio.mediaType))
-    // The same bounds as any file sent as it is: its own size, then the message's total.
-    const over = attachmentOverLimit({ bytes: audio.blob.size }, 'sent', 'none', bounds)
-    if (over) {
-      setAttachError(overLimitText(L.voiceMessage, over))
-      return
-    }
-    const a: ComposerAttachment = {
-      id: `att-${(attachSeq += 1)}`,
-      name,
-      kind: 'file',
-      mediaType: audio.mediaType,
-      dataUrl: await readDataUrl(audio.blob),
-      bytes: audio.blob.size,
-      durationMs: audio.durationMs,
-      note: L.audioDuration(formatClock(audio.durationMs)),
-    }
-    const held = origin === undefined ? pendingRef.current : drafts.of(origin).items
-    if (messageOverLimit(held, a, bounds) === 'bytes') {
-      setAttachError(
-        L.messageTooLarge(L.voiceMessage, Math.round(bounds.maxTotalBytes / 1024 / 1024)),
-      )
-      return
-    }
-    changeBox(origin, (box) => ({ ...box, items: [...box.items, a] }))
-  }
-  const finishRecording = async () => {
-    const audio = await recorder.stop()
-    if (audio) await addRecording(audio)
-    inputRef.current?.focus()
-  }
-  // The longest recording was reached: it stopped by itself and is kept.
-  const limited = recorder.limited
-  useEffect(() => {
-    if (!limited) return
-    recorder.clear()
-    setVoiceNote(L.recordingLimit)
-    void addRecording(limited)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [limited])
-
   // ── a text too long for the box (`longText`) ──────────────────────────────────
   /**
    * The WHOLE of a text that would take the box over its limit, as a text attachment: never cut,
@@ -1652,6 +1619,7 @@ export const AgentComposer = ({
         setText('')
         setShareContext(true)
         setContextOpen(false)
+        if (turnsOn) turns.onSent()
       }
       return
     }
@@ -1713,6 +1681,7 @@ export const AgentComposer = ({
       if (does === 'run') {
         if (compactRefused(cmd)) return
         runCommand(cmd, parsed.args)
+        if (turnsOn) turns.onSent()
         return
       }
       void send(cmd.transform ? cmd.transform(parsed.args) : parsed.args, raw)
@@ -1735,18 +1704,34 @@ export const AgentComposer = ({
 
   // A message on its way: the box is already empty, the run not yet begun.
   const [handing, setHanding] = useState(0)
-  const send = async (goal: string, shown: string) => {
+  const send = async (goal: string, shown: string, spoken = false): Promise<boolean> => {
     setHanding((n) => n + 1)
     try {
-      await handOver(goal, shown)
+      return await handOver(goal, shown, spoken)
     } finally {
       setHanding((n) => n - 1)
     }
   }
-  const handOver = async (goal: string, shown: string) => {
+  // What voice turn by turn heard goes this way: the message box's, with what is attached to it
+  // and with the page context - the words are the message, what is typed in the box stays.
+  const sendSpokenRef = useRef<(words: string) => Promise<boolean>>(undefined)
+  sendSpokenRef.current = (words) => send(words, words, true)
+  const registerSpoken = turns?.register
+  useEffect(() => registerSpoken?.((words) => sendSpokenRef.current!(words)), [registerSpoken])
+  /** `true`: the run was started. */
+  const handOver = async (goal: string, shown: string, spoken: boolean): Promise<boolean> => {
+    /** Words said that do not go now are kept in the box. */
+    const keep = () => {
+      if (spoken) appendRef.current(goal)
+      return false
+    }
     // Asked before anything is cleared or written: no run may start, so all stays as it is.
     const why = agent.runRefusal?.()
-    if (why) return refuse(why)
+    if (why) {
+      keep()
+      refuse(why)
+      return false
+    }
     const chat = drafts.chat()
     // Another chat was opened while this message was made ready: nothing of it goes to that one.
     const left = () => chat !== undefined && agent.getSnapshot().sessionId !== chat
@@ -1778,20 +1763,28 @@ export const AgentComposer = ({
         const said = L.attachmentSaveFailed(result.failed.join(', '))
         saveErrorRef.current = said
         setAttachError(said)
-        return
+        return keep()
       }
       // (It is in its chat's box still.)
-      if (left()) return unwrite()
+      if (left()) {
+        unwrite()
+        return false
+      }
       // A refusal of an earlier try is over.
       setAttachError((e) => (e !== undefined && e === saveErrorRef.current ? undefined : e))
       // What came while the files were written (a dictation's last words) stays in the box.
       const now = textRef.current
-      put(
-        now === sentText ? '' : now.startsWith(sentText) ? now.slice(sentText.length).trim() : now,
-      )
+      if (!spoken)
+        put(
+          now === sentText
+            ? ''
+            : now.startsWith(sentText)
+              ? now.slice(sentText.length).trim()
+              : now,
+        )
       setPending((cur) => cur.filter((a) => !items.includes(a)))
     } else {
-      put('')
+      if (!spoken) put('')
       setPending([])
     }
     setAnnounced(undefined)
@@ -1833,18 +1826,41 @@ export const AgentComposer = ({
         items: [...items, ...box.items],
       }))
     }
-    if (left()) return giveBack()
+    if (left()) {
+      giveBack()
+      return false
+    }
     void agent.run(full, {
       onRefused: (late) => {
         giveBack()
         refuse(late)
       },
+      ...(spoken ? { byVoice: true } : {}),
       context,
       ...(full !== label ? { label } : {}),
       images: items.filter((a) => a.kind === 'image' && a.dataUrl).map(toModel),
       files: items.filter((a) => (a.kind === 'pdf' || a.kind === 'file') && a.dataUrl).map(toModel),
       attachments: shownAttachments,
     })
+    // What was typed with the voice paused has gone: the mode listens again.
+    if (!spoken && turnsOn) turns.onSent()
+    return true
+  }
+
+  // ── voice turn by turn ───────────────────────────────────────────────────────
+  /** Words said and not sent go after what is in the box. */
+  const appendRef = useRef<(words: string) => void>(() => {})
+  appendRef.current = (words) => {
+    if (!words) return
+    const box = textRef.current
+    put(box.trim() ? `${box.trimEnd()} ${words}` : words)
+  }
+  const pauseTurns = () => appendRef.current(turns?.onPause() ?? '')
+  const toggleTurns = () => {
+    // The keyboard goes: the box is about to be the mode's face. Dictation lets the mic go.
+    inputRef.current?.blur()
+    if (stt.listening) stt.stop()
+    appendRef.current(turns?.onToggle() ?? '')
   }
 
   // The remembered send: made (by the same path as Enter) once the agent is ready, or ended - in
@@ -1876,6 +1892,11 @@ export const AgentComposer = ({
   }, [waiting, agent.status, agent.isReady, disabled, agent.sessionId, text, pending, chatOpening])
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    // Typing is a tap on the box: the mode waits. (Enter alone sends nothing hidden under it.)
+    if (faceOn && !['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'Escape'].includes(e.key)) {
+      pauseTurns()
+      if (e.key === 'Enter') return e.preventDefault()
+    }
     if (paletteOpen) {
       if (e.key === 'ArrowDown') {
         e.preventDefault()
@@ -1919,18 +1940,6 @@ export const AgentComposer = ({
                 text: micProblemText(stt.error, stt.errorMessage, L),
               },
             ]
-          : []),
-        ...(recorder.error
-          ? [
-              {
-                id: `rec:${recorder.error}`,
-                tone: 'warn' as const,
-                text: micProblemText(recorder.error, undefined, L),
-              },
-            ]
-          : []),
-        ...(voiceNote
-          ? [{ id: `voice:${voiceNote}`, tone: 'info' as const, text: voiceNote }]
           : []),
         ...(waiting !== undefined
           ? [
@@ -2005,8 +2014,7 @@ export const AgentComposer = ({
   const chipShort = squeeze >= 1
   const tight = compactBar || squeeze >= 2
   // While the agent starts, a send is accepted (and remembered): the button takes the click.
-  const canSend =
-    (ready || starting) && !recordingOn && !saving && (text.trim().length > 0 || pending.length > 0)
+  const canSend = (ready || starting) && !saving && (text.trim().length > 0 || pending.length > 0)
   const counterShown =
     inputMax !== undefined && showInputCounter && inputCounterShown(text.length, inputMax)
   const canSteer = busy && steering && text.trim().length > 0
@@ -2021,7 +2029,6 @@ export const AgentComposer = ({
     !saving &&
     handing === 0 &&
     waiting === undefined &&
-    !recordingOn &&
     !stt.listening &&
     !stt.finishing
   const voiceOff = voiceEntry?.disabled || disabled
@@ -2140,6 +2147,8 @@ export const AgentComposer = ({
         'awr-composer2',
         dragging ? 'is-dragging' : '',
         tight ? 'awr-composer2--compact' : '',
+        turnsOn ? `awr-composer2--turns is-turns-${turns.status}` : '',
+        faceOn ? 'has-face' : '',
         className,
       ]
         .filter(Boolean)
@@ -2188,8 +2197,6 @@ export const AgentComposer = ({
                   if (n.id.startsWith('notsent:')) setNotSent(undefined)
                   if (n.id.startsWith('needs:')) setNeedsText(undefined)
                   if (n.id.startsWith('attach:')) setAttachError(undefined)
-                  if (n.id.startsWith('rec:')) recorder.clear()
-                  if (n.id.startsWith('voice:')) setVoiceNote(undefined)
                 }}
               >
                 <XIcon size={14} />
@@ -2269,34 +2276,6 @@ export const AgentComposer = ({
         </div>
       )}
 
-      {showVoice && recordingOn && (
-        <div className="awr-recording" role="status" aria-live="polite">
-          <span className="awr-recording__dot" aria-hidden="true" />
-          <span className="awr-recording__time">
-            {L.recording(formatClock(recorder.elapsedMs))}
-          </span>
-          <button
-            type="button"
-            className="awr-iconbtn"
-            aria-label={L.recordingCancel}
-            title={L.recordingCancel}
-            onClick={recorder.cancel}
-          >
-            <XIcon size={16} />
-          </button>
-          <button
-            type="button"
-            className="awr-iconbtn awr-recording__done"
-            aria-label={L.recordingDone}
-            title={L.recordingDone}
-            onClick={() => void finishRecording()}
-            disabled={recorder.state !== 'recording'}
-          >
-            <CheckIcon size={16} />
-          </button>
-        </div>
-      )}
-
       {contextRows.length > 0 && (
         <div className={`awr-pagectx${shareContext ? '' : ' is-off'}`}>
           <button
@@ -2343,7 +2322,13 @@ export const AgentComposer = ({
           value={text}
           // Its own text's direction once there is some; the page's while it is empty.
           dir={text ? 'auto' : undefined}
-          onChange={(e) => onBoxChange(e.target.value)}
+          onChange={(e) => {
+            onBoxChange(e.target.value)
+            if (faceOn) pauseTurns()
+          }}
+          onClick={() => {
+            if (faceOn) pauseTurns()
+          }}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
           {...(inputMax !== undefined ? { onCompositionStart, onCompositionEnd } : {})}
@@ -2383,7 +2368,7 @@ export const AgentComposer = ({
                 dictatedIn.current = undefined
                 stt.toggle()
               }}
-              disabled={disabled || recordingOn || stt.finishing}
+              disabled={disabled || stt.finishing}
             >
               {/* Listening, a tap stops it: the stop square, as on the recorder of a phone. */}
               {stt.finishing ? (
@@ -2396,6 +2381,7 @@ export const AgentComposer = ({
             </button>
           </span>
         )}
+        {turnsOn && turns.face}
       </div>
       {inputMax !== undefined && (
         <>
@@ -2445,23 +2431,6 @@ export const AgentComposer = ({
             >
               <PlusIcon size={18} />
             </button>
-            {showVoice && (
-              <button
-                type="button"
-                className={`awr-iconbtn awr-voicebtn${recordingOn ? ' is-on' : ''}`}
-                aria-label={L.recordVoiceMessage}
-                title={L.recordVoiceMessage}
-                aria-pressed={recordingOn}
-                onClick={() => {
-                  setVoiceNote(undefined)
-                  recordedIn.current = drafts.chat()
-                  void recorder.start()
-                }}
-                disabled={disabled || recordingOn || stt.listening}
-              >
-                <WaveIcon size={18} />
-              </button>
-            )}
             <input
               ref={fileRef}
               type="file"
@@ -2471,6 +2440,19 @@ export const AgentComposer = ({
               onChange={(e) => void addFiles(Array.from(e.target.files ?? []))}
             />
           </>
+        )}
+        {turns && turns.showButton !== false && (
+          <button
+            type="button"
+            className={`awr-iconbtn awr-turnsbtn${turnsOn ? ' is-on' : ''}`}
+            aria-label={turns.label}
+            title={turns.label}
+            aria-pressed={turnsOn}
+            disabled={!turnsOn && (disabled || turns.disabled)}
+            onClick={toggleTurns}
+          >
+            <WaveIcon size={18} />
+          </button>
         )}
         {voiceEntry?.place === 'toolbar' && !voiceInSend && (
           <button
@@ -2746,7 +2728,7 @@ export const AgentComposer = ({
             {!tight && ` ${L.stopAll}`}
           </button>
         )}
-        {canSteer && (
+        {canSteer && !slotOn && (
           <button type="button" className="awr-sendbtn" onClick={submit} aria-label={L.steer}>
             <SendIcon size={16} />
           </button>
@@ -2765,6 +2747,8 @@ export const AgentComposer = ({
           >
             <StopIcon size={16} />
           </button>
+        ) : slotOn ? (
+          turns.slot
         ) : (
           // One element whatever it is now: the focus stays on it when its look changes.
           <button

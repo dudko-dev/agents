@@ -1,3 +1,11 @@
+# Unreleased
+
+### :tada: Enhancements
+- **Voice turn by turn**: `useVoiceTurns` (`./voice`) for `<AgentChat voiceTurns>`. The waveform button, the message box as the mode's face (bars, flowing lines or dots by whose turn it is), "read up to here" and "Finish reading" in the transcript, the header's indicator and the dialogs; each part can be hidden or replaced
+
+### :boom: Changes
+- The composer no longer records a voice message: the `voiceMessage` option is gone, and the waveform button switches voice turn by turn on. `useAudioRecorder` and `startRecording` stay
+
 # 1.14.0 / 2026-12-31
 
 ### :tada: Enhancements

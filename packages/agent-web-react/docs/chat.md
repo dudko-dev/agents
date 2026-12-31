@@ -18,13 +18,13 @@ import {
 import '@dudko.dev/agent-web-react/styles.css'
 
 const files = new VirtualFileSystem({ namespace: 'my-app' }) // IndexedDB
-const history = new ChatHistoryStore()                        // IndexedDB
+const history = new ChatHistoryStore() // IndexedDB
 
 function Assistant() {
   const agent = useAgent({
     model,
     tools: { ...myTools, ...createFileTools(files) }, // the agent can use the workspace too
-    memory: new IndexedDBStore(),                     // a reopened chat keeps its context
+    memory: new IndexedDBStore(), // a reopened chat keeps its context
     toolApproval: { mode: 'ask-writes' },
   })
   return (
@@ -50,6 +50,7 @@ function Assistant() {
 - [Transcript](#transcript)
 - [Composer](#composer)
 - [A conversation by voice](#a-conversation-by-voice)
+- [Voice turn by turn](#voice-turn-by-turn)
 - [Talking to the agent while it works](#talking-to-the-agent-while-it-works)
 - [Several tabs](#several-tabs)
 - [Subagents and helpers: the tree](#subagents-and-helpers-the-tree)
@@ -170,51 +171,52 @@ as tall as the window, or a fixed one) and keep the page itself from scrolling: 
 page that can move is moved, header and composer with it. For a transcript of your own:
 [`useFollowScroll`](#hooks-and-helpers-for-your-own-ui).
 
-| Prop | Default | |
-| --- | --- | --- |
-| `showActivity` | `true` | the per-answer activity block |
-| `showToolCalls` | `true` | each tool call inside it |
-| `showUsage` | `true` | per-answer and per-tool-call tokens |
-| `showTotalUsage` | `true` | the conversation total in the header |
-| `showThoughts` | `true` | step and answer thoughts |
-| `showSubagents` | `true` | the [subagent tree](#subagents-and-helpers-the-tree) under a step |
-| `showMedia` | `true` | generated images / audio and transcripts in an answer |
-| `showFileChips` | `true` | the [files an answer wrote](#files-written-in-a-turn-chips-previews-the-html-frame), as chips under it |
-| `showNamedFiles` | the value of `showFileChips` | the [workspace files an answer names](#files-an-answer-names) without having written them, as chips under it |
-| `htmlPreview` | `{}` | how a written `.html` file is previewed: `{ scripts?: boolean, height?: number }`, or `false` for source only |
-| `showDecisions` | `true` | the decision model's note under a step |
-| `showSearchResults` | `true` | a `web_search` call's results under its row |
-| `showToolCards` | `true` | the [tool cards](#tool-cards-a-call-drawn-in-the-answer) a host draws in an answer (needs `renderToolCard`) |
-| `showStatus` | `true` | the status dot in the header |
-| `showContext` | `false` | context meter above the composer (`number` = budget bar) |
-| `showThinking` | `false` | the [thinking chip](#the-thinking-chip): the person picks the next run's thinking level from the agent's `thinkingLevels`; `composer.thinking` wins when given |
-| `showQuestions` | `true` | a question the agent's model puts to the person (`ask_user`, with `askUser` on), where the consent cards are; see [below](#questions-from-the-agent-ask_user) |
-| `showElicitation` | `true` | a question an MCP server puts to the user, beside the consent cards (needs `elicitations` and `onElicitationAnswer`; see [below](#questions-from-mcp-servers-elicitation)) |
-| `textOnly` | `false` | a text-only chat: the composer's `textOnly` (no "+", no paste or drop of files and images on the panel either, no mic, no voice message); `composer.textOnly` wins when given |
-| `allowRemember` | the card's own | `false`: no "Always allow" on consent cards (`<ToolApprovalPrompt allowRemember>`) - for [an agent on a server](#an-agent-on-a-server-the-swarms-gateway), where every call is decided on its own |
-| `pageContext` | none | what the person is looking at, read when a message is sent and passed with it - every collector OFF unless switched on (see [Page context](#page-context-what-the-person-is-looking-at)); without it the agent's own (`useAgent(config, { pageContext })`) |
-| `showPageContext` | `true` | the composer's "Sharing: …" chip, shown while something is shared: it opens to exactly what the next message carries, with "Don't share with this message" |
-| `showSkillPreview` | `true` | in the consent card of an MCP server's skill, the collapsed preview of the text the agent would read (see [Tool consent](#tool-consent)) |
-| `showSiteNote` | `true` | in the card of a site the assistant asks to read, the line that says "Always" adds it to the list in settings (`false` unless your `egress.onAllowHost` keeps the host) |
-| `showOtherTabs` | `true` | notes above the composer: the conversation runs in another tab of the site, it waits for an answer there, that tab closed mid-run, or this tab's run waits for it ([several tabs](#several-tabs)) |
-| `activityOpen` | `false` | keep finished answers' activity expanded |
-| `emptyState` | `labels.emptyState` | what the transcript shows before the first message (any node) |
-| `defaultHistoryOpen` | wide panel: yes · narrow: no | whether the saved-chats sidebar starts open |
-| `chatId` | none | the saved chat to show, named by YOUR page (with `history`): opened when it is saved in this browser, "not on this device" said in words when it is not - nothing created; only a chat id is taken (`isChatId`), anything else is ignored; `undefined` after an id is a new chat; given at mount it opens instead of the latest. See [Link a conversation to your page's address](#link-a-conversation-to-your-pages-address) |
-| `onChatChange` | none | `(chatId \| undefined, { cause })`: the saved chat shown changed - `pick`, `new` (`undefined`: not saved yet), `delete`, `saved` (a new chat's first save), `latest`, `not-here`, `other`. Not called back for what `chatId` asked |
-| `showChatNotHere` | `true` | the "This chat is not on this device" notice (`labels.chatNotHere`, dismissible) |
-| `showUnsaved` | `true` | the line above the composer while a saved chat [could not be saved or deleted](#a-chat-that-could-not-be-saved) (`labels.chatUnsaved` and the labels beside it) |
-| `showFilesPanel` | `true` | the Files panel and its header button; off, `files` still feeds the transcript (pictures, chips) - pass `composer={{ files: undefined }}` too so attachments are not saved |
-| `fileFolders` | `true` | the Files panel groups the files by their folders ([Workspace](#workspace-virtual-file-system)); false: one list with full paths |
-| `openFolders`, `onOpenFoldersChange` | none | folders a person opened or closed (`{ '/reports': false }`): your store's, and what changed |
-| `showFilesMenu` | `true` | the Files panel's header "⋯": download all as a ZIP, delete all (asked first) |
-| `showFilesNote` | `true` | the Files panel's line saying that the files stay on this device (`labels.filesNote`) |
-| `defaultFilesOpen` | `false` | whether the Files panel starts open |
-| `resizableHistory` | `true` | a handle on the chats panel's inner edge drags its width ([Panel widths](#panel-widths)) |
-| `resizableFiles` | `true` | the same on the Files panel |
-| `historyWidth`, `filesWidth` | the theme's | a width a person chose before, from your store (`null`: the theme's) |
-| `onHistoryWidthChange`, `onFilesWidthChange` | none | `(width \| null)`: a person changed one - keep it (`null`: back to the default) |
-| `narrowWidth` | `760` | below this width (px) the side panels overlay the chat; a tap on the shaded chat beside an open one, or Esc, closes it |
+| Prop                                         | Default                      |                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `showActivity`                               | `true`                       | the per-answer activity block                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `showToolCalls`                              | `true`                       | each tool call inside it                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `showUsage`                                  | `true`                       | per-answer and per-tool-call tokens                                                                                                                                                                                                                                                                                                                                                                                           |
+| `showTotalUsage`                             | `true`                       | the conversation total in the header                                                                                                                                                                                                                                                                                                                                                                                          |
+| `showThoughts`                               | `true`                       | step and answer thoughts                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `showSubagents`                              | `true`                       | the [subagent tree](#subagents-and-helpers-the-tree) under a step                                                                                                                                                                                                                                                                                                                                                             |
+| `showMedia`                                  | `true`                       | generated images / audio and transcripts in an answer                                                                                                                                                                                                                                                                                                                                                                         |
+| `showFileChips`                              | `true`                       | the [files an answer wrote](#files-written-in-a-turn-chips-previews-the-html-frame), as chips under it                                                                                                                                                                                                                                                                                                                        |
+| `showNamedFiles`                             | the value of `showFileChips` | the [workspace files an answer names](#files-an-answer-names) without having written them, as chips under it                                                                                                                                                                                                                                                                                                                  |
+| `htmlPreview`                                | `{}`                         | how a written `.html` file is previewed: `{ scripts?: boolean, height?: number }`, or `false` for source only                                                                                                                                                                                                                                                                                                                 |
+| `showDecisions`                              | `true`                       | the decision model's note under a step                                                                                                                                                                                                                                                                                                                                                                                        |
+| `showSearchResults`                          | `true`                       | a `web_search` call's results under its row                                                                                                                                                                                                                                                                                                                                                                                   |
+| `showToolCards`                              | `true`                       | the [tool cards](#tool-cards-a-call-drawn-in-the-answer) a host draws in an answer (needs `renderToolCard`)                                                                                                                                                                                                                                                                                                                   |
+| `showStatus`                                 | `true`                       | the status dot in the header                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `showContext`                                | `false`                      | context meter above the composer (`number` = budget bar)                                                                                                                                                                                                                                                                                                                                                                      |
+| `showThinking`                               | `false`                      | the [thinking chip](#the-thinking-chip): the person picks the next run's thinking level from the agent's `thinkingLevels`; `composer.thinking` wins when given                                                                                                                                                                                                                                                                |
+| `showQuestions`                              | `true`                       | a question the agent's model puts to the person (`ask_user`, with `askUser` on), where the consent cards are; see [below](#questions-from-the-agent-ask_user)                                                                                                                                                                                                                                                                 |
+| `showElicitation`                            | `true`                       | a question an MCP server puts to the user, beside the consent cards (needs `elicitations` and `onElicitationAnswer`; see [below](#questions-from-mcp-servers-elicitation))                                                                                                                                                                                                                                                    |
+| `textOnly`                                   | `false`                      | a text-only chat: the composer's `textOnly` (no "+", no paste or drop of files and images on the panel either, no mic, no voice turn by turn); `composer.textOnly` wins when given                                                                                                                                                                                                                                            |
+| `voiceTurns`                                 | none                         | [voice turn by turn](#voice-turn-by-turn): `useVoiceTurns(...)` of the `./voice` entry                                                                                                                                                                                                                                                                                                                                        |
+| `allowRemember`                              | the card's own               | `false`: no "Always allow" on consent cards (`<ToolApprovalPrompt allowRemember>`) - for [an agent on a server](#an-agent-on-a-server-the-swarms-gateway), where every call is decided on its own                                                                                                                                                                                                                             |
+| `pageContext`                                | none                         | what the person is looking at, read when a message is sent and passed with it - every collector OFF unless switched on (see [Page context](#page-context-what-the-person-is-looking-at)); without it the agent's own (`useAgent(config, { pageContext })`)                                                                                                                                                                    |
+| `showPageContext`                            | `true`                       | the composer's "Sharing: …" chip, shown while something is shared: it opens to exactly what the next message carries, with "Don't share with this message"                                                                                                                                                                                                                                                                    |
+| `showSkillPreview`                           | `true`                       | in the consent card of an MCP server's skill, the collapsed preview of the text the agent would read (see [Tool consent](#tool-consent))                                                                                                                                                                                                                                                                                      |
+| `showSiteNote`                               | `true`                       | in the card of a site the assistant asks to read, the line that says "Always" adds it to the list in settings (`false` unless your `egress.onAllowHost` keeps the host)                                                                                                                                                                                                                                                       |
+| `showOtherTabs`                              | `true`                       | notes above the composer: the conversation runs in another tab of the site, it waits for an answer there, that tab closed mid-run, or this tab's run waits for it ([several tabs](#several-tabs))                                                                                                                                                                                                                             |
+| `activityOpen`                               | `false`                      | keep finished answers' activity expanded                                                                                                                                                                                                                                                                                                                                                                                      |
+| `emptyState`                                 | `labels.emptyState`          | what the transcript shows before the first message (any node)                                                                                                                                                                                                                                                                                                                                                                 |
+| `defaultHistoryOpen`                         | wide panel: yes · narrow: no | whether the saved-chats sidebar starts open                                                                                                                                                                                                                                                                                                                                                                                   |
+| `chatId`                                     | none                         | the saved chat to show, named by YOUR page (with `history`): opened when it is saved in this browser, "not on this device" said in words when it is not - nothing created; only a chat id is taken (`isChatId`), anything else is ignored; `undefined` after an id is a new chat; given at mount it opens instead of the latest. See [Link a conversation to your page's address](#link-a-conversation-to-your-pages-address) |
+| `onChatChange`                               | none                         | `(chatId \| undefined, { cause })`: the saved chat shown changed - `pick`, `new` (`undefined`: not saved yet), `delete`, `saved` (a new chat's first save), `latest`, `not-here`, `other`. Not called back for what `chatId` asked                                                                                                                                                                                            |
+| `showChatNotHere`                            | `true`                       | the "This chat is not on this device" notice (`labels.chatNotHere`, dismissible)                                                                                                                                                                                                                                                                                                                                              |
+| `showUnsaved`                                | `true`                       | the line above the composer while a saved chat [could not be saved or deleted](#a-chat-that-could-not-be-saved) (`labels.chatUnsaved` and the labels beside it)                                                                                                                                                                                                                                                               |
+| `showFilesPanel`                             | `true`                       | the Files panel and its header button; off, `files` still feeds the transcript (pictures, chips) - pass `composer={{ files: undefined }}` too so attachments are not saved                                                                                                                                                                                                                                                    |
+| `fileFolders`                                | `true`                       | the Files panel groups the files by their folders ([Workspace](#workspace-virtual-file-system)); false: one list with full paths                                                                                                                                                                                                                                                                                              |
+| `openFolders`, `onOpenFoldersChange`         | none                         | folders a person opened or closed (`{ '/reports': false }`): your store's, and what changed                                                                                                                                                                                                                                                                                                                                   |
+| `showFilesMenu`                              | `true`                       | the Files panel's header "⋯": download all as a ZIP, delete all (asked first)                                                                                                                                                                                                                                                                                                                                                 |
+| `showFilesNote`                              | `true`                       | the Files panel's line saying that the files stay on this device (`labels.filesNote`)                                                                                                                                                                                                                                                                                                                                         |
+| `defaultFilesOpen`                           | `false`                      | whether the Files panel starts open                                                                                                                                                                                                                                                                                                                                                                                           |
+| `resizableHistory`                           | `true`                       | a handle on the chats panel's inner edge drags its width ([Panel widths](#panel-widths))                                                                                                                                                                                                                                                                                                                                      |
+| `resizableFiles`                             | `true`                       | the same on the Files panel                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `historyWidth`, `filesWidth`                 | the theme's                  | a width a person chose before, from your store (`null`: the theme's)                                                                                                                                                                                                                                                                                                                                                          |
+| `onHistoryWidthChange`, `onFilesWidthChange` | none                         | `(width \| null)`: a person changed one - keep it (`null`: back to the default)                                                                                                                                                                                                                                                                                                                                               |
+| `narrowWidth`                                | `760`                        | below this width (px) the side panels overlay the chat; a tap on the shaded chat beside an open one, or Esc, closes it                                                                                                                                                                                                                                                                                                        |
 
 ### Panel widths
 
@@ -255,27 +257,27 @@ handle off; to keep the widths across visits:
   chip (with a switcher), the **consent-mode** chip ("⚡ Auto"), a **mic**
   (speech to text with the browser's Web Speech API) and send / stop.
 
-| Prop | |
-| --- | --- |
-| `model` | `{ label, shortLabel?, options?, value?, onSelect? }` — chip and switcher. `shortLabel` is what the chip says when `label` would be cut (a phone: "Auto" for "Google AI · Auto"), measured, never while the full one fits; the full `label` stays the tooltip. An option is `{ id, label, group?, section? }`: `group` is a note at the end of its row; consecutive options with the same `section` go under one heading (a `role="group"` named by it), in the order given - see [below](#the-model-menu-sections-and-keys) |
-| `thinking` | `{ value, options?, onChange }` — shown next to the model; default levels `off` (the provider's default), `none` (thinking off), `low`, `medium`, `high` |
-| `commands` / `builtinCommands` / `skillCommands` | slash commands - your own are `SlashCommand`s ([below](#your-own-commands)) |
-| `onNewChat` / `newChatDisabled` | where chats are saved: what `/new` does, and when it is not offered ([below](#what-new-does)) |
-| `showCommands` | the "/" button that opens them (default `true`). Left out by itself when there are no commands at all (`builtinCommands` and `skillCommands` off - or an agent without skills - and no `commands`): a button that opens an empty list is never drawn. Typing "/" still lists the commands while there are any |
-| `attachments` | `false`, or `{ accept, maxBytes, imageMaxDimension, imageMaxPixels, maxSourceBytes, imageMaxSourcePixels, maxImages, maxTotalBytes }`. `maxBytes` (default 20 MB) is the size of what is SENT: an image the composer downscales is judged after downscaling, a file `convertFile` turns into text by the text; the original of either by `maxSourceBytes` (default 50 MB, never below `maxBytes`), and an image's by `imageMaxSourcePixels` (default 200 000 000, read from the file's header before anything is decoded). ONE message holds at most `maxImages` pictures (default 20) and `maxTotalBytes` (default 20 MB) of attachments together, counted as they go - see [below](#attachments-images-pdfs-files-urls) |
-| `convertFile` / `convert` | file → text (e.g. PDF → Markdown), `'when-needed'` or `'always'`; the `ConvertedFile` may carry a `note` for the chip and `images` (`{ name, blob }[]`, e.g. a scan's pages) that go as pictures - [below](#attachments-images-pdfs-files-urls) |
-| `files` | save attachments into a `VirtualFileSystem` under `/attachments/`, each as a NEW file (`report-2.pdf` when `report.pdf` is there) and BEFORE the message goes: when a write fails the message is not sent, said in words (`attachmentSaveFailed`), and the text and the chips stay - [workspace](#workspace-virtual-file-system) |
-| `dropZone` | `'self'` (default), `'window'`, or a ref (`<AgentChat>` passes its panel). Files dropped there are attached, and so are files pasted there with Ctrl+V - in the message field, on anything inside the zone, or with nothing focused when the zone is the window or the last click was inside it. A paste into another field, and pasted text, are left alone |
-| `speech` | `false`, or `{ lang, createRecognizer }` - the mic: the browser's Web Speech API, or your recognizer ([voice](#voice-dictation-voice-messages-read-aloud)) |
-| `voiceMessage` | `true` or `{ maxMs }`: a button beside "+" that records a voice message and attaches it (default `false`) |
-| `textOnly` | a text-only box (default `false`): no "+", no paste or drop of files and images, no mic, no voice message - whatever `attachments`, `speech` and `voiceMessage` say; the placeholder is `placeholderTextOnly` (it names no paste). For a public widget and for [an agent on a server](#an-agent-on-a-server-the-swarms-gateway) |
-| `longText` / `showInputCounter` | the message box's limit, `{ maxInputChars, excerptChars?, readTool? }` (default `false`: no limit): one character typed into a full box stops, a quiet counter from 90%; any longer text that would go over it - a paste, a drop, a keyboard's chip, an IME's commit, a dictation, a `draft` - becomes the WHOLE text as a `.txt` attachment. `excerptChars` (off unless given; needs `createFileTools` over `files`): a long text attachment reaches the model as its beginning and its path - [below](#a-limit-on-the-message-box-long-pastes-as-files) |
-| `steering` / `showQueued` | typing to the agent while it works; the queue strips ([below](#talking-to-the-agent-while-it-works)) |
-| `showTimer` / `showAgents` / `showApprovalMode` / `showNotices` | toolbar parts. On a compact bar (under `compactWidth`) the timer shows only while a run goes: the last run's time gives way to the model chip (each answer shows its own). The model chip keeps its name: when it would be cut, it takes `shortLabel`, then the other chips lose their words, then the run's clock goes, then the "/" button (typing "/" still lists the commands) |
-| `toolbarExtra` / `toolbarEnd` | your own toolbar content |
-| `compactWidth` | below this width (px) the toolbar chips show icons and numbers only (default 460) |
-| `renderAttachment` | render a pending attachment chip yourself |
-| `labels`, `placeholder`, `disabled`, `className` | |
+| Prop                                                            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `model`                                                         | `{ label, shortLabel?, options?, value?, onSelect? }` — chip and switcher. `shortLabel` is what the chip says when `label` would be cut (a phone: "Auto" for "Google AI · Auto"), measured, never while the full one fits; the full `label` stays the tooltip. An option is `{ id, label, group?, section? }`: `group` is a note at the end of its row; consecutive options with the same `section` go under one heading (a `role="group"` named by it), in the order given - see [below](#the-model-menu-sections-and-keys)                                                                                                                                                                                              |
+| `thinking`                                                      | `{ value, options?, onChange }` — shown next to the model; default levels `off` (the provider's default), `none` (thinking off), `low`, `medium`, `high`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `commands` / `builtinCommands` / `skillCommands`                | slash commands - your own are `SlashCommand`s ([below](#your-own-commands))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `onNewChat` / `newChatDisabled`                                 | where chats are saved: what `/new` does, and when it is not offered ([below](#what-new-does))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `showCommands`                                                  | the "/" button that opens them (default `true`). Left out by itself when there are no commands at all (`builtinCommands` and `skillCommands` off - or an agent without skills - and no `commands`): a button that opens an empty list is never drawn. Typing "/" still lists the commands while there are any                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `attachments`                                                   | `false`, or `{ accept, maxBytes, imageMaxDimension, imageMaxPixels, maxSourceBytes, imageMaxSourcePixels, maxImages, maxTotalBytes }`. `maxBytes` (default 20 MB) is the size of what is SENT: an image the composer downscales is judged after downscaling, a file `convertFile` turns into text by the text; the original of either by `maxSourceBytes` (default 50 MB, never below `maxBytes`), and an image's by `imageMaxSourcePixels` (default 200 000 000, read from the file's header before anything is decoded). ONE message holds at most `maxImages` pictures (default 20) and `maxTotalBytes` (default 20 MB) of attachments together, counted as they go - see [below](#attachments-images-pdfs-files-urls) |
+| `convertFile` / `convert`                                       | file → text (e.g. PDF → Markdown), `'when-needed'` or `'always'`; the `ConvertedFile` may carry a `note` for the chip and `images` (`{ name, blob }[]`, e.g. a scan's pages) that go as pictures - [below](#attachments-images-pdfs-files-urls)                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `files`                                                         | save attachments into a `VirtualFileSystem` under `/attachments/`, each as a NEW file (`report-2.pdf` when `report.pdf` is there) and BEFORE the message goes: when a write fails the message is not sent, said in words (`attachmentSaveFailed`), and the text and the chips stay - [workspace](#workspace-virtual-file-system)                                                                                                                                                                                                                                                                                                                                                                                          |
+| `dropZone`                                                      | `'self'` (default), `'window'`, or a ref (`<AgentChat>` passes its panel). Files dropped there are attached, and so are files pasted there with Ctrl+V - in the message field, on anything inside the zone, or with nothing focused when the zone is the window or the last click was inside it. A paste into another field, and pasted text, are left alone                                                                                                                                                                                                                                                                                                                                                              |
+| `speech`                                                        | `false`, or `{ lang, createRecognizer }` - the mic: the browser's Web Speech API, or your recognizer ([voice](#voice-dictation-and-read-aloud))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `voiceTurns`                                                    | the waveform button and the box as the face of [voice turn by turn](#voice-turn-by-turn). `<AgentChat>` passes it from `voiceTurns={useVoiceTurns(...)}`; a composer of your own gets the same object                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `textOnly`                                                      | a text-only box (default `false`): no "+", no paste or drop of files and images, no mic, no voice turn by turn - whatever `attachments`, `speech` and `voiceTurns` say; the placeholder is `placeholderTextOnly` (it names no paste). For a public widget and for [an agent on a server](#an-agent-on-a-server-the-swarms-gateway)                                                                                                                                                                                                                                                                                                                                                                                        |
+| `longText` / `showInputCounter`                                 | the message box's limit, `{ maxInputChars, excerptChars?, readTool? }` (default `false`: no limit): one character typed into a full box stops, a quiet counter from 90%; any longer text that would go over it - a paste, a drop, a keyboard's chip, an IME's commit, a dictation, a `draft` - becomes the WHOLE text as a `.txt` attachment. `excerptChars` (off unless given; needs `createFileTools` over `files`): a long text attachment reaches the model as its beginning and its path - [below](#a-limit-on-the-message-box-long-pastes-as-files)                                                                                                                                                                 |
+| `steering` / `showQueued`                                       | typing to the agent while it works; the queue strips ([below](#talking-to-the-agent-while-it-works))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `showTimer` / `showAgents` / `showApprovalMode` / `showNotices` | toolbar parts. On a compact bar (under `compactWidth`) the timer shows only while a run goes: the last run's time gives way to the model chip (each answer shows its own). The model chip keeps its name: when it would be cut, it takes `shortLabel`, then the other chips lose their words, then the run's clock goes, then the "/" button (typing "/" still lists the commands)                                                                                                                                                                                                                                                                                                                                        |
+| `toolbarExtra` / `toolbarEnd`                                   | your own toolbar content                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `compactWidth`                                                  | below this width (px) the toolbar chips show icons and numbers only (default 460)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `renderAttachment`                                              | render a pending attachment chip yourself                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `labels`, `placeholder`, `disabled`, `className`                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 ### What `/new` does
 
@@ -297,7 +299,7 @@ when your button works then too.
 `{ name, description, group?, kind?, args?, argsHint?, examples?, run?, transform? }`:
 
 - `kind: 'action'` (the default) calls `run(text)` with what follows the name. With `args:
-  'optional'` (the default) it runs at once - picked from the "/" menu, or on Enter - like
+'optional'` (the default) it runs at once - picked from the "/" menu, or on Enter - like
   `/compact`.
 - `args: 'required'` is an action that needs its text (`/orchestrate <task>`): picked from the
   menu, it puts `/name ` in the box with the caret after it, as a skill does, and says what to
@@ -321,7 +323,9 @@ when your button works then too.
         description: 'Run the task as a graph of agents',
         args: 'required',
         argsHint: 'Describe the task for the graph of agents.',
-        examples: ['Compare three phones:\n1. Find their specs\n2. Score each in parallel\n3. A table'],
+        examples: [
+          'Compare three phones:\n1. Find their specs\n2. Score each in parallel\n3. A table',
+        ],
         run: (task) => void agent.run(task, { mode: 'orchestrator' }),
       },
     ],
@@ -368,8 +372,8 @@ of options that share one goes under its heading - a provider's models under its
 Speech to text uses `SpeechRecognition` / `webkitSpeechRecognition` (Chrome,
 Edge, Safari) unless you give `speech.createRecognizer`. In Chrome the audio is recognised by
 Google's service, in Safari by Apple's - a third party your user did not pick; the mic button
-only appears where the API (or your recognizer) exists. See [voice](#voice-dictation-voice-messages-read-aloud)
-for a recognizer on your own model, voice messages and reading answers aloud.
+only appears where the API (or your recognizer) exists. See [voice](#voice-dictation-and-read-aloud)
+for a recognizer on your own model and for reading answers aloud.
 
 ### The thinking chip
 
@@ -402,20 +406,21 @@ return <AgentChat controller={agent} showThinking />
   over `showThinking`: a host that keeps the level itself keeps doing so. `/think <level>` sets it
   as any chip would.
 
-## Voice: dictation, voice messages, read aloud
+## Voice: dictation and read aloud
 
 Three parts, each off unless you turn it on (the browser's mic is the composer's default, as
 before). The microphone is asked for only when the person taps a button, and **every track is
 stopped when the recording ends** - stopped, discarded, cut at its longest, failed or unmounted:
 the browser's recording indicator goes away. Nothing is kept by the package: the audio goes to
-your `transcribe` once, or becomes an attachment.
+your `transcribe` once.
 
 **Dictation through your model.** `createRecordingRecognizer({ transcribe })` is a recognizer for
 `speech.createRecognizer` that records (`MediaRecorder`: Opus in WebM, AAC in MP4 on Safari / iOS)
 and, when the person taps the mic again, hands the audio to `transcribe(audio, { lang, signal })`
+
 - your call to a speech-to-text model with your user's key. The words land in the message box to
-edit before sending; meanwhile the mic shows a spinner and "Transcribing…"
-(`useSpeechToText().finishing`). Keep the factory stable (`useMemo`): a new one ends a dictation.
+  edit before sending; meanwhile the mic shows a spinner and "Transcribing…"
+  (`useSpeechToText().finishing`). Keep the factory stable (`useMemo`): a new one ends a dictation.
 
 **The mic while it listens** cannot be missed: a solid `--awr-danger` disc with a stop square (the
 action a tap does now) in `--awr-danger-fg` (white on light, near-black on dark - set it with
@@ -450,23 +455,15 @@ again -, no microphone as `micMissing`, one held by another app as `micBusy`, no
 (an insecure page) as `micUnsupported`; an error your `transcribe` throws is shown with its
 `message` as it is (say it in your user's language, and never put a key in it).
 
-**Voice messages.** `voiceMessage` (composer) adds a button (`recordVoiceMessage`) beside "+": tap it to record - a strip
-with the time, **Discard** and **Attach** -; the recording becomes an attachment
-(`voice-2026-11-29-105207.webm`, typed by its container) sent with the next message as a file. Use
-it with a core that transcribes audio attachments (`media.transcriptionModel`): the transcript
-then shows on the answer ("Transcript of voice-…webm") and, with `files`, the user's message plays
-the audio from the workspace (`/attachments/…`, an object URL - your CSP needs `media-src blob:`).
-`maxMs` is the longest (default 5 minutes); a recording that reaches it is stopped and attached
-(`recordingLimit`). Send is off while recording. A recording counts against the same limits as a
-file sent as it is (`maxBytes`, `maxTotalBytes`).
-
-The recording keeps the length the recorder measured (`ChatAttachment.durationMs`, saved with the
-chat): its chip and its player show it (`audioDuration`, `formatClock`: "0:07"). Chrome's WebM
-recordings carry no duration, so the native player would show 0:00 and could not seek;
-`settleAudioDuration` (run on `loadedmetadata`, only for a file whose duration is `Infinity`) sends
-the player past the end once - the browser then reads the file and sets its duration - and back
-to the start. Both: the measured length is right at once and in every browser; the fix makes the
-player's own time and seeking work.
+**An audio file** the person attaches is an attachment like any other: use a core that
+transcribes it (`media.transcriptionModel`) and the transcript shows on the answer ("Transcript of
+call.webm") and, with `files`, the user's message plays it from the workspace (`/attachments/…`, an
+object URL - your CSP needs `media-src blob:`). Its length is shown beside its player when the
+message carries one (`ChatAttachment.durationMs`, `audioDuration`, `formatClock`: "0:07").
+Chrome's WebM recordings carry no duration, so the native player would show 0:00 and could not
+seek; `settleAudioDuration` (run on `loadedmetadata`, only for a file whose duration is
+`Infinity`) sends the player past the end once - the browser then reads the file and sets its
+duration - and back to the start.
 
 **A message of attachments only** has no text: the composer sends it with `label: ''`, and the
 user's turn shows its attachments alone - no bubble - as a group named by `attachmentsText`
@@ -508,6 +505,18 @@ logic on its own; `startRecording` / `useAudioRecorder` the recorder (`RecordedA
 
 ## A conversation by voice
 
+There are two ways to talk, apart from each other, each switched on and off by its own button:
+
+|                     | Conversation (headphones)                                   | Turn by turn (waveform)                                                       |
+| ------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Where               | its own session and screen, with a model that talks         | the ordinary chat: what you say is a message, the answer is the chat's answer |
+| Who speaks          | both at once: it listens while it speaks and while it works | one at a time: the microphone is closed while the agent works                 |
+| What is sent        | the conversation's turns                                    | the transcript, as your text message marked as said by voice                  |
+| Models              | a live model, or speech to text + a model + text to speech  | your chat's model, speech to text, and a voice that reads                     |
+| Tools and approvals | the conversation's                                          | the chat's own steps, cards and consent                                       |
+
+This section is the conversation; [the next](#voice-turn-by-turn) is turn by turn.
+
 The screen of a hands-free conversation: a headphones button in the message box and the `/voice`
 command, a bar in the message box's place, a screen on a narrow or low chat and a dialog before a
 start. It is its own entry,
@@ -533,24 +542,24 @@ const voice = useVoiceChat({
 <AgentChat voice={voice} />
 ```
 
-| Option | What it does |
-| --- | --- |
-| `state` | `VoiceViewState`: the session's snapshot (`status`, `working`, `microphone`, `reconnecting`, `hearing`, `approval`, `closing`, `error`) and `elapsedSeconds`, `heard`, `heardInterim`, `said`, `level` (0 to 1), `autopilot`, `muted`, `problem`, `assistantName`, `overheard` (`{ id, text }`) |
-| `onStart` | Called inside the tap (Start, Retry), so the microphone and the sound may be opened there |
-| `onEnd`, `onAnswer` | End the conversation; the tap on a request for approval, answered through the chat (`chat.approve(id)` / `chat.deny(id)`): that also answers one of a task the voice is not asking about |
-| `onMute`, `onAutopilotOff` | Without them there is no such control |
-| `onSendOverheard` | `(id)`: "Send" beside `state.overheard`, words heard and not taken as said to the assistant. Without it they are only shown |
-| `onRetry`, `onDismiss` | After a failure; Retry is `onStart` with the last choice unless you say |
-| `ways`, `way`, `onWayChange` | The ways to talk in the dialog, each with your `price` and `note` as text |
-| `limits` | `{ silenceMinutes, maxMinutes, inSettings }`: what the dialog says of the end |
-| `warnAutopilot`, `approvalModeName` | The dialog's autopilot warning, and the mode it names |
-| `confirm` | `false`: the button starts at once (the autopilot warning is asked anyway) |
-| `needsChat` | Something in the transcript waits that the voice view does not show: the screen gives way to the chat. For the background tasks it does so by itself (below) |
-| `levels` | `{ subscribe }` for the level, to move the circle and the wave without rendering |
-| `tasks`, `onStopTask` | The background tasks (`VoiceChatSnapshot.tasks`) and the tap on Stop (`voice.stopTask`). The list below is shown in the places of `renderTasks`, with nothing more to do |
-| `renderTasks` | `(place) => node`, your own list of background tasks, `null` when there is none: `'side'` is a column beside a wide chat, `'screen'` the room under the words, `'dock'` above the message box of a narrow chat. A running conversation keeps the place, so what you add moves neither the circle nor the buttons; with no conversation it is there while you return something |
-| `buttonPlace` | Where the button stands. `'send'` (default): in Send's place while the message box is empty - no text, no file, nothing running; Send again as soon as something is typed or attached. `'toolbar'`: a button of its own in the message box's toolbar; on a bar where it would cut the model's name further, it stands in Send's place. `'header'`: in the chat's header |
-| `disabled`, `labels` | The entry off; your words |
+| Option                              | What it does                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `state`                             | `VoiceViewState`: the session's snapshot (`status`, `working`, `microphone`, `reconnecting`, `hearing`, `approval`, `closing`, `error`) and `elapsedSeconds`, `heard`, `heardInterim`, `said`, `level` (0 to 1), `autopilot`, `muted`, `problem`, `assistantName`, `overheard` (`{ id, text }`)                                                                               |
+| `onStart`                           | Called inside the tap (Start, Retry), so the microphone and the sound may be opened there                                                                                                                                                                                                                                                                                     |
+| `onEnd`, `onAnswer`                 | End the conversation; the tap on a request for approval, answered through the chat (`chat.approve(id)` / `chat.deny(id)`): that also answers one of a task the voice is not asking about                                                                                                                                                                                      |
+| `onMute`, `onAutopilotOff`          | Without them there is no such control                                                                                                                                                                                                                                                                                                                                         |
+| `onSendOverheard`                   | `(id)`: "Send" beside `state.overheard`, words heard and not taken as said to the assistant. Without it they are only shown                                                                                                                                                                                                                                                   |
+| `onRetry`, `onDismiss`              | After a failure; Retry is `onStart` with the last choice unless you say                                                                                                                                                                                                                                                                                                       |
+| `ways`, `way`, `onWayChange`        | The ways to talk in the dialog, each with your `price` and `note` as text                                                                                                                                                                                                                                                                                                     |
+| `limits`                            | `{ silenceMinutes, maxMinutes, inSettings }`: what the dialog says of the end                                                                                                                                                                                                                                                                                                 |
+| `warnAutopilot`, `approvalModeName` | The dialog's autopilot warning, and the mode it names                                                                                                                                                                                                                                                                                                                         |
+| `confirm`                           | `false`: the button starts at once (the autopilot warning is asked anyway)                                                                                                                                                                                                                                                                                                    |
+| `needsChat`                         | Something in the transcript waits that the voice view does not show: the screen gives way to the chat. For the background tasks it does so by itself (below)                                                                                                                                                                                                                  |
+| `levels`                            | `{ subscribe }` for the level, to move the circle and the wave without rendering                                                                                                                                                                                                                                                                                              |
+| `tasks`, `onStopTask`               | The background tasks (`VoiceChatSnapshot.tasks`) and the tap on Stop (`voice.stopTask`). The list below is shown in the places of `renderTasks`, with nothing more to do                                                                                                                                                                                                      |
+| `renderTasks`                       | `(place) => node`, your own list of background tasks, `null` when there is none: `'side'` is a column beside a wide chat, `'screen'` the room under the words, `'dock'` above the message box of a narrow chat. A running conversation keeps the place, so what you add moves neither the circle nor the buttons; with no conversation it is there while you return something |
+| `buttonPlace`                       | Where the button stands. `'send'` (default): in Send's place while the message box is empty - no text, no file, nothing running; Send again as soon as something is typed or attached. `'toolbar'`: a button of its own in the message box's toolbar; on a bar where it would cut the model's name further, it stands in Send's place. `'header'`: in the chat's header       |
+| `disabled`, `labels`                | The entry off; your words                                                                                                                                                                                                                                                                                                                                                     |
 
 ### Background tasks
 
@@ -589,7 +598,7 @@ What it keeps:
   over a side panel a second one floats. It cannot be hidden.
 - A conversation starts from a tap alone. Escape closes the dialog and nothing else.
 - "Text" brings the message box back while the conversation goes on, the draft kept; the message
-  box's own dictation and voice message are stopped and put away.
+  box's own dictation is stopped and put away.
 - A screen reader is told the state and a request for approval, not the words heard or said.
 - `motion="reduced"`, `motion="none"` and `prefers-reduced-motion` stop what moves.
 
@@ -603,6 +612,76 @@ A custom `header` slot keeps the header's parts (the indicator, and the button w
 header's) on a row of their own. A layout of your own can use the parts: `VoiceButton`, `VoiceBar`, `VoiceScreen`, `VoiceStartDialog`,
 `VoiceApproval`, `VoiceTasks`, `VoiceTimer`, `VoiceAutopilot`, and `SettledButton` (a button that takes no pointer's
 press for a moment after it appears: for a consent of your own that opens under the tap that asked for it).
+
+## Voice turn by turn
+
+Hands-free, one turn at a time, in the ordinary chat. The microphone listens; a pause ends the
+phrase; after a countdown ("Sending in 2 s", with Cancel, and "Send now" in Send's place) what was
+said goes as your text message, marked `byVoice`, so the model is told it is your spoken request
+and may be misheard. The agent works as in the chat, with the microphone closed. Its answer is
+read aloud by itself (whatever Listen does outside), with the microphone open: speaking stops the
+voice at once, the answer's text stays whole, "read up to here" marks where it stopped, and
+"Finish reading" (or saying it) reads on from there. Where it stopped goes to the model with your
+next message. An approval is the ordinary card, which a spoken yes (allow once) or no (decline) also
+answers; "always allow" takes a press. Tapping the message box pauses the mode until you send or
+press Continue. The screen is kept on where the browser can (`navigator.wakeLock`).
+
+It is in two parts, both in the `./voice` entry's world: the mode (`createVoiceTurns` of
+`@dudko.dev/agent-web-ui/voice-session`: microphone, pauses, transcription, voice) and the hook
+that draws it.
+
+```tsx
+import { createVoiceTurns, createBrowserVoiceDetector } from '@dudko.dev/agent-web-ui/voice-session'
+import { useVoiceTurns } from '@dudko.dev/agent-web-react/voice'
+
+const turns = useVoiceTurns({
+  create: ({ autopilot, send }) =>
+    createVoiceTurns({
+      chat: agent.agentController!,
+      input: createBrowserVoiceDetector({ workletUrl }),
+      transcribe, // your speech-to-text
+      synthesize, // your text-to-speech, or `speak` with the browser's voices
+      autopilot,
+      send,
+    }),
+  engines: { recognition: 'gpt-transcribe', voice: 'gpt-tts' },
+  warnAutopilot: true,
+  onSettings: openVoiceSettings,
+})
+
+<AgentChat agent={agent} voiceTurns={turns} />
+```
+
+With nothing that can hear the person, pass `create: undefined`: the button stays and says what is
+missing, with "Set up recognition" (`onSetUp`).
+
+| Option                                                               | What it does                                                                                                                                                                               |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `create`                                                             | Makes the mode inside the tap; spread `choice` (`autopilot`, `send`) into `createVoiceTurns`. `send` is the message box's own way of sending: attachments, page context and refusals apply |
+| `onSetUp`                                                            | With no `create`: the button of the dialog that says what is missing                                                                                                                       |
+| `engines`                                                            | `{ recognition, voice, note? }`: what the start dialog names                                                                                                                               |
+| `onSettings`                                                         | "Change in settings" of the start dialog                                                                                                                                                   |
+| `limits`, `warnAutopilot`, `approvalModeName`, `confirm`             | As for the conversation's dialog; the dialog comes once per chat                                                                                                                           |
+| `disabled`, `labels`                                                 | The entry off; your words (the `turns` group)                                                                                                                                              |
+| `showButton`, `showFace`, `showWave`, `showTimer`, `showAutopilot`   | Hide the waveform button, the box as the mode's face, its wave, the header's indicator, its "Autopilot"                                                                                    |
+| `showReadMark`, `showFinishReading`, `showPlayingMark`, `showClosed` | Hide "read up to here", "Finish reading", the mark on the answer being read, the line that says why it switched itself off                                                                 |
+| `renderFace`                                                         | `(snapshot, built) => node`: your own face over the message box                                                                                                                            |
+
+The hook returns what `<AgentChat voiceTurns>` takes, and `snapshot`, `toggle()` (call it from a
+tap) and `stop()` (switch it off, for example when a conversation starts elsewhere; it gives back
+the words not sent). Options of the mode itself: `lang`, `countdownMs`, `approvals: 'card'` (an
+approval takes a press), `words` (your yes, no and stop phrases), `silenceTimeoutMs`,
+`maxDurationMs`, `partials` of the input for words as they are said.
+
+A phrase that means "finish reading" or "stop", and a yes or no to an approval, are recognised by
+the chat's decision model when it has one (`chat.decide`); without one, by the yes, no and stop
+phrases alone. Over loudspeakers the voice can reach the microphone: what comes back as the text
+being read is dropped, and headphones work best.
+
+The face draws three shapes: bars from the microphone's level while it listens, flowing lines while
+the answer is read, running dots while the agent works; with reduced motion, a still one. Its
+height is the same in every state. Parts for a layout of your own: `VoiceTurnsFace`,
+`VoiceTurnsSlot`, `TurnsWave`, `VoiceTurnsSetupDialog`, `voiceTurnsTitle`.
 
 ## Talking to the agent while it works
 
@@ -638,14 +717,14 @@ agent.notes // [{ id, text, at: 'round' | 'step' | 'final', stepId? }] — shown
 agent.undelivered // string[] — a stopped run's leftovers; sendUndelivered() / discardUndelivered()
 ```
 
-| Prop / option | |
-| --- | --- |
-| `steering` (composer, default true) | off: the input does nothing during a run |
-| `showQueued` (composer, default true) | the queue and "not delivered" strips |
-| `showNotes` (chat / message list / step list, default true) | the notes under the steps |
-| `stoppableSubagents` (chat, default true) | the stop button on running subagents |
-| `followUp` (`useAgent` option, default true) | send what a run never showed the agent as the next message |
-| `onStopSubagent` (message list / step list) | wire your own stop button (`useAgent().stopSubagent`) |
+| Prop / option                                               |                                                            |
+| ----------------------------------------------------------- | ---------------------------------------------------------- |
+| `steering` (composer, default true)                         | off: the input does nothing during a run                   |
+| `showQueued` (composer, default true)                       | the queue and "not delivered" strips                       |
+| `showNotes` (chat / message list / step list, default true) | the notes under the steps                                  |
+| `stoppableSubagents` (chat, default true)                   | the stop button on running subagents                       |
+| `followUp` (`useAgent` option, default true)                | send what a run never showed the agent as the next message |
+| `onStopSubagent` (message list / step list)                 | wire your own stop button (`useAgent().stopSubagent`)      |
 
 Labels: `placeholderBusy`, `steer`, `noAttachmentsWhileBusy`, `queuedWaiting`, `noteAt`,
 `undelivered`, `sendUndelivered`, `discardUndelivered`, `stopSubagent`, `subagentStopped`.
@@ -785,10 +864,10 @@ be followed but not stopped or written to from another tab (`sendRemote` then co
 `undelivered`). The reducer's actions for it, for a host with a UI of its own: `remote-send` (`id`,
 `text`) and `remote-answer` (`id`, `text`, `answer: 'taken' | 'refused' | 'unknown'`).
 
-| Prop / option | |
-| --- | --- |
+| Prop / option                             |                                                                                                                                                                       |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `watch` (`useAgent` option, default true) | follow the conversation's run in another tab; off: only a run of this tab's shows (a run started here still waits for the session - that is the core's `sessionLock`) |
-| `showOtherTabs` (chat, default true) | the notes above the composer: running in another tab, waiting for an answer there, that tab closed, this run waiting |
+| `showOtherTabs` (chat, default true)      | the notes above the composer: running in another tab, waiting for an answer there, that tab closed, this run waiting                                                  |
 
 Nothing crosses without a `memory` the tabs share (a `MemoryStore` keeps each tab's conversations
 apart), with the core's `sessionLock: 'off'`, or in a browser without `BroadcastChannel` / Web Locks.
@@ -893,14 +972,14 @@ calls, time** - what it is doing now (or its answer, or its error), the tools a 
 and, while it runs, a **Stop** button (`useAgent().stopSubagent(id)`: only that node stops, its
 parent is told and goes on). It wraps at phone width.
 
-| Prop | |
-| --- | --- |
-| `subagents` | the flat list (`agent.subagents`, a message's) |
-| `onStop` | a stop button on each running node |
-| `showUsage` (default true) | the status line |
-| `showTools` (default true) | the tools each helper was given |
+| Prop                             |                                                                            |
+| -------------------------------- | -------------------------------------------------------------------------- |
+| `subagents`                      | the flat list (`agent.subagents`, a message's)                             |
+| `onStop`                         | a stop button on each running node                                         |
+| `showUsage` (default true)       | the status line                                                            |
+| `showTools` (default true)       | the tools each helper was given                                            |
 | `renderSubagent(node, fallback)` | draw a node yourself (`node.children` are its subagents; return an `<li>`) |
-| `labels`, `className` | |
+| `labels`, `className`            |                                                                            |
 
 `showSubagents={false}` (chat / message list / step list) hides the tree; `renderSubagent` is on all
 three too. `<SubagentRow sub />` is one node on its own.
@@ -930,12 +1009,12 @@ Nothing is opened in another window - no `target="_blank"`, no `window.open` - w
 an installed PWA (a new window is the browser, outside the app) and for `data:` URLs (a browser
 may refuse one as a page). The picture is only ever an `<img>`: an SVG is never markup.
 
-| | |
-| --- | --- |
-| `imageViewer` (`<AgentChat>`, `<MessageList>`) | `true` (default); `false` keeps the old behaviour - a link that opens the picture in a new tab |
-| `renderImageViewer` | `(props: ImageViewerProps, fallback) => ReactNode` - the viewer your way; `fallback` is the built-in one |
-| `<ImageViewer images index onIndex onClose>` | the dialog itself (`ViewerImage` = `{ src, name, alt? }`), for a UI of your own; render it inside `.awr-chat` or an `.awr-theme` element for the tokens |
-| `<ImageThumb src name alt>` | the thumbnail button that opens it; it collects the pictures of the `.awr-msg` it is in. `<ImageViewerProvider enabled render>` sets how the thumbnails under it open |
+|                                                |                                                                                                                                                                       |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `imageViewer` (`<AgentChat>`, `<MessageList>`) | `true` (default); `false` keeps the old behaviour - a link that opens the picture in a new tab                                                                        |
+| `renderImageViewer`                            | `(props: ImageViewerProps, fallback) => ReactNode` - the viewer your way; `fallback` is the built-in one                                                              |
+| `<ImageViewer images index onIndex onClose>`   | the dialog itself (`ViewerImage` = `{ src, name, alt? }`), for a UI of your own; render it inside `.awr-chat` or an `.awr-theme` element for the tokens               |
+| `<ImageThumb src name alt>`                    | the thumbnail button that opens it; it collects the pictures of the `.awr-msg` it is in. `<ImageViewerProvider enabled render>` sets how the thumbnails under it open |
 
 Its motion is one short fade, off under `prefers-reduced-motion`. Classes `awr-imgbtn`,
 `awr-viewer*`; the controls are 40 px. Labels: `imageOpen`, `imagePrevious`, `imageNext`,
@@ -1018,7 +1097,7 @@ nothing to open. Without `files` the chips only name the files.
 ```tsx
 <AgentChat
   files={vfs}
-  showFileChips            // default true
+  showFileChips // default true
   htmlPreview={{ scripts: false }} // the default; { scripts: true } | false
   renderFileContent={markdownFileContent} // from '@dudko.dev/agent-web-react/markdown'
   renderFile={(file, message, fallback) => fallback} // a whole chip
@@ -1140,9 +1219,10 @@ The dialog keeps the file it opened: one deleted meanwhile is said there (`fileG
 opens again only on a click; a picture that cannot be read opens the dialog saying so. A dialog
 opened from inside another (a Markdown file in the preview linking another file) takes the keys
 until it closes - Esc closes the top one only. Its accessible name is `fileLinkOpen(text, name)`
+
 - the words and the file's name. `files`, `htmlPreview`, `renderFileContent` override what it
-takes from the transcript; the transcript's preview settings are read by an open dialog only,
-so a host's new `renderFileContent` each render does not draw the links again.
+  takes from the transcript; the transcript's preview settings are read by an open dialog only,
+  so a host's new `renderFileContent` each render does not draw the links again.
 
 Labels: `filesWritten`, `filesNamed`, `filesCount`, `showInFiles`, `fileKinds`, `fileOpen`, `fileClose`, `fileLinkOpen`,
 `fileDownload`, `fileBy`, `fileGone`, `fileNoPreview`, `fileCut`, `fileShowRest`, `fileShowLess`,
@@ -1261,19 +1341,19 @@ step.toolCalls[i].app // the AppView id the call came with
 approval.app // { server, tool, resourceUri } - an app asks, not the agent
 ```
 
-| Prop (`<AgentChat>`) | Default | |
-| --- | --- | --- |
-| `mcpApps` | - | the connection: `useMcpServers({ apps: true }).apps` (or `useMcp`'s, or the core's `ConnectedMcp.apps`). Without it no app is drawn |
-| `showApps` | `true` | draw the apps (chat / message list) |
-| `appsCollapsed` | `false` | start every app folded to one line |
-| `appSandbox` | - | `{ url, timeoutMs? }`: run apps on an origin of their own, behind your sandbox page on another origin ([below](#an-app-on-an-origin-of-its-own)). Without it, an opaque frame |
-| `appPanel` | `'auto'` | where "Open in panel" goes: `'auto'` (beside a wide chat, a sheet on a narrow one), `'sheet'`, an element of your page, or `false` (no panel) |
-| `appFullscreen` | `false` | offer `fullscreen` besides `inline` (`hostContext.availableDisplayModes`): an app that declared it may ask for it right after a click or a key inside its frame ([below](#full-screen)) |
-| `appDownloads` | `false` | `ui/download-file` (`hostCapabilities.downloadFile`): a file the app hands the user, saved on **Save file** |
-| `appSampling` | `false` | `sampling/createMessage` (`hostCapabilities.sampling`, never `sampling.tools`): the agent's model answers the app after the user allowed it (needs `useAgent().sampleForApp`) |
-| `onAppPanel` | - | told when an app goes into the panel (`app`) or leaves it (`undefined`) |
-| `renderApp(app, message, fallback)` | - | draw an app yourself |
-| `renderAppRequest(request, fallback)` | - | draw a link / message / file / sampling request yourself |
+| Prop (`<AgentChat>`)                  | Default  |                                                                                                                                                                                         |
+| ------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mcpApps`                             | -        | the connection: `useMcpServers({ apps: true }).apps` (or `useMcp`'s, or the core's `ConnectedMcp.apps`). Without it no app is drawn                                                     |
+| `showApps`                            | `true`   | draw the apps (chat / message list)                                                                                                                                                     |
+| `appsCollapsed`                       | `false`  | start every app folded to one line                                                                                                                                                      |
+| `appSandbox`                          | -        | `{ url, timeoutMs? }`: run apps on an origin of their own, behind your sandbox page on another origin ([below](#an-app-on-an-origin-of-its-own)). Without it, an opaque frame           |
+| `appPanel`                            | `'auto'` | where "Open in panel" goes: `'auto'` (beside a wide chat, a sheet on a narrow one), `'sheet'`, an element of your page, or `false` (no panel)                                           |
+| `appFullscreen`                       | `false`  | offer `fullscreen` besides `inline` (`hostContext.availableDisplayModes`): an app that declared it may ask for it right after a click or a key inside its frame ([below](#full-screen)) |
+| `appDownloads`                        | `false`  | `ui/download-file` (`hostCapabilities.downloadFile`): a file the app hands the user, saved on **Save file**                                                                             |
+| `appSampling`                         | `false`  | `sampling/createMessage` (`hostCapabilities.sampling`, never `sampling.tools`): the agent's model answers the app after the user allowed it (needs `useAgent().sampleForApp`)           |
+| `onAppPanel`                          | -        | told when an app goes into the panel (`app`) or leaves it (`undefined`)                                                                                                                 |
+| `renderApp(app, message, fallback)`   | -        | draw an app yourself                                                                                                                                                                    |
+| `renderAppRequest(request, fallback)` | -        | draw a link / message / file / sampling request yourself                                                                                                                                |
 
 The parts on their own: `<McpAppFrame app host variant? theme? defaultCollapsed? onOpenPanel?
 onClosePanel? showCalls? allowFullscreen? renderPrompts? onDisplayChange? onFocusPrompt?>`
@@ -1507,23 +1587,23 @@ entry at all, makes every page a 503: a sandbox nobody may frame is a configurat
 
 What it answers:
 
-| Request | Answer |
-| --- | --- |
-| `GET` / `HEAD <path>/<policy>` | the page (`mcpAppSandboxPage`) |
-| a `<policy>` that is not exactly what the host writes (another encoding, a key more, an entry that is not an origin, more than 32) | 400 |
-| another method | 405, `Allow: GET, HEAD` |
-| any other path (`<path>` itself included) | 404 |
+| Request                                                                                                                            | Answer                         |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `GET` / `HEAD <path>/<policy>`                                                                                                     | the page (`mcpAppSandboxPage`) |
+| a `<policy>` that is not exactly what the host writes (another encoding, a key more, an entry that is not an origin, more than 32) | 400                            |
+| another method                                                                                                                     | 405, `Allow: GET, HEAD`        |
+| any other path (`<path>` itself included)                                                                                          | 404                            |
 
 The page's headers (`mcpAppSandboxHeaders`) - serve them exactly, or the boundary is not there:
 
-| Header | Value | Why |
-| --- | --- | --- |
+| Header                    | Value                                                                                                                                                                                                                                                                | Why                                                                                                                                                                                                                                     |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Content-Security-Policy` | the app's policy (`default-src 'none'`, scripts / styles inline, WebAssembly (`'wasm-unsafe-eval'`, never `'unsafe-eval'`), its declared origins only, `frame-src 'none'`, `worker-src 'none'`, `form-action 'none'`, `base-uri 'none'`) + `frame-ancestors <hosts>` | the app's frame inherits it, and so does every document the app can reach on that origin; only your pages may frame it (a pattern is widened to `https://*.<rest>` here: CSP cannot say "one label"; the page's script holds it to one) |
-| `X-Content-Type-Options` | `nosniff` | |
-| `Cache-Control` | `no-store` | a policy is never served from a stale copy |
-| `Referrer-Policy` | `no-referrer` | |
-| `X-Robots-Tag` | `noindex, nofollow` | |
-| `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), display-capture=(), payment=(), usb=(), serial=(), midi=()` | no permission, whatever an app asks for |
+| `X-Content-Type-Options`  | `nosniff`                                                                                                                                                                                                                                                            |                                                                                                                                                                                                                                         |
+| `Cache-Control`           | `no-store`                                                                                                                                                                                                                                                           | a policy is never served from a stale copy                                                                                                                                                                                              |
+| `Referrer-Policy`         | `no-referrer`                                                                                                                                                                                                                                                        |                                                                                                                                                                                                                                         |
+| `X-Robots-Tag`            | `noindex, nofollow`                                                                                                                                                                                                                                                  |                                                                                                                                                                                                                                         |
+| `Permissions-Policy`      | `camera=(), microphone=(), geolocation=(), display-capture=(), payment=(), usb=(), serial=(), midi=()`                                                                                                                                                               | no permission, whatever an app asks for                                                                                                                                                                                                 |
 
 Add HSTS on a real domain. Do not add `X-Frame-Options` (`frame-ancestors` decides).
 
@@ -1693,15 +1773,15 @@ Labels: `memorySaved`, `memoryUpdated`, `memoryForgotten`, `memoryUndo`, `memory
 
 What the composer does with each file:
 
-| Kind | Goes to the model as | When the model can't take it |
-| --- | --- | --- |
-| text (`.md`, `.json`, `.ts`, …) | inlined into the goal, fenced | — (every model reads text) |
-| image | a file part (downscaled to ≤ 1568 px / 1.15 MP first; the chip says "downscaled from 13.1 MB") | refused with a sentence the user can act on |
-| PDF | a file part | converted with `convertFile` if given, else refused |
-| other | a file part | `convertFile`, else refused |
+| Kind                            | Goes to the model as                                                                           | When the model can't take it                        |
+| ------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| text (`.md`, `.json`, `.ts`, …) | inlined into the goal, fenced                                                                  | — (every model reads text)                          |
+| image                           | a file part (downscaled to ≤ 1568 px / 1.15 MP first; the chip says "downscaled from 13.1 MB") | refused with a sentence the user can act on         |
+| PDF                             | a file part                                                                                    | converted with `convertFile` if given, else refused |
+| other                           | a file part                                                                                    | `convertFile`, else refused                         |
 
 "Can't take it" comes from the core's `agent.capabilities` (`images`, `pdf`,
-`files`: true / false / unknown). Unknown means *try*: if the provider refuses,
+`files`: true / false / unknown). Unknown means _try_: if the provider refuses,
 the run fails with an `AttachmentsNotSupportedError` naming the model and what
 to do instead — never a raw provider error.
 
@@ -1713,11 +1793,11 @@ The size cap (`attachments.maxBytes`) is checked on what goes, so a photo larger
 downscaled and sent, and a PDF the host converts (`convertFile`) goes as its text - neither is
 refused for the size of its original. Which bound applies when:
 
-| What | Judged before it is read | Judged on what goes |
-| --- | --- | --- |
-| an image the composer downscales (not GIF / SVG, `imageMaxDimension` not `false`) | its bytes by `maxSourceBytes` (50 MB; never below `maxBytes`), its pixels by `imageMaxSourcePixels` (200 MP) when its header says them (PNG, JPEG, WebP) - a decoded picture takes ~4 bytes a pixel | the result by `maxBytes`: a picture the browser could not decode goes on as it is and is held to the cap (a HEIC on a browser that has no decoder for it, say) |
-| a file the host converts (`convertFile`: a PDF with `convert: 'always'`, a kind the model cannot take) | its bytes by `maxSourceBytes` | the text by `maxBytes` (its UTF-8 bytes); one the host did not convert after all (`undefined`) goes as it is, by its own size |
-| everything else (text, PDF without a converter, other files, GIF, SVG, any image with downscaling off) | its bytes by `maxBytes`, as it is | - |
+| What                                                                                                   | Judged before it is read                                                                                                                                                                            | Judged on what goes                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| an image the composer downscales (not GIF / SVG, `imageMaxDimension` not `false`)                      | its bytes by `maxSourceBytes` (50 MB; never below `maxBytes`), its pixels by `imageMaxSourcePixels` (200 MP) when its header says them (PNG, JPEG, WebP) - a decoded picture takes ~4 bytes a pixel | the result by `maxBytes`: a picture the browser could not decode goes on as it is and is held to the cap (a HEIC on a browser that has no decoder for it, say) |
+| a file the host converts (`convertFile`: a PDF with `convert: 'always'`, a kind the model cannot take) | its bytes by `maxSourceBytes`                                                                                                                                                                       | the text by `maxBytes` (its UTF-8 bytes); one the host did not convert after all (`undefined`) goes as it is, by its own size                                  |
+| everything else (text, PDF without a converter, other files, GIF, SVG, any image with downscaling off) | its bytes by `maxBytes`, as it is                                                                                                                                                                   | -                                                                                                                                                              |
 
 One message has limits of its own, so that a batch never meets the provider's request-size
 error: at most `maxImages` pictures (20) and `maxTotalBytes` (20 MB) of attachments together -
@@ -1754,7 +1834,6 @@ The core also takes URLs: `agent.run(goal, { files: [{ data: new
 URL('https://…/report.pdf') }] })` — providers that accept links fetch them
 themselves; for the rest the AI SDK downloads them (from a browser: subject to
 CORS).
-
 
 ### A limit on the message box: long pastes as files
 
@@ -1871,9 +1950,9 @@ the 44 px rows) leave it alone.
 ```ts
 const store = new ChatHistoryStore({ dbName: 'my-app-chats' }) // or { memory: true }
 const chats = useChatHistory(agent, { store, resumeLatest: true })
-chats.chats      // [{ id, title, createdAt, updatedAt, messageCount, totalUsage }], newest first
+chats.chats // [{ id, title, createdAt, updatedAt, messageCount, totalUsage }], newest first
 chats.select(id) // open one
-chats.newChat()  // start fresh
+chats.newChat() // start fresh
 chats.remove(id)
 ```
 
@@ -2023,11 +2102,11 @@ const chats = useChatHistory(agent, {
   onSaveError: (error, chatId) => report(error), // every attempt that fails
   onDeleteError: (error, chatId) => report(error),
 })
-chats.unsaved        // [{ chatId, title, messages, error }], empty when all is saved
-chats.retrySave?.()  // try them again now; resolves false while any is unsaved
-chats.saveNow?.()    // the chat on screen and the held ones, now; false while any is unsaved
-chats.notDeleted     // the last chat that could not be deleted
-chats.notForgotten   // the last one deleted with the agent's memory of it left behind
+chats.unsaved // [{ chatId, title, messages, error }], empty when all is saved
+chats.retrySave?.() // try them again now; resolves false while any is unsaved
+chats.saveNow?.() // the chat on screen and the held ones, now; false while any is unsaved
+chats.notDeleted // the last chat that could not be deleted
+chats.notForgotten // the last one deleted with the agent's memory of it left behind
 ```
 
 `saveFailureReason(error)` reads `'full'`, `'outdated'` or `'other'` from a failure, and
@@ -2125,7 +2204,7 @@ the person opens another one:
 - **Each chat keeps its own** unsent text and attachments, its place in the transcript and the
   clock of its run. Dictated words go to the chat the dictation was started in, and a file still
   being read lands in the chat it was added to. Read aloud stops, the graph window closes and a
-  voice recording ends when another chat is shown; the recording is kept in its own chat.
+  voice recording ends when another chat is shown.
 - **Stop** stops the chat on screen; **Stop all**, beside it while more than one chat is answered,
   stops every one.
 - **Deleting a chat that is being answered** asks first, stops its run and keeps it deleted. The
@@ -2136,15 +2215,15 @@ the person opens another one:
 
 What the host can hide, replace or ask its own way:
 
-| `<AgentChat>` prop | |
-| --- | --- |
-| `showChatActivity` | the marks in the list and on its button (default true) |
-| `renderChatActivity(activity, chat)` | your own shape in a mark's reserved place (18 px; what is larger is cut) |
-| `confirmDeleteAnswering(chat)` | your own question before a chat being answered is deleted; `false` keeps it (default `window.confirm` with `labels.deleteAnsweringChat`) |
-| `showCardChat` | the chat's name over the cards (default true) |
-| `showStopAll` | "Stop all" (default true) |
-| `showRunRefusal`, `renderRunRefusal(refusal, fallback)` | the notice of a refused run; the message stays in the box either way |
-| `onHiddenDrafts(held)` | told when a chat not on screen holds typed text or files (each chat keeps its own box, in memory only): a reload of the page would lose them |
+| `<AgentChat>` prop                                      |                                                                                                                                              |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `showChatActivity`                                      | the marks in the list and on its button (default true)                                                                                       |
+| `renderChatActivity(activity, chat)`                    | your own shape in a mark's reserved place (18 px; what is larger is cut)                                                                     |
+| `confirmDeleteAnswering(chat)`                          | your own question before a chat being answered is deleted; `false` keeps it (default `window.confirm` with `labels.deleteAnsweringChat`)     |
+| `showCardChat`                                          | the chat's name over the cards (default true)                                                                                                |
+| `showStopAll`                                           | "Stop all" (default true)                                                                                                                    |
+| `showRunRefusal`, `renderRunRefusal(refusal, fallback)` | the notice of a refused run; the message stays in the box either way                                                                         |
+| `onHiddenDrafts(held)`                                  | told when a chat not on screen holds typed text or files (each chat keeps its own box, in memory only): a reload of the page would lose them |
 
 A page in a sandboxed `<iframe>` without `allow-modals` gets `false` from `window.confirm` with
 nothing shown, so there the delete of an answering chat does nothing: pass `confirmDeleteAnswering`
@@ -2177,22 +2256,23 @@ use the real file system). The composer saves attachments into it under
 `report.pdf` is there, or when the same message holds two of that name; `freeAttachmentPath`). A
 host that names attachments itself gives the workspace a `saveAttachment(path, content, { mimeType,
 encoding })` (`AttachmentFiles`): it is asked for `/attachments/<name>`, answers `{ path, created }`
+
 - where the file is, never over another; `created: false` for the very same file already there -
-and the composer names THAT path to the model and writes nothing itself (the app keeps a file of
-the same bytes once this way). Either way, and
-before the message goes, all or nothing (`saveAttachments`): when one write fails - no room, over
-the workspace's `maxFileBytes`, any error - the files already written for it are deleted again, the
-message is NOT sent, the composer says so (`attachmentSaveFailed`) and keeps the text and the chips
-to send again; nothing reaches the model. The goal names the path each one got. Keep
-`attachments.maxBytes` at or below the workspace's `maxFileBytes` (the core's default is 10 MB, the
-composer's 20 MB): a file between the two is accepted as a chip and refused at send. The Files panel shows it live (preview text and images,
-download, delete, upload), and `createFileTools(files)` gives the agent
-`fs_list`, `fs_read` (read-only), `fs_write` and `fs_delete` over the same
-files — so "summarise the PDF I attached and save the summary next to it"
-works. The goal names where each saved picture or file is ("Also attached: - picture "me.jpg"
-(also saved as /attachments/me.jpg)"), so a tool can take the file itself by its path - the core's
-`generate_image` sends it to an image model that takes reference pictures ("a picture of me
-riding a dinosaur").
+  and the composer names THAT path to the model and writes nothing itself (the app keeps a file of
+  the same bytes once this way). Either way, and
+  before the message goes, all or nothing (`saveAttachments`): when one write fails - no room, over
+  the workspace's `maxFileBytes`, any error - the files already written for it are deleted again, the
+  message is NOT sent, the composer says so (`attachmentSaveFailed`) and keeps the text and the chips
+  to send again; nothing reaches the model. The goal names the path each one got. Keep
+  `attachments.maxBytes` at or below the workspace's `maxFileBytes` (the core's default is 10 MB, the
+  composer's 20 MB): a file between the two is accepted as a chip and refused at send. The Files panel shows it live (preview text and images,
+  download, delete, upload), and `createFileTools(files)` gives the agent
+  `fs_list`, `fs_read` (read-only), `fs_write` and `fs_delete` over the same
+  files — so "summarise the PDF I attached and save the summary next to it"
+  works. The goal names where each saved picture or file is ("Also attached: - picture "me.jpg"
+  (also saved as /attachments/me.jpg)"), so a tool can take the file itself by its path - the core's
+  `generate_image` sends it to an image model that takes reference pictures ("a picture of me
+  riding a dinosaur").
 
 The files are grouped by their folders: each folder's header (name, how many files and their size
 under it) opens and closes it; nested folders nest; files at the top are listed without one. A
@@ -2230,10 +2310,10 @@ follows `imageViewer` / `renderImageViewer`). The ZIP writer is `@dudko.dev/agen
 The chats panel and the Files panel each have a search field at their top. They are **two settings
 of their own**, both on by default, on `<AgentChat>` and on the panel used alone:
 
-| Prop | Default | Off means |
-| --- | --- | --- |
-| `showChatSearch` (`<AgentChat>`, `<ChatHistoryList>`) | `true` | no field in the chats panel, no room kept for it, no keys taken, no chat read |
-| `showFileSearch` (`<AgentChat>`, `<FilesPanel>`) | `true` | the same for the Files panel: no file read |
+| Prop                                                  | Default | Off means                                                                     |
+| ----------------------------------------------------- | ------- | ----------------------------------------------------------------------------- |
+| `showChatSearch` (`<AgentChat>`, `<ChatHistoryList>`) | `true`  | no field in the chats panel, no room kept for it, no keys taken, no chat read |
+| `showFileSearch` (`<AgentChat>`, `<FilesPanel>`)      | `true`  | the same for the Files panel: no file read                                    |
 
 ```tsx
 <AgentChat history files={vfs} showChatSearch={false} />          // files only
@@ -2331,11 +2411,11 @@ a request with `approval.site`, `{ host, url }` from the validated URL. It has a
 "The assistant wants to read a site", the host, the whole address under it (plain text, never a
 link; a very long one scrolls in its box) and:
 
-| Button | Sends | What the core does |
-| --- | --- | --- |
-| **Once** | `approve(id)` | this call, this address |
+| Button     | Sends                             | What the core does                                                                                                                               |
+| ---------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Once**   | `approve(id)`                     | this call, this address                                                                                                                          |
 | **Always** | `approve(id, { remember: true })` | exactly this host for the agent's life; your `egress.onAllowHost` is told. It is about the host: it never records "always allow" for `web_fetch` |
-| **No** | `deny(id)` | the model is told not to retry; the host is not asked about again in this run |
+| **No**     | `deny(id)`                        | the model is told not to retry; the host is not asked about again in this run                                                                    |
 
 Nothing on the card comes from the call's `input`. It is asked in every approval mode, autopilot
 included. Under the buttons stands `siteAlwaysNote` ("“Always” adds the site to the list in
@@ -2354,11 +2434,11 @@ card says what is done in plain words with the method beside it, then the host, 
 address, the body (JSON laid out on lines; a long one scrolls in its box, whole) and "With your
 key:" with the names of the headers added - never a value - and:
 
-| Button | Sends | What the core does |
-| --- | --- | --- |
-| **Allow once** | `approve(id)` | this request |
+| Button                 | Sends                             | What the core does                                                                                     |
+| ---------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| **Allow once**         | `approve(id)`                     | this request                                                                                           |
 | **Always on `<host>`** | `approve(id, { remember: true })` | the writes to exactly this host, for the agent's life. It never records "always allow" for `web_fetch` |
-| **No** | `deny(id)` | nothing is sent |
+| **No**                 | `deny(id)`                        | nothing is sent                                                                                        |
 
 A `DELETE` is drawn as a warning. Nothing on the card comes from the call's `input` or `summary`,
 and the library stores nothing for "Always", so no line speaks of settings. `allowRemember={false}`
@@ -2449,16 +2529,16 @@ and `<AgentChat>` without `controller`). It is the ui package's `createRemoteAge
 (`@dudko.dev/agent-web-ui/controller`) and React, as `useAgent` is `createAgentController` and
 React - a front end of another framework wraps that controller the same way.
 
-| Option | |
-| --- | --- |
-| `baseUrl` | the gateway's base URL; the routes are appended (`<baseUrl>/sessions`, …) |
-| `sessionId` | a session to continue (one `onSessionId` gave before): its stream is replayed from the start, so the transcript comes back. Without it the first message starts a session. A session the gateway no longer knows (404) is forgotten; one that has ended (409 `session_ended`) is replaced by a new one with the next message |
-| `headers` | headers for every request: an object, or a function called before each request (a token can be refreshed). Nothing else is sent but `content-type`, `accept` and `last-event-id` |
-| `credentials` | `fetch`'s `credentials` (default `'same-origin'`; `'include'` sends a cookie cross-site - the gateway must allow it) |
-| `onSessionId` | told the session's id when it changes: a session started, forgotten (`undefined`), `reset` (`undefined`), `loadChat` |
-| `onEvent` / `maxEvents` | every event of the stream as it arrives, with `{ live, id? }` - `live` only for a turn a message sent through THIS controller started (never a replay of the session's log after a reload or `loadChat`, nor a turn another tab or client started), `id` the event's cursor on the stream - / the raw log's cap |
-| `reconnect` | `{ minMs, maxMs }`: the wait before the stream is opened again after a drop - from `minMs` (default 1000, or the gateway's `retry:` if larger) doubled up to `maxMs` (default 30 000), reset by a frame |
-| `fetch` | the `fetch` to use |
+| Option                  |                                                                                                                                                                                                                                                                                                                              |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `baseUrl`               | the gateway's base URL; the routes are appended (`<baseUrl>/sessions`, …)                                                                                                                                                                                                                                                    |
+| `sessionId`             | a session to continue (one `onSessionId` gave before): its stream is replayed from the start, so the transcript comes back. Without it the first message starts a session. A session the gateway no longer knows (404) is forgotten; one that has ended (409 `session_ended`) is replaced by a new one with the next message |
+| `headers`               | headers for every request: an object, or a function called before each request (a token can be refreshed). Nothing else is sent but `content-type`, `accept` and `last-event-id`                                                                                                                                             |
+| `credentials`           | `fetch`'s `credentials` (default `'same-origin'`; `'include'` sends a cookie cross-site - the gateway must allow it)                                                                                                                                                                                                         |
+| `onSessionId`           | told the session's id when it changes: a session started, forgotten (`undefined`), `reset` (`undefined`), `loadChat`                                                                                                                                                                                                         |
+| `onEvent` / `maxEvents` | every event of the stream as it arrives, with `{ live, id? }` - `live` only for a turn a message sent through THIS controller started (never a replay of the session's log after a reload or `loadChat`, nor a turn another tab or client started), `id` the event's cursor on the stream - / the raw log's cap              |
+| `reconnect`             | `{ minMs, maxMs }`: the wait before the stream is opened again after a drop - from `minMs` (default 1000, or the gateway's `retry:` if larger) doubled up to `maxMs` (default 30 000), reset by a frame                                                                                                                      |
+| `fetch`                 | the `fetch` to use                                                                                                                                                                                                                                                                                                           |
 
 What happens:
 
@@ -2533,22 +2613,22 @@ turns it on, collector by collector: nothing is read and nothing is sent without
 // or for an agent on a server: useRemoteAgent({ baseUrl, pageContext: { collect: { path: true } } })
 ```
 
-| Collector (`collect.*`) | Keys sent | What it reads |
-|---|---|---|
-| `url` | `url` | the address WITHOUT its query and fragment (they can carry tokens) |
-| `path` | `path` | the path |
-| `title` | `title` | the document's title |
-| `language` | `language` | `<html lang>` |
-| `referrer` | `referrer` | the page before, origin and path only |
-| `focus` (`true` or `{ includeValues }`) | `focus.role`, `focus.label`, `focus.type`, `focus.value` | the focused element OUTSIDE the chat: its role, accessible name, type; a field (an input, a textarea, a select, anything `contenteditable` - inherited too - or with the role `textbox` / `searchbox` / `combobox` / `spinbutton`) is named by its label, never by its content; its value (an editable region's text counts) only with `includeValues`, and NEVER for a password, a hidden field, an `autocomplete` `cc-*`, `one-time-code`, `current-password` or `new-password` field |
-| `selection` (`true` or `{ maxChars }`) | `selection` | the text selected outside the chat (default 500 characters) |
-| `geolocation` (`true` or `{ precision, maxAgeMs, timeoutMs }`) | `geo.latitude`, `geo.longitude`, `geo.accuracy` | `navigator.geolocation`: the browser's own permission prompt, asked only when a message is SENT (never for the chip), rounded to `precision` decimals (default 2: about a kilometre - the accuracy never better than that), reused for `maxAgeMs` (default 10 minutes); after a refusal never asked again |
-| `viewport` | `viewport` | the window's size, `390x844` |
-| `scroll` | `scroll` | how far down the page is read |
-| `headings` | `headings` | the h1-h3 in view |
-| `time` | `timeZone`, `localTime` | the time zone and the local time |
-| `colorScheme` | `colorScheme` | `dark` / `light` |
-| `device` | `device` | `phone` / `tablet` / `desktop` |
+| Collector (`collect.*`)                                        | Keys sent                                                | What it reads                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| -------------------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `url`                                                          | `url`                                                    | the address WITHOUT its query and fragment (they can carry tokens)                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `path`                                                         | `path`                                                   | the path                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `title`                                                        | `title`                                                  | the document's title                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `language`                                                     | `language`                                               | `<html lang>`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `referrer`                                                     | `referrer`                                               | the page before, origin and path only                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `focus` (`true` or `{ includeValues }`)                        | `focus.role`, `focus.label`, `focus.type`, `focus.value` | the focused element OUTSIDE the chat: its role, accessible name, type; a field (an input, a textarea, a select, anything `contenteditable` - inherited too - or with the role `textbox` / `searchbox` / `combobox` / `spinbutton`) is named by its label, never by its content; its value (an editable region's text counts) only with `includeValues`, and NEVER for a password, a hidden field, an `autocomplete` `cc-*`, `one-time-code`, `current-password` or `new-password` field |
+| `selection` (`true` or `{ maxChars }`)                         | `selection`                                              | the text selected outside the chat (default 500 characters)                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `geolocation` (`true` or `{ precision, maxAgeMs, timeoutMs }`) | `geo.latitude`, `geo.longitude`, `geo.accuracy`          | `navigator.geolocation`: the browser's own permission prompt, asked only when a message is SENT (never for the chip), rounded to `precision` decimals (default 2: about a kilometre - the accuracy never better than that), reused for `maxAgeMs` (default 10 minutes); after a refusal never asked again                                                                                                                                                                               |
+| `viewport`                                                     | `viewport`                                               | the window's size, `390x844`                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `scroll`                                                       | `scroll`                                                 | how far down the page is read                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `headings`                                                     | `headings`                                               | the h1-h3 in view                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `time`                                                         | `timeZone`, `localTime`                                  | the time zone and the local time                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `colorScheme`                                                  | `colorScheme`                                            | `dark` / `light`                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `device`                                                       | `device`                                                 | `phone` / `tablet` / `desktop`                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 Read at SEND time: what goes is what the page shows then (a message typed while the agent works
 carries it too, the location only if already known). `include` / `exclude` (exact key names) and
@@ -2586,15 +2666,15 @@ const agent = useAgent({ model, tools, askUser: true }) // or { timeoutMs, maxPe
 <AgentChat controller={agent} />
 ```
 
-| | |
-| --- | --- |
-| `useAgent().pendingQuestions` | the questions waiting in this tab, oldest first (`PendingQuestion`: the core's `AskUserRequest` - `id`, `question`, `options: { label, description? }[]`, `multiple`, `allowOther`, `step?`, `subagent?` - plus `expiresAt` when the core has a time limit) |
-| `useAgent().answerQuestion(id, answer)` | `{ choice: [label, ...] }`, `{ other: text }` or `{ declined: true }`; false when the question is no longer waiting |
-| `useAgent().questions` | the run's questions as the reducer keeps them (`QuestionView[]`): `status` `'pending'` or how it ended (`'choice'` with the labels in `choice`, `'other'`, `'declined'`, `'timeout'`, `'stopped'`), `automatic`, `reason`, `remote`, `subagent` - never what was typed; absent until the first one, and not copied into the transcript |
-| `useAgent(config, { questions: false })` | leave the questions to the host: `askUser` then needs its own `onQuestion` |
-| `<AgentChat showQuestions={false}>` | hide the card |
-| `renderQuestion` | `(question, fallback, answer) => node` - draw a question yourself; `answer(answer)` decides it |
-| `components.QuestionPrompt` | swap the whole prompt for your own (same props) |
+|                                          |                                                                                                                                                                                                                                                                                                                                        |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useAgent().pendingQuestions`            | the questions waiting in this tab, oldest first (`PendingQuestion`: the core's `AskUserRequest` - `id`, `question`, `options: { label, description? }[]`, `multiple`, `allowOther`, `step?`, `subagent?` - plus `expiresAt` when the core has a time limit)                                                                            |
+| `useAgent().answerQuestion(id, answer)`  | `{ choice: [label, ...] }`, `{ other: text }` or `{ declined: true }`; false when the question is no longer waiting                                                                                                                                                                                                                    |
+| `useAgent().questions`                   | the run's questions as the reducer keeps them (`QuestionView[]`): `status` `'pending'` or how it ended (`'choice'` with the labels in `choice`, `'other'`, `'declined'`, `'timeout'`, `'stopped'`), `automatic`, `reason`, `remote`, `subagent` - never what was typed; absent until the first one, and not copied into the transcript |
+| `useAgent(config, { questions: false })` | leave the questions to the host: `askUser` then needs its own `onQuestion`                                                                                                                                                                                                                                                             |
+| `<AgentChat showQuestions={false}>`      | hide the card                                                                                                                                                                                                                                                                                                                          |
+| `renderQuestion`                         | `(question, fallback, answer) => node` - draw a question yourself; `answer(answer)` decides it                                                                                                                                                                                                                                         |
+| `components.QuestionPrompt`              | swap the whole prompt for your own (same props)                                                                                                                                                                                                                                                                                        |
 
 **Who answers.** `askUser: true` - or `{ timeoutMs, maxPerRun }`, an object without
 `onQuestion` - is "on, the handler comes later": the hook supplies `onQuestion` (its queue,
@@ -2610,7 +2690,7 @@ true), `renderQuestion`, `labels`, `className`.
 
 What it shows, one question at a time (with "1 of 2" when several wait - a helper's included):
 
-- **The host's line** - "The agent asks you", or "The helper “*role*” asks you" for a helper the
+- **The host's line** - "The agent asks you", or "The helper “_role_” asks you" for a helper the
   model started (its role is text the model wrote, shortened).
 - **The question** and **one button per option**, its description under its label. Everything the
   model wrote is plain text: markup in a question or an option is shown as characters. The card is
@@ -2627,7 +2707,7 @@ What it shows, one question at a time (with "1 of 2" when several wait - a helpe
 - **The time left** - "If you do not answer, the agent decides by itself in 4:59" (the core's
   `askUser.timeoutMs`, default five minutes; none with `0` / `Infinity`). The step's own limit stops
   while the person is asked. When nobody answers, the core tells the model so, the card goes, and a
-  line says *"The agent went on without your answer: nobody answered in time."* with the question
+  line says _"The agent went on without your answer: nobody answered in time."_ with the question
   and a Dismiss button - as for a handler that failed or an answer that did not fit. **Stop** ends
   the wait at once: the card goes (a stop is the person's own doing, so no line), and the run's end
   takes every question still open down.
@@ -2661,13 +2741,13 @@ const agent = useAgent({ model, tools: mcp.tools }, { deps: [mcp.tools] })
 />
 ```
 
-| Prop of `<AgentChat>` | |
-| --- | --- |
-| `elicitations` | the questions waiting (`useMcp().pendingElicitations` / `useMcpServers().pendingElicitations`) |
-| `onElicitationAnswer` | `(id, result)` - the hook's `answerElicitation` |
-| `showElicitation` | default `true`; `false` hides the prompt |
-| `renderElicitation` | `(question, fallback, answer) => node` - draw a question yourself; `answer(result)` decides it |
-| `components.ElicitationPrompt` | swap the whole prompt for your own (same props) |
+| Prop of `<AgentChat>`          |                                                                                                |
+| ------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `elicitations`                 | the questions waiting (`useMcp().pendingElicitations` / `useMcpServers().pendingElicitations`) |
+| `onElicitationAnswer`          | `(id, result)` - the hook's `answerElicitation`                                                |
+| `showElicitation`              | default `true`; `false` hides the prompt                                                       |
+| `renderElicitation`            | `(question, fallback, answer) => node` - draw a question yourself; `answer(result)` decides it |
+| `components.ElicitationPrompt` | swap the whole prompt for your own (same props)                                                |
 
 `<ElicitationPrompt>` works on its own too: `elicitations`, `onAnswer(id, result)`, `outcomes` (the
 run's `useAgent().elicitations`, for the questions nobody answered), `showOutcomes` (default true),
@@ -2679,14 +2759,14 @@ What it shows:
 - **The host's header** - which server asks, during which tool (its name as the model called it),
   and "1 of 3" when several are waiting. One question is shown at a time, oldest first.
 - **The server's words** under a caption that says whose they are ("From the server
-  “*server*”"), as plain text: markup in a message is shown as characters. The field titles,
+  “_server_”"), as plain text: markup in a message is shown as characters. The field titles,
   descriptions and option names are the server's text too, and sit in the same box.
 - **A form** with exactly the fields the core lets through: text (plain, email, URL, date, date and
   time; length limits), numbers and whole numbers (bounds), a tick box, a select (plain options,
   titled `oneOf`, the older `enumNames`), a multi-select (`enum` or titled `anyOf` items, with a
   minimum and maximum). Required fields are marked, defaults are filled in. **Submit** checks the
-  form by the core's rules first; a field that breaks one gets a message that names it (*"Seats must
-  be 8 or less."*), the first one is focused, and nothing is sent until the form is fixed.
+  form by the core's rules first; a field that breaks one gets a message that names it (_"Seats must
+  be 8 or less."_), the first one is focused, and nothing is sent until the form is fixed.
   **Decline** is a no, **Cancel** dismisses the question; both send nothing of what was typed. A
   date and time goes to the server in RFC 3339 with its offset.
 - **A link**: the host it leads to, large; the whole address as text; **Open in a new tab**, which
@@ -2697,8 +2777,8 @@ What it shows:
   `0` or `Infinity`: no countdown, it waits until the run is stopped). Its step does not cut it
   short: the core stops the step's clock (`chatTimeoutMs`) while a person is asked, and the step
   goes on with the time it had left. When nobody answers, the core cancels it, the tool
-  call fails, and the prompt says so: *"A question from the MCP server "crm" was answered
-  automatically, and its tool call did not finish: nobody answered in time."* - with a Dismiss
+  call fails, and the prompt says so: _"A question from the MCP server "crm" was answered
+  automatically, and its tool call did not finish: nobody answered in time."_ - with a Dismiss
   button. The same line appears for a question the core refused before it could be shown (a form
   it cannot draw, a link that is not https, a helper not allowed to ask, a cap) and for one still
   waiting when the run was stopped.
@@ -2726,7 +2806,7 @@ none of it):
 import { AgentChat } from '@dudko.dev/agent-web-react'
 import { markdownContent, markdownFileContent } from '@dudko.dev/agent-web-react/markdown'
 
-<AgentChat
+;<AgentChat
   files={vfs}
   renderContent={markdownContent} // the assistant's answers as Markdown, streamed while written
   renderFileContent={markdownFileContent} // a .md file's preview: Rendered / Source
@@ -2793,7 +2873,7 @@ order, headed when there is more than one (`showGroupTitles`), each with its own
 ```tsx
 import { DeviceModels } from '@dudko.dev/agent-web-react'
 
-<DeviceModels
+;<DeviceModels
   models={catalogue}
   statuses={statuses}
   hosts={['huggingface.co']}
@@ -2866,10 +2946,13 @@ canvas) - handed to `<AgentChat renderGraph>`:
 import { GraphSheet } from '@dudko.dev/agent-web-react/pipeline'
 import '@dudko.dev/agent-web-react/pipeline.css'
 
-<AgentChat
+;<AgentChat
   controller={agent}
   renderGraph={(p) => (
-    <GraphSheet {...p} onOpenInStudio={(definition, version) => openInStudio(definition, version)} />
+    <GraphSheet
+      {...p}
+      onOpenInStudio={(definition, version) => openInStudio(definition, version)}
+    />
   )}
 />
 ```
@@ -2895,9 +2978,9 @@ fills the screen, the graph opens readable at its first node, and the summary is
 folded. Labels: `graphOpen`,
 `graphVersion`, `graphByPlanner`, `graphByEditor`, `graphTriggers`, `graphEditRefused`,
 `graphEditPending`, `graphOpenStudio`, `graphDownload`, `graphSummary`, `graphNodes`, `graphConnections`, `graphVisitsPerNode`, `graphTotalRuns`, `graphMaxEdits`, `graphVisitsUsed`, `graphNote`,
-`graphVisits` *(fn: n)*, `graphRunStatus` *(map: running, done, failed, stopped)*, `graphNotRun`,
-`graphVisitOf` *(fn: name, visit)*, `graphVisitTask`, `graphVisitGot`, `graphVisitDid`,
-`graphVisitAnswer`, `graphVisitFailed`, `graphVisitRoute` *(fn: route)*, `graphVisitWhy`,
+`graphVisits` _(fn: n)_, `graphRunStatus` _(map: running, done, failed, stopped)_, `graphNotRun`,
+`graphVisitOf` _(fn: name, visit)_, `graphVisitTask`, `graphVisitGot`, `graphVisitDid`,
+`graphVisitAnswer`, `graphVisitFailed`, `graphVisitRoute` _(fn: route)_, `graphVisitWhy`,
 `graphPickNode`.
 
 What each agent did is in the sheet. A click on a node (or `focus: { nodeId, visit? }`) shows its
@@ -2998,8 +3081,17 @@ rendering as `fallback`:
 <AgentChat
   renderContent={markdownContent} // or your own: (m) => <MyMarkdown text={m.content} />
   renderToolCall={(call, fallback) =>
-    call.name === 'make_move' ? <li><ChessMove move={call.input} /></li> : fallback}
-  renderToolCard={(call, message) => (call.name === 'place_order' ? <OrderCard call={call} /> : null)}
+    call.name === 'make_move' ? (
+      <li>
+        <ChessMove move={call.input} />
+      </li>
+    ) : (
+      fallback
+    )
+  }
+  renderToolCard={(call, message) =>
+    call.name === 'place_order' ? <OrderCard call={call} /> : null
+  }
   renderAttachment={(a) => <MyThumb attachment={a} />}
   renderMessage={(m, fallback) => <Animated key={m.id}>{fallback}</Animated>}
   renderApproval={(req, fallback) => fallback}
@@ -3089,21 +3181,21 @@ the host. So the components never ask the document - they ask the root they live
 (`@dudko.dev/agent-web-ui`'s `rootOf`, `activeElementOf`, `isEventInside`, `eventTargetOf`,
 `deepElementFromPoint`, `composedContains`, `listenScrollAround`, `portalHostOf`):
 
-| Where | It read | It reads now |
-| --- | --- | --- |
-| the composer's menus (model, consent mode): close on a click outside | `event.target` of a `mousedown` on the document | `isEventInside`: the event's composed path |
-| the menus' arrow keys | `document.activeElement` | `activeElementOf(menu)`: the menu's root |
-| the menus' place, an app's full screen: follow a scroll | `scroll` on the window | the window and every shadow root around (`listenScrollAround`) - a scroll never leaves a shadow root |
-| files pasted outside the message box | the paste's and the last click's `event.target` | the innermost target (`eventTargetOf`, `isEventInside`) |
-| the armed "yes" buttons of MCP Apps: uncovered? | `document.elementFromPoint` | `deepElementFromPoint`: the page's top element, then down through open shadow roots |
-| an app's full screen: the person acted in its frame? | `document.activeElement === frame` | the focus followed through open shadow roots |
-| an app's prompts take the focus; the focus back after full screen | `document.activeElement` | the frame's root (nothing focused: the document's body) |
-| an app's menu: close on a click outside | `event.target` of a `pointerdown` on the document | `isEventInside` |
-| the image viewer's and the file dialog's focus traps | `document.activeElement` | `activeElementOf(dialog)` |
-| where the viewer and the file dialog are drawn | `.awr-chat` / `.awr-theme`, else `document.body` | the same, else the shadow root (its styles apply there) |
-| a side panel on a phone: the focus in and back | `document.activeElement` | the panel's root; nothing focused: the document's body |
-| a server's question: the first field with a problem | `document.getElementById` | the form's root `getElementById` |
-| the transcript keeps its place while content arrives | `document.elementFromPoint` | `deepElementFromPoint`, `composedContains` |
+| Where                                                                | It read                                           | It reads now                                                                                         |
+| -------------------------------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| the composer's menus (model, consent mode): close on a click outside | `event.target` of a `mousedown` on the document   | `isEventInside`: the event's composed path                                                           |
+| the menus' arrow keys                                                | `document.activeElement`                          | `activeElementOf(menu)`: the menu's root                                                             |
+| the menus' place, an app's full screen: follow a scroll              | `scroll` on the window                            | the window and every shadow root around (`listenScrollAround`) - a scroll never leaves a shadow root |
+| files pasted outside the message box                                 | the paste's and the last click's `event.target`   | the innermost target (`eventTargetOf`, `isEventInside`)                                              |
+| the armed "yes" buttons of MCP Apps: uncovered?                      | `document.elementFromPoint`                       | `deepElementFromPoint`: the page's top element, then down through open shadow roots                  |
+| an app's full screen: the person acted in its frame?                 | `document.activeElement === frame`                | the focus followed through open shadow roots                                                         |
+| an app's prompts take the focus; the focus back after full screen    | `document.activeElement`                          | the frame's root (nothing focused: the document's body)                                              |
+| an app's menu: close on a click outside                              | `event.target` of a `pointerdown` on the document | `isEventInside`                                                                                      |
+| the image viewer's and the file dialog's focus traps                 | `document.activeElement`                          | `activeElementOf(dialog)`                                                                            |
+| where the viewer and the file dialog are drawn                       | `.awr-chat` / `.awr-theme`, else `document.body`  | the same, else the shadow root (its styles apply there)                                              |
+| a side panel on a phone: the focus in and back                       | `document.activeElement`                          | the panel's root; nothing focused: the document's body                                               |
+| a server's question: the first field with a problem                  | `document.getElementById`                         | the form's root `getElementById`                                                                     |
+| the transcript keeps its place while content arrives                 | `document.elementFromPoint`                       | `deepElementFromPoint`, `composedContains`                                                           |
 
 In the light DOM each of these answers exactly what the document's own does. The dialogs over each other
 (a file previewed from a preview, the viewer over a dialog, an app's full screen) are one stack for
@@ -3113,209 +3205,214 @@ shadow root as well as in the light DOM.
 
 ## Hooks and helpers for your own UI
 
-| | |
-| --- | --- |
-| `useAgent` | the agent, its UI state, `run(goal, { images, files, attachments, label })`, `send` / `stopSubagent` (steer a running agent), `forgetSkill` (the notebook), consent, the model's questions (`pendingQuestions`, `answerQuestion`), `compact`, `sessionId`, `loadChat` |
-| `createAgentController` (`@dudko.dev/agent-web-ui/controller`) | what `useAgent` is made of, without React: a store (`getSnapshot` - frozen, a new object on every change -, `subscribe`, the same methods, `update(config, { options, rebuild })`, `dispose()`); `useAgent` is this controller and `useSyncExternalStore`. For a front end of another framework, or none (the ui package's README, "Controller") |
-| `useChatHistory` | saved chats over a `ChatHistoryStore` or any `ChatRecordStore` (follows the other tabs' saves; [several tabs](#several-tabs)); `labels: { voiceMessage }` - the title of a chat begun by attachments only (`chatTitle`, `attachmentsText`); `select(id)` resolves `false` when no chat of that id is saved here |
-| `useChatBinding` / `createChatBinding`, `isChatId`, `chatIdOf`, `chatIdOfFragment`, `chatFragment` | the saved chat bound to your page ([above](#link-a-conversation-to-your-pages-address)): `<AgentChat chatId onChatChange>` is this hook; the chat-id rule and `#chat=<id>` |
-| `mergeChatRecord(view, stored, base)` | what `useChatHistory` saves when another tab saved the chat since this tab read it: the stored record, with this tab's own new messages - those not in `base.known`, by identity - after it, each one before a stored turn that began later (`ChatMessage.startedAt`; a stored message without a time is never passed) (pure; `base: ChatBase` = `{ known: Set<ChatMessage>, updatedAt }`) |
-| `saveChat(store, view, base)` | the save `useChatHistory` does: the store's `save` - on `ChatHistoryStore`, `mergeChatRecord` inside one readwrite transaction (`putMerged(id, merge)`) |
-| `unchangedSince(messages, base)` | the transcript is the very messages read or written - nothing to save |
-| `lessonsOf` | the agent's own skills (`agent.listLearnedSkills()`) as `LessonView[]` - what the hook seeds the notebook with |
-| `useVirtualFiles` | a live listing of a `VirtualFileSystem` + upload / remove / read (re-read on another tab's `files` notice too) |
-| `useSpeechToText` | Web Speech API, or `createRecognizer`: `{ supported, listening, finishing, interim, error, errorMessage, start, stop, toggle }` |
-| `createRecordingRecognizer` | a recognizer that records and hands the audio to your `transcribe` ([voice](#voice-dictation-voice-messages-read-aloud)) |
-| `useAudioRecorder` / `startRecording` | record from the microphone: `{ supported, state, elapsedMs, error, limited, start, stop, cancel, clear }`; every track stopped when it ends |
-| `useReadAloud` / `createBrowserSpeaker` / `createAudioSpeaker` / `useSpeechVoices` | read answers aloud: one at a time, the device's voices or an engine that makes audio, in each answer's own language; `speakableText`, `splitForSpeech`, `voiceFor`, `voicesOf`, `languageOfText`, `scriptOfText`, `scriptOfLanguage` (type `SpeechScript`) |
-| `useFollowScroll(ref, turn?, live?, opened?)` | what `<AgentChat>` does with its transcript's scroll position: `ref` is the scrolling element, whose children are the transcript's parts in normal flow; it stays at the end while content arrives, leaves the person where they read once they moved up, and goes to the end when `turn` changes (pass a value that changes when the person sends a message). `live` (default `true`): whether content is arriving - while it is not, a part that grows by itself without a render (an app's frame, a `<details>` opened) unfolds where it is instead of being followed. `opened` (a fourth argument, optional): a value that changes when a conversation is read back onto the screen (a saved chat, a replayed session) - it is shown at its end and stays there while its parts come in after the first drawing (a picture read from the workspace, the chips of the files it names), until the person touches the transcript or 10 s pass. It turns the browser's own scroll anchoring off for that element (`overflow-anchor: none`) and keeps the place itself, the same in every engine. `followsAfterScroll(following, before, now)` / `followsAfterResize(…)` are its rule as pure functions over `ScrollMeasure`s (`{ scrollTop, scrollHeight, clientHeight }`), with `FOLLOW_LEAVE_PX` / `FOLLOW_REJOIN_PX` |
-| `useMcp` / `useMcpServers` | one or several MCP servers, merged tools — import from `@dudko.dev/agent-web-react/mcp`. With `apps: true` they declare MCP Apps and return `apps` for `<AgentChat mcpApps>`. `instructions` (on `useMcp`, and on each of `useMcpServers().servers`) is what the server told the agent in its handshake - third-party text that goes into the agent's prompt: show it to the user as the server's words. `protocol` (`useMcp`) / `servers[i].protocol` and `protocols` (`useMcpServers`) are the negotiated MCP revisions; a server is connected with `protocol: 'legacy' \| 'auto' \| 'modern'` (`connect` / `add`) and, experimentally, `skills: true` or `{ consent, dynamic }` (its MCP skills join the agent's catalog as `<server>/<skill>`, so the run's skills - `message.skills` - name the server; `servers[i].skills`; a skill is let into the agent's context only once a person allowed it, see [consent](#tool-consent)) and `apps: false` (that server's apps off, the hook's `apps` the default; `servers[i].apps`). `pendingElicitations` / `answerElicitation` are the servers' [questions to the user](#questions-from-mcp-servers-elicitation). Options: `clientName`, `clientMetadataUrl` (a client ID metadata document, CIMD, used as the OAuth `client_id` where the authorization server supports it; per server through `oauth.clientMetadataUrl`; `oauth.registration: 'auto' \| 'cimd' \| 'dcr'` per server - whichever the server supports, the document only, or dynamic registration only - and `oauthRegistration` / `servers[i].oauthRegistration` say which way was taken), `redirectUrl` (where every sign-in comes back to; default this page; per server through `oauth.redirectUrl`), `onLog`, `elicitation` (`true` or the core's settings; off by default), `apps` (off by default) — see the README |
-| `createQuestionQueue`, `askUserWith`, `questionTimeoutOf`, `questionChoiceOf`, `questionOtherOf`, `withoutOwnWords`, `askUserOutputKept` | the model's questions: the queue behind `useAgent`'s (the controller's) `answerQuestion` (`handler` as `askUser.onQuestion`; a question whose `signal` aborts leaves it; `answer`, `cancel`, `dispose`, `pending`), the hook's rule for `askUser`, the time limit, the card's answers and what of a question's result a view keeps ([above](#questions-from-the-agent-ask_user)) |
-| `elicitationFields`, `elicitationInitialDraft`, `elicitationFormAnswer`, `elicitationLink`, `formatCountdown` | the elicitation prompt's pure logic ([above](#questions-from-mcp-servers-elicitation)) |
-| `mcpOAuthProviderOptions` | the options the MCP hooks hand the core's OAuth provider for one server (pure; same subpath) |
-| `useMcpAppHost` | MCP Apps: reads an app from its server, puts its tool calls through the agent's gate, holds its link / message / file / sampling requests ([above](#mcp-apps-a-servers-interface-in-the-chat)); `sandbox: { url, timeoutMs? }` runs apps on an origin of their own ([above](#an-app-on-an-origin-of-its-own)); `downloads`, `sampling` + `sample` turn on what an app may ask for besides ([above](#what-an-app-may-ask-for-besides-a-tool-call)). `mcpAppsRouter` (`./mcp`) is the stable `apps` the MCP hooks return |
-| `McpAppBridge`, `buildMcpAppDocument`, `mcpAppCsp`, `appLinkOf`, `appMessageTextOf`, `clampAppHeight`, `appHeightCap`, `nextAppHeightCap` (`APP_MAX_HEIGHT`, `APP_HEIGHT_SCREENS`, `APP_HEIGHT_CEILING`) | the frame's security core, pure: the bridge without a DOM, the shell, the policy, the link and message checks |
-| `createPromptArming`, `PROMPT_ARM_MS` | an app's "yes" button's input protection, pure: armed after 500 ms shown and still, disarmed by a move; a press from before the arming or a key repeat never counts (`<ArmedButton>` reads the screen for it) |
-| `agentStateReducer` | the pure event → UI reducer |
-| `agentStatusOf(state)` | the status `useAgent` returns: `running` while another tab runs the conversation and this one is `ready` / `idle`, else its own |
-| `pendingApprovalsOf(state)` | the consent requests this tab can answer: pending, and not another tab's (`ApprovalView.remote`) - `useAgent`'s `pendingApprovals` |
-| `subagentTree` | `agent.subagents` (flat) as nested `SubagentNode[]` |
-| `webSearchOf`, `mediaFamilyOf`, `decisionNote` | a `web_search` result as a view, the family a generated file may be shown as, the decision model's sentence |
-| `useAgentContext` / `useOptionalAgentContext` | the controller of the enclosing `<AgentProvider>` (the first throws outside one, the second returns `undefined`) |
-| `useLabels` / `mergeLabels` / `defaultLabels` | the labels in effect, merged over a base, and the English defaults ([below](#label-reference)) |
-| `parseSlash`, `filterCommands`, `attachmentKindOf`, `withAttachments`, `attachmentRefusal`, `noticesOf`, `formatElapsed`, `usageLine` | the composer's and transcript's pure logic |
-| `ATTACHMENT_BOUNDS`, `attachmentOverLimit`, `attachmentTransformOf`, `messageOverLimit` | the attachment size bounds and which applies when; the limits of one message ([above](#attachments-images-pdfs-files-urls)) |
-| `downscaleImage`, `imageSizeOf` | the image downscaler; a picture's size from its file's header (PNG, JPEG, WebP; nothing decoded) |
+|                                                                                                                                                                                                          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useAgent`                                                                                                                                                                                               | the agent, its UI state, `run(goal, { images, files, attachments, label })`, `send` / `stopSubagent` (steer a running agent), `forgetSkill` (the notebook), consent, the model's questions (`pendingQuestions`, `answerQuestion`), `compact`, `sessionId`, `loadChat`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `createAgentController` (`@dudko.dev/agent-web-ui/controller`)                                                                                                                                           | what `useAgent` is made of, without React: a store (`getSnapshot` - frozen, a new object on every change -, `subscribe`, the same methods, `update(config, { options, rebuild })`, `dispose()`); `useAgent` is this controller and `useSyncExternalStore`. For a front end of another framework, or none (the ui package's README, "Controller")                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `useChatHistory`                                                                                                                                                                                         | saved chats over a `ChatHistoryStore` or any `ChatRecordStore` (follows the other tabs' saves; [several tabs](#several-tabs)); `labels: { voiceMessage }` - the title of a chat begun by attachments only (`chatTitle`, `attachmentsText`); `select(id)` resolves `false` when no chat of that id is saved here                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `useChatBinding` / `createChatBinding`, `isChatId`, `chatIdOf`, `chatIdOfFragment`, `chatFragment`                                                                                                       | the saved chat bound to your page ([above](#link-a-conversation-to-your-pages-address)): `<AgentChat chatId onChatChange>` is this hook; the chat-id rule and `#chat=<id>`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `mergeChatRecord(view, stored, base)`                                                                                                                                                                    | what `useChatHistory` saves when another tab saved the chat since this tab read it: the stored record, with this tab's own new messages - those not in `base.known`, by identity - after it, each one before a stored turn that began later (`ChatMessage.startedAt`; a stored message without a time is never passed) (pure; `base: ChatBase` = `{ known: Set<ChatMessage>, updatedAt }`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `saveChat(store, view, base)`                                                                                                                                                                            | the save `useChatHistory` does: the store's `save` - on `ChatHistoryStore`, `mergeChatRecord` inside one readwrite transaction (`putMerged(id, merge)`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `unchangedSince(messages, base)`                                                                                                                                                                         | the transcript is the very messages read or written - nothing to save                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `lessonsOf`                                                                                                                                                                                              | the agent's own skills (`agent.listLearnedSkills()`) as `LessonView[]` - what the hook seeds the notebook with                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `useVirtualFiles`                                                                                                                                                                                        | a live listing of a `VirtualFileSystem` + upload / remove / read (re-read on another tab's `files` notice too)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `useSpeechToText`                                                                                                                                                                                        | Web Speech API, or `createRecognizer`: `{ supported, listening, finishing, interim, error, errorMessage, start, stop, toggle }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `createRecordingRecognizer`                                                                                                                                                                              | a recognizer that records and hands the audio to your `transcribe` ([voice](#voice-dictation-and-read-aloud))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `useAudioRecorder` / `startRecording`                                                                                                                                                                    | record from the microphone: `{ supported, state, elapsedMs, error, limited, start, stop, cancel, clear }`; every track stopped when it ends                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `useReadAloud` / `createBrowserSpeaker` / `createAudioSpeaker` / `useSpeechVoices`                                                                                                                       | read answers aloud: one at a time, the device's voices or an engine that makes audio, in each answer's own language; `speakableText`, `splitForSpeech`, `voiceFor`, `voicesOf`, `languageOfText`, `scriptOfText`, `scriptOfLanguage` (type `SpeechScript`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `useFollowScroll(ref, turn?, live?, opened?)`                                                                                                                                                            | what `<AgentChat>` does with its transcript's scroll position: `ref` is the scrolling element, whose children are the transcript's parts in normal flow; it stays at the end while content arrives, leaves the person where they read once they moved up, and goes to the end when `turn` changes (pass a value that changes when the person sends a message). `live` (default `true`): whether content is arriving - while it is not, a part that grows by itself without a render (an app's frame, a `<details>` opened) unfolds where it is instead of being followed. `opened` (a fourth argument, optional): a value that changes when a conversation is read back onto the screen (a saved chat, a replayed session) - it is shown at its end and stays there while its parts come in after the first drawing (a picture read from the workspace, the chips of the files it names), until the person touches the transcript or 10 s pass. It turns the browser's own scroll anchoring off for that element (`overflow-anchor: none`) and keeps the place itself, the same in every engine. `followsAfterScroll(following, before, now)` / `followsAfterResize(…)` are its rule as pure functions over `ScrollMeasure`s (`{ scrollTop, scrollHeight, clientHeight }`), with `FOLLOW_LEAVE_PX` / `FOLLOW_REJOIN_PX`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `useMcp` / `useMcpServers`                                                                                                                                                                               | one or several MCP servers, merged tools — import from `@dudko.dev/agent-web-react/mcp`. With `apps: true` they declare MCP Apps and return `apps` for `<AgentChat mcpApps>`. `instructions` (on `useMcp`, and on each of `useMcpServers().servers`) is what the server told the agent in its handshake - third-party text that goes into the agent's prompt: show it to the user as the server's words. `protocol` (`useMcp`) / `servers[i].protocol` and `protocols` (`useMcpServers`) are the negotiated MCP revisions; a server is connected with `protocol: 'legacy' \| 'auto' \| 'modern'` (`connect` / `add`) and, experimentally, `skills: true` or `{ consent, dynamic }` (its MCP skills join the agent's catalog as `<server>/<skill>`, so the run's skills - `message.skills` - name the server; `servers[i].skills`; a skill is let into the agent's context only once a person allowed it, see [consent](#tool-consent)) and `apps: false` (that server's apps off, the hook's `apps` the default; `servers[i].apps`). `pendingElicitations` / `answerElicitation` are the servers' [questions to the user](#questions-from-mcp-servers-elicitation). Options: `clientName`, `clientMetadataUrl` (a client ID metadata document, CIMD, used as the OAuth `client_id` where the authorization server supports it; per server through `oauth.clientMetadataUrl`; `oauth.registration: 'auto' \| 'cimd' \| 'dcr'` per server - whichever the server supports, the document only, or dynamic registration only - and `oauthRegistration` / `servers[i].oauthRegistration` say which way was taken), `redirectUrl` (where every sign-in comes back to; default this page; per server through `oauth.redirectUrl`), `onLog`, `elicitation` (`true` or the core's settings; off by default), `apps` (off by default) — see the README |
+| `createQuestionQueue`, `askUserWith`, `questionTimeoutOf`, `questionChoiceOf`, `questionOtherOf`, `withoutOwnWords`, `askUserOutputKept`                                                                 | the model's questions: the queue behind `useAgent`'s (the controller's) `answerQuestion` (`handler` as `askUser.onQuestion`; a question whose `signal` aborts leaves it; `answer`, `cancel`, `dispose`, `pending`), the hook's rule for `askUser`, the time limit, the card's answers and what of a question's result a view keeps ([above](#questions-from-the-agent-ask_user))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `elicitationFields`, `elicitationInitialDraft`, `elicitationFormAnswer`, `elicitationLink`, `formatCountdown`                                                                                            | the elicitation prompt's pure logic ([above](#questions-from-mcp-servers-elicitation))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `mcpOAuthProviderOptions`                                                                                                                                                                                | the options the MCP hooks hand the core's OAuth provider for one server (pure; same subpath)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `useMcpAppHost`                                                                                                                                                                                          | MCP Apps: reads an app from its server, puts its tool calls through the agent's gate, holds its link / message / file / sampling requests ([above](#mcp-apps-a-servers-interface-in-the-chat)); `sandbox: { url, timeoutMs? }` runs apps on an origin of their own ([above](#an-app-on-an-origin-of-its-own)); `downloads`, `sampling` + `sample` turn on what an app may ask for besides ([above](#what-an-app-may-ask-for-besides-a-tool-call)). `mcpAppsRouter` (`./mcp`) is the stable `apps` the MCP hooks return                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `McpAppBridge`, `buildMcpAppDocument`, `mcpAppCsp`, `appLinkOf`, `appMessageTextOf`, `clampAppHeight`, `appHeightCap`, `nextAppHeightCap` (`APP_MAX_HEIGHT`, `APP_HEIGHT_SCREENS`, `APP_HEIGHT_CEILING`) | the frame's security core, pure: the bridge without a DOM, the shell, the policy, the link and message checks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `createPromptArming`, `PROMPT_ARM_MS`                                                                                                                                                                    | an app's "yes" button's input protection, pure: armed after 500 ms shown and still, disarmed by a move; a press from before the arming or a key repeat never counts (`<ArmedButton>` reads the screen for it)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `agentStateReducer`                                                                                                                                                                                      | the pure event → UI reducer                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `agentStatusOf(state)`                                                                                                                                                                                   | the status `useAgent` returns: `running` while another tab runs the conversation and this one is `ready` / `idle`, else its own                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `pendingApprovalsOf(state)`                                                                                                                                                                              | the consent requests this tab can answer: pending, and not another tab's (`ApprovalView.remote`) - `useAgent`'s `pendingApprovals`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `subagentTree`                                                                                                                                                                                           | `agent.subagents` (flat) as nested `SubagentNode[]`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `webSearchOf`, `mediaFamilyOf`, `decisionNote`                                                                                                                                                           | a `web_search` result as a view, the family a generated file may be shown as, the decision model's sentence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `useAgentContext` / `useOptionalAgentContext`                                                                                                                                                            | the controller of the enclosing `<AgentProvider>` (the first throws outside one, the second returns `undefined`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `useLabels` / `mergeLabels` / `defaultLabels`                                                                                                                                                            | the labels in effect, merged over a base, and the English defaults ([below](#label-reference))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `parseSlash`, `filterCommands`, `attachmentKindOf`, `withAttachments`, `attachmentRefusal`, `noticesOf`, `formatElapsed`, `usageLine`                                                                    | the composer's and transcript's pure logic                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `ATTACHMENT_BOUNDS`, `attachmentOverLimit`, `attachmentTransformOf`, `messageOverLimit`                                                                                                                  | the attachment size bounds and which applies when; the limits of one message ([above](#attachments-images-pdfs-files-urls))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `downscaleImage`, `imageSizeOf`                                                                                                                                                                          | the image downscaler; a picture's size from its file's header (PNG, JPEG, WebP; nothing decoded)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 ## Label reference
 
 Every string the components show is a key of `AgentLabels`. Pass a partial object as `labels` (to a
 component or `<AgentLabelsProvider>`); whatever you leave out falls back to `defaultLabels`. Keys marked
-*(fn)* are functions, so plurals work in any language; *(map)* keys are objects keyed by something.
+_(fn)_ are functions, so plurals work in any language; _(map)_ keys are objects keyed by something.
 
-- **Frame and transcript:** `emptyState`, `status` *(map by status)*, `history`, `newChat`, `files`,
-  `totalUsage`, `showHistory`, `showFiles`, `close`, `steps` *(fn: n)*, `toolCalls` *(fn: n)*,
-  `subagents` *(fn: n)*, `skillsUsed` *(fn: names)*, `answerThoughts`, `answerStopped` (in place of
+- **Frame and transcript:** `emptyState`, `status` _(map by status)_, `history`, `newChat`, `files`,
+  `totalUsage`, `showHistory`, `showFiles`, `close`, `steps` _(fn: n)_, `toolCalls` _(fn: n)_,
+  `subagents` _(fn: n)_, `skillsUsed` _(fn: names)_, `answerThoughts`, `answerStopped` (in place of
   the answer of a run stopped before it wrote any), `answerInterrupted` (under an answer whose run
   was cut off while it was written), `stepThoughts`, `usageTitle`,
   `tokensIn`, `tokensOut`, `tokensThink`, `tokensCached` (the words of an answer's usage line),
-  `attachments`, `planned`, `replanned` *(fn: mode, reason)*, `failed`, `toolUnfinished` (a tool
+  `attachments`, `planned`, `replanned` _(fn: mode, reason)_, `failed`, `toolUnfinished` (a tool
   call of such an answer that had no result), `toolCostTitle`.
-- **A chat that could not be saved:** `chatUnsaved` *(map by `full` / `outdated` / `other`)*,
-  `chatUnsavedElsewhere` *(fn: title)*, `chatUnsavedOpen`, `chatCopy`, `chatCopied`,
-  `chatCopySpeakers` *(map by role)*, `chatSaveRetry`, `chatPageReload`, `chatNotDeleted` *(fn: title)*,
-  `chatNotForgotten` *(fn: title)*, `chatUnsavedMany` *(fn: count)*, `chatReloadLoses`, `chatStillUnsaved`, `chatSaveReasons` *(map by
-  `full` / `outdated` / `other`)*, `chatCopiedFile` *(fn: name)*, `chatFileName`.
-- **Model tiers:** `tierNames` *(map by tier: `light` / `standard` / `strong`)*, `tierReasons` *(map by
-  `planned` / `default` / `fallback`)*, `escalationReasons` *(map by `blocked` / `empty-result` /
-  `tool-arguments` / `output-cut` / `error`)*, `escalated` *(fn: from, to, reason)*,
-  `escalatedAttemptText`, `escalations` *(fn: n)*, `attemptTag` *(fn: n)*, `replayed`, `replayedTitle`,
+- **A chat that could not be saved:** `chatUnsaved` _(map by `full` / `outdated` / `other`)_,
+  `chatUnsavedElsewhere` _(fn: title)_, `chatUnsavedOpen`, `chatCopy`, `chatCopied`,
+  `chatCopySpeakers` _(map by role)_, `chatSaveRetry`, `chatPageReload`, `chatNotDeleted` _(fn: title)_,
+  `chatNotForgotten` _(fn: title)_, `chatUnsavedMany` _(fn: count)_, `chatReloadLoses`, `chatStillUnsaved`, `chatSaveReasons` _(map by
+  `full` / `outdated` / `other`)_, `chatCopiedFile` _(fn: name)_, `chatFileName`.
+- **Model tiers:** `tierNames` _(map by tier: `light` / `standard` / `strong`)_, `tierReasons` _(map by
+  `planned` / `default` / `fallback`)_, `escalationReasons` _(map by `blocked` / `empty-result` /
+  `tool-arguments` / `output-cut` / `error`)_, `escalated` _(fn: from, to, reason)_,
+  `escalatedAttemptText`, `escalations` _(fn: n)_, `attemptTag` _(fn: n)_, `replayed`, `replayedTitle`,
   `replanFailed`.
-- **Notebook and fetches:** `learnedNow` *(fn: names)*, `fetches` *(fn: n)*, `fetchRefused` *(fn: reason)*,
-  `notebookTitle`, `notebookEmpty`, `notebookForget`, `notebookRevision` *(fn: n)*, `notebookFrom`.
+- **Notebook and fetches:** `learnedNow` _(fn: names)_, `fetches` _(fn: n)_, `fetchRefused` _(fn: reason)_,
+  `notebookTitle`, `notebookEmpty`, `notebookForget`, `notebookRevision` _(fn: n)_, `notebookFrom`.
 - **Memory cards:** `memorySaved`, `memoryUpdated`, `memoryForgotten`, `memoryUndo`, `memoryUndone`.
 - **A change of the app:** `approvalLeadSetting`, `approvalLeadAction`, `changeNow`, `changeNext`,
   `changeAddress`, `valueOn`, `valueOff` (the consent card); `changeMade`, `changeDone`,
   `changeSince`, `changeNextMessage` (the line under the answer); `hostSettingsTitle`,
   `hostSettingsBuiltIn`, `hostSettingsLead`, `hostSettingsSwitch`, `hostSettingsNote`,
   `hostSettingsAsk`, `hostSettingsReads`, `hostSettingsLook`, `hostSettingsLookText`,
-  `hostSettingsSet`, `hostSettingsSetText`, `hostSettingsPermission` *(fn: name)* (the settings card).
+  `hostSettingsSet`, `hostSettingsSetText`, `hostSettingsPermission` _(fn: name)_ (the settings card).
 - **A site the assistant asks to read** (`ApprovalView.site`): `siteLead`, `siteOnce`,
   `siteAlways`, `siteNo`, `siteAlwaysNote`.
 - **Composer:** `placeholder`, `placeholderTextOnly`, `listening`, `message`, `dropHint`, `attach`, `attachTitle`, `commands`,
-  `commandsTitle`, `send`, `stop`, `dismiss`, `remove` *(fn: name)*, `dictate`, `dictateTitle`,
-  `stopDictation`, `micListening`, `microphone`, `model`, `thinking`, `toolConsent`, `modes` *(map by approval mode:
-  `{ label, hint }`)*, `timerRunning`, `timerLast`, `agents` *(fn: n)*, `agentsTitle`, `agentsNone`, `notices` *(map
-  of notice texts)*, `attachmentsOnly` (not shown: a message of attachments only is its
-  attachments), `seeAttachments`, `tooLarge` *(fn: name, mb)*, `tooManyPixels`
-  *(fn: name, megapixels)*, `binaryText` *(fn: name)*, `downscaledFrom` *(fn: size - the original's,
-  as `bytes` writes it)*, `convertedFrom` *(fn: name)*, `tooManyImages` *(fn: names, max)*,
-  `messageTooLarge` *(fn: names, mb)*, `pastedText` *(fn: chars)*, `dictatedText` *(fn: chars)*,
-  `inputCount` *(fn: count, max)*, `inputLimit` *(fn: max)*, `inputLimitReached` *(fn: max)*,
-  `inputLimitFull` *(fn: max)*, `pastedAsFile` *(fn: chars)*, `dictatedAsFile` *(fn: chars)*,
-  `longTextRefused` *(fn: max)* ([long pastes](#a-limit-on-the-message-box-long-pastes-as-files)),
-  `attachmentSaveFailed` *(fn: names)* ([workspace](#workspace-virtual-file-system)), `commandGroups` *(map)*, `commandNeedsText` *(fn: name - a command that needs text, [your own commands](#your-own-commands))*, `commandUseExample` *(fn: title - a command's example)*, `commandDescriptions` *(map)*, `thinkingLevels` *(map)*.
-- **Voice** ([below](#voice-dictation-voice-messages-read-aloud)): `transcribing`, `micDenied`,
-  `micMissing`, `micBusy`, `micUnsupported`, `dictationFailed`, `recordVoiceMessage` (the button),
+  `commandsTitle`, `send`, `stop`, `dismiss`, `remove` _(fn: name)_, `dictate`, `dictateTitle`,
+  `stopDictation`, `micListening`, `microphone`, `model`, `thinking`, `toolConsent`, `modes` _(map by approval mode:
+  `{ label, hint }`)_, `timerRunning`, `timerLast`, `agents` _(fn: n)_, `agentsTitle`, `agentsNone`, `notices` _(map
+  of notice texts)_, `attachmentsOnly` (not shown: a message of attachments only is its
+  attachments), `seeAttachments`, `tooLarge` _(fn: name, mb)_, `tooManyPixels`
+  _(fn: name, megapixels)_, `binaryText` _(fn: name)_, `downscaledFrom` _(fn: size - the original's,
+  as `bytes` writes it)_, `convertedFrom` _(fn: name)_, `tooManyImages` _(fn: names, max)_,
+  `messageTooLarge` _(fn: names, mb)_, `pastedText` _(fn: chars)_, `dictatedText` _(fn: chars)_,
+  `inputCount` _(fn: count, max)_, `inputLimit` _(fn: max)_, `inputLimitReached` _(fn: max)_,
+  `inputLimitFull` _(fn: max)_, `pastedAsFile` _(fn: chars)_, `dictatedAsFile` _(fn: chars)_,
+  `longTextRefused` _(fn: max)_ ([long pastes](#a-limit-on-the-message-box-long-pastes-as-files)),
+  `attachmentSaveFailed` _(fn: names)_ ([workspace](#workspace-virtual-file-system)), `commandGroups` _(map)_, `commandNeedsText` _(fn: name - a command that needs text, [your own commands](#your-own-commands))_, `commandUseExample` _(fn: title - a command's example)_, `commandDescriptions` _(map)_, `thinkingLevels` _(map)_.
+- **Voice** ([above](#voice-dictation-and-read-aloud)): `transcribing`, `micDenied`,
+  `micMissing`, `micBusy`, `micUnsupported`, `dictationFailed`,
   `voiceMessage` (a recording in words: the title of a chat it starts until its transcript is
-  there, the name of a message that is only a recording), `recording` *(fn: elapsed)*,
-  `recordingDone`, `recordingCancel`, `recordingLimit`, `audioAttachment` *(fn: name)*,
-  `audioDuration` *(fn: clock - a recording's length beside its player, `formatClock`)*,
+  there, the name of a message that is only a recording), `audioAttachment` _(fn: name)_,
+  `audioDuration` _(fn: clock - a recording's length beside its player, `formatClock`)_,
   `readAloud`, `readAloudPause`, `readAloudResume`, `readAloudStop`, `readAloudLoading`,
   `readAloudCode` (said in place of a code block; `''` skips it silently), `readAloudFailed`.
 - **A conversation by voice** ([above](#a-conversation-by-voice)): `microphone` and the `voice` group:
-  `title`, `lead`, `ways`, `endsBoth` *(fn: silence, time)*, `endsOne` *(fn: when)*, `afterSilence`
-  *(fn: minutes)*, `afterTime` *(fn: minutes)*, `bothInSettings`, `oneInSettings`, `headphones`,
-  `autopilotWarning`, `autopilotWarningNote` *(fn: mode)*, `begin`, `beginAsking`, `cancel`,
+  `title`, `lead`, `ways`, `endsBoth` _(fn: silence, time)_, `endsOne` _(fn: when)_, `afterSilence`
+  _(fn: minutes)_, `afterTime` _(fn: minutes)_, `bothInSettings`, `oneInSettings`, `headphones`,
+  `autopilotWarning`, `autopilotWarningNote` _(fn: mode)_, `begin`, `beginAsking`, `cancel`,
   `conversation`, `opening`, `listening`, `thinking`, `speaking`, `working`, `waiting`,
   `reconnecting`, `muted`, `closing`, `closingSilence`, `closingTime`, `hintOpening`,
   `hintListening`, `hintThinking`, `hintSpeaking`, `hintReconnecting`, `text`, `backToVoice`, `end`,
   `ended`, `autopilot`, `autopilotOff`, `showScreen`, `showChat`, `errorPermission`,
   `errorMicrophone`, `errorLost`, `errorNetwork`, `errorUnknown`, `networkHint`, `retry`,
-  `allowTitle`, `allow`, `sayYesOrNo`, `say` *(fn: allow, deny)*, `sayCode`, `buttonOnly`.
-- **Steering:** `placeholderBusy`, `steer`, `noAttachmentsWhileBusy`, `queuedWaiting`, `noteAt` *(map by
-  `round` / `step` / `final`)*, `undelivered` *(fn: n)*, `sendUndelivered`, `discardUndelivered`,
+  `allowTitle`, `allow`, `sayYesOrNo`, `say` _(fn: allow, deny)_, `sayCode`, `buttonOnly`.
+- **Voice turn by turn** ([above](#voice-turn-by-turn)): the `turns` group: `title`, `lead`,
+  `engines` _(fn: recognition, voice)_, `settings`, `autopilotWarning`, `autopilotWarningNote`
+  _(fn: mode)_, `sendingIn` _(fn: seconds)_, `working`, `reading`, `readingOn`, `hintListening`,
+  `hintUnfinished`, `hintWorking`, `hintCard`, `hintQuestion`, `hintAsking`, `hintReading`,
+  `hintResumed`, `problemTranscribe`, `problemSpeech`, `sendNow`, `paused`, `pausedHint`, `resume`,
+  `finishReading`, `readUpToHere`, `continuingFromHere`, `closedSilence`, `closedTime`,
+  `closedError`, `ended`, `needsRecognition`, `needsRecognitionHint`, `setUp`.
+- **Steering:** `placeholderBusy`, `steer`, `noAttachmentsWhileBusy`, `queuedWaiting`, `noteAt` _(map by
+  `round` / `step` / `final`)_, `undelivered` _(fn: n)_, `sendUndelivered`, `discardUndelivered`,
   `stopSubagent`, `subagentStopped`.
 - **A send before the agent is ready:** `sendWhenReady`, `sendWhenReadyButton`,
   `cancelSendWhenReady`, `notSentFailed`, `notSentUnavailable`, `notSentDisabled`.
-- **Other tabs:** `remoteRunning`, `remoteWaitingConsent`, `remoteGone`, `sessionBusy` *(fn: heldBy
-  `'another-tab'` / `'this-tab'`)*, `queuedForSession` *(fn: heldBy; what was sent, queued while this
-  tab's run waits for the session)*, `queuedForOtherTab` (what was sent to another tab's run, until
+- **Other tabs:** `remoteRunning`, `remoteWaitingConsent`, `remoteGone`, `sessionBusy` _(fn: heldBy
+  `'another-tab'` / `'this-tab'`)_, `queuedForSession` _(fn: heldBy; what was sent, queued while this
+  tab's run waits for the session)_, `queuedForOtherTab` (what was sent to another tab's run, until
   that tab answers), `fromAnotherTab`.
-- **Several chats at once** (`backgroundRuns`): `tooManyChatsAnswering` *(fn: the limit)* and
+- **Several chats at once** (`backgroundRuns`): `tooManyChatsAnswering` _(fn: the limit)_ and
   `deviceModelBusy` (why a run was not started), `chatNewAnswer` (the mark of an answer not looked
   at yet), `deleteAnsweringChat` (asked before a chat still being answered is deleted), `stopAll`
   (beside Send while more than one chat is answered).
-- **Files and saved chats:** `filesEmpty`, `upload`, `download`, `delete`, `preview`, `bytes` *(fn: n)*,
-  `historyEmpty`, `deleteChat`, `messagesCount` *(fn: n)*, `chatNotHere` (the chat `chatId` names is
+- **Files and saved chats:** `filesEmpty`, `upload`, `download`, `delete`, `preview`, `bytes` _(fn: n)_,
+  `historyEmpty`, `deleteChat`, `messagesCount` _(fn: n)_, `chatNotHere` (the chat `chatId` names is
   not saved in this browser).
 - **Search over chats and files:** `searchChats`, `searchFiles`, `searchClear`, `searching`,
-  `searchNothing`, `searchUnread`, `searchInTitle` *(fn: n)*, `searchInMessages` *(fn: n)*,
-  `searchByName` *(fn: n)*, `searchInText` *(fn: n)*, `searchMatches` *(fn: n)*, `searchResults`
-  *(fn: n - said to a screen reader)*.
-- **Subagent tree:** `subagentHelper`, `subagentStatus` *(map by `running` / `done` / `error` /
-  `stopped`)*, `subagentTokens` *(fn: tokens)*, `subagentTools` *(fn: names)*, `subagentNoTools`,
-  `subagentStarting`, `subagentStep` *(fn: place, step)*, `subagentWriting` (what a running one is
-  doing), `approvalLeadHelper` *(fn: role?, depth)*.
+  `searchNothing`, `searchUnread`, `searchInTitle` _(fn: n)_, `searchInMessages` _(fn: n)_,
+  `searchByName` _(fn: n)_, `searchInText` _(fn: n)_, `searchMatches` _(fn: n)_, `searchResults`
+  _(fn: n - said to a screen reader)_.
+- **Subagent tree:** `subagentHelper`, `subagentStatus` _(map by `running` / `done` / `error` /
+  `stopped`)_, `subagentTokens` _(fn: tokens)_, `subagentTools` _(fn: names)_, `subagentNoTools`,
+  `subagentStarting`, `subagentStep` _(fn: place, step)_, `subagentWriting` (what a running one is
+  doing), `approvalLeadHelper` _(fn: role?, depth)_.
 - **Graph node cards** (the graph window; a `PipelineLabelsProvider` above the chat wins):
   `graphEntry`, `graphDefaultModel`, `graphPlanning`, `graphReplanning`, `graphAnswering`,
-  `graphUsingTool` *(fn: name)*, `graphSkippedBy` *(map by `maxRuns` / `maxNodeVisits`)*.
+  `graphUsingTool` _(fn: name)_, `graphSkippedBy` _(map by `maxRuns` / `maxNodeVisits`)_.
 - **Files panel menu:** `filesMenu`, `filesDownloadAll`, `filesDeleteAll`,
-  `filesDeleteAllConfirm`, `filesZipTooLarge` *(fn: mb)*, `filesZipFailed`, `filesDeleteFailed`,
+  `filesDeleteAllConfirm`, `filesZipTooLarge` _(fn: mb)_, `filesZipFailed`, `filesDeleteFailed`,
   `filesNote`.
 - **Side panels' resize handles:** `resizeHistory`, `resizeFiles`.
-- **Image viewer:** `imageOpen` *(fn: name)*, `imagePrevious`, `imageNext`, `imageZoom`, `imageCount` *(fn: index, total)* (it also uses `close`, `download`, `fileDownload`).
-- **Media, decisions, search:** `mediaImage` *(fn: path)*, `mediaAudio` *(fn: path)*, `mediaFile`
-  *(fn: path)*, `mediaReferences` *(fn: names)*, `mediaReferencesUnused` *(fn: names)*,
-  `transcriptOf` *(fn: name)*, `transcriptNote`, `usageMedia` *(fn: calls, made - `calls` counts failed ones too; "pictures made" is `made.imagesGenerated`; `''` hides it)*,
-  `usageDecisions` *(fn: n)*, `decisionAccepted` *(fn: choice, confidence)*, `decisionFellBack`
-  *(fn: reason, detail)*, `decisionReasons` *(map by `low-confidence` / `invalid-choice` /
-  `invalid-confidence` / `error` / `timeout` / `needs-model`)*, `searchQuery`, `searchNoResults`,
-  `searchFiltered` *(fn: n)*, `searchTruncated`.
-- **Files of a turn:** `filesWritten` *(fn: n)*, `filesNamed` *(fn: n)*, `filesCount` *(fn: n)*, `showInFiles`, `fileKinds`
-  *(map by `html` / `markdown` / `csv` / `json` / `image` / `code` / `text` / `file`)*, `fileOpen`
-  *(fn: name)*, `fileClose` *(fn: name)*, `fileLinkOpen` *(fn: text, name - a link to a
-  workspace file in an answer, `WorkspaceFileLink`)*, `fileDownload` *(fn: name)*, `fileBy` *(fn: name)*,
-  `fileGone`, `fileNoPreview`, `fileCut` *(fn: chars)*, `fileShowRest`, `fileShowLess`,
-  `fileRendered`, `fileSource`, `closePreview`, `fileLines` *(fn: n)*.
+- **Image viewer:** `imageOpen` _(fn: name)_, `imagePrevious`, `imageNext`, `imageZoom`, `imageCount` _(fn: index, total)_ (it also uses `close`, `download`, `fileDownload`).
+- **Media, decisions, search:** `mediaImage` _(fn: path)_, `mediaAudio` _(fn: path)_, `mediaFile`
+  _(fn: path)_, `mediaReferences` _(fn: names)_, `mediaReferencesUnused` _(fn: names)_,
+  `transcriptOf` _(fn: name)_, `transcriptNote`, `usageMedia` _(fn: calls, made - `calls` counts failed ones too; "pictures made" is `made.imagesGenerated`; `''` hides it)_,
+  `usageDecisions` _(fn: n)_, `decisionAccepted` _(fn: choice, confidence)_, `decisionFellBack`
+  _(fn: reason, detail)_, `decisionReasons` _(map by `low-confidence` / `invalid-choice` /
+  `invalid-confidence` / `error` / `timeout` / `needs-model`)_, `searchQuery`, `searchNoResults`,
+  `searchFiltered` _(fn: n)_, `searchTruncated`.
+- **Files of a turn:** `filesWritten` _(fn: n)_, `filesNamed` _(fn: n)_, `filesCount` _(fn: n)_, `showInFiles`, `fileKinds`
+  _(map by `html` / `markdown` / `csv` / `json` / `image` / `code` / `text` / `file`)_, `fileOpen`
+  _(fn: name)_, `fileClose` _(fn: name)_, `fileLinkOpen` _(fn: text, name - a link to a
+  workspace file in an answer, `WorkspaceFileLink`)_, `fileDownload` _(fn: name)_, `fileBy` _(fn: name)_,
+  `fileGone`, `fileNoPreview`, `fileCut` _(fn: chars)_, `fileShowRest`, `fileShowLess`,
+  `fileRendered`, `fileSource`, `closePreview`, `fileLines` _(fn: n)_.
 - **HTML preview:** `htmlFrameTitle`, `htmlSandboxed`, `htmlNoNetwork`, `htmlSourceNote`,
-  `htmlScripts` *(fn: on)*, `htmlLinkedFiles` *(fn: names)*, `htmlTooLarge`, `htmlTaller`,
-  `htmlShorter`, `htmlFrameName` *(fn: path)*.
+  `htmlScripts` _(fn: on)_, `htmlLinkedFiles` _(fn: names)_, `htmlTooLarge`, `htmlTaller`,
+  `htmlShorter`, `htmlFrameName` _(fn: path)_.
 - **Consent:** `approvalLead`, `approve`, `alwaysAllow`, `deny`, `declinedReason`, `readOnlyTool`,
-  `consentWaiting`, `consentAllowed`, `consentDenied` *(fn: reason?)*, `consentUnanswered` (a request
+  `consentWaiting`, `consentAllowed`, `consentDenied` _(fn: reason?)_, `consentUnanswered` (a request
   still waiting in a chat read again).
-- **An MCP server's skill (its consent card):** `skillConsentLead` *(fn: server, skill)*,
-  `skillConsentSize` *(fn: bytes, files)*, `skillConsentByUri`, `skillConsentNested`
-  *(fn: enclosing)*, `skillConsentDynamic` (a generated skill: no checksums, the copy read is
+- **An MCP server's skill (its consent card):** `skillConsentLead` _(fn: server, skill)_,
+  `skillConsentSize` _(fn: bytes, files)_, `skillConsentByUri`, `skillConsentNested`
+  _(fn: enclosing)_, `skillConsentDynamic` (a generated skill: no checksums, the copy read is
   what is approved), `skillConsentNoFileListing` (its server cannot list its files),
-  `skillConsentPreview`, `skillConsentFiles` *(fn: paths, more)*, `skillConsentNote`
-  *(fn: server, consent)*, `skillConsentAllow`, `skillConsentAlways`, `skillConsentDeny`,
+  `skillConsentPreview`, `skillConsentFiles` _(fn: paths, more)_, `skillConsentNote`
+  _(fn: server, consent)_, `skillConsentAllow`, `skillConsentAlways`, `skillConsentDeny`,
   `skillConsentDeclined`.
-- **Questions from the agent (ask_user):** `questionLead`, `questionLeadHelper` *(fn: role?, depth)*,
-  `questionCount` *(fn: index, total)*, `questionSeveral` (under a question that takes several
+- **Questions from the agent (ask_user):** `questionLead`, `questionLeadHelper` _(fn: role?, depth)_,
+  `questionCount` _(fn: index, total)_, `questionSeveral` (under a question that takes several
   options), `questionSend`, `questionOther`, `questionOtherLabel` (the own-words field's label),
-  `questionSkip`, `questionExpiresIn` *(fn: time)*, `questionRemote` (another tab's question),
-  `questionAutomatic` *(fn: reason)*, `questionReasons` *(map by `timeout` / `stopped` /
-  `handler-error` / `invalid-answer` / `cannot-park`)*, `questionDismiss`.
+  `questionSkip`, `questionExpiresIn` _(fn: time)_, `questionRemote` (another tab's question),
+  `questionAutomatic` _(fn: reason)_, `questionReasons` _(map by `timeout` / `stopped` /
+  `handler-error` / `invalid-answer` / `cannot-park`)_, `questionDismiss`.
 - **Page context (the composer's chip):** `pageContextSharing` ("Sharing", before the keys),
   `pageContextNotSharing` (turned off for this message), `pageContextDontShare` (the switch),
   `pageContextAskedOnSend` (in place of the location before a send).
 - **Questions from MCP servers:** `elicitationTitle` (the prompt's accessible name),
-  `elicitationLead` *(fn: server)*, `elicitationLeadHelper` *(fn: server, role?)*, `elicitationDuring`,
-  `elicitationCount` *(fn: index, total)*, `elicitationFrom` *(fn: server; the caption over the
-  server's words)*, `elicitationRequired`, `elicitationChoose` (a select's empty choice),
-  `elicitationSubmit`, `elicitationDecline`, `elicitationCancel`, `elicitationErrors` *(map by
+  `elicitationLead` _(fn: server)_, `elicitationLeadHelper` _(fn: server, role?)_, `elicitationDuring`,
+  `elicitationCount` _(fn: index, total)_, `elicitationFrom` _(fn: server; the caption over the
+  server's words)_, `elicitationRequired`, `elicitationChoose` (a select's empty choice),
+  `elicitationSubmit`, `elicitationDecline`, `elicitationCancel`, `elicitationErrors` _(map by
   `required` / `tooShort` / `tooLong` / `email` / `uri` / `date` / `dateTime` / `notNumber` /
   `notInteger` / `belowMinimum` / `aboveMaximum` / `notAnOption` / `tooFew` / `tooMany`: fn: field,
-  limit?)*, `elicitationFix` *(fn: n)*, `elicitationUrlLead` *(fn: server)*, `elicitationUrlFull`,
+  limit?)_, `elicitationFix` _(fn: n)_, `elicitationUrlLead` _(fn: server)_, `elicitationUrlFull`,
   `elicitationOpen`, `elicitationOpened`, `elicitationUrlDone`, `elicitationUrlRefused`,
-  `elicitationExpiresIn` *(fn: time)*, `elicitationExpires`, `elicitationAutomatic` *(fn: server,
-  reason)*, `elicitationReasons` *(map by the core's reason: `timeout` / `step-timeout` / `aborted` /
+  `elicitationExpiresIn` _(fn: time)_, `elicitationExpires`, `elicitationAutomatic` _(fn: server,
+  reason)_, `elicitationReasons` _(map by the core's reason: `timeout` / `step-timeout` / `aborted` /
   `stopped` / `cap-per-call` / `cap-per-run` / `unsupported-schema` / `unsupported-mode` /
   `insecure-url` / `invalid-request` / `subagent` / `handler-error` / `invalid-answer` /
-  `after-failure` / `no-tool-call`)*, `elicitationDismiss`.
-- **MCP Apps:** `appFrom` *(fn: server)*, `appSandboxed`, `appWaiting`, `appWaitingFocus`, `appPromptsLabel` *(fn: server)*, `appTag`, `appsCount`
-  *(fn: n)*, `appLoading`, `appFailed` *(fn: reason)*, `appUnavailable` *(fn: server)*, `appHidden`,
-  `appShow`, `appMenu`, `appReload`, `appOpenPanel`, `appTaller`, `appHide`, `appServedBy` *(fn: server, uri)*,
-  `appInPanel`, `appBringBack`, `appClosePanel`, `appPanelNote` *(fn: server)*, `appFrameName`
-  *(fn: server)*, `appRan` *(fn: names)*, `appRefused`, `approvalLeadApp` *(fn: server)*,
-  `approvalFromApp` *(fn: server, readOnly)*, `appLinkLead` *(fn: server)*, `appLinkNote`,
-  `appLinkOpen`, `appCancel`, `appMessageLead` *(fn: server)*, `appMessageNote`,
+  `after-failure` / `no-tool-call`)_, `elicitationDismiss`.
+- **MCP Apps:** `appFrom` _(fn: server)_, `appSandboxed`, `appWaiting`, `appWaitingFocus`, `appPromptsLabel` _(fn: server)_, `appTag`, `appsCount`
+  _(fn: n)_, `appLoading`, `appFailed` _(fn: reason)_, `appUnavailable` _(fn: server)_, `appHidden`,
+  `appShow`, `appMenu`, `appReload`, `appOpenPanel`, `appTaller`, `appHide`, `appServedBy` _(fn: server, uri)_,
+  `appInPanel`, `appBringBack`, `appClosePanel`, `appPanelNote` _(fn: server)_, `appFrameName`
+  _(fn: server)_, `appRan` _(fn: names)_, `appRefused`, `approvalLeadApp` _(fn: server)_,
+  `approvalFromApp` _(fn: server, readOnly)_, `appLinkLead` _(fn: server)_, `appLinkNote`,
+  `appLinkOpen`, `appCancel`, `appMessageLead` _(fn: server)_, `appMessageNote`,
   `appMessageAccept`, `appMessageDiscard`, `appFullscreenBadge`, `appFullscreenExit`, `appFullscreenEnter`,
-  `appFullscreenKey`, `appDownloadLead` *(fn: server)*, `appDownloadType` *(fn: mimeType)*,
-  `appDownloadSize` *(fn: bytes)*, `appDownloadSource` *(fn: source, server)*, `appDownloadNote`,
-  `appDownloadSave`, `appSamplingLead` *(fn: server)*, `appSamplingSystem`, `appSamplingRole`
-  *(fn: role)*, `appSamplingImages` *(fn: n)*, `appSamplingTokens` *(fn: tokens, asked)*,
+  `appFullscreenKey`, `appDownloadLead` _(fn: server)_, `appDownloadType` _(fn: mimeType)_,
+  `appDownloadSize` _(fn: bytes)_, `appDownloadSource` _(fn: source, server)_, `appDownloadNote`,
+  `appDownloadSave`, `appSamplingLead` _(fn: server)_, `appSamplingSystem`, `appSamplingRole`
+  _(fn: role)_, `appSamplingImages` _(fn: n)_, `appSamplingTokens` _(fn: tokens, asked)_,
   `appSamplingNote`, `appSamplingAllow`, `appSamplingAlways`, `appSamplingDeny`.
-- **Models on this device** (`<DeviceModels>`, `<dd-device-models>`): `deviceModels` *(group, merged
-  key by key)* - `title`, `bytes` *(fn: n - how every size is written)*, `size` *(fn: size)*,
-  `sizeMemory` *(fn: size, memory)*, `onDevice`, `partial`, `selected`, `licence`, `licenceOnCard`,
+- **Models on this device** (`<DeviceModels>`, `<dd-device-models>`): `deviceModels` _(group, merged
+  key by key)_ - `title`, `bytes` _(fn: n - how every size is written)_, `size` _(fn: size)_,
+  `sizeMemory` _(fn: size, memory)_, `onDevice`, `partial`, `selected`, `licence`, `licenceOnCard`,
   `nonCommercial`, `commercialLimited`, `fitHeavy`, `fitUnknown`, `fitTooBig`, `fitUnsupported`,
-  `download`, `resume`, `stop`, `delete`, `cancel`, `progress` *(fn: percent)*, `progressBytes`
-  *(fn: loaded, total)*, `stopped`, `failed`, `ready` *(fn: model, size)*, `kept`, `mayEvict`,
-  `consentTitle` *(fn: model)*, `consentText` *(fn: size)*, `consentFrom` *(fn: hosts)*,
-  `consentLicence`, `consentOk` *(fn: size)*, `deleteAsk` *(fn: model, size)*, `total` *(fn: size)*,
-  `overLimit` *(fn: total, limit)*, `overLimitAfter` *(fn: total, limit)*, `showAll`, `showFewer`,
+  `download`, `resume`, `stop`, `delete`, `cancel`, `progress` _(fn: percent)_, `progressBytes`
+  _(fn: loaded, total)_, `stopped`, `failed`, `ready` _(fn: model, size)_, `kept`, `mayEvict`,
+  `consentTitle` _(fn: model)_, `consentText` _(fn: size)_, `consentFrom` _(fn: hosts)_,
+  `consentLicence`, `consentOk` _(fn: size)_, `deleteAsk` _(fn: model, size)_, `total` _(fn: size)_,
+  `overLimit` _(fn: total, limit)_, `overLimitAfter` _(fn: total, limit)_, `showAll`, `showFewer`,
   `groupChat`, `groupImages`, `groupSpeechToText`, `groupTextToSpeech`, `groupEmbeddings`, `groupOther` (the
   sections' headings).
-

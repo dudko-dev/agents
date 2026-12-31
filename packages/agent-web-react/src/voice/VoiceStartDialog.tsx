@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../index.js'
 import { SettledButton } from './SettledButton.js'
 import { cx, useIsoLayoutEffect } from './shared.js'
@@ -18,6 +18,13 @@ export interface VoiceStartDialogProps {
   warnAutopilot?: boolean
   /** The approval mode's name now (default: the labels' "Ask"). */
   approvalModeName?: string
+  /** The dialog of another voice mode (voice turn by turn): its heading, first sentences, what
+   * stands under them, and the autopilot warning's words. Each defaults to the conversation's. */
+  title?: ReactNode
+  lead?: ReactNode
+  about?: ReactNode
+  autopilotWarning?: string
+  autopilotNote?: string
   labels?: AgentLabelsOverride
   className?: string
 }
@@ -59,6 +66,11 @@ export const VoiceStartDialog = ({
   limits,
   warnAutopilot,
   approvalModeName,
+  title,
+  lead,
+  about,
+  autopilotWarning,
+  autopilotNote,
   labels,
   className,
 }: VoiceStartDialogProps) => {
@@ -121,11 +133,12 @@ export const VoiceStartDialog = ({
             onScroll={(e) => markMore(e.currentTarget)}
           >
             <h2 className="awr-voicedialog__title" id={`${id}-title`}>
-              {L.voice.title}
+              {title ?? L.voice.title}
             </h2>
             <p className="awr-voicedialog__lead" id={`${id}-lead`}>
-              {L.voice.lead}
+              {lead ?? L.voice.lead}
             </p>
+            {about}
             {ways.length > 0 && (
               <fieldset className="awr-voicedialog__ways">
                 <legend className="awr-voicesr">{L.voice.ways}</legend>
@@ -161,9 +174,10 @@ export const VoiceStartDialog = ({
             <p className="awr-voicedialog__notes">{notesOf(limits, L)}</p>
             {warnAutopilot && (
               <div className="awr-voicedialog__warn">
-                <strong>{L.voice.autopilotWarning}</strong>
+                <strong>{autopilotWarning ?? L.voice.autopilotWarning}</strong>
                 <p>
-                  {L.voice.autopilotWarningNote(approvalModeName ?? L.modes['ask-writes'].label)}
+                  {autopilotNote ??
+                    L.voice.autopilotWarningNote(approvalModeName ?? L.modes['ask-writes'].label)}
                 </p>
               </div>
             )}

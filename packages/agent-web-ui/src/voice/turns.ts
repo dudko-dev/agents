@@ -68,6 +68,8 @@ export interface VoiceTurnsSnapshot {
     readonly from: number
     readonly byVoice: boolean
   }
+  /** The last answer's reading stopped before its end (`ChatMessage.heardUpTo`). */
+  readonly unfinished?: boolean
   /** The agent waits for the person, and only a card can answer. */
   readonly waiting?: 'card' | 'question'
   /** With `asking`: the request the voice may answer. */
@@ -112,8 +114,12 @@ export interface VoiceTurnsOptions extends Pick<
   silenceTimeoutMs?: number
   /** Switched off after this long in all (default: never). */
   maxDurationMs?: number
-  /** Send the words another way (default: `chat.run(words, { byVoice: true })`). */
-  send?: (words: string) => void
+  /**
+   * Send the words another way (default: `chat.run(words, { byVoice: true })`): the message box's,
+   * with what is attached to it. `false`, now or later, when they did not go - the mode then waits
+   * for the person.
+   */
+  send?: (words: string) => void | boolean | Promise<boolean>
   /** Keeps the screen on while the mode is (default: `navigator.wakeLock`); tests. */
   wakeLock?: () => Promise<{ release: () => Promise<void> } | undefined>
   /** A monotonic clock in ms and its timers (tests). */
@@ -140,6 +146,8 @@ export interface VoiceTurns {
   resume(): void
   /** Stop the reading; where it stopped is kept. */
   stopReading(): void
+  /** From here on the calls the agent asks about wait for the person. */
+  autopilotOff(): void
   /** Read an answer aloud, from its start. */
   read(messageId: string): void
   /** Read on from where the reading stopped (`ChatMessage.heardUpTo`). */
@@ -268,6 +276,7 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
     [...segments.map((s) => s.text), partial].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()
 
   const publish = () => {
+    const unfinished = status !== 'off' && lastAnswer()?.heardUpTo !== undefined
     const next: VoiceTurnsSnapshot = {
       status,
       words: wordsNow(),
@@ -276,6 +285,7 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
       seconds,
       ...(countdown ? { countdown: { ms: countdownMs, secondsLeft: countdown.secondsLeft } } : {}),
       ...(reading ? { reading } : {}),
+      ...(unfinished ? { unfinished } : {}),
       ...(waiting ? { waiting } : {}),
       ...(asked ? { approvalId: asked } : {}),
       ...(problem ? { problem } : {}),
@@ -371,10 +381,18 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
     reading = undefined
     to('working')
     const mine = session
-    if (options.send) options.send(text)
-    else void chat.run(text, { byVoice: true }).catch(() => {})
-    // Refused at once: the chat says why and has the words; the person has to act.
-    if (mine === session && !chat.getSnapshot().isRunning && !running) to('paused')
+    // Refused: the chat says why and has the words; the person has to act.
+    const refused = () => {
+      if (mine === session && status === 'working' && !chat.getSnapshot().isRunning && !running)
+        to('paused')
+    }
+    if (!options.send) {
+      void chat.run(text, { byVoice: true }).catch(() => {})
+      return refused()
+    }
+    const sent = options.send(text)
+    if (sent === false) refused()
+    else if (typeof sent === 'object') void sent.then((went) => went || refused(), refused)
   }
 
   // ── reading aloud ──
@@ -634,7 +652,7 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
     // (Looked at again once the microphone is open.)
     if (status === 'opening' || status === 'paused') return
     if (running) return work()
-    if (!was) return
+    if (!was) return publish()
     // The agent's turn is over: its answer is read, unless it was stopped or failed.
     const answer = lastAnswer()
     const fresh = answer && !seen.has(answer.id)
@@ -831,6 +849,11 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
       if (status !== 'reading') return
       stopSound()
       listen()
+    },
+    autopilotOff() {
+      if (!autopilot) return
+      autopilot = false
+      publish()
     },
     read(messageId) {
       if (!on() || status === 'working' || status === 'asking' || status === 'opening') return

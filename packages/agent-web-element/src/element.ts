@@ -439,7 +439,7 @@ export class AgentChatElement extends Base {
 
   /**
    * The message box: `false` hides it; an object gives its options (`commands`, `model`,
-   * `thinking`, `attachments`, `convertFile`, `speech`, `voiceMessage`, `longText`, …: data and
+   * `thinking`, `attachments`, `convertFile`, `speech`, `longText`, …: data and
    * plain functions - see `COMPOSER_OPTION_KEYS`).
    */
   get composer(): unknown {
@@ -584,7 +584,7 @@ export class AgentChatElement extends Base {
   }
 
   /**
-   * Text only (no "+", no paste or drop of files, no dictation, no voice message). Default: true
+   * Text only (no "+", no paste or drop of files, no dictation, no voice). Default: true
    * with `backend`, else false. Wins over the `text-only` attribute.
    */
   get textOnly(): boolean {

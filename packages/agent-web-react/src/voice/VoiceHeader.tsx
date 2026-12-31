@@ -10,6 +10,8 @@ export interface VoiceTimerProps {
   /** A tap, and what it does (the button's name). Without them it is a plain indicator. */
   onClick?: () => void
   action?: string
+  /** What the indicator is of (default: the conversation). */
+  name?: string
   labels?: AgentLabelsOverride
   className?: string
 }
@@ -20,6 +22,7 @@ export const VoiceTimer = ({
   compact,
   onClick,
   action,
+  name,
   labels,
   className,
 }: VoiceTimerProps) => {
@@ -29,7 +32,7 @@ export const VoiceTimer = ({
       <span className="awr-voicechip__dot" aria-hidden="true" />
       {!compact && (
         <>
-          <span className="awr-voicechip__word">{L.voice.conversation}</span>
+          <span className="awr-voicechip__word">{name ?? L.voice.conversation}</span>
           <span aria-hidden="true">·</span>
         </>
       )}
@@ -41,14 +44,16 @@ export const VoiceTimer = ({
     <button
       type="button"
       className={names}
-      aria-label={action ? `${L.voice.conversation}: ${action}` : L.voice.conversation}
+      aria-label={
+        action ? `${name ?? L.voice.conversation}: ${action}` : (name ?? L.voice.conversation)
+      }
       title={action}
       onClick={onClick}
     >
       {content}
     </button>
   ) : (
-    <span className={names} role="timer" aria-label={L.voice.title}>
+    <span className={names} role="timer" aria-label={name ?? L.voice.title}>
       {content}
     </span>
   )
