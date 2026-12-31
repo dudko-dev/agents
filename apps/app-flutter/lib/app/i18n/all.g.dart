@@ -185,6 +185,7 @@ const appWordKeys = <String>[
   'chat.fitOverheadDevice',
   'chat.fitTooLong',
   'chat.noFileWritten',
+  'chat.noToolCalls',
   'chat.orchestrateHint',
   'chat.provider',
   'chat.settings',

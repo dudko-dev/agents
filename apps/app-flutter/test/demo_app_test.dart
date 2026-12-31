@@ -2617,6 +2617,42 @@ void main() {
     expect(said(stored!.recentModels), '$other,$second');
   });
 
+  testWidgets('a model chosen that cannot take tools says so in the menu', (tester) async {
+    // A server of the person's own that lists a model with no tool calls.
+    final server = MockClient((request) async {
+      if (request.url.path != '/v1/models') return http.Response('not here', 404);
+      return http.Response(
+        jsonEncode({
+          'data': [
+            {'id': 'able-70b'},
+            {
+              'id': 'plain-70b',
+              'supported_parameters': ['temperature'],
+            },
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final h = await harness(tester, googleKey: false);
+    final app = await pumpApp(tester, h, listingClient: server);
+    await tap(tester, find.byKey(const ValueKey('provider-add-server')));
+    await type(tester, 'server-url', 'https://gateway.test/v1');
+    await tap(tester, find.byKey(const ValueKey('server-connect')));
+    if (app.screens.isNotEmpty) await tap(tester, find.byKey(const ValueKey('screen-close')));
+    chatOf(tester).model!.onSelect!(Quick.all);
+    await settle(tester);
+    await tap(tester, find.byKey(const ValueKey('picker-show-all')));
+    final provider = app.choice.servers.single.provider;
+    await tap(tester, find.byKey(ValueKey('pick-model-$provider|plain-70b')));
+    final row = chatOf(
+      tester,
+    ).model!.options.firstWhere((o) => parseQuickId(o.id)?.choice?.id == 'plain-70b');
+    expect(row.group, contains('no tool calling'));
+    expect(row.group, contains('tools through instructions'));
+  });
+
   testWidgets('Settings → Providers names who answers; "Use for the chat" makes it so', (
     tester,
   ) async {
