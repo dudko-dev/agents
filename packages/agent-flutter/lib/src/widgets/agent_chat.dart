@@ -2022,6 +2022,16 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
           coarse: widget.coarsePointer ?? ChatPointerScope.coarseOf(context),
           child: panel,
         );
+        // Always a row, so that a column that comes beside the chat takes nothing from what the
+        // chat keeps (the typed words, the transcript's place).
+        panel = Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: panel),
+            if (talk?.side case final side?)
+              SizedBox(width: math.min(300, box.maxWidth * 0.32), child: side),
+          ],
+        );
         final style = t.text();
         return ChatMotionScope(
           motion: widget.motion,

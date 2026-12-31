@@ -14,10 +14,13 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/labels.dart';
+import '../../theme/theme.dart';
 import '../../widgets/giving_column.dart';
 import '../../widgets/voice_slot.dart';
 import '../session/approvals.dart';
 import '../session/session.dart';
+import '../session/tasks.dart';
+import '../session/tasks_view.dart';
 import '../session/view.dart';
 import 'approval.dart';
 import 'bar.dart';
@@ -26,11 +29,14 @@ import 'header.dart';
 import 'options.dart';
 import 'parts.dart';
 import 'screen.dart';
+import 'tasks.dart';
 
 /// The screen of a conversation by voice, for `AgentChat(voice: controller)`: the header's button
 /// and indicator, the bar in the message box's place, the screen on a narrow or low chat and the
 /// dialog before a start. It is driven by [state]; the host starts and ends the conversation in
-/// [onStart] and [onEnd]. Dispose it with the widget that made it.
+/// [onStart] and [onEnd]. With [tasks] the list of background tasks is drawn: on the screen, over
+/// the bar or in a column beside a wide chat, also after the conversation while they go on.
+/// Dispose it with the widget that made it.
 class VoiceScreenController extends ChangeNotifier implements AgentChatVoice {
   VoiceScreenController({
     required this.state,
@@ -44,10 +50,13 @@ class VoiceScreenController extends ChangeNotifier implements AgentChatVoice {
     this.onDismiss,
     this.onWayChange,
     this.levels,
+    this.tasks,
+    this.onStopTask,
     VoiceScreenOptions options = const VoiceScreenOptions(),
   }) : _options = options {
     _wasOn = _on;
     state.addListener(_changed);
+    tasks?.addListener(_tasksChanged);
     _drawn = _shape();
   }
 
@@ -86,6 +95,13 @@ class VoiceScreenController extends ChangeNotifier implements AgentChatVoice {
   /// Without it `state.level` is shown.
   final ValueListenable<double>? levels;
 
+  /// The background tasks (`VoiceChatSnapshot.tasks`). The request on the screen says which task
+  /// asks it; without this there is no list.
+  final ValueListenable<List<VoiceChatTask>>? tasks;
+
+  /// Stop one (`VoiceChat.stopTask`); false: it could not be. Without it there is no Stop.
+  final bool Function(String id)? onStopTask;
+
   VoiceScreenOptions get options => _options;
   VoiceScreenOptions _options;
   set options(VoiceScreenOptions value) {
@@ -102,6 +118,15 @@ class VoiceScreenController extends ChangeNotifier implements AgentChatVoice {
   var _putAway = false;
   var _wasOn = false;
   VoiceStartChoice? _last;
+  // The tasks the person has stopped, and the ended ones put away (new ones are shown again).
+  final _stopping = <String>{};
+  var _away = const <String>{};
+  // Requests of tasks whose card had no room in a row: the chat shows them. A taller window (a
+  // phone turned upright) may have it, so it is measured again.
+  final _noRoom = <String>{};
+  var _height = 0.0;
+  // What of the list is drawn otherwise: a Stop said.
+  final _listChanged = ValueNotifier(0);
   Route<void>? _dialog;
   var _disposed = false;
   late Object _drawn;
@@ -131,8 +156,60 @@ class VoiceScreenController extends ChangeNotifier implements AgentChatVoice {
     _ => state.value.approval,
   };
 
+  List<VoiceChatTask> get _tasks => [
+    for (final task in tasks?.value ?? const <VoiceChatTask>[])
+      if (!task.isOver || !_away.contains(task.id)) task,
+  ];
+
+  /// What only the chat can show brings the chat into view, as the host's `needsChat` does.
+  bool get _needsChat =>
+      _options.needsChat ||
+      voiceTasksNeedChat(
+        _tasks,
+        asking: state.value.approval?.id,
+        stopping: _stopping,
+        noRoom: _noRoom,
+      );
+
+  /// The request as the views draw it: it says which task asks.
+  VoiceViewApproval _named(VoiceViewApproval approval) {
+    final asks = voiceTaskOfApproval(tasks?.value ?? const [], id: approval.id);
+    return asks == null ? approval : approval.withTask(voiceTaskTitle(asks));
+  }
+
+  VoiceViewState _namedState(VoiceViewState now) => switch (now.approval) {
+    final approval? => now.copyWith(approval: _named(approval)),
+    null => now,
+  };
+
   /// What the chat itself is drawn from: the rest is drawn by the parts, from [state].
-  Object _shape() => (_on, _active, _asked?.id, _text, _chat);
+  Object _shape() => (_on, _active, _asked?.id, _text, _chat, _tasks.isEmpty, _needsChat);
+
+  void _tasksChanged() {
+    _noteFocus();
+    _tell();
+  }
+
+  void _stopTask(String id) {
+    final stop = onStopTask;
+    if (stop == null || _stopping.contains(id) || !stop(id) || _disposed) return;
+    _stopping.add(id);
+    _listChanged.value++;
+    _tell();
+  }
+
+  void _putTasksAway() {
+    _noteFocus();
+    _away = {for (final task in tasks?.value ?? const <VoiceChatTask>[]) task.id};
+    _listChanged.value++;
+    _tell();
+  }
+
+  void _crowded(String id) {
+    if (_disposed || !_noRoom.add(id)) return;
+    _noteFocus();
+    _tell();
+  }
 
   void _changed() {
     _noteFocus();
@@ -291,13 +368,36 @@ class VoiceScreenController extends ChangeNotifier implements AgentChatVoice {
     onSendOverheard: onSendOverheard,
   );
 
+  /// The list where [screen] is true on the voice screen, else over the bar (a line that opens
+  /// it) or, not [compact], in a column beside the chat.
+  Widget _list({required bool screen, required bool compact}) => ListenableBuilder(
+    listenable: Listenable.merge([tasks, state, _listChanged]),
+    builder: (context, _) => VoiceTaskList(
+      tasks: _tasks,
+      onStop: onStopTask == null ? null : _stopTask,
+      stopping: _stopping,
+      compact: compact,
+      titled: !screen,
+      ended: !_on,
+      // Beside the transcript and over the bar the chat's own card is in view.
+      onAnswer: screen ? onAnswer : null,
+      asking: state.value.approval?.id,
+      onNoRoom: _crowded,
+      onDismiss: _on ? null : _putTasksAway,
+    ),
+  );
+
   @override
   AgentChatVoiceParts parts(BuildContext context, {required bool compact, bool composer = true}) {
     // The layout may change with this drawing, and a view with it.
     _noteFocus();
-    final screen = !_text && compact && !_chat && !_options.needsChat;
+    final height = MediaQuery.sizeOf(context).height;
+    if (height > _height) _noRoom.clear();
+    _height = height;
+    final screen = !_text && compact && !_chat && !_needsChat;
     final active = _active;
     final asked = _asked;
+    final listed = _tasks.isNotEmpty;
     final VoidCallback? toggle;
     final String? action;
     if (_text) {
@@ -339,47 +439,91 @@ class VoiceScreenController extends ChangeNotifier implements AgentChatVoice {
               key: const ValueKey('voice-screen'),
               focusNode: _screenFocus,
               skipTraversal: true,
-              child: ValueListenableBuilder(
-                valueListenable: state,
-                builder: (context, now, _) => VoiceScreen(
-                  state: now,
+              child: ListenableBuilder(
+                listenable: Listenable.merge([state, tasks]),
+                builder: (context, _) => VoiceScreen(
+                  state: _namedState(state.value),
                   actions: _actions,
                   levels: levels,
                   onAnswer: onAnswer,
                   onText: () => _show(text: true),
+                  tasks: _tasks.isEmpty ? null : _list(screen: true, compact: false),
                 ),
               ),
             )
           : null,
-      dock: active && !screen ? _dock(asked) : null,
+      dock: _docked(
+        above: listed && compact && !(active && screen)
+            ? _list(screen: false, compact: true)
+            : null,
+        bar: active && !screen ? _dock() : null,
+        asking: asked != null,
+      ),
       dockAlone: active && !screen && !_text,
+      side: listed && !compact ? _VoiceSide(list: _list(screen: false, compact: false)) : null,
       extra: _VoiceExtra(controller: this),
     );
   }
 
-  Widget _dock(VoiceViewApproval? asked) => Padding(
+  /// Over the message box: the tasks, and the request and the bar of a conversation under them.
+  /// The list gives way, the bar's buttons stay whole. Where even the list's line has no room
+  /// (large text, a phone on its side) a request is shown without the list, and else all of it
+  /// scrolls, the bar in view.
+  Widget? _docked({Widget? above, Widget? bar, required bool asking}) {
+    if (above == null) return bar;
+    final list = Padding(
+      key: const ValueKey('voice-tasks-dock'),
+      padding: const EdgeInsets.only(bottom: 8),
+      child: above,
+    );
+    if (bar == null) return list;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final em = emOf(context);
+        // The list's line; the bar; a request's least.
+        final line = math.max(44.0, 3.5 * em) + 8;
+        final need =
+            line + math.max(56.0, 2.6 * em) + (asking ? math.min(120.0, box.maxHeight / 2) + 8 : 0);
+        if (box.maxHeight >= need) {
+          return GivingColumn(gives: 0, least: line, children: [list, bar]);
+        }
+        // Never a request scrolled so that Allow is seen without what it allows.
+        if (asking) return bar;
+        return ReachableScroll(
+          newest: true,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [list, bar],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _dock() => Padding(
     key: const ValueKey('voice-dock'),
     padding: EdgeInsets.only(bottom: _text ? 0 : 8),
     child: Focus(
       focusNode: _barFocus,
       skipTraversal: true,
-      child: ValueListenableBuilder(
-        valueListenable: state,
+      child: ListenableBuilder(
+        listenable: Listenable.merge([state, tasks]),
         // The request gives way to the bar, whose buttons stay - but never all of its room.
-        builder: (context, now, _) => LayoutBuilder(
+        builder: (context, _) => LayoutBuilder(
           builder: (context, box) => GivingColumn(
             gives: 0,
             gap: 8,
-            least: math.min(120, box.maxHeight / 2),
+            least: _asked == null ? 0 : math.min(120, box.maxHeight / 2),
             children: [
               if (_asked case final approval?)
-                VoiceApprovalCard(approval: approval, onAnswer: onAnswer)
+                VoiceApprovalCard(approval: _named(approval), onAnswer: onAnswer)
               else
                 const SizedBox.shrink(),
               SingleChildScrollView(
                 primary: false,
                 child: VoiceBar(
-                  state: now,
+                  state: state.value,
                   actions: _actions,
                   levels: levels,
                   onVoice: _text ? () => _show(text: false, chat: false) : null,
@@ -412,12 +556,34 @@ class VoiceScreenController extends ChangeNotifier implements AgentChatVoice {
   void dispose() {
     _disposed = true;
     state.removeListener(_changed);
+    tasks?.removeListener(_tasksChanged);
+    _listChanged.dispose();
     _closeDialog();
     // The chat's widgets let go of them first.
     for (final node in [_screenFocus, _barFocus, _headFocus, _entryFocus]) {
       node.dispose();
     }
     super.dispose();
+  }
+}
+
+/// The column of the list beside a wide chat.
+class _VoiceSide extends StatelessWidget {
+  const _VoiceSide({required this.list});
+  final Widget list;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    return Container(
+      key: const ValueKey('voice-side'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
+      decoration: BoxDecoration(
+        color: t.cardBg,
+        border: BorderDirectional(start: BorderSide(color: t.border)),
+      ),
+      child: Align(alignment: Alignment.topCenter, child: list),
+    );
   }
 }
 
@@ -624,6 +790,15 @@ class _VoiceExtraState extends State<_VoiceExtra> {
     final covered = AgentChatVoiceCover.of(context) || _headless;
     return Stack(
       children: [
+        if (_c.tasks case final tasks?)
+          Align(
+            alignment: AlignmentDirectional.bottomStart,
+            child: ListenableBuilder(
+              listenable: Listenable.merge([tasks, _c._listChanged]),
+              builder: (context, _) =>
+                  VoiceTasksAnnouncer(tasks: tasks.value, stopping: {..._c._stopping}),
+            ),
+          ),
         Align(
           alignment: AlignmentDirectional.topStart,
           child: ValueListenableBuilder(

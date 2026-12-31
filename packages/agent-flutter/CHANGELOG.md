@@ -7,6 +7,10 @@
   (`VoiceTasksOptions.limits`, or a host's board) that is used up is asked about, and nothing
   starts until the person says yes. Breaking for a host's own `ChatTaskHost`: `keep`, `spent`,
   `ask`.
+- **The list of background tasks**: `VoiceScreenController(tasks:, onStopTask:)` lists them on the
+  screen of a conversation, over the bar and the message box and beside a wide chat, also after the
+  conversation (`VoiceTaskList`); a request says which task asks.
+  `AgentChatVoiceParts.side` is a column beside a wide chat.
 - `McpServersPanel(approvalMode:)`: each tool and group says what happens to a call now under the
   chat's mode and the person's permission. A tool with an interface is marked, and its row says
   when apps are off for the server.

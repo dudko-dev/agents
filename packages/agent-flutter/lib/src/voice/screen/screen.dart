@@ -28,12 +28,17 @@ class VoiceScreen extends StatefulWidget {
     required this.onAnswer,
     required this.onText,
     this.levels,
+    this.tasks,
   });
   final VoiceViewState state;
   final VoiceActions actions;
   final void Function(String id, VoiceApprovalDecision decision) onAnswer;
   final VoidCallback onText;
   final ValueListenable<double>? levels;
+
+  /// The list of background tasks (`VoiceTaskList`): in the room under the words; over a request
+  /// and, on a phone on its side, a failure it gives way.
+  final Widget? tasks;
 
   @override
   State<VoiceScreen> createState() => _VoiceScreenState();
@@ -75,8 +80,9 @@ class _VoiceScreenState extends State<VoiceScreen> {
     final failed = phase == VoicePhase.error;
     final approval = failed || phase == VoicePhase.closing ? null : state.approval;
     final card = approval != null;
-    // Words or a card that take what they need leave the circle less room.
-    final tall = card || failed;
+    final tasks = card ? null : widget.tasks;
+    // Words, a card or a list that take what they need leave the circle less room.
+    final tall = card || failed || tasks != null;
 
     // The stylesheet's container queries: a phone on its side; low; very low.
     final side = w >= 34 * em && h <= 430;
@@ -212,8 +218,20 @@ class _VoiceScreenState extends State<VoiceScreen> {
           : math.min(0.38 * h, 0.17 * w).clamp(64.0, 120.0);
       final circleOf = Padding(padding: EdgeInsets.all(size * 0.1), child: orb(size));
       final column = card || failed;
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      // A list goes under the row, which moves up for it and, if it must, gets less high.
+      final listed = failed ? null : tasks;
+      // Room for the list's line and two rows, where the height has it.
+      final need = math.min(math.max(10 * em, 96.0), 0.45 * h);
+      var words = math.min(11.75 * em, room);
+      var rowHeight = h;
+      var above = 0.0;
+      if (listed != null) {
+        rowHeight = math.max(size * 1.2, math.min(words, math.max(0.0, room - need)));
+        words = math.min(words, rowHeight);
+        above = math.max(0.0, math.min((h - rowHeight) / 2, h - rowHeight - need));
+      }
+      final row = Padding(
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: listed == null ? 8 : 0),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -260,12 +278,7 @@ class _VoiceScreenState extends State<VoiceScreen> {
                             ],
                           ),
                         )
-                      : copy(
-                          math.min(11.75 * em, room),
-                          gap: 0.5 * em,
-                          size: t.fontSize * 1.2,
-                          start: true,
-                        ),
+                      : copy(words, gap: 0.5 * em, size: t.fontSize * 1.2, start: true),
                 ),
               ),
             ],
@@ -291,6 +304,21 @@ class _VoiceScreenState extends State<VoiceScreen> {
                         spacing: (0.02 * w).clamp(8.0, 20.0),
                         children: buttons,
                       ),
+              ),
+            ),
+          ],
+        ),
+      );
+      if (listed == null) return row;
+      return Padding(
+        padding: EdgeInsets.only(top: above),
+        child: Column(
+          children: [
+            SizedBox(height: rowHeight, child: row),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                child: Align(alignment: Alignment.topCenter, child: listed),
               ),
             ),
           ],
@@ -347,6 +375,33 @@ class _VoiceScreenState extends State<VoiceScreen> {
                   ),
                 head(named: false, size: stateSize),
                 if (why.isNotEmpty) ...[SizedBox(height: 0.9 * em), caption],
+                // After a failure the tasks go on: they stay in view, and the screen scrolls.
+                if (tasks != null) ...[const SizedBox(height: 12), tasks],
+              ],
+            ),
+          ),
+        );
+      }
+      if (tasks != null) {
+        // A smaller circle at the top and shorter words: all under them is the list's, the same
+        // room whatever it holds.
+        final size = (0.17 * h).clamp(64.0, 140.0);
+        final words = 9.6 * em;
+        final height = math.max(room, size * 1.15 + 18 + words + 8 + 7.8 * em);
+        return ReachableScroll(
+          child: SizedBox(
+            height: height,
+            child: Column(
+              children: [
+                Padding(
+                  padding: EdgeInsets.only(top: size * 0.1, bottom: size * 0.05 + 18),
+                  child: orb(size),
+                ),
+                copy(words, gap: 0.9 * em, size: stateSize),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: Align(alignment: Alignment.topCenter, child: tasks),
+                ),
               ],
             ),
           ),

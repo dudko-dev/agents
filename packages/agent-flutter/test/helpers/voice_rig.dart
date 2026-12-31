@@ -3,6 +3,7 @@
 
 import 'dart:io';
 
+import 'package:dudko_agent/dudko_agent.dart' show TaskState;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_flutter/voice_screen.dart';
 import 'package:dudko_agent_flutter/voice_session.dart';
@@ -182,6 +183,7 @@ class VoiceRig {
     VoidCallback? retry,
     ValueListenable<double>? levels,
     this.startsAtOnce = false,
+    bool stop = true,
   }) : state = ValueNotifier(start) {
     voice = VoiceScreenController(
       state: state,
@@ -199,12 +201,20 @@ class VoiceRig {
       onRetry: retry,
       onDismiss: () => calls.add('dismiss'),
       onWayChange: (id) => calls.add('way:$id'),
+      tasks: tasks,
+      onStopTask: stop
+          ? (id) {
+              calls.add('stop:$id');
+              return canStop;
+            }
+          : null,
     );
     addTearDown(() async {
       // The chat lets go of the controller first.
       await tester.pumpWidget(const SizedBox());
       voice.dispose();
       state.dispose();
+      tasks.dispose();
       chat.dispose();
       tester.view.reset();
     });
@@ -212,6 +222,12 @@ class VoiceRig {
 
   final WidgetTester tester;
   final ValueNotifier<VoiceViewState> state;
+
+  /// The background tasks the screen is given.
+  final tasks = ValueNotifier<List<VoiceChatTask>>(const []);
+
+  /// What a Stop of a task answers.
+  var canStop = true;
   final chat = FakeController();
   final starts = <VoiceStartChoice>[];
   final calls = <String>[];
@@ -304,3 +320,47 @@ Finder named(String name) => find.byElementPredicate((e) {
   e.visitChildren(look);
   return words;
 }, description: 'the button "$name"');
+
+ApprovalView voiceTaskRequest(String id, [Map<String, Object?> more = const {}]) => ApprovalView({
+  'id': id,
+  'name': 'fs_write',
+  'input': <String, Object?>{'path': 'reports/$id.md'},
+  'readOnly': false,
+  'status': 'pending',
+  ...more,
+});
+
+VoiceChatTask voiceTask(
+  String id, {
+  String? title,
+  TaskState state = TaskState.running,
+  List<ApprovalView> approvals = const [],
+  int done = 0,
+  int? planned,
+  bool trouble = false,
+  int? finishedAt,
+}) => VoiceChatTask(
+  id: id,
+  title: title ?? 'Collect the sales report for December',
+  state: state,
+  createdAt: 0,
+  finishedAt: finishedAt,
+  approvals: approvals,
+  done: done,
+  planned: planned,
+  trouble: trouble,
+);
+
+/// Several tasks, one of them asking.
+List<VoiceChatTask> voiceTasksSome() => [
+  voiceTask('t1', done: 2, planned: 5),
+  voiceTask(
+    't2',
+    title: 'Send the letter to Ann about the parcel and the neighbours who take it in',
+    state: TaskState.waitingForApproval,
+    approvals: [voiceTaskRequest('r1')],
+  ),
+  voiceTask('t3', title: 'Find a flight', state: TaskState.queued),
+  voiceTask('t4', title: 'Tidy the notes', state: TaskState.done, finishedAt: 5),
+  voiceTask('t5', title: 'Read the news', state: TaskState.failed, trouble: true, finishedAt: 4),
+];

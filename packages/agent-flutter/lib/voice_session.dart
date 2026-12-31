@@ -26,6 +26,7 @@ export 'src/voice/session/sentences.dart';
 export 'src/voice/session/session.dart';
 export 'src/voice/session/speech_queue.dart';
 export 'src/voice/session/task_words.dart' show VoiceTaskEnd, VoiceTaskNews;
+export 'src/voice/session/tasks_view.dart';
 export 'src/voice/session/tasks.dart'
     show VoiceChatTask, VoiceTaskRun, VoiceTasksModel, VoiceTasksOptions, geminiFunctionsOf;
 export 'src/voice/session/transport.dart';

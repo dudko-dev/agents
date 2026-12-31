@@ -18,7 +18,12 @@ final _quoted = RegExp('(«[^«»]*»|„[^„“”]*[“”]|“[^“”]*”|
 /// What is asked, what to say, and both buttons. In less room than it needs the words scroll and
 /// the buttons stay; in hardly any, all of it scrolls.
 class VoiceApprovalCard extends StatelessWidget {
-  VoiceApprovalCard({required this.approval, required this.onAnswer, this.low = false})
+  VoiceApprovalCard({
+    required this.approval,
+    required this.onAnswer,
+    this.low = false,
+    this.spoken = true,
+  })
     // A tap begun on one request never answers the next.
     : super(key: ValueKey('voice-ask-${approval.id}'));
   final VoiceViewApproval approval;
@@ -28,6 +33,9 @@ class VoiceApprovalCard extends StatelessWidget {
 
   /// A low screen: less around the words.
   final bool low;
+
+  /// False where the request is not being asked aloud (a task's row): no line says what to say.
+  final bool spoken;
 
   @override
   Widget build(BuildContext context) {
@@ -113,8 +121,7 @@ class VoiceApprovalCard extends StatelessWidget {
           SizedBox(height: gap),
         ],
         about,
-        SizedBox(height: gap),
-        Text.rich(TextSpan(children: spans), style: quiet),
+        if (spoken) ...[SizedBox(height: gap), Text.rich(TextSpan(children: spans), style: quiet)],
       ],
     );
     final actions = Wrap(
