@@ -87,10 +87,12 @@ What ends the answers is asked about first, and what was answered so far is save
 a server or the gateway, connecting an agent on a server, Restore from a backup, Delete everything,
 turning saved chats off while another chat answers or holds typed text (the chat on the screen
 goes on), quitting on a computer (closing the window too), Android's Back from the chat, and
-closing or reloading the web page (the browser's own question). Connecting a server and turning
+closing or reloading the web page (the browser's own question). A background task of
+[a conversation by voice](#a-conversation-by-voice) counts as an answer in all of this, and a
+withdrawn consent stops the tasks. Connecting a server and turning
 saved chats off ask about text typed in the other chats too, answers or none. An agent on a server
 goes on without the app, so quitting does not ask about it. An update and a newer web build wait
-until no chat answers, the one on screen from a server too, no conversation by voice is on, and nothing is typed and unsent in any
+until no chat answers, the one on screen from a server too, no background task goes, no conversation by voice is on, and nothing is typed and unsent in any
 chat. While
 everything is deleted the app takes no press. A backup has every chat with what it has so far. On
 a phone the chats run in the background as the one on the screen does, and what each has answered
@@ -1362,7 +1364,22 @@ only say yes are never taken for a request, and the question heard back through 
 no answer. The first 2.5 seconds of the assistant's sound cannot be spoken over (the echo canceller
 needs them), and a streamed voice starts 0.2 s later, up to 0.4 s where it keeps running out.
 
-One request runs at a time, as the chat's own run: the app does not run background tasks by voice.
+**Several things at once** (on; Settings → Voice → Conversation): each request is worked on as a
+task of its own, up to 3 at once (1 with a model on this device), so a new one can be said while
+the others go on. The tasks are listed on the voice screen and over the conversation's bar (beside
+the chat on a wide window) with their state, their steps and a Stop, and the card that asks for an
+approval names the task. A task asks before it changes something as the chat's run does; an action
+with an address, a link or a number that you did not say, and a request of a task started in
+another chat, are asked even on autopilot. Its result is told and kept in the chat it was asked in.
+**Token budget of the tasks** (1M) is for all of them together: when it is used up you are asked
+whether to go on. Switched off, one request runs at a time, as the chat's own run.
+
+Tasks go on when the conversation ends, when another screen covers the chat or another chat is
+read, while the app is open; they can be stopped from the list, and their questions are answered
+in the chat. On a phone they run while the system lets the app run in the background, as the
+chat's answer does. Whatever ends the chat's answers ends them too: removing a key, a server or an
+MCP server, connecting an agent on a server, a restore, Delete everything, a withdrawn consent and
+quitting.
 
 Before the first conversation that sends sound to a provider the app asks, naming who gets the
 sound and who reads the answers. That permission is kept in this setting, apart from the consent

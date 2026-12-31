@@ -12,7 +12,15 @@
 import 'dart:async';
 
 import 'package:dudko_agent/dudko_agent.dart'
-    show AbortSignal, AppSamplingView, AppToolCallRequest, ClosedQuestion;
+    show
+        AbortSignal,
+        AppSamplingView,
+        AppToolCallRequest,
+        ClosedQuestion,
+        RunOptions,
+        RunResult,
+        TaskAgent,
+        ToolCatalogEntry;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/foundation.dart';
 
@@ -239,6 +247,10 @@ class ConsentedAgentController extends LocalAgentController {
     if (!await gate.ensure() || disposed) throw StateError(_notAllowed);
   }
 
+  /// The agent of a background task, asked at each start: the consent first ([beforeTask]), and
+  /// each of its runs kept apart as a run of the chat is ([runs]).
+  Future<TaskAgent> taskAgent() async => _TaskRuns(await taskHost.agentForTask(), _asRun);
+
   /// An MCP App's tool call goes to its server: the same consent first (refused: the app is told
   /// no, nothing is called).
   @override
@@ -272,3 +284,16 @@ class ConsentedAgentController extends LocalAgentController {
 }
 
 const _notAllowed = 'The person has not allowed sending to every recipient of this chat';
+
+class _TaskRuns implements TaskAgent {
+  _TaskRuns(this._agent, this._asRun);
+  final TaskAgent _agent;
+  final Future<RunResult> Function(Future<RunResult> Function() body) _asRun;
+
+  @override
+  Future<RunResult> run(String goal, [RunOptions opts = const RunOptions()]) =>
+      _asRun(() => _agent.run(goal, opts));
+
+  @override
+  List<ToolCatalogEntry> listTools() => _agent.listTools();
+}

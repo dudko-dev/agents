@@ -118,16 +118,20 @@ Future<T> _searching<T>(Future<T> Function() search) async {
   }
 }
 
-/// The chat of the run that calls (null outside a run). Never the chat on screen: with several
-/// runs at once another one may be shown.
-String? _chatOf(ToolCallOptions options) {
-  final id = toolRunContextOf(options)?.sessionId;
+/// The chat of the run that calls (null outside a run): the one [of] names - a background task's,
+/// which runs in a session of its own - else the run's session. Never the chat on screen: with
+/// several runs at once another one may be shown.
+String? _chatOf(ToolCallOptions options, String? Function()? of) {
+  final id = of?.call() ?? toolRunContextOf(options)?.sessionId;
   return id == null || id.isEmpty ? null : id;
 }
 
 /// The three tools, over [index]. The chat of the calling run is left out of `search_chats`
 /// and refused by `read_chat_excerpt`.
-Map<String, AgentTool> createLocalSearchTools(LocalSearchIndex index) => {
+Map<String, AgentTool> createLocalSearchTools(
+  LocalSearchIndex index, {
+  String? Function()? chatOf,
+}) => {
   searchFilesTool: defineTool(
     description:
         'Search the text of the user\'s files in the workspace (notes, Markdown, text, CSV, JSON, HTML) for words, a name or a number, when you do not know which file has it. Hits name the file and its lines (startLine-endLine) with a short snippet: read the part you need with fs_read and those lines before you rely on it. Matching is by words (case and accents do not matter, word endings do: try another form of a word if nothing is found) - and by meaning too where the user turned that on: a hit with match "meaning" has none of your words, only a similar meaning - approximate, read it before you rely on it; "score" only orders the hits.',
@@ -209,7 +213,7 @@ Map<String, AgentTool> createLocalSearchTools(LocalSearchIndex index) => {
       final args = input is Map ? input : const {};
       final q = _query(args['query']);
       if (q.isEmpty) throw ArgumentError('the query is empty - write the words to look for');
-      final current = _chatOf(options);
+      final current = _chatOf(options, chatOf);
       final hits = await _searching(
         () => index.searchChats(
           q,
@@ -263,7 +267,7 @@ Map<String, AgentTool> createLocalSearchTools(LocalSearchIndex index) => {
       if (chatId is! String || !_chatId.hasMatch(chatId)) {
         throw ArgumentError('no such chat - pass the chatId of a search_chats hit');
       }
-      if (chatId == _chatOf(options)) {
+      if (chatId == _chatOf(options, chatOf)) {
         throw ArgumentError('that is this conversation - you have it already');
       }
       final record = await index.sources.chat(chatId).catchError((_) => null);
