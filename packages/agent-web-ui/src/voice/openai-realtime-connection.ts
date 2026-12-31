@@ -27,7 +27,10 @@ export interface OpenAIRealtimeSocket {
 /** Something OpenAI refused, or a connection that failed; never holds the credential or the socket. */
 export class OpenAIRealtimeError extends Error {
   override readonly name = 'OpenAIRealtimeError'
-  /** OpenAI's error code (`invalid_api_key`), or the WebSocket's close code. */
+  /**
+   * OpenAI's error code (`invalid_api_key`), else the error's type; or the WebSocket's close code.
+   * None only when the connection itself failed.
+   */
   readonly code?: string | number
   constructor(message: string, code?: string | number) {
     super(message)
@@ -149,10 +152,11 @@ export const connectOpenAIRealtime = (
     () => fail(new OpenAIRealtimeError('OpenAI Realtime did not answer in time')),
     CONNECT_MS,
   )
+  // What the API answered always has a code: without one it would read as a lost connection.
   const errorOf = (error: ApiError | undefined, what: string) =>
     new OpenAIRealtimeError(
       `${what}${error?.message ? `: ${scrub(error.message, secret)}` : ''}`,
-      error?.code ? scrub(error.code, secret) : undefined,
+      scrub(error?.code || error?.type || 'api_error', secret),
     )
 
   const receive = (data: unknown) => {
@@ -185,7 +189,13 @@ export const connectOpenAIRealtime = (
     // A model that answers by itself would act on words nobody released to it.
     const detection = event.session?.audio?.input?.turn_detection
     if (detection === null || detection?.create_response === true)
-      return fail(new OpenAIRealtimeError('OpenAI Realtime did not take the turn detection'), true)
+      return fail(
+        new OpenAIRealtimeError(
+          'OpenAI Realtime did not take the turn detection',
+          'turn_detection',
+        ),
+        true,
+      )
     ready = true
     stopTimer()
     on.ready()

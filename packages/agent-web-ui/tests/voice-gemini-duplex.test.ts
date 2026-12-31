@@ -14,6 +14,7 @@ import {
   type VoiceSessionEvent,
   type VoiceSessionOptions,
   type VoiceTurn,
+  voiceProblemOf,
 } from '../dist/voice-session.js'
 import { fakeDuplex } from './helpers/gemini-duplex.ts'
 import { fakeClock, settled } from './helpers/voice.ts'
@@ -1647,6 +1648,14 @@ test('an error of Google’s is told and ends nothing', async () => {
   t.socket().error('overloaded', 'Try later')
   assert.equal((t.of('error')[0].error as GeminiDuplexError).code, 'overloaded')
   assert.equal(t.session.getSnapshot().microphone, 'on')
+  t.session.dispose()
+})
+
+test('an error of Google’s without a code is not called a lost connection', async () => {
+  const t = setup()
+  await t.start()
+  t.socket().say({ event_type: 'error', error: { message: 'Try later.' } })
+  assert.equal(voiceProblemOf(t.of('error')[0].error), 'unknown')
   t.session.dispose()
 })
 

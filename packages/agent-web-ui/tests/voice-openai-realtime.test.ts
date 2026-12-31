@@ -12,6 +12,7 @@ import {
   type VoiceSessionEvent,
   type VoiceSessionOptions,
   type VoiceTransportHandlers,
+  voiceProblemOf,
 } from '../dist/voice-session.js'
 import { fakeRealtime } from './helpers/openai-realtime.ts'
 import { fakeClock, settled } from './helpers/voice.ts'
@@ -244,6 +245,21 @@ test('a refused session rejects start with OpenAI’s words', async () => {
   })
   assert.equal(t.live.audio.closed, 1)
   assert.equal(t.clock.pending(), 0)
+})
+
+test('an error of OpenAI’s without a code is not called a lost connection', async () => {
+  for (const [refusal, problem] of [
+    [{ type: 'invalid_request_error', message: 'No such model.' }, 'unknown'],
+    [{ type: 'server_error', message: 'Try later.' }, 'network'],
+    [{ close: 1006 }, 'network'],
+  ] as const) {
+    const t = setup()
+    t.live.refusals.push(refusal)
+    await assert.rejects(t.session.start(), (err: unknown) => {
+      assert.equal(voiceProblemOf(err), problem, JSON.stringify(refusal))
+      return true
+    })
+  }
 })
 
 test('a connection nobody answers is given up', async () => {
