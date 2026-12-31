@@ -56,6 +56,7 @@ import { createTaskTalk, type TaskTalk } from './task-talk.js'
 import {
   createVoiceTasks,
   geminiFunctionsOf,
+  jsonSchemaFunctionsOf,
   type VoiceChatTask,
   type VoiceTasks,
   type VoiceTasksOptions,
@@ -1947,7 +1948,10 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         return [own, of?.prompt(participant), instructions].filter(Boolean).join('\n\n')
       },
       functions: of
-        ? [...geminiFunctionsOf(of.tools), ...(participant ? [LET_PASS] : [])]
+        ? [
+            ...(kind === 'gemini-live' ? geminiFunctionsOf : jsonSchemaFunctionsOf)(of.tools),
+            ...(participant ? [LET_PASS] : []),
+          ]
         : participant
           ? PARTICIPANT_FUNCTIONS
           : LIVE_FUNCTIONS,

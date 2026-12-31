@@ -8,6 +8,7 @@ import { fakeDuplex } from './helpers/gemini-duplex.ts'
 import { fakeClock, settled } from './helpers/voice.ts'
 import { scriptedModel } from './helpers/scripted-model.ts'
 import { ANSWER, chatOf, turn, until } from './helpers/voice-chat.ts'
+import { taskChat } from './helpers/voice-tasks.ts'
 
 const waitFor = (_h: any, check: () => boolean, what: string) =>
   until(
@@ -686,6 +687,36 @@ test('“okay” over a long answer is not what the agent is run on', async () =
   assert.equal(c.said()[0], 'user: write the notes okay')
   assert.equal(h.result('c1').state, 'finished')
   assert.notEqual(h.result('c1').done, 'no tool ran')
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
+test('background tasks run over it, with the functions as JSON Schema', async () => {
+  const c = await taskChat()
+  const h = await liveChat(c as never, { tasks: {} })
+  const { tools } = h.live.requests[0].body
+  assert.deepEqual(
+    tools.map((f: any) => f.name),
+    [
+      'task_start',
+      'task_status',
+      'task_steer',
+      'task_stop',
+      'task_result',
+      'answer_question',
+      'autopilot_off',
+      'not_for_me',
+    ],
+  )
+  assert.equal(tools[0].parameters.type, 'object')
+  assert.equal(tools[0].parameters.properties.title.type, 'string')
+  await h.ask('write notes')
+  await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
+  // (`h.result` goes by `id`, which a task's result has for itself.)
+  await waitFor(h, () => h.socket().results.length > 0, 'the result')
+  assert.equal(h.socket().results[0].result.ok, true)
+  await waitFor(h, () => h.voice.getSnapshot().tasks[0]?.state === 'done', 'the task done')
+  assert.deepEqual(c.ran, ['fs_write notes'])
   h.voice.dispose()
   c.chat.dispose()
 })

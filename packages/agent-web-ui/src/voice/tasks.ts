@@ -112,13 +112,16 @@ export interface VoiceTasksOptions {
 /** What a function says to the model. */
 export type VoiceTaskResult = { ok?: boolean; id?: string; error?: string }
 
-/** Functions for the model, in Google's spelling of a schema. */
-export const geminiFunctionsOf = (tools: readonly TaskDispatcherTool[]): GeminiLiveFunction[] => {
+/** Functions for a live model, with `spell` for the names of a schema's types. */
+const functionsOf = (
+  tools: readonly TaskDispatcherTool[],
+  spell: (type: string) => string,
+): GeminiLiveFunction[] => {
   const schema = (of: Record<string, unknown>): Record<string, unknown> => {
     const { type, properties, items, maxLength: _, ...rest } = of
     return {
       ...rest,
-      type: String(type).toUpperCase(),
+      type: spell(String(type)),
       ...(properties
         ? {
             properties: Object.fromEntries(
@@ -142,6 +145,14 @@ export const geminiFunctionsOf = (tools: readonly TaskDispatcherTool[]): GeminiL
     }
   })
 }
+
+/** Functions for the model, in Google's spelling of a schema (Gemini Live). */
+export const geminiFunctionsOf = (tools: readonly TaskDispatcherTool[]): GeminiLiveFunction[] =>
+  functionsOf(tools, (type) => type.toUpperCase())
+
+/** The same as JSON Schema has it: OpenAI Realtime and Gemini duplex take no other. */
+export const jsonSchemaFunctionsOf = (tools: readonly TaskDispatcherTool[]): GeminiLiveFunction[] =>
+  functionsOf(tools, (type) => type)
 
 /** Beside the dispatcher's own rules for when the agent is spoken to: a live model judges it. */
 const JUDGES = `- One person alone at the app, talking to you, is the ordinary case and needs no name.
