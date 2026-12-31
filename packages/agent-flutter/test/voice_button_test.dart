@@ -246,6 +246,27 @@ void main() {
       expect(r.starts, hasLength(1));
     });
 
+    testWidgets('the second tap of a double one on Close, after a conversation failed', (
+      tester,
+    ) async {
+      final r = VoiceRig(tester, options: _instant);
+      await r.pump(size: _desktop);
+      r.state.value = VoiceViewState(error: StateError('no'));
+      await tester.pump();
+      // Long after it failed: the button waited under the bar.
+      await tester.pump(const Duration(seconds: 2));
+      await tester.tap(find.byKey(const ValueKey('voice-dismiss')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.tap(_entry);
+      await tester.pump();
+      expect(r.starts, isEmpty);
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.tap(_entry);
+      await tester.pump();
+      expect(r.starts, hasLength(1));
+    });
+
     testWidgets('a box first built while a conversation is on holds the button after it too', (
       tester,
     ) async {
