@@ -370,6 +370,7 @@ export default function ChatRoute(props: {
         setNotHere(true)
         // The address says what is shown: a new chat.
         address.write(undefined, 'replace')
+        leftAt.current = undefined
       }
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -389,9 +390,12 @@ export default function ChatRoute(props: {
   }, [covered])
   const runningRef = useRef(agent.isRunning)
   runningRef.current = agent.isRunning
+  // The address as the effect below left it; undefined once something else may have moved it.
+  const leftAt = useRef<string | undefined>(undefined)
   // Back / Forward between chats (the screens' entries are App's).
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
+      leftAt.current = undefined
       // To a screen over the chat, not to a chat.
       if ((entryOf(e.state)?.screen.name ?? 'home') !== 'home') return
       const c = chatsRef.current
@@ -440,8 +444,14 @@ export default function ChatRoute(props: {
   const savedHere = chats0.chats.some((x) => x.id === chats0.currentId)
   const shownId = savedHere ? chats0.currentId : undefined
   useEffect(() => {
+    if (covered) leftAt.current = undefined
     if (covered || chats0.loading || opening !== undefined) return
     const now = address.read()
+    // A Back on its way: the browser has changed the address and `onPop` is still to be told.
+    // Written now (a chat saved at this moment), it would take the place of the chat Back went to.
+    const at = now.kind === 'chat' ? now.id : now.kind
+    if (leftAt.current !== undefined && leftAt.current !== at) return
+    leftAt.current = at
     const nowId = now.kind === 'chat' ? now.id : undefined
     const asked = intent.current
     intent.current = undefined
@@ -451,6 +461,7 @@ export default function ChatRoute(props: {
     if (now.kind === 'voice' && !asked && !talking && !agent.isRunning) return
     const how = asked && asked.to === (shownId ?? 'new') ? asked.how : 'replace'
     address.write(shownId, how)
+    leftAt.current = shownId ?? 'home'
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shownId, chats0.loading, opening, covered, talking, agent.isRunning])
   // What the chat screen gets: the hook's chats, with the person's own moves noted for the

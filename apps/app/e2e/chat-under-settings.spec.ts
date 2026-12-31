@@ -3,6 +3,7 @@
 // chat's again.
 import { expect, test } from './test.ts'
 import { connectGoogle, mockGemini, plan } from './providers.ts'
+import { savedChats } from './saved.ts'
 
 const box = (page: import('@playwright/test').Page) =>
   page.getByRole('textbox', { name: 'Message' })
@@ -39,6 +40,7 @@ test('an answer goes on while Settings is open', async ({ page }) => {
   await expect(page.getByText('Interrupted')).toHaveCount(0)
   await expect(page).toHaveURL(/\/app\/chat\//)
   // ... and it is in the saved chat.
+  await expect.poll(async () => JSON.stringify(await savedChats(page))).toContain('three tulips in')
   await page.reload()
   await expect(page.getByText('There are three tulips in the garden.')).toBeVisible()
 })
