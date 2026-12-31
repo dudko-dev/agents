@@ -3362,9 +3362,12 @@ class DemoAppState extends State<DemoApp> {
             }
           case 'model':
             final roles = row.tiers ?? const [];
+            // What is known to be missing for this chat (the web app's `caveats`).
             final notes = [
               ...roles.map(tierName),
+              if (unfitReason(row.provider!, row.model!) case final why?) whyText(why),
               if (_tooSmall(row.provider!, row.model!.id)) tr('chat.tooSmall'),
+              if (!row.model!.tools) tr('chat.noToolCalls'),
             ];
             options.add(
               ComposerModelOption(
