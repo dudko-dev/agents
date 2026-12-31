@@ -156,6 +156,7 @@ export const catalog: AgentLabelCatalog = {
   'cmd.askAll': 'Питај пре сваког позива алатке',
   'cmd.readOnly': 'Само читај; одбиј измене',
   'cmd.think': 'Подеси размишљање: {levels}',
+  'cmd.voice': 'Почни гласовни разговор',
   thinking: 'Размишљање',
   'thinking.off': 'Подразумевано',
   'thinking.none': 'Без размишљања',

@@ -112,6 +112,7 @@
  "commandDescriptions.ask": "Kysy ennen työkaluja, jotka ajavat koodia tai muuttavat tietoja",
  "commandDescriptions.askAll": "Kysy ennen jokaista työkalukutsua",
  "commandDescriptions.readOnly": "Vain luku; muutokset hylätään",
+ "commandDescriptions.voice": "Aloita puhekeskustelu",
  "memorySaved": "Muistissa",
  "memoryUpdated": "Muisti päivitetty",
  "memoryForgotten": "Unohdettu",

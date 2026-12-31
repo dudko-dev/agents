@@ -112,6 +112,7 @@
  "commandDescriptions.ask": "Rákérdez a kódot futtató vagy adatot módosító eszközök előtt",
  "commandDescriptions.askAll": "Minden eszközhívás előtt rákérdez",
  "commandDescriptions.readOnly": "Csak olvasás; a módosításokat elutasítja",
+ "commandDescriptions.voice": "Hangbeszélgetés indítása",
  "memorySaved": "Megjegyezve",
  "memoryUpdated": "Memória frissítve",
  "memoryForgotten": "Elfelejtve",

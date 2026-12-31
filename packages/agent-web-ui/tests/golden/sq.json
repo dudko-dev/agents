@@ -112,6 +112,7 @@
  "commandDescriptions.ask": "Pyet përpara mjeteve që ekzekutojnë kod ose ndryshojnë të dhëna",
  "commandDescriptions.askAll": "Pyet përpara çdo thirrjeje mjeti",
  "commandDescriptions.readOnly": "Vetëm lexim; refuzo ndryshimet",
+ "commandDescriptions.voice": "Fillo një bisedë me zë",
  "memorySaved": "U mbajt mend",
  "memoryUpdated": "Kujtesa u përditësua",
  "memoryForgotten": "U harrua",

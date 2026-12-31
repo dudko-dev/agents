@@ -156,6 +156,7 @@ export const catalog: AgentLabelCatalog = {
   'cmd.askAll': 'Preguntar antes de cada llamada a una herramienta',
   'cmd.readOnly': 'Solo leer; rechazar cambios',
   'cmd.think': 'Ajustar el razonamiento: {levels}',
+  'cmd.voice': 'Iniciar una conversación por voz',
   thinking: 'Razonamiento',
   'thinking.off': 'Predeterminado',
   'thinking.none': 'Sin razonamiento',

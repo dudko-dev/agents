@@ -112,6 +112,7 @@
  "commandDescriptions.ask": "Perguntar antes de ferramentas que executem código ou alterem dados",
  "commandDescriptions.askAll": "Perguntar antes de cada chamada de ferramenta",
  "commandDescriptions.readOnly": "Só ler; recusar alterações",
+ "commandDescriptions.voice": "Começar uma conversa por voz",
  "memorySaved": "Guardado na memória",
  "memoryUpdated": "Memória atualizada",
  "memoryForgotten": "Esquecido",

@@ -112,6 +112,7 @@
  "commandDescriptions.ask": "Pitaj prije alata koji pokreću kôd ili mijenjaju podatke",
  "commandDescriptions.askAll": "Pitaj prije svakog poziva alata",
  "commandDescriptions.readOnly": "Samo čitaj; odbij promjene",
+ "commandDescriptions.voice": "Pokreni glasovni razgovor",
  "memorySaved": "Zapamćeno",
  "memoryUpdated": "Memorija ažurirana",
  "memoryForgotten": "Zaboravljeno",

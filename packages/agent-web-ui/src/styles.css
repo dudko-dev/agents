@@ -5803,9 +5803,9 @@ button.awr-frame__state:focus-visible {
 }
 
 /* ── A conversation by voice (`<AgentChat voice>`) ────────────────────────── */
-/* Its parts stand in the chat's own places: the header's button and indicator, a bar above or
-   instead of the message box, a screen instead of the transcript on a narrow or low chat, and a
-   dialog before a start. Sizes of text are in em (they grow with the chat's text), of circles
+/* Its parts stand in the chat's own places: the button in the message box (or in the header), the
+   header's indicator, a bar above or instead of the message box, a screen instead of the
+   transcript on a narrow or low chat, and a dialog before a start. Sizes of text are in em (they grow with the chat's text), of circles
    and targets in px. */
 .awr-voiceslot {
   display: contents;
@@ -5833,7 +5833,7 @@ button.awr-frame__state:focus-visible {
   content: attr(data-word);
 }
 
-/* The header: the way in, then the indicator and "Autopilot". */
+/* The header: the way in where it is the header's, else the indicator and "Autopilot". */
 .awr-voicehead {
   display: flex;
   flex: none;
@@ -5844,6 +5844,24 @@ button.awr-frame__state:focus-visible {
 .awr-iconbtn.awr-voiceentry,
 .awr-iconbtn.awr-voiceentry:hover:not(:disabled) {
   color: var(--awr-accent);
+}
+/* Send and the button of a conversation in one place: both icons stay, one over the other, and
+   cross-fade - the button and what is beside it do not move. */
+.awr-sendswap {
+  display: grid;
+  place-items: center;
+}
+.awr-sendswap > * {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  transition: opacity var(--awr-motion-duration-fast, 150ms) var(--awr-motion-ease-out, ease-out);
+}
+.awr-sendswap__talk,
+.awr-sendswap.is-talk > .awr-sendswap__send {
+  opacity: 0;
+}
+.awr-sendswap.is-talk > .awr-sendswap__talk {
+  opacity: 1;
 }
 .awr-voicechip,
 .awr-voiceauto {
@@ -5923,7 +5941,7 @@ button.awr-voiceauto {
 @media (pointer: coarse) {
   .awr-voicechip,
   button.awr-voiceauto,
-  .awr-iconbtn.awr-voiceentry {
+  .awr-voicehead .awr-iconbtn.awr-voiceentry {
     min-width: 44px;
     min-height: 44px;
     /* The target is 44 px; the header stays as high as it was. */

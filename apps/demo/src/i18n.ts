@@ -351,6 +351,7 @@ export const ES_LABELS: AgentLabels = {
     askAll: 'Preguntar antes de cada llamada a una herramienta',
     readOnly: 'Solo lectura; rechazar los cambios',
     think: (levels) => `Nivel de razonamiento: ${levels}`,
+    voice: 'Iniciar una conversación por voz',
   },
   thinkingLevels: {
     off: 'Predeterminado',
@@ -1185,6 +1186,7 @@ export const DE_LABELS: AgentLabels = {
     askAll: 'Vor jedem Tool-Aufruf fragen',
     readOnly: 'Nur lesen; Änderungen ablehnen',
     think: (levels) => `Nachdenken einstellen: ${levels}`,
+    voice: 'Sprachgespräch starten',
   },
   thinkingLevels: {
     off: 'Standard',

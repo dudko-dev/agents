@@ -157,6 +157,7 @@ export const catalog: AgentLabelCatalog = {
   'cmd.askAll': 'Pyet përpara çdo thirrjeje mjeti',
   'cmd.readOnly': 'Vetëm lexim; refuzo ndryshimet',
   'cmd.think': 'Cakto të menduarit: {levels}',
+  'cmd.voice': 'Fillo një bisedë me zë',
   thinking: 'Të menduarit',
   'thinking.off': 'Parazgjedhje',
   'thinking.none': 'Pa të menduar',

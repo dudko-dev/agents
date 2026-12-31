@@ -112,6 +112,7 @@
  "commandDescriptions.ask": "Питај пре алатки које покрећу кôд или мењају податке",
  "commandDescriptions.askAll": "Питај пре сваког позива алатке",
  "commandDescriptions.readOnly": "Само читај; одбиј измене",
+ "commandDescriptions.voice": "Почни гласовни разговор",
  "memorySaved": "Запамћено",
  "memoryUpdated": "Меморија ажурирана",
  "memoryForgotten": "Заборављено",

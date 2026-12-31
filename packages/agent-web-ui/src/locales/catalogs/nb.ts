@@ -154,6 +154,7 @@ export const catalog: AgentLabelCatalog = {
   'cmd.askAll': 'Spør før hvert verktøykall',
   'cmd.readOnly': 'Bare lesing; avvis endringer',
   'cmd.think': 'Angi tenkning: {levels}',
+  'cmd.voice': 'Start en talesamtale',
   thinking: 'Tenkning',
   'thinking.off': 'Standard',
   'thinking.none': 'Ingen tenkning',

@@ -162,6 +162,7 @@ export const catalog: AgentLabelCatalog = {
   'cmd.askAll': 'Питати перед кожним викликом інструмента',
   'cmd.readOnly': 'Лише читати; зміни відхиляти',
   'cmd.think': 'Задати міркування: {levels}',
+  'cmd.voice': 'Почати розмову голосом',
   thinking: 'Міркування',
   'thinking.off': 'Типово',
   'thinking.none': 'Без міркувань',

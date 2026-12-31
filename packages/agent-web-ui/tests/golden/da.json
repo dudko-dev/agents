@@ -112,6 +112,7 @@
  "commandDescriptions.ask": "Spørg før værktøjer, der kører kode eller ændrer data",
  "commandDescriptions.askAll": "Spørg før hvert værktøjskald",
  "commandDescriptions.readOnly": "Kun læsning; afvis ændringer",
+ "commandDescriptions.voice": "Start en talesamtale",
  "memorySaved": "Husket",
  "memoryUpdated": "Hukommelsen er opdateret",
  "memoryForgotten": "Glemt",

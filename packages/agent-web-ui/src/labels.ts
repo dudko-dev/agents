@@ -198,6 +198,8 @@ export interface AgentLabels {
     askAll: string
     readOnly: string
     think: (levels: string) => string
+    /** "/voice": start a conversation by voice. */
+    voice: string
   }
   /** `off` = the provider's default; `none` = thinking switched off. */
   thinkingLevels: {
@@ -1267,6 +1269,7 @@ export const defaultLabels: AgentLabels = {
     askAll: 'Ask before every tool call',
     readOnly: 'Only read; refuse changes',
     think: (levels) => `Set thinking: ${levels}`,
+    voice: 'Start a voice conversation',
   },
   thinkingLevels: {
     off: 'Default',
