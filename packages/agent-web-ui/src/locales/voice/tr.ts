@@ -25,9 +25,12 @@ export const catalog: VoiceWordsCatalog = {
   tool: '{tool} aracını kullanmak',
   serverTool: '{server} sunucusunun {tool} aracını kullanmak',
   more: 've devamı ekranda',
+  details: 'ayrıntılar ekranda',
   on: 'açık',
   off: 'kapalı',
   autopilotOffPhrases: 'bana sor, otopilotu kapat',
+  allowPhrases:
+    'evet, tamam, olur, tabii, devam, yap, yapın, gönder, gönderin, izin veriyorum, onaylıyorum',
   quote: '“{text}”',
   please: 'lütfen',
   stopPhrases:

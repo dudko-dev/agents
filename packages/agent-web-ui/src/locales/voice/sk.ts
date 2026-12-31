@@ -25,9 +25,12 @@ export const catalog: VoiceWordsCatalog = {
   tool: 'použiť nástroj {tool}',
   serverTool: 'použiť nástroj {tool} servera {server}',
   more: 'a ďalšie, na obrazovke',
+  details: 'podrobnosti sú na obrazovke',
   on: 'zapnuté',
   off: 'vypnuté',
   autopilotOffPhrases: 'pýtaj sa ma, vypni autopilota',
+  allowPhrases:
+    'áno, hej, dobre, jasné, do toho, urob to, pošli, pošli to, odošli, odošli to, povoľujem, potvrdzujem',
   quote: '„{text}“',
   please: 'prosím',
   stopPhrases:

@@ -21,6 +21,7 @@ import {
 import { useVoiceChat, type VoiceStartChoice } from '@dudko.dev/agent-web-react/voice'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '../i18n/react.tsx'
+import { useHasServers, useMcp } from '../mcp/use-mcp.ts'
 import type { TaskRuns } from '../agent/runs.ts'
 import { PROVIDERS } from '../providers/registry.ts'
 import type { ProviderId } from '../providers/types.ts'
@@ -148,6 +149,10 @@ export const Conversation = memo(function Conversation({
   const begun = useRef<Begun>(undefined)
   const modeRef = useRef(mode)
   modeRef.current = mode
+  // A tool of one of the person's servers is named aloud by its title.
+  const { state: mcp } = useMcp(useHasServers())
+  const mcpRef = useRef(mcp)
+  mcpRef.current = mcp
   const meters = useRef(new Set<(level: number) => void>())
   const levels = useCallback((listener: (level: number) => void) => {
     meters.current.add(listener)
@@ -182,7 +187,8 @@ export const Conversation = memo(function Conversation({
       const call =
         request && controller.getSnapshot().pendingApprovals.find((a) => a.id === request.id)
       if (request && call) {
-        const words = voiceWordsOf(t).describe(call)
+        // All of it, on the card: aloud it is said short.
+        const words = voiceWordsOf(t).describe(call, { full: true })
         const detail = words.charAt(0).toLocaleUpperCase(locale) + words.slice(1)
         if (state.approval) next = { ...state, approval: { ...state.approval, detail } }
         else if (request.stage !== 'asking') {
@@ -252,6 +258,8 @@ export const Conversation = memo(function Conversation({
           strict: talk.strict ? 'code' : 'off',
         },
         words: voiceWordsOf(t),
+        toolTitle: (name) =>
+          mcpRef.current.servers.flatMap((s) => s.tools).find((tool) => tool.key === name)?.title,
         tasks: board
           ? {
               board,

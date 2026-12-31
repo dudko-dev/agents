@@ -12,6 +12,7 @@ import { catalog as en, words as english } from '../dist/locales/voice/en.js'
 import {
   DEFAULT_VOICE_CHAT_WORDS as defaults,
   hasVoicePhrase,
+  isMadeOfVoicePhrases,
   isVoicePhrase,
   type VoiceChatWords,
 } from '../dist/voice-session.js'
@@ -34,7 +35,13 @@ const plain = (text: string) =>
     .normalize('NFC')
     .replace(/[łøđıæ]/g, (letter) => ({ ł: 'l', ø: 'o', đ: 'd', ı: 'i' })[letter] ?? 'ae')
 const list = (text: string) => text.split(',').map((p) => p.trim())
-const LISTS = ['stopPhrases', 'takeBackPhrases', 'autopilotOffPhrases', 'please'] as const
+const LISTS = [
+  'stopPhrases',
+  'takeBackPhrases',
+  'autopilotOffPhrases',
+  'allowPhrases',
+  'please',
+] as const
 /** What stands in quotes; an apostrophe inside a word is no mark. */
 const quotedIn = (text: string): string[] =>
   [...text.matchAll(/["“„«”]\s?([^"“”„«»]+?)\s?["”“»]/gu)].map((m) => m[1])
@@ -114,7 +121,12 @@ describe('the words of a voice conversation in 33 languages', () => {
     for (const kept of [true, false]) assert.equal(english.gaveUp(kept), defaults.gaveUp(kept))
     for (const key of ['budgetUsedUp', 'budgetMore', 'budgetEnough'] as const)
       assert.equal(english[key], defaults[key])
-    for (const key of ['stopPhrases', 'takeBackPhrases', 'autopilotOffPhrases'] as const)
+    for (const key of [
+      'stopPhrases',
+      'takeBackPhrases',
+      'autopilotOffPhrases',
+      'allowPhrases',
+    ] as const)
       for (const phrase of defaults[key])
         assert.ok(isVoicePhrase(phrase, english[key]), `${key}: ${phrase}`)
   })
@@ -189,6 +201,21 @@ describe('the commands', () => {
       assert.ok(isVoicePhrase('autopilot off', words.autopilotOffPhrases), tag)
       for (const key of LISTS)
         assert.equal(new Set(list(catalog[key])).size, list(catalog[key]).length, `${tag} ${key}`)
+    })
+  })
+
+  test('guard: a phrase that says yes stops, takes back and switches nothing', () => {
+    each((tag, { catalog, words }) => {
+      assert.ok(list(catalog.allowPhrases).length >= 5, `${tag}: ${catalog.allowPhrases}`)
+      for (const phrase of words.allowPhrases)
+        for (const said of [phrase, plain(phrase)]) {
+          assert.ok(!isVoicePhrase(said, words.stopPhrases), `${tag}: ${said}`)
+          assert.ok(!isVoicePhrase(said, words.takeBackPhrases), `${tag}: ${said}`)
+          assert.ok(!hasVoicePhrase(said, words.autopilotOffPhrases), `${tag}: ${said}`)
+        }
+      // The first of them: said alone and twice over, it is a yes still.
+      const [yes] = words.allowPhrases
+      assert.ok(isMadeOfVoicePhrases(`${yes}, ${yes}!`, words.allowPhrases), tag)
     })
   })
 

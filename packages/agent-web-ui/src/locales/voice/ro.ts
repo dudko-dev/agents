@@ -25,9 +25,12 @@ export const catalog: VoiceWordsCatalog = {
   tool: 'să folosesc instrumentul {tool}',
   serverTool: 'să folosesc instrumentul {tool} al serverului {server}',
   more: 'și altele, pe ecran',
+  details: 'detaliile sunt pe ecran',
   on: 'pornit',
   off: 'oprit',
   autopilotOffPhrases: 'întreabă-mă, oprește pilotul automat',
+  allowPhrases:
+    'da, bine, sigur, desigur, dă-i drumul, fă-o, trimite, trimite-l, permit, confirm, ok',
   quote: '„{text}”',
   please: 'te rog, vă rog',
   stopPhrases:

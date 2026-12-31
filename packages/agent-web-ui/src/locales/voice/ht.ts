@@ -25,9 +25,11 @@ export const catalog: VoiceWordsCatalog = {
   tool: 'sèvi ak zouti {tool}',
   serverTool: 'sèvi ak zouti {tool} sou {server}',
   more: 'ak plis toujou, sou ekran an',
+  details: 'detay yo sou ekran an',
   on: 'limen',
   off: 'etenn',
   autopilotOffPhrases: 'mande mwen, etenn pilòt otomatik la',
+  allowPhrases: 'wi, dakò, dako, byen sur, ale, fè li, voye, voye li, mwen dakò, konfime',
   quote: '“{text}”',
   please: 'tanpri, silvouplè',
   stopPhrases:

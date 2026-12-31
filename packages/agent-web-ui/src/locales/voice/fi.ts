@@ -25,9 +25,12 @@ export const catalog: VoiceWordsCatalog = {
   tool: 'käyttää työkalua {tool}',
   serverTool: 'käyttää palvelimen {server} työkalua {tool}',
   more: 'ja lisää näytöllä',
+  details: 'tiedot näytöllä',
   on: 'päällä',
   off: 'pois',
   autopilotOffPhrases: 'kysy minulta, autopilotti pois',
+  allowPhrases:
+    'kyllä, joo, selvä, toki, anna mennä, tee se, lähetä, lähetä se, sallin, vahvistan, ok',
   quote: '”{text}”',
   please: 'kiitos, ole hyvä',
   stopPhrases:

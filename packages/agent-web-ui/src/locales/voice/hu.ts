@@ -25,9 +25,12 @@ export const catalog: VoiceWordsCatalog = {
   tool: 'a(z) {tool} eszköz használata',
   serverTool: 'a(z) {server} {tool} eszközének használata',
   more: 'és még több, a képernyőn',
+  details: 'a részletek a képernyőn',
   on: 'be',
   off: 'ki',
   autopilotOffPhrases: 'kérdezz meg, robotpilóta ki, kapcsold ki a robotpilótát',
+  allowPhrases:
+    'igen, jó, rendben, persze, mehet, csináld, küldd, küldd el, engedélyezem, megerősítem, oké',
   quote: '„{text}”',
   please: 'kérlek, légy szíves, kérem',
   stopPhrases:

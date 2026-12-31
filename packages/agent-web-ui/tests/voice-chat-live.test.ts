@@ -391,6 +391,22 @@ test('a live conversation runs the announced call after the wait', async () => {
   c.chat.dispose()
 })
 
+test('a yes said during the wait is no word for the run, also when the model passes it on', async () => {
+  const c = await chatOf()
+  const h = await announced(c)
+  await h.ask('yes, send it')
+  await h.call('c2', 'request')
+  await until(() => h.result('c2') !== undefined, 'the answer to the model')
+  assert.equal(h.result('c2')!.state, 'waiting for approval')
+  await h.flush(10_000)
+  assert.deepEqual(c.kit.ran, [], 'guard: not allowed by it')
+  c.chat.approve(c.chat.getSnapshot().pendingApprovals[0].id)
+  await until(() => c.kit.ran.length === 1 && !c.chat.getSnapshot().isRunning, 'the run')
+  assert.ok(!c.calls.some((call) => call.user.includes('send it')), 'nothing was steered')
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
 test('a connection made again during the wait asks: what was said may come late', async () => {
   const c = await chatOf()
   const h = await announced(c)

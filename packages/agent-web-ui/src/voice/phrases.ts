@@ -87,3 +87,28 @@ export const isVoicePhrase = (utterance: string, phrases: readonly string[]): bo
 /** Whether one of the phrases is in an utterance, as whole words where the script has them. */
 export const hasVoicePhrase = (utterance: string, phrases: readonly string[]): boolean =>
   matching(utterance, phrases, itself, holds).length > 0
+
+/**
+ * Whether an utterance is nothing but phrases of the list, one or several of them after another:
+ * "yes, send it".
+ */
+export const isMadeOfVoicePhrases = (utterance: string, phrases: readonly string[]): boolean => {
+  const said = bare(utterance)
+  if (!said) return false
+  const plain = unaccented(said) === said
+  return [itself, withoutYo, ...(plain ? [unaccented] : [])].some((as) => {
+    const unspaced = UNSPACED.test(said)
+    const units = (text: string) => (unspaced ? Array.from(joined(text)) : text.split(' '))
+    const words = units(as(said))
+    const known = phrases.map((phrase) => as(bare(phrase))).filter(Boolean)
+    const reached = new Set([0])
+    for (let from = 0; from < words.length; from++) {
+      if (!reached.has(from)) continue
+      for (const phrase of known) {
+        const parts = units(phrase)
+        if (parts.every((part, i) => words[from + i] === part)) reached.add(from + parts.length)
+      }
+    }
+    return reached.has(words.length)
+  })
+}

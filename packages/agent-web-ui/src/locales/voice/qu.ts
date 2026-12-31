@@ -25,9 +25,11 @@ export const catalog: VoiceWordsCatalog = {
   tool: '{tool} llamk’anata llamk’achiy',
   serverTool: '{server}-pa {tool} llamk’ananta llamk’achiy',
   more: 'hinaspa aswan, pantallapi',
+  details: 'tukuy imaymana pantallapi',
   on: 'kichasqa',
   off: 'wichqasqa',
   autopilotOffPhrases: 'tapuway, piloto automático wichqay',
+  allowPhrases: 'arí, ari, allinmi, ruway, apachiy, kachay',
   quote: '“{text}”',
   please: 'allichu, ama hina kaychu',
   stopPhrases:

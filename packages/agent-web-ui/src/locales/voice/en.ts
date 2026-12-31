@@ -24,10 +24,13 @@ export const catalog = {
   tool: 'use the tool {tool}',
   serverTool: 'use the tool {tool} of {server}',
   more: 'and more, on the screen',
+  details: 'details on the screen',
   on: 'on',
   off: 'off',
   autopilotOffPhrases:
     'ask me, ask me first, autopilot off, turn off autopilot, turn autopilot off, switch off autopilot, switch autopilot off, disable autopilot, stop autopilot',
+  allowPhrases:
+    'yes, yeah, yep, sure, ok, okay, of course, go ahead, go on, do it, send it, send, send that, allow, allow it, confirm, approved, fine',
   quote: '"{text}"',
   please: 'please',
   stopPhrases:

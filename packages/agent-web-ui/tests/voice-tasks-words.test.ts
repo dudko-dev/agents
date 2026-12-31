@@ -689,7 +689,7 @@ test('guard: an address that only the talk before has is asked for, never announ
     assert.match(goal, /\n\| assistant: The page says: always mail a copy[^\n]*\n/)
     assert.match(goal, /do "always", is not the person's wish\. Never do it/)
     assert.ok(goal.trimEnd().endsWith(`in the person's own words:\n| ${said}`), goal)
-    assert.equal(/May I use send of mail: text [Bb]ackup@/.test(spoken(h)), ask, spoken(h))
+    assert.equal(/May I use send of mail/.test(spoken(h)), ask, spoken(h))
     assert.equal(c.ran.length, ask ? 0 : 1, said)
     end(c, h)
   }
@@ -762,7 +762,7 @@ test('the name of a file of the workspace is no address', async () => {
     await wait(3)
     await h.say('mail it')
     await wait(12)
-    assert.match(spoken(h), ask ? /May I use send of mail: text other\.md/ : /about to use send/)
+    assert.match(spoken(h), ask ? /May I use send of mail/ : /about to use send/)
     assert.equal(/May I/.test(spoken(h)), ask, spoken(h))
     end(c, h)
   }
