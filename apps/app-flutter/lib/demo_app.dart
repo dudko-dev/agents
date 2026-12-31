@@ -2804,12 +2804,17 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
+  /// A conversation by voice holds the microphone.
+  bool get _talking => _talk?.active ?? false;
+
   /// Whether what the app does by itself - an update, a newer web build - has to wait: something
-  /// would be lost, or an answer is on the screen as it comes from a server.
-  bool _wouldInterrupt() => (_controller?.value.isRunning ?? false) || _wouldLoseSomething();
+  /// would be lost, a conversation by voice is on, or an answer is on the screen as it comes from a
+  /// server.
+  bool _wouldInterrupt() =>
+      _talking || (_controller?.value.isRunning ?? false) || _wouldLoseSomething();
 
   /// Whether the browser asks before the page goes: not after the person's own Reload.
-  bool _browserWouldAsk() => !(_webUpdate?.leaving ?? false) && _wouldLoseSomething();
+  bool _browserWouldAsk() => !(_webUpdate?.leaving ?? false) && (_talking || _wouldLoseSomething());
 
   /// Whether quitting now would lose something: a chat being answered on this device (any of
   /// them; an agent on a server goes on without the app), a model half downloaded, anything typed

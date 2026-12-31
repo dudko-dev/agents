@@ -23,6 +23,7 @@ import 'package:dudko_agent_app/voice_chat/logic.dart' show Hearing, voiceWayCha
 import 'package:dudko_agent_app/voice_chat/session.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_app/storage/records.dart';
+import 'package:dudko_agent_app/update/web_update.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_flutter/voice_screen.dart';
 import 'package:dudko_agent_flutter/voice_session.dart';
@@ -82,11 +83,30 @@ class FakeLiveAudio implements GeminiLiveAudio {
 
 Finder _key(String key) => find.byKey(ValueKey(key));
 
+/// A page of build `a1`, over a server that answers with [server].
+class _Page implements WebBuild {
+  @override
+  String? running = 'a1';
+  String? server = 'a1';
+  int reloads = 0;
+
+  @override
+  Future<String?> latest() async => server;
+
+  @override
+  void reload() => reloads++;
+
+  @override
+  bool takeTurn(String build) => true;
+}
+
 Future<Harness> _pump(
   WidgetTester tester, {
   Size size = const Size(390, 844),
   bool openai = false,
   bool google = true,
+  WebBuild? webBuild,
+  void Function()? Function(bool Function() losing)? askBeforeLeaving,
 }) async {
   FakeLiveAudio.made.clear();
   final h = await harness(tester, googleKey: google);
@@ -105,6 +125,8 @@ Future<Harness> _pump(
     h,
     size: size,
     liveAudio: FakeLiveAudio.new,
+    webBuild: webBuild,
+    askBeforeLeaving: askBeforeLeaving,
     speechEngine: FakeSpeechEngine(),
     audioPlayer: SilentPlayer.new,
     capture: FakeCapture.new,
@@ -528,6 +550,51 @@ void main() {
     await tap(tester, _key('consent-continue'));
     expect(FakeLiveAudio.openedEver, 1);
     expect(await tester.runAsync(h.dump), contains('voiceChatConsent: [provider:google]'));
+  });
+
+  testWidgets('GUARD: while a conversation is on, a newer web build waits and the page asks '
+      'before it goes', (tester) async {
+    final page = _Page();
+    bool Function()? losing;
+    await _pump(
+      tester,
+      size: const Size(1280, 800),
+      webBuild: page,
+      askBeforeLeaving: (ask) {
+        losing = ask;
+        return () {};
+      },
+    );
+    await _chooseChain(tester);
+    expect(losing!(), isFalse);
+    // The open start dialog holds the newer build back until the conversation is on.
+    await tap(tester, _key('voice-entry'));
+    page.server = 'b2';
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await settle(tester);
+    expect(page.reloads, 0);
+    await tap(tester, _key('voice-begin'));
+    await _agree(tester);
+    await tester.pump(const Duration(seconds: 2));
+    await settle(tester);
+    expect(FakeLiveAudio.listening, hasLength(1));
+    expect(page.reloads, 0);
+    expect(losing!(), isTrue);
+    // Over, and nothing else to lose: taken.
+    await openSettings(tester, 'providers');
+    await tap(tester, _key('screen-close'));
+    expect(FakeLiveAudio.listening, isEmpty);
+    await tester.pump(const Duration(seconds: 2));
+    await settle(tester);
+    expect(page.reloads, 1);
+    expect(losing!(), isFalse);
   });
 
   testWidgets('GUARD: Settings over the chat end it', (tester) async {

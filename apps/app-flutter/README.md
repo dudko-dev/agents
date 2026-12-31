@@ -90,7 +90,7 @@ goes on), quitting on a computer (closing the window too), Android's Back from t
 closing or reloading the web page (the browser's own question). Connecting a server and turning
 saved chats off ask about text typed in the other chats too, answers or none. An agent on a server
 goes on without the app, so quitting does not ask about it. An update and a newer web build wait
-until no chat answers, the one on screen from a server too, and nothing is typed and unsent in any
+until no chat answers, the one on screen from a server too, no conversation by voice is on, and nothing is typed and unsent in any
 chat. While
 everything is deleted the app takes no press. A backup has every chat with what it has so far. On
 a phone the chats run in the background as the one on the screen does, and what each has answered
@@ -1700,15 +1700,15 @@ always the newest. A window left open asks the server when it is shown again and
 while it is: the site's build names itself in the page (`<meta name="app-build">`, written by
 `apps/site/scripts/flutter-app.mjs`). A newer build is loaded at once when nothing would be lost;
 while something would (an answer being written, a draft, a typed field, a dialog, a recording, a
-download) a band offers **Reload**, and the page is loaded by itself as soon as that has gone.
+conversation by voice, a download) a band offers **Reload**, and the page is loaded by itself as soon as that has gone.
 
 **What the person sees.** At each launch the app asks
 `https://agent.dudko.dev/api/version`; a failure then is silent. A newer version shows a band over
 the screens with **Update** and **Skip this version**. Settings → App and data → Updates has the
 switch that turns the checks off and **Check for updates**, which says why when it fails. **Update**
 downloads, verifies, unpacks, quits and starts the new version. It does not quit while a chat (any
-of them) is being answered, something is typed or attached and not sent in any chat, or a model is
-downloading: the band says so and waits for **Restart now**.
+of them) is being answered, a conversation by voice is on, something is typed or attached and not
+sent in any chat, or a model is downloading: the band says so and waits for **Restart now**.
 
 **What the server publishes.** `/api/version` answers
 `{"version", "released", "artifacts": [{"name", "url", "sha256", "bytes"}]}`, `url` on the same

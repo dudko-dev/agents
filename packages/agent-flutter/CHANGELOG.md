@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Deleting the chat on screen opens the new one before the agent's memory of the old one is
+  cleared, so what is written as it is left (a conversation by voice had not kept it yet) goes too.
 - `AgentChat.showFilesPanel` and `showElicitation`: the web's names for the Files panel and for an
   MCP server's questions. `showFiles` and `showElicitations` still work and are deprecated.
 - **The card for a change to a site with access set up** (the core's `egress.siteHeaders`):

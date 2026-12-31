@@ -1712,7 +1712,13 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     if (several) {
       _drafts.forget(rec.id);
       _places.remove(rec.id);
-      // The agent's memory of it goes too.
+    }
+    // The open chat deleted: a new one in its place (as the web chat does), unless the person
+    // went to another one meanwhile.
+    if (mounted && rec.id == widget.controller.value.sessionId) _startNew();
+    if (several) {
+      // The agent's memory of it goes too - after the chat is left: what a conversation by voice
+      // had not written yet is written then, and goes with the rest.
       unawaited(
         c
             .forgetSession(rec.id)
@@ -1721,9 +1727,6 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
             ),
       );
     }
-    // The open chat deleted: a new one in its place (as the web chat does), unless the person
-    // went to another one meanwhile.
-    if (mounted && rec.id == widget.controller.value.sessionId) _startNew();
   }
 
   Future<bool> _sureToStop(BuildContext context, ChatRecord rec) async {
