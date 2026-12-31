@@ -12,8 +12,8 @@
 // storage ports did.
 // ignore_for_file: deprecated_member_use
 
-// Some of these start `dart run` for another process (`helpers/child.dart`), which compiles first:
-// twenty seconds each on a busy machine, and a test starts it more than once.
+// Some of these start another process (`helpers/child.dart`): the first to need a script compiles
+// it, a minute on a busy machine.
 @Timeout(Duration(minutes: 3))
 library;
 
@@ -80,6 +80,7 @@ List<String> countOpens() {
 Future<void> giveUp(StorageBlocked _) async => throw _GaveUp();
 
 void main() {
+  tearDownAll(deleteCompiled);
   useLaunchDir();
 
   group('a new store that cannot be opened is never answered with the old database', () {
