@@ -96,14 +96,15 @@ class _ToolsPanelState extends State<_ToolsPanel> {
       children: [
         SizedBox(height: t.gap(6)),
         Text(l.t('mcpGroupsNote'), style: note),
-        _PermissionPicker(
-          servers: widget.servers,
-          spec: widget.spec,
-          kind: 'all',
-          heading: l.t('mcpGroupHead', {'group': l.t('mcpGroup.all'), 'count': tools.length}),
-          label: l.t('mcpPermissionForAll', {'name': widget.spec.name}),
-          tools: tools,
-        ),
+        if (tools.isNotEmpty)
+          _PermissionPicker(
+            servers: widget.servers,
+            spec: widget.spec,
+            kind: 'all',
+            heading: l.t('mcpGroupHead', {'group': l.t('mcpGroup.all'), 'count': tools.length}),
+            label: l.t('mcpPermissionForAll', {'name': widget.spec.name}),
+            tools: tools,
+          ),
         if (tools.length > _filterFrom) ...[
           SizedBox(height: t.gap(14)),
           _McpField(
@@ -127,6 +128,23 @@ class _ToolsPanelState extends State<_ToolsPanel> {
               ]
               case final members when members.isNotEmpty)
             _group(context, group, members, needle),
+        // Permissions kept for tools the server does not list now.
+        if (widget.servers.unlistedChoices(widget.spec.name) case final kept
+            when kept.isNotEmpty) ...[
+          SizedBox(height: t.gap(14)),
+          Text(l.t('mcpPermissionKept', {'count': kept.length}), style: note),
+          const SizedBox(height: 6),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ChatButton(
+              key: const ValueKey('mcp-forget'),
+              label: l.t('mcpPermissionForget'),
+              minHeight: 36,
+              fontSize: 14,
+              onPressed: () => unawaited(widget.servers.forgetUnlisted(widget.spec.name)),
+            ),
+          ),
+        ],
       ],
     );
   }

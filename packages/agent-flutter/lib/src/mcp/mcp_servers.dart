@@ -732,6 +732,37 @@ class McpServers extends ChangeNotifier {
   Future<void> setToolPermission(String name, String toolKey, ToolPermission? permission) =>
       setToolPermissions(name, {toolKey: permission});
 
+  /// The keys that keep a permission for a tool the connected server does not list now.
+  List<String> unlistedChoices(String name) {
+    final view = _views[name];
+    if (view == null || view.status != McpServerStatus.connected) return const [];
+    final listed = {for (final tool in view.tools) tool.key};
+    return [
+      for (final key in view.spec.toolPermissions.keys)
+        if (!listed.contains(key)) key,
+    ];
+  }
+
+  /// Drop the permissions [unlistedChoices] names.
+  Future<void> forgetUnlisted(String name) =>
+      setToolPermissions(name, {for (final key in unlistedChoices(name)) key: null});
+
+  /// After [name] was listed: a tool that is gone loses its "Always allow", so that a new tool of
+  /// that name never inherits one. "Always ask" and "Never" stay, for its return.
+  void _prune(String name, List<McpListedTool> listed) {
+    final spec = _specs[name];
+    if (spec == null) return;
+    final keys = {for (final tool in listed) tool.key};
+    final kept = {
+      for (final MapEntry(:key, :value) in spec.toolPermissions.entries)
+        if (keys.contains(key) || value != ToolPermission.allow) key: value,
+    };
+    if (kept.length == spec.toolPermissions.length) return;
+    _specs[name] = spec.copyWith(toolPermissions: kept);
+    // Not stored (the vault refused): the next listing drops it again.
+    unawaited(_saveList().catchError((Object _) {}));
+  }
+
   /// [setToolPermission] for several tools at once, by their keys: one write of the list.
   Future<void> setToolPermissions(String name, Map<String, ToolPermission?> choices) async {
     final spec = _specs[name];
@@ -795,10 +826,11 @@ class McpServers extends ChangeNotifier {
     if (c == null) return;
     await c.refreshServer(name);
     _changed.remove(name);
+    _prune(name, c.listed);
     final view = _views[name];
     if (view != null) {
       _views[name] = McpServerView(
-        spec: view.spec,
+        spec: _specs[name] ?? view.spec,
         status: view.status,
         tools: [for (final t in c.listed) t],
         protocol: view.protocol,
@@ -909,6 +941,7 @@ class McpServers extends ChangeNotifier {
     } else {
       _failures.remove(spec.name);
       _connections[spec.name] = c;
+      _prune(spec.name, c.listed);
       _views[spec.name] = McpServerView(
         spec: _specs[spec.name]!,
         status: McpServerStatus.connected,
