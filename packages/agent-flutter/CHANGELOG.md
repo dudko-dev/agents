@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
+
+_2026-12-31_
 
 - The generated catalogs and theme tokens carry the words and colours of voice turn by turn of the
   web chat.

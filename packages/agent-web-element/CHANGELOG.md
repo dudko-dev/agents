@@ -1,4 +1,4 @@
-# Unreleased
+# 1.15.0 / 2026-12-31
 
 ### :boom: Changes
 - `composer.voiceMessage` is gone, as in `@dudko.dev/agent-web-react`: the composer no longer records a voice message
