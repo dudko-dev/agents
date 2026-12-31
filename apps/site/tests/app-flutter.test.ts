@@ -175,12 +175,14 @@ test('guard: what is deployed has a budget - no debug symbols, every file far un
   // in CI's build. The budget
   // leaves room for the next on-device stage, not for drift.
   // Cloudflare's limit is 25 MiB a file. The app's own code is main.dart.wasm: 7.99 MiB before
-  // several servers of the person's own, 8.05 MiB with them.
+  // several servers of the person's own, 8.05 MiB with them, 8.94 MiB with several chats at once
+  // and sites with keys, 9.1 MiB with MCP permissions and lesson cards (the words of 33 languages
+  // are in it). About a third of that is sent (brotli). The budget leaves room for talking.
   assert.ok(total < 76 * 2 ** 20, `/app-flutter/ is ${(total / 2 ** 20).toFixed(1)} MB`)
   for (const [name, size] of sizes)
     assert.ok(size < 12 * 2 ** 20, `${name} is ${(size / 2 ** 20).toFixed(1)} MB`)
   const wasm = statSync(join(here, 'main.dart.wasm')).size
-  assert.ok(wasm < 9 * 2 ** 20, `main.dart.wasm is ${(wasm / 2 ** 20).toFixed(1)} MB`)
+  assert.ok(wasm < 10 * 2 ** 20, `main.dart.wasm is ${(wasm / 2 ** 20).toFixed(1)} MB`)
 })
 
 const headers = read('apps/site/public/_headers')
