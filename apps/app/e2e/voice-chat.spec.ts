@@ -207,9 +207,17 @@ const turnOn = async (page: Page, { tasks = false } = {}) => {
   await expect(talkButton(page)).toBeVisible()
 }
 
+/** A person's tap on the button: not in the moment it took Stop's or Send's place, when a press
+ * starts nothing. */
+const tapTalk = async (page: Page) => {
+  await expect(talkButton(page)).toBeVisible()
+  await page.waitForTimeout(800)
+  await talkButton(page).click()
+}
+
 /** The button, the start dialog, and the consent the first time. */
 const begin = async (page: Page, how: 'Start' | 'Start without autopilot' = 'Start') => {
-  await talkButton(page).click()
+  await tapTalk(page)
   await startDialog(page).getByRole('button', { name: how, exact: true }).click()
   await consent(page).getByRole('button', { name: 'Allow and start' }).click()
   await expect.poll(() => live(page)).toBe(1)
@@ -239,7 +247,7 @@ test('on from the start: consent, the dialog, talk; the words are ordinary messa
   await expect(page.getByTestId('talk-max')).toHaveValue('30')
   await backToChat(page)
 
-  await talkButton(page).click()
+  await tapTalk(page)
   await expect(startDialog(page)).toContainText('Autopilot will be on for this conversation')
   await startDialog(page).getByRole('button', { name: 'Start', exact: true }).click()
   await expect(consent(page)).toContainText('Send the sound to Google AI?')
@@ -275,7 +283,7 @@ test('on from the start: consent, the dialog, talk; the words are ordinary messa
   await expect(userSaid(page, HEARD)).toBeVisible()
 
   // Again: agreed to and warned before, so the dialog starts it at once.
-  await talkButton(page).click()
+  await tapTalk(page)
   await expect(startDialog(page)).not.toContainText('Autopilot will be on')
   await startDialog(page).getByRole('button', { name: 'Start', exact: true }).click()
   await expect.poll(() => live(page)).toBe(1)
@@ -297,7 +305,7 @@ test('on from the start: consent, the dialog, talk; the words are ordinary messa
   await expect(talkSwitch(page)).not.toBeChecked()
   await talkSwitch(page).click()
   await backToChat(page)
-  await talkButton(page).click()
+  await tapTalk(page)
   await startDialog(page).getByRole('button', { name: 'Start', exact: true }).click()
   await expect(consent(page)).toBeVisible()
   await consent(page).getByRole('button', { name: 'Cancel' }).click()
@@ -372,7 +380,7 @@ test('the microphone refused: said in words, nothing left open', async ({ page }
       Promise.reject(new DOMException('Permission denied', 'NotAllowedError'))
   })
   await turnOn(page)
-  await talkButton(page).click()
+  await tapTalk(page)
   await startDialog(page).getByRole('button', { name: 'Start', exact: true }).click()
   await consent(page).getByRole('button', { name: 'Allow and start' }).click()
   await expect(page.getByText('No access to the microphone', { exact: true })).toBeVisible()
@@ -680,7 +688,7 @@ test('a chat change ends it, and so does opening another screen', async ({ page 
   await expect.poll(() => live(page)).toBe(0)
   await expect(end(page)).toHaveCount(0)
 
-  await talkButton(page).click()
+  await tapTalk(page)
   await startDialog(page).getByRole('button', { name: 'Start', exact: true }).click()
   await expect.poll(() => live(page)).toBe(1)
   await page.getByRole('button', { name: 'Settings' }).click()
@@ -852,7 +860,7 @@ test('a low window holds the start dialog’s buttons and the whole voice screen
   const faults: string[] = []
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height })
-    await talkButton(page).click()
+    await tapTalk(page)
     await expect(startDialog(page)).toBeVisible()
     // The dialog has settled.
     await page.waitForTimeout(400)
@@ -898,7 +906,7 @@ test('the streamed way: Google’s socket gets the key and the sound, End closes
   await expect(block(page).getByRole('radio', { name: /Google AI streaming/ })).toBeChecked()
   await expect(block(page).locator('[data-way="gemini-live"]')).toContainText('$0.012')
   await backToChat(page)
-  await talkButton(page).click()
+  await tapTalk(page)
   await startDialog(page).getByRole('button', { name: 'Start', exact: true }).click()
   await expect(consent(page)).toContainText('Google')
   await consent(page).getByRole('button', { name: 'Allow and start' }).click()
