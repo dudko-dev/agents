@@ -1651,7 +1651,7 @@ class DemoAppState extends State<DemoApp> {
         ? picked
         : ownServerConfig(picked, picks: roles, server: _model.server != null);
     final withMcp = _settings.mcp ? _deps.mcp.applyTo(withRoles) : withRoles;
-    final full = onDevice ? withMcp : _withSearch(withMcp);
+    final full = helpersForWindow(onDevice ? withMcp : _withSearch(withMcp));
     // The assistant changes the app's settings, each change asked (`self_settings.dart`); the
     // core keeps these tools from helpers.
     return _settings.selfSettings ? full.copyWith(tools: {...?full.tools, ..._host.tools}) : full;

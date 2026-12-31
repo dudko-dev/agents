@@ -50,7 +50,8 @@ void main() {
     expect(c.planning, isNull, reason: 'planning as the core decides');
     expect(c.replan, isNull);
     expect(c.synthesize, isNull);
-    expect(c.subagents?.dynamic, isTrue);
+    // Helpers with the web app's bounds, not the core's 8 and 3.
+    expect(c.subagents?.dynamic, same(dynamicHelperLimits));
     expect(c.askUser, isTrue);
     expect(c.learning, isNotNull);
     expect(c.skills?.map((s) => s.name), ['precise-answers']);
@@ -66,6 +67,15 @@ void main() {
     ]) {
       expect(_config({'approvalMode': mode}).toolApproval?.mode, parsed);
     }
+  });
+
+  test('no helpers in a window of 16k or less', () {
+    AgentConfig at(int window) => helpersForWindow(_config({'contextWindowTokens': window}));
+    expect((dynamicHelperLimits.maxChildren, dynamicHelperLimits.maxConcurrent), (4, 2));
+    expect(at(4096).subagents, isNull);
+    expect(at(compactWindow).subagents, isNull);
+    expect(at(compactWindow + 1).subagents, isNotNull);
+    expect(at(128000).subagents, isNotNull);
   });
 
   test('what the agent can do: each switch takes its capability out', () {

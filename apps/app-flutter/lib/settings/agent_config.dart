@@ -18,6 +18,29 @@ import 'models.dart';
 const decisionModelId = 'gemini-decision-1';
 const decisionCredentialRef = 'google';
 
+/// The largest context window that is too small for helpers (the web app's `COMPACT_WINDOW`).
+const compactWindow = 16384;
+
+/// The bounds of the helpers the model starts itself (`spawn_subagent`), the web app's
+/// `DYNAMIC_HELPER_LIMITS`: a chat answer, not a batch job, and every helper shares the person's
+/// keys.
+const dynamicHelperLimits = DynamicSubagentsConfig(
+  maxDepth: 1,
+  maxChildren: 4,
+  maxConcurrent: 2,
+  defaultTools: 'read-only',
+);
+
+/// [config] without such helpers when the run's window is too small for them (the web app's
+/// `dynamicSubagents`): a helper's task, its prompt and its answer would not fit beside the run's
+/// own. Asked of the finished config: the roles' models decide the window too.
+AgentConfig helpersForWindow(AgentConfig config) {
+  final window = config.compaction?.contextWindowTokens;
+  return window != null && window <= compactWindow
+      ? config.copyWith(clear: const {'subagents'})
+      : config;
+}
+
 /// What is IN EFFECT, not merely ticked: the panel's "on" / "off: why".
 class SettingsEffect {
   const SettingsEffect({
@@ -175,8 +198,8 @@ AgentConfig configOf({
         ? EgressPolicy(allow: s.egressHosts, ask: true, onAllowHost: onAllowHost)
         : null,
     // Helpers: the model may start an agent of its own for a sub-task. Not on a model on the
-    // device: its engine writes one answer at a time.
-    subagents: s.helpers && !onDevice ? const SubagentsConfig(dynamic: true) : null,
+    // device: its engine writes one answer at a time; nor in a small window (`helpersForWindow`).
+    subagents: s.helpers && !onDevice ? const SubagentsConfig(dynamic: dynamicHelperLimits) : null,
     // Questions with buttons: the chat's controller answers them (its queue, the chat's card).
     askUser: s.askUser ? true : null,
     // The notebook, kept on the device: its lessons, each written with consent.
