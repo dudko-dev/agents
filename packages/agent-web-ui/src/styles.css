@@ -7000,7 +7000,7 @@ button.awr-voicebar__mic {
 .is-working > .awr-voicetask__icon {
   color: var(--awr-accent);
 }
-:is(.is-approval, .is-answer, .is-trouble) > .awr-voicetask__icon {
+:is(.is-approval, .is-answer, .is-trouble, .is-unfinished) > .awr-voicetask__icon {
   color: var(--awr-warn);
 }
 .is-done > .awr-voicetask__icon {
@@ -7081,6 +7081,23 @@ button.awr-voicebar__mic {
 }
 .awr-voicetask > .awr-voiceask {
   grid-column: 1 / -1;
+}
+/* A finished task's whole answer, folded away until it is asked for. */
+.awr-voicetask__result {
+  grid-column: 1 / -1;
+  min-width: 0;
+  font-size: 0.93em;
+}
+.awr-voicetask__result > summary {
+  color: var(--awr-muted);
+  cursor: pointer;
+}
+.awr-voicetask__result > div {
+  max-height: 14em;
+  margin-top: 4px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .awr-voicetasklist__more {
   align-self: flex-start;

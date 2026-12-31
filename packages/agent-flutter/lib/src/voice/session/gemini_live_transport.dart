@@ -313,7 +313,7 @@ num _pauseAfter(_Clip clip, int from) {
 
 /// Google's Live API (`createGeminiLiveTransport`). One microphone, one model: hearing, thinking
 /// and speaking.
-class GeminiLiveTransport extends VoiceTransport {
+class GeminiLiveTransport extends VoiceTransport implements VoiceAnnouncer {
   GeminiLiveTransport({
     required this.credentials,
     required this.lang,
@@ -480,6 +480,12 @@ class GeminiLiveTransport extends VoiceTransport {
 
   @override
   Future<SpokenText> say(String text) => _running.sayText(text, question: false);
+
+  @override
+  String? announce(String note) => _session?.announce(note);
+
+  @override
+  void note(String text) => _session?.note(text);
 
   @override
   Future<SpokenText> ask(
@@ -675,6 +681,7 @@ class _Listening {
 
   /// A result was sent that the model has not spoken of.
   var owed = false;
+  num owedAt = 0;
 
   /// The model heard a reply to a question for approval, and nothing was said to it since.
   var overheard = false;
@@ -1568,6 +1575,33 @@ class _Listening {
     pump();
   }
 
+  String? announce(String text) {
+    if (closed || !live) return null;
+    // Never over the person, nor into an answer that goes or is still to come.
+    if (utterance != null || current != null || held || playing != null || turns.isNotEmpty) {
+      return null;
+    }
+    if (sayings.isNotEmpty || questions.isNotEmpty || (owed && now() - owedAt < _answerMs)) {
+      return null;
+    }
+    answers = _Answers.free;
+    overheard = false;
+    send({
+      'realtimeInput': {'text': text},
+    });
+    final asked = newTurn();
+    // It tells: whatever the note quotes, it starts and stops nothing.
+    asked.noCalls = true;
+    tell(asked);
+    asked.stopWaiting = timer(() {
+      endTurn(asked, true, const GeminiLiveError('Gemini Live gave no answer'));
+      sendNotes();
+      pump();
+    }, _answerMs);
+    pump();
+    return asked.id;
+  }
+
   void hold(bool on) {
     if (on && !held) {
       sayRest();
@@ -1611,6 +1645,7 @@ class _Listening {
     called.remove(id);
     if (how != GeminiLiveScheduling.silent) {
       owed = true;
+      owedAt = now();
       if (answers == _Answers.kept) answers = overheard ? _Answers.result : _Answers.free;
     }
     resultInterrupts = how == GeminiLiveScheduling.interrupt && current != null;

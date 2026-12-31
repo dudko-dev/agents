@@ -52,6 +52,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Hintergrundaufgabe {title}: {how}.',
   howDone: 'fertig',
   howTrouble: 'beendet, aber nicht alles darin hat geklappt',
+  howUnfinished: 'nicht oder nicht vollständig erledigt',
   howFailed: 'fehlgeschlagen',
   howStopped: 'gestoppt',
   howStoppedTrouble: 'gestoppt; nicht alles hat geklappt, oder es ist nicht bekannt',

@@ -24,6 +24,10 @@ class _Playback implements SpeechPlayback {
   void stop() => onStop?.call();
 }
 
+/// Loud, with or without the tone of a voice.
+VoiceFrame _sound(int ms, {required bool voiced}) =>
+    VoiceFrame(speech: true, ms: ms, voiced: voiced);
+
 void main() {
   late FakeSound sound;
   late List<({String text, AbortSignal signal})> made;
@@ -36,6 +40,7 @@ void main() {
 
   SpeechQueue queueOf({
     num bargeInMs = bargeInAfterMs,
+    num bargeInVoicedMs = bargeInAfterVoicedMs,
     bool Function()? may,
     SpeakText? speak,
     SpeechAudioPlayer Function()? player,
@@ -51,6 +56,7 @@ void main() {
       createPlayer: player ?? sound.create,
       speak: speak,
       bargeInMs: bargeInMs,
+      bargeInVoicedMs: bargeInVoicedMs,
       canStart: ({required urgent}) => may?.call() ?? true,
       onSpeaking: (on) => log.add(on ? 'speaking' : 'quiet'),
       onBargeIn: () => log.add('barge-in'),
@@ -97,6 +103,39 @@ void main() {
     expect(made.every((m) => m.signal.aborted), isTrue);
     expect(log, ['speaking', 'quiet', 'barge-in']);
     expect(queue.hear(_speech(500)), isFalse, reason: 'nothing to stop any more');
+  });
+
+  test('barge-in: loud sound with no voice in it does not stop it, the voice after does', () async {
+    final queue = queueOf()..enqueue('A long sentence.');
+    await settled();
+    for (var i = 0; i < 40; i++) {
+      expect(queue.hear(_sound(50, voiced: false)), isFalse);
+    }
+    expect(queue.doubted, isTrue, reason: 'long enough, and not a voice');
+    expect(queue.hear(_sound(50, voiced: true)), isFalse);
+    expect(queue.hear(_sound(50, voiced: true)), isTrue);
+    expect(log, ['speaking', 'quiet', 'barge-in']);
+    expect(queue.doubted, isFalse);
+  });
+
+  test('barge-in: a noise that sounds like a voice for a moment does not add up to one', () async {
+    final queue = queueOf()..enqueue('A long sentence.');
+    await settled();
+    for (var i = 0; i < 100; i++) {
+      expect(queue.hear(_sound(20, voiced: i % 4 == 0)), isFalse);
+    }
+    expect(queue.speaking, isTrue);
+  });
+
+  test('barge-in: bargeInVoicedMs 0, or a detector that does not tell, goes by loudness', () async {
+    for (final (voicedMs, frame) in [
+      (0, _sound(300, voiced: false)),
+      (bargeInAfterVoicedMs, _speech(300)),
+    ]) {
+      final queue = queueOf(bargeInVoicedMs: voicedMs)..enqueue('A long sentence.');
+      await settled();
+      expect(queue.hear(frame), isTrue);
+    }
   });
 
   test('barge-in: short noises do not add up to one', () async {

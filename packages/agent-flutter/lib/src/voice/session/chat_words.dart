@@ -76,6 +76,20 @@ class VoiceChatWords {
       'approved',
       'fine',
     ],
+    this.denyPhrases = const [
+      'no',
+      'nope',
+      'no thanks',
+      'don’t',
+      "don't",
+      'do not',
+      'don’t do it',
+      "don't do it",
+      'decline',
+      'deny',
+      'reject',
+      'not now',
+    ],
     this.tasksOver = defaultTasksOver,
     this.tasksOnScreen = defaultTasksOnScreen,
     this.actionOfTask = defaultActionOfTask,
@@ -144,6 +158,10 @@ class VoiceChatWords {
   /// What says yes and nothing else. While a request for approval is pending, words made of these
   /// that are no answer to the question are never given to the run: it is asked again.
   final List<String> allowPhrases;
+
+  /// What says no and nothing else: a "no" to a request for approval where there is no model to
+  /// read the reply (voice turn by turn).
+  final List<String> denyPhrases;
 
   // ── background tasks ──
 

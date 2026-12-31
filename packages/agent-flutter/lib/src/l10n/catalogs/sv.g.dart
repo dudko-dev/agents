@@ -804,6 +804,7 @@ const Map<String, Object> catalogSv = {
   'voice.taskAnswer': 'Behöver ett svar',
   'voice.taskDone': 'Klar',
   'voice.taskTrouble': 'Klar med problem',
+  'voice.taskUnfinished': 'Inte klar',
   'voice.taskFailed': 'Misslyckades',
   'voice.taskStopped': 'Stoppad',
   'voice.taskStopping': 'Stoppar…',

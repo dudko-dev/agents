@@ -89,6 +89,8 @@ export const TOKEN_GROUPS: TokenGroup[] = [
       c('--awr-warn', 'Warning'),
       c('--awr-danger', 'Danger'),
       c('--awr-danger-fg', 'Text on danger'),
+      c('--awr-turn', 'Voice turn by turn: listening'),
+      c('--awr-turn-answer', 'Voice turn by turn: reading aloud'),
     ],
   },
   {

@@ -825,6 +825,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.taskAnswer': 'Kutichiyta munan',
   'voice.taskDone': 'Tukusqa',
   'voice.taskTrouble': 'Tukusqa, ichaqa sasachakuykunayuq',
+  'voice.taskUnfinished': 'Mana tukusqa',
   'voice.taskFailed': 'Mana atikurqachu',
   'voice.taskStopped': 'Sayachisqa',
   'voice.taskStopping': 'Sayachichkan…',

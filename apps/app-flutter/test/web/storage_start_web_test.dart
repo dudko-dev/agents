@@ -1641,6 +1641,9 @@ void main() {
 
     test('a blocked open that is over in a moment is not told to the person: the browser says '
         '"blocked" for a few milliseconds while a connection of this page is closing', () async {
+      // Well over what the open itself takes on a slow machine: the real one after the 50 ms is
+      // not ours to time, and at the shipped 300 ms a slow runner made this a long block.
+      web_start.blockedGrace = const Duration(seconds: 3);
       web_start.openNew = (name, {onBlocked}) async {
         onBlocked?.call();
         onBlocked?.call();

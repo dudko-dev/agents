@@ -775,6 +775,7 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
       taskAnswer: t('voice.taskAnswer'),
       taskDone: t('voice.taskDone'),
       taskTrouble: t('voice.taskTrouble'),
+      taskUnfinished: t('voice.taskUnfinished'),
       taskFailed: t('voice.taskFailed'),
       taskStopped: t('voice.taskStopped'),
       taskStopping: t('voice.taskStopping'),

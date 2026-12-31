@@ -9,6 +9,14 @@
 
 ### :bug: Fixes
 - The microphone button in the bar of a voice conversation no longer has the browser's grey square around it
+- **A voice task is called done only for what was done.** After a task by voice ends, a model is asked whether the calls it made did all the person asked. When not (a draft where sending was asked, a question back), the task's `state` is `'unfinished'` (a new value of `VoiceChatTask['state']`), it is shown as "not done" (label `voice.taskUnfinished`), is told of as that, and `task_steer` goes on with it: a new task with the old request and the new words. `VoiceChatTask.result` keeps the whole text of what became of a task, for its card
+- `VoiceTaskNews.state` also gives `'stopped'` and `'unfinished'`, `taskMessage`'s `state` `'unfinished'`; a host's own words must take them
+- The app's own words for an ended task (`tasksOver`, said only when no model can tell it) name the state and no longer read the answer aloud: it is on the screen
+- `VoiceTransport.announce(note)` and `note(text)`: a model that talks is handed what the app has to tell as data and says it in its own words. `ChatExchange.unseen`: kept for the agent, not shown
+- **A breath no longer stops the assistant** (the chain): `createEnergyVad`'s detector and `VOICE_DETECTOR_WORKLET` say whether a sound has the tone of a voice (`VoiceFrame.voiced`), and `bargeInVoicedMs` (default 100, 0 = off) of it is needed to stop the agent at once. Loud sound without it goes to the recognizer, and stops the agent when words are in it. A page that serves its own copy of the worklet must update it
+- The voice assistant's instructions: ask one short question first when something essential is missing; a single short acknowledgement and no hesitation sounds; never say it is checking or sending without a task or a call; take a short "and?" as a question about the task
+- **The end of a background task is told at the first pause.** With the realtime voice it could be lost or come late: the app's own sentence was read by a second connection, which plays nothing when what it says is not the text to the letter. The talking model now gets the news itself, so it also knows of it; a result it has already told is not told again. The chain has its model put it into words
+- The transcript shows the assistant's short reply, not the raw "Background task ...: finished" record (it is kept in the agent's memory; the whole text is on the task's card)
 
 # 1.16.0 / 2026-12-31
 

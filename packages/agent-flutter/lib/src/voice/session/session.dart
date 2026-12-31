@@ -316,6 +316,22 @@ class VoiceSession implements ValueListenable<VoiceSessionSnapshot> {
   Future<SpokenText> say(String text) async =>
       _running ? transport.say(text) : const SpokenText(completed: false, spoken: '');
 
+  /// [VoiceAnnouncer.announce]: null with a transport that is none, else its turn (whose id is null
+  /// when it cannot be taken now).
+  ({String? turn})? announce(String note) {
+    if (!_running) return (turn: null);
+    return switch (transport) {
+      final VoiceAnnouncer of => (turn: of.announce(note)),
+      _ => null,
+    };
+  }
+
+  /// [VoiceAnnouncer.note].
+  void note(String text) {
+    if (!_running) return;
+    if (transport case final VoiceAnnouncer of) of.note(text);
+  }
+
   /// The agent or a subagent has begun, or all have finished, working in the background.
   void setWorking(bool working) {
     if (_disposed || _working == working) return;

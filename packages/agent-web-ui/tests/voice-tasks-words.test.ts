@@ -11,7 +11,9 @@ import { chained, until } from './helpers/voice-chat.ts'
 import {
   anyObject,
   goalLine,
+  isTell,
   liveTasks,
+  tellsOf,
   partLine,
   taskChat,
   type TaskChat,
@@ -41,7 +43,9 @@ const chain = async (
     askUser = false,
     board: hosted = false,
     tools,
+    tell = tellsOf,
   }: {
+    tell?: (info: CallInfo) => Reply
     judge?: (words: string) => string
     over?: Parameters<typeof chained>[1]
     askUser?: boolean
@@ -49,7 +53,13 @@ const chain = async (
     tools?: BrowserAgentConfig['tools']
   } = {},
 ) => {
-  const fast = scriptedModel(reply)
+  /** The calls of the chain's model that were about what the person said. */
+  const asked: CallInfo[] = []
+  const fast = scriptedModel((info): Reply => {
+    if (isTell(info)) return tell(info)
+    asked.push(info)
+    return reply(info)
+  })
   const gate = { calls: 0, wait: undefined as Promise<void> | undefined, open: () => {} }
   const hold = () => {
     gate.wait = new Promise<void>((resolve) => {
@@ -82,7 +92,7 @@ const chain = async (
   const wait = async (seconds: number) => {
     for (let i = 0; i < seconds; i++) await h.tick(1000)
   }
-  return { c, h, hold, gate, board: board!, wait, asked: fast.calls }
+  return { c, h, hold, gate, board: board!, wait, asked }
 }
 const spoken = (h: { spoken: string[] }) => h.spoken.join(' ')
 
@@ -247,23 +257,7 @@ test('a task that ends while the end of another is told is told of too', async (
 
 test('the same by Gemini Live', async () => {
   const c = await taskChat()
-  let task = (_: string): { state: string } | undefined => undefined
-  const said: string[] = []
-  const h = await liveTasks(
-    c,
-    {},
-    {
-      synthesize: async (text) => {
-        said.push(text)
-        if (/One/.test(text)) {
-          c.release('two')
-          await until(() => task('Two')!.state === 'done', 'the second end')
-        }
-        return new Blob([text.slice(0, 20)])
-      },
-    },
-  )
-  task = h.task
+  const h = await liveTasks(c)
   c.hold('one')
   c.hold('two')
   for (const [i, title] of ['One', 'Two'].entries()) {
@@ -273,8 +267,12 @@ test('the same by Gemini Live', async () => {
   }
   await h.until(() => c.ran.length === 2, 'both')
   c.release('one')
-  await h.until(() => said.length === 2, 'the second is told of')
-  assert.match(said[1], /"Two" is finished/)
+  await h.until(() => h.news().length > 0, 'the first is told of')
+  c.release('two')
+  await h.until(() => h.task('Two')!.state === 'done', 'the second end')
+  assert.equal(h.news().length, 1, 'not while the first is being told')
+  await h.tells('One is done.')
+  assert.match(await h.tells('Two is done.'), /\| \S+: Two \(done\)/)
   end(c, h)
 })
 
@@ -441,7 +439,10 @@ test('cut words that are in the chat already are not put there again', async () 
   cut = hold
   await h.say('look prices up and write notes')
   // The first task ends while the model is still at the answer.
-  await until(() => c.said().some((m) => /"Prices": finished/.test(m)), 'its end')
+  await until(
+    () => h.snapshot().tasks.some((t: any) => t.title === 'Prices' && t.state === 'done'),
+    'its end',
+  )
   assert.equal(c.said()[0], 'user: look prices up and write notes')
   await h.say('soon please')
   gate.open()

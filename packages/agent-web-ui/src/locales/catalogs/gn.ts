@@ -798,6 +798,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.taskAnswer': 'Oikotevẽ ñembohovái',
   'voice.taskDone': 'Oĩma',
   'voice.taskTrouble': 'Oĩma, ha katu iprovléma',
+  'voice.taskUnfinished': 'Noñemohu’ãi',
   'voice.taskFailed': 'Ndoikói',
   'voice.taskStopped': 'Opyta',
   'voice.taskStopping': 'Oñembopyta hína…',

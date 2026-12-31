@@ -51,6 +51,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Tarefa em segundo plano {title}: {how}.',
   howDone: 'terminada',
   howTrouble: 'terminada, mas nem tudo deu certo',
+  howUnfinished: 'não feita, ou feita só em parte',
   howFailed: 'falhou',
   howStopped: 'parada',
   howStoppedTrouble: 'parada; nem tudo deu certo, ou não se sabe',

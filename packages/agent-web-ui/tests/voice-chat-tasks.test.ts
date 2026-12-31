@@ -3,11 +3,22 @@
 import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { geminiFunctionsOf } from '../dist/voice-session.js'
+import { geminiFunctionsOf, voiceTaskPhaseOf } from '../dist/voice-session.js'
 import * as core from '@dudko.dev/agent-web'
+import { defineTool } from '@dudko.dev/agent-web'
 import { createHostSettings } from '@dudko.dev/agent-web/host-settings'
 import { chained, fakeChat, turn, until } from './helpers/voice-chat.ts'
-import { goalLine, isJudge, liveTasks, taskChat, type TaskChat } from './helpers/voice-tasks.ts'
+import {
+  goalLine,
+  anyObject,
+  isCheck,
+  isJudge,
+  isTell,
+  liveTasks,
+  taskChat,
+  type TaskChat,
+} from './helpers/voice-tasks.ts'
+import { scriptedModel, type CallInfo, type Reply } from './helpers/scripted-model.ts'
 
 const end = (c: TaskChat, h: { voice: { dispose: () => void } }) => {
   h.voice.dispose()
@@ -222,6 +233,7 @@ test('a follow-up needs no name, and takes the exchange with it', async () => {
   await h.call('c1', 'task_start', { title: 'Weather', instructions: 'look weather up' })
   await h.answers('Looking.')
   await h.until(() => h.task('Weather')?.state === 'done', 'the task')
+  await h.tells('Sunny.')
   assert.match(c.goals()[0], /\| assistant: In Paris\. Shall I look anything up\?/)
   // Much later it is another exchange.
   await h.quiet(70_000)
@@ -238,7 +250,7 @@ test('what the app just told of a task belongs to the exchange', async () => {
   await h.says('look weather up')
   await h.call('c1', 'task_start', { title: 'Weather', instructions: 'look weather up' })
   await h.answers('Looking.')
-  await h.until(() => h.synthesized.length > 0, 'the news')
+  await h.tells('The weather is in.')
   await h.quiet(2000)
   await h.says('mail Bob that')
   await h.call('c2', 'task_start', { title: 'Mail', instructions: 'mail Bob that' })
@@ -288,13 +300,14 @@ test('the talk and what became of a task are messages of the chat, and in its me
   await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
   await h.answers('I am on it.')
   c.release('notes')
+  await h.tells('Your notes are written.')
   await h.until(() => c.said().length >= 3, 'the messages')
+  // The chat shows what the assistant said; what the task wrote is in the agent's memory.
   assert.deepEqual(c.said(), [
     'user: write notes',
     'assistant: I am on it.',
-    'assistant: Background task "Notes": finished.\n\nThe task\'s own words:\n\nAll about write notes.',
+    'assistant: Your notes are written.',
   ])
-  await until(() => c.chat.getSnapshot().messages.length === 3, 'the record')
   await h.quiet(400)
   const remembered = (await c.remembered()).join('\n')
   assert.match(remembered, /Background task "Notes": finished/)
@@ -317,18 +330,18 @@ test('news: said once, by itself, several at once in one message', async () => {
   await h.answers('On it.')
   c.release('notes')
   c.release('prices')
-  await h.until(() => h.synthesized.length > 0, 'the news')
+  const both = await h.tells('Both are done.')
+  assert.ok(both.includes('The notes (done)') && both.includes('Prices (done)'), both)
   await h.quiet(4000)
-  assert.deepEqual(h.synthesized, ['Finished: "The notes", "Prices".'])
+  assert.equal(h.news().length, 1)
 
   await h.says('look weather up')
   await h.call('c3', 'task_start', { title: 'Weather', instructions: 'look weather up' })
   await h.answers('Looking.')
-  await h.until(() => h.synthesized.length > 1, 'the news of one')
+  assert.ok((await h.tells('Sunny.')).includes('All about look weather up.'))
   await h.quiet(4000)
-  assert.deepEqual(h.synthesized.slice(1), [
-    'The task "Weather" is finished. It answers: All about look weather up.',
-  ])
+  assert.equal(h.news().length, 2)
+  assert.deepEqual(h.synthesized, [], 'the model says it in its own words')
   end(c, h)
 })
 
@@ -343,11 +356,11 @@ test('guard: a task that ends while the person speaks is told of after them', as
   c.release('notes')
   await until(() => h.task('Notes')!.state === 'done', 'the end')
   await h.live.hear(4000)
-  assert.deepEqual(h.synthesized, [], 'nothing over the person')
+  assert.deepEqual(h.news(), [], 'nothing over the person')
   await h.ends('and another thing')
   await h.answers('Yes?')
-  await h.until(() => h.synthesized.length > 0, 'the news')
-  assert.match(h.synthesized[0], /"Notes" is finished/)
+  assert.ok((await h.tells()).includes('Notes (done)'))
+  assert.equal(h.news().length, 1)
   end(c, h)
 })
 
@@ -357,14 +370,19 @@ test('guard: a task with a failed call is told of as that first, and its “sent
   await h.says('write contracts')
   await h.call('c1', 'task_start', { title: 'Contracts', instructions: 'write contracts' })
   await h.answers('On it.')
-  await h.until(() => h.synthesized.length > 0, 'the news')
+  const news = await h.tells('The contracts did not go out.')
   assert.equal(h.task('Contracts')!.trouble, true)
-  assert.match(h.synthesized[0], /"Contracts" has finished, but not everything in it worked/)
-  assert.doesNotMatch(h.synthesized[0], /sent/)
+  assert.ok(news.includes('Contracts (done, not everything worked)'), news)
+  assert.ok(!news.includes('contracts are sent'), news)
+  await until(() => c.said().some((m) => m.includes('did not go out')), 'the reply')
   assert.equal(
-    c.said().find((m) => m.includes('Background task')),
-    'assistant: Background task "Contracts": finished, but not everything in it worked.\n\n' +
-      "The task's own words, which may leave that out:\n\nThe contracts are sent.",
+    c.said().some((m) => m.includes('Background task')),
+    false,
+  )
+  assert.ok(
+    (await c.remembered())
+      .join('\n')
+      .includes('Background task "Contracts": finished, but not everything in it worked.'),
   )
   end(c, h)
 })
@@ -489,15 +507,15 @@ test('a failed task is said as failed, one stopped by voice is not told of again
   await h.call('c1', 'task_start', { title: 'Bad', instructions: 'fail now' })
   const { id } = await h.call('c2', 'task_start', { title: 'Notes', instructions: 'write notes' })
   await h.answers('On it.')
-  await h.until(() => h.synthesized.length > 0, 'the failure')
-  assert.match(h.synthesized[0], /"Bad" failed/)
+  assert.ok((await h.tells('That one failed.')).includes('Bad (failed'))
   assert.equal(h.task('Bad')!.trouble, true)
   await h.says('stop the notes')
   await h.call('c3', 'task_stop', { id })
   await h.answers('Stopped.')
   await h.quiet(3000)
-  assert.equal(h.synthesized.length, 1)
-  assert.ok(c.said().some((m) => m.includes('Background task "Notes": stopped')))
+  assert.equal(h.news().length, 1)
+  await h.quiet(400)
+  assert.ok((await c.remembered()).join('\n').includes('Background task "Notes": stopped'))
   end(c, h)
 })
 
@@ -1143,12 +1161,14 @@ test('guard: a change whose announcement was not heard is asked, not made', asyn
 test('guard: news nobody could hear is said again', async () => {
   const c = await taskChat()
   const h = await liveTasks(c)
-  h.mute(1)
   await h.says('write notes')
   await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
   await h.answers('On it.')
-  await h.until(() => h.synthesized.length > 0, 'the news')
-  assert.match(h.synthesized[0], /"Notes" is finished/)
+  await h.ignores()
+  assert.ok((await h.tells('Your notes are written.')).includes('Notes (done)'))
+  await h.quiet(3000)
+  assert.equal(h.news().length, 2)
+  assert.equal(c.said().filter((m) => m.includes('written')).length, 1)
   end(c, h)
 })
 
@@ -1166,6 +1186,7 @@ test('news not told before the conversation ended is in the chat, not in the nex
   await h.start()
   await h.quiet(3000)
   assert.deepEqual(h.synthesized, [])
+  assert.deepEqual(h.news(), [])
   assert.match(c.said().join(), /"Notes": finished/)
   end(c, h)
 })
@@ -1411,11 +1432,12 @@ test('the next conversation on a host’s board takes the tasks over: one end is
   await until(() => c.ran.length === 2, 'both at work')
   c.release('notes')
   await board.wait(id)
-  await next.until(() => next.synthesized.some((s) => s.includes('"Notes"')), 'the news')
-  await until(() => c.said().some((m) => /"Notes": finished/.test(m)), 'the record')
+  assert.ok((await next.tells('Your notes are written.')).includes('Notes (done)'))
+  const records = () => c.said().filter((m) => m.includes('are written'))
+  await until(() => records().length > 0, 'the record')
   await next.quiet(1000)
-  assert.equal(c.said().filter((m) => /"Notes": finished/.test(m)).length, 1)
-  assert.equal(first.synthesized.length, 0)
+  assert.equal(records().length, 1)
+  assert.deepEqual(first.news(), [])
   end(c, next)
 })
 
@@ -1464,6 +1486,7 @@ test('guard: the shared budget used up: the person is asked, and nothing starts 
 
 test('guard: a spoken yes to the budget is the person’s, said after the question', async () => {
   const { c, h } = await spent()
+  await h.tells('It ended early.')
   await h.quiet(4000)
   // The model alone agrees to nothing.
   assert.equal((await h.call('c2', 'answer_question')).ok, false)
@@ -2077,7 +2100,215 @@ test('guard: a host’s own words for the news never get the answer of a task wi
   await h.says('write contracts')
   await h.call('c1', 'task_start', { title: 'Contracts', instructions: 'write contracts' })
   await h.answers('On it.')
-  await h.until(() => h.synthesized.length > 0, 'the news')
+  await h.tells('It did not work.')
   assert.deepEqual([told[0].trouble, told[0].answer], [true, ''])
+  end(c, h)
+})
+
+// ── the end of a task is told ──
+
+/** As the apps run it: a live model, and no speech synthesis of the app's own. */
+const asTheApps = async (
+  over: Partial<Parameters<typeof taskChat>[1] & object> = {},
+  done?: (info: CallInfo) => string,
+  voice: Parameters<typeof liveTasks>[1] = {},
+) => {
+  const c = await taskChat(undefined, over, undefined, done)
+  const h = await liveTasks(c, voice, { synthesize: undefined })
+  return { c, h }
+}
+
+test('a task that ends while nobody speaks: the assistant tells of it by itself, once', async () => {
+  const { c, h } = await asTheApps()
+  c.hold('mails')
+  await h.says('look mails up')
+  await h.call('c1', 'task_start', { title: 'Mails', instructions: 'look mails up' })
+  await h.answers('On it.')
+  await h.quiet(5000)
+  c.release('mails')
+  await until(() => h.task('Mails')!.state === 'done', 'the end')
+  const ended = h.clock.now()
+  await h.until(() => h.news().length > 0, 'the news for the model')
+  assert.ok(h.clock.now() - ended <= 1000, `at the first pause: ${h.clock.now() - ended} ms`)
+  const note = await h.tells('One letter, from Bob.')
+  assert.ok(note.includes('Mails (done)'), note)
+  assert.ok(note.includes('All about look mails up.'), note)
+  assert.equal(h.live.sockets.length, 1, 'no second connection that reads it out')
+  await until(() => c.said().some((m) => m.includes('One letter')), 'shown')
+  assert.equal(c.said().at(-1), 'assistant: One letter, from Bob.')
+  assert.equal(
+    c.said().some((m) => m.includes('Background task')),
+    false,
+  )
+  assert.ok(h.task('Mails')!.result?.includes('All about look mails up.'))
+  await h.quiet(30_000)
+  assert.equal(h.news().length, 1)
+  // Asked after it: the real state.
+  await h.says('and?')
+  const status = await h.call('c2', 'task_status')
+  assert.deepEqual(
+    status.tasks.map((t: any) => t.state),
+    ['done'],
+  )
+  end(c, h)
+})
+
+test('the news waits for the end of the assistant’s own words', async () => {
+  const { c, h } = await asTheApps()
+  c.hold('mails')
+  await h.says('look mails up')
+  await h.call('c1', 'task_start', { title: 'Mails', instructions: 'look mails up' })
+  h.socket().speak('Let me tell you something long while that goes.', 3000)
+  c.release('mails')
+  await until(() => h.task('Mails')!.state === 'done', 'the end')
+  await h.flush(1500)
+  assert.deepEqual(h.news(), [])
+  h.socket().done()
+  await h.quiet(4000)
+  assert.equal(h.news().length, 1)
+  end(c, h)
+})
+
+test('a result the person asked for and heard is not told again', async () => {
+  const { c, h } = await asTheApps()
+  c.hold('mails')
+  await h.says('look mails up')
+  const { id } = await h.call('c1', 'task_start', { title: 'Mails', instructions: 'look mails up' })
+  await h.answers('On it.')
+  // They speak as it ends.
+  await h.begins()
+  c.release('mails')
+  await until(() => h.task('Mails')!.state === 'done', 'the end')
+  await h.live.hear(2000)
+  await h.ends('is it done')
+  assert.equal((await h.call('c2', 'task_result', { id })).ok, true)
+  await h.answers('Yes: one letter, from Bob.')
+  // Nor after their next words.
+  await h.says('thanks')
+  await h.answers('You are welcome.')
+  await h.quiet(30_000)
+  assert.deepEqual(h.news(), [])
+  end(c, h)
+})
+
+test('a task stopped on the screen is told of as stopped', async () => {
+  const { c, h } = await asTheApps()
+  c.hold('mails')
+  await h.says('look mails up')
+  await h.call('c1', 'task_start', { title: 'Mails', instructions: 'look mails up' })
+  await h.answers('On it.')
+  h.voice.stopTask(h.task('Mails')!.id)
+  assert.ok((await h.tells('Stopped.')).includes('Mails (stopped'))
+  end(c, h)
+})
+
+test('the conversation ends while the news is told: the chat still gets it', async () => {
+  const { c, h } = await asTheApps()
+  await h.says('look mails up')
+  await h.call('c1', 'task_start', { title: 'Mails', instructions: 'look mails up' })
+  await h.answers('On it.')
+  await h.until(() => h.news().length > 0, 'the news for the model')
+  h.voice.stop()
+  await until(() => c.said().some((m) => m.includes('"Mails": finished')), 'the record')
+  end(c, h)
+})
+
+test('a draft for a “send” request is unfinished, said so, and taken up with the answer', async () => {
+  let sends = false
+  const { c, h } = await asTheApps(
+    {
+      tools: {
+        mail__send: defineTool({
+          description: 'Sends a message.',
+          inputSchema: anyObject as never,
+          execute: async () => (sends ? 'sent' : 'draft created, not sent'),
+        }),
+      },
+    },
+    // What the judge is shown of the calls decides, not what the answer claims.
+    (info) => (info.user.includes('(ok): sent') ? 'done' : 'unfinished'),
+    { announce: false },
+  )
+  await h.says('mail Bob')
+  const { id } = await h.call('c1', 'task_start', { title: 'Mail', instructions: 'mail Bob' })
+  await h.answers('On it.')
+  const note = await h.tells('I made a draft, it is not sent yet. Send it?')
+  const judged = c.calls.filter(isCheck).at(-1)!.user
+  assert.ok(judged.includes('mail__send (ok): draft created, not sent'), judged)
+  assert.ok(note.includes('Mail (unfinished)'), note)
+  const task = h.task('Mail')!
+  assert.equal(task.state, 'unfinished')
+  assert.equal(voiceTaskPhaseOf(task), 'unfinished')
+  await h.says('yes')
+  assert.equal((await h.call('c2', 'task_status', { id })).task.state, 'unfinished')
+  await h.answers('Not yet.')
+  sends = true
+  await h.says('yes, mail Bob now')
+  const next = await h.call('c3', 'task_steer', { id, message: 'mail Bob now' })
+  assert.equal(next.ok, true, JSON.stringify(next))
+  assert.notEqual(next.id, id)
+  // The new task has what was asked before, and what is said now.
+  assert.match(c.goals().at(-1)!, /This goes on with a task/)
+  assert.ok(c.goals().at(-1)!.includes('| mail Bob\n'))
+  await h.answers('Sending.')
+  assert.ok((await h.tells('Sent.')).includes('Mail (done)'))
+  const after = h.voice.getSnapshot().tasks.find((t) => t.id === next.id)!
+  assert.equal(after.state, 'done')
+  assert.equal(voiceTaskPhaseOf(after), 'done')
+  end(c, h)
+})
+
+test('a send that failed is not done: it is not "done, with problems"', async () => {
+  const { c, h } = await asTheApps(
+    {},
+    (info) => (info.user.includes('mail__send (failed)') ? 'unfinished' : 'done'),
+    { announce: false },
+  )
+  await h.says('mail contracts')
+  await h.call('c1', 'task_start', { title: 'Mail', instructions: 'mail contracts' })
+  await h.answers('On it.')
+  assert.ok(
+    (await h.tells('It was not sent.')).includes('Mail (unfinished, not everything worked)'),
+  )
+  assert.equal(h.task('Mail')!.state, 'unfinished')
+  end(c, h)
+})
+
+test('a request that lacks its essentials can be asked about first', async () => {
+  const { c, h } = await asTheApps()
+  await h.says('send an email')
+  await h.answers('To whom, and what should it say?')
+  assert.deepEqual(h.voice.getSnapshot().tasks, [])
+  await h.says('mail Bob')
+  await h.call('c1', 'task_start', { title: 'Mail', instructions: 'mail Bob' })
+  await h.until(() => c.goals().length > 0, 'the task')
+  assert.ok(c.goals()[0].includes('send an email'), c.goals()[0])
+  end(c, h)
+})
+
+test('the chain: the end is put into the assistant’s words and said once', async () => {
+  const c = await taskChat()
+  c.hold('notes')
+  const asked: CallInfo[] = []
+  const fast = scriptedModel((info): Reply => {
+    if (isTell(info)) return { text: 'Your notes are written.' }
+    asked.push(info)
+    return info.results.length
+      ? { text: 'On it.' }
+      : { toolCalls: [{ name: 'task_start', args: { title: 'N', instructions: goalLine(info) } }] }
+  })
+  const h = chained(c.chat, { tasks: { fast: { model: fast.model } } })
+  await h.voice.start()
+  await h.say('write notes')
+  await until(() => h.spoken.length > 0, 'the answer')
+  await h.tick()
+  c.release('notes')
+  await until(() => h.snapshot().tasks[0]?.state === 'done', 'the end')
+  await h.tick(1000)
+  await until(() => h.spoken.length > 1, 'the news')
+  await h.tick()
+  for (let i = 0; i < 30; i++) await h.tick(1000)
+  assert.equal(h.spoken.filter((s) => s.includes('written')).length, 1)
+  assert.equal(c.said().at(-1), 'assistant: Your notes are written.')
   end(c, h)
 })

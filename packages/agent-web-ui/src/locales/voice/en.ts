@@ -52,6 +52,7 @@ export const catalog = {
   taskMessage: 'Background task {title}: {how}.',
   howDone: 'finished',
   howTrouble: 'finished, but not everything in it worked',
+  howUnfinished: 'not done, or not all of it',
   howFailed: 'failed',
   howStopped: 'stopped',
   howStoppedTrouble: 'stopped, and not everything in it worked or is known',

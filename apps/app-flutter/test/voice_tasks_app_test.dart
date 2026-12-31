@@ -63,6 +63,8 @@ class _Model extends LanguageModel {
     prompts.add(user);
     final (String? text, Map<String, Object?>? call) = () {
       if (system.startsWith('You answer one closed question')) return ('addressed', null);
+      // News of a task that is over, put into the assistant's words.
+      if (system.contains('about work of yours that is over')) return ('Done.', null);
       if (system.contains('You talk with the person')) {
         if (results.isNotEmpty) return ('On it.', null);
         final asked = next.removeAt(0);
@@ -442,9 +444,12 @@ void main() {
     expect(talk.task('Notes')!.state, TaskState.running);
     talk.release('notes');
     await talk.until(() => talk.task('Notes')!.state == TaskState.done, 'done');
-    await Future<void>.delayed(const Duration(milliseconds: 100));
+    Iterable<Object> told() => talk.chat.value.messages.where((m) => m.content.contains('Done.'));
+    // At the next pause, in the assistant's words.
+    await talk.until(() => told().isNotEmpty, 'told');
+    await Future<void>.delayed(const Duration(milliseconds: 800));
     // Told of once: the conversation before let its task go.
-    expect(talk.chat.value.messages.where((m) => m.content.contains('Done.')), hasLength(1));
+    expect(told(), hasLength(1));
     talk.conversation.stop();
   });
 

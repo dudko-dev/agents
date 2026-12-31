@@ -68,6 +68,11 @@ export interface SpeechQueueOptions {
   objectUrl?: AudioSpeakerOptions['objectUrl']
   /** The person speaking this long over the agent stops it (default 300). */
   bargeInMs?: number
+  /**
+   * With a detector that tells a voice from noise (`VoiceFrame.voiced`): of that, this much must
+   * sound like a voice (default 100), so that a breath does not stop the agent. 0: loudness alone.
+   */
+  bargeInVoicedMs?: number
   /** Asked before an item starts; call `kick()` when the answer may have changed. */
   canStart?: (item: { urgent: boolean }) => boolean
   /** The agent began or stopped making sound. */
@@ -82,6 +87,10 @@ export interface SpeechQueue {
   enqueue(text: string, options?: EnqueueOptions): SpeechItem
   /** The next frame of the person's microphone. True: it stopped the agent. */
   hear(frame: VoiceFrame): boolean
+  /** Sound long enough to stop the agent, but not of a voice: words alone could tell. */
+  readonly doubted: boolean
+  /** Stop it as `hear` does: what was heard turned out to be words. */
+  bargeIn(): void
   /** Stop the sentence playing and drop those that wait - all but the uninterruptible. */
   interrupt(): void
   /** Take items out: cut when it plays, dropped when it waits. */
@@ -100,6 +109,7 @@ export interface SpeechQueue {
 }
 
 export const BARGE_IN_MS = 300
+export const BARGE_IN_VOICED_MS = 100
 
 /** The text up to the word a playback at `part` (0-1) of it had reached. */
 const heardOf = (text: string, part: number | undefined): string => {
@@ -129,6 +139,9 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
   const { synthesize, speak } = options
   if (!synthesize && !speak) throw new TypeError('createSpeechQueue needs synthesize or speak')
   const bargeInMs = options.bargeInMs ?? BARGE_IN_MS
+  const bargeInVoicedMs = options.bargeInVoicedMs ?? BARGE_IN_VOICED_MS
+  let voiced = 0
+  let doubted = false
   let waiting: Item[] = []
   let playing: Item | undefined
   let playback: { handle: SpeechPlayback; part: () => number | undefined } | undefined
@@ -277,7 +290,13 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
     if (playing && !stays(playing)) stopPlaying()
     for (const item of dropped) settle(item, 'dropped', '')
     over = 0
+    voiced = 0
+    doubted = false
     pump()
+  }
+  const bargeIn = () => {
+    interrupt()
+    options.onBargeIn?.()
   }
 
   return {
@@ -304,13 +323,26 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
       return item
     },
     hear(frame) {
+      doubted = false
       if (!playing || playing.options.interruptible === false || !(frame.ms > 0)) return false
-      // A frame of silence inside a word takes back its own length only.
-      over = frame.speech ? over + frame.ms : Math.max(0, over - frame.ms)
+      // A frame of silence inside a word takes back its own length only. Never more than it takes
+      // is kept: a long noise is not speech that waits for a voice.
+      over = frame.speech ? Math.min(over + frame.ms, bargeInMs) : Math.max(0, over - frame.ms)
+      // What has no voice takes back: now and then a noise sounds like it for a moment.
+      voiced = frame.speech && frame.voiced ? voiced + frame.ms : Math.max(0, voiced - frame.ms)
       if (over < bargeInMs) return false
-      interrupt()
-      options.onBargeIn?.()
+      if (frame.voiced !== undefined && voiced < bargeInVoicedMs) {
+        doubted = true
+        return false
+      }
+      bargeIn()
       return true
+    },
+    get doubted() {
+      return doubted
+    },
+    bargeIn() {
+      if (playing && playing.options.interruptible !== false) bargeIn()
     },
     interrupt,
     remove(...items) {

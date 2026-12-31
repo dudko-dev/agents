@@ -305,6 +305,8 @@ export interface ChatExchange {
   assistant?: string
   /** Added under the answer in the agent's MEMORY only, never shown ("no tool ran for this"). */
   note?: string
+  /** For the agent alone: kept in its memory, and not shown in the transcript. */
+  unseen?: boolean
 }
 
 /** `send`'s options. */
@@ -1327,7 +1329,7 @@ export const createAgentController = (
       for (let busy = runs(); busy.length; busy = runs()) await Promise.allSettled(busy)
       // Cleared or deleted meanwhile (`reset`, `forgetSession`).
       if ((cleared.get(of) ?? 0) !== generation) return
-      landIn(of, { type: 'exchange', user, assistant, at })
+      if (!exchange.unseen) landIn(of, { type: 'exchange', user, assistant, at })
       const memory = config.memory
       if (!memory) return
       // Only the runner writes a "[done: ...]": a model's look-alike is made harmless.

@@ -51,6 +51,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Фонавая задача {title}: {how}.',
   howDone: 'завершана',
   howTrouble: 'завершана, але ў ёй атрымалася не ўсё',
+  howUnfinished: 'не выканана або выканана не цалкам',
   howFailed: 'не ўдалася',
   howStopped: 'спынена',
   howStoppedTrouble: 'спынена; атрымалася не ўсё, або гэта невядома',

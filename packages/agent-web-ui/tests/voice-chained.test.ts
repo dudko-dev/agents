@@ -1012,3 +1012,42 @@ test('muted, the microphone hears and keeps nothing; opened again, its sound is 
   assert.ok(log.includes('barge-in'))
   transport.close()
 })
+
+/** `ms` of loud sound with no voice in it: a breath, a whisper. */
+const unvoiced = async (h: ReturnType<typeof setup>, ms: number) => {
+  for (let t = 0; t < ms; t += 50) {
+    await h.clock.advance(50)
+    h.mic.frame({ speech: true, ms: 50, voiced: false })
+    if (h.call.listening()) h.call.frame({ speech: false, ms: 50 })
+  }
+  await settled()
+}
+
+test('a breath into the microphone does not stop the agent, and starts no turn', async () => {
+  const h = setup()
+  await h.session.start()
+  await h.say('What is new?')
+  await unvoiced(h, 900)
+  assert.equal(h.of('barge-in').length, 0)
+  await h.feed(h.mic, false, 800)
+  assert.equal(h.of('barge-in').length, 0, 'the recognizer heard no words in it')
+  assert.equal(h.heard.length, 1)
+  assert.equal(h.session.getSnapshot().status, 'speaking')
+  for (let i = 0; i < 3; i++) await h.audio.end()
+  assert.equal(h.of('agent')[0].interrupted, false)
+  h.session.stop()
+})
+
+test('words with no voice in them stop the agent once they are recognized, however short', async () => {
+  const h = setup()
+  await h.session.start()
+  await h.say('What is new?')
+  await unvoiced(h, 400)
+  h.mic.say('И')
+  assert.equal(h.of('barge-in').length, 0, 'not before it is known to be words')
+  await h.feed(h.mic, false, 800)
+  assert.equal(h.of('barge-in').length, 1)
+  assert.equal(h.of('agent')[0].interrupted, true)
+  assert.equal(h.heard.at(-1)?.text, 'И')
+  h.session.stop()
+})

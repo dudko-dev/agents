@@ -55,6 +55,15 @@ export interface VoiceTransport {
   /** While on, nothing but `ask` is said: the answer under way waits. */
   hold(on: boolean): void
   /**
+   * A model that talks only: hand it what the app has to tell - a task has ended - as
+   * data, for it to say in its own words. A turn like any other (`onTurnStart`, `onTurnEnd`) with
+   * the `id` given back; no function of it is run. `undefined`: not now (somebody speaks, an answer
+   * goes, a question waits), ask again later. A transport without it has the text said by `say`.
+   */
+  announce?(note: string): { id: string } | undefined
+  /** What such a model is to know and say nothing about. */
+  note?(text: string): void
+  /**
    * Stop the answer under way, those that wait and what is being said (but a question for
    * approval). Nothing new starts by itself.
    */

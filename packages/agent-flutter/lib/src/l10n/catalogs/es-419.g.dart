@@ -864,6 +864,7 @@ const Map<String, Object> catalogEs419 = {
   'voice.taskAnswer': 'Necesita una respuesta',
   'voice.taskDone': 'Lista',
   'voice.taskTrouble': 'Lista, pero con problemas',
+  'voice.taskUnfinished': 'Sin terminar',
   'voice.taskFailed': 'Falló',
   'voice.taskStopped': 'Detenida',
   'voice.taskStopping': 'Deteniendo…',

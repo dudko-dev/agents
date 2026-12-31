@@ -882,6 +882,7 @@ const Map<String, Object> catalogUk = {
   'voice.taskAnswer': 'Чекає відповіді',
   'voice.taskDone': 'Готово',
   'voice.taskTrouble': 'Готово, але є проблеми',
+  'voice.taskUnfinished': 'Не виконано',
   'voice.taskFailed': 'Не вдалося',
   'voice.taskStopped': 'Зупинено',
   'voice.taskStopping': 'Зупиняю…',

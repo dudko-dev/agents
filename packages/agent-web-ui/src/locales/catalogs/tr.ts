@@ -797,6 +797,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.taskAnswer': 'Yanıt bekliyor',
   'voice.taskDone': 'Bitti',
   'voice.taskTrouble': 'Bitti, ama sorunlar var',
+  'voice.taskUnfinished': 'Tamamlanmadı',
   'voice.taskFailed': 'Başarısız oldu',
   'voice.taskStopped': 'Durduruldu',
   'voice.taskStopping': 'Durduruluyor…',

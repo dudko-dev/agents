@@ -50,6 +50,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Detyra në sfond {title}: {how}.',
   howDone: 'përfundoi',
   howTrouble: 'përfundoi, por jo gjithçka doli me sukses',
+  howUnfinished: 'e pakryer, ose vetëm pjesërisht',
   howFailed: 'dështoi',
   howStopped: 'u ndal',
   howStoppedTrouble: 'u ndal; jo gjithçka doli me sukses, ose nuk dihet',

@@ -63,13 +63,22 @@ export const voiceWordsFromCatalog = (catalog: VoiceWordsCatalog): VoiceChatWord
         fs_delete: ({ path }) => (path ? say('deleteFile', { path }) : undefined),
       },
     }),
+    // The app's own words, for when no model can tell it: the state, and not the answer (that is
+    // on the screen).
     tasksOver: (tasks) => {
+      const sentence = ({ title, state, trouble }: (typeof tasks)[number]) =>
+        say('taskMessage', {
+          title: quoted(title),
+          how: say(
+            state === 'unfinished' ? 'howUnfinished' : trouble ? 'howStoppedTrouble' : 'howStopped',
+          ),
+        })
       if (tasks.length === 1) {
-        const [{ state, answer, trouble }] = tasks
+        const [{ state, trouble }] = tasks
         const title = quoted(tasks[0].title)
         if (state === 'failed') return say('taskFailed', { title })
-        if (trouble) return say('taskTrouble', { title })
-        return `${say('taskDone', { title })}${answer ? ` ${say('taskAnswer', { answer })}` : ''}`
+        if (state !== 'done') return sentence(tasks[0])
+        return say(trouble ? 'taskTrouble' : 'taskDone', { title })
       }
       const of = (key: 'tasksDone' | 'tasksTrouble' | 'tasksFailed', some: typeof tasks) =>
         some.length ? [say(key, all(some.map((t) => t.title)))] : []
@@ -83,10 +92,12 @@ export const voiceWordsFromCatalog = (catalog: VoiceWordsCatalog): VoiceChatWord
           'tasksTrouble',
           done.filter((t) => t.trouble),
         ),
+        ...tasks.filter((t) => t.state === 'unfinished').map(sentence),
         ...of(
           'tasksFailed',
           tasks.filter((t) => t.state === 'failed'),
         ),
+        ...tasks.filter((t) => t.state === 'stopped').map(sentence),
       ].join(' ')
     },
     tasksOnScreen: (titles) => say('tasksOnScreen', all(titles)),
@@ -96,9 +107,11 @@ export const voiceWordsFromCatalog = (catalog: VoiceWordsCatalog): VoiceChatWord
       const how =
         state === 'done'
           ? say(trouble ? 'howTrouble' : 'howDone')
-          : state === 'failed'
-            ? say('howFailed')
-            : say(trouble ? 'howStoppedTrouble' : 'howStopped')
+          : state === 'unfinished'
+            ? say('howUnfinished')
+            : state === 'failed'
+              ? say('howFailed')
+              : say(trouble ? 'howStoppedTrouble' : 'howStopped')
       const own = state === 'failed' ? '' : `${say(trouble ? 'ownWordsTrouble' : 'ownWords')}\n\n`
       return `${say('taskMessage', { title: quoted(title), how })}${text ? `\n\n${own}${text}` : ''}`
     },

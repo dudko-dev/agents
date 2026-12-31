@@ -51,6 +51,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Háttérfeladat {title}: {how}.',
   howDone: 'befejeződött',
   howTrouble: 'befejeződött, de nem minden sikerült benne',
+  howUnfinished: 'nincs elvégezve, vagy csak részben',
   howFailed: 'nem sikerült',
   howStopped: 'leállítva',
   howStoppedTrouble: 'leállítva; nem minden sikerült, vagy ez nem ismert',

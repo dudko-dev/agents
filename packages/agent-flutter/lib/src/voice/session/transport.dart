@@ -63,6 +63,18 @@ abstract class VoiceTransport {
   void sendFunctionResult(String id, Object? output) {}
 }
 
+/// A transport of a model that talks: it can be handed what the app has to tell - a
+/// task has ended - as data, and says it in its own words. A transport without this has the text
+/// said by [VoiceTransport.say].
+abstract interface class VoiceAnnouncer {
+  /// A turn like any other (`onTurnStart`, `onTurnEnd`) with the id given back; no function of it
+  /// is run. Null: not now (somebody speaks, an answer goes, a question waits), ask again later.
+  String? announce(String note);
+
+  /// What the model is to know and say nothing about.
+  void note(String text);
+}
+
 class SpokenText {
   const SpokenText({required this.completed, required this.spoken});
   final bool completed;

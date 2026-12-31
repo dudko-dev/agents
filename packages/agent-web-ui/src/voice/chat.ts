@@ -239,6 +239,8 @@ const LIVE_NOTE = '(Said aloud in a voice conversation; no tool ran for this ans
 const TASKS_NOTE = '(Said aloud in a voice conversation. The work runs in background tasks.)'
 /** Tasks that end within this are told of together. */
 const NEWS_JOIN_MS = 500
+/** The longest the chain's model has to put news into words; then the app's own are said. */
+const NEWS_COMPOSE_MS = 10_000
 /** The chain's model has not answered for this long: said so. */
 const THINKING_MS = 12_000
 /** And for this long: given up. */
@@ -311,6 +313,9 @@ const LET_PASS: GeminiLiveFunction = {
   ...PARTICIPANT_FUNCTIONS.find((f) => f.name === 'not_for_me')!,
   scheduling: (result) => ((result as { ok?: boolean })?.ok ? 'SILENT' : 'WHEN_IDLE'),
 }
+
+/** What became of tasks, to be told. */
+type TaskNews = NonNullable<ReturnType<VoiceTasks['news']>>
 
 /** The request being handled. */
 interface Current {
@@ -402,6 +407,12 @@ interface Talk {
   quiet: boolean
   /** The function calls under way, and the chain's questions whether words were for it. */
   calls: Map<string, AbortController>
+  /** The turn in which a live model tells the news it was given. */
+  announcing?: { id: string; news: TaskNews }
+  /** The news that is being told: not heard yet. */
+  telling?: TaskNews
+  /** The turn in which it asked for a result: what that one says is not the result yet. */
+  askedIn?: string
   // ── background tasks ──
   /** Undefined: one run of the chat at a time. */
   tasks?: VoiceTasks
@@ -925,9 +936,9 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     )
   }
 
-  /** What became of the tasks, said when nobody speaks and nothing is asked. */
+  /** What became of the tasks, told when nobody speaks and nothing is asked. */
   const newsStep = (t: Talk) => {
-    if (t.newsDue || !t.tasks?.hasNews()) return
+    if (t.newsDue || t.announcing || !t.tasks?.hasNews()) return
     t.newsDue = true
     later(
       t,
@@ -936,9 +947,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         if (news) {
           // "Never mind" is about this now.
           t.begun = []
-          const said = await say(news.text)
-          if (talk === t && !said.completed && !said.spoken) news.back()
-          else news.said()
+          await tellNews(t, news)
         }
         t.newsDue = false
         // What ended while this was said, or right after it.
@@ -946,6 +955,62 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       },
       NEWS_JOIN_MS,
     )
+  }
+
+  /** The chain's model puts the news into words; '' when it cannot, or takes too long. */
+  const compose = async (t: Talk, note: string): Promise<string> => {
+    const controller = new AbortController()
+    const id = `news-${++ids}`
+    t.calls.set(id, controller)
+    try {
+      return (
+        (await inTime(t, talkOf!.tell(note, controller.signal), NEWS_COMPOSE_MS)) ?? ''
+      ).trim()
+    } catch (err) {
+      if (!controller.signal.aborted) console.warn('the news could not be put into words:', err)
+      return ''
+    } finally {
+      controller.abort()
+      t.calls.delete(id)
+    }
+  }
+
+  /**
+   * In the assistant's own words where a model can say it: a live one is handed the news and speaks
+   * of it as a turn of its own, the chain's composes it first. In the app's words where none can,
+   * or one has failed twice.
+   */
+  const tellNews = async (t: Talk, news: TaskNews) => {
+    t.telling = news
+    const again = (counted?: boolean) => {
+      t.telling = undefined
+      news.back(counted)
+    }
+    if (!chained && !news.last) {
+      // (What was heard before was not for it: this is the app's own.)
+      t.silent = false
+      const turn = session.announce(news.note)
+      // Not now: somebody is about to speak, or an answer goes.
+      if (turn === undefined) return again(false)
+      if (turn) return void (t.announcing = { id: turn.id, news })
+    }
+    const composed = chained && !news.last ? await compose(t, news.note) : ''
+    if (talk !== t) return
+    // They began to speak while it was put into words: at the next pause.
+    if (composed && !quiet(t)) return again(false)
+    const said = await say(composed || news.text)
+    if (talk !== t) return
+    if (!said.completed && !said.spoken) return again()
+    told(t, said.spoken || composed || news.text, news)
+  }
+
+  /** The news was heard: the chat shows what the assistant said of it. */
+  const told = (t: Talk, said: string, news: TaskNews) => {
+    // Before it: what was said to and by the model until now.
+    recordAnswered(t, false)
+    chat.record({ assistant: said, note: TASKS_NOTE }, t.sessionId)
+    t.telling = undefined
+    news.said()
   }
 
   // ── what the person says ──
@@ -1285,7 +1350,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     if (begun.length > 1 || !(begun.length || waited)) return false
     t.stops++
     takeBack(t)
-    t.begun = begun.map(({ id }) => id).filter(of.stop)
+    t.begun = begun.map(({ id }) => id).filter((id) => of.stop(id))
     return true
   }
 
@@ -1660,6 +1725,8 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     }
     if (name === 'not_for_me' && participant && t?.tasks) return letPass(t, t.tasks)
     const had = chained ? 1 : (t?.unsent.length ?? 0)
+    // A live model may say a word before it calls: that turn has not told the result.
+    if (t && !chained && name === 'task_result') t.askedIn = t.answering
     const result = await tasks!.execute(name, args, signal)
     if (t && ACTS.includes(name) && result.ok === true) {
       t.acted = chained ? 1 : Math.min(had, t.unsent.length)
@@ -1826,6 +1893,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
           heard = event.text
           // The next words: what was not for the assistant before them is gone.
           overheard = undefined
+          t.tasks?.unconveyed()
           t.hearings++
           if (t.current) t.current.spoke = true
           if (event.source === 'owner') {
@@ -1864,6 +1932,23 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
           if (!event.interrupted) heard = ''
           if (event.spoken.trim()) t.talkedAt = now()
           t.turning = false
+          if (t.announcing && event.id === t.announcing.id) {
+            const { news } = t.announcing
+            t.announcing = undefined
+            const said = event.spoken.trim()
+            if (said) told(t, said, news)
+            else {
+              t.telling = undefined
+              news.back()
+            }
+            publish()
+            // What ended meanwhile, or what was not heard.
+            newsStep(t)
+            break
+          }
+          // The answer that says a result which was read for them.
+          if (event.spoken.trim() && event.id !== t.askedIn) t.tasks?.conveyed()
+          if (event.id === t.askedIn) t.askedIn = undefined
           // (Not said for want of a voice is not cut: asked again it would fail again.)
           if (chained && t.tasks)
             conversed(t, event.spoken, event.interrupted && event.error === undefined)
@@ -1917,6 +2002,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       if (user && !participant) chat.record({ user }, t.sessionId)
     }
     const cleared = reason === 'left' && chat.getSnapshot().sessionId === t.sessionId
+    t.telling?.back(false)
     t.tasks?.left(t.sessionId, cleared || (disposing && !t.tasks.hosted))
     t.release()
     if (active === t.replace) active = undefined
@@ -2061,6 +2147,13 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       close: () => made.close(),
       respond: (utterance) => made.respond(utterance),
       say: (text) => made.say(text),
+      // The realtime transport's alone: with another the app's own words are said.
+      ...(made.announce
+        ? {
+            announce: (note: string) => made.announce!(note),
+            note: (text: string) => made.note?.(text),
+          }
+        : {}),
       ask: (text, context) => made.ask(text, context),
       hold: (on) => made.hold(on),
       interrupt: () => made.interrupt(),
@@ -2110,6 +2203,10 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       now,
       judged: chained || !participant,
       answerOf,
+      // (The chain's model is told at the start of each turn.)
+      know: (note) => {
+        if (talk && !chained) session.note(note)
+      },
       beforeRecord: () => {
         if (!talk) return
         keepAnswered(talk)
@@ -2132,6 +2229,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       fast: (options.tasks ?? {}).fast,
       chat: () => chat.getSnapshot(),
       call: taskCall,
+      assistantName: () => assistantName,
     })
     return tasks
   }
@@ -2236,7 +2334,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     stop() {
       if (talk) end(talk, 'stopped')
     },
-    stopTask: (id) => !disposed && !!tasks?.stop(id),
+    stopTask: (id) => !disposed && !!tasks?.stop(id, true),
     interrupt() {
       if (talk) {
         talk.hushed++

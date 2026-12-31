@@ -23,6 +23,9 @@ enum VoiceTaskPhase {
 
   /// It ended, and something in it did not work.
   trouble,
+
+  /// It ended, and not all of what was asked was done.
+  unfinished,
   failed,
   stopped,
 }
@@ -35,7 +38,12 @@ VoiceTaskPhase voiceTaskPhaseOf(VoiceChatTask task, [Set<String> stopping = cons
     TaskState.running => VoiceTaskPhase.working,
     TaskState.waitingForApproval => VoiceTaskPhase.approval,
     TaskState.waitingForAnswer => VoiceTaskPhase.answer,
-    TaskState.done => task.trouble ? VoiceTaskPhase.trouble : VoiceTaskPhase.done,
+    TaskState.done =>
+      task.unfinished
+          ? VoiceTaskPhase.unfinished
+          : task.trouble
+          ? VoiceTaskPhase.trouble
+          : VoiceTaskPhase.done,
     TaskState.failed => VoiceTaskPhase.failed,
     TaskState.stopped => VoiceTaskPhase.stopped,
   };
@@ -50,6 +58,7 @@ String voiceTaskStateText(VoiceTaskPhase phase, AgentLabels l) => l.t(switch (ph
   VoiceTaskPhase.stopping => 'voice.taskStopping',
   VoiceTaskPhase.done => 'voice.taskDone',
   VoiceTaskPhase.trouble => 'voice.taskTrouble',
+  VoiceTaskPhase.unfinished => 'voice.taskUnfinished',
   VoiceTaskPhase.failed => 'voice.taskFailed',
   VoiceTaskPhase.stopped => 'voice.taskStopped',
 });
@@ -98,7 +107,7 @@ VoiceTasksView voiceTasksViewOf(List<VoiceChatTask> tasks) {
   final folded = <VoiceChatTask>[];
   var over = 0;
   for (final (_, task) in sorted) {
-    final keep = !task.isOver || ++over <= voiceTasksEnded || task.trouble;
+    final keep = !task.isOver || ++over <= voiceTasksEnded || task.trouble || task.unfinished;
     (keep || task.state == TaskState.failed ? shown : folded).add(task);
   }
   return (shown: shown, folded: folded);
@@ -120,7 +129,11 @@ String voiceTasksSummary(List<VoiceChatTask> tasks, AgentLabels l) {
     some(needs, 'voice.tasksNeedYou'),
     some(count[VoiceTaskPhase.queued], 'voice.tasksQueued'),
     some(count[VoiceTaskPhase.failed], 'voice.tasksFailed'),
-    some(count[VoiceTaskPhase.trouble], 'voice.tasksTrouble'),
+    // (In one line a task that was not all done counts with those that had problems.)
+    some(
+      (count[VoiceTaskPhase.trouble] ?? 0) + (count[VoiceTaskPhase.unfinished] ?? 0),
+      'voice.tasksTrouble',
+    ),
     if (quiet) some(count[VoiceTaskPhase.done], 'voice.tasksDone'),
     if (quiet) some(count[VoiceTaskPhase.stopped], 'voice.tasksStopped'),
   ].nonNulls.join(', ');

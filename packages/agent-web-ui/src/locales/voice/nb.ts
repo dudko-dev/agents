@@ -50,6 +50,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Bakgrunnsoppgave {title}: {how}.',
   howDone: 'ferdig',
   howTrouble: 'ferdig, men ikke alt lyktes',
+  howUnfinished: 'ikke utført, eller bare delvis',
   howFailed: 'mislyktes',
   howStopped: 'stoppet',
   howStoppedTrouble: 'stoppet; ikke alt lyktes, eller det er ikke kjent',

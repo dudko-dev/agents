@@ -29,6 +29,7 @@ List<String> phrases(Object? tag, Object? key) => switch (key) {
   'takeBackPhrases' => of(tag).takeBackPhrases,
   'autopilotOffPhrases' => of(tag).autopilotOffPhrases,
   'allowPhrases' => of(tag).allowPhrases,
+  'denyPhrases' => of(tag).denyPhrases,
   _ => throw StateError('$key'),
 };
 
@@ -63,7 +64,7 @@ String say(VoiceChatWords w, Object? key, List<Object?> a) => switch (key) {
     for (final t in (a[0]! as List).cast<Json>())
       VoiceTaskNews(
         title: t['title']! as String,
-        failed: t['state'] == 'failed',
+        state: VoiceTaskEnd.values.byName(t['state']! as String),
         answer: t['answer']! as String,
         trouble: t['trouble']! as bool,
       ),

@@ -51,6 +51,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Tasca en segon pla {title}: {how}.',
   howDone: 'acabada',
   howTrouble: 'acabada, però no tot ha funcionat',
+  howUnfinished: 'sense fer, o feta només en part',
   howFailed: 'fallida',
   howStopped: 'aturada',
   howStoppedTrouble: 'aturada; no tot ha funcionat, o no se sap',

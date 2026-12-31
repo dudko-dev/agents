@@ -872,6 +872,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.taskAnswer': 'Čeká na odpověď',
   'voice.taskDone': 'Hotovo',
   'voice.taskTrouble': 'Hotovo, ale s problémy',
+  'voice.taskUnfinished': 'Nesplněno',
   'voice.taskFailed': 'Nepodařilo se',
   'voice.taskStopped': 'Zastaveno',
   'voice.taskStopping': 'Zastavuji…',

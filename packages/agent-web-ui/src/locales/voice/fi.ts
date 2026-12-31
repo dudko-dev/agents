@@ -52,6 +52,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Taustatehtävä {title}: {how}.',
   howDone: 'valmis',
   howTrouble: 'päättynyt, mutta kaikki siinä ei onnistunut',
+  howUnfinished: 'ei tehty tai vain osittain',
   howFailed: 'epäonnistui',
   howStopped: 'pysäytetty',
   howStoppedTrouble: 'pysäytetty; kaikki ei onnistunut tai sitä ei tiedetä',

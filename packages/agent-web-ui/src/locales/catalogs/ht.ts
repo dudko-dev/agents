@@ -791,6 +791,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.taskAnswer': 'Bezwen yon repons',
   'voice.taskDone': 'Fini',
   'voice.taskTrouble': 'Fini, men ak pwoblèm',
+  'voice.taskUnfinished': 'Pa fini',
   'voice.taskFailed': 'Li pa mache',
   'voice.taskStopped': 'Kanpe',
   'voice.taskStopping': 'Ap kanpe…',

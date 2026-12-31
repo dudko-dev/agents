@@ -8,11 +8,12 @@ import { MicError } from '../dist/index.js'
 import {
   createBrowserVoiceDetector,
   createEnergyVad,
+  createSpeechQueue,
   VOICE_DETECTOR_WORKLET,
   voiceWays,
   type VoiceFrame,
 } from '../dist/voice-session.js'
-import { settled } from './helpers/voice.ts'
+import { fakeAudio, settled } from './helpers/voice.ts'
 
 // ── speech or not ──
 
@@ -104,6 +105,100 @@ test('the worklet measures 20 ms at a time and says when it ended', () => {
   for (let block = 0; block < 8; block++) node.process([[]])
   assert.equal(posted.length, 3)
   assert.equal(posted[2].rms, 0)
+})
+
+// ── a voice or a noise ──
+
+const RATE = 48_000
+
+/** The worklet's frames for `secs` of a signal. */
+const measure = (secs: number, sample: (t: number) => number) => {
+  const posted: { rms: number; voiced: boolean }[] = []
+  let Processor!: new () => { process(inputs: Float32Array[][]): boolean }
+  runInNewContext(VOICE_DETECTOR_WORKLET, {
+    sampleRate: RATE,
+    currentTime: 0,
+    AudioWorkletProcessor: class {
+      port = { postMessage: (message: never) => posted.push(message) }
+    },
+    registerProcessor: (_: string, processor: never) => (Processor = processor),
+  })
+  const node = new Processor()
+  for (let at = 0; at < secs * RATE; at += 128) {
+    node.process([[Float32Array.from({ length: 128 }, (_, i) => sample((at + i) / RATE))]])
+  }
+  return posted
+}
+
+/** The same noise at every run. */
+const noise = () => {
+  let seed = 7
+  return () => ((seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647) * 2 - 1
+}
+
+/** A breath on the microphone: noise, the higher the less of it (`cut` Hz, `order` times). */
+const breath = (cut: number, order: number) => {
+  const next = noise()
+  const by = 1 - Math.exp((-2 * Math.PI * cut) / RATE)
+  const state = new Array<number>(order).fill(0)
+  const gain = 0.6 * Math.sqrt(RATE / cut)
+  return () =>
+    gain * state.reduce((v, held, k) => (state[k] = held + by * (v - held)), next() * 0.2)
+}
+
+/** A vowel: a tone and its harmonics. */
+const vowel = (pitch: number, hiss = 0) => {
+  const next = noise()
+  return (t: number) => {
+    let v = hiss * next()
+    for (let h = 1; h * pitch < 3000; h++) v += (0.2 * Math.sin(2 * Math.PI * h * pitch * t)) / h
+    return v
+  }
+}
+
+const share = (posted: { voiced: boolean }[]) =>
+  posted.slice(3).filter((f) => f.voiced).length / (posted.length - 3)
+
+test('the worklet hears a voice’s tone, and none in a breath, a hiss or a knock', () => {
+  for (const pitch of [80, 120, 220, 350]) assert.ok(share(measure(1, vowel(pitch))) > 0.95)
+  assert.ok(share(measure(1, vowel(130, 0.07))) > 0.95, 'in a noisy room')
+  const hiss = noise()
+  assert.ok(share(measure(2, () => 0.2 * hiss())) < 0.1)
+  for (const [cut, order] of [
+    [100, 2],
+    [300, 1],
+    [300, 2],
+    [800, 2],
+    [2000, 1],
+  ])
+    assert.ok(share(measure(2, breath(cut, order))) < 0.1, `breath under ${cut} Hz`)
+  const knock = noise()
+  assert.ok(share(measure(2, (t) => (t % 0.23 < 0.004 ? 0.8 : 0.002) * knock())) < 0.1)
+})
+
+test('a breath is as loud as speech, and only its lack of a voice tells them apart', async () => {
+  for (const [sample, voiced] of [
+    [breath(300, 1), false],
+    [vowel(120), true],
+  ] as const) {
+    const posted = measure(1, sample)
+    const vad = createEnergyVad()
+    const judged = posted.map((f) => vad(20 * Math.log10(f.rms), 20))
+    assert.ok(judged.filter(Boolean).length > 45, 'loud enough to count as speech')
+    const audio = fakeAudio()
+    const queue = createSpeechQueue({
+      synthesize: async (text) => new Blob([text]),
+      createAudio: () => audio.element,
+      objectUrl: audio.objectUrl,
+    })
+    queue.enqueue('A long sentence.')
+    await settled()
+    const stopped = posted.map((f, i) =>
+      queue.hear({ speech: judged[i], ms: 20, voiced: f.voiced }),
+    )
+    assert.equal(stopped.includes(true), voiced)
+    queue.dispose()
+  }
 })
 
 // ── the microphone ──

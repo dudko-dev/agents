@@ -251,9 +251,10 @@ for (const tag of ['', ...TAGS]) {
   for (let i = 0; i < 8; i++)
     say(
       'tasksOver',
-      many(1, 4, () => task(['done', 'failed'])),
+      many(1, 4, () => task(['done', 'failed', 'stopped', 'unfinished'])),
     )
-  for (let i = 0; i < 6; i++) say('taskMessage', task(['done', 'failed', 'stopped']))
+  for (let i = 0; i < 8; i++)
+    say('taskMessage', task(['done', 'failed', 'stopped', 'unfinished']))
 }
 
 // ── the opening ──

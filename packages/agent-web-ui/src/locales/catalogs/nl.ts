@@ -815,6 +815,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.taskAnswer': 'Heeft een antwoord nodig',
   'voice.taskDone': 'Klaar',
   'voice.taskTrouble': 'Klaar, maar met problemen',
+  'voice.taskUnfinished': 'Niet gedaan',
   'voice.taskFailed': 'Mislukt',
   'voice.taskStopped': 'Gestopt',
   'voice.taskStopping': 'Wordt gestopt…',

@@ -16,6 +16,7 @@ import '../../widgets/format.dart';
 import '../../widgets/giving_column.dart';
 import '../../widgets/icons.dart';
 import '../../widgets/parts.dart';
+import '../../widgets/steps.dart' show ChatDisclosure;
 import '../session/approvals.dart';
 import '../session/tasks.dart';
 import '../session/tasks_view.dart';
@@ -360,10 +361,31 @@ class _VoiceTaskListState extends State<VoiceTaskList> {
                       ),
                   ],
                 ),
+                if (task.result case final result? when !live) _result(context, task.id, result),
                 if (request != null) _card(context, request),
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+
+  /// A finished task's whole answer, folded away until it is asked for.
+  Widget _result(BuildContext context, String id, String result) {
+    final t = AgentChatTheme.of(context);
+    return ChatDisclosure(
+      key: ValueKey('voice-task-result-$id'),
+      summary: Text(AgentLabels.of(context).t('graphVisitAnswer')),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: 14 * emOf(context)),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            result,
+            textDirection: directionOf(result),
+            style: t.text(size: t.fontSize * 0.93),
+          ),
         ),
       ),
     );
@@ -438,7 +460,10 @@ class _PhaseIcon extends StatelessWidget {
     final t = AgentChatTheme.of(context);
     final color = switch (phase) {
       VoiceTaskPhase.working => t.accent,
-      VoiceTaskPhase.approval || VoiceTaskPhase.answer || VoiceTaskPhase.trouble => t.warn,
+      VoiceTaskPhase.approval ||
+      VoiceTaskPhase.answer ||
+      VoiceTaskPhase.trouble ||
+      VoiceTaskPhase.unfinished => t.warn,
       VoiceTaskPhase.done => t.ok,
       VoiceTaskPhase.failed => t.danger,
       _ => t.muted,
@@ -451,7 +476,7 @@ class _PhaseIcon extends StatelessWidget {
           VoiceTaskPhase.answer => AwrIcons.question,
           VoiceTaskPhase.queued => AwrIcons.clock,
           VoiceTaskPhase.done => AwrIcons.check,
-          VoiceTaskPhase.trouble => AwrIcons.alert,
+          VoiceTaskPhase.trouble || VoiceTaskPhase.unfinished => AwrIcons.alert,
           VoiceTaskPhase.failed => AwrIcons.x,
           _ => AwrIcons.stop,
         },

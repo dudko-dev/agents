@@ -860,6 +860,7 @@ const Map<String, Object> catalogCa = {
   'voice.taskAnswer': 'Necessita una resposta',
   'voice.taskDone': 'Feta',
   'voice.taskTrouble': 'Feta, però amb problemes',
+  'voice.taskUnfinished': 'Sense acabar',
   'voice.taskFailed': 'Ha fallat',
   'voice.taskStopped': 'Aturada',
   'voice.taskStopping': 'S’està aturant…',

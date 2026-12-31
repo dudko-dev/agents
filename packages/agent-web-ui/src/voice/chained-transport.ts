@@ -46,7 +46,7 @@ export interface VoiceInput {
 
 export interface ChainedTransportOptions extends Pick<
   SpeechQueueOptions,
-  'synthesize' | 'speak' | 'createAudio' | 'objectUrl' | 'bargeInMs'
+  'synthesize' | 'speak' | 'createAudio' | 'objectUrl' | 'bargeInMs' | 'bargeInVoicedMs'
 > {
   inputs: VoiceInput | readonly VoiceInput[]
   /** The speech-to-text call. */
@@ -281,7 +281,16 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
       /** Sound before this must not be read with an utterance that began after it. */
       let clean = -Infinity
       let utterance:
-        | { id: string; at: number; take?: Take; over: boolean; turn?: Turn; bargedIn: boolean }
+        | {
+            id: string
+            at: number
+            take?: Take
+            over: boolean
+            turn?: Turn
+            bargedIn: boolean
+            /** It was long enough to stop the agent, and had no voice in it. */
+            doubted: boolean
+          }
         | undefined
       /** Recognition in order: the second utterance never answers before the first. */
       let reading: Promise<void> = Promise.resolve()
@@ -330,10 +339,12 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
         )
       }
 
+      /** `confirm`: it has not stopped the agent; words in it do. */
       const read = async (
         id: string,
         audio: Promise<RecordedAudio> | undefined,
         clipped: boolean,
+        confirm: boolean,
       ) => {
         let text = ''
         let incomplete = clipped || !audio
@@ -346,7 +357,9 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
           text = ''
           incomplete = true
         }
-        if (!closed()) handlers.onTranscript(id, text, { incomplete })
+        if (closed()) return
+        if (confirm && /[\p{L}\p{N}]/u.test(text)) queue.bargeIn()
+        handlers.onTranscript(id, text, { incomplete })
       }
 
       const begin = (agoMs: number) => {
@@ -361,19 +374,22 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
           over: source === 'owner' && queue.interruptible,
           turn,
           bargedIn: false,
+          doubted: false,
         }
         talking.add(utterance.id)
         handlers.onUtteranceStart({ id: utterance.id, source, agoMs: now() - at })
       }
 
       const finish = (durationMs: number) => {
-        const { id, at, take, over, turn: under, bargedIn } = utterance!
+        const { id, at, take, over, turn: under, bargedIn, doubted } = utterance!
         // Said under the agent's voice and too short to stop it - its echo, an "uh-huh": not a
         // question, also when the sentence it was said under has ended since. Not so when it did
         // stop the agent, went on for long, or the answer is over.
         const goesOn = under ? turn === under : queue.pending
+        // Long enough, but no voice in it (a breath, or a whisper): the recognizer says which.
+        const confirm = over && !bargedIn && goesOn && doubted
         const ignored =
-          over && !bargedIn && goesOn && (queue.interruptible || durationMs < bargeInMs)
+          !confirm && over && !bargedIn && goesOn && (queue.interruptible || durationMs < bargeInMs)
         // The recording began after the words did, or too close to tell.
         const clipped = take?.from === undefined || take.from > at - ONSET_MS
         utterance = undefined
@@ -396,7 +412,7 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
         } else drop([take])
         handlers.onUtteranceEnd(id)
         if (ignored) handlers.onTranscript(id, '')
-        else reading = reading.then(() => read(id, audio, clipped))
+        else reading = reading.then(() => read(id, audio, clipped, confirm))
         queue.kick()
       }
 
@@ -405,7 +421,10 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
         // The first words come back before the echo canceller has settled: not speech.
         if (source === 'owner' && openingGuard.covers(frame.ms, queue.speaking))
           frame = { ...frame, speech: false }
-        if (source === 'owner') queue.hear(frame)
+        if (source === 'owner') {
+          queue.hear(frame)
+          if (utterance && queue.doubted) utterance.doubted = true
+        }
         // When the frame was heard, not when it came.
         const end = now() - lagOf(frame)
         if (endpointer.state === 'quiet') began = end - (frame.ms > 0 ? frame.ms : 0)

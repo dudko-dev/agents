@@ -17,6 +17,11 @@ export interface VoiceFrame {
   lagMs?: number
   /** How loud it was, 0 to 1: only for a level meter. */
   level?: number
+  /**
+   * It has the tone of a voice, which a breath, a hiss or a knock has not. It decides only what
+   * stops the agent at once (`bargeInVoicedMs`); absent: the detector does not tell.
+   */
+  voiced?: boolean
 }
 
 /**

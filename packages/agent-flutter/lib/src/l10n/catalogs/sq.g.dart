@@ -809,6 +809,7 @@ const Map<String, Object> catalogSq = {
   'voice.taskAnswer': 'Kërkon një përgjigje',
   'voice.taskDone': 'Gati',
   'voice.taskTrouble': 'Gati, por me probleme',
+  'voice.taskUnfinished': 'E pakryer',
   'voice.taskFailed': 'Dështoi',
   'voice.taskStopped': 'U ndal',
   'voice.taskStopping': 'Po ndalet…',

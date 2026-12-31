@@ -146,10 +146,18 @@ describe('the words of a voice conversation in 33 languages', () => {
         [words.onIt(['X', 'Y']), ['X', 'Y']],
         [words.startedOnly(['X']), ['X']],
         [words.tasksGoOn(['X']), ['X']],
-        [words.tasksOver([{ title: 'X', state: 'done', answer: 'Y', trouble: false }]), ['X', 'Y']],
+        [
+          words.tasksOver([{ title: 'X{answer}', state: 'done', answer: 'Yz', trouble: false }]),
+          ['X'],
+        ],
       ]
       for (const [text, parts] of said)
         for (const part of parts) assert.ok(text.includes(part), `${tag}: ${text}`)
+      // Of a task that is over the state is said, and not its answer: that is on the screen.
+      for (const state of ['done', 'unfinished', 'stopped'] as const) {
+        const text = words.tasksOver([{ title: 'X', state, answer: 'Yz', trouble: false }])
+        assert.ok(text.includes('X') && !text.includes('Yz'), `${tag} ${state}: ${text}`)
+      }
       const texts = Object.values(words).filter((w) => typeof w === 'string')
       for (const text of texts) assert.ok(!/[{}]/.test(text), `${tag}: ${text}`)
     })
