@@ -52,6 +52,7 @@ import {
   AgentComposer,
   type AgentComposerProps,
   type ComposerThinkingChip,
+  type ComposerVoiceEntry,
 } from './AgentComposer.js'
 import { ChatHistoryList, type ChatHistoryListProps } from './ChatHistoryList.js'
 import { ContextMeter } from './ContextMeter.js'
@@ -120,6 +121,8 @@ export interface AgentChatVoice {
 export interface AgentChatVoiceShape {
   /** A narrow or low chat: a conversation takes its whole column. */
   compact: boolean
+  /** The chat draws the message box: the way in can stand in it. */
+  composer?: boolean
 }
 
 export interface AgentChatVoiceParts {
@@ -127,8 +130,10 @@ export interface AgentChatVoiceParts {
   active: boolean
   /** The request the view itself asks about: the transcript leaves its card out. */
   approvalId?: string
-  /** In the header: the way in, or the indicator. */
+  /** In the header: the indicator, or the way in where it is not the message box's. */
   header: ReactNode
+  /** The way in for the message box (`<AgentComposer voiceEntry>`): its button and "/voice". */
+  entry?: ComposerVoiceEntry
   /** Over the transcript and the footer. */
   screen: ReactNode
   /** Right before the message box. */
@@ -1332,7 +1337,11 @@ const AgentChatInner = ({
     ) : undefined
 
   // A conversation by voice: its own entry draws it, these are the places.
-  const talk = voice?.parts({ compact: narrow === true || low !== undefined })
+  const talk = voice?.parts({
+    compact: narrow === true || low !== undefined,
+    // A message box of the host's own may not draw the button: it stays in the header then.
+    composer: composer !== false && !components.Composer,
+  })
 
   // Asked of the user, in this order: tool calls (the agent's and an app's), the model's own
   // questions, what an app asks besides (a link, a message), then a server's questions.
@@ -1699,6 +1708,7 @@ const AgentChatInner = ({
               {...(showThinking && thinkingChip ? { thinking: thinkingChip } : {})}
               {...(chatOpening !== undefined ? { chatOpening } : {})}
               {...(startNewChat ? { onNewChat: startNewChat } : {})}
+              {...(talk?.entry ? { voiceEntry: talk.entry } : {})}
               {...(lanes
                 ? {
                     answering: elsewhere.answering,

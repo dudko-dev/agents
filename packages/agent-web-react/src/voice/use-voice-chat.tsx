@@ -31,6 +31,7 @@ import { VoiceButton } from './VoiceButton.js'
 import { VoiceAutopilot, VoiceTimer } from './VoiceHeader.js'
 import { VoiceScreen } from './VoiceScreen.js'
 import { VoiceStartDialog } from './VoiceStartDialog.js'
+import { HeadphonesIcon } from './icons.js'
 import { tasksNeedChat, useStoppedTasks, VoiceTasks, VoiceTasksNews } from './VoiceTasks.js'
 import {
   cx,
@@ -40,6 +41,17 @@ import {
   type VoiceStartChoice,
   type VoiceWay,
 } from './shared.js'
+
+/**
+ * Where the button into a conversation stands: `'send'` - in the message box, in Send's place
+ * while there is nothing to send; `'toolbar'` - in the message box, a button of its own beside the
+ * voice message button (on a bar too narrow for it and the model's name, in Send's place);
+ * `'header'` - in the chat's header. A chat without the message box (`composer={false}`, or a
+ * `components.Composer` of your own) has it in the header.
+ */
+export type VoiceButtonPlace = 'send' | 'toolbar' | 'header'
+
+const BUTTON_PLACE: VoiceButtonPlace = 'send'
 
 /** Where the host's tasks are drawn: a column beside a wide chat, under the words of the screen,
  * or above the message box of a narrow chat. */
@@ -84,12 +96,14 @@ export interface UseVoiceChatOptions {
    * place either way, so what you add moves neither the circle nor the buttons; with no
    * conversation the place is there only while you return something. */
   renderTasks?: (place: VoiceTasksPlace) => ReactNode
+  /** Where the button stands (default `'send'`). */
+  buttonPlace?: VoiceButtonPlace
   disabled?: boolean
   labels?: AgentLabelsOverride
 }
 
 export interface VoiceChat extends AgentChatVoice {
-  /** What the header's button does, for a host's own button. Call it from a tap. */
+  /** What the chat's button does, for a host's own button. Call it from a tap. */
   open: () => void
 }
 
@@ -110,28 +124,53 @@ const announced = (state: VoiceViewState, L: AgentLabels, wasOn: boolean): strin
 const holds = (node: ReactNode): boolean =>
   node !== null && node !== undefined && typeof node !== 'boolean' && node !== ''
 
+/** Still where it was, shown and not turned off. */
+const usable = (el: HTMLElement): boolean =>
+  el.isConnected &&
+  !el.matches(':disabled') &&
+  el.getClientRects().length > 0 &&
+  getComputedStyle(el).visibility !== 'hidden'
+
+/** Focused in its own tree (also inside a shadow root, where the document sees the host). */
+const holdsFocus = (el: HTMLElement): boolean =>
+  (el.getRootNode() as Document | ShadowRoot).activeElement === el
+
 /** A view that held the focus went away: it goes to the one that took its place. */
 const FocusKeeper = ({
   last,
+  opened,
+  on,
   to,
 }: {
   last: MutableRefObject<HTMLElement | null>
+  /** What in the message box started the conversation. */
+  opened: MutableRefObject<HTMLElement | null>
+  on: boolean
   to: MutableRefObject<HTMLElement | null>[]
 }) => {
   useIsoLayoutEffect(() => {
+    const pass = () =>
+      to.find((ref) => ref.current?.isConnected)?.current?.focus({ preventScroll: true })
+    // It began from the message box: the button there may be hidden by now, or Send and off.
+    const from = opened.current
+    if (on && from) {
+      opened.current = null
+      if (!usable(from) && (nothingFocused(from.ownerDocument) || holdsFocus(from))) pass()
+      return
+    }
     const was = last.current
     if (!was || was.isConnected) return
     last.current = null
-    if (nothingFocused(was.ownerDocument))
-      to.find((ref) => ref.current?.isConnected)?.current?.focus({ preventScroll: true })
+    if (nothingFocused(was.ownerDocument)) pass()
   })
   return null
 }
 
 /**
- * The screen of a conversation by voice, for `<AgentChat voice={useVoiceChat(...)}>`: the header's
- * button and indicator, the bar in the message box's place, the screen on a narrow or low chat and
- * the dialog before a start. Driven by `state`: no audio and no agent here.
+ * The screen of a conversation by voice, for `<AgentChat voice={useVoiceChat(...)}>`: the button
+ * in the message box and "/voice" (`buttonPlace`), the header's indicator, the bar in the message
+ * box's place, the screen on a narrow or low chat and the dialog before a start. Driven by
+ * `state`: no audio and no agent here.
  */
 export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
   const {
@@ -156,6 +195,7 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
     tasks = NO_TASKS,
     onStopTask,
     renderTasks: ownTasks,
+    buttonPlace = BUTTON_PLACE,
     disabled,
     labels,
   } = options
@@ -236,7 +276,8 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
   const lastFocused = useRef<HTMLElement | null>(null)
   const screenRef = useRef<HTMLDivElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
-  const entryRef = useRef<HTMLButtonElement>(null)
+  const entryRef = useRef<HTMLElement | null>(null)
+  const openedFrom = useRef<HTMLElement | null>(null)
   const remember = (e: FocusEvent) => {
     lastFocused.current = e.target as HTMLElement
   }
@@ -248,11 +289,14 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
     // Inside the tap: nothing may be awaited before this.
     onStart(choice)
   }
-  const open = () => {
+  const openFrom = (from: HTMLElement | null) => {
     if (disabled || on) return
+    openedFrom.current = from
     if (confirm || warnAutopilot) setDialog(true)
     else start({ way: way ?? ways?.[0]?.id, autopilot: false })
   }
+  const open = () => openFrom(null)
+  const opensDialog = confirm || Boolean(warnAutopilot)
   const retry =
     onRetry ?? (() => start(lastChoice.current ?? { way: way ?? ways?.[0]?.id, autopilot: false }))
   const dismiss = () => {
@@ -260,7 +304,8 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
     onDismiss?.()
   }
 
-  const parts = ({ compact }: AgentChatVoiceShape): AgentChatVoiceParts => {
+  const parts = ({ compact, composer }: AgentChatVoiceShape): AgentChatVoiceParts => {
+    const place = composer === false ? 'header' : buttonPlace
     const view = text ? 'text' : compact && !chat && !chatNeeded ? 'screen' : 'bar'
     const toggle =
       view === 'text'
@@ -289,45 +334,60 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
       active: active && on,
       // What this view asks about is not asked a second time by the transcript.
       ...(active && asked ? { approvalId: asked.id } : {}),
-      header: (
-        <div className={cx('awr-voicehead', compact && 'is-compact')} onFocus={remember}>
-          {on ? (
-            <>
-              {state.autopilot && (
-                <VoiceAutopilot
+      // The way in for the message box; while the microphone is on there is none.
+      ...(!on && place !== 'header'
+        ? {
+            entry: {
+              place,
+              onStart: openFrom,
+              label: L.voice.title,
+              icon: HeadphonesIcon,
+              opensDialog,
+              buttonRef: entryRef,
+              ...(disabled !== undefined ? { disabled } : {}),
+            },
+          }
+        : {}),
+      header:
+        !on && place !== 'header' ? null : (
+          <div className={cx('awr-voicehead', compact && 'is-compact')} onFocus={remember}>
+            {on ? (
+              <>
+                {state.autopilot && (
+                  <VoiceAutopilot
+                    compact={compact}
+                    {...(onAutopilotOff ? { onOff: onAutopilotOff } : {})}
+                    {...(labels ? { labels } : {})}
+                  />
+                )}
+                <VoiceTimer
+                  elapsedSeconds={state.elapsedSeconds}
                   compact={compact}
-                  {...(onAutopilotOff ? { onOff: onAutopilotOff } : {})}
+                  {...(toggle
+                    ? {
+                        onClick: toggle,
+                        action:
+                          view === 'screen'
+                            ? L.voice.showChat
+                            : view === 'text'
+                              ? L.voice.backToVoice
+                              : L.voice.showScreen,
+                      }
+                    : {})}
                   {...(labels ? { labels } : {})}
                 />
-              )}
-              <VoiceTimer
-                elapsedSeconds={state.elapsedSeconds}
-                compact={compact}
-                {...(toggle
-                  ? {
-                      onClick: toggle,
-                      action:
-                        view === 'screen'
-                          ? L.voice.showChat
-                          : view === 'text'
-                            ? L.voice.backToVoice
-                            : L.voice.showScreen,
-                    }
-                  : {})}
+              </>
+            ) : (
+              <VoiceButton
+                ref={entryRef as MutableRefObject<HTMLButtonElement | null>}
+                onClick={open}
+                opensDialog={opensDialog}
+                {...(disabled !== undefined ? { disabled } : {})}
                 {...(labels ? { labels } : {})}
               />
-            </>
-          ) : (
-            <VoiceButton
-              ref={entryRef}
-              onClick={open}
-              opensDialog={confirm || Boolean(warnAutopilot)}
-              {...(disabled !== undefined ? { disabled } : {})}
-              {...(labels ? { labels } : {})}
-            />
-          )}
-        </div>
-      ),
+            )}
+          </div>
+        ),
       screen: screenShown ? (
         <div className="awr-voiceslot" onFocus={remember}>
           <VoiceScreen
@@ -378,7 +438,10 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
           <VoiceStartDialog
             open={dialog && !on}
             onStart={start}
-            onCancel={() => setDialog(false)}
+            onCancel={() => {
+              openedFrom.current = null
+              setDialog(false)
+            }}
             {...(ways ? { ways } : {})}
             {...(way !== undefined ? { way } : {})}
             {...(onWayChange ? { onWayChange } : {})}
@@ -404,7 +467,12 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
               {beside}
             </div>
           )}
-          <FocusKeeper last={lastFocused} to={[screenRef, barRef, entryRef]} />
+          <FocusKeeper
+            last={lastFocused}
+            opened={openedFrom}
+            on={on}
+            to={[screenRef, barRef, entryRef]}
+          />
         </>
       ),
     }

@@ -1,5 +1,13 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { ClipboardEvent, CSSProperties, KeyboardEvent, ReactNode, RefObject } from 'react'
+import type {
+  ClipboardEvent,
+  ComponentType,
+  CSSProperties,
+  KeyboardEvent,
+  MutableRefObject,
+  ReactNode,
+  RefObject,
+} from 'react'
 import type { RunFile, ToolApprovalMode, VirtualFileSystem } from '@dudko.dev/agent-web'
 import {
   ATTACHMENT_BOUNDS,
@@ -140,6 +148,34 @@ export interface ConvertedImage {
   blob: Blob
 }
 
+/**
+ * The way into a conversation by voice from the message box (`useVoiceChat` of the `./voice` entry
+ * makes it, `<AgentChat voice>` passes it): a button, and the "/voice" command.
+ */
+export interface ComposerVoiceEntry {
+  /**
+   * Where the button is. `'send'`: in Send's place while there is nothing to send (nothing typed
+   * or attached, nothing running) - Send again as soon as there is. `'toolbar'`: a button of its
+   * own beside the voice message button.
+   */
+  place: 'send' | 'toolbar'
+  /**
+   * Start the conversation, or open its dialog. Called inside the person's tap or Enter, so the
+   * microphone may be opened from here; `from` is what held the tap (the button, or the box).
+   */
+  onStart: (from: HTMLElement | null) => void
+  /** The button's name and tooltip. */
+  label: string
+  icon: ComponentType<{ size?: number }>
+  /** `onStart` opens a dialog. */
+  opensDialog?: boolean
+  /** The button is off, and "/voice" is not offered. */
+  disabled?: boolean
+  /** Set to where the focus goes back after a conversation: the button, or one beside it while
+   * the button is Send. */
+  buttonRef?: MutableRefObject<HTMLElement | null>
+}
+
 export interface AgentComposerProps {
   /** The agent from `useAgent()` (or `useAgentContext()`). */
   controller: UseAgentReturn
@@ -152,8 +188,13 @@ export interface AgentComposerProps {
   labels?: AgentLabelsOverride
   /** Extra slash commands (merged after the built-ins and the agent's skills). */
   commands?: SlashCommand[]
-  /** Built-in commands: /compact /new /stop /autopilot /ask /ask-all /read-only /think (default true). */
+  /**
+   * Built-in commands: /compact /new /stop /autopilot /ask /ask-all /read-only /think, and /voice
+   * with `voiceEntry` (default true).
+   */
   builtinCommands?: boolean
+  /** A conversation by voice can be started here: its button and "/voice" (`<AgentChat voice>`). */
+  voiceEntry?: ComposerVoiceEntry
   /**
    * Where chats are saved: start a new, empty chat, as the chat list's "New chat" button does
    * (`useChatHistory().newChat`). "/new" then does this and is named "New chat"; the chat left
@@ -534,6 +575,7 @@ export const AgentComposer = ({
   labels: labelsOverride,
   commands = [],
   builtinCommands = true,
+  voiceEntry,
   onNewChat,
   newChatDisabled,
   skillCommands = true,
@@ -914,6 +956,11 @@ export const AgentComposer = ({
           : lastElapsed
 
   // ── commands ────────────────────────────────────────────────────────────────
+  // The way into a conversation by voice, as of the latest render: the host makes it anew each time.
+  const voiceEntryRef = useRef(voiceEntry)
+  voiceEntryRef.current = voiceEntry
+  const offersVoice = Boolean(voiceEntry && !voiceEntry.disabled && !disabled)
+  const startVoice = (from: HTMLElement | null) => voiceEntryRef.current?.onStart(from)
   const allCommands = useMemo<SlashCommand[]>(() => {
     const out: SlashCommand[] = []
     if (builtinCommands) {
@@ -936,6 +983,17 @@ export const AgentComposer = ({
                 run: onNewChat ? () => onNewChat() : agent.reset,
               },
             ]),
+        ...(offersVoice
+          ? [
+              {
+                name: 'voice',
+                description: L.commandDescriptions.voice,
+                group: L.commandGroups.commands,
+                // Called from the pick or the Enter itself: nothing may be awaited on the way.
+                run: () => startVoice(inputRef.current),
+              },
+            ]
+          : []),
         {
           name: 'stop',
           description: L.commandDescriptions.stop,
@@ -998,6 +1056,7 @@ export const AgentComposer = ({
     builtinCommands,
     onNewChat,
     newChatDisabled,
+    offersVoice,
     skillCommands,
     commands,
     thinking,
@@ -1573,6 +1632,13 @@ export const AgentComposer = ({
   const submit = () => {
     if (saving) return
     const raw = text.trim()
+    // "/voice" opens a view and sends nothing: at once, inside this tap or Enter, also while the
+    // agent works or files are read - later, the microphone could not be opened from here.
+    if (builtinCommands && offersVoice && parseSlash(raw)?.name === 'voice') {
+      put('')
+      startVoice(inputRef.current)
+      return
+    }
     // While the agent works, text is said TO it; everything else waits for the next message.
     const intent = steerIntent({ raw, busy, steering, hasAttachments: pending.length > 0 })
     if (intent === 'steer') {
@@ -1664,7 +1730,17 @@ export const AgentComposer = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sendAfterReading, reading, agent.sessionId, text, chatOpening])
 
+  // A message on its way: the box is already empty, the run not yet begun.
+  const [handing, setHanding] = useState(0)
   const send = async (goal: string, shown: string) => {
+    setHanding((n) => n + 1)
+    try {
+      await handOver(goal, shown)
+    } finally {
+      setHanding((n) => n - 1)
+    }
+  }
+  const handOver = async (goal: string, shown: string) => {
     // Asked before anything is cleared or written: no run may start, so all stays as it is.
     const why = agent.runRefusal?.()
     if (why) return refuse(why)
@@ -1912,11 +1988,15 @@ export const AgentComposer = ({
       L.agents(runningAgents.length),
       busy,
       elapsed === undefined,
+      voiceEntry?.place,
     ],
   )
+  // The last step, for a button of a conversation in the toolbar: it moves into Send's place, so
+  // that the model's name is cut no more than without it.
+  const lastSqueeze = voiceEntry?.place === 'toolbar' ? 5 : 4
   useLayoutEffect(() => {
     const el = chipLabelRef.current
-    if (!el || squeeze >= 4 || el.scrollWidth <= el.clientWidth + 1) return
+    if (!el || squeeze >= lastSqueeze || el.scrollWidth <= el.clientWidth + 1) return
     setSqueeze(squeeze === 0 && !model?.shortLabel ? 2 : squeeze + 1)
   })
   const chipShort = squeeze >= 1
@@ -1927,6 +2007,38 @@ export const AgentComposer = ({
   const counterShown =
     inputMax !== undefined && showInputCounter && inputCounterShown(text.length, inputMax)
   const canSteer = busy && steering && text.trim().length > 0
+  // In Send's place: while there is nothing to send and nothing on its way.
+  const voiceInSend = voiceEntry !== undefined && (voiceEntry.place === 'send' || squeeze >= 5)
+  const talks =
+    voiceInSend &&
+    !busy &&
+    !text.trim() &&
+    pending.length === 0 &&
+    reading === 0 &&
+    !saving &&
+    handing === 0 &&
+    waiting === undefined &&
+    !recordingOn &&
+    !stt.listening &&
+    !stt.finishing
+  const voiceOff = voiceEntry?.disabled || disabled
+  const sendRef = useRef<HTMLButtonElement>(null)
+  const voiceButtonRef = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    const ref = voiceEntry?.buttonRef
+    if (!ref) return
+    ref.current = !voiceInSend
+      ? voiceButtonRef.current
+      : talks
+        ? sendRef.current
+        : // Never Send: a second Enter there would send what is in the box.
+          (rootRef.current?.querySelector<HTMLElement>('.awr-toolbar > button:not(.awr-sendbtn)') ??
+          null)
+  })
+  // A spinner only while a send of the person's waits for the agent: the agent merely starting (a
+  // cold first load builds for seconds) is no message on its way - a spinner in the Send button
+  // then read as one being sent.
+  const sendIcon = waiting !== undefined ? <SpinnerIcon size={16} /> : <SendIcon size={16} />
   // Chats being answered in this tab, the one on screen included.
   const answeringCount =
     Object.values(agent.chats ?? {}).filter((a) => a === 'working' || a === 'waiting').length +
@@ -2330,6 +2442,20 @@ export const AgentComposer = ({
             />
           </>
         )}
+        {voiceEntry?.place === 'toolbar' && !voiceInSend && (
+          <button
+            type="button"
+            ref={voiceButtonRef}
+            className="awr-iconbtn awr-voiceentry"
+            aria-label={voiceEntry.label}
+            title={voiceEntry.label}
+            aria-haspopup={voiceEntry.opensDialog ? 'dialog' : undefined}
+            disabled={voiceOff}
+            onClick={(e) => voiceEntry.onStart(e.currentTarget)}
+          >
+            <voiceEntry.icon size={18} />
+          </button>
+        )}
         {/* The tightest bar gives up the commands button: typing "/" opens the same list. */}
         {showCommands && allCommands.length > 0 && squeeze < 4 && (
           <button
@@ -2605,17 +2731,30 @@ export const AgentComposer = ({
             <StopIcon size={16} />
           </button>
         ) : (
+          // One element whatever it is now: the focus stays on it when its look changes.
           <button
             type="button"
-            className="awr-sendbtn"
-            onClick={submit}
-            disabled={!canSend}
-            aria-label={starting ? L.sendWhenReadyButton : L.send}
+            ref={sendRef}
+            className={talks ? 'awr-sendbtn awr-voiceentry' : 'awr-sendbtn'}
+            onClick={talks ? (e) => voiceEntry!.onStart(e.currentTarget) : submit}
+            // While files are read it stays on (a press sends once they are chips, as Enter
+            // does): a button that was the conversation's must not lose the focus by going off.
+            disabled={talks ? voiceOff : !canSend && !(voiceInSend && reading > 0)}
+            aria-label={talks ? voiceEntry!.label : starting ? L.sendWhenReadyButton : L.send}
+            title={talks ? voiceEntry!.label : undefined}
+            aria-haspopup={talks && voiceEntry!.opensDialog ? 'dialog' : undefined}
           >
-            {/* A spinner only while a send of the person's waits for the agent: the agent merely
-                starting (a cold first load builds for seconds) is no message on its way - a spinner
-                in the Send button then read as one being sent. */}
-            {waiting !== undefined ? <SpinnerIcon size={16} /> : <SendIcon size={16} />}
+            {voiceInSend ? (
+              // Both icons stay, one over the other: they cross-fade and nothing moves.
+              <span className={talks ? 'awr-sendswap is-talk' : 'awr-sendswap'}>
+                <span className="awr-sendswap__send">{sendIcon}</span>
+                <span className="awr-sendswap__talk">
+                  <voiceEntry.icon size={17} />
+                </span>
+              </span>
+            ) : (
+              sendIcon
+            )}
           </button>
         )}
       </div>

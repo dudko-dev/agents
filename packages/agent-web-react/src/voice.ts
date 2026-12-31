@@ -4,6 +4,7 @@
 export {
   useVoiceChat,
   type UseVoiceChatOptions,
+  type VoiceButtonPlace,
   type VoiceChat,
   type VoiceTasksPlace,
 } from './voice/use-voice-chat.js'

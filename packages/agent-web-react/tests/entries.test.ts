@@ -395,7 +395,9 @@ test('main entry (and every chunk it loads) carries nothing of the voice screen'
   for (const file of mainGraph()) {
     assert.doesNotMatch(
       read(file),
-      /useVoiceChat|VoiceScreen|VoiceStartDialog|awr-voice(?!btn)|agent-web-ui\/voice-session|agent-web-react\/voice/,
+      // The message box's own are not of the screen: its voice message button, and the button
+      // that opens a conversation (`voiceEntry`).
+      /useVoiceChat|VoiceScreen|VoiceStartDialog|awr-voice(?!btn|entry)|agent-web-ui\/voice-session|agent-web-react\/voice/,
       `${file} must not carry the voice screen`,
     )
   }

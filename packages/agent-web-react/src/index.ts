@@ -308,6 +308,7 @@ export type {
   ComposerModelChip,
   ComposerModelOption,
   ComposerThinkingChip,
+  ComposerVoiceEntry,
   ConvertedFile,
   ConvertedImage,
 } from './components/AgentComposer.js'
