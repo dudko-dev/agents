@@ -979,6 +979,45 @@ void main() {
     await session.start().catchError((Object e) => failed.add(e));
     expect('${session.value.error ?? failed.firstOrNull}', contains('no microphone'));
   });
+
+  /// [ms] of loud sound with no voice in it: a breath, a whisper.
+  Future<void> unvoiced(_Setup h, int ms) async {
+    for (var t = 0; t < ms; t += 50) {
+      await h.clock.advance(50);
+      h.mic.frame(const VoiceFrame(speech: true, ms: 50, voiced: false));
+      h.call.frame(const VoiceFrame(speech: false, ms: 50));
+    }
+    await settled();
+  }
+
+  test('a breath into the microphone does not stop the agent, and starts no turn', () async {
+    final h = _Setup();
+    await h.session.start();
+    await h.say('What is new?');
+    await unvoiced(h, 900);
+    expect(h.of<VoiceBargeIn>(), isEmpty);
+    await h.feed(h.mic, false, 800);
+    expect(h.of<VoiceBargeIn>(), isEmpty, reason: 'the recognizer heard no words in it');
+    expect(h.heard, hasLength(1));
+    expect(h.now.status, VoiceSessionStatus.speaking);
+    for (var i = 0; i < 3; i++) {
+      await h.sound.end();
+    }
+    expect(h.of<VoiceAgentSaid>().first.turn.interrupted, isFalse);
+  });
+
+  test('words with no voice in them stop the agent once recognized, however short', () async {
+    final h = _Setup();
+    await h.session.start();
+    await h.say('What is new?');
+    await unvoiced(h, 400);
+    h.mic.say('И');
+    expect(h.of<VoiceBargeIn>(), isEmpty, reason: 'not before it is known to be words');
+    await h.feed(h.mic, false, 800);
+    expect(h.of<VoiceBargeIn>(), hasLength(1));
+    expect(h.of<VoiceAgentSaid>().first.turn.interrupted, isTrue);
+    expect(h.heard.last.text, 'И');
+  });
 }
 
 class _NotingDetector extends VoiceActivityDetector {

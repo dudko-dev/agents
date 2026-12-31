@@ -92,6 +92,41 @@ test('barge-in: speech before the agent began does not count, bargeInMs is the h
   assert.equal(queue.hear(speech(50)), true)
 })
 
+/** Loud, with or without the tone of a voice. */
+const sound = (ms: number, voiced: boolean) => ({ speech: true, ms, voiced })
+
+test('barge-in: loud sound with no voice in it does not stop the agent, the voice after it does', async () => {
+  const { log, queue } = setup()
+  queue.enqueue('A long sentence.')
+  await settled()
+  for (let i = 0; i < 40; i++) assert.equal(queue.hear(sound(50, false)), false)
+  assert.ok(queue.doubted, 'long enough, and not a voice')
+  assert.equal(queue.hear(sound(50, true)), false)
+  assert.equal(queue.hear(sound(50, true)), true)
+  assert.deepEqual(log, ['speaking', 'quiet', 'barge-in'])
+  assert.equal(queue.doubted, false)
+})
+
+test('barge-in: a noise that sounds like a voice for a moment does not add up to one', async () => {
+  const { queue } = setup()
+  queue.enqueue('A long sentence.')
+  await settled()
+  for (let i = 0; i < 100; i++) assert.equal(queue.hear(sound(20, i % 4 === 0)), false)
+  assert.ok(queue.speaking)
+})
+
+test('barge-in: bargeInVoicedMs 0, or a detector that does not tell, goes by loudness', async () => {
+  for (const [options, frame] of [
+    [{ bargeInVoicedMs: 0 }, sound(300, false)],
+    [{}, speech(300)],
+  ] as const) {
+    const { queue } = setup(options)
+    queue.enqueue('A long sentence.')
+    await settled()
+    assert.equal(queue.hear(frame), true)
+  }
+})
+
 test('a question is said first, whole: neither the person nor interrupt stops it', async () => {
   const { audio, queue } = setup()
   const order: string[] = []

@@ -49,6 +49,13 @@ const MAX_NOISE_DB = -30
 const NO_SOUND_DB = -100
 /** Once speech, it stays speech down to this much below what started it. */
 const HOLD_DB = 4
+/** For the voice's own tone (60 to 400 Hz) the sound is looked at at about this rate. */
+const VOICING_RATE = 8000
+const VOICING_WINDOW_MS = 40
+/** How alike the sound and itself one period before are: a breath or a hiss is far below. */
+const VOICING_MIN = 0.45
+/** And how much more alike than at a shorter distance: a low rumble only fades with it. */
+const VOICING_RISE = 0.2
 
 /**
  * Speech or not, frame by frame: louder than the noise floor by `thresholdDb`. The floor is the
@@ -84,17 +91,58 @@ export const VOICE_DETECTOR_WORKLET = `registerProcessor('dd-voice-detector', cl
     this.size = Math.round((sampleRate * ${FRAME_MS}) / 1000)
     this.sum = 0
     this.at = 0
+    this.step = Math.max(1, Math.round(sampleRate / ${VOICING_RATE}))
+    this.rate = sampleRate / this.step
+    this.ring = new Float32Array(Math.round((this.rate * ${VOICING_WINDOW_MS}) / 1000))
+    this.part = 0
+    this.taken = 0
+    this.before = 0
+    this.next = 0
+  }
+  // Whether what was heard last has a tone of a voice: it repeats after 1/400 to 1/60 of a second.
+  voiced() {
+    const size = this.ring.length
+    const x = new Float32Array(size)
+    for (let i = 0; i < size; i++) x[i] = this.ring[(this.next + i) % size]
+    const longest = Math.min(size - 1, Math.ceil(this.rate / 60))
+    const shortest = Math.floor(this.rate / 400)
+    let dip = 1
+    for (let lag = 1; lag <= longest; lag++) {
+      let both = 0
+      let one = 0
+      let other = 0
+      for (let i = lag; i < size; i++) {
+        both += x[i] * x[i - lag]
+        one += x[i] * x[i]
+        other += x[i - lag] * x[i - lag]
+      }
+      const alike = both / Math.sqrt(one * other || 1)
+      if (lag >= shortest && alike > ${VOICING_MIN} && alike - dip > ${VOICING_RISE}) return true
+      dip = Math.min(dip, alike)
+    }
+    return false
   }
   process([input]) {
     const samples = input[0]
     for (let i = 0; i < 128; i++) {
       const value = samples ? samples[i] : 0
       this.sum += value * value
+      this.part += value
+      if (++this.taken === this.step) {
+        // The differences: a rumble or a hiss becomes noise with no tone, a voice keeps its own.
+        const low = this.part / this.step
+        this.ring[this.next] = low - this.before
+        this.next = (this.next + 1) % this.ring.length
+        this.before = low
+        this.part = 0
+        this.taken = 0
+      }
       if (++this.at < this.size) continue
       this.port.postMessage({
         rms: Math.sqrt(this.sum / this.at),
         ms: (this.at * 1000) / sampleRate,
         end: currentTime + (i + 1) / sampleRate,
+        voiced: this.voiced(),
       })
       this.sum = 0
       this.at = 0
@@ -181,11 +229,23 @@ export const createBrowserVoiceDetector = (
         const capture = ((track?.getSettings?.() as { latency?: number })?.latency ?? 0) * 1000
         node.port.onmessage = ({ data }) => {
           if (run.closed) return
-          const { rms, ms, end } = data as { rms: number; ms: number; end: number }
+          const { rms, ms, end, voiced } = data as {
+            rms: number
+            ms: number
+            end: number
+            /** Absent from an older copy of the worklet that a page serves. */
+            voiced?: boolean
+          }
           const db = 20 * Math.log10(rms + 1e-10)
           // How long the frame waited to be handed over, and what the device held it.
           const lagMs = Math.max(0, (context.currentTime - end) * 1000) + capture
-          onFrame({ speech: speech(db, ms), ms, lagMs, level: levelOfDb(db) })
+          onFrame({
+            speech: speech(db, ms),
+            ms,
+            lagMs,
+            level: levelOfDb(db),
+            ...(voiced === undefined ? {} : { voiced }),
+          })
         }
         context.createMediaStreamSource(media).connect(node)
         // It writes silence; a node that leads nowhere may not run.

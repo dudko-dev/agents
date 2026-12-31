@@ -80,6 +80,8 @@ class _Turn {
   var over = false;
 }
 
+final _letters = RegExp(r'[\p{L}\p{N}]', unicode: true);
+
 class _Utterance {
   _Utterance({
     required this.id,
@@ -96,6 +98,9 @@ class _Utterance {
   final bool over;
   final _Turn? turn;
   var bargedIn = false;
+
+  /// It was long enough to stop the agent, and had no voice in it.
+  var doubted = false;
 }
 
 /// `createChainedTransport`. [transcribe] is the speech-to-text call, [lang] the person's language
@@ -110,6 +115,7 @@ class ChainedTransport extends VoiceTransport {
     this.createPlayer,
     this.speak,
     this.bargeInMs = bargeInAfterMs,
+    this.bargeInVoicedMs = bargeInAfterVoicedMs,
     this.lang,
     this.endpointer = const EndpointerOptions(),
     this.openingGuardMs = voiceOpeningGuardMs,
@@ -129,6 +135,7 @@ class ChainedTransport extends VoiceTransport {
   final SpeechAudioPlayer Function()? createPlayer;
   final SpeakText? speak;
   final num bargeInMs;
+  final num bargeInVoicedMs;
   final String? lang;
 
   /// When an utterance ends.
@@ -215,6 +222,7 @@ class _Listening {
     createPlayer: o.createPlayer,
     speak: o.speak,
     bargeInMs: o.bargeInMs,
+    bargeInVoicedMs: o.bargeInVoicedMs,
     canStart: ({required urgent}) => !closed && talking.isEmpty && (urgent || !held),
     onSpeaking: (speaking) {
       handlers.onAgentSpeech(speaking);
@@ -463,7 +471,13 @@ class _Channel {
     return allowed.reversed.where((t) => t.has(at)).firstOrNull ?? allowed.firstOrNull;
   }
 
-  Future<void> read(String id, Future<RecordedAudio>? audio, {required bool clipped}) async {
+  /// [confirm]: it has not stopped the agent; words in it do.
+  Future<void> read(
+    String id,
+    Future<RecordedAudio>? audio, {
+    required bool clipped,
+    required bool confirm,
+  }) async {
     var text = '';
     var incomplete = clipped || audio == null;
     try {
@@ -480,7 +494,9 @@ class _Channel {
       text = '';
       incomplete = true;
     }
-    if (!l.closed) l.handlers.onTranscript(id, text, incomplete: incomplete);
+    if (l.closed) return;
+    if (confirm && _letters.hasMatch(text)) l.queue.bargeIn();
+    l.handlers.onTranscript(id, text, incomplete: incomplete);
   }
 
   void begin(num agoMs) {
@@ -506,8 +522,14 @@ class _Channel {
     // question, also when the sentence it was said under has ended since. Not so when it did stop
     // the agent, went on for long, or the answer is over.
     final goesOn = u.turn != null ? l.turn == u.turn : l.queue.pending;
+    // Long enough, but no voice in it (a breath, or a whisper): the recognizer says which.
+    final confirm = u.over && !u.bargedIn && goesOn && u.doubted;
     final ignored =
-        u.over && !u.bargedIn && goesOn && (l.queue.interruptible || durationMs < l.o.bargeInMs);
+        !confirm &&
+        u.over &&
+        !u.bargedIn &&
+        goesOn &&
+        (l.queue.interruptible || durationMs < l.o.bargeInMs);
     // The recording began after the words did, or too close to tell.
     final clipped = !(take?.has(u.at) ?? false);
     utterance = null;
@@ -532,7 +554,7 @@ class _Channel {
       l.handlers.onTranscript(u.id, '');
     } else {
       final sound = audio;
-      reading = reading.then((_) => read(u.id, sound, clipped: clipped));
+      reading = reading.then((_) => read(u.id, sound, clipped: clipped, confirm: confirm));
     }
     l.queue.kick();
   }
@@ -541,9 +563,18 @@ class _Channel {
     if (l.closed) return;
     // The first words come back before the echo canceller has settled: not speech.
     if (source == VoiceSource.owner && l.openingGuard.covers(frame.ms, l.queue.speaking)) {
-      frame = VoiceFrame(speech: false, ms: frame.ms, lagMs: frame.lagMs, level: frame.level);
+      frame = VoiceFrame(
+        speech: false,
+        ms: frame.ms,
+        lagMs: frame.lagMs,
+        level: frame.level,
+        voiced: frame.voiced,
+      );
     }
-    if (source == VoiceSource.owner) l.queue.hear(frame);
+    if (source == VoiceSource.owner) {
+      l.queue.hear(frame);
+      if (l.queue.doubted) utterance?.doubted = true;
+    }
     // When the frame was heard, not when it came.
     final end = now() - lagOf(frame);
     if (endpointer.state == EndpointerState.quiet) began = end - (frame.ms > 0 ? frame.ms : 0);
