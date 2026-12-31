@@ -763,6 +763,7 @@ class TextBox extends StatefulWidget {
     this.mono = false,
     this.lines = 1,
     this.maxLength,
+    this.autofocus = false,
   });
   final String value;
   final ValueChanged<String> onChanged;
@@ -795,6 +796,9 @@ class TextBox extends StatefulWidget {
 
   /// The `maxlength` of the input: no more is typed or pasted (the app's field only).
   final int? maxLength;
+
+  /// The field takes the focus when it appears (the app's field only).
+  final bool autofocus;
 
   @override
   State<TextBox> createState() => _TextBoxState();
@@ -883,6 +887,7 @@ extension on _TextBoxState {
         controller: _controller,
         enabled: widget.enabled,
         obscureText: widget.obscure,
+        autofocus: widget.autofocus,
         autocorrect: false,
         enableSuggestions: false,
         keyboardType:

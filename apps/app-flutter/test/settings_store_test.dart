@@ -120,6 +120,8 @@ void main() {
     expect(raw, {
       'v': settingsVersion,
       'set': {'maxIterations': 9},
+      // Saved since the decision model is off by default: no record of before is read into it.
+      'decisionDefault': 'off',
     });
   });
 
@@ -286,7 +288,7 @@ void main() {
       'v': 99,
       'set': {'maxIterations': 9},
     });
-    expect((await SettingsStore(SembastRecords.main(db)).load()).maxIterations, 6);
+    expect((await SettingsStore(SembastRecords.main(db)).load()).maxIterations, 8);
     await records.record('settings').put(db, 'nonsense');
     await records.record('model').put(db, ['nonsense']);
     expect((await SettingsStore(SembastRecords.main(db)).load()).overrides, isEmpty);

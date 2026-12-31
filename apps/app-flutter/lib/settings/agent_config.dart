@@ -14,10 +14,6 @@ import '../servers/server_calls.dart' show serverMarkOf;
 import 'demo_settings.dart';
 import 'models.dart';
 
-/// Google's small decision model (the web demo's `DECISION_SPEC`).
-const decisionModelId = 'gemini-decision-1';
-const decisionCredentialRef = 'google';
-
 /// The largest context window that is too small for helpers (the web app's `COMPACT_WINDOW`).
 const compactWindow = 16384;
 
@@ -31,35 +27,33 @@ const dynamicHelperLimits = DynamicSubagentsConfig(
   defaultTools: 'read-only',
 );
 
-/// [config] without such helpers when the run's window is too small for them (the web app's
-/// `dynamicSubagents`): a helper's task, its prompt and its answer would not fit beside the run's
-/// own. Asked of the finished config: the roles' models decide the window too.
-AgentConfig helpersForWindow(AgentConfig config) {
-  final window = config.compaction?.contextWindowTokens;
-  return window != null && window <= compactWindow
-      ? config.copyWith(clear: const {'subagents'})
-      : config;
-}
+/// Whether [window] tokens are a small window (a model on this device, or a server's): the web
+/// app's `compact`.
+bool isSmallWindow(int? window) => window != null && window <= compactWindow;
+
+/// [config] as a small window takes it (the web app's `compact`): no lessons notebook (its rules
+/// and two tools on every call), no `web_fetch` (its definition, and a page is thousands of
+/// tokens) and so no sites with keys, and no helpers (their task, prompt and answer would not
+/// fit beside the run's own). Asked of the finished config: the roles' models decide the window
+/// too.
+AgentConfig forWindow(AgentConfig config) => isSmallWindow(config.compaction?.contextWindowTokens)
+    ? config.copyWith(clear: const {'subagents', 'learning', 'egress'})
+    : config;
 
 /// What is IN EFFECT, not merely ticked: the panel's "on" / "off: why".
 class SettingsEffect {
   const SettingsEffect({
     this.decision = false,
-    this.decisionNeedsGoogleModel = false,
     this.decisionOnDevice = false,
     this.window = demoWindow,
   });
 
-  /// Google's decision model is in the agent's config.
+  /// A connected provider's decision model is in the agent's config.
   final bool decision;
 
   /// The classifier on this device answers the decisions (the app's Decisions role "On this
   /// device"): chosen, the chat's model not on the device, and the classifier here and ready.
   final bool decisionOnDevice;
-
-  /// A Google key is saved, but no model of this agent is Google's: the vault hands a key only
-  /// to the provider it was saved for AND a stage of the agent that names it.
-  final bool decisionNeedsGoogleModel;
 
   /// The window compaction works with.
   final int window;
@@ -108,27 +102,23 @@ ProviderModelSpec? modelSpecOf(ModelOption option, ModelChoice choice) {
 }
 
 /// What the settings put in effect for [model], given the refs of the keys in the vault.
-/// [stageProviders]: the providers whose models the run's roles are on - the chat's provider
-/// ([model]) need not be one of them, and the credentials of a run answer only for its stages.
+/// [decisionConnected]: the provider chosen to answer the decisions is connected and has its
+/// decision model (null: it has a key - a provider's ref is its id).
 SettingsEffect effectOf(
   DemoSettings s,
   ModelOption model,
   Set<String> savedKeys, {
   int? modelWindow,
   bool deviceDecisions = false,
-  Set<String>? stageProviders,
+  bool? decisionConnected,
 }) {
-  final googleStage = stageProviders != null
-      ? stageProviders.contains('google')
-      : model.isCloud &&
-            model.credentialRef == decisionCredentialRef &&
-            model.providerType == 'google';
   final byDevice = s.decisionBy == 'device';
-  final wantsDecision = s.decision && !byDevice && !s.fastAnswers && model.isCloud;
-  final hasGoogleKey = savedKeys.contains(decisionCredentialRef);
   return SettingsEffect(
-    decision: wantsDecision && hasGoogleKey && googleStage,
-    decisionNeedsGoogleModel: wantsDecision && hasGoogleKey && !googleStage,
+    decision:
+        s.decision &&
+        !byDevice &&
+        model.isCloud &&
+        (decisionConnected ?? savedKeys.contains(s.decisionBy)),
     // [deviceDecisions]: the classifier is on this device and ready - else the triage would
     // cost an ordinary model call each message, with nothing to answer it.
     decisionOnDevice: s.decision && byDevice && deviceDecisions && model.isCloud,
@@ -158,11 +148,25 @@ AgentConfig configOf({
   DecisionModel? deviceDecisionModel,
   // "Always" on a site the chat asked about, for the app to keep.
   void Function(String host)? onAllowHost,
+  // The sites with keys, their values read at each request (`siteHeadersOf`).
+  List<EgressSiteHeaders> siteHeaders = const [],
+  // The model that writes the summaries (Settings → Models → Advanced), when it can be used.
+  LanguageModel? summariser,
+  // The connected provider's decision model (`decisions/decision_models.dart`), when chosen.
+  DecisionModel? providerDecisions,
 }) {
   final s = settings;
-  // The classifier on this device (the app's `decisionConfig` for `device`): its model, the
-  // threshold the app measured for it, and the triage it answers (`planning: 'auto'`).
+  // The app's `decisionConfig`: the classifier on this device (its model and the threshold the
+  // app measured for it) or a provider's decision model (the core's threshold) - and either
+  // answers the triage too (`planning: 'auto'`).
   final deviceDecides = effect.decisionOnDevice && deviceDecisionModel != null && !onDevice;
+  final decisions = onDevice
+      ? null
+      : deviceDecides
+      ? deviceDecisionModel
+      : effect.decision
+      ? providerDecisions
+      : null;
   final skills = s.activeSkillsWith(userSkills);
   return AgentConfig(
     model: base.model,
@@ -176,17 +180,25 @@ AgentConfig configOf({
     maxToolCalls: s.maxToolCalls > 0 ? s.maxToolCalls : null,
     maxIterations: s.maxIterations,
     maxStepsPerTask: s.maxStepsPerTask,
+    maxPlanSteps: s.maxPlanSteps,
+    maxRevisions: s.maxRevisions,
+    chatTimeoutMs: s.stepTimeoutSec * 1000,
     compaction: CompactionConfig(
       auto: s.autoCompact,
       contextWindowTokens: effect.window,
-      // No threshold of its own: the core compacts at 85% of the window.
+      // Unset, the core's own: 85% of the window, or less where the next answer would not fit.
+      thresholdRatio: s.compactionThreshold == defaultSettings['compactionThreshold']
+          ? null
+          : s.compactionThreshold / 100,
+      // A model on the device summarises for itself: nothing of its chat is sent.
+      model: onDevice ? null : summariser,
       keepRecentTurns: 4,
     ),
     // "Skip the replanner and the final answer": the step's own reply is the answer. A model on
     // the device always runs one direct step - a small model does not manage a plan.
     planning: onDevice
         ? false
-        : deviceDecides
+        : decisions != null
         ? 'auto'
         : null,
     synthesize: s.fastAnswers || onDevice ? false : null,
@@ -195,25 +207,22 @@ AgentConfig configOf({
     // public https site asked about in the chat; or any public https host when the list is empty
     // (`ask` means nothing to the core then).
     egress: s.egress
-        ? EgressPolicy(allow: s.egressHosts, ask: true, onAllowHost: onAllowHost)
+        ? EgressPolicy(
+            allow: s.egressHosts,
+            ask: true,
+            onAllowHost: onAllowHost,
+            siteHeaders: siteHeaders.isEmpty ? null : siteHeaders,
+          )
         : null,
     // Helpers: the model may start an agent of its own for a sub-task. Not on a model on the
-    // device: its engine writes one answer at a time; nor in a small window (`helpersForWindow`).
+    // device: its engine writes one answer at a time; nor in a small window (`forWindow`).
     subagents: s.helpers && !onDevice ? const SubagentsConfig(dynamic: dynamicHelperLimits) : null,
     // Questions with buttons: the chat's controller answers them (its queue, the chat's card).
     askUser: s.askUser ? true : null,
     // The notebook, kept on the device: its lessons, each written with consent.
     learning: s.learning ? LearningConfig(store: notebook, maxSkills: maxLessons) : null,
     skills: skills.isEmpty ? null : skills,
-    decisionModel: deviceDecides
-        ? deviceDecisionModel
-        : effect.decision
-        ? const DecisionModelSpec(
-            providerType: 'google',
-            model: decisionModelId,
-            credentialRef: decisionCredentialRef,
-          )
-        : null,
+    decisionModel: decisions,
     decision: deviceDecides
         ? const DecisionConfig(confidenceThreshold: deviceDecisionThreshold)
         : null,
@@ -237,6 +246,12 @@ String rebuildKeyOf(
   s.maxToolCalls,
   s.maxIterations,
   s.maxStepsPerTask,
+  s.maxPlanSteps,
+  s.maxRevisions,
+  s.stepTimeoutSec,
+  s.compactionThreshold,
+  s.summariser,
+  s.helpersPerRun,
   s.autoCompact,
   s.fastAnswers,
   e.window,
@@ -246,7 +261,7 @@ String rebuildKeyOf(
   s.egress ? s.egressHosts.join(',') : '',
   s.helpers,
   s.askUser,
-  e.decision,
+  e.decision ? '${s.decisionBy} ${s.decisionModel}' : '',
   e.decisionOnDevice,
   for (final k in s.activeSkillsWith(userSkills))
     '${k.name}:${k.content.length}:${k.description.length}:${k.files?.length ?? 0}',

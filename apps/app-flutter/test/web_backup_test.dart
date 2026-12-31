@@ -25,7 +25,6 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:dudko_agent/dudko_agent.dart' show ToolPermission;
-import 'package:dudko_agent_app/backup/backup_section.dart';
 import 'package:dudko_agent_app/backup/format.dart';
 import 'package:dudko_agent_app/backup/keys.dart';
 import 'package:dudko_agent_app/backup/read.dart';
@@ -34,6 +33,7 @@ import 'package:dudko_agent_app/backup/web.dart';
 import 'package:dudko_agent_app/servers/in_use.dart';
 import 'package:dudko_agent_app/servers/own_server.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
+import 'package:dudko_agent_app/settings/site_keys.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -420,28 +420,49 @@ void _tests() {
   });
 
   group('a web backup with a site that has headers of its own (version 4)', () {
-    test('is read; its keys come back, the site\'s header is left out', () async {
+    test('is read; its sites with keys come back, the values from under the passphrase', () async {
       final b = open(fixture('v4_sites.zip'));
       expect(b.web!.version, 4);
       expect(b.settings!.ok, isTrue);
-      // The preview says it, before a passphrase is typed: no host, no header, no value.
-      expect(b.web!.leftOut['siteKeys'], 1);
-      expect(webLeftOutLines(b.web!), contains('Sites with keys'));
-      expect(webLeftOutLines(b.web!).join(' '), isNot(contains('api.example.test')));
-      expect(open(fixture('v3.zip')).web!.leftOut['siteKeys'], isNull);
+      // Restored: nothing of them is said to be left out.
+      expect(b.web!.leftOut['siteKeys'], isNull);
+      final sites = parseSiteKeys(b.settings!.value!['siteKeys'])!;
+      expect(
+        [for (final s in sites) s.toJson()],
+        [
+          {
+            'host': 'api.example.test',
+            'headers': ['Authorization'],
+            'bearer': true,
+            'write': true,
+          },
+        ],
+      );
       final plain = await decryptKeys(
         b.keys!.value,
         webPassphrase,
         b.manifest.id,
         backupFormat: keysFormatFor(true),
       );
+      final values = checkSiteValues(plain.siteHeaders, sites);
+      expect(values, {
+        'api.example.test': {'Authorization': 'Bearer FAKE-site-token-not-real-0006'},
+      });
+      // Never among the keys of a provider or a server.
       final checked = checkWebKeys(plain, b.mcp!.value!, b.web!);
-      expect(plain.providers['anthropic'], {'apiKey': 'FAKE-anthropic-key-not-real-0001'});
-      expect(jsonEncode(plain.toJson()), isNot(contains('FAKE-site-token')));
       expect(
-        jsonEncode([for (final h in checked.headers.values) h]),
+        jsonEncode([for (final k in checked.keys) k.key, ...checked.headers.values]),
         isNot(contains('FAKE-site-token')),
       );
+      final w = await world();
+      final result = await restoreBackup(
+        b,
+        RestoreChoice(keys: (keys: checked.keys, headers: checked.headers), siteHeaders: values),
+        w.io,
+      );
+      expect(result['keys']!.ok, isTrue);
+      expect([for (final s in await w.io.siteKeys()) s.host], ['api.example.test']);
+      expect(await readSiteHeaders(w.vault, sites.single), values['api.example.test']);
     });
   });
 

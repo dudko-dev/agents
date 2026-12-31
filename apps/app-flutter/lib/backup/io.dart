@@ -12,6 +12,7 @@ import '../memory/facts.dart';
 import '../memory/store.dart';
 import '../servers/plain_http.dart';
 import '../settings/demo_settings.dart';
+import '../settings/site_keys.dart';
 import '../skills/import.dart';
 import '../skills/store.dart';
 import '../storage/app_storage.dart';
@@ -139,7 +140,12 @@ class DemoBackupIo implements BackupIo {
       final h = await _headersOf(s.spec.url);
       if (h.isNotEmpty) headers[s.spec.name] = h;
     }
-    return KeysPlain(providers: providers, mcpHeaders: headers);
+    final siteHeaders = <String, Map<String, String>>{};
+    for (final site in (await _settings.load()).siteKeys) {
+      final values = await readSiteHeaders(vault, site);
+      if (values != null) siteHeaders[site.host] = values;
+    }
+    return KeysPlain(providers: providers, mcpHeaders: headers, siteHeaders: siteHeaders);
   }
 
   // ── the target ──
@@ -162,6 +168,20 @@ class DemoBackupIo implements BackupIo {
 
   @override
   Future<void> writeSettings(Map<String, Object?> set) => _settings.save(DemoSettings(set));
+
+  @override
+  Future<List<SiteKeyRecord>> siteKeys() async => (await _settings.load()).siteKeys;
+
+  @override
+  Future<bool> hasSiteValues(SiteKeyRecord record) async =>
+      await readSiteHeaders(vault, record) != null;
+
+  @override
+  Future<void> saveSiteValues(String host, Map<String, String> values) =>
+      setSiteHeaders(vault, host, values);
+
+  @override
+  Future<void> deleteSiteValues(String host) => deleteSiteHeaders(vault, host);
 
   @override
   Future<void> writeModel(Map<String, Object?> stored) =>

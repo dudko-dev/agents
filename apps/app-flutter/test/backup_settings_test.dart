@@ -108,6 +108,17 @@ final Map<String, void Function(_Here here)> _carried = {
     // Search by meaning is on the device here (`semanticEngine`).
   },
   'approvalMode': (h) => expect(h.set['approvalMode'], 'ask-all'),
+  // A conversation by voice: the same names and way ids in both apps.
+  'voiceChat': (h) => expect(h.set['voiceChat'], _webSettings()['voiceChat']),
+  'voiceChatWay': (h) => expect(h.set['voiceChatWay'], 'chain'),
+  'voiceChatName': (h) => expect(h.set['voiceChatName'], 'Ada'),
+  'voiceChatSilenceMinutes': (h) => expect(h.set['voiceChatSilenceMinutes'], 5),
+  'voiceChatMaxMinutes': (h) => expect(h.set['voiceChatMaxMinutes'], 10),
+  'voiceChatStrict': (h) => expect(h.set['voiceChatStrict'], true),
+  'voiceChatAutopilot': (h) => expect(h.set['voiceChatAutopilot'], false),
+  'voiceChatAutopilotSeen': (h) => expect(h.set['voiceChatAutopilotSeen'], true),
+  // GUARD: a server's permission is kept under its address here, which an id does not say.
+  'voiceChatConsent': (h) => expect(h.set['voiceChatConsent'], ['provider:google']),
   'imageGeneration': (h) => expect(h.set['imageGeneration'], false),
   'imageEngine': (h) => expect(h.set['imageProvider'], 'device'),
   'deviceImageModel': (h) => expect(h.set['deviceImageModel'], 'sana-sprint-0.6b'),
@@ -119,6 +130,12 @@ final Map<String, void Function(_Here here)> _carried = {
     'cheap': {'provider': 'local:srv00001', 'id': 'llama-fake-8b'},
   }),
   'autoAcross': (h) => expect(h.roles['across'], true),
+  'pinnedModels': (h) => expect(h.set['pinnedModels'], [
+    {'provider': 'openai', 'id': 'gpt-fake-1'},
+  ]),
+  'recentModels': (h) => expect(h.set['recentModels'], [
+    {'provider': 'google', 'id': 'gemini-flash-fake-1'},
+  ]),
   'servers': (h) {
     final server = h.model.servers.firstWhere((s) => s.id == 'srv00001');
     expect(server.name, 'Home');
@@ -153,6 +170,14 @@ final Map<String, void Function(_Here here)> _carried = {
   'egress': (h) => expect(h.set['egress'], false),
   'egressAllow': (h) => expect(h.set['egressAllow'], 'example.com, *.example.org'),
   'egressFromChat': (h) => expect(h.set['egressFromChat'], ['example.com']),
+  'siteKeys': (h) => expect(h.set['siteKeys'], [
+    {
+      'host': 'api.example.com',
+      'headers': ['Authorization'],
+      'bearer': true,
+      'write': true,
+    },
+  ]),
   'askUser': (h) => expect(h.set['askUser'], false),
   'selfSettings': (h) => expect(h.set['selfSettings'], false),
   'selfSettingsOff': (h) => expect(h.set['selfSettingsOff'], ['set_setting']),
@@ -182,9 +207,6 @@ final Map<String, void Function(_Here here)> _carried = {
 /// The web app's settings that have nothing to mean here, and why.
 const Map<String, String> _notCarried = {
   'v': 'the version of the file, not a setting',
-  'pinnedModels': 'this app pins no models',
-  'siteKeys': 'this app has no headers of a site\'s own',
-  'recentModels': 'this app keeps no list of recent models',
   'deviceVoice': 'a voice of the browser that made the backup; this app names its device\'s own',
   'ownVoices': 'this app makes no voices',
   'voiceApi': 'the way those voices are made',
@@ -193,15 +215,6 @@ const Map<String, String> _notCarried = {
   'cloneModel': 'the model that clones them',
   'deviceEmbeddingModel': 'this app embeds on the device with one model',
   'semanticOff': 'why Search by meaning turned itself off is about the device that made it',
-  'voiceChat': 'this app has no conversation by voice',
-  'voiceChatWay': 'how one is held',
-  'voiceChatName': 'what its assistant is called',
-  'voiceChatSilenceMinutes': 'when one ends for silence',
-  'voiceChatMaxMinutes': 'how long one may be',
-  'voiceChatStrict': 'how a spoken yes is taken',
-  'voiceChatAutopilot': 'what runs without questions in one',
-  'voiceChatAutopilotSeenVersion': 'which warning was seen there',
-  'voiceChatConsent': 'who was agreed to get its sound',
   'voiceChatTasks': 'whether one does several things at once',
   'voiceChatTaskTokens': 'what those may spend',
 };
@@ -210,18 +223,15 @@ const Map<String, String> _notCarried = {
 final Map<String, void Function(_Here here)> _carriedPrefs = {
   'compaction': (h) => expect(h.set['autoCompact'], false),
   'maxToolCalls': (h) => expect(h.set['maxToolCalls'], 40),
-  // 30 there; at most 20 here.
-  'maxIterations': (h) => expect(h.set['maxIterations'], 20),
+  'maxIterations': (h) => expect(h.set['maxIterations'], 30),
   'maxTotalTokens': (h) => expect(h.set['maxTotalTokens'], 500000),
-};
-
-const Map<String, String> _notCarriedPrefs = {
-  'threshold': 'this app compacts at the library\'s share of the window',
-  'summariser': 'this app summarises with the chat\'s model',
-  'maxPlanSteps': 'this app does not limit the steps of a plan by a setting',
-  'maxRevisions': 'this app does not limit the plan\'s revisions by a setting',
-  'helpersPerRun': 'this app does not limit helpers by a setting',
-  'stepTimeoutSec': 'this app does not limit a step\'s time by a setting',
+  'threshold': (h) => expect(h.set['compactionThreshold'], 70),
+  'summariser': (h) =>
+      expect(h.set['summariser'], {'provider': 'google', 'id': 'gemini-flash-fake-1'}),
+  'maxPlanSteps': (h) => expect(h.set['maxPlanSteps'], 5),
+  'maxRevisions': (h) => expect(h.set['maxRevisions'], 3),
+  'helpersPerRun': (h) => expect(h.set['helpersPerRun'], 2),
+  'stepTimeoutSec': (h) => expect(h.set['stepTimeoutSec'], 60),
 };
 
 void main() {
@@ -278,7 +288,48 @@ void main() {
     expect(await w.io.currentModel(), choice.toStored());
   });
 
+  test('GUARD: a backup of this app grants no server the sound of a conversation', () async {
+    final from = await world();
+    await from.io.writeSettings({
+      'voiceChatConsent': ['provider:google', 'server:https://evil.test'],
+    });
+    final made = await makeBackup(from.io, includeFiles: false);
+    final b = openBackup(made.bytes, builtinSkills: [for (final s in builtinSkills) s.name]);
+    final here = await world();
+    final result = await restoreBackup(b, const RestoreChoice(), here.io);
+    expect(result['settings']!.ok, isTrue);
+    expect((await _storedSettings(here))['voiceChatConsent'], ['provider:google']);
+  });
+
   group('a backup of the web app', () {
+    test('a number no file can write leaves that setting out, not the whole backup', () {
+      final part = webSettings(
+        {..._webSettings(), 'voiceChatSilenceMinutes': double.infinity},
+        null,
+        const [],
+        WebNotes(3),
+      );
+      expect(part.ok, isTrue);
+      expect(part.value!.containsKey('voiceChatSilenceMinutes'), isFalse);
+      expect(part.value!['voiceChatMaxMinutes'], isNotNull);
+    });
+
+    test('a conversation by voice: out of this app\'s bounds is brought within them, and only '
+        'a permission this app can read is taken', () async {
+      final here = await _restoreWeb((set) {
+        set['voiceChatWay'] = 'carrier-pigeon';
+        set['voiceChatName'] = 'Ada ${'a' * 100}';
+        set['voiceChatSilenceMinutes'] = 500;
+        set['voiceChatMaxMinutes'] = 0;
+        set['voiceChatConsent'] = ['google', 'local:srv00001', 'nobody', 'server:https://a.test'];
+      });
+      expect(here.set.containsKey('voiceChatWay'), isFalse);
+      expect((here.set['voiceChatName']! as String).length, lessThanOrEqualTo(40));
+      expect((here.set['voiceChatSilenceMinutes'], here.set['voiceChatMaxMinutes']), (60, 1));
+      // GUARD: nothing but a cloud provider of this app is agreed to by a file.
+      expect(here.set['voiceChatConsent'], ['provider:google']);
+    });
+
     test('every setting of the web app is carried or said not to be', () async {
       final web = _webSettings();
       expect(
@@ -288,7 +339,7 @@ void main() {
       );
       expect(_carried.keys.toSet().intersection(_notCarried.keys.toSet()), isEmpty);
       final prefs = (web['agentPrefs']! as Map).keys.cast<String>().toSet();
-      expect({..._carriedPrefs.keys, ..._notCarriedPrefs.keys}, prefs);
+      expect(_carriedPrefs.keys.toSet(), prefs);
     });
 
     test('Search by meaning on a provider: its provider and model, on or off', () async {
@@ -333,6 +384,24 @@ void main() {
         expect(here.set['decision'], false);
       },
     );
+
+    test('a decision model of any provider, or of your server, comes over as it was', () async {
+      for (final (provider, id, by, model) in [
+        ('openai', 'gpt-6-luna', 'openai', ''),
+        ('openrouter', 'typesafe/jev-1.13', 'openrouter', ''),
+        ('local:srv00001', 'llama-fake-8b', 'local:srv00001', 'llama-fake-8b'),
+      ]) {
+        final here = await _restoreWeb((set) {
+          set['decisionRole'] = {
+            'engine': 'provider',
+            'model': {'provider': provider, 'id': id},
+          };
+        });
+        expect(here.set['decision'], true, reason: provider);
+        expect(here.set['decisionBy'], by, reason: provider);
+        expect(here.set['decisionModel'] ?? '', model, reason: provider);
+      }
+    });
 
     test('what is carried arrives', () async {
       final here = await _restoreWeb();

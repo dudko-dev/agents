@@ -14,21 +14,25 @@ import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:dudko_agent_flutter/voice_session.dart' show cleanAssistantName;
 
 import '../app/listings.dart' show listedProviders;
 import '../app/look.dart';
 import '../app/tuning.dart' show parseRoleTuning, parseTunings, storedRoleTuning, tuningKey;
+import '../decisions/decision_models.dart' show decisionModels;
+import '../privacy/consent.dart' show Recipient;
 import '../search/embed.dart' show embeddingProviderIds;
 import '../servers/gateway.dart';
 import '../servers/in_use.dart' show ModelUse;
 import '../servers/own_server.dart';
 import '../servers/server_secrets.dart' show serverSecretType;
-import '../settings/agent_config.dart' show decisionModelId;
 import '../settings/demo_settings.dart';
+import '../settings/site_keys.dart';
 import '../settings/sites.dart' show chatSitesMax;
 import '../skills/import.dart';
 import '../speech/stt_catalog.dart' show deviceSpeechModels;
 import '../tts/tts_catalog.dart' show deviceTtsModels;
+import '../voice_chat/logic.dart' show voiceWayChain, voiceWayLive;
 import 'format.dart';
 import 'keys.dart';
 
@@ -36,8 +40,7 @@ import 'keys.dart';
 const webBackupFormat = 'agent.dudko.dev/app-backup';
 
 /// The newest web version this app reads: 2 added `memory.json`, 3 `lessons.json`, 4 the headers
-/// of the web app's sites with keys (under the passphrase; this app has no such sites: left out,
-/// and the preview says so).
+/// of the sites with keys (under the passphrase).
 const webBackupVersion = 4;
 
 /// The newest version of the web app's settings this app knows (`SETTINGS_VERSION`).
@@ -65,8 +68,8 @@ class WebNotes {
   /// (skills named as a built-in skill here), `deviceChat` (the chat ran on the web's "Chat on
   /// this device"), `servers` (your servers, which come back only with the keys: their addresses
   /// are kept with them), `roles` (role choices on the device or an unknown provider), `voices`
-  /// (own / cloned voices), `siteKeys` (sites with keys), `semantic` (search by meaning on a provider
-  /// this app cannot use), `settings` (settings this app does not have: always 1 when there are
+  /// (own / cloned voices), `siteKeys` (sites with keys this app cannot send for), `semantic`
+  /// (search by meaning on a provider this app cannot use), `settings` (settings this app does not have: always 1 when there are
   /// settings), `keys` (keys of providers this app does not have: known once opened).
   final Map<String, int> leftOut = {};
 
@@ -247,6 +250,23 @@ Object? webChat(Object? value, WebNotes notes) {
 
 // ── settings and models ───────────────────────────────────────────────────────────────────────
 
+/// The kinds of the web's settings of a conversation by voice.
+bool _voiceChatKinds(Map<Object?, Object?> s) {
+  bool opt(String k, bool Function(Object?) ok) => !s.containsKey(k) || ok(s[k]);
+  bool str(Object? v, int max) => v is String && v.length <= max;
+  return const [
+        'voiceChat',
+        'voiceChatStrict',
+        'voiceChatAutopilot',
+        'voiceChatAutopilotSeen',
+      ].every((k) => opt(k, (v) => v is bool)) &&
+      opt('voiceChatWay', (v) => str(v, 16)) &&
+      opt('voiceChatName', (v) => str(v, 200)) &&
+      opt('voiceChatSilenceMinutes', (v) => v is num) &&
+      opt('voiceChatMaxMinutes', (v) => v is num) &&
+      opt('voiceChatConsent', (v) => v is List && v.length <= 40 && v.every((p) => str(p, 64)));
+}
+
 /// A web field of the settings checked for its kind as the web's `SettingsSchema` declares it:
 /// a field of another kind fails the whole part (as it fails the web app's own check).
 bool _webSettingsKinds(Map<Object?, Object?> s) {
@@ -277,8 +297,11 @@ bool _webSettingsKinds(Map<Object?, Object?> s) {
             ),
       ) &&
       opt('autoAcross', (v) => v is bool) &&
+      _voiceChatKinds(s) &&
       opt('skillsOff', (v) => v is List && v.length <= 200 && v.every((n) => str(n, 64))) &&
       opt('selfSettingsOff', (v) => v is List && v.length <= 50 && v.every((n) => str(n, 64))) &&
+      opt('pinnedModels', (v) => v is List) &&
+      opt('recentModels', (v) => v is List) &&
       [
         'memory',
         'subagents',
@@ -290,6 +313,20 @@ bool _webSettingsKinds(Map<Object?, Object?> s) {
         'askUser',
       ].every((k) => opt(k, (v) => v is bool)) &&
       opt('egressAllow', (v) => str(v, egressAllowMax)) &&
+      opt(
+        'siteKeys',
+        (v) =>
+            v is List &&
+            v.length <= siteKeysMax &&
+            v.every(
+              (e) =>
+                  e is Map &&
+                  str(e['host'], 253) &&
+                  e['headers'] is List &&
+                  (e['headers'] as List).length <= siteHeadersMax &&
+                  (e['headers'] as List).every((n) => str(n, 100)),
+            ),
+      ) &&
       opt(
         'egressFromChat',
         (v) => v is List && v.length <= chatSitesMax && v.every((h) => str(h, 253)),
@@ -349,6 +386,30 @@ Map<String, Object?> _migrated(Map<Object?, Object?> raw) {
   return s;
 }
 
+/// A conversation by voice, past its switches: the same way ids and bounds in both apps.
+void _voiceChat(Map<Object?, Object?> s, Map<String, Object?> out) {
+  if (s['voiceChatWay'] case final String way when way == voiceWayLive || way == voiceWayChain) {
+    out['voiceChatWay'] = way;
+  }
+  if (s['voiceChatName'] case final String name) {
+    out['voiceChatName'] = cleanAssistantName(name) ?? '';
+  }
+  if (s['voiceChatSilenceMinutes'] case final num minutes when minutes.isFinite) {
+    out['voiceChatSilenceMinutes'] = minutes.round().clamp(1, 60);
+  }
+  if (s['voiceChatMaxMinutes'] case final num minutes when minutes.isFinite) {
+    out['voiceChatMaxMinutes'] = minutes.round().clamp(1, 120);
+  }
+  if (s['voiceChatConsent'] case final List<Object?> agreed) {
+    // A cloud provider's permission for its sound means the same here. A server's is kept under
+    // its address here, which the web's id does not say: it is asked again.
+    out['voiceChatConsent'] = [
+      for (final id in agreed)
+        if (id is String && listedProviders.contains(id)) Recipient.provider(id, id).key,
+    ].take(16).toList();
+  }
+}
+
 /// The web's settings (any version), the web's model records (`models.json`, read loosely: the
 /// image model per provider, the roles of a backup before version 4) and the names of the skills
 /// that come back - mapped to this app's settings record (`{v, set}`), then [checkSettings].
@@ -382,8 +443,6 @@ Part<Map<String, Object?>> webSettings(
     }
     notes.note('servers', notes.serverTitles.length);
   }
-  // The sites with keys: this app sends no headers of a site's own.
-  if (s['siteKeys'] case final List<Object?> sites) notes.note('siteKeys', sites.length);
   // The gateway's choice of its models (its address is with its keys).
   if (s['modelUse'] case final Map<Object?, Object?> use) {
     notes.gatewayModels = ModelUse.parse(use[gatewayProvider]);
@@ -404,12 +463,24 @@ Part<Map<String, Object?>> webSettings(
   if (language != null && language != 'auto') out['lang'] = language;
   for (final k in const [
     'imageGeneration', 'webSearch', 'dictation', 'voiceMessages', 'readAloud', 'localSearch', //
-    'runJs', 'runSql', 'workspace', 'egress', 'selfSettings', 'askUser',
+    'runJs', 'runSql', 'workspace', 'egress', 'selfSettings', 'askUser', //
+    'voiceChat', 'voiceChatStrict', 'voiceChatAutopilot', 'voiceChatAutopilotSeen',
   ]) {
     if (flag(k) case final v?) out[k] = v;
   }
+  _voiceChat(s, out);
   if (text('egressAllow') case final v?) out['egressAllow'] = v;
   if (s['egressFromChat'] case final List<Object?> v) out['egressFromChat'] = v;
+  // The picker's pinned and recent models: the same `{ provider, id }`.
+  for (final (key, max) in const [('pinnedModels', pinnedMax), ('recentModels', recentMax)]) {
+    if (s[key] case final List<Object?> list) out[key] = storedModels(parseModelList(list, max));
+  }
+  // The sites with keys, names and choices: the same record; those this app can send for.
+  if (s['siteKeys'] case final List<Object?> listed) {
+    final sites = parseSiteKeys(listed)!;
+    if (sites.isNotEmpty) out['siteKeys'] = [for (final k in sites) k.toJson()];
+    if (sites.length < listed.length) notes.note('siteKeys', listed.length - sites.length);
+  }
   if (flag('subagents') case final v?) out['helpers'] = v;
   if (flag('memory') case final v?) out['learning'] = v;
   if (text('pictures') case final v?) out['pictures'] = v;
@@ -489,25 +560,44 @@ Part<Map<String, Object?>> webSettings(
     out['semanticSearch'] = on && embeds;
     if (on && !embeds) notes.note('semantic');
   }
-  // The fine settings of a run (`agentPrefs`) this app has, within this app's bounds.
+  // The fine settings of a run (`agentPrefs`), within this app's bounds; 0 is "no cap" for the
+  // tool calls and the tokens there, and none for the revisions and the helpers.
   if (s['agentPrefs'] case final Map<Object?, Object?> prefs) {
-    void limit(String k, int min, int max) {
-      if (prefs[k] case final int n when n > 0) out[k] = n.clamp(min, max);
+    void limit(String k, int min, int max, {String? here, bool none = false}) {
+      if (prefs[k] case final int n when n > 0 || (none && n == 0)) {
+        out[here ?? k] = n.clamp(min, max);
+      }
     }
 
-    limit('maxIterations', 1, 20);
+    limit('maxIterations', 1, 50);
     limit('maxToolCalls', 1, 10000);
     limit('maxTotalTokens', 1, 100000000);
+    limit('threshold', 50, 95, here: 'compactionThreshold');
+    limit('maxPlanSteps', 1, 30);
+    limit('maxRevisions', 0, 10, none: true);
+    limit('helpersPerRun', 0, 10, none: true);
+    limit('stepTimeoutSec', 30, 1800);
+    if (_roleModel(prefs['summariser']) case final model?
+        when _providerHere(model.provider) != null) {
+      out['summariser'] = storedModels([
+        (provider: _providerHere(model.provider)!, id: model.id),
+      ]).first;
+    }
     if (prefs['compaction'] == false) out['autoCompact'] = false;
   }
-  // Decisions: off in the web app until chosen (on here by default, so off is said). This app
-  // asks Google's decision model or the classifier on the device.
+  // Decisions: off in both apps until chosen. A provider's decision model, a model of one of the
+  // person's servers, or the classifier on the device.
   final decision = s['decisionRole'] is Map ? s['decisionRole'] as Map : null;
-  final chosenModel = decision?['engine'] == 'provider' ? _roleModel(decision!['model']) : null;
-  final byDevice = decision?['engine'] == 'device';
-  final byGoogle = chosenModel?.provider == 'google' && chosenModel?.id == decisionModelId;
-  out['decision'] = byDevice || byGoogle;
-  if (byDevice || byGoogle) out['decisionBy'] = byDevice ? 'device' : 'google';
+  final asked = decision?['engine'] == 'provider' ? _roleModel(decision!['model']) : null;
+  final by = decision?['engine'] == 'device' ? 'device' : _providerHere(asked?.provider);
+  // A cloud provider only with its decision model; a server with the model it was asked of.
+  final known =
+      by != null && (by == 'device' || isServerProvider(by) || decisionModels[by] == asked?.id);
+  out['decision'] = known;
+  if (known) {
+    out['decisionBy'] = by;
+    out['decisionModel'] = isServerProvider(by) ? asked!.id : '';
+  }
   // The roles' thinking levels: the same name and shape.
   final levels = parseRoleTuning(s['roleTuning']);
   if (levels.isNotEmpty) out['roleTuning'] = storedRoleTuning(levels);

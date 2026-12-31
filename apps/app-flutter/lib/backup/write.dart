@@ -16,6 +16,7 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 
 import '../memory/facts.dart';
+import '../settings/site_keys.dart';
 import 'format.dart';
 import 'keys.dart';
 
@@ -102,7 +103,12 @@ String _chatName(ChatRecord chat) {
 
 /// The keys a restore takes: each credential and each server's headers by the reader's own rules.
 /// Those of a server that is not in the file go with it.
-KeysPlain _fitKeys(KeysPlain plain, List<BackupServer> servers, List<LeftOut> leftOut) {
+KeysPlain _fitKeys(
+  KeysPlain plain,
+  List<BackupServer> servers,
+  List<SiteKeyRecord> sites,
+  List<LeftOut> leftOut,
+) {
   bool takes(Map<String, Map<String, String>> providers, Map<String, Map<String, String>> headers) {
     try {
       checkKeys(providers, headers, servers);
@@ -128,7 +134,18 @@ KeysPlain _fitKeys(KeysPlain plain, List<BackupServer> servers, List<LeftOut> le
       leftOut.add(LeftOut('key', e.key));
     }
   }
-  return KeysPlain(providers: providers, mcpHeaders: headers);
+  // A site's values go with its record in the settings.
+  final siteHeaders = <String, Map<String, String>>{};
+  for (final e in plain.siteHeaders.entries) {
+    final record = sites.where((s) => s.host == e.key).firstOrNull;
+    if (record == null) continue;
+    if (fitsRecord(record, e.value)) {
+      siteHeaders[e.key] = e.value;
+    } else {
+      leftOut.add(LeftOut('key', e.key));
+    }
+  }
+  return KeysPlain(providers: providers, mcpHeaders: headers, siteHeaders: siteHeaders);
 }
 
 /// One backup: its file name, its bytes, and what is not in it. [passphrase]: the keys go in,
@@ -237,7 +254,12 @@ Future<({String name, Uint8List bytes, List<LeftOut> leftOut})> makeBackup(
   var keys = false;
   if (passphrase != null && passphrase.isNotEmpty) {
     final envelope = encryptKeys(
-      _fitKeys(await source.keys(), servers, leftOut),
+      _fitKeys(
+        await source.keys(),
+        servers,
+        parseSiteKeys(((settings as Map?)?['set'] as Map?)?['siteKeys']) ?? const [],
+        leftOut,
+      ),
       passphrase,
       id,
       backupFormat: backupFormat,

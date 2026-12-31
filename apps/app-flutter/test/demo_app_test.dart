@@ -18,6 +18,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_flutter/voice_session.dart' show GeminiLiveAudio;
 import 'package:dudko_agent_app/device_chat/built_in.dart';
 import 'package:dudko_agent_app/device_chat/web_chat.dart';
 import 'package:dudko_agent_app/tts/tts_model.dart' show DeviceTts;
@@ -43,7 +44,7 @@ import 'package:dudko_agent_app/device_models.dart';
 import 'package:dudko_agent_app/distribution.dart';
 import 'package:dudko_agent_app/search/tools.dart';
 import 'package:dudko_agent_app/servers/own_server.dart';
-import 'package:dudko_agent_app/memory/facts.dart' show maxLessons;
+import 'package:dudko_agent_app/app/helpers.dart' show helperTool;
 import 'package:dudko_agent_app/settings/agent_config.dart';
 import 'package:dudko_agent_app/settings/controls.dart';
 import 'package:dudko_agent_app/settings/models.dart';
@@ -201,6 +202,9 @@ Future<DemoAppState> pumpApp(
   http.Client? modelClient,
   DeviceSpeechEngine? speechEngine,
   SpeechAudioPlayer Function()? audioPlayer,
+  // A conversation by voice: its microphone and loudspeaker, and the player of a provider's voice.
+  GeminiLiveAudio Function()? liveAudio,
+  SpeechAudioPlayer Function()? talkPlayer,
   DeviceVoiceWords? voiceWords,
   CreateAudioCapture? capture,
   PdfTextEngine? pdf,
@@ -255,6 +259,8 @@ Future<DemoAppState> pumpApp(
     modelClient: modelClient,
     speechEngine: speechEngine,
     audioPlayer: audioPlayer,
+    liveAudio: liveAudio,
+    talkPlayer: talkPlayer,
     capture: capture,
     voiceWords: voiceWords,
     listOnOpen: listOnOpen,
@@ -1657,6 +1663,12 @@ void main() {
       expect(app.settings.helpers, isTrue);
       expect(h.config.compaction?.contextWindowTokens, window);
       expect(h.config.subagents, helpers ? isNotNull : isNull);
+      expect(h.config.learning, helpers ? isNotNull : isNull);
+      expect(h.config.egress, helpers ? isNotNull : isNull);
+      final prompt = h.config.systemPrompt!;
+      // The short instruction of a small window, the full one above it.
+      expect(prompt.contains('run a small JavaScript program with run_js'), !helpers);
+      expect(prompt.contains('When a result must be exact'), helpers);
     });
   }
 
@@ -1681,7 +1693,8 @@ void main() {
     expect(prompt, contains('- Note 299 of what was said'));
     expect(prompt, isNot(contains('- Note 0 of what was said')));
     expect(prompt, contains('Older notes not shown here, to leave room for the conversation:'));
-    expect((h.config.learning! as LearningConfig).maxSkills, maxLessons);
+    // No lessons notebook in a small window, as in the web app.
+    expect(h.config.learning, isNull);
   });
 
   testWidgets('what the agent can do: each switch in its tab reaches the config', (tester) async {
@@ -1692,7 +1705,7 @@ void main() {
     expect((helpers?.maxChildren, helpers?.maxConcurrent, helpers?.maxDepth), (4, 2, 1));
     expect(helpers?.defaultTools, 'read-only');
     expect(h.config.askUser, isNotNull);
-    expect((h.config.decisionModel! as DecisionModelSpec).model, decisionModelId);
+    expect(h.config.decisionModel, isNull);
     expect(h.config.tools!.keys, containsAll(['remember_fact', 'forget_fact']));
     // The app's order: how it computes, the pictures, the search line, the notes last (data about
     // the person).
@@ -1716,7 +1729,7 @@ void main() {
     await tap(tester, find.byKey(const ValueKey('check-helpers')));
     expect(h.config.subagents, isNull);
     await tap(tester, find.byKey(const ValueKey('check-decision')));
-    expect(h.config.decisionModel, isNull);
+    expect((h.config.decisionModel! as DecisionModel).name, 'google:gemini-decision-1');
     // Reading the web and asking are tools: on their tab, not among the models.
     const tools = ['check-egress', 'check-askUser', 'approvals-setting'];
     for (final key in tools) {
@@ -1739,7 +1752,7 @@ void main() {
       (w) =>
           w.key is ValueKey<String> &&
           (w.key! as ValueKey<String>).value.startsWith('site-') &&
-          w is Padding,
+          w is Container,
     );
     List<String> listed() => [
       for (final w in tester.widgetList(rows)) (w.key! as ValueKey<String>).value.substring(5),
@@ -1843,6 +1856,19 @@ void main() {
     expect(h.config.maxToolCalls, 25);
     await type(tester, 'input-maxIterations', '9');
     expect(h.config.maxIterations, 9);
+    await type(tester, 'input-maxPlanSteps', '5');
+    expect(h.config.maxPlanSteps, 5);
+    await type(tester, 'input-maxRevisions', '0');
+    expect(h.config.maxRevisions, 0);
+    await type(tester, 'input-stepTimeoutSec', '300');
+    expect(h.config.chatTimeoutMs, 300000);
+    await type(tester, 'input-compactionThreshold', '70');
+    expect(h.config.compaction?.thresholdRatio, 0.7);
+    // Below the bound, left there: the bound.
+    await type(tester, 'input-compactionThreshold', '5');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle(tester);
+    expect(app.settings.compactionThreshold, 50);
     final rounds0 = h.config.maxStepsPerTask;
     await type(tester, 'input-maxStepsPerTask', '2');
     expect(h.config.maxStepsPerTask, 2);
@@ -1869,6 +1895,158 @@ void main() {
     await tap(tester, find.byKey(const ValueKey('check-fastAnswers')));
     expect(h.config.replan, isFalse);
     expect(h.config.synthesize, isFalse);
+  });
+
+  testWidgets('Advanced: helpers per answer, and who writes the summaries', (tester) async {
+    final h = await harness(tester);
+    await h.keys.saveKey(ref: 'openai', providerType: 'openai', apiKey: 'sk-${'Hv8r' * 10}');
+    final app = await pumpApp(tester, h, size: const Size(1280, 900));
+    expect(h.config.tools?[helperTool]?.description, contains('At most 4 per answer'));
+    await openSettings(tester, 'models');
+    await tap(tester, find.text('Advanced'));
+    await type(tester, 'input-helpersPerRun', '1');
+    expect(h.config.tools?[helperTool]?.description, contains('At most 1 per answer'));
+    await type(tester, 'input-helpersPerRun', '0');
+    expect(h.config.tools?[helperTool], isNull);
+
+    expect(h.config.compaction?.model, isNull);
+    final other = tester
+        .widget<SelectBox<String>>(find.byKey(const ValueKey('select-summariser')))
+        .options
+        .firstWhere((o) => o.value.startsWith('openai|'));
+    // Its provider receives the conversation: asked first, and a no changes nothing.
+    await choose(tester, 'select-summariser', other.label);
+    expect(find.byKey(const ValueKey('consent-dialog')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('consent-cancel')));
+    expect(app.settings.summariser, isNull);
+    expect(h.config.compaction?.model, isNull);
+    await choose(tester, 'select-summariser', other.label);
+    await tap(tester, find.byKey(const ValueKey('consent-continue')));
+    final chosen = app.settings.summariser!;
+    expect((chosen.provider, 'openai|${chosen.id}'), ('openai', other.value));
+    expect(h.config.compaction?.model?.modelId, chosen.id);
+    expect(h.config.compaction?.model?.provider, 'openai.chat');
+    await choose(tester, 'select-summariser', 'Auto');
+    expect(app.settings.summariser, isNull);
+    expect(h.config.compaction?.model, isNull);
+  });
+
+  testWidgets('a smaller window: the chat is summarised to fit it, and said so', (tester) async {
+    final h = await harness(tester);
+    final gemini = ScriptedGemini();
+    final sent = <String>[];
+    final client = MockClient((r) async {
+      sent.add(r.body);
+      final copy = http.Request(r.method, r.url)
+        ..headers.addAll(r.headers)
+        ..bodyBytes = r.bodyBytes;
+      return http.Response.fromStream(await gemini.client.send(copy));
+    });
+    final app = await pumpApp(tester, h, modelClient: client, size: const Size(1280, 900));
+    final c = chatOf(tester).controller;
+    final long = 'pelican ' * 5000;
+    await runTo(tester, c, long);
+    await runTo(tester, c, 'What did I write?');
+    await settle(tester);
+    expect(find.byKey(const ValueKey('fit-notice')), findsNothing, reason: 'it fits');
+
+    await openSettings(tester, 'models');
+    await tap(tester, find.text('Advanced'));
+    await choose(tester, 'select-contextWindowTokens', '8k');
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    expect(app.screens, isEmpty);
+    for (var i = 0; i < 20 && find.byKey(const ValueKey('fit-notice')).evaluate().isEmpty; i++) {
+      await settle(tester);
+    }
+    expect(find.textContaining('the earlier conversation was summarised by'), findsOneWidget);
+    expect(find.textContaining('window ~8k tokens'), findsOneWidget);
+
+    // The next run reads the summary, not the long message; the transcript keeps it.
+    sent.clear();
+    await runTo(tester, c, 'And now?');
+    await settle(tester);
+    expect(sent, isNotEmpty);
+    expect(sent.where((b) => b.contains('pelican pelican')), isEmpty);
+    expect(sent.first, contains('Summary of earlier conversation'));
+    final stored = (await tester.runAsync(
+      () => app.widget.deps.storage.context.load(c.value.sessionId),
+    ))!;
+    expect(stored.first.content, contains('pelican pelican'));
+    await tap(tester, find.byKey(const ValueKey('fit-notice-dismiss')));
+    expect(find.byKey(const ValueKey('fit-notice')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    await tester.pump(const Duration(minutes: 3));
+  });
+
+  testWidgets('GUARD: the decisions of another connected provider are allowed first, and asked '
+      'with its own key', (tester) async {
+    final h = await harness(tester);
+    final key = 'sk-${'Hv8r' * 10}';
+    await h.keys.saveKey(ref: 'openai', providerType: 'openai', apiKey: key);
+    final gemini = ScriptedGemini();
+    final asked = <(String, String?)>[];
+    final client = MockClient((r) async {
+      if (r.url.host == 'api.openai.com') {
+        asked.add((r.url.path, r.headers['authorization']));
+        return http.Response('{"error":{"message":"not here"}}', 500);
+      }
+      final copy = http.Request(r.method, r.url)
+        ..headers.addAll(r.headers)
+        ..bodyBytes = r.bodyBytes;
+      return http.Response.fromStream(await gemini.client.send(copy));
+    });
+    final app = await pumpApp(tester, h, modelClient: client, size: const Size(1280, 900));
+    chatOf(tester).model!.onSelect!(Quick.auto);
+    await settle(tester);
+    await openSettings(tester, 'models');
+    await tap(tester, find.byKey(const ValueKey('check-decision')));
+    // Google's decision model, the default: the chat's provider.
+    expect((h.config.decisionModel! as DecisionModel).name, 'google:gemini-decision-1');
+    final picker = tester.widget<SelectBox<String>>(
+      find.byKey(const ValueKey('decision-provider')),
+    );
+    expect([for (final o in picker.options) o.value], ['google', 'openai']);
+    expect(picker.options.last.label, 'OpenAI · gpt-6-luna');
+
+    // A no changes nothing.
+    picker.onChanged!('openai');
+    await waitFor(tester, askedFor('OpenAI'));
+    await tap(tester, find.byKey(const ValueKey('consent-cancel')));
+    expect(app.settings.decisionBy, 'google');
+
+    tester.widget<SelectBox<String>>(find.byKey(const ValueKey('decision-provider'))).onChanged!(
+      'openai',
+    );
+    await waitFor(tester, askedFor('OpenAI'));
+    await tap(tester, find.byKey(const ValueKey('consent-continue')));
+    await settle(tester);
+    expect(app.settings.decisionBy, 'openai');
+    expect((h.config.decisionModel! as DecisionModel).name, 'openai:gpt-6-luna');
+    expect(h.config.planning, 'auto');
+    expect(find.byKey(const ValueKey('decision-sends-to')), findsOneWidget);
+
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    expect(asked, isEmpty);
+    await runTo(tester, chatOf(tester).controller, 'What is the capital of France?');
+    await settle(tester);
+    // Asked with the key saved for OpenAI; its failure leaves the question to the chat's model.
+    expect(asked.first, ('/v1/decisions', 'Bearer $key'));
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    await tester.pump(const Duration(minutes: 3));
+  });
+
+  testWidgets('an answer that says it saved a file it never wrote is marked', (tester) async {
+    final h = await harness(tester);
+    final gemini = ScriptedGemini()..answer = 'I saved the bicycle to /media/bicycle.svg.';
+    await pumpApp(tester, h, modelClient: gemini.client);
+    await runTo(tester, chatOf(tester).controller, 'Draw a bicycle and save it');
+    await settle(tester);
+    expect(find.byKey(const ValueKey('no-file-written')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    await tester.pump(const Duration(minutes: 3));
   });
 
   testWidgets('App and data: the chat\'s parts, its language and its look', (tester) async {
@@ -1903,6 +2081,13 @@ void main() {
     // One more: the cards of the assistant's "App settings" tools speak the app's language, as
     // the web app's do.
     expect(h.built, hasLength(built + 1));
+    // Automatic again: nothing is kept, and the device's language is followed.
+    expect(app.settings.overrides['lang'], 'de');
+    await choose(tester, 'select-lang', 'Automatisch: English');
+    expect(app.settings.overrides.containsKey('lang'), isFalse);
+    expect(app.settings.lang, 'en');
+    await choose(tester, 'select-lang', 'Deutsch');
+    expect(h.built, hasLength(built + 3));
     await tap(tester, find.byKey(const ValueKey('look-standard')));
     expect(app.settings.skin, 'default');
     expect(lookChosen(tester), 'standard');
@@ -1922,7 +2107,7 @@ void main() {
     expect(chat.preset, 'paper');
     expect(chat.skin, 'default');
     expect(chat.theme, 'light');
-    expect(h.built, hasLength(built + 1), reason: 'the chat\'s look builds no agent');
+    expect(h.built, hasLength(built + 3), reason: 'the chat\'s look builds no agent');
   });
 
   testWidgets('App and data: the app\'s version, without the build number', (tester) async {
@@ -2040,7 +2225,7 @@ void main() {
     expect(h.config.maxIterations, 9);
     await tap(tester, find.byKey(const ValueKey('reset')));
     expect(app.settings.overrides, isEmpty);
-    expect(h.config.maxIterations, 6);
+    expect(h.config.maxIterations, 8);
     expect(app.controller!.value.approvalMode, 'ask-writes');
   });
 
@@ -2376,6 +2561,66 @@ void main() {
     expect(app.listings.chatModel?.provider, 'anthropic');
   });
 
+  testWidgets('the picker pins models, keeps the recent ones on top, and stores both', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    List<String> rows() => [
+      for (final w in tester.widgetList(
+        find.byWidgetPredicate((w) => '${w.key}'.startsWith("[<'pick-model-")),
+      ))
+        (w.key! as ValueKey<String>).value.substring('pick-model-'.length),
+    ];
+    String said(Iterable<({String provider, String id})> models) =>
+        models.map((m) => '${m.provider}|${m.id}').join(',');
+    Future<void> openPicker() async {
+      chatOf(tester).model!.onSelect!(Quick.all);
+      await settle(tester);
+      expect(app.screens, ['pick']);
+    }
+
+    // A press scrolls its row to the top: the headings are looked for from the list's start.
+    Future<void> toTop() async {
+      await tester.drag(find.byKey(const ValueKey('picker-list')), const Offset(0, 9000));
+      await settle(tester);
+    }
+
+    await openPicker();
+    final second = rows()[1];
+    expect(find.text('Pinned'), findsNothing);
+    await tap(tester, find.byKey(ValueKey('pin-model-$second')));
+    expect(said(app.settings.pinnedModels), second);
+    await toTop();
+    expect(find.text('Pinned'), findsOneWidget);
+    expect(rows().first, 'pinned:$second');
+    await tap(tester, find.byKey(ValueKey('pin-model-pinned:$second')));
+    expect(app.settings.pinnedModels, isEmpty);
+    await toTop();
+    expect(find.text('Pinned'), findsNothing);
+    // A model chosen is a recent one, on top the next time.
+    await tap(tester, find.byKey(ValueKey('pick-model-$second')));
+    expect(app.screens, isEmpty);
+    expect(said(app.settings.recentModels), second);
+    await openPicker();
+    expect(rows().first, 'recent:$second');
+    expect(find.text('Recent'), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
+    // A role's model too, before it.
+    await openSettings(tester, 'models');
+    await tap(tester, find.byKey(const ValueKey('roles-open')));
+    final select = tester.widget<SelectBox<String>>(
+      find.byKey(const ValueKey('tier-select-smart')),
+    );
+    final other = select.options.map((o) => o.value).firstWhere((v) => v.isNotEmpty && v != second);
+    select.onChanged!(other);
+    await settle(tester);
+    expect(said(app.settings.recentModels), '$other,$second');
+    // Stored: read again on the next start.
+    final stored = await tester.runAsync(() => SettingsStore(SembastRecords.main(h.db)).load());
+    expect(said(stored!.recentModels), '$other,$second');
+  });
+
   testWidgets('Settings → Providers names who answers; "Use for the chat" makes it so', (
     tester,
   ) async {
@@ -2430,13 +2675,19 @@ void main() {
     expect(chatOf(tester).model!.value, Quick.auto);
   });
 
-  testWidgets('one model of another provider answers with a Google key saved', (tester) async {
+  testWidgets('the decision model answers whatever provider the chat is on', (tester) async {
     final h = await harness(tester);
+    await tester.runAsync(
+      () => SembastRecords.main(h.db).put('settings', {
+        'v': settingsVersion,
+        'set': {'decision': true},
+      }),
+    );
     await h.keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: 'test-anthropic');
     await pumpApp(tester, h);
     AgentConfig config() => (chatOf(tester).controller as LocalAgentController).config;
-    // On Google: its decision model is there. All on Anthropic: not, or the agent could not start
-    // (the run's credentials answer only for the providers of its stages).
+    // On Google, and all on Anthropic: Google's decision model is there - its key read at each
+    // question, not one of the run's.
     expect(config().decisionModel, isNotNull);
     final menu = chatOf(tester).model!;
     menu.onSelect!(
@@ -2444,7 +2695,7 @@ void main() {
     );
     await settle(tester);
     expect(chatOf(tester).model!.label, startsWith('Anthropic · '));
-    expect(config().decisionModel, isNull);
+    expect((config().decisionModel! as DecisionModel).name, 'google:gemini-decision-1');
     await tester.runAsync(
       () => createAgent(
         config().copyWith(

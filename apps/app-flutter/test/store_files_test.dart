@@ -89,6 +89,8 @@ void main() {
         // The microphone records voice messages too, not only dictation.
         expect(plistValue(info, 'NSMicrophoneUsageDescription'), contains('dictate'));
         expect(plistValue(info, 'NSMicrophoneUsageDescription'), contains('voice message'));
+        // And a conversation by voice: the microphone stays open while one runs.
+        expect(plistValue(info, 'NSMicrophoneUsageDescription'), contains('conversation by voice'));
         expect(plistValue(info, 'NSSpeechRecognitionUsageDescription'), contains('dictate'));
         for (final key in ['CFBundleName', 'CFBundleDisplayName']) {
           final v = plistValue(info, key);
