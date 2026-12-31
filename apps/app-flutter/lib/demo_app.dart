@@ -4500,6 +4500,12 @@ class DemoAppState extends State<DemoApp> {
     approvalMode: _settings.approvalMode,
   );
 
+  /// The ways of a conversation that can work with what is connected now.
+  List<String> get _talkWays {
+    final route = _talkRoute;
+    return waysFor(googleKey: route.googleKey, chain: route.chain, canSpeak: route.canSpeak);
+  }
+
   /// What a conversation can run on now: Google's key for the streamed way, else the speech to
   /// text and the voice chosen above it.
   ConversationRoute get _talkRoute => (
@@ -5417,8 +5423,14 @@ class DemoAppState extends State<DemoApp> {
             final server? => _chooseNote(server, at: 'chat', bar: true),
             null => null,
           };
-    // A conversation by voice with an agent on this device, once Settings → Voice switched it on.
-    final talk = c is ConsentedAgentController && _settings.voiceChat ? _talkOf(c) : null;
+    // A conversation by voice with an agent on this device, where one of its ways can work here
+    // and Settings → Voice has not switched it off. Its button only offers: a tap starts it.
+    final talk =
+        c is ConsentedAgentController &&
+            _settings.voiceChat &&
+            (_talk?.active == true || _talkWays.isNotEmpty)
+        ? _talkOf(c)
+        : null;
     if (talk != null) {
       // What the settings and the chat say now: after this frame, as it draws the chat again.
       WidgetsBinding.instance.addPostFrameCallback((_) {

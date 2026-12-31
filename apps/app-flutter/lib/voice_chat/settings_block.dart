@@ -1,5 +1,5 @@
-// Settings → Voice → Conversation (apps/app's ConversationBlock.tsx): talking hands free, off until
-// the person switches it on. Switching it off forgets who was allowed to get the sound.
+// Settings → Voice → Conversation (apps/app's ConversationBlock.tsx): talking hands free, on until
+// the person switches it off. Switching it off forgets who was allowed to get the sound.
 
 import 'package:dudko_agent_flutter/voice_session.dart' show cleanAssistantName;
 import 'package:material_ui/material_ui.dart';

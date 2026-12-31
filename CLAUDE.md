@@ -296,8 +296,9 @@ packages and the Rust crate, private apps and private examples (with their share
   as WAV, Linux through `parecord`; nothing beyond those entries), the provider's consent before
   a recording goes - the sound of a voice conversation (`lib/engines/live_audio/`: agent-flutter's `GeminiLiveAudio`
   for every platform, used by a conversation by voice (`lib/voice_chat/`, Settings → Voice →
-  Conversation: off by default, an agent on the device only; its own consent for SOUND before the
-  microphone opens, apart from the message consent and never restored from a backup; ended when a
+  Conversation: on by default, its button only where a way can work, the microphone opened by a
+  tap only; an agent on the device only; its own consent for SOUND before the microphone opens,
+  apart from the message consent; its settings travel in backups, both ways with the web app; ended when a
   screen covers the chat or a native app is left; what it does with sound is in `/privacy/` - a
   security boundary, a test and a mutation check per guard) -;
   the microphone by `record`, `parecord` on Linux, the page's own on the web (agent-web-ui's

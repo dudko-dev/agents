@@ -572,13 +572,10 @@ Future<RestoreResult> restoreBackup(
       }
       await target.writeSettings({
         for (final e in settings.value!.entries)
-          // Whatever a backup says of a conversation by voice is not taken: it never switches one
-          // on, nor agrees for the person to send its sound.
-          if (!isDeviceOnlySetting(e.key))
-            e.key: switch (e.value) {
-              final String v => providerHere(v),
-              final v => v,
-            },
+          e.key: switch (e.value) {
+            final String v => providerHere(v),
+            final v => v,
+          },
       });
       return {'restored': 1};
     });

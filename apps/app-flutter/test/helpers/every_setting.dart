@@ -82,7 +82,7 @@ const everySetting = <String, Object?>{
   'skin': 'default',
   'preset': 'paper',
   'theme': 'light',
-  'voiceChat': true,
+  'voiceChat': false,
   'voiceChatWay': 'chain',
   'voiceChatName': 'Friend',
   'voiceChatSilenceMinutes': 5,

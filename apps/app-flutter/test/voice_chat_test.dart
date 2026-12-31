@@ -18,7 +18,7 @@ import 'package:dudko_agent_app/engines/live_audio/mic_errors.dart';
 import 'package:dudko_agent_app/engines/speech_out_native.dart' show talkAudioContext;
 import 'package:dudko_agent_app/privacy/consent.dart';
 import 'package:dudko_agent_app/voice_chat/conversation.dart';
-import 'package:dudko_agent_app/voice_chat/logic.dart' show voiceWayChain;
+import 'package:dudko_agent_app/voice_chat/logic.dart' show Hearing, voiceWayChain;
 import 'package:dudko_agent_app/voice_chat/session.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_app/storage/records.dart';
@@ -85,9 +85,17 @@ Future<Harness> _pump(
   WidgetTester tester, {
   Size size = const Size(390, 844),
   bool openai = false,
+  bool google = true,
 }) async {
   FakeLiveAudio.made.clear();
-  final h = await harness(tester);
+  final h = await harness(tester, googleKey: google);
+  if (!google) {
+    await h.keys.saveKey(
+      ref: 'anthropic',
+      providerType: 'anthropic',
+      apiKey: 'sk-ant-${'Hv8r' * 10}',
+    );
+  }
   if (openai) {
     await h.keys.saveKey(ref: 'openai', providerType: 'openai', apiKey: 'sk-${'Hv8r' * 10}');
   }
@@ -103,11 +111,10 @@ Future<Harness> _pump(
   return h;
 }
 
-/// Settings → Voice → Conversation on, the recognition-and-read-aloud way (no socket is opened by
-/// it before anything is said), and back to the chat.
-Future<void> _switchOn(WidgetTester tester) async {
+/// The recognition-and-read-aloud way chosen in Settings → Voice → Conversation (no socket is
+/// opened by it before anything is said), and back to the chat.
+Future<void> _chooseChain(WidgetTester tester) async {
   await openSettings(tester, 'voice');
-  await tap(tester, _key('talk-on'));
   await tap(tester, _key('talk-way-chain'));
   await tap(tester, _key('screen-close'));
 }
@@ -233,6 +240,8 @@ Conversation _conversation(
   required List<String> said,
   bool Function()? allowed,
   String transcript = _question,
+  Hearing Function()? hearing,
+  List<String> consent = const [],
 }) => Conversation(
   chat: chat,
   host: ConversationHost(
@@ -245,14 +254,14 @@ Conversation _conversation(
       strict: false,
       autopilot: false,
       autopilotSeen: false,
-      consent: const <String>[],
+      consent: consent,
       approvalMode: 'ask-writes',
     ),
     save: (_) {},
     route: () => (
       googleKey: false,
       chain: (
-        stt: (provider: null, own: false),
+        stt: hearing?.call() ?? (provider: null, own: false),
         tts: (engine: 'device', provider: null, own: false),
       ),
       canSpeak: true,
@@ -340,6 +349,31 @@ void main() {
     expect(FakeLiveAudio.listening, isEmpty);
   });
 
+  testWidgets('GUARD: a model that moves the sound to someone not allowed it ends it', (
+    tester,
+  ) async {
+    FakeLiveAudio.made.clear();
+    final chat = _Chat();
+    var hears = 'google';
+    final conversation = _conversation(
+      chat,
+      said: [],
+      hearing: () => (provider: hears, own: false),
+      consent: const ['google'],
+    );
+    addTearDown(conversation.dispose);
+    conversation.screen.onStart(const VoiceStartChoice(way: voiceWayChain));
+    await tester.pump(const Duration(milliseconds: 100));
+    chat.poke();
+    expect(conversation.active, isTrue);
+    // Words may still go to both: only the sound's own permission is missing.
+    hears = 'openai';
+    chat.poke();
+    await tester.pump(const Duration(seconds: 1));
+    expect(conversation.active, isFalse);
+    expect(FakeLiveAudio.listening, isEmpty);
+  });
+
   testWidgets('GUARD: a request a voice cannot ask about brings the chat\'s card forward', (
     tester,
   ) async {
@@ -370,21 +404,32 @@ void main() {
     expect(FakeLiveAudio.listening, isEmpty);
   });
 
-  testWidgets('GUARD: off until it is switched on: no way in, no microphone', (tester) async {
+  testWidgets('GUARD: on from the start, the microphone opened by nothing but a tap; switched off '
+      'there is no way in', (tester) async {
     await _pump(tester);
+    expect(_key('voice-entry'), findsOneWidget);
+    await openSettings(tester, 'voice');
+    expect(FakeLiveAudio.openedEver, 0);
+    await tap(tester, _key('talk-on'));
+    expect(_key('talk-way-chain'), findsNothing);
+    await tap(tester, _key('screen-close'));
+    expect(_key('voice-entry'), findsNothing);
+    expect(FakeLiveAudio.openedEver, 0);
+  });
+
+  testWidgets('no way in where no way of talking can work', (tester) async {
+    await _pump(tester, google: false);
     expect(_key('voice-entry'), findsNothing);
     await openSettings(tester, 'voice');
-    expect(_key('talk-on'), findsOneWidget);
-    expect(_key('talk-way-chain'), findsNothing);
-    expect(FakeLiveAudio.openedEver, 0);
+    expect(find.byKey(const ValueKey('talk-none')), findsOneWidget);
   });
 
   testWidgets('GUARD: the microphone opens only after the person agreed where its sound goes', (
     tester,
   ) async {
     final h = await _pump(tester);
-    await _switchOn(tester);
-    // Offered now, and still nothing listens.
+    await _chooseChain(tester);
+    // Offered, and still nothing listens.
     expect(_key('voice-entry'), findsOneWidget);
     expect(FakeLiveAudio.openedEver, 0);
 
@@ -408,7 +453,7 @@ void main() {
 
   testWidgets('GUARD: Settings over the chat end it', (tester) async {
     await _pump(tester);
-    await _switchOn(tester);
+    await _chooseChain(tester);
     await _start(tester);
     await _agree(tester);
     expect(FakeLiveAudio.openedEver, 1);
@@ -419,7 +464,7 @@ void main() {
 
   testWidgets('GUARD: the app left ends it (the web build keeps it)', (tester) async {
     await _pump(tester);
-    await _switchOn(tester);
+    await _chooseChain(tester);
     await _start(tester);
     await _agree(tester);
     expect(FakeLiveAudio.listening, hasLength(1));
@@ -439,7 +484,7 @@ void main() {
 
   testWidgets('GUARD: switched off, the permission for sound is forgotten', (tester) async {
     final h = await _pump(tester);
-    await _switchOn(tester);
+    await _chooseChain(tester);
     await _start(tester);
     await _agree(tester);
     expect(await tester.runAsync(h.dump), contains('voiceChatConsent: [provider:google]'));
@@ -455,7 +500,7 @@ void main() {
     tester,
   ) async {
     final h = await _pump(tester);
-    await _switchOn(tester);
+    await _chooseChain(tester);
     await _start(tester);
     await _agree(tester);
     expect(await tester.runAsync(h.dump), contains('voiceChatConsent: [provider:google]'));
@@ -468,7 +513,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, openai: true);
-    await _switchOn(tester);
+    await _chooseChain(tester);
     final app = tester.state<DemoAppState>(find.byType(DemoApp));
     // Nothing was asked yet, so nothing was agreed to.
     expect(await tester.runAsync(app.talkKey), isNull);
@@ -511,7 +556,9 @@ void main() {
       'voiceChatMaxMinutes': 100000,
       'voiceChatConsent': List.generate(17, (i) => 'p$i'),
     });
-    expect(settings.voiceChat, isFalse);
+    // Not a switch's value: the default, on.
+    expect(settings.voiceChat, isTrue);
+    expect(DemoSettings({'voiceChat': false}).voiceChat, isFalse);
     expect(settings.voiceChatWay, '');
     expect(settings.voiceChatName, '');
     expect(settings.voiceChatSilenceMinutes, 3);

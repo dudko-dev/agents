@@ -188,11 +188,17 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
     refresh();
   }
 
-  /// GUARD: another model picked while talking, or anything else that would send to someone the
-  /// person has not allowed, ends the conversation: starting it again asks.
+  /// GUARD: another model picked while talking, or anything else that would send words or sound
+  /// to someone the person has not allowed, ends the conversation: starting it again asks. The
+  /// sound has a permission of its own, and speech to text may follow the model.
   bool _endIfNotAllowed() {
     final begun = _begun;
-    if (begun == null || !active || host.allowed(begun.way)) return false;
+    if (begun == null || !active) return false;
+    final sound = soundTo(begun.way, host.route().chain.stt);
+    if (host.allowed(begun.way) &&
+        notAgreed(sound, host.settings().consent, host.soundKey).isEmpty) {
+      return false;
+    }
     stop();
     return true;
   }

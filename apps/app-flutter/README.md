@@ -1290,10 +1290,11 @@ only, so what the agent says goes to each system's own player for raw samples:
 ## A conversation by voice
 
 Speak to the agent and hear it answer, with the chat going on underneath: your words and its
-answers are ordinary messages of the chat. **Off** until you turn it on in Settings → Voice →
-Conversation. Nothing listens before you press the conversation's button in the chat's header, a bar
-says that it listens for as long as it does, and no sound is stored. It works with an agent on
-this device, not with a server you connected.
+answers are ordinary messages of the chat. It is on from the start: its button stands in the
+chat's header wherever one of the two ways below can work, and Settings → Voice → Conversation
+switches it off. Nothing listens before you press that button, a bar says that it listens for as
+long as it does, and no sound is stored. It works with an agent on this device, not with a server
+you connected.
 
 Two ways, chosen there:
 
@@ -1312,12 +1313,22 @@ different) and **a spoken yes needs a number** (to allow an action by voice you 
 number you hear). With autopilot off, a request to allow something is asked aloud and you answer
 aloud.
 
+You can ask for several things at once: each becomes a task of its own that works while you talk,
+you can ask how one is going or stop it, and you are told when it is done. Requests to allow
+something are asked one at a time, aloud with the task's name. Tasks go on after the conversation
+ends, and then nothing of theirs is allowed without you: a change waits for you in the chat. The
+app shows no list of them yet. A chat on a model on this device takes one request at a time with
+recognition and read aloud.
+
 Before the first conversation that sends sound to a provider the app asks, naming who gets the
 sound and who reads the answers. That permission is kept in this setting, apart from the consent
 for your messages; for your own server it holds for its address only. It is forgotten when you
-switch the conversation off, or withdraw that provider under Your data. None of the
-conversation's settings goes into a backup: on another device, or after restoring one, you switch
-it on and set it up again.
+switch the conversation off, or withdraw that provider under Your data.
+
+The conversation's settings go into a backup and come back from one, those permissions included,
+between this app and the web app in both directions. A permission for your own server is kept
+under its address and is asked again in the other app. The app still asks its own consent before
+your messages go to a provider.
 
 It ends when you press End, when you open Settings or another screen over the chat, and - on
 Android, iOS, macOS, Linux and Windows - when you leave the app, which includes a phone locking its

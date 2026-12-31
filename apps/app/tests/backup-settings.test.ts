@@ -168,6 +168,16 @@ const CARRIED: Record<string, Check> = {
   approvalMode: is('approvalMode', 'ask-all'),
   thinking: is('thinking', 'low'),
   maxTotalTokens: pref('maxTotalTokens', 500000),
+  // A conversation by voice: the same names and way ids.
+  voiceChat: is('voiceChat', false),
+  voiceChatWay: is('voiceChatWay', 'chain'),
+  voiceChatName: is('voiceChatName', 'Friend'),
+  voiceChatSilenceMinutes: is('voiceChatSilenceMinutes', 5),
+  voiceChatMaxMinutes: is('voiceChatMaxMinutes', 60),
+  voiceChatStrict: is('voiceChatStrict', true),
+  voiceChatAutopilot: is('voiceChatAutopilot', false),
+  voiceChatAutopilotSeen: is('voiceChatAutopilotSeen', true),
+  voiceChatConsent: is('voiceChatConsent', ['google']),
   roleTuning: is('roleTuning', { smart: { thinking: 'high' }, medium: { thinking: 'off' } }),
   maxToolCalls: pref('maxToolCalls', 40),
   maxIterations: pref('maxIterations', 9),
@@ -292,6 +302,17 @@ describe('a backup of the Flutter app: its settings', () => {
     const settings = await restored(fixture(FLUTTER))
     for (const [key, check] of Object.entries(CARRIED))
       assert.doesNotThrow(() => check(settings), `${key} did not come back`)
+  })
+
+  test("guard: of its permissions for sound, only a cloud provider's is taken", async () => {
+    const settings = await restored(
+      await withSettings((set) => {
+        set.voiceChatConsent = ['server:https://a.test', 'mcp:https://b.test', 'provider:google']
+        set.voiceChatWay = ''
+      }),
+    )
+    assert.deepStrictEqual(settings.voiceChatConsent, ['google'])
+    assert.equal(settings.voiceChatWay, undefined)
   })
 
   test('decisions: chosen there, chosen here; the default only where it did something', async () => {
