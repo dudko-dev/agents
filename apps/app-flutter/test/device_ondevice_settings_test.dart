@@ -142,7 +142,7 @@ void main() {
     );
     final app = await pumpApp(tester, h, decisionModel: device);
     expect(app.settings.decisionBy, 'google');
-    expect(h.config.decisionModel, isA<DecisionModelSpec>());
+    expect((h.config.decisionModel! as DecisionModel).name, 'google:gemini-decision-1');
     await openSettings(tester, 'models');
     // Google's model, and "On this device" with the model's size.
     final options = _select(tester, 'decision-provider').options;

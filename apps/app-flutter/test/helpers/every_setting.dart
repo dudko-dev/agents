@@ -57,6 +57,7 @@ const everySetting = <String, Object?>{
   'askUser': false,
   'decision': true,
   'decisionBy': 'device',
+  'decisionModel': 'llama-fake-8b',
   'showToolCalls': false,
   'showUsage': false,
   'history': false,

@@ -81,6 +81,7 @@ import 'search/device/platform.dart';
 import 'decisions/classifier.dart';
 import 'device_chat/built_in.dart';
 import 'device_chat/web_chat.dart';
+import 'decisions/decision_models.dart';
 import 'decisions/decision_ui.dart';
 import 'ondevice/device_option_picker.dart';
 import 'pictures/device_image_line.dart';
@@ -1158,6 +1159,8 @@ class DemoAppState extends State<DemoApp> {
     }
     final m = _model;
     final providers = <String>{};
+    // A provider's decision model reads the message, the plan and the results so far.
+    if (_effect.decision) providers.add(_settings.decisionBy);
     // Whoever writes the summaries reads the conversation.
     if (_settings.summariser case final pick?
         when _chatLists?.connected.contains(pick.provider) ?? false) {
@@ -1586,11 +1589,94 @@ class DemoAppState extends State<DemoApp> {
     _savedKeys ?? const {},
     modelWindow: _model.runtime == ModelRuntime.device ? _loader?.contextWindow : null,
     deviceDecisions: _deps.decisionModel?.status.ready ?? false,
-    stageProviders: switch (_roles) {
-      final roles? => {for (final t in tiers) roles[t].provider},
-      null => null,
-    },
+    decisionConnected: _decisionModelOf(_settings.decisionBy) != null,
   );
+
+  /// The decision model of [provider] here: its Decisions API's, or the model chosen of one of the
+  /// person's servers' listing. Null: not connected, or it offers none.
+  String? _decisionModelOf(String provider) {
+    if (!_cloudConnected.contains(provider)) return null;
+    if (decisionModels[provider] case final model?) return model;
+    if (!isServerProvider(provider)) return null;
+    final chosen = _settings.decisionModel;
+    final listed = _listings.of(provider)?.models ?? const <ModelInfo>[];
+    return listed.any((m) => m.id == chosen && canDecide(m)) ? chosen : null;
+  }
+
+  /// The chosen provider's decision model, asked only where the person allowed that provider to
+  /// receive their text (`_recipients` asks before a run). Null: none connected.
+  DecisionModel? _providerDecisions() {
+    final provider = _settings.decisionBy;
+    final model = _decisionModelOf(provider);
+    final to = model == null ? null : _recipientOf(provider);
+    if (model == null || to == null) return null;
+    return ProviderDecisions(
+      name: '$provider:$model',
+      allowed: () => _consent.has(to),
+      build: () => _buildDecisions(provider, model),
+    );
+  }
+
+  /// The core's decision model of [provider], with its key as the vault holds it now.
+  Future<DecisionModel> _buildDecisions(String provider, String model) async {
+    final spec = _specOn(provider, model);
+    if (spec == null) throw StateError('decisionModel: the provider is not connected');
+    if (_serverOn(provider) != null) {
+      // The person's own server: its key and headers are added at the call (`ServerCalls`).
+      return (await resolveDecisionModel(
+        DecisionModelSpec(
+          providerType: 'openai-compatible',
+          model: model,
+          baseURL: spec.baseURL,
+          headers: spec.headers,
+          allowPrivateNetwork: true,
+          httpClient: _decisionClient,
+        ),
+      ))!;
+    }
+    final ref = spec.credentialRef!;
+    final key = await _keys.keyFor(ref, providerType: spec.providerType, baseURL: spec.baseURL);
+    if (key == null) throw StateError('decisionModel: the provider is not connected');
+    return (await resolveDecisionModel(
+      DecisionModelSpec(
+        providerType: provider,
+        model: model,
+        credentialRef: ref,
+        // OpenRouter's Decisions API is on another path of its host than its chat models.
+        baseURL: spec.baseURL?.replaceFirst(RegExp(r'/api/v1/?$'), '/api/alpha'),
+        headers: spec.headers,
+        httpClient: _decisionClient,
+      ),
+      MapCredentialStore({ref: key}),
+    ))!;
+  }
+
+  late final http.Client _decisionClient = _serverCalls(_deps.modelClient ?? http.Client());
+
+  /// Who answers the decisions, chosen in Settings. A provider receives what it is asked about, so
+  /// it is allowed first - a no changes nothing. A server's model is one of its listing.
+  Future<void> _chooseDecisions(String by) async {
+    if (by != 'device') {
+      final to = _recipientOf(by);
+      if (to == null || !await _consentTo(to) || !mounted) return;
+    }
+    var model = '';
+    if (isServerProvider(by)) {
+      final listed = [for (final o in _serverDecisionModels(by)) o.value];
+      model = listed.contains(_settings.decisionModel)
+          ? _settings.decisionModel
+          : listed.firstOrNull ?? '';
+    }
+    _update({'decisionBy': by, 'decisionModel': model});
+  }
+
+  /// A server's models that can answer the decisions.
+  List<SelectOption<String>> _serverDecisionModels(String provider) => !isServerProvider(provider)
+      ? const []
+      : [
+          for (final m in _listings.of(provider)?.models ?? const <ModelInfo>[])
+            if (canDecide(m)) SelectOption(m.id, m.label),
+        ];
 
   /// The model as the core takes it - or null while there is nothing to talk to (no key yet, no
   /// model loaded, no address).
@@ -1650,6 +1736,7 @@ class DemoAppState extends State<DemoApp> {
       deviceDecisionModel: _deps.decisionModel?.decisionModel(),
       onAllowHost: _allowSite,
       summariser: onDevice ? null : _summariserModel(),
+      providerDecisions: onDevice ? null : _providerDecisions(),
       siteHeaders: [
         for (final site in _sitesInUse)
           siteHeadersOf(
@@ -5027,12 +5114,27 @@ class DemoAppState extends State<DemoApp> {
       pickSkillFile: _deps.pickSkillFile,
       onOpenLink: _openLink,
       semantic: remote || group != SettingsGroup.memory ? null : _semanticSection(),
-      decisions: remote || group != SettingsGroup.abilities || _deps.decisionModel == null
+      decisionName: _nameOf(_settings.decisionBy),
+      decisionOffered: _cloudConnected.any(
+        (p) => decisionModels.containsKey(p) || isServerProvider(p),
+      ),
+      decisions: remote || group != SettingsGroup.abilities
           ? null
           : DecisionPicker(
-              device: _deps.decisionModel!,
+              device: _deps.decisionModel,
               by: _settings.decisionBy,
-              onBy: (by) => _update({'decisionBy': by}),
+              name: _nameOf(_settings.decisionBy),
+              providers: [
+                for (final p in _cloudConnected)
+                  if (decisionModels[p] case final model?)
+                    SelectOption(p, '${_nameOf(p)} · $model')
+                  else if (isServerProvider(p))
+                    SelectOption(p, _nameOf(p)),
+              ],
+              onBy: (by) => unawaited(_chooseDecisions(by)),
+              models: _serverDecisionModels(_settings.decisionBy),
+              model: _settings.decisionModel,
+              onModel: (id) => _update({'decisionModel': id}),
               runtimeNote: deviceRuntimeNote,
               keptWhere: deviceKeptWhere,
               onOpenLink: _openLink,

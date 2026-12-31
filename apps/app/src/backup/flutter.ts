@@ -15,7 +15,7 @@ import {
   parseModelUse,
   type ModelUse,
 } from '../providers/servers.ts'
-import { SERVER_ID } from '../providers/types.ts'
+import { SERVER_ID, type ProviderId } from '../providers/types.ts'
 import { BACKUP_FORMAT, BACKUP_LIMITS, type Manifest } from './format.ts'
 import { checkKeys, type CheckedKeys } from './read.ts'
 import { KeysError, type KeysPlain } from './keys.ts'
@@ -234,6 +234,7 @@ const FLUTTER_DEFAULTS: Record<string, unknown> = {
   deviceImageModel: 'lcm-dreamshaper-v7',
   readModel: 'kokoro-82m-en',
   decisionBy: 'google',
+  decisionModel: '',
 }
 
 /** The gateway's provider id in both apps, and the names its two secrets are kept under there. */
@@ -253,6 +254,7 @@ const KINDS: Record<string, 'string' | 'boolean' | 'int' | 'strings' | 'hosts'> 
   deviceImageModel: 'string',
   decision: 'boolean',
   decisionBy: 'string',
+  decisionModel: 'string',
   approvalMode: 'string',
   thinking: 'string',
   lang: 'string',
@@ -666,13 +668,16 @@ export const flutterSettings = (
     if (one) out.chatModel = one
   }
   // Decisions: off by default in both apps. Carried only where the switch was set there: who
-  // answers, picked without it, switches nothing on or off.
+  // answers, picked without it, switches nothing on or off. A cloud provider with its decision
+  // model, a server of the backup with the model chosen there, or the device.
   if (Object.hasOwn(s, 'decision')) {
-    out.decisionRole = !flag('decision')
-      ? undefined
-      : (text('decisionBy') ?? FLUTTER_DEFAULTS.decisionBy) === 'device'
-        ? { engine: 'device' }
-        : { engine: 'provider', model: { provider: 'google', id: DECISION_MODELS.google!.model } }
+    const by = (text('decisionBy') ?? FLUTTER_DEFAULTS.decisionBy) as string
+    const id = servers.some((x) => `local:${x.id}` === by)
+      ? text('decisionModel')
+      : DECISION_MODELS[by as ProviderId]?.model
+    if (!flag('decision')) out.decisionRole = undefined
+    else if (by === 'device') out.decisionRole = { engine: 'device' }
+    else if (id) out.decisionRole = { engine: 'provider', model: { provider: by, id } }
   }
   // The roles' thinking levels: the same name and shape (`parseSettings` checks them).
   if (isRecord(s.roleTuning)) out.roleTuning = s.roleTuning

@@ -22,6 +22,7 @@ import '../app/i18n.dart' show deviceLanguage;
 import '../app/images.dart' show imageProviderIds, pictureChoices;
 import '../app/tuning.dart' show parseRoleTuning, storedRoleTuning;
 import '../app/voice.dart' show sttProviderIds, ttsProviderIds;
+import '../decisions/decision_models.dart' show decisionModels;
 import '../search/embed.dart' show embeddingProviderIds;
 import '../distribution.dart';
 import '../servers/gateway.dart';
@@ -286,14 +287,18 @@ class DemoSettings {
   /// The model may ask ONE closed question with buttons (`ask_user`).
   bool get askUser => _v('askUser');
 
-  /// The decision model answers the replanner's continue / finish. Needs a Google key - or, with
-  /// [decisionBy] 'device', the classifier on this device (nothing sent; it also answers the
-  /// triage, `planning: 'auto'`).
+  /// A decision model answers the agent's closed questions (does a message need a plan, continue
+  /// or finish): see [decisionBy].
   bool get decision => _v('decision');
 
-  /// Who answers the decisions: 'google' (Google's small decision model, with its key) or
-  /// 'device' (the classifier downloaded to this device).
+  /// Who answers them: a connected provider that has a decision model ('google', 'openai',
+  /// 'openrouter', or one of the person's servers, `local:<id>`), or 'device' (the classifier
+  /// downloaded to this device: nothing sent).
   String get decisionBy => _v('decisionBy');
+
+  /// The model of a server's listing that answers, where [decisionBy] is one of the person's
+  /// servers (a cloud provider has its one decision model).
+  String get decisionModel => _v('decisionModel');
 
   /// The models pinned in the picker, newest first, and the ones chosen there last (the app's
   /// `pinnedModels` / `recentModels`).
@@ -401,6 +406,7 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   // Off until turned on, as in the web app (a record from before keeps it: [SettingsStore.load]).
   'decision': false,
   'decisionBy': 'google',
+  'decisionModel': '',
   'pinnedModels': const <Object?>[],
   'recentModels': const <Object?>[],
   'showToolCalls': true,
@@ -553,7 +559,8 @@ bool _valid(String key, Object? value) => switch (key) {
   // A provider of pictures, or 'device': the model of pictures on this device.
   'imageProvider' =>
     value == '' || value == 'device' || isServerProvider(value) || _oneOf(value, imageProviderIds),
-  'decisionBy' => _oneOf(value, const ['google', 'device']),
+  'decisionBy' => value == 'device' || decisionModels.containsKey(value) || isServerProvider(value),
+  'decisionModel' => value is String && value.length <= 200 && findSecret(value) == null,
   'semanticProvider' => value == '' || value == 'device' || _oneOf(value, embeddingProviderIds),
   'semanticModel' => value is String && value.length <= 200 && findSecret(value) == null,
   'semanticOff' => value is String && value.length <= 300 && findSecret(value) == null,

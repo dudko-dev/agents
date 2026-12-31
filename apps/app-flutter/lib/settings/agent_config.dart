@@ -14,10 +14,6 @@ import '../servers/server_calls.dart' show serverMarkOf;
 import 'demo_settings.dart';
 import 'models.dart';
 
-/// Google's small decision model (the web demo's `DECISION_SPEC`).
-const decisionModelId = 'gemini-decision-1';
-const decisionCredentialRef = 'google';
-
 /// The largest context window that is too small for helpers (the web app's `COMPACT_WINDOW`).
 const compactWindow = 16384;
 
@@ -48,21 +44,16 @@ AgentConfig forWindow(AgentConfig config) => isSmallWindow(config.compaction?.co
 class SettingsEffect {
   const SettingsEffect({
     this.decision = false,
-    this.decisionNeedsGoogleModel = false,
     this.decisionOnDevice = false,
     this.window = demoWindow,
   });
 
-  /// Google's decision model is in the agent's config.
+  /// A connected provider's decision model is in the agent's config.
   final bool decision;
 
   /// The classifier on this device answers the decisions (the app's Decisions role "On this
   /// device"): chosen, the chat's model not on the device, and the classifier here and ready.
   final bool decisionOnDevice;
-
-  /// A Google key is saved, but no model of this agent is Google's: the vault hands a key only
-  /// to the provider it was saved for AND a stage of the agent that names it.
-  final bool decisionNeedsGoogleModel;
 
   /// The window compaction works with.
   final int window;
@@ -111,27 +102,23 @@ ProviderModelSpec? modelSpecOf(ModelOption option, ModelChoice choice) {
 }
 
 /// What the settings put in effect for [model], given the refs of the keys in the vault.
-/// [stageProviders]: the providers whose models the run's roles are on - the chat's provider
-/// ([model]) need not be one of them, and the credentials of a run answer only for its stages.
+/// [decisionConnected]: the provider chosen to answer the decisions is connected and has its
+/// decision model (null: it has a key - a provider's ref is its id).
 SettingsEffect effectOf(
   DemoSettings s,
   ModelOption model,
   Set<String> savedKeys, {
   int? modelWindow,
   bool deviceDecisions = false,
-  Set<String>? stageProviders,
+  bool? decisionConnected,
 }) {
-  final googleStage = stageProviders != null
-      ? stageProviders.contains('google')
-      : model.isCloud &&
-            model.credentialRef == decisionCredentialRef &&
-            model.providerType == 'google';
   final byDevice = s.decisionBy == 'device';
-  final wantsDecision = s.decision && !byDevice && !s.fastAnswers && model.isCloud;
-  final hasGoogleKey = savedKeys.contains(decisionCredentialRef);
   return SettingsEffect(
-    decision: wantsDecision && hasGoogleKey && googleStage,
-    decisionNeedsGoogleModel: wantsDecision && hasGoogleKey && !googleStage,
+    decision:
+        s.decision &&
+        !byDevice &&
+        model.isCloud &&
+        (decisionConnected ?? savedKeys.contains(s.decisionBy)),
     // [deviceDecisions]: the classifier is on this device and ready - else the triage would
     // cost an ordinary model call each message, with nothing to answer it.
     decisionOnDevice: s.decision && byDevice && deviceDecisions && model.isCloud,
@@ -165,11 +152,21 @@ AgentConfig configOf({
   List<EgressSiteHeaders> siteHeaders = const [],
   // The model that writes the summaries (Settings → Models → Advanced), when it can be used.
   LanguageModel? summariser,
+  // The connected provider's decision model (`decisions/decision_models.dart`), when chosen.
+  DecisionModel? providerDecisions,
 }) {
   final s = settings;
-  // The classifier on this device (the app's `decisionConfig` for `device`): its model, the
-  // threshold the app measured for it, and the triage it answers (`planning: 'auto'`).
+  // The app's `decisionConfig`: the classifier on this device (its model and the threshold the
+  // app measured for it) or a provider's decision model (the core's threshold) - and either
+  // answers the triage too (`planning: 'auto'`).
   final deviceDecides = effect.decisionOnDevice && deviceDecisionModel != null && !onDevice;
+  final decisions = onDevice
+      ? null
+      : deviceDecides
+      ? deviceDecisionModel
+      : effect.decision
+      ? providerDecisions
+      : null;
   final skills = s.activeSkillsWith(userSkills);
   return AgentConfig(
     model: base.model,
@@ -201,7 +198,7 @@ AgentConfig configOf({
     // the device always runs one direct step - a small model does not manage a plan.
     planning: onDevice
         ? false
-        : deviceDecides
+        : decisions != null
         ? 'auto'
         : null,
     synthesize: s.fastAnswers || onDevice ? false : null,
@@ -225,15 +222,7 @@ AgentConfig configOf({
     // The notebook, kept on the device: its lessons, each written with consent.
     learning: s.learning ? LearningConfig(store: notebook, maxSkills: maxLessons) : null,
     skills: skills.isEmpty ? null : skills,
-    decisionModel: deviceDecides
-        ? deviceDecisionModel
-        : effect.decision
-        ? const DecisionModelSpec(
-            providerType: 'google',
-            model: decisionModelId,
-            credentialRef: decisionCredentialRef,
-          )
-        : null,
+    decisionModel: decisions,
     decision: deviceDecides
         ? const DecisionConfig(confidenceThreshold: deviceDecisionThreshold)
         : null,
@@ -272,7 +261,7 @@ String rebuildKeyOf(
   s.egress ? s.egressHosts.join(',') : '',
   s.helpers,
   s.askUser,
-  e.decision,
+  e.decision ? '${s.decisionBy} ${s.decisionModel}' : '',
   e.decisionOnDevice,
   for (final k in s.activeSkillsWith(userSkills))
     '${k.name}:${k.content.length}:${k.description.length}:${k.files?.length ?? 0}',

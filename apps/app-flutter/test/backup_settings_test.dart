@@ -340,6 +340,24 @@ void main() {
       },
     );
 
+    test('a decision model of any provider, or of your server, comes over as it was', () async {
+      for (final (provider, id, by, model) in [
+        ('openai', 'gpt-6-luna', 'openai', ''),
+        ('openrouter', 'typesafe/jev-1.13', 'openrouter', ''),
+        ('local:srv00001', 'llama-fake-8b', 'local:srv00001', 'llama-fake-8b'),
+      ]) {
+        final here = await _restoreWeb((set) {
+          set['decisionRole'] = {
+            'engine': 'provider',
+            'model': {'provider': provider, 'id': id},
+          };
+        });
+        expect(here.set['decision'], true, reason: provider);
+        expect(here.set['decisionBy'], by, reason: provider);
+        expect(here.set['decisionModel'] ?? '', model, reason: provider);
+      }
+    });
+
     test('what is carried arrives', () async {
       final here = await _restoreWeb();
       for (final check in [..._carried.entries, ..._carriedPrefs.entries]) {

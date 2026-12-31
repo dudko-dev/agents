@@ -28,6 +28,11 @@ class _Summarises extends LanguageModel {
 
 ModelOption _model(String id) => modelOptions(device: true).firstWhere((m) => m.id == id);
 
+final _decisions = FunctionDecisionModel(
+  (question, options) async => throw StateError('not asked here'),
+  name: 'google:gemini-decision-1',
+);
+
 AgentConfig _config(
   Map<String, Object?> set, {
   String model = 'google',
@@ -36,6 +41,8 @@ AgentConfig _config(
   List<Skill> userSkills = const [],
   void Function(String host)? onAllowHost,
 }) {
+  // The provider's decision model, as the app would give it.
+  final providerDecisions = set['decision'] == true ? _decisions : null;
   final s = DemoSettings(set);
   final m = _model(model);
   return configOf(
@@ -46,6 +53,7 @@ AgentConfig _config(
     ),
     settings: s,
     effect: effectOf(s, m, keys),
+    providerDecisions: providerDecisions,
     onDevice: onDevice,
     userSkills: userSkills,
     onAllowHost: onAllowHost,
@@ -75,10 +83,10 @@ void main() {
     expect(c.learning, isNotNull);
     expect(c.skills?.map((s) => s.name), ['precise-answers']);
     expect(c.decisionModel, isNull, reason: 'off until turned on');
-    expect(
-      (_config({'decision': true}).decisionModel! as DecisionModelSpec).model,
-      decisionModelId,
-    );
+    // The connected provider's decision model, and the triage it answers, as in the web app.
+    final decides = _config({'decision': true});
+    expect(decides.decisionModel, same(_decisions));
+    expect(decides.planning, 'auto');
     expect(c.executorTiers, isNull, reason: 'the roles come from the listings (the app)');
   });
 
@@ -264,13 +272,20 @@ void main() {
     }
   });
 
-  test('the decision model needs a Google key and a Google model in use', () {
+  test('a decision model of any connected provider, whatever model the chat is on', () {
     expect(_config({'decision': true}, keys: const {}).decisionModel, isNull, reason: 'no key');
     final s = DemoSettings({'decision': true});
-    final other = effectOf(s, _model('anthropic'), {'anthropic', 'google'});
-    expect(other.decision, isFalse);
-    expect(other.decisionNeedsGoogleModel, isTrue);
-    expect(effectOf(s, _model('google'), {'google'}).decision, isTrue);
+    expect(effectOf(s, _model('anthropic'), {'anthropic', 'google'}).decision, isTrue);
+    final openai = DemoSettings({'decision': true, 'decisionBy': 'openai'});
+    expect(effectOf(openai, _model('anthropic'), {'anthropic', 'google'}).decision, isFalse);
+    expect(effectOf(openai, _model('anthropic'), {'anthropic', 'openai'}).decision, isTrue);
+    // A server's model is chosen from its listing: the app says whether it is here.
+    final server = DemoSettings({'decision': true, 'decisionBy': 'local:srv00001'});
+    expect(effectOf(server, _model('google'), {}).decision, isFalse);
+    expect(effectOf(server, _model('google'), {}, decisionConnected: true).decision, isTrue);
+    // Skipping the replanner leaves the triage to ask.
+    final fast = DemoSettings({'decision': true, 'fastAnswers': true});
+    expect(effectOf(fast, _model('google'), {'google'}).decision, isTrue);
   });
 
   test('the cloud entries are the app\'s providers, in its order, models from their listings', () {

@@ -1723,7 +1723,7 @@ void main() {
     await tap(tester, find.byKey(const ValueKey('check-helpers')));
     expect(h.config.subagents, isNull);
     await tap(tester, find.byKey(const ValueKey('check-decision')));
-    expect((h.config.decisionModel! as DecisionModelSpec).model, decisionModelId);
+    expect((h.config.decisionModel! as DecisionModel).name, 'google:gemini-decision-1');
     // Reading the web and asking are tools: on their tab, not among the models.
     const tools = ['check-egress', 'check-askUser', 'approvals-setting'];
     for (final key in tools) {
@@ -1968,6 +1968,64 @@ void main() {
     expect(stored.first.content, contains('pelican pelican'));
     await tap(tester, find.byKey(const ValueKey('fit-notice-dismiss')));
     expect(find.byKey(const ValueKey('fit-notice')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    await tester.pump(const Duration(minutes: 3));
+  });
+
+  testWidgets('GUARD: the decisions of another connected provider are allowed first, and asked '
+      'with its own key', (tester) async {
+    final h = await harness(tester);
+    final key = 'sk-${'Hv8r' * 10}';
+    await h.keys.saveKey(ref: 'openai', providerType: 'openai', apiKey: key);
+    final gemini = ScriptedGemini();
+    final asked = <(String, String?)>[];
+    final client = MockClient((r) async {
+      if (r.url.host == 'api.openai.com') {
+        asked.add((r.url.path, r.headers['authorization']));
+        return http.Response('{"error":{"message":"not here"}}', 500);
+      }
+      final copy = http.Request(r.method, r.url)
+        ..headers.addAll(r.headers)
+        ..bodyBytes = r.bodyBytes;
+      return http.Response.fromStream(await gemini.client.send(copy));
+    });
+    final app = await pumpApp(tester, h, modelClient: client, size: const Size(1280, 900));
+    chatOf(tester).model!.onSelect!(Quick.auto);
+    await settle(tester);
+    await openSettings(tester, 'models');
+    await tap(tester, find.byKey(const ValueKey('check-decision')));
+    // Google's decision model, the default: the chat's provider.
+    expect((h.config.decisionModel! as DecisionModel).name, 'google:gemini-decision-1');
+    final picker = tester.widget<SelectBox<String>>(
+      find.byKey(const ValueKey('decision-provider')),
+    );
+    expect([for (final o in picker.options) o.value], ['google', 'openai']);
+    expect(picker.options.last.label, 'OpenAI · gpt-6-luna');
+
+    // A no changes nothing.
+    picker.onChanged!('openai');
+    await waitFor(tester, askedFor('OpenAI'));
+    await tap(tester, find.byKey(const ValueKey('consent-cancel')));
+    expect(app.settings.decisionBy, 'google');
+
+    tester.widget<SelectBox<String>>(find.byKey(const ValueKey('decision-provider'))).onChanged!(
+      'openai',
+    );
+    await waitFor(tester, askedFor('OpenAI'));
+    await tap(tester, find.byKey(const ValueKey('consent-continue')));
+    await settle(tester);
+    expect(app.settings.decisionBy, 'openai');
+    expect((h.config.decisionModel! as DecisionModel).name, 'openai:gpt-6-luna');
+    expect(h.config.planning, 'auto');
+    expect(find.byKey(const ValueKey('decision-sends-to')), findsOneWidget);
+
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    expect(asked, isEmpty);
+    await runTo(tester, chatOf(tester).controller, 'What is the capital of France?');
+    await settle(tester);
+    // Asked with the key saved for OpenAI; its failure leaves the question to the chat's model.
+    expect(asked.first, ('/v1/decisions', 'Bearer $key'));
     await tester.pumpWidget(const SizedBox());
     await settle(tester);
     await tester.pump(const Duration(minutes: 3));
@@ -2592,7 +2650,7 @@ void main() {
     expect(chatOf(tester).model!.value, Quick.auto);
   });
 
-  testWidgets('one model of another provider answers with a Google key saved', (tester) async {
+  testWidgets('the decision model answers whatever provider the chat is on', (tester) async {
     final h = await harness(tester);
     await tester.runAsync(
       () => SembastRecords.main(h.db).put('settings', {
@@ -2603,8 +2661,8 @@ void main() {
     await h.keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: 'test-anthropic');
     await pumpApp(tester, h);
     AgentConfig config() => (chatOf(tester).controller as LocalAgentController).config;
-    // On Google: its decision model is there. All on Anthropic: not, or the agent could not start
-    // (the run's credentials answer only for the providers of its stages).
+    // On Google, and all on Anthropic: Google's decision model is there - its key read at each
+    // question, not one of the run's.
     expect(config().decisionModel, isNotNull);
     final menu = chatOf(tester).model!;
     menu.onSelect!(
@@ -2612,7 +2670,7 @@ void main() {
     );
     await settle(tester);
     expect(chatOf(tester).model!.label, startsWith('Anthropic · '));
-    expect(config().decisionModel, isNull);
+    expect((config().decisionModel! as DecisionModel).name, 'google:gemini-decision-1');
     await tester.runAsync(
       () => createAgent(
         config().copyWith(

@@ -18,12 +18,12 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import '../app/listings.dart' show listedProviders;
 import '../app/look.dart';
 import '../app/tuning.dart' show parseRoleTuning, parseTunings, storedRoleTuning, tuningKey;
+import '../decisions/decision_models.dart' show decisionModels;
 import '../search/embed.dart' show embeddingProviderIds;
 import '../servers/gateway.dart';
 import '../servers/in_use.dart' show ModelUse;
 import '../servers/own_server.dart';
 import '../servers/server_secrets.dart' show serverSecretType;
-import '../settings/agent_config.dart' show decisionModelId;
 import '../settings/demo_settings.dart';
 import '../settings/site_keys.dart';
 import '../settings/sites.dart' show chatSitesMax;
@@ -538,14 +538,19 @@ Part<Map<String, Object?>> webSettings(
     }
     if (prefs['compaction'] == false) out['autoCompact'] = false;
   }
-  // Decisions: off in both apps until chosen. This app asks Google's decision model or the
-  // classifier on the device.
+  // Decisions: off in both apps until chosen. A provider's decision model, a model of one of the
+  // person's servers, or the classifier on the device.
   final decision = s['decisionRole'] is Map ? s['decisionRole'] as Map : null;
-  final chosenModel = decision?['engine'] == 'provider' ? _roleModel(decision!['model']) : null;
-  final byDevice = decision?['engine'] == 'device';
-  final byGoogle = chosenModel?.provider == 'google' && chosenModel?.id == decisionModelId;
-  out['decision'] = byDevice || byGoogle;
-  if (byDevice || byGoogle) out['decisionBy'] = byDevice ? 'device' : 'google';
+  final asked = decision?['engine'] == 'provider' ? _roleModel(decision!['model']) : null;
+  final by = decision?['engine'] == 'device' ? 'device' : _providerHere(asked?.provider);
+  // A cloud provider only with its decision model; a server with the model it was asked of.
+  final known =
+      by != null && (by == 'device' || isServerProvider(by) || decisionModels[by] == asked?.id);
+  out['decision'] = known;
+  if (known) {
+    out['decisionBy'] = by;
+    out['decisionModel'] = isServerProvider(by) ? asked!.id : '';
+  }
   // The roles' thinking levels: the same name and shape.
   final levels = parseRoleTuning(s['roleTuning']);
   if (levels.isNotEmpty) out['roleTuning'] = storedRoleTuning(levels);

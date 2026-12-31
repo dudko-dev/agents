@@ -111,9 +111,10 @@ has (the app's Voice is not here yet):
   Auto picks for Smart and Balanced - is asked once, never again (`lib/app/unavailable.dart`, the
   app's rule), and the chat says which model, in which role, is not available with this key, with
   "Choose another model"; nothing is switched by itself. What the agent can do: start helper
-  agents (`spawn_subagent`: at most 4 per answer, 2 at once), and Google's small decision model for the replanner's continue /
-  finish (off until turned on; in use when a Google key is saved and the chat is on Google) - or, "Answered by: On this
-  device", a classifier downloaded to the device (see
+  agents (`spawn_subagent`: at most 4 per answer, 2 at once), and a decision model for the agent's
+  closed questions - does a message need a plan, is the work done (off until turned on; answered
+  by any connected provider that has one - Google, OpenAI, OpenRouter, or a model of your own
+  server read through token logprobs - or by a classifier downloaded to the device, see
   [Decisions on this device](#decisions-on-this-device)); and Advanced: thinking, tokens / run,
   tool calls / run, steps / run, rounds / step, the steps of a plan and its revisions, other
   models asked per answer, a step's time limit, the context window, auto-compact with the share
@@ -1008,8 +1009,9 @@ WebAssembly thread will take many minutes), nor on a phone.
 
 ## Decisions on this device
 
-"Use a decision model" → "Answered by": Google's small decision model (with its key, as before) or
-"On this device · mDeBERTa-v3 XNLI" (`lib/decisions/decision_ui.dart`, the same picker and consent
+"Use a decision model" → "Answered by": a connected provider with a decision model (its key is
+read at each question; one the chat is not on is allowed first - `lib/decisions/decision_models.dart`)
+or "On this device · mDeBERTa-v3 XNLI" (`lib/decisions/decision_ui.dart`, the same picker and consent
 as pictures: 338.6 MB, MIT, MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7). On the
 device it is the app's Decisions role: the core's `decisionModel` is the classifier
 (`lib/decisions/classifier.dart`), `planning` is `auto` (the triage - does a message need a plan -

@@ -12,6 +12,8 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/controls.dart';
+import '../app/providers.g.dart' show appProviders;
+import '../decisions/decision_models.dart' show decisionModels;
 import '../memory/memory_section.dart';
 import '../memory/store.dart';
 import '../search/limits.dart';
@@ -66,6 +68,8 @@ class AgentSettingsPanel extends StatefulWidget {
     this.showMcpApps = true,
     this.semantic,
     this.decisions,
+    this.decisionName,
+    this.decisionOffered,
     this.runWindow,
     this.summarisers = const [],
     this.onSummariser,
@@ -121,6 +125,11 @@ class AgentSettingsPanel extends StatefulWidget {
   /// The notebook's lessons as kept (their dates and steps), for Settings → Memory.
   final Future<List<Skill>> Function()? lessonDetails;
 
+  /// The name of the provider chosen to answer the decisions, and whether a connected provider
+  /// offers a decision model (null: read from the settings and the saved keys).
+  final String? decisionName;
+  final bool? decisionOffered;
+
   /// An agent on a server: its models, tools and limits are the server's.
   final bool remote;
 
@@ -144,7 +153,6 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
 
   bool _has(String ref) => widget.savedKeys?.contains(ref) ?? false;
   bool get _checking => widget.savedKeys == null;
-  String _missing(String what) => _checking ? tr('fl.checking') : tr('fl.offNeeds', {'what': what});
 
   void _toggleSkill(String name, bool on) => _set(
     'enabledSkills',
@@ -214,9 +222,15 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
   Widget _capabilities(BuildContext context) {
     final s = _s;
     final e = widget.effect;
-    final byDevice = s.decisionBy == 'device' && widget.decisions != null;
-    final needsGoogleKey = !_checking && !_has(decisionCredentialRef) && s.decision && !byDevice;
-    final googleKeyHere = needsGoogleKey && widget.model.credentialRef != decisionCredentialRef;
+    final byDevice = s.decisionBy == 'device';
+    final decisionName =
+        widget.decisionName ??
+        appProviders.where((p) => p.id == s.decisionBy).firstOrNull?.label ??
+        s.decisionBy;
+    // With no provider that offers one, Google's key may be given right here.
+    final offered = widget.decisionOffered ?? decisionModels.keys.any(_has);
+    final needsGoogleKey = !_checking && !offered && s.decision && !byDevice;
+    final googleKeyHere = needsGoogleKey && widget.model.credentialRef != 'google';
     return AppSection(
       title: tr('fl.caps.title'),
       children: [
@@ -234,11 +248,9 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
               ),
               _switch(
                 'decision',
-                byDevice
-                    ? tr('fl.caps.decisionAny')
-                    : tr('fl.caps.decision', {'model': decisionModelId}),
+                tr('fl.caps.decisionAny'),
                 s.decision,
-                lead: byDevice ? tr('fl.caps.decisionLeadDevice') : tr('fl.caps.decisionLead'),
+                lead: tr('fl.caps.decisionLeadDevice'),
                 state: !s.decision
                     ? null
                     : widget.onDevice
@@ -248,12 +260,10 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
                           ? tr('fl.caps.decisionOnDevice')
                           : tr('fl.caps.decisionNotHere'))
                     : e.decision
-                    ? tr('fl.caps.decisionOn')
-                    : s.fastAnswers
-                    ? tr('fl.caps.noReplanner')
-                    : e.decisionNeedsGoogleModel
-                    ? tr('fl.caps.needsGoogleModel')
-                    : _missing(tr('fl.caps.aGoogleKey')),
+                    ? tr('fl.caps.decisionOn', {'name': decisionName})
+                    : _checking
+                    ? tr('fl.checking')
+                    : tr('key.title', {'provider': decisionName}),
                 stateOn: e.decision || e.decisionOnDevice,
               ),
               if (s.decision && !widget.onDevice && widget.decisions != null) widget.decisions!,
@@ -265,7 +275,7 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
                           ApiKeyForm(
                             key: const ValueKey('key-google-here'),
                             credentials: widget.credentials,
-                            credentialRef: decisionCredentialRef,
+                            credentialRef: 'google',
                             providerType: 'google',
                             label: tr('fl.caps.googleKey'),
                             placeholder: 'AIza…',
