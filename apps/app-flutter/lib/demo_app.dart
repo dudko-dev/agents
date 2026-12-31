@@ -41,6 +41,7 @@ import 'app/roles_screen.dart';
 import 'app/runs.dart';
 import 'app/search.dart';
 import 'app/search_ui.dart';
+import 'app/site_key_form.dart';
 import 'app/tools_ui.dart';
 import 'app/screens.dart';
 import 'app/solid.dart';
@@ -98,6 +99,7 @@ import 'settings/demo_settings.dart';
 import 'settings/look.dart';
 import 'settings/model_panel.dart';
 import 'settings/models.dart';
+import 'settings/site_keys.dart';
 import 'settings/sites.dart';
 import 'skills/import.dart';
 import 'skills/skills_section.dart';
@@ -646,6 +648,7 @@ class DemoAppState extends State<DemoApp> {
     final moved = await migrateOwnServer(choice, keys: _keys, save: _store.saveModel);
     choice = moved?.choice ?? choice;
     final saved = await _readKeys();
+    final sites = await _readSiteKeys();
     await _listings.load();
     _listings
       ..useServers(choice.servers)
@@ -680,6 +683,7 @@ class DemoAppState extends State<DemoApp> {
       _settings = settings;
       _choice = choice;
       _savedKeys = saved;
+      _siteKeyHosts = sites;
       _loaded = true;
     });
     final mcpLoaded = _loadMcp();
@@ -1372,8 +1376,12 @@ class DemoAppState extends State<DemoApp> {
 
   Future<void> _keysChanged() async {
     final saved = await _readKeys();
+    final sites = await _readSiteKeys();
     if (!mounted) return;
-    setState(() => _savedKeys = saved);
+    setState(() {
+      _savedKeys = saved;
+      _siteKeyHosts = sites;
+    });
     _leaveKeyless();
     // A new key under the same ref: the agent is built again with it.
     _built = '';
@@ -1620,6 +1628,14 @@ class DemoAppState extends State<DemoApp> {
       userSkills: _skills.skills,
       deviceDecisionModel: _deps.decisionModel?.decisionModel(),
       onAllowHost: _allowSite,
+      siteHeaders: [
+        for (final site in _sitesInUse)
+          siteHeadersOf(
+            site,
+            settings: () => (egress: _settings.egress, sites: _settings.siteKeys),
+            vault: _deps.vault,
+          ),
+      ],
     );
     // The classifier asked from now on: loaded at once, so the first question finds it ready.
     if (config.decision != null) _deps.decisionModel?.warm();
@@ -2160,6 +2176,49 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
+  /// The hosts that have their values in the vault (a site restored without its key has none).
+  Set<String> _siteKeyHosts = const {};
+
+  /// The sites whose headers an agent is given: reading on, the values here.
+  List<SiteKeyRecord> get _sitesInUse => _settings.egress
+      ? [
+          for (final k in _settings.siteKeys)
+            if (_siteKeyHosts.contains(k.host)) k,
+        ]
+      : const [];
+
+  Future<Set<String>> _readSiteKeys() =>
+      siteKeyHosts(_deps.vault).catchError((Object _) => <String>{});
+
+  /// A site the person set up: its values first, so that the settings never name a key that is
+  /// not there, then what of it is not secret. A run that goes on keeps its agent.
+  Future<void> _saveSite(SiteKeyRecord record, Map<String, String> values) async {
+    await setSiteHeaders(_deps.vault, record.host, values);
+    if (!mounted) return;
+    final now = _settings.siteKeys;
+    final there = now.any((k) => k.host == record.host);
+    _siteKeyHosts = {..._siteKeyHosts, record.host};
+    _update({
+      'siteKeys': [
+        for (final k in now) (k.host == record.host ? record : k).toJson(),
+        if (!there) record.toJson(),
+      ],
+    });
+  }
+
+  /// A site's access taken away: the record first - from then on nothing is sent, also by a run
+  /// that goes on -, then the values.
+  Future<void> _removeSite(String host) async {
+    _siteKeyHosts = {..._siteKeyHosts}..remove(host);
+    _update({
+      'siteKeys': [
+        for (final k in _settings.siteKeys)
+          if (k.host != host) k.toJson(),
+      ],
+    });
+    await deleteSiteHeaders(_deps.vault, host);
+  }
+
   /// The hosts "Always" saved in this app's life: see [_takenBack].
   final _allowedHere = <String>{};
 
@@ -2222,6 +2281,25 @@ class DemoAppState extends State<DemoApp> {
   }
 
   /// A note the assistant kept, changed or forgot: the package's card with Undo.
+  /// On the web only: what a site that lets no browser in looks like, said in words.
+  Widget? _siteBlockedNote(ToolCallView call) {
+    if (!kIsWeb) return null;
+    final blocked = blockedSite(
+      name: call.name,
+      input: call.input,
+      output: call.output,
+      ok: call.ok,
+      keys: _settings.siteKeys,
+    );
+    return blocked == null
+        ? null
+        : SiteBlockedNote(
+            key: ValueKey('site-blocked-${blocked.host}'),
+            host: blocked.host,
+            write: blocked.write,
+          );
+  }
+
   Widget? _memoryCard(ToolCallView call) {
     final event = memoryEventOf(call);
     if (event == null) return null;
@@ -2570,6 +2648,7 @@ class DemoAppState extends State<DemoApp> {
               '|search${_searchKey()}'
               '|js${_settings.runJs}|sql${_settings.runSql}|files${_settings.workspace}'
               '|not$_takenBack'
+              '|keys${[for (final k in _sitesInUse) '${k.host}${k.write ? '*' : ''}'].join(',')}'
               '|self${_settings.selfSettings ? '$appLanguage/${_settings.selfSettingsOff.join(',')}' : 'off'}'
               '|img${_imageKey()}|stt${_sttKey()}'
               '|${identityHashCode(stage is OnDeviceLanguageModel ? stage : model.id)}';
@@ -5085,6 +5164,13 @@ class DemoAppState extends State<DemoApp> {
                     on: _settings.egress,
                     hosts: _settings.egressAllow,
                     fromChat: _settings.egressFromChat,
+                    access: (
+                      sites: _settings.siteKeys,
+                      present: _siteKeyHosts,
+                      read: (record) => readSiteHeaders(_deps.vault, record),
+                      save: _saveSite,
+                      remove: _removeSite,
+                    ),
                     before: _sitesBefore,
                     onSwitch: (on) => _update({'egress': on}),
                     onHosts: (text) => _update({
@@ -5319,7 +5405,7 @@ class DemoAppState extends State<DemoApp> {
         // app's `target="_blank"`: only http(s) and mailto, on the person's tap.
         onOpenLink: (href) => _openLink(href, mail: true),
         // The assistant's notes: each change a card with Undo (the app's memory cards).
-        toolCardBuilder: (context, call, _) => _memoryCard(call),
+        toolCardBuilder: (context, call, _) => _memoryCard(call) ?? _siteBlockedNote(call),
         // A change the assistant made to the app: a line with Undo.
         hostSettings: c is RemoteAgentController ? null : _host,
         // A run that failed says so in the app's words (`RunError`), never the provider's text;

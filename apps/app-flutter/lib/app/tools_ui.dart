@@ -4,6 +4,8 @@
 // `workspace`), questions to the person (`ask_user`) - and the approvals. OFF MEANS ABSENT: the
 // agent does not get the tool, and the instruction does not name it. Files off deletes nothing:
 // the files stay and are back when it is on again.
+import 'dart:async';
+
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
@@ -11,9 +13,11 @@ import 'package:material_ui/material_ui.dart';
 import '../settings/controls.dart';
 import '../settings/demo_settings.dart';
 import '../settings/look.dart';
+import '../settings/site_keys.dart';
 import '../settings/sites.dart';
 import 'controls.dart';
 import 'i18n.dart';
+import 'site_key_form.dart';
 
 /// The app's words (`set.tools`, `set.toolsLead`, `set.runJs`, `set.runJsLead`, `set.runSql`,
 /// `set.runSqlLead`, `set.workspace`, `set.workspaceLead`).
@@ -110,11 +114,12 @@ class SitesBefore {
 }
 
 /// Reading the web as the settings hold it: the switch, the sites' text, which of them "Always"
-/// in a chat added, and their changes.
+/// in a chat added, the sites with keys, and their changes.
 typedef WebReading = ({
   bool on,
   String hosts,
   List<String> fromChat,
+  SiteAccess access,
   SitesBefore before,
   ValueChanged<bool> onSwitch,
   ValueChanged<String> onHosts,
@@ -260,6 +265,11 @@ class _ToolRow extends StatelessWidget {
 /// Reading sites: the switch, the choice between the listed sites and any, and the list. An
 /// empty text of sites means ANY site: only "Any" writes it, so the last site is not removed.
 /// Under the list: a site off it is asked about in the chat; one "Always" there added is marked.
+///
+/// A site of the list can have a key ([SiteKeyForm]): headers sent to that one host. A site with a
+/// key is read without being listed, so it has its row here whether the list names it or not -
+/// under "Any" in a block of its own. Deleting one asks first: the key goes too. The key of the
+/// only listed site goes alone, the site staying, as an empty list would read any site.
 class _ReadingSitesCard extends StatefulWidget {
   const _ReadingSitesCard(this.web);
   final WebReading web;
@@ -268,13 +278,21 @@ class _ReadingSitesCard extends StatefulWidget {
   State<_ReadingSitesCard> createState() => _ReadingSitesCardState();
 }
 
+/// A host as compared: the case and a last dot do not matter.
+String _sameHost(String host) => host.toLowerCase().replaceFirst(RegExp(r'\.+$'), '');
+
 class _ReadingSitesCardState extends State<_ReadingSitesCard> {
   String _typed = '';
 
   /// Why the last change was not made, and the site it was about.
   ({SiteRefusal why, String site})? _said;
 
+  /// The key form open: a site's (by its host), or a new site's ('').
+  String? _open;
+
   List<String> get _sites => egressHostsOf(widget.web.hosts);
+  List<SiteKeyRecord> get _keyed => widget.web.access.sites;
+  bool _listed(String host) => _sites.any((s) => _sameHost(s) == host);
 
   void _choose(bool any) {
     if (any == _sites.isEmpty) return;
@@ -304,6 +322,37 @@ class _ReadingSitesCardState extends State<_ReadingSitesCard> {
     if (next != null) widget.web.onHosts(next);
   }
 
+  /// A site with a key is deleted only after the person says so again.
+  Future<void> _delete(String host) async {
+    final onlyListed = _sites.length == 1 && _listed(host);
+    final title = tr(onlyListed ? 'set.keyDelete' : 'set.keyDeleteSite');
+    final go = await confirmDialog(
+      context,
+      title: title,
+      text: tr(onlyListed ? 'set.keyDeleteLast' : 'set.keyDeleteAsk', {'host': host}),
+      confirm: title,
+      danger: true,
+    );
+    if (!go || !mounted) return;
+    final web = widget.web;
+    setState(() {
+      _open = null;
+      _said = null;
+    });
+    // The key first: from here on nothing is sent.
+    await web.access.remove(host);
+    final at = _sites.indexWhere((s) => _sameHost(s) == host);
+    final next = at < 0 ? null : removeSite(web.hosts, at);
+    if (next != null) web.onHosts(next);
+    // "Any" keeps the list it replaced for the way back: the deleted site leaves that too.
+    if (_sites.isEmpty && web.before.hosts.isNotEmpty) {
+      web.before.hosts = [
+        for (final s in egressHostsOf(web.before.hosts))
+          if (_sameHost(s) != host) s,
+      ].join(', ');
+    }
+  }
+
   String _words(({SiteRefusal why, String site}) said) => switch (said.why) {
     SiteRefusal.secret => tr('set.hostsSecret'),
     SiteRefusal.bad => tr('set.hostBad'),
@@ -312,74 +361,224 @@ class _ReadingSitesCardState extends State<_ReadingSitesCard> {
     SiteRefusal.last => tr('set.hostLast'),
   };
 
-  Widget _list(BuildContext context) {
+  SiteKeyForm _form({String? host, SiteKeyRecord? record, bool missing = false}) => SiteKeyForm(
+    key: ValueKey('site-key-form-${host ?? ''}'),
+    host: host,
+    record: record,
+    missing: missing,
+    access: widget.web.access,
+    listed: _sites.isNotEmpty,
+    onDone: () => setState(() => _open = null),
+    onDelete: record == null ? null : () => unawaited(_delete(record.host)),
+  );
+
+  /// A site's row: its name, what is said of it, and its buttons; its key form under it.
+  Widget _row(BuildContext context, String site, int? at, SiteKeyRecord? key) {
     final look = DemoLook.read(context);
+    final host = _sameHost(site);
+    final missing = key != null && !widget.web.access.present.contains(key.host);
+    final small = bodyText(look, size: 13, color: look.muted);
+    return Container(
+      key: ValueKey('site-$site'),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: look.border)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // The buttons go under a name they would squeeze (a narrow screen, large text), and a
+          // name longer than the line breaks after a dot, never inside a part.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 4,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    site.replaceAll('.', '.\u200b'),
+                    semanticsLabel: site,
+                    textDirection: TextDirection.ltr,
+                    style: bodyText(look),
+                  ),
+                  if (widget.web.fromChat.contains(site.toLowerCase()))
+                    Text(
+                      tr('set.siteFromChat'),
+                      key: ValueKey('site-from-chat-$site'),
+                      style: small,
+                    ),
+                  if (key != null)
+                    missing
+                        ? Text(
+                            tr('set.keyMissing'),
+                            key: ValueKey('site-key-missing-$site'),
+                            style: small.copyWith(color: look.danger),
+                          )
+                        : Text(
+                            tr('set.keyHeaders', {'names': key.headers.join(', ')}),
+                            key: ValueKey('site-key-names-$site'),
+                            style: small,
+                          ),
+                  if (key?.write ?? false) Text(tr('set.keyWrites'), style: small),
+                ],
+              ),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 4,
+                children: [
+                  if (key != null)
+                    AppButton(
+                      key: ValueKey('site-edit-$site'),
+                      small: true,
+                      label: tr('mem.edit'),
+                      semanticLabel: '${tr('mem.edit')} $site',
+                      onPressed: () => setState(() => _open = host),
+                    )
+                  else if (canHaveKey(host))
+                    _KeyLink(
+                      key: ValueKey('site-key-add-$site'),
+                      label: tr('set.keyAdd'),
+                      semanticLabel: '${tr('set.keyAdd')} $site',
+                      onPressed: () => setState(() => _open = host),
+                    ),
+                  AppButton(
+                    key: ValueKey('site-remove-$site'),
+                    small: true,
+                    label: tr('mcp.remove'),
+                    semanticLabel: '${tr('mcp.remove')} $site',
+                    onPressed: () => key != null ? unawaited(_delete(key.host)) : _remove(at!),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          _unfolding(
+            context,
+            _open == host ? _form(host: host, record: key, missing: missing) : null,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// A part that unfolds and folds, at once when motion is reduced.
+  Widget _unfolding(BuildContext context, Widget? child) {
+    final motion = ChatMotion.of(context);
+    final shown = child ?? const SizedBox(width: double.infinity);
+    return motion.move == Duration.zero
+        ? shown
+        : AnimatedSize(
+            duration: motion.move,
+            curve: motion.curve,
+            alignment: AlignmentDirectional.topStart,
+            child: shown,
+          );
+  }
+
+  Widget _addKeyed() => _KeyLink(
+    key: const ValueKey('site-key-add-site'),
+    label: tr('set.keyAddSite'),
+    inset: false,
+    onPressed: () => setState(() => _open = ''),
+  );
+
+  Widget _newForm(BuildContext context) => _unfolding(context, _open == '' ? _form() : null);
+
+  Widget _any(BuildContext context) {
+    final look = DemoLook.read(context);
+    final keyed = _keyed;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final (at, site) in _sites.indexed)
-          Padding(
-            key: ValueKey('site-$site'),
-            padding: const EdgeInsets.only(bottom: 6),
-            // The button goes under a name it would squeeze (a narrow screen, large text), and a
-            // name longer than the line breaks after a dot, never inside a part.
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              runSpacing: 4,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      site.replaceAll('.', '.\u200b'),
-                      semanticsLabel: site,
-                      textDirection: TextDirection.ltr,
-                      style: bodyText(look),
-                    ),
-                    if (widget.web.fromChat.contains(site.toLowerCase()))
-                      Text(
-                        tr('set.siteFromChat'),
-                        key: ValueKey('site-from-chat-$site'),
-                        style: bodyText(look, size: 13, color: look.muted),
-                      ),
-                  ],
-                ),
-                AppButton(
-                  key: ValueKey('site-remove-$site'),
-                  small: true,
-                  label: tr('mcp.remove'),
-                  semanticLabel: '${tr('mcp.remove')} $site',
-                  onPressed: () => _remove(at),
-                ),
-              ],
+        AppNote(tr('set.anySiteWarn'), key: const ValueKey('any-site-warning')),
+        if (keyed.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Semantics(
+            header: true,
+            child: Text(
+              tr('set.keySites'),
+              key: const ValueKey('sites-keyed'),
+              style: look.text(size: 16, weight: const FontWeight(650)),
             ),
           ),
+          const SizedBox(height: 8),
+          for (final key in keyed) _row(context, key.host, null, key),
+        ],
+        const SizedBox(height: 4),
+        Align(alignment: AlignmentDirectional.centerStart, child: _addKeyed()),
+        _newForm(context),
+      ],
+    );
+  }
+
+  Widget _list(BuildContext context) {
+    final sites = _sites;
+    final keyed = _keyed;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (at, site) in sites.indexed)
+          _row(context, site, at, keyed.where((k) => k.host == _sameHost(site)).firstOrNull),
+        for (final key in keyed)
+          if (!_listed(key.host)) _row(context, key.host, null, key),
         const SizedBox(height: 6),
-        Row(
-          children: [
-            Expanded(
-              child: TextBox(
-                key: const ValueKey('input-site'),
-                app: true,
-                maxLength: egressAllowMax,
-                keyboardType: TextInputType.url,
-                semanticLabel: tr('set.hosts'),
-                placeholder: tr('set.hosts'),
-                value: _typed,
-                onChanged: (text) => setState(() {
-                  _typed = text;
-                  _said = null;
-                }),
-                onSubmitted: _add,
-              ),
-            ),
-            const SizedBox(width: 10),
-            AppButton(key: const ValueKey('site-add'), label: tr('mem.add'), onPressed: _add),
-          ],
+        LayoutBuilder(
+          builder: (context, box) {
+            // The link beside the field where there is room for both, else under the note.
+            final beside = box.maxWidth / MediaQuery.textScalerOf(context).scale(1) >= 560;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextBox(
+                        key: const ValueKey('input-site'),
+                        app: true,
+                        maxLength: egressAllowMax,
+                        keyboardType: TextInputType.url,
+                        semanticLabel: tr('set.hosts'),
+                        placeholder: tr('set.hosts'),
+                        value: _typed,
+                        onChanged: (text) => setState(() {
+                          _typed = text;
+                          _said = null;
+                        }),
+                        onSubmitted: _add,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    AppButton(
+                      key: const ValueKey('site-add'),
+                      label: tr('mem.add'),
+                      onPressed: _add,
+                    ),
+                    if (beside) ...[const SizedBox(width: 8), _addKeyed()],
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Note(
+                  '',
+                  // A browser reads only what CORS lets it; an app on a device has no such limit.
+                  spans: withCode(
+                    context,
+                    tr(kIsWeb ? 'set.hostsNote' : 'fl.caps.hostsNote'),
+                    const {'wildcard': '*.host'},
+                  ),
+                ),
+                if (!beside) Align(alignment: AlignmentDirectional.centerStart, child: _addKeyed()),
+              ],
+            );
+          },
         ),
         if (_said case final said?) ...[
           const SizedBox(height: 6),
@@ -387,16 +586,7 @@ class _ReadingSitesCardState extends State<_ReadingSitesCard> {
         ],
         const SizedBox(height: 6),
         Note(tr('set.hostsAsk'), key: const ValueKey('site-ask-note')),
-        const SizedBox(height: 6),
-        Builder(
-          builder: (context) => Note(
-            '',
-            // A browser reads only what CORS lets it; an app on a device has no such limit.
-            spans: withCode(context, tr(kIsWeb ? 'set.hostsNote' : 'fl.caps.hostsNote'), const {
-              'wildcard': '*.host',
-            }),
-          ),
-        ),
+        _newForm(context),
       ],
     );
   }
@@ -432,10 +622,7 @@ class _ReadingSitesCardState extends State<_ReadingSitesCard> {
             ),
           ),
           const SizedBox(height: 6),
-          if (any)
-            AppNote(tr('set.anySiteWarn'), key: const ValueKey('any-site-warning'))
-          else
-            _list(context),
+          if (any) _any(context) else _list(context),
         ],
       ),
     );
@@ -443,8 +630,7 @@ class _ReadingSitesCardState extends State<_ReadingSitesCard> {
 
   @override
   Widget build(BuildContext context) {
-    final motion = ChatMotion.of(context);
-    final choice = widget.web.on ? _choice(context) : const SizedBox(width: double.infinity);
+    final choice = widget.web.on ? _choice(context) : null;
     return _ToolRow(
       id: 'webfetch',
       switchKey: const ValueKey('check-egress'),
@@ -452,14 +638,60 @@ class _ReadingSitesCardState extends State<_ReadingSitesCard> {
       lead: tr('set.webFetchLead'),
       value: widget.web.on,
       onChanged: widget.web.onSwitch,
-      below: motion.move == Duration.zero
-          ? choice
-          : AnimatedSize(
-              duration: motion.move,
-              curve: motion.curve,
-              alignment: AlignmentDirectional.topStart,
-              child: choice,
+      below: _unfolding(context, choice),
+    );
+  }
+}
+
+/// `.sites__keylink`: a link among the buttons, 40 px to touch, without a button's frame.
+class _KeyLink extends StatelessWidget {
+  const _KeyLink({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.semanticLabel,
+    this.inset = true,
+  });
+  final String label;
+  final String? semanticLabel;
+  final VoidCallback onPressed;
+
+  /// Padding at its sides, as among buttons; a line of its own has none.
+  final bool inset;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = DemoLook.read(context);
+    return ControlSemantics(
+      button: true,
+      label: semanticLabel ?? label,
+      onTap: onPressed,
+      child: ChatPressable(
+        onPressed: onPressed,
+        builder: (context, state) => Container(
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: EdgeInsets.symmetric(horizontal: inset ? 8 : 0, vertical: 8),
+          // As wide as its words: beside a row's buttons, not on a line of its own.
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text(
+              label,
+              style: look
+                  .text(
+                    size: inset ? 14 : 16,
+                    weight: const FontWeight(550),
+                    color: look.accentStrong,
+                  )
+                  .copyWith(
+                    decoration: state.hovered || state.focused ? TextDecoration.underline : null,
+                    decorationColor: look.accentStrong,
+                  ),
             ),
+          ),
+        ),
+      ),
     );
   }
 }

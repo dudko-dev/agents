@@ -1664,6 +1664,7 @@ whole. A Flutter backup of a newer version is refused in words.
 | Flutter app | Here |
 | --- | --- |
 | Chats | the same records; a chat with the agent on a server comes back as a plain chat |
+| Sites with keys | the same records; their header values with the keys, under the passphrase |
 | Settings | the same switches (helpers → helpers, learning → memory, its dictation by the platform → the browser's recognition), the thinking level and the roles' own levels, the language, its look (Standard, Glass, Paper, High contrast), the search, speech, read-aloud, picture and search-by-meaning providers with their models as roles, the run's limits, its skills switched off |
 | Model choice | its cloud provider is the chat's; "Your server" becomes one of your servers (named by its host), its address and key with the keys - only an address this app may call (https, or plain http on this computer); which of a server's models are in use comes with it |
 | Skills | your own; one named as a built-in skill here is left out |

@@ -4,6 +4,7 @@ import { QWEN_REGIONS } from '../providers/qwen.ts'
 import type { Region } from '../providers/def.ts'
 import { MCP_LIMITS, serverNameOf, type McpServerRecord } from '../mcp/servers.ts'
 import { APPEARANCES, type Appearance } from '../state/settings.ts'
+import type { SiteKeyRecord } from '../agent/site-keys.ts'
 import { EGRESS_ALLOW_MAX } from '../agent/egress.ts'
 import { DECISION_MODELS } from '../agent/decision-models.ts'
 import { BOUNDS } from '../agent/tuning.ts'
@@ -544,6 +545,8 @@ export const flutterSettings = (
   // Empty is a choice too: any public host.
   if (typeof s.egressAllow === 'string') out.egressAllow = s.egressAllow
   if (Array.isArray(s.egressFromChat)) out.egressFromChat = s.egressFromChat
+  // The sites with keys: the same record (`checkSettings` holds it to this app's rules).
+  if (Array.isArray(s.siteKeys) && s.siteKeys.length) out.siteKeys = s.siteKeys
   if (Array.isArray(s.selfSettingsOff)) out.selfSettingsOff = s.selfSettingsOff
   if (flag('helpers') !== undefined) out.subagents = flag('helpers')
   if (flag('learning') !== undefined) out.memory = flag('learning')
@@ -816,6 +819,7 @@ export const checkFlutterKeys = (
   plain: KeysPlain,
   servers: readonly McpServerRecord[],
   notes: FlutterNotes,
+  sites: readonly SiteKeyRecord[] = [],
 ): { keys: CheckedKeys; leftOut: number } => {
   const damaged = () => new KeysError('damaged', 'the keys do not fit this backup')
   const providers: KeysPlain['providers'] = {}
@@ -897,5 +901,6 @@ export const checkFlutterKeys = (
     if (!id) throw damaged()
     mcpHeaders[id] = headers
   }
-  return { keys: checkKeys({ providers, mcpHeaders }, servers), leftOut }
+  const { siteHeaders } = plain
+  return { keys: checkKeys({ providers, mcpHeaders, siteHeaders }, servers, sites), leftOut }
 }

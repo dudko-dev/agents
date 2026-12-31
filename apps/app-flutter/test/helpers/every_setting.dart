@@ -32,6 +32,14 @@ const everySetting = <String, Object?>{
   'egress': false,
   'egressAllow': 'example.com, *.example.org',
   'egressFromChat': ['example.com'],
+  'siteKeys': [
+    {
+      'host': 'api.example.com',
+      'headers': ['Authorization'],
+      'bearer': true,
+      'write': true,
+    },
+  ],
   'helpers': false,
   'askUser': false,
   'decision': false,

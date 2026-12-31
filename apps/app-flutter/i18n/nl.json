@@ -302,5 +302,6 @@
   "fl.quit.text": "Antwoorden en downloads stoppen, en wat je hebt getypt en niet verstuurd, gaat verloren.",
   "fl.leave.title": "De app verlaten?",
   "fl.drop.title": "Getypte tekst weggooien?",
-  "fl.drop.text": "Wat in andere chats is getypt, gaat verloren."
+  "fl.drop.text": "Wat in andere chats is getypt, gaat verloren.",
+  "fl.keyRefusedName": "{name} kan niet worden ingesteld."
 }

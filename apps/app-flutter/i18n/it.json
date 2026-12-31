@@ -307,5 +307,6 @@
   "fl.quit.text": "Le risposte e i download si fermano, e ciò che hai scritto e non inviato va perso.",
   "fl.leave.title": "Uscire dall’app?",
   "fl.drop.title": "Eliminare ciò che è scritto?",
-  "fl.drop.text": "Ciò che è scritto nelle altre chat va perso."
+  "fl.drop.text": "Ciò che è scritto nelle altre chat va perso.",
+  "fl.keyRefusedName": "Non è possibile impostare {name}."
 }

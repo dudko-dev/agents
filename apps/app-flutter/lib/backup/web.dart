@@ -25,6 +25,7 @@ import '../servers/own_server.dart';
 import '../servers/server_secrets.dart' show serverSecretType;
 import '../settings/agent_config.dart' show decisionModelId;
 import '../settings/demo_settings.dart';
+import '../settings/site_keys.dart';
 import '../settings/sites.dart' show chatSitesMax;
 import '../skills/import.dart';
 import '../speech/stt_catalog.dart' show deviceSpeechModels;
@@ -36,8 +37,7 @@ import 'keys.dart';
 const webBackupFormat = 'agent.dudko.dev/app-backup';
 
 /// The newest web version this app reads: 2 added `memory.json`, 3 `lessons.json`, 4 the headers
-/// of the web app's sites with keys (under the passphrase; this app has no such sites: left out,
-/// and the preview says so).
+/// of the sites with keys (under the passphrase).
 const webBackupVersion = 4;
 
 /// The newest version of the web app's settings this app knows (`SETTINGS_VERSION`).
@@ -65,8 +65,8 @@ class WebNotes {
   /// (skills named as a built-in skill here), `deviceChat` (the chat ran on the web's "Chat on
   /// this device"), `servers` (your servers, which come back only with the keys: their addresses
   /// are kept with them), `roles` (role choices on the device or an unknown provider), `voices`
-  /// (own / cloned voices), `siteKeys` (sites with keys), `semantic` (search by meaning on a provider
-  /// this app cannot use), `settings` (settings this app does not have: always 1 when there are
+  /// (own / cloned voices), `siteKeys` (sites with keys this app cannot send for), `semantic`
+  /// (search by meaning on a provider this app cannot use), `settings` (settings this app does not have: always 1 when there are
   /// settings), `keys` (keys of providers this app does not have: known once opened).
   final Map<String, int> leftOut = {};
 
@@ -291,6 +291,20 @@ bool _webSettingsKinds(Map<Object?, Object?> s) {
       ].every((k) => opt(k, (v) => v is bool)) &&
       opt('egressAllow', (v) => str(v, egressAllowMax)) &&
       opt(
+        'siteKeys',
+        (v) =>
+            v is List &&
+            v.length <= siteKeysMax &&
+            v.every(
+              (e) =>
+                  e is Map &&
+                  str(e['host'], 253) &&
+                  e['headers'] is List &&
+                  (e['headers'] as List).length <= siteHeadersMax &&
+                  (e['headers'] as List).every((n) => str(n, 100)),
+            ),
+      ) &&
+      opt(
         'egressFromChat',
         (v) => v is List && v.length <= chatSitesMax && v.every((h) => str(h, 253)),
       ) &&
@@ -382,8 +396,6 @@ Part<Map<String, Object?>> webSettings(
     }
     notes.note('servers', notes.serverTitles.length);
   }
-  // The sites with keys: this app sends no headers of a site's own.
-  if (s['siteKeys'] case final List<Object?> sites) notes.note('siteKeys', sites.length);
   // The gateway's choice of its models (its address is with its keys).
   if (s['modelUse'] case final Map<Object?, Object?> use) {
     notes.gatewayModels = ModelUse.parse(use[gatewayProvider]);
@@ -410,6 +422,12 @@ Part<Map<String, Object?>> webSettings(
   }
   if (text('egressAllow') case final v?) out['egressAllow'] = v;
   if (s['egressFromChat'] case final List<Object?> v) out['egressFromChat'] = v;
+  // The sites with keys, names and choices: the same record; those this app can send for.
+  if (s['siteKeys'] case final List<Object?> listed) {
+    final sites = parseSiteKeys(listed)!;
+    if (sites.isNotEmpty) out['siteKeys'] = [for (final k in sites) k.toJson()];
+    if (sites.length < listed.length) notes.note('siteKeys', listed.length - sites.length);
+  }
   if (flag('subagents') case final v?) out['helpers'] = v;
   if (flag('memory') case final v?) out['learning'] = v;
   if (text('pictures') case final v?) out['pictures'] = v;

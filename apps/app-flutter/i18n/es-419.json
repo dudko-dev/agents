@@ -307,5 +307,6 @@
   "fl.quit.text": "Las respuestas y las descargas se detienen, y lo escrito sin enviar se pierde.",
   "fl.leave.title": "¿Salir de la aplicación?",
   "fl.drop.title": "¿Descartar lo escrito?",
-  "fl.drop.text": "Lo escrito en otros chats se pierde."
+  "fl.drop.text": "Lo escrito en otros chats se pierde.",
+  "fl.keyRefusedName": "No se puede definir {name}."
 }

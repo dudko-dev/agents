@@ -302,5 +302,6 @@
   "fl.quit.text": "Antworten und Downloads enden, und Getipptes, das nicht gesendet ist, geht verloren.",
   "fl.leave.title": "App verlassen?",
   "fl.drop.title": "Getipptes verwerfen?",
-  "fl.drop.text": "Was in anderen Chats getippt ist, geht verloren."
+  "fl.drop.text": "Was in anderen Chats getippt ist, geht verloren.",
+  "fl.keyRefusedName": "{name} kann nicht gesetzt werden."
 }

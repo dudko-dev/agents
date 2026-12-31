@@ -302,5 +302,6 @@
   "fl.quit.text": "Svar og nedlastinger stopper, og det du har skrevet og ikke sendt, går tapt.",
   "fl.leave.title": "Forlate appen?",
   "fl.drop.title": "Forkaste det skrevne?",
-  "fl.drop.text": "Det som er skrevet i andre chatter, går tapt."
+  "fl.drop.text": "Det som er skrevet i andre chatter, går tapt.",
+  "fl.keyRefusedName": "{name} kan ikke angis."
 }

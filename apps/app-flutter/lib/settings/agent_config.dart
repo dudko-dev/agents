@@ -158,6 +158,8 @@ AgentConfig configOf({
   DecisionModel? deviceDecisionModel,
   // "Always" on a site the chat asked about, for the app to keep.
   void Function(String host)? onAllowHost,
+  // The sites with keys, their values read at each request (`siteHeadersOf`).
+  List<EgressSiteHeaders> siteHeaders = const [],
 }) {
   final s = settings;
   // The classifier on this device (the app's `decisionConfig` for `device`): its model, the
@@ -195,7 +197,12 @@ AgentConfig configOf({
     // public https site asked about in the chat; or any public https host when the list is empty
     // (`ask` means nothing to the core then).
     egress: s.egress
-        ? EgressPolicy(allow: s.egressHosts, ask: true, onAllowHost: onAllowHost)
+        ? EgressPolicy(
+            allow: s.egressHosts,
+            ask: true,
+            onAllowHost: onAllowHost,
+            siteHeaders: siteHeaders.isEmpty ? null : siteHeaders,
+          )
         : null,
     // Helpers: the model may start an agent of its own for a sub-task. Not on a model on the
     // device: its engine writes one answer at a time; nor in a small window (`helpersForWindow`).

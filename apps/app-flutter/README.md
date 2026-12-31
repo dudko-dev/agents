@@ -242,7 +242,15 @@ has (the app's Voice is not here yet):
   pasted address kept as its host name, the last row never removed - `en.wikipedia.org` and
   `api.github.com` to start with, or "Any" public site, said with a warning; with a list, another
   public `https` site is asked about in the chat, in every mode, with "Once", "Always" and "No",
-  and "Always" adds the exact host to the list, marked "added from chat"); "Run JavaScript",
+  and "Always" adds the exact host to the list, marked "added from chat"); a site with a key
+  ("Add a key" on its row, or "Add a site with a key"): a "Bearer token" or "My own header"
+  (several), sent to that exact host only and over `https` only; a saved value is kept where the
+  model keys are (the vault; the settings hold the header names) and is never shown again, and
+  "Allow changing data" (off to start with) lets the assistant send changes there, confirmed by
+  the chat's approval mode on a card that names the headers; under "Any" the sites with keys have
+  a list of their own, and removing one deletes its key. Only you set a key up: the assistant
+  neither can nor sees its value (in a browser, a site that accepts no requests from other sites'
+  pages refuses them, and the chat says so); "Run JavaScript",
   "SQL tables" and "Files" (below); "Questions to you" (`ask_user`, a question with buttons) -
   each on until you switch it off: off, the assistant does not get the tool at all; "Approvals",
   the chat's own consent modes (Auto / Ask / Ask always / Read only: one setting, applied at once,
@@ -263,7 +271,7 @@ has (the app's Voice is not here yet):
   on the web from the build's `version.json`).
 - **Backup**, as the app's: one `.zip` with the chats, the settings, the model choice, your
   skills, the MCP servers, the notes, the lessons and - unless "Include files" is unticked - the
-  files. The keys (and the MCP servers' header values) go in ONLY under a passphrase of at least
+  files. The keys (and the header values of MCP servers and of sites with keys) go in ONLY under a passphrase of at least
   12 characters, typed twice: PBKDF2-SHA256 with 600,000 rounds, AES-GCM-256, the backup's id in
   the authenticated data; without one, an MCP server keeps only its header NAMES. MCP sign-ins
   (OAuth tokens) are never in a backup. "Restore from a backup" (in Settings, and on the start
@@ -273,22 +281,24 @@ has (the app's Voice is not here yet):
   all or nothing, by the app's rules: a chat in both stays in its newer version, a file never
   replaces one (a free name beside it, `notes-2.md`; the very same bytes are skipped), a skill of
   your own is replaced only when you tick it, an MCP server already here (by its address) is
-  kept, a key this device has is kept; the settings and the model choice are replaced. Then
+  kept, a key this device has is kept; the settings and the model choice are replaced, but a site
+  with a key already here stays as it is (a site's values go only to the same site with the same
+  header names). Then
   "Restart the app" reads every store again. Its own format (`agent.dudko.dev/flutter-demo-backup`),
   which the web app (agent.dudko.dev/app) restores too - its parts mapped and checked by the web
   app's own rules (its README's "Backup and restore").
   A backup of the WEB app (agent.dudko.dev/app, `agent.dudko.dev/app-backup` versions 1 to 4) is
   restored here too: its chats, settings (read through the web's own migrations), model choice
   and role choices, skills, MCP servers (a tool's rule under this app's `<server>__<tool>`), notes,
-  lessons, files and - with its passphrase - its keys (the web's scheme, bound to the web format
+  lessons, files, the sites with keys and - with its passphrase - their values and its keys (the web's scheme, bound to the web format
   and the backup's id; each key bound to its provider's address here, Qwen and Kimi to their
   region's; your servers with their keys and extra headers, beside the ones already here (their
   addresses are with the keys, so they come only with the passphrase); MCP header values bound to
   the server's address). Each part is mapped, then checked whole by this app's own rules; a part
   that fails is left out whole. What this app does not have - MCP App views in chats, a skill
   named as a built-in one, role choices on the device, the web's "Chat on this device",
-  cloned voices, sites with keys, a search-by-meaning provider it does not embed with, the web's
-  fine settings - is left out and said in the restore's preview. A web backup from a newer version is refused in
+  cloned voices, a search-by-meaning provider it does not embed with, the web's fine settings -
+  is left out and said in the restore's preview. A web backup from a newer version is refused in
   words. The passphrase is NFC-normalised in both apps (one typed with accents composed
   differently opens the same keys). The key derivation runs off the UI thread while the dialog
   says "Working…": on a device on an isolate of its own, in Dart (600,000 rounds took about 9 s in

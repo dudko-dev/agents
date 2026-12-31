@@ -302,5 +302,6 @@
   "fl.quit.text": "Yanıtlar ve indirmeler durur, yazıp göndermedikleriniz kaybolur.",
   "fl.leave.title": "Uygulamadan çıkılsın mı?",
   "fl.drop.title": "Yazılanlar silinsin mi?",
-  "fl.drop.text": "Diğer sohbetlerde yazılanlar kaybolur."
+  "fl.drop.text": "Diğer sohbetlerde yazılanlar kaybolur.",
+  "fl.keyRefusedName": "{name} ayarlanamaz."
 }

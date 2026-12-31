@@ -302,5 +302,6 @@
   "fl.quit.text": "Answers and downloads stop, and what is typed and not sent is lost.",
   "fl.leave.title": "Leave the app?",
   "fl.drop.title": "Drop what is typed?",
-  "fl.drop.text": "What is typed in other chats is lost."
+  "fl.drop.text": "What is typed in other chats is lost.",
+  "fl.keyRefusedName": "{name} cannot be set."
 }

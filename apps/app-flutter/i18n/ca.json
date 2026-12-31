@@ -307,5 +307,6 @@
   "fl.quit.text": "Les respostes i les baixades s’aturen, i el que has escrit i no has enviat es perd.",
   "fl.leave.title": "Vols sortir de l’aplicació?",
   "fl.drop.title": "Vols descartar el que has escrit?",
-  "fl.drop.text": "El que has escrit en altres xats es perd."
+  "fl.drop.text": "El que has escrit en altres xats es perd.",
+  "fl.keyRefusedName": "No es pot definir {name}."
 }

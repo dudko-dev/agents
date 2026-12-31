@@ -184,6 +184,9 @@ const CARRIED: Record<string, Check> = {
   egress: is('egress', false),
   egressAllow: is('egressAllow', 'example.com, *.example.org'),
   egressFromChat: is('egressFromChat', ['example.com']),
+  siteKeys: is('siteKeys', [
+    { host: 'api.example.com', headers: ['Authorization'], bearer: true, write: true },
+  ]),
   askUser: is('askUser', false),
   helpers: is('subagents', false),
   // Off there: nothing to choose here (the two below say what is chosen when on).
@@ -390,7 +393,6 @@ const FLUTTER_SAYS_NOTHING: readonly (keyof AppSettings)[] = [
   'cloneVoice',
   'cloneModel',
   'deviceEmbeddingModel',
-  'siteKeys',
   'voiceChat',
   'voiceChatWay',
   'voiceChatName',

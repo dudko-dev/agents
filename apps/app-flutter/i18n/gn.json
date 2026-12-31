@@ -302,5 +302,6 @@
   "fl.quit.text": "Ñembohovái ha ñemboguejy opyta, ha ehai vaekue ha neremondóiva okañýta.",
   "fl.leave.title": "Esẽ tembipuru’ígui?",
   "fl.drop.title": "Emboguéta ehaiva’ekue?",
-  "fl.drop.text": "Ehaiva’ekue ambue ñomongetápe okañýta."
+  "fl.drop.text": "Ehaiva’ekue ambue ñomongetápe okañýta.",
+  "fl.keyRefusedName": "Ndaikatúi oñemoĩ {name}."
 }

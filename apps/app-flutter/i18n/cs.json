@@ -312,5 +312,6 @@
   "fl.quit.text": "Odpovědi a stahování se zastaví a napsaný a neodeslaný text se ztratí.",
   "fl.leave.title": "Opustit aplikaci?",
   "fl.drop.title": "Zahodit napsaný text?",
-  "fl.drop.text": "Text napsaný v ostatních chatech se ztratí."
+  "fl.drop.text": "Text napsaný v ostatních chatech se ztratí.",
+  "fl.keyRefusedName": "{name} nelze nastavit."
 }

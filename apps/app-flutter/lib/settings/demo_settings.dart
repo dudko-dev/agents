@@ -25,6 +25,7 @@ import '../speech/stt_catalog.dart' show deviceSpeechModels;
 import '../storage/records.dart' show Records;
 import '../tts/tts_catalog.dart' show deviceTtsModels;
 import 'models.dart';
+import 'site_keys.dart' show SiteKeyRecord, parseSiteKeys;
 import 'sites.dart' show chatSitesMax, isChatSite;
 
 /// The panel's thinking levels: the web demo's seven, in menu order. `off` leaves the provider's
@@ -253,6 +254,10 @@ class DemoSettings {
   /// The hosts of [egressAllow] that "Always" in a chat added: Settings → Tools says so by each.
   List<String> get egressFromChat => List<String>.from(_v<List<Object?>>('egressFromChat'));
 
+  /// The sites with access set up (Settings → Tools): names and permissions, never a value (the
+  /// values are in the vault, `site_keys.dart`).
+  List<SiteKeyRecord> get siteKeys => parseSiteKeys(_v<List<Object?>>('siteKeys')) ?? const [];
+
   /// The model may start helpers of its own (`spawn_subagent`).
   bool get helpers => _v('helpers');
 
@@ -355,6 +360,8 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'egress': true,
   'egressAllow': defaultEgressAllow,
   'egressFromChat': const <Object?>[],
+  // Sites with keys: what is not secret of each. Only a person sets one up.
+  'siteKeys': const <Object?>[],
   'helpers': true,
   'askUser': true,
   'decision': true,
@@ -492,6 +499,8 @@ bool _valid(String key, Object? value) => switch (key) {
   // Host names: short, and never a credential pasted into the wrong box.
   'egressAllow' => isEgressAllow(value),
   'egressFromChat' => value is List && value.length <= chatSitesMax && value.every(isChatSite),
+  // Each entry is judged where it is read (`parseSiteKeys`).
+  'siteKeys' => value is List,
   'searchProvider' => value == '' || _oneOf(value, searchProviderIds),
   // A model id: short, and never a credential pasted into the wrong box.
   'searchModel' => value is String && value.length <= 200 && findSecret(value) == null,
@@ -539,6 +548,10 @@ Map<String, Object?> storableSettings(Map<String, Object?> set) {
   final known = _knownOnly(set);
   if (known['roleTuning'] case final roles?) {
     known['roleTuning'] = storedRoleTuning(parseRoleTuning(roles));
+  }
+  // Of a site with a key, only its host, its headers' names and its two choices are written.
+  if (known['siteKeys'] case final sites?) {
+    known['siteKeys'] = [for (final k in parseSiteKeys(sites)!) k.toJson()];
   }
   final skills = known['customSkills'];
   if (skills is List) {

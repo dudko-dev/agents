@@ -307,5 +307,6 @@
   "fl.quit.text": "As respostas e os downloads param, e o que você digitou e não enviou se perde.",
   "fl.leave.title": "Sair do app?",
   "fl.drop.title": "Descartar o que foi digitado?",
-  "fl.drop.text": "O que foi digitado em outras conversas se perde."
+  "fl.drop.text": "O que foi digitado em outras conversas se perde.",
+  "fl.keyRefusedName": "Não é possível definir {name}."
 }

@@ -302,5 +302,6 @@
   "fl.quit.text": "Repons ak telechajman yo sispann, epi sa ou tape men ou pa voye a pèdi.",
   "fl.leave.title": "Kite aplikasyon an?",
   "fl.drop.title": "Jete sa ou tape a?",
-  "fl.drop.text": "Sa ou tape nan lòt konvèsasyon yo ap pèdi."
+  "fl.drop.text": "Sa ou tape nan lòt konvèsasyon yo ap pèdi.",
+  "fl.keyRefusedName": "Ou pa ka mete {name}."
 }

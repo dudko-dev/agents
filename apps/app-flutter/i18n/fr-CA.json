@@ -307,5 +307,6 @@
   "fl.quit.text": "Les réponses et les téléchargements s’arrêtent, et ce qui est saisi sans être envoyé est perdu.",
   "fl.leave.title": "Quitter l’application?",
   "fl.drop.title": "Abandonner ce qui est saisi?",
-  "fl.drop.text": "Ce qui est saisi dans les autres discussions est perdu."
+  "fl.drop.text": "Ce qui est saisi dans les autres discussions est perdu.",
+  "fl.keyRefusedName": "Impossible de définir {name}."
 }

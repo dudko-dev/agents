@@ -302,5 +302,6 @@
   "fl.quit.text": "A válaszok és a letöltések leállnak, a beírt és el nem küldött szöveg pedig elvész.",
   "fl.leave.title": "Kilép az alkalmazásból?",
   "fl.drop.title": "Elveti a beírtakat?",
-  "fl.drop.text": "A többi csevegésben beírt szöveg elvész."
+  "fl.drop.text": "A többi csevegésben beírt szöveg elvész.",
+  "fl.keyRefusedName": "A(z) {name} nem állítható be."
 }

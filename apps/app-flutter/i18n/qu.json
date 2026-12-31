@@ -302,5 +302,6 @@
   "fl.quit.text": "Kutichiykunawan urayachiykunam sayanqa, qillqasqayki mana apachisqaykitaq chinkanqa.",
   "fl.leave.title": "Aplicacionmanta lluqsinkichu?",
   "fl.drop.title": "Qillqasqaykita wischunkichu?",
-  "fl.drop.text": "Huk rimanakuykunapi qillqasqaykim chinkanqa."
+  "fl.drop.text": "Huk rimanakuykunapi qillqasqaykim chinkanqa.",
+  "fl.keyRefusedName": "{name} mana churakuyta atinchu."
 }

@@ -307,5 +307,6 @@
   "fl.quit.text": "Răspunsurile și descărcările se opresc, iar ce ați scris și nu ați trimis se pierde.",
   "fl.leave.title": "Părăsiți aplicația?",
   "fl.drop.title": "Renunțați la ce ați scris?",
-  "fl.drop.text": "Ce ați scris în alte conversații se pierde."
+  "fl.drop.text": "Ce ați scris în alte conversații se pierde.",
+  "fl.keyRefusedName": "{name} nu poate fi setat."
 }

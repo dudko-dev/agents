@@ -1739,7 +1739,7 @@ void main() {
       (w) =>
           w.key is ValueKey<String> &&
           (w.key! as ValueKey<String>).value.startsWith('site-') &&
-          w is Padding,
+          w is Container,
     );
     List<String> listed() => [
       for (final w in tester.widgetList(rows)) (w.key! as ValueKey<String>).value.substring(5),

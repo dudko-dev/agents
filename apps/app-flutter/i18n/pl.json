@@ -312,5 +312,6 @@
   "fl.quit.text": "Odpowiedzi i pobieranie zatrzymają się, a wpisany i niewysłany tekst przepadnie.",
   "fl.leave.title": "Opuścić aplikację?",
   "fl.drop.title": "Odrzucić wpisany tekst?",
-  "fl.drop.text": "Tekst wpisany w innych czatach przepadnie."
+  "fl.drop.text": "Tekst wpisany w innych czatach przepadnie.",
+  "fl.keyRefusedName": "Nie można ustawić {name}."
 }

@@ -302,5 +302,6 @@
   "fl.quit.text": "Përgjigjet dhe shkarkimet ndalen, dhe ajo që keni shkruar e s’keni dërguar humbet.",
   "fl.leave.title": "Të dilet nga aplikacioni?",
   "fl.drop.title": "Të hidhet ajo që keni shkruar?",
-  "fl.drop.text": "Ajo që keni shkruar në biseda të tjera humbet."
+  "fl.drop.text": "Ajo që keni shkruar në biseda të tjera humbet.",
+  "fl.keyRefusedName": "{name} nuk mund të vendoset."
 }

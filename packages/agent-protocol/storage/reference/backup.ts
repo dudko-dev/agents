@@ -1095,7 +1095,8 @@ export const openKeys = (
     throw new BackupError('passphrase', 'the passphrase does not open these keys')
   }
   const value = jsonOf(plain)
-  const def = read.manifest.format === WEB_FORMAT ? 'WebKeysPlain' : 'KeysPlain'
+  const { format } = read.manifest
+  const def = format === WEB_FORMAT || format === FLUTTER_FORMAT ? 'WebKeysPlain' : 'KeysPlain'
   if (!value.ok || validators.check(def, value.value).length > 0)
     throw new BackupError('damaged', 'not the keys of a backup')
   return value.value as IWebKeysPlain

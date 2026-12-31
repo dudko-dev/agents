@@ -307,5 +307,6 @@
   "fl.quit.text": "Odgovori i preuzimanja staju, a ukucano i neposlato se gubi.",
   "fl.leave.title": "Napustiti aplikaciju?",
   "fl.drop.title": "Odbaciti ukucano?",
-  "fl.drop.text": "Ono što je ukucano u drugim razgovorima se gubi."
+  "fl.drop.text": "Ono što je ukucano u drugim razgovorima se gubi.",
+  "fl.keyRefusedName": "{name} ne može da se postavi."
 }
