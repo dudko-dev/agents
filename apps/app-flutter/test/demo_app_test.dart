@@ -17,6 +17,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_app/device_chat/built_in.dart';
 import 'package:dudko_agent_app/device_chat/web_chat.dart';
@@ -2174,6 +2175,45 @@ void main() {
       await pumpApp(tester, h, distribution: d, size: const Size(390, 844));
       expect(appName(tester), narrow, reason: '${d.platform} store ${d.store} narrow');
     }
+  });
+
+  testWidgets('the legal line: on the start screen and in App and data; no support in a store', (
+    tester,
+  ) async {
+    final opened = <Uri>[];
+    final h = await harness(tester, googleKey: false);
+    Future<void> openLink(Uri uri) async => opened.add(uri);
+    List<String> links() {
+      final found = <String>[];
+      final line = tester.widget<Text>(find.byKey(const ValueKey('legal')));
+      line.textSpan!.visitChildren((span) {
+        if (span case TextSpan(:final recognizer?, :final text?)) {
+          found.add(text);
+          (recognizer as TapGestureRecognizer).onTap!();
+        }
+        return true;
+      });
+      return found;
+    }
+
+    await pumpApp(tester, h, openLink: openLink);
+    expect(links(), ['Terms of use', 'Support the project']);
+    expect(opened.map((u) => '$u'), [
+      'https://agent.dudko.dev/terms/',
+      'https://agent.dudko.dev/support/',
+    ]);
+    // A store build asks for nothing.
+    await pumpApp(
+      tester,
+      h,
+      openLink: openLink,
+      distribution: const Distribution(store: true, platform: TargetPlatform.iOS),
+    );
+    expect(links(), ['Terms of use']);
+    final keyed = await harness(tester);
+    await pumpApp(tester, keyed, openLink: openLink, size: const Size(1280, 900));
+    await openSettings(tester, 'app');
+    expect(links(), ['Terms of use', 'Support the project']);
   });
 
   testWidgets('skills: switched off, added from a file after a review, removed', (tester) async {

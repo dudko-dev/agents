@@ -368,6 +368,8 @@ const appWordKeys = <String>[
   'ks.semUnread',
   'ks.semWaiting',
   'ks.title',
+  'legal.note',
+  'legal.support',
   'legal.terms',
   'local.help.address',
   'local.help.allow',
