@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { AgentTool, ToolApprovalMode } from '@dudko.dev/agent-web'
+import { modeOfCall } from '../../app/src/agent/runs.ts'
 import { createPageHandlers } from '../src/page-handlers.ts'
 import { runWebMcpCommand } from '../src/page/webmcp-page.ts'
 import { parseRequest, request, type BrowserRequest } from '../src/protocol.ts'
@@ -392,7 +393,9 @@ const panel = (opts: {
   approve?: () => Promise<void>
   list?: unknown
   callResult?: Record<string, unknown>
-  onAsk?: (site: string) => () => void
+  onAsk?: (site: string, chat?: string) => () => void
+  /** The mode of the run that calls, told by the call's run context (the app's `modeOfCall`). */
+  runMode?: ToolApprovalMode
 }) => {
   const sent: BrowserRequest[] = []
   const asked: { name: string; input: Record<string, unknown>; summary: string }[] = []
@@ -443,7 +446,7 @@ const panel = (opts: {
   const tools = createSiteTools({
     send,
     rules: () => opts.rules ?? {},
-    mode: () => opts.mode ?? 'ask-writes',
+    mode: opts.runMode ? modeOfCall : () => opts.mode ?? 'ask-writes',
     enabled: () => opts.enabled ?? true,
     ...(opts.onAsk ? { onAsk: opts.onAsk } : {}),
   }) as unknown as Record<string, Executable>
@@ -451,6 +454,8 @@ const panel = (opts: {
     toolCallId: 't',
     messages: [],
     agentRun: {
+      sessionId: 'chat-a',
+      ...(opts.runMode ? { approvalMode: () => opts.runMode } : {}),
       approve: async (
         name: string,
         input: Record<string, unknown>,
@@ -736,4 +741,14 @@ test('guard: a card shows all it asks about - too long, or hidden characters, is
   const sent = hidden.sent.find((m) => m.op === 'webmcp_call')!.args as { input: string }
   assert.equal(sent.input, '{"item":"pi\\u200bzza"}')
   assert.deepEqual(JSON.parse(sent.input), { item: 'pi\u200bzza' })
+})
+
+test('guard: a Read-only run calls no tool of a site, whatever the chat on screen says (mutation: the mode of the chat on screen → fails)', async () => {
+  const rules: SiteRules = { 'shop.example': 'allow' }
+  const readOnly = panel({ rules, runMode: 'read-only' })
+  await assert.rejects(
+    readOnly.tools.site_tool_call.execute(CALL_INPUT, readOnly.options),
+    /read-only mode: no site tool is called/,
+  )
+  assert.deepEqual([readOnly.asked, readOnly.ops()], [[], ['page_target']])
 })

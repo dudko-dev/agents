@@ -34,6 +34,12 @@ export interface SiteRow {
   granted: boolean
 }
 
+export interface SiteAsk {
+  site: string
+  /** Absent: of no chat the panel knows. */
+  chat?: string
+}
+
 export interface BrowserSnapshot {
   loaded: boolean
   rules: SiteRules
@@ -51,8 +57,11 @@ export interface BrowserSnapshot {
   webmcp: boolean
   /** The microphone's permission for the extension's origin. */
   mic: 'granted' | 'denied' | 'prompt' | 'unknown'
-  /** A card is waiting because this site's rule is Ask (the page tools' `onAsk`). */
-  asking?: string
+  /**
+   * Cards waiting because a site's rule is Ask (the page tools' `onAsk`), the newest last, each
+   * with the chat that asks.
+   */
+  asking?: readonly SiteAsk[]
 }
 
 const EMPTY: BrowserSnapshot = {
@@ -261,15 +270,21 @@ export const entries = (): Record<string, string | undefined> =>
 export const sharing = (s: ContextSwitches): boolean => contextOn(s)
 
 /**
- * A page tool is asking on `site` because its rule is Ask: the site bar offers the rule beside the
- * card until it is answered (`PageToolDeps.onAsk`).
+ * A page tool of the chat `chat` is asking on `site` because its rule is Ask: the site bar offers
+ * the rule beside the card until it is answered (`PageToolDeps.onAsk`).
  */
-export const askingOn = (site: string): (() => void) => {
-  set({ asking: site })
-  return () => {
-    if (snapshot.asking === site) set({ asking: undefined })
-  }
+export const askingOn = (site: string, chat?: string): (() => void) => {
+  const ask: SiteAsk = { site, ...(chat !== undefined ? { chat } : {}) }
+  set({ asking: [...(snapshot.asking ?? []), ask] })
+  return () => set({ asking: snapshot.asking?.filter((other) => other !== ask) })
 }
+
+/**
+ * The site the bar explains in the chat `chat`: its newest card's. A card of a chat that is not
+ * shown is not seen, and nothing is offered for it.
+ */
+export const askingIn = (s: BrowserSnapshot, chat: string): string | undefined =>
+  [...(s.asking ?? [])].reverse().find((a) => a.chat === undefined || a.chat === chat)?.site
 
 /** The rule the site bar shows for the active tab. */
 export const activeRule = (s: BrowserSnapshot): SiteRule => ruleFor(s.rules, s.activeTab?.url)
