@@ -1431,10 +1431,14 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     if (widget.actions?._chat == this) widget.actions?._chat = null;
     // The chat closed mid-run: what the run did so far is saved - and, with several, what each
     // chat answering unseen did: nothing follows them from here on.
-    if (widget.controller.value.isRunning) unawaited(_saver.leave());
+    // (Nobody waits for the writes here, so nothing times them: not `saveNow`.)
+    if (_several || widget.controller.value.isRunning) unawaited(_saver.leave());
     if (_several) {
       widget.controller.flushHiddenChats();
-      unawaited(_saver.saveNow());
+      unawaited(_saver.saveFollowed());
+      for (final id in _saver.unsaved) {
+        unawaited(_saver.retry(id));
+      }
     }
     _unfollow?.call();
     _saver.stop();
