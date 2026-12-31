@@ -1836,6 +1836,34 @@ void main() {
     );
   });
 
+  testWidgets('Advanced: what Auto gives beside each limit, and Reset all to Auto', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    await openSettings(tester, 'models');
+    await tap(tester, find.text('Advanced'));
+    final reset = find.byKey(const ValueKey('loop-reset-all'));
+    expect(reset, findsNothing);
+    expect(
+      find.text(
+        'Limits of one answer. A run that reaches one stops at the next step and still answers.',
+      ),
+      findsOneWidget,
+    );
+    // Steps in a plan, and steps run per answer.
+    expect(find.text('Auto: 8'), findsNWidgets(2));
+    expect(find.text('Auto: no limit'), findsNWidgets(2));
+    expect(find.text('TOKEN BUDGET PER ANSWER'), findsOneWidget);
+    await type(tester, 'input-maxPlanSteps', '5');
+    await choose(tester, 'select-thinking', 'High');
+    expect(reset, findsOneWidget);
+    await tap(tester, reset);
+    expect(app.settings.maxPlanSteps, 8);
+    expect(app.settings.thinking, 'off');
+    expect(h.config.maxPlanSteps, 8);
+    expect(app.controller!.value.thinking, 'auto');
+    expect(reset, findsNothing);
+  });
+
   testWidgets('a level the models do not take: not sent, the chip says so, the choice kept', (
     tester,
   ) async {
