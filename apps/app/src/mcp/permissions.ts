@@ -1,4 +1,4 @@
-import type { McpToolPermission, McpServerRecord } from './servers.ts'
+import { isStorableToolName, type McpToolPermission, type McpServerRecord } from './servers.ts'
 
 /**
  * The person's per-tool permissions for their MCP servers (Settings → MCP servers), turned into
@@ -169,6 +169,47 @@ export const pruneToolPermissions = (
     ([name, choice]) => names.has(name) || choice !== 'allow',
   )
   return kept.length === Object.keys(choices).length ? undefined : Object.fromEntries(kept)
+}
+
+/**
+ * A choice filed under a tool's name as its key has it (every character but letters, digits, `_`
+ * and `-` as `_`; `_2` for a second name that comes out the same), moved to the server's own name:
+ * what a backup of the Flutter app brings, which files by key. Only from a name the listing does
+ * not have; a tool that has a choice of its own too gets the stricter. `undefined` when nothing
+ * moves.
+ */
+export const adoptKeyChoices = (
+  choices: Readonly<Record<string, McpToolPermission>>,
+  listed: readonly Pick<ListedTool, 'name' | 'key'>[],
+  server: string,
+): Record<string, McpToolPermission> | undefined => {
+  const names = new Set(listed.map((t) => t.name))
+  const next = new Map(Object.entries(choices))
+  let moved = false
+  for (const tool of listed) {
+    if (!isOwnKey(tool.key, server) || !isStorableToolName(tool.name)) continue
+    const filedAs = tool.key.slice(server.length + 2)
+    const filed = names.has(filedAs) ? undefined : storedChoice(choices, filedAs)
+    if (!filed) continue
+    const own = storedChoice(choices, tool.name)
+    next.set(tool.name, own ? strictestOf([own, filed])! : filed)
+    next.delete(filedAs)
+    moved = true
+  }
+  return moved ? Object.fromEntries(next) : undefined
+}
+
+/**
+ * The stored choices after a listing: moved to the names it has (`adoptKeyChoices`), then pruned
+ * (`pruneToolPermissions`). `undefined` when nothing changes.
+ */
+export const choicesAfterListing = (
+  choices: Readonly<Record<string, McpToolPermission>>,
+  listed: readonly Pick<ListedTool, 'name' | 'key'>[],
+  server: string,
+): Record<string, McpToolPermission> | undefined => {
+  const moved = adoptKeyChoices(choices, listed, server)
+  return pruneToolPermissions(moved ?? choices, listed) ?? moved
 }
 
 /** The stored choices of tools the listing does not have now (kept "Always ask" / "Block"). */

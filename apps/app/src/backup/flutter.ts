@@ -733,10 +733,11 @@ const FLUTTER_SERVER_OPTIONAL = ['transport', 'skills', 'skillsDynamic', 'apps',
 
 /**
  * The Flutter MCP list as this app's records, for `checkMcp`: exactly the Flutter record's
- * fields; a tool's rule under the server's name there (`<server>__<tool>`) is the tool's here
- * (a rule for another server's tool, or a tool name with `__` in it: the part fails); a server
- * over the older HTTP+SSE transport (this app has none) left out, counted. Undefined: the part
- * fails. Sets `notes.serverIds`.
+ * fields; a tool's rule under the server's name there (`<server>__<tool>`) is kept under what
+ * follows it, and moves to the server's own name for the tool when the server is listed
+ * (`adoptKeyChoices`); a rule for another server's tool: the part fails; a server over the older
+ * HTTP+SSE transport (this app has none) left out, counted. Undefined: the part fails. Sets
+ * `notes.serverIds`.
  */
 export const flutterMcp = (value: unknown, notes: FlutterNotes): unknown[] | undefined => {
   if (!Array.isArray(value) || value.length > MCP_LIMITS.maxServers + 8) return undefined
@@ -757,7 +758,7 @@ export const flutterMcp = (value: unknown, notes: FlutterNotes): unknown[] | und
     for (const [key, permission] of Object.entries(toolPermissions)) {
       const prefix = `${name}__`
       const tool = key.startsWith(prefix) ? key.slice(prefix.length) : ''
-      if (!tool || tool.includes('__')) return undefined
+      if (!tool) return undefined
       // Its value: `checkMcp` (this app's `parseRecords`) refuses anything but allow / ask / deny.
       rules[tool] = permission as string
     }

@@ -652,7 +652,7 @@ Part<List<SkillDraft>> webSkills(Object? value, Iterable<String> builtin, WebNot
 
 /// The web's MCP servers (`McpSchema`: exactly its fields) as this app's records: the same name,
 /// address, sign-in, switch and apps; its skills as the protocol they need here (`auto`); a rule
-/// per tool under the tool's name as this app mounts it (`<server>__<tool>`). Then [checkMcp].
+/// per tool under the key this app mounts it by ([mcpToolKey]). Then [checkMcp].
 Part<List<BackupServer>> webMcp(Object? value, WebNotes notes) {
   if (value is! List || value.length > webMaxServers) return const Part.fail();
   final out = <Object?>[];
@@ -676,15 +676,34 @@ Part<List<BackupServer>> webMcp(Object? value, WebNotes notes) {
       if (v.containsKey(k) && v[k] is! bool) return const Part.fail();
     }
     if (perms is! Map || perms.length > webMaxToolPermissions) return const Part.fail();
-    final rules = <String, Object?>{};
+    // The web files a rule under the server's own name for a tool, this app under the key the
+    // tool is mounted under (`read.all` -> `<server>__read_all`): names that meet in one key
+    // share its rule, the strictest of theirs.
+    final claims = <String, List<String>>{};
     for (final e in perms.entries) {
       final tool = e.key;
-      if (tool is! String || tool.isEmpty || tool.length > 128 || tool.contains('__')) {
+      final rule = e.value;
+      if (tool is! String || tool.isEmpty || tool.length > 128) return const Part.fail();
+      if (rule is! String || !const ['allow', 'ask', 'deny'].contains(rule)) {
         return const Part.fail();
       }
-      // Its value: [checkMcp]'s rule (allow / ask / deny).
-      rules['${name}__$tool'] = e.value;
+      (claims[mcpToolKey(name, tool)] ??= []).add(rule);
     }
+    // Which of them a server lists first, and so which is mounted as `…_2`, a backup does not say:
+    // each of those keys is claimed by all of them.
+    // As the names alone claim them: what is added below claims nothing further.
+    final named = {
+      for (final e in claims.entries) e.key: [...e.value],
+    };
+    for (final MapEntry(:key, :value) in named.entries) {
+      for (var n = 2; n <= value.length; n++) {
+        (claims[mcpToolKey(name, key.substring(name.length + 2), nth: n)] ??= []).addAll(value);
+      }
+    }
+    final rules = {
+      for (final MapEntry(:key, :value) in claims.entries)
+        key: const ['deny', 'ask', 'allow'].firstWhere(value.contains),
+    };
     notes.serverNames[id] = name;
     out.add({
       'name': name,

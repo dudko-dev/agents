@@ -154,6 +154,25 @@ ToolPermission? _permission(Object? wire) => switch (wire) {
   _ => null,
 };
 
+/// [spec] with each rule under the key its tool is mounted by ([mcpToolKey]). A rule under a name
+/// with characters no key has matches no tool: a restore of a backup could leave one. Where two
+/// meet, the stricter. A `*` pattern stays as it is.
+McpServerSpec _byKey(McpServerSpec spec) {
+  final prefix = '${spec.name}__';
+  String keyOf(String k) => k.startsWith(prefix) && !k.contains('*')
+      ? mcpToolKey(spec.name, k.substring(prefix.length))
+      : k;
+  if (spec.toolPermissions.keys.every((k) => keyOf(k) == k)) return spec;
+  final rules = <String, ToolPermission>{};
+  for (final MapEntry(:key, :value) in spec.toolPermissions.entries) {
+    final at = keyOf(key);
+    final other = rules[at];
+    // `ToolPermission`: allow, ask, deny - the later the stricter.
+    rules[at] = other != null && other.index > value.index ? other : value;
+  }
+  return spec.copyWith(toolPermissions: rules);
+}
+
 extension on ToolPermission {
   String get wire => switch (this) {
     ToolPermission.allow => 'allow',
@@ -576,7 +595,7 @@ class McpServers extends ChangeNotifier {
     _specs.clear();
     for (final item in list) {
       final s = McpServerSpec.fromJson(item);
-      if (s != null && _nameRule.hasMatch(s.name)) _specs[s.name] = s;
+      if (s != null && _nameRule.hasMatch(s.name)) _specs[s.name] = _byKey(s);
     }
     _touch();
     await Future.wait([
@@ -585,7 +604,8 @@ class McpServers extends ChangeNotifier {
     ]);
   }
 
-  /// Add (or replace) a server; [headers] go to the vault, filed under its address.
+  /// Add (or replace) a server; [headers] go to the vault, filed under its address. A rule filed
+  /// under a tool's own name where its key differs (`read.all` for `read_all`) moves to the key.
   Future<void> add(McpServerSpec spec, {Map<String, String>? headers}) async {
     if (!_nameRule.hasMatch(spec.name)) {
       throw ArgumentError('a server name is 1-40 letters, digits, "-" or "_"');
@@ -599,7 +619,7 @@ class McpServers extends ChangeNotifier {
     final before = _specs[spec.name];
     await _keptOnRefusal(spec.name, () async {
       if (before != null) await _forget(before);
-      _specs[spec.name] = spec;
+      _specs[spec.name] = _byKey(spec);
       if (spec.auth == McpAuthKind.headers && headers != null && headers.isNotEmpty) {
         await vault.setSecret(mcpHeadersKey(spec.url), jsonEncode(headers));
       }

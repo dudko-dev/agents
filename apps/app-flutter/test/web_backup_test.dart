@@ -619,17 +619,6 @@ void _tests() {
           withServer(
             (s) => {
               ...s,
-              'toolPermissions': {'a__b': 'allow'},
-            },
-          ),
-        ).mcp!.ok,
-        isFalse,
-      );
-      expect(
-        open(
-          withServer(
-            (s) => {
-              ...s,
               'toolPermissions': {'show': 'always'},
             },
           ),
@@ -641,6 +630,50 @@ void _tests() {
         isFalse,
       );
       expect(open(withServer((s) => {...s, 'name': 'bad name!'})).mcp!.ok, isFalse);
+    });
+
+    test('guard: a rule for a tool with special characters in its name is kept, under the key '
+        'this app mounts the tool by; names that meet in one key take the strictest', () {
+      final b = open(
+        edited(
+          fixture('v3.zip'),
+          Entry.mcp,
+          (v) => [
+            {
+              ...Map<String, Object?>.from((v! as List).first as Map),
+              'toolPermissions': {
+                'read.all': 'deny',
+                'list (x)': 'ask',
+                'get__one': 'allow',
+                'é🙂': 'ask',
+                // Three pairs that are one key each.
+                'x.y': 'allow',
+                'x y': 'deny',
+                'm.n': 'allow',
+                'm n': 'ask',
+                'p.q': 'allow',
+                'p q': 'allow',
+                // A name that is what the second of a pair is mounted as.
+                'x_y_2': 'allow',
+              },
+            },
+            ...(v as List).skip(1),
+          ],
+        ),
+      );
+      expect(b.mcp!.ok, isTrue);
+      expect(b.mcp!.value!.firstWhere((s) => s.spec.name == 'maps').spec.toolPermissions, {
+        'maps__read_all': ToolPermission.deny,
+        'maps__list__x_': ToolPermission.ask,
+        'maps__get__one': ToolPermission.allow,
+        'maps_____': ToolPermission.ask,
+        'maps__x_y': ToolPermission.deny,
+        'maps__x_y_2': ToolPermission.deny,
+        'maps__m_n': ToolPermission.ask,
+        'maps__m_n_2': ToolPermission.ask,
+        'maps__p_q': ToolPermission.allow,
+        'maps__p_q_2': ToolPermission.allow,
+      });
     });
 
     test(

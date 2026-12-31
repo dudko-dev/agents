@@ -12,9 +12,11 @@ import { CONSENT_RULES, agentRules } from '../src/agent/consent.ts'
 import { McpSchema } from '../src/backup/format.ts'
 import {
   TOOL_GROUPS,
+  adoptKeyChoices,
   allowNeedsWarning,
   allowWarningCount,
   choiceCounts,
+  choicesAfterListing,
   effectCounts,
   guardAppCalls,
   isDestructive,
@@ -717,5 +719,53 @@ describe('the agent’s rules: CONSENT_RULES over the person’s MCP choices', (
     )
     assert.deepEqual(rules, { docs__write: 'allow', docs__wipe: 'deny', ...CONSENT_RULES })
     assert.deepEqual(agentRules({}, []), { ...CONSENT_RULES })
+  })
+})
+
+describe('MCP tool permissions: a choice filed under a key’s name (a Flutter backup)', () => {
+  const listed = [
+    { name: 'read.all', key: 'docs__read_all' },
+    { name: 'list (x)', key: 'docs__list__x_' },
+    { name: 'a b', key: 'docs__a_b' },
+    { name: 'a.b', key: 'docs__a_b_2' },
+    { name: 'plain_one', key: 'docs__plain_one' },
+  ]
+
+  test('guard: it moves to the server’s own name for the tool, and is not pruned', () => {
+    const choices = {
+      read_all: 'allow',
+      list__x_: 'deny',
+      a_b: 'ask',
+      a_b_2: 'deny',
+      plain_one: 'allow',
+      gone: 'deny',
+    } as const
+    assert.deepEqual(choicesAfterListing(choices, listed, 'docs'), {
+      'read.all': 'allow',
+      'list (x)': 'deny',
+      'a b': 'ask',
+      'a.b': 'deny',
+      plain_one: 'allow',
+      gone: 'deny',
+    })
+    // Nothing left to move or prune.
+    assert.equal(
+      adoptKeyChoices({ 'read.all': 'allow', plain_one: 'ask' }, listed, 'docs'),
+      undefined,
+    )
+  })
+
+  test('guard: a name the server lists keeps its own choice; where a tool has both, the stricter', () => {
+    // `a_b` is a tool of its own here: what is filed under it is its.
+    const own = [...listed.slice(0, 1), { name: 'a_b', key: 'docs__a_b' }]
+    assert.equal(adoptKeyChoices({ a_b: 'deny' }, own, 'docs'), undefined)
+    assert.deepEqual(adoptKeyChoices({ 'read.all': 'allow', read_all: 'deny' }, listed, 'docs'), {
+      'read.all': 'deny',
+    })
+    assert.deepEqual(adoptKeyChoices({ 'read.all': 'deny', read_all: 'allow' }, listed, 'docs'), {
+      'read.all': 'deny',
+    })
+    // Another server's key moves nothing.
+    assert.equal(adoptKeyChoices({ read_all: 'deny' }, listed, 'maps'), undefined)
   })
 })
