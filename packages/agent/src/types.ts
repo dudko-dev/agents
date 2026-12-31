@@ -1363,8 +1363,8 @@ export interface IAgentRunOptions {
   toolGrant?: readonly string[]
   /**
    * The person said yes to this `toolGrant`: the approval mode's own question is not asked for its
-   * tools. Rules (`ask`, `deny`), `read-only` and what is asked every time still hold. Not kept
-   * for a resume.
+   * tools. Rules (`ask`, `deny`), `read-only`, what is asked every time, a question about a site
+   * and a write with a site's key still hold. Not kept for a resume.
    */
   toolGrantApproved?: boolean
   // Resume a previously persisted run. Requires config.persistence.loadRun

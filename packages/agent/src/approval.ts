@@ -802,6 +802,9 @@ export const createApprovalController = (
     const step = store?.currentStep
     const scope = store?.state?.spawn
     const subagent = scope?.id ? { id: scope.id, depth: scope.depth } : undefined
+    // A site for a tool a run was not given is said to be beyond its grant, as the call would be.
+    const grant = 'site' in about ? grantOf(store?.state) : undefined
+    const beyondGrant = grant !== undefined && !grant.names.has(name)
     emit({
       type: 'tool.approval-requested',
       id,
@@ -810,6 +813,7 @@ export const createApprovalController = (
       readOnly,
       ...(step ? { step } : {}),
       ...(subagent ? { subagent } : {}),
+      ...(beyondGrant ? { beyondGrant } : {}),
       ...about,
     })
     const request: IToolApprovalRequest = {
@@ -821,6 +825,7 @@ export const createApprovalController = (
       ...(step ? { step } : {}),
       ...(store?.runId ? { runId: store.runId } : {}),
       ...(subagent ? { subagent } : {}),
+      ...(beyondGrant ? { beyondGrant } : {}),
       ...about,
     }
     const park = async (question: IJournalQuestion): Promise<never> => {
