@@ -65,11 +65,13 @@ test('a chat goes on behind a new one; over the limit the message stays; stopAll
   await send(chat, 'second')
   await expect(chat.locator('.awr-refusal')).toBeVisible()
   await expect(box).toHaveValue('second')
-  // The page's own `run` while refused: nothing is sent, so nothing is told either.
+  // The page's own `run` while refused: nothing is sent, so nothing is told either; its words go
+  // into the box, above what was there, as any refused run's do.
   expect(
     await page.evaluate(() => (document.getElementById('chat') as unknown as Element).run('third')),
   ).toBeUndefined()
   expect((await eventNames(page)).filter((n) => n === 'dd-agent-message')).toHaveLength(1)
+  await expect(box).toHaveValue('third\nsecond')
 
   await page.evaluate(() => (document.getElementById('chat') as unknown as Element).stopAll())
   await expect.poll(refusal).toBeUndefined()
@@ -78,7 +80,7 @@ test('a chat goes on behind a new one; over the limit the message stays; stopAll
     .toBe(1)
   const [end] = (await events(page)).filter((e) => e.name === 'dd-agent-run-end')
   expect((end.detail as { stopped?: boolean }).stopped).toBe(true)
-  await expect(box).toHaveValue('second')
+  await expect(box).toHaveValue('third\nsecond')
   release()
 })
 
