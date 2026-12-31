@@ -458,8 +458,6 @@ const ca: Catalog = {
   'voice.sttNone':
     'Cap dels vostres proveïdors no converteix aquí la veu en text (Google, OpenAI, OpenRouter i Cloudflare AI Gateway sí).',
   'voice.sttModel': 'Model de veu a text',
-  'voice.sttSends':
-    'Una gravació va a {provider} amb la vostra clau, només quan feu servir el micròfon. No es desa en aquest dispositiu tret que l’envieu com a missatge de veu.',
   'voice.sttSound':
     'El so va a {provider} amb la vostra clau, només quan feu servir el micròfon o adjunteu una gravació. El que sent el micròfon no es desa en aquest dispositiu.',
   'voice.sttCostOpenai': 'OpenAI cobra per minut d’àudio: uns $0.0045 (gpt-transcribe).',
@@ -474,9 +472,6 @@ const ca: Catalog = {
   'voice.engineBrowser': 'El servei de veu del mateix navegador',
   'voice.engineBrowserNote':
     'Amb el servei del navegador, la vostra veu va al fabricant del navegador —Google a Chrome, Apple a Safari—, no a un proveïdor que hàgiu connectat.',
-  'voice.messages': 'Missatges de veu',
-  'voice.messagesNote':
-    '{provider} converteix un missatge de veu en text abans que l’assistent el llegeixi; la gravació es desa amb els vostres fitxers.',
   'voice.readTitle': 'Lectura en veu alta',
   'voice.read': 'Un botó Escolta a cada resposta',
   'voice.readBy': 'Ho llegeix',
@@ -500,8 +495,6 @@ const ca: Catalog = {
     'El text de la resposta va al vostre servidor, {provider}, cada vegada que premeu Escolta.',
   'voice.readSendsGateway':
     'El text de la resposta passa pel vostre Cloudflare AI Gateway cada vegada que premeu Escolta.',
-  'voice.sttSendsGateway':
-    'L’enregistrament passa pel vostre Cloudflare AI Gateway, només quan feu servir el micròfon. No es desa en aquest dispositiu tret que l’envieu com a missatge de veu.',
   'voice.sttSoundGateway':
     'El so passa pel vostre Cloudflare AI Gateway, només quan feu servir el micròfon o adjunteu una gravació. El que sent el micròfon no es desa en aquest dispositiu.',
   'voice.sttCostCloudflare':
@@ -1155,8 +1148,6 @@ const ca: Catalog = {
   'od.sttModel': 'Model en aquest dispositiu',
   'od.sttNote':
     'Whisper converteix la vostra veu en text en aquest dispositiu: la gravació no s’envia i és gratuït; després el text va al model del xat com tot el que escriviu. Whisper rep l’idioma de l’aplicació ({language}) i no en detecta cap altre: per dictar en un altre idioma, canvieu l’idioma de l’aplicació ({where}) o trieu un proveïdor. Whisper base és més ràpid; Whisper small s’equivoca menys (en rus, més o menys la meitat), però és tres vegades més gran en baixada i en feina.',
-  'od.messagesNote':
-    'Un missatge de veu es desa com a fitxer del vostre espai de treball i es transcriu en aquest dispositiu abans que l’assistent planifiqui la resposta: la gravació es queda aquí, el seu text va al model del xat.',
   'od.sttMissing': 'el model no és en aquest dispositiu (baixeu-lo a Configuració → Veu)',
   'od.sttFailed':
     'el model d’aquest dispositiu no s’ha pogut executar (potser al navegador li falta memòria)',

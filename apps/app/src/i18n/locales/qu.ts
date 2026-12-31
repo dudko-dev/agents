@@ -456,8 +456,6 @@ const qu: Catalog = {
   'voice.sttNone':
     'Mana mayqin proveedorniykipas kaypi rimayta qillqaman tikranchu (Google, OpenAI, OpenRouter, Cloudflare AI Gateway ima tikran).',
   'voice.sttModel': 'Rimay qillqaman modelo',
-  'voice.sttSends':
-    'Huñusqa rimayqa {provider}-man llavekiwan rin, micrófonota llamk’achiptiyki chayllam. Kay dispositivopi mana waqaychakunchu, kunka willakuy hina mana kachaptiykiqa.',
   'voice.sttSound':
     'Kunkaqa {provider}-man llavekiwan rin, micrófonota llamk’achiptiyki utaq grabacionta k’askachiptiyki chayllam. Micrófono uyarisqanqa kay dispositivopi mana waqaychakunchu.',
   'voice.sttCostOpenai': 'OpenAI sapa minuto audiomanta cobran: yaqa $0.0045 (gpt-transcribe).',
@@ -472,9 +470,6 @@ const qu: Catalog = {
   'voice.engineBrowser': 'Navegadorpa kikin rimay servicion',
   'voice.engineBrowserNote':
     'Navegadorpa servicionwanqa kunkaykiqa ruraqninmanmi rin — Chrome-pi Google, Safari-pi Apple —, mana tinkichisqayki proveedormanchu.',
-  'voice.messages': 'Kunka willakuykuna',
-  'voice.messagesNote':
-    '{provider} kunka willakuyta qillqaman tikran yanapaq ñawinchananpaq ñawpaqta; huñusqa rimayqa archivoykikunawan waqaychakun.',
   'voice.readTitle': 'Kunkawan ñawinchay',
   'voice.read': 'Sapa kutichiypi Uyariy botón',
   'voice.readBy': 'Pi ñawinchan',
@@ -498,8 +493,6 @@ const qu: Catalog = {
     'Kutichiypa qillqanqa servidorniykiman {provider} rin, Uyariyta ñit’iptiyki sapa kuti.',
   'voice.readSendsGateway':
     'Kutichiypa qillqanqa Cloudflare AI Gatewayniykinta rin, Uyariyta ñit’iptiyki sapa kuti.',
-  'voice.sttSendsGateway':
-    'Grabasqaqa Cloudflare AI Gatewayniykinta rin, micrófonota llamk’achiptiykilla. Manam kay dispositivopi waqaychasqachu, mana kunkamanta willakuy hina kachaptiykiqa.',
   'voice.sttSoundGateway':
     'Kunkaqa Cloudflare AI Gatewayniykinta rin, micrófonota llamk’achiptiyki utaq grabacionta k’askachiptiyki chayllam. Micrófono uyarisqanqa kay dispositivopi mana waqaychakunchu.',
   'voice.sttCostCloudflare':
@@ -1159,8 +1152,6 @@ const qu: Catalog = {
   'od.sttModel': 'Kay antawapi modelo',
   'od.sttNote':
     'Kunkaykiqa qillqaman tukun Whisper nisqawan kay antawapi: grabacionqa manam kachakunchu, mana qullqiyuqmi; chaymantataq qillqaqa rimanakuypa modelonman rin qillqasqaykihina. Whisperqa aplicacionpa siminta ({language}) chaskin, manataq huk simita riqsinchu: huk simipi rimanaykipaq, aplicacionpa siminta tikray ({where}) utaq huk qukuqta akllay. Whisper base aswan utqaymi; Whisper small aswan pisita pantan (runasimi rusopi kuskan hina), ichaqa kinsa kuti aswan hatunmi uraykachiypi llamk’aypipas.',
-  'od.messagesNote':
-    'Kunka willakuyqa llamk’anaykipa willañiqinhinam waqaychakun, kay antawapitaq qillqakun yanapaq kutichiyninta yuyaymanachkaptin: grabacionqa kaypim qhepan, qillqantaq rimanakuypa modelonman rin.',
   'od.sttMissing': 'modeloqa manam kay antawapichu (Kamachinakuna → Kunka nisqapi uraykachiy)',
   'od.sttFailed':
     'kay antawapi modeloqa manam llamk’ayta atirqanchu (maskanaqa yuyayninta pisichkanmanmi)',

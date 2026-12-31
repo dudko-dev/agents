@@ -449,8 +449,6 @@ const hu: Catalog = {
   'voice.sttNone':
     'Egyik szolgáltatója sem alakítja itt a beszédet szöveggé (a Google, az OpenAI, az OpenRouter és a Cloudflare AI Gateway igen).',
   'voice.sttModel': 'Beszédfelismerő modell',
-  'voice.sttSends':
-    'A felvétel az Ön kulcsával a(z) {provider} felé megy, csak amikor a mikrofont használja. Az eszközön nem marad meg, hacsak nem hangüzenetként küldi el.',
   'voice.sttSound':
     'A hang az Ön kulcsával a(z) {provider} felé megy, csak amikor a mikrofont használja, vagy felvételt csatol. Amit a mikrofon hall, nem marad meg ezen az eszközön.',
   'voice.sttCostOpenai': 'Az OpenAI a hang perce szerint számláz: kb. $0.0045 (gpt-transcribe).',
@@ -465,9 +463,6 @@ const hu: Catalog = {
   'voice.engineBrowser': 'A böngésző saját beszédszolgáltatása',
   'voice.engineBrowserNote':
     'A böngésző szolgáltatásával a hangja a böngésző gyártójához kerül – Chrome-ban a Google-hoz, Safariban az Apple-höz –, nem egy Ön által csatlakoztatott szolgáltatóhoz.',
-  'voice.messages': 'Hangüzenetek',
-  'voice.messagesNote':
-    'A(z) {provider} szöveggé alakítja a hangüzenetet, mielőtt az asszisztens elolvassa; a felvétel a fájljai között marad.',
   'voice.readTitle': 'Felolvasás',
   'voice.read': 'Meghallgatás gomb minden válasznál',
   'voice.readBy': 'Felolvassa',
@@ -491,8 +486,6 @@ const hu: Catalog = {
     'A válasz szövege a szerverére ({provider}) megy minden alkalommal, amikor a Meghallgatásra nyom.',
   'voice.readSendsGateway':
     'A válasz szövege az Ön Cloudflare AI Gatewayén megy át minden alkalommal, amikor a Meghallgatásra nyom.',
-  'voice.sttSendsGateway':
-    'A felvétel az Ön Cloudflare AI Gatewayén megy át, csak amikor a mikrofont használja. Nem marad meg ezen az eszközön, hacsak nem küldi el hangüzenetként.',
   'voice.sttSoundGateway':
     'A hang az Ön Cloudflare AI Gatewayén megy át, csak amikor a mikrofont használja, vagy felvételt csatol. Amit a mikrofon hall, nem marad meg ezen az eszközön.',
   'voice.sttCostCloudflare':
@@ -1155,8 +1148,6 @@ const hu: Catalog = {
   'od.sttModel': 'Modell ezen az eszközön',
   'od.sttNote':
     'A hangodat a Whisper alakítja szöveggé ezen az eszközön: a felvétel nem megy el, és ingyenes; a szöveg ezután a csevegés modelljéhez kerül, mint bármi, amit begépelsz. A Whisper az alkalmazás nyelvét kapja meg ({language}), és mást nem ismer fel: ha más nyelven diktálnál, válts nyelvet az alkalmazásban ({where}), vagy válassz szolgáltatót. A Whisper base gyorsabb; a Whisper small kevesebbet hibázik (oroszul nagyjából feleannyit), de háromszor nagyobb letöltésben és munkában.',
-  'od.messagesNote':
-    'A hangüzenet a munkaterületed fájljaként tárolódik, és ezen az eszközön íródik át, mielőtt az asszisztens megtervezi a válaszát: a felvétel itt marad, a szövege a csevegés modelljéhez kerül.',
   'od.sttMissing': 'a modell nincs ezen az eszközön (töltse le a Beállítások → Hang részben)',
   'od.sttFailed':
     'az eszközön lévő modell nem tudott futni (lehet, hogy a böngészőnek kevés a memóriája)',

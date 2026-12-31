@@ -445,8 +445,6 @@ const sq: Catalog = {
   'voice.sttNone':
     'Asnjë nga ofruesit tuaj nuk e kthen këtu zërin në tekst (Google, OpenAI, OpenRouter dhe Cloudflare AI Gateway po).',
   'voice.sttModel': 'Modeli zë në tekst',
-  'voice.sttSends':
-    'Një regjistrim shkon te {provider} me çelësin tuaj, vetëm kur përdorni mikrofonin. Nuk ruhet në këtë pajisje, përveç nëse e dërgoni si mesazh zanor.',
   'voice.sttSound':
     'Zëri shkon te {provider} me çelësin tuaj, vetëm kur përdorni mikrofonin ose bashkëngjitni një regjistrim. Ajo që dëgjon mikrofoni nuk ruhet në këtë pajisje.',
   'voice.sttCostOpenai': 'OpenAI faturon sipas minutës së audios: rreth $0.0045 (gpt-transcribe).',
@@ -461,9 +459,6 @@ const sq: Catalog = {
   'voice.engineBrowser': 'Shërbimi i zërit i vetë shfletuesit',
   'voice.engineBrowserNote':
     'Me shërbimin e shfletuesit zëri juaj shkon te prodhuesi i shfletuesit – Google në Chrome, Apple në Safari – jo te një ofrues që keni lidhur.',
-  'voice.messages': 'Mesazhe zanore',
-  'voice.messagesNote':
-    '{provider} e kthen mesazhin zanor në tekst para se asistenti ta lexojë; regjistrimi ruhet me skedarët tuaj.',
   'voice.readTitle': 'Lexim me zë',
   'voice.read': 'Një buton Dëgjo te çdo përgjigje',
   'voice.readBy': 'E lexon',
@@ -487,8 +482,6 @@ const sq: Catalog = {
     'Teksti i përgjigjes shkon te serveri juaj, {provider}, sa herë që shtypni Dëgjo.',
   'voice.readSendsGateway':
     'Teksti i përgjigjes kalon nga Cloudflare AI Gateway juaj sa herë që shtypni Dëgjo.',
-  'voice.sttSendsGateway':
-    'Një regjistrim kalon nga Cloudflare AI Gateway juaj, vetëm kur përdorni mikrofonin. Nuk ruhet në këtë pajisje, veç nëse e dërgoni si mesazh zanor.',
   'voice.sttSoundGateway':
     'Zëri kalon nga Cloudflare AI Gateway juaj, vetëm kur përdorni mikrofonin ose bashkëngjitni një regjistrim. Ajo që dëgjon mikrofoni nuk ruhet në këtë pajisje.',
   'voice.sttCostCloudflare':
@@ -1135,8 +1128,6 @@ const sq: Catalog = {
   'od.sttModel': 'Modeli në këtë pajisje',
   'od.sttNote':
     'Zërin tuaj e kthen në tekst Whisper në këtë pajisje: regjistrimi nuk dërgohet dhe është falas; teksti shkon pastaj te modeli i bisedës si gjithçka që shkruani. Whisper merr gjuhën e aplikacionit ({language}) dhe nuk dallon tjetër: për të diktuar në një gjuhë tjetër, ndërroni gjuhën e aplikacionit ({where}) ose zgjidhni një ofrues. Whisper base është më i shpejtë; Whisper small gabon më pak (në rusisht rreth gjysma), por është tri herë më i madh në shkarkim dhe në punë.',
-  'od.messagesNote':
-    'Një mesazh zanor ruhet si skedar i hapësirës suaj të punës dhe transkriptohet në këtë pajisje para se asistenti të planifikojë përgjigjen: regjistrimi mbetet këtu, teksti i tij shkon te modeli i bisedës.',
   'od.sttMissing': 'modeli nuk është në këtë pajisje (shkarkojeni te Cilësimet → Zëri)',
   'od.sttFailed':
     'modeli në këtë pajisje nuk mundi të punojë (ndoshta shfletuesit i mungon memoria)',

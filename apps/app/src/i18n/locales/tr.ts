@@ -441,8 +441,6 @@ const tr: Catalog = {
   'voice.sttNone':
     'Sağlayıcılarınızdan hiçbiri burada konuşmayı metne çevirmiyor (Google, OpenAI, OpenRouter ve Cloudflare AI Gateway çeviriyor).',
   'voice.sttModel': 'Konuşmadan metne modeli',
-  'voice.sttSends':
-    'Kayıt, yalnızca mikrofonu kullandığınızda anahtarınızla {provider} sağlayıcısına gider. Sesli mesaj olarak göndermediğiniz sürece bu cihazda saklanmaz.',
   'voice.sttSound':
     'Ses, yalnızca mikrofonu kullandığınızda veya bir kayıt eklediğinizde anahtarınızla {provider} sağlayıcısına gider. Mikrofonun duyduğu bu cihazda saklanmaz.',
   'voice.sttCostOpenai':
@@ -458,9 +456,6 @@ const tr: Catalog = {
   'voice.engineBrowser': 'Tarayıcının kendi konuşma hizmeti',
   'voice.engineBrowserNote':
     'Tarayıcının hizmetiyle sesiniz tarayıcıyı yapana gider – Chrome’da Google, Safari’de Apple – bağladığınız bir sağlayıcıya değil.',
-  'voice.messages': 'Sesli mesajlar',
-  'voice.messagesNote':
-    '{provider}, asistan okumadan önce sesli mesajı metne çevirir; kayıt dosyalarınızla birlikte saklanır.',
   'voice.readTitle': 'Sesli okuma',
   'voice.read': 'Her yanıtta bir Dinle düğmesi',
   'voice.readBy': 'Okuyan',
@@ -482,8 +477,6 @@ const tr: Catalog = {
   'voice.readSendsServer': 'Dinle’ye her bastığınızda yanıtın metni sunucunuza ({provider}) gider.',
   'voice.readSendsGateway':
     'Dinle’ye her bastığınızda yanıtın metni Cloudflare AI Gateway’inizden geçer.',
-  'voice.sttSendsGateway':
-    'Kayıt, yalnızca mikrofonu kullandığınızda Cloudflare AI Gateway’inizden geçer. Sesli mesaj olarak göndermediğiniz sürece bu cihazda saklanmaz.',
   'voice.sttSoundGateway':
     'Ses, yalnızca mikrofonu kullandığınızda veya bir kayıt eklediğinizde Cloudflare AI Gateway’inizden geçer. Mikrofonun duyduğu bu cihazda saklanmaz.',
   'voice.sttCostCloudflare':
@@ -1133,8 +1126,6 @@ const tr: Catalog = {
   'od.sttModel': 'Bu cihazdaki model',
   'od.sttNote':
     'Sesinizi bu cihazda Whisper metne çevirir: kayıt gönderilmez ve ücretsizdir; metin ardından yazdığınız her şey gibi sohbetin modeline gider. Whisper uygulamanın dilini ({language}) alır ve başka bir dili algılamaz: başka bir dilde dikte etmek için uygulamanın dilini değiştirin ({where}) ya da bir sağlayıcı seçin. Whisper base daha hızlıdır; Whisper small daha az hata yapar (Rusçada yaklaşık yarısı kadar), ama indirmesi de çalışması da üç kat büyüktür.',
-  'od.messagesNote':
-    'Sesli mesaj çalışma alanınızın bir dosyası olarak saklanır ve asistan yanıtını planlamadan önce bu cihazda dökümü çıkarılır: kayıt burada kalır, metni sohbetin modeline gider.',
   'od.sttMissing': 'model bu cihazda değil (Ayarlar → Ses bölümünden indirin)',
   'od.sttFailed': 'bu cihazdaki model çalışamadı (tarayıcının belleği yetmiyor olabilir)',
   'od.sttTimeout': 'bu cihazdaki model çok uzun sürdü ve durduruldu',
