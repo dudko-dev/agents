@@ -16,6 +16,7 @@ import {
   resolveEgressPolicy,
   type AgentEvent,
   type IAgentConfig,
+  type IAgentRunOptions,
   type IEgressPolicy,
   type IJournalEntry,
   type IPersistence,
@@ -1203,7 +1204,11 @@ const lentWrite = async (
   t: TestContext,
   isolation: 'worker' | 'in-process',
   approval: IToolApprovalConfig,
-  extra: { child?: Partial<IAgentConfig>; parent?: Partial<IAgentConfig> } = {},
+  extra: {
+    child?: Partial<IAgentConfig>
+    parent?: Partial<IAgentConfig>
+    run?: Partial<IAgentRunOptions>
+  } = {},
 ) => {
   const sites = await setUp(t)
   const seen: { events: AgentEvent[]; child: string; parked: boolean } = {
@@ -1227,7 +1232,7 @@ const lentWrite = async (
       }),
     )
     const { events, onEvent } = collect()
-    const result = await agent.run({ input: 'do', onEvent })
+    const result = await agent.run({ ...extra.run, input: 'do', onEvent })
     seen.events = events
     seen.parked = result.parked !== undefined
     const last = llm.requests.filter(
@@ -1258,6 +1263,28 @@ for (const isolation of ['worker', 'in-process'] as const) {
     assert.equal(out.sent, 0)
     assert.equal(out.parked, false)
     assert.match(out.child, /a call made for a subagent cannot wait/)
+  })
+
+  // A schedule's run is given its tools with the person's yes: that is no yes to this write.
+  test(`guard: a granted run’s ${isolation} subagent is asked about a write with a key`, async (t) => {
+    const asked: IToolApprovalRequest[] = []
+    const out = await lentWrite(
+      t,
+      isolation,
+      {
+        mode: 'ask-writes',
+        onRequest: (req) => {
+          asked.push(req)
+          return false
+        },
+      },
+      { run: { toolGrant: ['w', 'web_fetch'], toolGrantApproved: true } },
+    )
+    assert.equal(out.sent, 0)
+    assert.deepEqual(
+      asked.map((r) => [r.toolName, r.siteWrite?.method]),
+      [['web_fetch', 'POST']],
+    )
   })
 
   // The person takes longer than a step of the subagent may: that time does not count.
@@ -1531,4 +1558,21 @@ test('the wrapped tool says per call whether it only reads', () => {
   ) as Tool & { callConsent: (i: unknown) => { readOnly: boolean } }
   assert.equal(wrapped.callConsent({ url: URL_ }).readOnly, true)
   assert.equal(wrapped.callConsent({ url: URL_, method: 'POST' }).readOnly, false)
+})
+
+// A schedule's run is given its tools with the person's yes (toolGrantApproved). That yes is to a
+// list of names: it never answers a write made with the person's key to a site.
+test('guard: a grant the person said yes to does not cover a write with a site’s key', async (t) => {
+  const sites = await setUp(t)
+  const h = harness(writable(sites), () => false, { mode: 'ask-writes' })
+  const granted = h.newRun({
+    state: { toolGrant: new Set(['web_fetch']), toolGrantApproved: true } as never,
+  })
+  await assert.rejects(granted(post()), /denied by the user/)
+  assert.equal(h.asked.length, 1)
+  assert.ok(h.asked[0].siteWrite)
+  assert.equal(sites.hits.length, 0)
+  // A read is what the yes answers.
+  await granted({ url: 'https://listed.example/' })
+  assert.equal(h.asked.length, 1)
 })
