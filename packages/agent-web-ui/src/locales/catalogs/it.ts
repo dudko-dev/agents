@@ -863,4 +863,33 @@ export const catalog: AgentLabelCatalog = {
     many: 'Altre {count} terminate',
     other: 'Altre {count} terminate',
   },
+  mcpPermissionWarn:
+    'Questo strumento può cancellare o modificare dati sul server. Con «Consenti sempre» viene eseguito senza chiedere, in ogni modalità.',
+  mcpPermissionWarnConfirm: 'Consenti comunque',
+  mcpRemoveConfirm:
+    'Rimuovere {name} da questo dispositivo, con le sue intestazioni e il suo accesso?',
+  mcpAppOnly: 'solo per l’app',
+  'mcpPermission.custom': 'Personalizzato',
+  mcpPermissionWarnMany:
+    'Strumenti qui che possono cancellare o modificare dati sul server: {count}. Con «Consenti sempre» vengono eseguiti senza chiedere, in ogni modalità.',
+  mcpPermissionForGroup: 'Autorizzazione per ogni strumento in «{group}»',
+  mcpPermissionForAll: 'Autorizzazione per ogni strumento del server {name}',
+  mcpPermissionKept:
+    'Strumenti che il server ora non elenca e che conservano un permesso: {count}. Il loro «Chiedi sempre» e «Blocca» valgono di nuovo se li elenca; un «Consenti sempre» se ne va con il suo strumento.',
+  mcpPermissionForget: 'Dimenticali',
+  mcpGroupsNote:
+    'Ogni strumento è in un solo gruppo, il primo che gli si addice: «Solo per l’app», «Modificano o cancellano dati» (con interfaccia o senza), «Interattivi», «Sola lettura». Così «Consenti sempre» su «Interattivi» o «Sola lettura» non copre mai uno strumento che scrive. L’autorizzazione di un gruppo si imposta su ciascuno dei suoi strumenti; uno strumento cambiato da solo rende il gruppo «Personalizzato», e uno che il server aggiunge dopo parte da «Secondo la modalità».',
+  'mcpGroup.all': 'Tutti gli strumenti',
+  'mcpGroup.app': 'Solo per l’app',
+  'mcpGroup.write': 'Modificano o cancellano dati',
+  'mcpGroup.interactive': 'Interattivi',
+  'mcpGroup.read': 'Sola lettura',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'Gli strumenti di questo gruppo',
+  mcpGroupShown: 'Corrispondono: {shown} su {count}',
+  mcpGroupChoiceCount: '{choice}: {count}',
+  mcpFilter: 'Trova uno strumento per nome',
+  mcpFilterNote:
+    'Il filtro restringe solo l’elenco: l’autorizzazione di un gruppo, e «Tutti gli strumenti», si impostano comunque su ogni strumento del gruppo o del server, mostrato o no.',
+  thinkingFallback: 'Predefinito ({level} non disponibile per questi modelli)',
 }

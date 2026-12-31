@@ -161,7 +161,6 @@ const Map<String, Object> catalogCa = {
   'cmd.askAll': 'Pregunta abans de cada crida a una eina',
   'cmd.readOnly': 'Només lectura; rebutja els canvis',
   'cmd.think': 'Defineix el raonament: {levels}',
-  'cmd.voice': 'Comença una conversa de veu',
   'thinking': 'Raonament',
   'thinking.off': 'Per defecte',
   'thinking.none': 'Sense raonament',
@@ -774,7 +773,7 @@ const Map<String, Object> catalogCa = {
   'voice.headphones': 'Amb auriculars és més fàcil interrompre.',
   'voice.autopilotWarning': 'El pilot automàtic estarà activat durant la conversa',
   'voice.autopilotWarningNote':
-      'Ara el xat està en «{mode}». En una conversa les accions s’executen sense preguntar, també les irreversibles. Per desactivar-ho: el botó o la frase «pregunteu-m’ho».',
+      'Ara el xat està en «{mode}». En una conversa les accions s’executen sense preguntar; les irreversibles s’anuncien abans. Per desactivar-ho: el botó o la frase «pregunteu-m’ho».',
   'voice.begin': 'Comença',
   'voice.beginAsking': 'Comença sense pilot automàtic',
   'voice.conversation': 'Conversa',
@@ -815,64 +814,35 @@ const Map<String, Object> catalogCa = {
   'voice.say': 'Digueu «{allow}» o «{deny}»',
   'voice.sayCode': 'Digueu «sí» i el codi de la pregunta, o «no»',
   'voice.buttonOnly': 'Només el botó ho pot permetre. Digueu «no» per rebutjar-ho.',
-  'voice.tasks': 'Tasques en segon pla',
-  'voice.taskQueued': 'A la cua',
-  'voice.taskWorking': 'En curs',
-  'voice.taskApproval': 'Necessita el vostre permís',
-  'voice.taskAnswer': 'Necessita una resposta',
-  'voice.taskDone': 'Feta',
-  'voice.taskTrouble': 'Feta, però amb problemes',
-  'voice.taskFailed': 'Ha fallat',
-  'voice.taskStopped': 'Aturada',
-  'voice.taskStopping': 'S’està aturant…',
-  'voice.taskOf': 'Tasca: {title}',
-  'voice.tasksGoOn': 'La conversa s’ha acabat, les tasques continuen',
-  'voice.taskSteps': {
-    'one': '{done} de {count} pas',
-    'many': '{done} de {count} de passos',
-    'other': '{done} de {count} passos',
-  },
-  'voice.taskStepsDone': {
-    'one': '{count} pas fet',
-    'many': '{count} de passos fets',
-    'other': '{count} passos fets',
-  },
-  'voice.tasksWorking': {
-    'one': '{count} en curs',
-    'many': '{count} en curs',
-    'other': '{count} en curs',
-  },
-  'voice.tasksNeedYou': {
-    'one': '{count} us espera',
-    'many': '{count} us esperen',
-    'other': '{count} us esperen',
-  },
-  'voice.tasksQueued': {
-    'one': '{count} a la cua',
-    'many': '{count} a la cua',
-    'other': '{count} a la cua',
-  },
-  'voice.tasksDone': {'one': '{count} feta', 'many': '{count} fetes', 'other': '{count} fetes'},
-  'voice.tasksTrouble': {
-    'one': '{count} amb problemes',
-    'many': '{count} amb problemes',
-    'other': '{count} amb problemes',
-  },
-  'voice.tasksFailed': {
-    'one': '{count} fallida',
-    'many': '{count} fallides',
-    'other': '{count} fallides',
-  },
-  'voice.tasksStopped': {
-    'one': '{count} aturada',
-    'many': '{count} aturades',
-    'other': '{count} aturades',
-  },
-  'voice.tasksMore': {
-    'one': '{count} acabada més',
-    'many': '{count} acabades més',
-    'other': '{count} acabades més',
-  },
+  'mcpPermissionWarn':
+      'Aquesta eina pot esborrar o canviar dades del servidor. Amb «Permet sempre» s’executa sense preguntar, en qualsevol mode.',
+  'mcpPermissionWarnConfirm': 'Permet-ho igualment',
+  'mcpRemoveConfirm':
+      'Voleu treure {name} d’aquest dispositiu, amb les seves capçaleres i la seva sessió?',
+  'mcpAppOnly': 'només per a l’aplicació',
+  'mcpPermission.custom': 'Personalitzat',
+  'mcpPermissionWarnMany':
+      'Eines d’aquí que poden esborrar o canviar dades del servidor: {count}. Amb «Permet sempre» s’executen sense preguntar, en qualsevol mode.',
+  'mcpPermissionForGroup': 'Permís per a cada eina de «{group}»',
+  'mcpPermissionForAll': 'Permís per a cada eina del servidor {name}',
+  'mcpPermissionKept':
+      'Eines que el servidor ara no llista i que conserven un permís: {count}. El seu «Pregunta sempre» i «Bloqueja» tornen a valer si les torna a llistar; un «Permet sempre» se’n va amb la seva eina.',
+  'mcpPermissionForget': 'Oblida’ls',
+  'mcpGroupsNote':
+      'Cada eina és només en un grup, el primer que li escau: «Només per a l’aplicació», «Canvien o esborren dades» (amb interfície o sense), «Interactives», «Només lectura». Per això «Permet sempre» a «Interactives» o «Només lectura» mai no cobreix una eina que escriu. El permís d’un grup es posa a cadascuna de les seves eines; una eina canviada per separat fa que el grup sigui «Personalitzat», i una que el servidor afegeixi després comença «Segons el mode».',
+  'mcpGroup.all': 'Totes les eines',
+  'mcpGroup.app': 'Només per a l’aplicació',
+  'mcpGroup.write': 'Canvien o esborren dades',
+  'mcpGroup.interactive': 'Interactives',
+  'mcpGroup.read': 'Només lectura',
+  'mcpGroupHead': '{group} · {count}',
+  'mcpGroupList': 'Les eines d’aquest grup',
+  'mcpGroupShown': 'Coincideixen: {shown} de {count}',
+  'mcpGroupChoiceCount': '{choice}: {count}',
+  'mcpFilter': 'Cerca una eina pel nom',
+  'mcpFilterNote':
+      'El filtre només redueix la llista: el permís d’un grup, i «Totes les eines», es continuen posant a cada eina del grup o del servidor, es mostri o no.',
+  'thinkingFallback': 'Per defecte ({level} no disponible per a aquests models)',
 };
 
 /// The plural categories of `ca` (`Intl.PluralRules`).

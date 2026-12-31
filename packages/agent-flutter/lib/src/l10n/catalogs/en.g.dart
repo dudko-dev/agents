@@ -769,6 +769,34 @@ const Map<String, Object> catalogEn = {
   'filesNote': 'Files stay on this device. The assistant can read them and write new ones.',
   'filesZipTooLargeApp':
       'The files are over {mb} MB together: too much for one archive. Download them one by one.',
+  'mcpPermissionWarn':
+      'This tool may delete or change data on the server. With “Always allow” it runs without asking, in every mode.',
+  'mcpPermissionWarnConfirm': 'Allow anyway',
+  'mcpRemoveConfirm': 'Remove {name} from this device, with its headers and sign-in?',
+  'mcpAppOnly': 'for the app only',
+  'mcpPermission.custom': 'Custom',
+  'mcpPermissionWarnMany':
+      'Tools here that may delete or change data on the server: {count}. With “Always allow” they run without asking, in every mode.',
+  'mcpPermissionForGroup': 'Permission for every tool in “{group}”',
+  'mcpPermissionForAll': 'Permission for every tool of {name}',
+  'mcpPermissionKept':
+      'Tools the server does not list now that keep a permission: {count}. Their “Always ask” and “Block” apply again if it lists them; an “Always allow” goes with its tool.',
+  'mcpPermissionForget': 'Forget them',
+  'mcpGroupsNote':
+      'Each tool is in one group only, the first that fits: “For the app only”, “Changes or deletes data” (with an interface or not), “Interactive”, “Read-only”. So “Always allow” on “Interactive” or “Read-only” never covers a tool that writes. A group’s permission is set on each of its tools; a tool changed on its own makes the group “Custom”, and one the server adds later starts “By mode”.',
+  'mcpGroup.all': 'All tools',
+  'mcpGroup.app': 'For the app only',
+  'mcpGroup.write': 'Changes or deletes data',
+  'mcpGroup.interactive': 'Interactive',
+  'mcpGroup.read': 'Read-only',
+  'mcpGroupHead': '{group} · {count}',
+  'mcpGroupList': 'Tools in this group',
+  'mcpGroupShown': 'Matching: {shown} of {count}',
+  'mcpGroupChoiceCount': '{choice}: {count}',
+  'mcpFilter': 'Find a tool by name',
+  'mcpFilterNote':
+      'The filter only narrows the list: a group’s permission, and “All tools”, are still set on every tool of the group or of the server, shown or not.',
+  'thinkingFallback': 'Default ({level} not available for these models)',
 };
 
 /// The plural categories of `en` (`Intl.PluralRules`).

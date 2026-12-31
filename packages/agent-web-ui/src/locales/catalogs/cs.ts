@@ -898,4 +898,32 @@ export const catalog: AgentLabelCatalog = {
     many: 'Ještě {count} dokončené',
     other: 'Ještě {count} dokončených',
   },
+  mcpPermissionWarn:
+    'Tento nástroj může na serveru mazat nebo měnit data. S „Vždy povolit“ se spustí bez ptaní v každém režimu.',
+  mcpPermissionWarnConfirm: 'Přesto povolit',
+  mcpRemoveConfirm: 'Odebrat {name} z tohoto zařízení i s jeho hlavičkami a přihlášením?',
+  mcpAppOnly: 'jen pro aplikaci',
+  'mcpPermission.custom': 'Vlastní',
+  mcpPermissionWarnMany:
+    'Nástroje zde, které mohou na serveru mazat nebo měnit data: {count}. S „Vždy povolit“ se spustí bez ptaní v každém režimu.',
+  mcpPermissionForGroup: 'Oprávnění pro každý nástroj ve skupině „{group}“',
+  mcpPermissionForAll: 'Oprávnění pro každý nástroj serveru {name}',
+  mcpPermissionKept:
+    'Nástroje, které server teď neuvádí, ale mají uložené oprávnění: {count}. Jejich „Vždy se ptát“ a „Blokovat“ platí znovu, pokud je uvede; „Vždy povolit“ zmizí se svým nástrojem.',
+  mcpPermissionForget: 'Zapomenout je',
+  mcpGroupsNote:
+    'Každý nástroj je jen v jedné skupině, v první, která sedí: „Jen pro aplikaci“, „Mění nebo mažou data“ (s rozhraním i bez), „Interaktivní“, „Jen pro čtení“. „Vždy povolit“ u skupiny „Interaktivní“ nebo „Jen pro čtení“ proto nikdy nezahrne nástroj, který zapisuje. Oprávnění skupiny se nastaví každému jejímu nástroji; nástroj změněný samostatně udělá ze skupiny „Vlastní“ a ten, který server přidá později, začíná na „Podle režimu“.',
+  'mcpGroup.all': 'Všechny nástroje',
+  'mcpGroup.app': 'Jen pro aplikaci',
+  'mcpGroup.write': 'Mění nebo mažou data',
+  'mcpGroup.interactive': 'Interaktivní',
+  'mcpGroup.read': 'Jen pro čtení',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'Nástroje v této skupině',
+  mcpGroupShown: 'Odpovídá: {shown} z {count}',
+  mcpGroupChoiceCount: '{choice}: {count}',
+  mcpFilter: 'Najít nástroj podle názvu',
+  mcpFilterNote:
+    'Filtr jen zužuje seznam: oprávnění skupiny i „Všechny nástroje“ se dál nastaví každému nástroji skupiny nebo serveru, ať je zobrazen, nebo ne.',
+  thinkingFallback: 'Výchozí ({level} není pro tyto modely k dispozici)',
 }

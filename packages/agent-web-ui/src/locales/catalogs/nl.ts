@@ -791,4 +791,32 @@ export const catalog: AgentLabelCatalog = {
   'voice.tasksFailed': { one: '{count} mislukt', other: '{count} mislukt' },
   'voice.tasksStopped': { one: '{count} gestopt', other: '{count} gestopt' },
   'voice.tasksMore': { one: 'Nog {count} afgerond', other: 'Nog {count} afgerond' },
+  mcpPermissionWarn:
+    'Deze tool kan gegevens op de server wissen of wijzigen. Met ‘Altijd toestaan’ draait hij zonder te vragen, in elke modus.',
+  mcpPermissionWarnConfirm: 'Toch toestaan',
+  mcpRemoveConfirm: '{name} van dit apparaat verwijderen, met zijn headers en aanmelding?',
+  mcpAppOnly: 'alleen voor de app',
+  'mcpPermission.custom': 'Aangepast',
+  mcpPermissionWarnMany:
+    'Tools hier die gegevens op de server kunnen wissen of wijzigen: {count}. Met ‘Altijd toestaan’ draaien ze zonder te vragen, in elke modus.',
+  mcpPermissionForGroup: 'Toestemming voor elke tool in ‘{group}’',
+  mcpPermissionForAll: 'Toestemming voor elke tool van de server {name}',
+  mcpPermissionKept:
+    'Tools die de server nu niet opgeeft en die een toestemming houden: {count}. Hun ‘Altijd vragen’ en ‘Blokkeren’ gelden weer als hij ze opgeeft; een ‘Altijd toestaan’ verdwijnt met zijn tool.',
+  mcpPermissionForget: 'Vergeten',
+  mcpGroupsNote:
+    'Elke tool zit in maar één groep, de eerste die past: ‘Alleen voor de app’, ‘Wijzigen of wissen gegevens’ (met interface of zonder), ‘Interactief’, ‘Alleen-lezen’. Zo dekt ‘Altijd toestaan’ op ‘Interactief’ of ‘Alleen-lezen’ nooit een tool die schrijft. De toestemming van een groep wordt op elk van zijn tools gezet; een tool die apart is gewijzigd maakt de groep ‘Aangepast’, en een tool die de server later toevoegt begint op ‘Volgens modus’.',
+  'mcpGroup.all': 'Alle tools',
+  'mcpGroup.app': 'Alleen voor de app',
+  'mcpGroup.write': 'Wijzigen of wissen gegevens',
+  'mcpGroup.interactive': 'Interactief',
+  'mcpGroup.read': 'Alleen-lezen',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'Tools in deze groep',
+  mcpGroupShown: 'Komen overeen: {shown} van {count}',
+  mcpGroupChoiceCount: '{choice}: {count}',
+  mcpFilter: 'Zoek een tool op naam',
+  mcpFilterNote:
+    'Het filter maakt alleen de lijst korter: de toestemming van een groep, en ‘Alle tools’, gelden nog steeds voor elke tool van de groep of de server, getoond of niet.',
+  thinkingFallback: 'Standaard ({level} niet beschikbaar voor deze modellen)',
 }

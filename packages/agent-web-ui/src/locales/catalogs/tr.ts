@@ -773,4 +773,32 @@ export const catalog: AgentLabelCatalog = {
   'voice.tasksFailed': { one: '{count} başarısız', other: '{count} başarısız' },
   'voice.tasksStopped': { one: '{count} durduruldu', other: '{count} durduruldu' },
   'voice.tasksMore': { one: '{count} biten daha', other: '{count} biten daha' },
+  mcpPermissionWarn:
+    'Bu araç sunucudaki verileri silebilir veya değiştirebilir. “Her zaman izin ver” ile her kipte sormadan çalışır.',
+  mcpPermissionWarnConfirm: 'Yine de izin ver',
+  mcpRemoveConfirm: '{name}, üstbilgileri ve oturumuyla birlikte bu cihazdan kaldırılsın mı?',
+  mcpAppOnly: 'yalnızca uygulama için',
+  'mcpPermission.custom': 'Özel',
+  mcpPermissionWarnMany:
+    'Burada sunucudaki verileri silebilecek veya değiştirebilecek araçlar: {count}. “Her zaman izin ver” ile her kipte sormadan çalışırlar.',
+  mcpPermissionForGroup: '“{group}” içindeki her araç için izin',
+  mcpPermissionForAll: '{name} sunucusunun her aracı için izin',
+  mcpPermissionKept:
+    'Sunucunun şu an listelemediği ama izni saklanan araçlar: {count}. “Her zaman sor” ve “Engelle” ayarları sunucu onları yeniden listelerse yine geçerli olur; “Her zaman izin ver” aracıyla birlikte gider.',
+  mcpPermissionForget: 'Unut',
+  mcpGroupsNote:
+    'Her araç yalnızca tek bir grupta, uyduğu ilk grupta yer alır: “Yalnızca uygulama için”, “Veri değiştirir veya siler” (arayüzlü ya da arayüzsüz), “Etkileşimli”, “Salt okunur”. Bu yüzden “Etkileşimli” ya da “Salt okunur” için “Her zaman izin ver”, yazan bir aracı asla kapsamaz. Bir grubun izni her aracına ayrı ayrı verilir; tek başına değiştirilen bir araç grubu “Özel” yapar, sunucunun sonradan eklediği araç ise “Kipe göre” başlar.',
+  'mcpGroup.all': 'Tüm araçlar',
+  'mcpGroup.app': 'Yalnızca uygulama için',
+  'mcpGroup.write': 'Veri değiştirir veya siler',
+  'mcpGroup.interactive': 'Etkileşimli',
+  'mcpGroup.read': 'Salt okunur',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'Bu gruptaki araçlar',
+  mcpGroupShown: 'Eşleşen: {shown} / {count}',
+  mcpGroupChoiceCount: '{choice}: {count}',
+  mcpFilter: 'Adına göre araç bul',
+  mcpFilterNote:
+    'Filtre yalnızca listeyi daraltır: bir grubun izni ve “Tüm araçlar”, gösterilsin ya da gösterilmesin, yine grubun ya da sunucunun her aracına verilir.',
+  thinkingFallback: 'Varsayılan ({level} bu modeller için kullanılamıyor)',
 }

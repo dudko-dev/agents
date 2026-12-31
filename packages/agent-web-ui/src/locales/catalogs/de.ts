@@ -803,4 +803,32 @@ export const catalog: AgentLabelCatalog = {
   'voice.tasksFailed': { one: '{count} fehlgeschlagen', other: '{count} fehlgeschlagen' },
   'voice.tasksStopped': { one: '{count} gestoppt', other: '{count} gestoppt' },
   'voice.tasksMore': { one: '{count} weitere beendet', other: '{count} weitere beendet' },
+  mcpPermissionWarn:
+    'Dieses Tool kann Daten auf dem Server löschen oder ändern. Mit „Immer erlauben“ läuft es ohne Nachfrage, in jedem Modus.',
+  mcpPermissionWarnConfirm: 'Trotzdem erlauben',
+  mcpRemoveConfirm: '{name} mit seinen Headern und seiner Anmeldung von diesem Gerät entfernen?',
+  mcpAppOnly: 'nur für die App',
+  'mcpPermission.custom': 'Individuell',
+  mcpPermissionWarnMany:
+    'Tools hier, die Daten auf dem Server löschen oder ändern können: {count}. Mit „Immer erlauben“ laufen sie ohne Nachfrage, in jedem Modus.',
+  mcpPermissionForGroup: 'Berechtigung für jedes Tool in „{group}“',
+  mcpPermissionForAll: 'Berechtigung für jedes Tool des Servers {name}',
+  mcpPermissionKept:
+    'Tools, die der Server gerade nicht aufführt und die eine Berechtigung behalten: {count}. Ihr „Immer fragen“ und „Sperren“ gilt wieder, wenn er sie aufführt; ein „Immer erlauben“ geht mit seinem Tool.',
+  mcpPermissionForget: 'Vergessen',
+  mcpGroupsNote:
+    'Jedes Tool ist in nur einer Gruppe, der ersten, die passt: „Nur für die App“, „Ändern oder löschen Daten“ (mit Oberfläche oder ohne), „Interaktiv“, „Nur lesend“. „Immer erlauben“ für „Interaktiv“ oder „Nur lesend“ erfasst darum nie ein Tool, das schreibt. Die Berechtigung einer Gruppe wird bei jedem ihrer Tools gesetzt; ein einzeln geändertes Tool macht die Gruppe „Individuell“, und eines, das der Server später hinzufügt, beginnt mit „Nach Modus“.',
+  'mcpGroup.all': 'Alle Tools',
+  'mcpGroup.app': 'Nur für die App',
+  'mcpGroup.write': 'Ändern oder löschen Daten',
+  'mcpGroup.interactive': 'Interaktiv',
+  'mcpGroup.read': 'Nur lesend',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'Tools dieser Gruppe',
+  mcpGroupShown: 'Treffer: {shown} von {count}',
+  mcpGroupChoiceCount: '{choice}: {count}',
+  mcpFilter: 'Tool nach Namen suchen',
+  mcpFilterNote:
+    'Der Filter kürzt nur die Liste: Die Berechtigung einer Gruppe und „Alle Tools“ werden weiter bei jedem Tool der Gruppe oder des Servers gesetzt, ob angezeigt oder nicht.',
+  thinkingFallback: 'Standard ({level} für diese Modelle nicht verfügbar)',
 }

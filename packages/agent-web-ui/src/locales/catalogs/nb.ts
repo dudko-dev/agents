@@ -769,4 +769,32 @@ export const catalog: AgentLabelCatalog = {
   'voice.tasksFailed': { one: '{count} mislyktes', other: '{count} mislyktes' },
   'voice.tasksStopped': { one: '{count} stoppet', other: '{count} stoppet' },
   'voice.tasksMore': { one: '{count} til er avsluttet', other: '{count} til er avsluttet' },
+  mcpPermissionWarn:
+    'Dette verktøyet kan slette eller endre data på serveren. Med «Tillat alltid» kjører det uten å spørre, i alle moduser.',
+  mcpPermissionWarnConfirm: 'Tillat likevel',
+  mcpRemoveConfirm: 'Fjerne {name} fra denne enheten, med hodene og påloggingen?',
+  mcpAppOnly: 'bare for appen',
+  'mcpPermission.custom': 'Tilpasset',
+  mcpPermissionWarnMany:
+    'Verktøy her som kan slette eller endre data på serveren: {count}. Med «Tillat alltid» kjører de uten å spørre, i alle moduser.',
+  mcpPermissionForGroup: 'Tillatelse for hvert verktøy i «{group}»',
+  mcpPermissionForAll: 'Tillatelse for hvert verktøy på serveren {name}',
+  mcpPermissionKept:
+    'Verktøy serveren ikke lister nå, men som har en tillatelse: {count}. «Spør alltid» og «Blokker» gjelder igjen hvis den lister dem; en «Tillat alltid» forsvinner med verktøyet sitt.',
+  mcpPermissionForget: 'Glem dem',
+  mcpGroupsNote:
+    'Hvert verktøy er bare i én gruppe, den første som passer: «Bare for appen», «Endrer eller sletter data» (med grensesnitt eller uten), «Interaktive», «Skrivebeskyttet». Så «Tillat alltid» på «Interaktive» eller «Skrivebeskyttet» dekker aldri et verktøy som skriver. En gruppes tillatelse settes på hvert av verktøyene i den; et verktøy endret for seg gjør gruppen «Tilpasset», og et som serveren legger til senere, starter «Etter modus».',
+  'mcpGroup.all': 'Alle verktøy',
+  'mcpGroup.app': 'Bare for appen',
+  'mcpGroup.write': 'Endrer eller sletter data',
+  'mcpGroup.interactive': 'Interaktive',
+  'mcpGroup.read': 'Skrivebeskyttet',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'Verktøy i denne gruppen',
+  mcpGroupShown: 'Treff: {shown} av {count}',
+  mcpGroupChoiceCount: '{choice}: {count}',
+  mcpFilter: 'Finn et verktøy etter navn',
+  mcpFilterNote:
+    'Filteret gjør bare listen kortere: en gruppes tillatelse og «Alle verktøy» settes fortsatt på hvert verktøy i gruppen eller på serveren, vist eller ikke.',
+  thinkingFallback: 'Standard ({level} er ikke tilgjengelig for disse modellene)',
 }

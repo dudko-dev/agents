@@ -779,4 +779,32 @@ export const catalog: AgentLabelCatalog = {
   'voice.tasksFailed': { one: '{count} epäonnistui', other: '{count} epäonnistui' },
   'voice.tasksStopped': { one: '{count} pysäytetty', other: '{count} pysäytetty' },
   'voice.tasksMore': { one: 'Vielä {count} päättynyt', other: 'Vielä {count} päättynyttä' },
+  mcpPermissionWarn:
+    'Tämä työkalu voi poistaa tai muuttaa tietoja palvelimella. Asetuksella ”Salli aina” se suoritetaan kysymättä kaikissa tiloissa.',
+  mcpPermissionWarnConfirm: 'Salli silti',
+  mcpRemoveConfirm: 'Poistetaanko {name} tältä laitteelta otsakkeineen ja kirjautumisineen?',
+  mcpAppOnly: 'vain sovellukselle',
+  'mcpPermission.custom': 'Mukautettu',
+  mcpPermissionWarnMany:
+    'Täällä olevia työkaluja, jotka voivat poistaa tai muuttaa tietoja palvelimella: {count}. Asetuksella ”Salli aina” ne suoritetaan kysymättä kaikissa tiloissa.',
+  mcpPermissionForGroup: 'Lupa jokaiselle ryhmän ”{group}” työkalulle',
+  mcpPermissionForAll: 'Lupa jokaiselle palvelimen {name} työkalulle',
+  mcpPermissionKept:
+    'Työkalut, joita palvelin ei nyt luettele mutta joilla on lupa tallessa: {count}. Niiden ”Kysy aina” ja ”Estä” pätevät taas, jos se luettelee ne; ”Salli aina” poistuu työkalunsa mukana.',
+  mcpPermissionForget: 'Unohda ne',
+  mcpGroupsNote:
+    'Jokainen työkalu on vain yhdessä ryhmässä, ensimmäisessä sopivassa: ”Vain sovellukselle”, ”Muuttavat tai poistavat tietoja” (käyttöliittymällä tai ilman), ”Vuorovaikutteiset”, ”Vain luku”. Siksi ”Salli aina” ryhmälle ”Vuorovaikutteiset” tai ”Vain luku” ei koskaan kata työkalua, joka kirjoittaa. Ryhmän lupa asetetaan jokaiselle sen työkalulle; erikseen muutettu työkalu tekee ryhmästä ”Mukautettu”, ja palvelimen myöhemmin lisäämä työkalu alkaa asetuksella ”Tilan mukaan”.',
+  'mcpGroup.all': 'Kaikki työkalut',
+  'mcpGroup.app': 'Vain sovellukselle',
+  'mcpGroup.write': 'Muuttavat tai poistavat tietoja',
+  'mcpGroup.interactive': 'Vuorovaikutteiset',
+  'mcpGroup.read': 'Vain luku',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'Tämän ryhmän työkalut',
+  mcpGroupShown: 'Osumat: {shown}/{count}',
+  mcpGroupChoiceCount: '{choice}: {count}',
+  mcpFilter: 'Etsi työkalu nimellä',
+  mcpFilterNote:
+    'Suodatin vain lyhentää luetteloa: ryhmän lupa ja ”Kaikki työkalut” asetetaan edelleen jokaiselle ryhmän tai palvelimen työkalulle, näkyi se tai ei.',
+  thinkingFallback: 'Oletus ({level} ei käytettävissä näille malleille)',
 }

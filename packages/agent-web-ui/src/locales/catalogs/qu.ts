@@ -801,4 +801,32 @@ export const catalog: AgentLabelCatalog = {
   'voice.tasksFailed': { one: '{count} mana atikuq', other: '{count} mana atikuq' },
   'voice.tasksStopped': { one: '{count} sayachisqa', other: '{count} sayachisqa' },
   'voice.tasksMore': { one: '{count} aswan tukusqa', other: '{count} aswan tukusqa' },
+  mcpPermissionWarn:
+    'Kay llamk’anaqa servidorpi willakuykunata pichanman utaq t’ikranmanmi. “Sapa kuti saqillay” nisqawanqa mana tapuspa llamk’an, tukuy kamachiypi.',
+  mcpPermissionWarnConfirm: 'Chaywanpas saqillay',
+  mcpRemoveConfirm: '¿{name} nisqata kay aparatomanta qichunki, cabecerankunantin yaykuynintin?',
+  mcpAppOnly: 'aplicacionpaqlla',
+  'mcpPermission.custom': 'Kikinchasqa',
+  mcpPermissionWarnMany:
+    'Kaypi herramientakuna servidorpi willakuykunata pichanman utaq t’ikranmanmi: {count}. “Sapa kuti saqillay” nisqawanqa mana tapuspa llamk’anku, tukuy kamachiypi.',
+  mcpPermissionForGroup: '“{group}”-pi sapa herramientapaq saqillay',
+  mcpPermissionForAll: '{name} servidorpa sapa herramientanpaq saqillay',
+  mcpPermissionKept:
+    'Servidorpa kunan mana sutinchasqan llamk’anakuna, saqillayninta waqaychaqkuna: {count}. “Sapa kuti tapuy” “Hark’ay” nisqankuna wakmanta llamk’an sutinchaptinqa; “Sapa kuti saqillay”-qa llamk’ananwan chinkan.',
+  mcpPermissionForget: 'Qunqay',
+  mcpGroupsNote:
+    'Sapa herramientaqa huk huñullapim, ñawpaq tupaqpi: “Aplicacionpaqlla”, “Willakuykunata t’ikran utaq pichan” (rikuchikuyniyuq utaq mana), “Rimanakuq”, “Ñawinchanallapaq”. Chaymi “Sapa kuti saqillay” “Rimanakuq” utaq “Ñawinchanallapaq” huñupi manam hayk’appas qillqaq herramientata hap’inchu. Huñup saqillayninqa sapa herramientanpi churakun; sapallan t’ikrasqa herramienta huñuta “Kikinchasqa” ruran, servidorpa qhipaman yapasqanmi “Kamachiy hina” qallarin.',
+  'mcpGroup.all': 'Tukuy herramientakuna',
+  'mcpGroup.app': 'Aplicacionpaqlla',
+  'mcpGroup.write': 'Willakuykunata t’ikran utaq pichan',
+  'mcpGroup.interactive': 'Rimanakuq',
+  'mcpGroup.read': 'Ñawinchanallapaq',
+  mcpGroupHead: '{group} · {count}',
+  mcpGroupList: 'Kay huñupi herramientakuna',
+  mcpGroupShown: 'Tupaq: {shown} {count}manta',
+  mcpGroupChoiceCount: '{choice}: {count}',
+  mcpFilter: 'Sutinwan herramientata maskay',
+  mcpFilterNote:
+    'Filtroqa listallatam huch’uyachin: huñup saqillaynin, “Tukuy herramientakuna” nisqapas, huñup utaq servidorpa sapa herramientanpim churakullanku, rikukuptinpas mana rikukuptinpas.',
+  thinkingFallback: 'Ñawpaqmanta ({level} mana kay modelokunapaq kanchu)',
 }
