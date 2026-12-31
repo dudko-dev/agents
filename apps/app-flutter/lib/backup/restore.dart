@@ -32,7 +32,6 @@ import 'format.dart';
 import 'read.dart';
 
 /// Where a backup is written (the demo's stores: `io.dart`; fakes in the tests).
-const _neverRestored = {'voiceChat', 'voiceChatConsent', 'voiceChatAutopilotSeen'};
 
 abstract class RestoreTarget {
   Future<ChatRecord?> chat(String id);
@@ -574,9 +573,9 @@ Future<RestoreResult> restoreBackup(
       }
       await target.writeSettings({
         for (final e in settings.value!.entries)
-          // A backup never switches a conversation by voice on, nor agrees for the person to
-          // send its sound, nor says they have seen the warning about autopilot.
-          if (!_neverRestored.contains(e.key))
+          // Whatever a backup says of a conversation by voice is not taken: it never switches one
+          // on, nor agrees for the person to send its sound.
+          if (!isDeviceOnlySetting(e.key))
             e.key: switch (e.value) {
               final String v => providerHere(v),
               final v => v,

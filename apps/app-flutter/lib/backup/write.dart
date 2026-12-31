@@ -16,6 +16,7 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 
 import '../memory/facts.dart';
+import '../settings/demo_settings.dart';
 import 'format.dart';
 import 'keys.dart';
 
@@ -157,7 +158,7 @@ Future<({String name, Uint8List bytes, List<LeftOut> leftOut})> makeBackup(
     entries.add((chatEntry(++chats), bytes));
   }
   final settings = withRoleSettings(
-    await source.settings(),
+    _withoutDeviceOnly(await source.settings()),
     await source.roleChoices(),
     await source.tunings(),
   );
@@ -269,4 +270,16 @@ Future<({String name, Uint8List bytes, List<LeftOut> leftOut})> makeBackup(
     throw BackupError(err.code == 'too-large' ? 'files-too-large' : 'failed', err.message);
   }
   return (name: backupName(at), bytes: bytes, leftOut: leftOut);
+}
+
+/// [settings] without what stays on this device ([isDeviceOnlySetting]).
+Object? _withoutDeviceOnly(Object? settings) {
+  if (settings is! Map || settings['set'] is! Map) return settings;
+  return {
+    ...settings,
+    'set': {
+      for (final e in (settings['set'] as Map).entries)
+        if (!isDeviceOnlySetting('${e.key}')) e.key: e.value,
+    },
+  };
 }

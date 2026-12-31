@@ -1306,8 +1306,9 @@ answer aloud.
 
 Before the first conversation that sends sound to a provider the app asks, naming who gets the
 sound and who reads the answers. That permission is kept in this setting, apart from the consent
-for your messages, and is forgotten when you switch the conversation off. A backup restores none
-of the two, nor the switch itself.
+for your messages, and is forgotten when you switch the conversation off. None of the
+conversation's settings goes into a backup: on another device, or after restoring one, you switch
+it on and set it up again.
 
 It ends when you press End, when you open Settings or another screen over the chat, and - on
 Android, iOS, macOS, Linux and Windows - when you leave the app. The web build keeps it while the

@@ -73,6 +73,11 @@ const maxSkillMarkdownChars = 20000;
 /// At most this many of those.
 const maxCustomSkills = 24;
 
+/// A conversation by voice is set up on each device by the person there: none of its settings is
+/// written to a backup or restored from one (the switch, the permissions for its sound and the
+/// warning seen among them).
+bool isDeviceOnlySetting(String key) => key.startsWith('voiceChat');
+
 /// Everything the panels control.
 class DemoSettings {
   const DemoSettings._(this._set);
