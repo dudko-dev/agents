@@ -1836,6 +1836,45 @@ void main() {
     );
   });
 
+  testWidgets('a level the models do not take: not sent, the chip says so, the choice kept', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await h.keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: 'test-anthropic');
+    final app = await pumpApp(tester, h);
+    String? chosenOn(String provider) => chatOf(
+      tester,
+    ).model!.options.where((o) => parseQuickId(o.id)?.choice?.provider == provider).firstOrNull?.id;
+    // On a Google model: Extra high is not offered.
+    chatOf(tester).model!.onSelect!(chosenOn('google')!);
+    await settle(tester);
+    List<String> levels() => [for (final o in chatOf(tester).thinking!.options!) o.id];
+    expect(levels(), ['auto', 'off', 'low', 'medium', 'high']);
+    await openSettings(tester, 'models');
+    await tap(tester, find.text('Advanced'));
+    await choose(tester, 'select-thinking', 'Extra high');
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
+    expect(app.settings.thinking, 'xhigh', reason: 'the choice is kept');
+    expect(app.controller!.value.thinking, 'auto');
+    expect(chatOf(tester).thinking!.value, 'auto');
+    expect(
+      chatOf(tester).thinking!.options!.first.label,
+      'Default (Extra high not available for these models)',
+    );
+    expect(h.config.thinking, isNull);
+    // A model that takes it: sent as chosen.
+    chatOf(tester).model!.onSelect!(chosenOn('anthropic')!);
+    await settle(tester);
+    expect(levels(), ['auto', 'off', 'low', 'medium', 'high', 'xhigh', 'max']);
+    expect(app.controller!.value.thinking, 'xhigh');
+    expect(chatOf(tester).thinking!.options!.first.label, 'Default');
+    // Chosen on the chip itself: kept as the setting.
+    chatOf(tester).thinking!.onChange('low');
+    await settle(tester);
+    expect(app.settings.thinking, 'low');
+    expect(app.controller!.value.thinking, 'low');
+  });
+
   testWidgets('Advanced: thinking live, the limits in the config', (tester) async {
     final h = await harness(tester);
     final app = await pumpApp(tester, h);
