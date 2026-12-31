@@ -109,47 +109,50 @@ class VoiceTurnsFace extends StatelessWidget {
       children: [
         SizedBox(
           height: head,
-          child: Row(
-            spacing: 8,
-            children: [
-              AwrIcon(
-                working
-                    ? VoiceIcons.micOff
-                    : reading
-                    ? AwrIcons.speaker
-                    : AwrIcons.mic,
-                size: 16,
-                color: reading ? t.turnAnswer : ink,
-              ),
-              Expanded(
-                child: Text(
-                  voiceTurnsTitle(snapshot, l),
-                  key: const ValueKey('turns-title'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.text(color: ink, weight: FontWeight.w600),
+          child: LayoutBuilder(
+            builder: (context, box) => Row(
+              spacing: 8,
+              children: [
+                AwrIcon(
+                  working
+                      ? VoiceIcons.micOff
+                      : reading
+                      ? AwrIcons.speaker
+                      : AwrIcons.mic,
+                  size: 16,
+                  color: reading ? t.turnAnswer : ink,
                 ),
-              ),
-              // In the head, not the toolbar: the toolbar keeps its buttons in every state.
-              if (counting)
-                Visibility(
-                  visible: false,
-                  maintainSize: true,
-                  maintainAnimation: true,
-                  maintainState: true,
-                  child: cancel(),
-                )
-              else
-                Flexible(
+                Expanded(
                   child: Text(
-                    l.t('turns.title'),
+                    voiceTurnsTitle(snapshot, l),
+                    key: const ValueKey('turns-title'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
-                    style: t.text(size: t.fontSize * 0.86, color: t.muted),
+                    style: t.text(color: ink, weight: FontWeight.w600),
                   ),
                 ),
-            ],
+                // In the head, not the toolbar: the toolbar keeps its buttons in every state.
+                if (counting)
+                  Visibility(
+                    visible: false,
+                    maintainSize: true,
+                    maintainAnimation: true,
+                    maintainState: true,
+                    child: cancel(),
+                  )
+                else
+                  // Its own width, at the end; never more than half.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+                    child: Text(
+                      l.t('turns.title'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.text(size: t.fontSize * 0.86, color: t.muted),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
         if (!tiny) const SizedBox(height: 4),

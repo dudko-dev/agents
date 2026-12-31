@@ -648,6 +648,20 @@ void main() {
   });
 
   group('what the face shows', () {
+    _turnsTest('the mode\'s name stands at the end of the head', (r) async {
+      await r.pump();
+      await r.on();
+      final name = find.descendant(
+        of: _key('turns-face-built'),
+        matching: find.text('Turn by turn'),
+      );
+      // The wave is as wide as the face.
+      expect(
+        r.tester.getTopRight(name).dx,
+        moreOrLessEquals(r.tester.getTopRight(_key('turns-wave-person')).dx, epsilon: 0.5),
+      );
+    });
+
     _turnsTest('no wave where the host says so', options: (o) => o.copyWith(showWave: false), (
       r,
     ) async {
