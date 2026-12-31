@@ -66,9 +66,23 @@ const sandboxMaxCodeChars = 20000;
 
 /// "How you compute", the app's (`instructions.ts`' `computeLines`), by the tools on, and - with
 /// Files on - its line for a CSV or JSON file of the workspace (`dataFilesLine`); with both off,
-/// nothing.
-String computeInstruction({required bool runJs, required bool runSql, bool files = true}) {
+/// nothing. [compact]: a small window's one line (`compactComputeLine`).
+String computeInstruction({
+  required bool runJs,
+  required bool runSql,
+  bool files = true,
+  bool compact = false,
+}) {
   if (!runJs && !runSql) return '';
+  if (compact) {
+    final sql = runSql && files ? ' A CSV or JSON file: sql_load_file, then run_sql.' : '';
+    final rows = runSql ? '; for rows and columns use run_sql' : '';
+    final line = runJs
+        ? '- For exact or mechanical work (arithmetic, dates, counting, sorting, parsing) run a '
+              'small JavaScript program with run_js$rows.'
+        : '- For rows and columns use run_sql.';
+    return 'How you compute:\n$line Say the result in words.$sql\n';
+  }
   const js =
       '- When a result must be exact or the work is mechanical, write a small JavaScript program '
       'and run it with run_js instead of working it out in prose: arithmetic and statistics, dates '

@@ -117,13 +117,20 @@ void main() {
     }
   });
 
-  test('no helpers in a window of 16k or less', () {
-    AgentConfig at(int window) => helpersForWindow(_config({'contextWindowTokens': window}));
+  test('a window of 16k or less: no helpers, no lessons, no web_fetch', () {
+    AgentConfig at(int window) => forWindow(_config({'contextWindowTokens': window}));
     expect((dynamicHelperLimits.maxChildren, dynamicHelperLimits.maxConcurrent), (4, 2));
-    expect(at(4096).subagents, isNull);
-    expect(at(compactWindow).subagents, isNull);
-    expect(at(compactWindow + 1).subagents, isNotNull);
-    expect(at(128000).subagents, isNotNull);
+    for (final window in [4096, compactWindow]) {
+      final c = at(window);
+      expect((c.subagents, c.learning, c.egress), (null, null, null), reason: '$window');
+      expect(c.askUser, isTrue, reason: 'the rest stays');
+    }
+    for (final window in [compactWindow + 1, 128000]) {
+      final c = at(window);
+      expect(c.subagents, isNotNull);
+      expect(c.learning, isNotNull);
+      expect(c.egress, isNotNull);
+    }
   });
 
   test('what the agent can do: each switch takes its capability out', () {

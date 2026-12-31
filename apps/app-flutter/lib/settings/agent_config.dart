@@ -31,15 +31,18 @@ const dynamicHelperLimits = DynamicSubagentsConfig(
   defaultTools: 'read-only',
 );
 
-/// [config] without such helpers when the run's window is too small for them (the web app's
-/// `dynamicSubagents`): a helper's task, its prompt and its answer would not fit beside the run's
-/// own. Asked of the finished config: the roles' models decide the window too.
-AgentConfig helpersForWindow(AgentConfig config) {
-  final window = config.compaction?.contextWindowTokens;
-  return window != null && window <= compactWindow
-      ? config.copyWith(clear: const {'subagents'})
-      : config;
-}
+/// Whether [window] tokens are a small window (a model on this device, or a server's): the web
+/// app's `compact`.
+bool isSmallWindow(int? window) => window != null && window <= compactWindow;
+
+/// [config] as a small window takes it (the web app's `compact`): no lessons notebook (its rules
+/// and two tools on every call), no `web_fetch` (its definition, and a page is thousands of
+/// tokens) and so no sites with keys, and no helpers (their task, prompt and answer would not
+/// fit beside the run's own). Asked of the finished config: the roles' models decide the window
+/// too.
+AgentConfig forWindow(AgentConfig config) => isSmallWindow(config.compaction?.contextWindowTokens)
+    ? config.copyWith(clear: const {'subagents', 'learning', 'egress'})
+    : config;
 
 /// What is IN EFFECT, not merely ticked: the panel's "on" / "off: why".
 class SettingsEffect {
@@ -215,7 +218,7 @@ AgentConfig configOf({
           )
         : null,
     // Helpers: the model may start an agent of its own for a sub-task. Not on a model on the
-    // device: its engine writes one answer at a time; nor in a small window (`helpersForWindow`).
+    // device: its engine writes one answer at a time; nor in a small window (`forWindow`).
     subagents: s.helpers && !onDevice ? const SubagentsConfig(dynamic: dynamicHelperLimits) : null,
     // Questions with buttons: the chat's controller answers them (its queue, the chat's card).
     askUser: s.askUser ? true : null,

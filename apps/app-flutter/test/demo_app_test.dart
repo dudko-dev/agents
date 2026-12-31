@@ -43,7 +43,6 @@ import 'package:dudko_agent_app/device_models.dart';
 import 'package:dudko_agent_app/distribution.dart';
 import 'package:dudko_agent_app/search/tools.dart';
 import 'package:dudko_agent_app/servers/own_server.dart';
-import 'package:dudko_agent_app/memory/facts.dart' show maxLessons;
 import 'package:dudko_agent_app/app/helpers.dart' show helperTool;
 import 'package:dudko_agent_app/settings/agent_config.dart';
 import 'package:dudko_agent_app/settings/controls.dart';
@@ -1658,6 +1657,12 @@ void main() {
       expect(app.settings.helpers, isTrue);
       expect(h.config.compaction?.contextWindowTokens, window);
       expect(h.config.subagents, helpers ? isNotNull : isNull);
+      expect(h.config.learning, helpers ? isNotNull : isNull);
+      expect(h.config.egress, helpers ? isNotNull : isNull);
+      final prompt = h.config.systemPrompt!;
+      // The short instruction of a small window, the full one above it.
+      expect(prompt.contains('run a small JavaScript program with run_js'), !helpers);
+      expect(prompt.contains('When a result must be exact'), helpers);
     });
   }
 
@@ -1682,7 +1687,8 @@ void main() {
     expect(prompt, contains('- Note 299 of what was said'));
     expect(prompt, isNot(contains('- Note 0 of what was said')));
     expect(prompt, contains('Older notes not shown here, to leave room for the conversation:'));
-    expect((h.config.learning! as LearningConfig).maxSkills, maxLessons);
+    // No lessons notebook in a small window, as in the web app.
+    expect(h.config.learning, isNull);
   });
 
   testWidgets('what the agent can do: each switch in its tab reaches the config', (tester) async {
@@ -1917,6 +1923,54 @@ void main() {
     await choose(tester, 'select-summariser', 'Auto');
     expect(app.settings.summariser, isNull);
     expect(h.config.compaction?.model, isNull);
+  });
+
+  testWidgets('a smaller window: the chat is summarised to fit it, and said so', (tester) async {
+    final h = await harness(tester);
+    final gemini = ScriptedGemini();
+    final sent = <String>[];
+    final client = MockClient((r) async {
+      sent.add(r.body);
+      final copy = http.Request(r.method, r.url)
+        ..headers.addAll(r.headers)
+        ..bodyBytes = r.bodyBytes;
+      return http.Response.fromStream(await gemini.client.send(copy));
+    });
+    final app = await pumpApp(tester, h, modelClient: client, size: const Size(1280, 900));
+    final c = chatOf(tester).controller;
+    final long = 'pelican ' * 5000;
+    await runTo(tester, c, long);
+    await runTo(tester, c, 'What did I write?');
+    await settle(tester);
+    expect(find.byKey(const ValueKey('fit-notice')), findsNothing, reason: 'it fits');
+
+    await openSettings(tester, 'models');
+    await tap(tester, find.text('Advanced'));
+    await choose(tester, 'select-contextWindowTokens', '8k');
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    expect(app.screens, isEmpty);
+    for (var i = 0; i < 20 && find.byKey(const ValueKey('fit-notice')).evaluate().isEmpty; i++) {
+      await settle(tester);
+    }
+    expect(find.textContaining('the earlier conversation was summarised by'), findsOneWidget);
+    expect(find.textContaining('window ~8k tokens'), findsOneWidget);
+
+    // The next run reads the summary, not the long message; the transcript keeps it.
+    sent.clear();
+    await runTo(tester, c, 'And now?');
+    await settle(tester);
+    expect(sent, isNotEmpty);
+    expect(sent.where((b) => b.contains('pelican pelican')), isEmpty);
+    expect(sent.first, contains('Summary of earlier conversation'));
+    final stored = (await tester.runAsync(
+      () => app.widget.deps.storage.context.load(c.value.sessionId),
+    ))!;
+    expect(stored.first.content, contains('pelican pelican'));
+    await tap(tester, find.byKey(const ValueKey('fit-notice-dismiss')));
+    expect(find.byKey(const ValueKey('fit-notice')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    await tester.pump(const Duration(minutes: 3));
   });
 
   testWidgets('App and data: the chat\'s parts, its language and its look', (tester) async {

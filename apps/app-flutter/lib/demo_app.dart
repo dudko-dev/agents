@@ -28,6 +28,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'app/about.dart';
 import 'app/controls.dart';
 import 'app/empty_state.dart';
+import 'app/fit_history.dart';
 import 'app/gateway_model.dart';
 import 'app/helpers.dart';
 import 'app/images.dart';
@@ -497,6 +498,20 @@ class DemoAppState extends State<DemoApp> {
   bool _loaded = false;
 
   AgentController? _controller;
+
+  /// The model's memory with its view for a small window, and the chats' fitting to the run's
+  /// window (`app/fit_history.dart`).
+  late final FittingStore _memory = FittingStore(_deps.storage.context);
+  late final ChatFit _fit = ChatFit(_memory)..addListener(_fitChanged);
+
+  /// The roles the chat was last fitted for, and the ones before them: their Smart model is the
+  /// first to summarise.
+  RolePicks? _fitRoles, _fitBefore;
+
+  /// The config the agent was last given; the chat and whether it answered when last looked at.
+  AgentConfig? _lastConfig;
+  String? _fitChat;
+  bool _fitRunning = false;
 
   /// The chat's host of MCP Apps (`mcp_apps.dart`), for [_appHostOf] - an agent on this device.
   McpAppHost? _appHost;
@@ -1611,7 +1626,7 @@ class DemoAppState extends State<DemoApp> {
       base: AgentConfig(
         model: stage,
         credentials: _keys,
-        memory: _deps.storage.context,
+        memory: _memory,
         httpClient: _modelClient,
         // The workspace's tools: the agent reads what was attached and writes reports, pages
         // and data the person opens from the chat. Files off (Settings → Tools):
@@ -1648,14 +1663,19 @@ class DemoAppState extends State<DemoApp> {
     if (config.decision != null) _deps.decisionModel?.warm();
     if (!_settings.localSearch) unawaited(_searchIndex.clear());
     final noted = _settings.learning ? _withMemory(config) : config;
+    // The window the run is held to, known before its instructions are written: a small one gets
+    // the short ones (`forWindow`).
+    final roles = _roles;
+    final compact = isSmallWindow(_windowOf(config, onDevice ? null : roles));
     // The app's order: "How you compute" (only while the tools are there), the pictures (what
     // generate_image is, the drawing, the rules of Settings → Images), the line about searching
     // the files and chats, then the notes.
-    final searched = _withImages(_withLocalSearch(_withSiteQuestion(noted)));
+    final searched = _withImages(_withLocalSearch(compact ? noted : _withSiteQuestion(noted)));
     final compute = computeInstruction(
       runJs: _settings.runJs,
       runSql: _settings.runSql,
       files: _settings.workspace,
+      compact: compact,
     );
     final memory = _withFiles(
       _withSandbox(
@@ -1664,7 +1684,6 @@ class DemoAppState extends State<DemoApp> {
             : searched.copyWith(systemPrompt: [compute, ?searched.systemPrompt].join('\n')),
       ),
     );
-    final roles = _roles;
     // A model of the person's server answering alone calls tools as its form says.
     final single = !onDevice && _model.server?.nativeTools == false
         ? memory.copyWith(toolMode: 'prompted')
@@ -1674,10 +1693,107 @@ class DemoAppState extends State<DemoApp> {
         ? picked
         : ownServerConfig(picked, picks: roles, server: _model.server != null);
     final withMcp = _settings.mcp ? _deps.mcp.applyTo(withRoles) : withRoles;
-    final full = helpersForWindow(onDevice ? withMcp : _withSearch(withMcp));
+    final full = forWindow(onDevice ? withMcp : _withSearch(withMcp));
     // The assistant changes the app's settings, each change asked (`self_settings.dart`); the
     // core keeps these tools from helpers.
-    return _settings.selfSettings ? full.copyWith(tools: {...?full.tools, ..._host.tools}) : full;
+    return _lastConfig = _settings.selfSettings
+        ? full.copyWith(tools: {...?full.tools, ..._host.tools})
+        : full;
+  }
+
+  /// What fitting the open chat to the run's window takes; null: nothing here to fit.
+  FitRequest? _fitRequest() {
+    final c = _controller;
+    final config = _lastConfig;
+    if (c is! LocalAgentController || config == null || c.value.sessionId.isEmpty) return null;
+    final roles = _roles;
+    if (_fitRoles case final was? when was.smart.key != roles?.smart.key) _fitBefore = was;
+    _fitRoles = roles;
+    final window = !_settings.autoCompact
+        ? null
+        : _settings.contextWindowTokens > 0
+        ? _settings.contextWindowTokens
+        : switch (_stage) {
+            final OnDeviceLanguageModel model => model.contextWindowTokens,
+            _ => knownRunWindow(roles),
+          };
+    final overhead = overheadTokens(config.systemPrompt ?? '');
+    final lists = _chatLists;
+    // Who may write the summary: a model of a known window whose provider the person allowed to
+    // receive their text.
+    Summariser? may(String provider, String id) {
+      final to = _recipientOf(provider);
+      if (to == null || !_consent.has(to)) return null;
+      final info = _listings.of(provider)?.models.where((m) => m.id == id).firstOrNull;
+      final window = info == null ? null : knownWindow(info);
+      if (window == null) return null;
+      return (
+        label: info!.label,
+        window: window,
+        model: () async {
+          final spec = _specOn(provider, id);
+          if (spec == null) return null;
+          return isGatewayProvider(provider)
+              ? _gatewayModel(spec, byHand: true, role: 'smart')
+              : await _modelOf(spec);
+        },
+      );
+    }
+
+    Summariser? largest(String provider) {
+      final models = eligibleModels(
+        provider,
+        _listings.of(provider)?.models ?? const [],
+      ).where((m) => !m.gone && knownWindow(m) != null);
+      if (models.isEmpty) return null;
+      final best = models.reduce((a, b) => knownWindow(b)! > knownWindow(a)! ? b : a);
+      return may(provider, best.id);
+    }
+
+    final before = _fitBefore?.smart;
+    final chosen = _settings.summariser;
+    return (
+      sessionId: c.value.sessionId,
+      window: window,
+      overhead: overhead,
+      ratio: window == null
+          ? defaultCompactionThresholdRatio
+          : thresholdShare(
+              config.copyWith(thinking: _settings.thinking == 'off' ? null : _settings.thinking),
+              window,
+              overhead,
+            ),
+      model: roles?.smart.model.label ?? _model.label,
+      onDevice: _model.runtime == ModelRuntime.device,
+      previous: before == null ? null : may(before.provider, before.model.id),
+      others: [for (final p in lists?.connected ?? const <String>[]) ?largest(p)],
+      chosen: chosen == null ? null : may(chosen.provider, chosen.id),
+    );
+  }
+
+  Future<void> _prepareFit() {
+    final request = _fitRequest();
+    return request == null ? Future.value() : _fit.prepare(request);
+  }
+
+  /// The open chat fitted once nothing answers in it (a switch of the models, a chat opened, a
+  /// run ended).
+  void _fitSoon() => scheduleMicrotask(() {
+    if (mounted && !(_controller?.value.isRunning ?? true)) unawaited(_prepareFit());
+  });
+
+  void _fitChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// The words "too small for this chat" for a model whose window cannot hold the open one.
+  bool _tooSmall(String provider, String id) {
+    final info = _listings.of(provider)?.models.where((m) => m.id == id).firstOrNull;
+    final window = info == null ? null : knownWindow(info);
+    final config = _lastConfig;
+    if (window == null || _fit.size <= 0 || config == null) return false;
+    final overhead = overheadTokens(config.systemPrompt ?? '');
+    return !historyFits(_fit.size, window, overhead, thresholdShare(config, window, overhead));
   }
 
   /// The app as the declaration reads and changes it (`self_settings.dart`).
@@ -2432,6 +2548,15 @@ class DemoAppState extends State<DemoApp> {
     }
   }
 
+  /// The window a run of [config] is held to: the person's own, else the smallest of the roles'
+  /// models ([_withRoles]).
+  int? _windowOf(AgentConfig config, RolePicks? roles) {
+    final window = roles == null || _settings.contextWindowTokens > 0
+        ? 0
+        : windowOfModels([roles.smart.model, roles.medium.model, roles.cheap.model]);
+    return window > 0 ? window : config.compaction?.contextWindowTokens;
+  }
+
   /// The roles as the app gives them to the core (`agent/build.ts`): Balanced runs the steps,
   /// Smart plans and answers; with more than one model, Fast is the light executor and Smart the
   /// strong one, with escalation. Each model with ITS provider's key, bound to its endpoint.
@@ -2719,6 +2844,7 @@ class DemoAppState extends State<DemoApp> {
           _pending = false;
           current.update(_configFor(stage));
           if (_activeId != model.id) setState(() => _activeId = model.id);
+          _fitSoon();
         }
       }
     } else {
@@ -2741,6 +2867,7 @@ class DemoAppState extends State<DemoApp> {
       _built = stage == null ? '' : key;
       _activeId = stage == null ? null : model.id;
       _swap(created, source: null);
+      _fitSoon();
     }
     _live();
   }
@@ -2785,6 +2912,10 @@ class DemoAppState extends State<DemoApp> {
     }
     if (patch.isNotEmpty) _update(patch, apply: false);
     _drawMenu();
+    final running = c.value.isRunning;
+    if (c.value.sessionId != _fitChat || (_fitRunning && !running)) _fitSoon();
+    _fitChat = c.value.sessionId;
+    _fitRunning = running;
     // A new level of the chip rebuilds too: the config carries the roles' and the models' own
     // thinking only while the chip is at its default.
     if (patch.containsKey('thinking') || (_pending && !c.value.isRunning)) {
@@ -3141,11 +3272,15 @@ class DemoAppState extends State<DemoApp> {
             }
           case 'model':
             final roles = row.tiers ?? const [];
+            final notes = [
+              ...roles.map(tierName),
+              if (_tooSmall(row.provider!, row.model!.id)) tr('chat.tooSmall'),
+            ];
             options.add(
               ComposerModelOption(
                 id: row.id,
                 label: row.model!.label,
-                group: roles.isEmpty ? null : roles.map(tierName).join(' · '),
+                group: notes.isEmpty ? null : notes.join(' · '),
                 section: several ? _nameOf(row.provider!) : null,
               ),
             );
@@ -3390,6 +3525,7 @@ class DemoAppState extends State<DemoApp> {
       t.cancel();
     }
     _searchIndex.dispose();
+    _fit.dispose();
     _deps.mcp.removeListener(_changed);
     if (_deps.mcp case final AppMcpServers mcp when mcp.askPlainHttp == _askPlainHttp) {
       mcp.askPlainHttp = null;
@@ -5477,8 +5613,15 @@ class DemoAppState extends State<DemoApp> {
         // The app's readable column on a wide screen (`.app .awr-chat__body`: 52rem).
         columnMaxWidth: 832,
         // The consent asked before the box lets the message go: Cancel keeps it there. The send
-        // path asks again (`ConsentedAgentController`), answered at once once it is given.
-        beforeSend: c is ConsentedAgentController ? (_) => _gate.ensure() : null,
+        // path asks again (`ConsentedAgentController`), answered at once once it is given. Then
+        // the chat fitted to the run's window, when a switch to a smaller model left it too long.
+        beforeSend: c is ConsentedAgentController
+            ? (_) async {
+                if (!await _gate.ensure()) return false;
+                await _prepareFit();
+                return true;
+              }
+            : null,
         // A link of an answer opens in the platform's browser (a new tab on the web), as the
         // app's `target="_blank"`: only http(s) and mailto, on the person's tap.
         onOpenLink: (href) => _openLink(href, mail: true),
@@ -5587,7 +5730,11 @@ class DemoAppState extends State<DemoApp> {
         // `DeviceImageLine`). A piece the model on this device could not read (another
         // language): said above the composer until dismissed.
         composerBuilder:
-            _readOther == null && _readReplaced == null && _devicePictures == null && waits == null
+            _readOther == null &&
+                _readReplaced == null &&
+                _devicePictures == null &&
+                waits == null &&
+                _fit.notice == null
             ? null
             : (context, _, fallback) => Column(
                 mainAxisSize: MainAxisSize.min,
@@ -5595,6 +5742,14 @@ class DemoAppState extends State<DemoApp> {
                 children: [
                   // A server's models have to be chosen before it answers.
                   ?waits,
+                  // The chat summarised to fit a smaller window, or too long for it.
+                  if (_fit.notice case final notice?)
+                    ComposerNotice(
+                      boxKey: const ValueKey('fit-notice'),
+                      dismissKey: const ValueKey('fit-notice-dismiss'),
+                      text: fitWords(notice),
+                      onDismiss: _fit.dismiss,
+                    ),
                   if (_devicePictures case final pictures?) DeviceImageLine(device: pictures),
                   if (_readOther != null)
                     ReadOtherNotice(

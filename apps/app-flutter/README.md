@@ -111,15 +111,17 @@ has (the app's Voice is not here yet):
   Auto picks for Smart and Balanced - is asked once, never again (`lib/app/unavailable.dart`, the
   app's rule), and the chat says which model, in which role, is not available with this key, with
   "Choose another model"; nothing is switched by itself. What the agent can do: start helper
-  agents (`spawn_subagent`: at most 4 per answer, 2 at once, and none when the context window is
-  16,384 tokens or less), and Google's small decision model for the replanner's continue /
+  agents (`spawn_subagent`: at most 4 per answer, 2 at once), and Google's small decision model for the replanner's continue /
   finish (off until turned on; in use when a Google key is saved and the chat is on Google) - or, "Answered by: On this
   device", a classifier downloaded to the device (see
   [Decisions on this device](#decisions-on-this-device)); and Advanced: thinking, tokens / run,
   tool calls / run, steps / run, rounds / step, the steps of a plan and its revisions, other
   models asked per answer, a step's time limit, the context window, auto-compact with the share
   of the window it starts at and who writes the summaries (a chosen provider is allowed first),
-  and "skip the replanner and the final answer".
+  and "skip the replanner and the final answer". In a window of 16,384 tokens or less the
+  instructions are shorter and there are no helper agents, lessons notebook or `web_fetch`; and a
+  chat too long for the window of a model you switched to is summarised to fit it, by a model
+  that can read it, before your next message - the transcript stays whole.
 - **Images**: which connected provider makes pictures (Off, one that can, or a model on this
   device - see [Pictures on this device](#pictures-on-this-device)), its image model
   ("Automatic" names the app's pick) and what the assistant does when you ask for a picture (Ask
