@@ -292,5 +292,9 @@
   "fl.drop.title": "Hylätäänkö kirjoitettu teksti?",
   "fl.drop.text": "Muihin keskusteluihin kirjoitettu teksti menetetään.",
   "fl.keyRefusedName": "Otsaketta {name} ei voi asettaa.",
-  "fl.appearanceNote": "Lasi muuttuu itsestään umpinaiseksi, kun laitteesi pyytää enemmän kontrastia."
+  "fl.appearanceNote": "Lasi muuttuu itsestään umpinaiseksi, kun laitteesi pyytää enemmän kontrastia.",
+  "fl.talk.readDevice": "Laitteesi äänet lukevat vastaukset ääneen.",
+  "fl.talk.micDenied": "Mikrofoni on estetty tältä sovellukselta. Salli se järjestelmän asetuksissa ja yritä uudelleen.",
+  "fl.talk.hintOpening": "Salli mikrofoni, jos järjestelmä kysyy",
+  "fl.talk.hintSpeaking": "Kuuntelee taas, kun vastaus päättyy"
 }

@@ -297,5 +297,9 @@
   "fl.drop.title": "Descartar o que escreveu?",
   "fl.drop.text": "O que escreveu noutras conversas perde-se.",
   "fl.keyRefusedName": "Não é possível definir {name}.",
-  "fl.appearanceNote": "O vidro fica opaco por si só quando o dispositivo pede mais contraste."
+  "fl.appearanceNote": "O vidro fica opaco por si só quando o dispositivo pede mais contraste.",
+  "fl.talk.readDevice": "As vozes do seu dispositivo leem as respostas em voz alta.",
+  "fl.talk.micDenied": "O microfone está bloqueado para esta aplicação. Autorize-o nas definições do sistema e tente novamente.",
+  "fl.talk.hintOpening": "Autorize o microfone se o sistema pedir",
+  "fl.talk.hintSpeaking": "Volta a ouvir quando a resposta terminar"
 }

@@ -297,6 +297,38 @@ const KINDS: Record<string, 'string' | 'boolean' | 'int' | 'strings' | 'hosts'> 
   preset: 'string',
   theme: 'string',
   enabledSkills: 'strings',
+  voiceChat: 'boolean',
+  voiceChatWay: 'string',
+  voiceChatName: 'string',
+  voiceChatSilenceMinutes: 'int',
+  voiceChatMaxMinutes: 'int',
+  voiceChatStrict: 'boolean',
+  voiceChatAutopilot: 'boolean',
+  voiceChatAutopilotSeenVersion: 'int',
+  voiceChatConsent: 'strings',
+}
+
+/**
+ * A conversation by voice: the same setting names and way ids in both apps. A cloud provider's
+ * permission for its sound means the same here (`provider:<id>` there); a server's is bound to its
+ * address there and is asked again.
+ */
+const flutterVoiceChat = (s: Record<string, unknown>, out: Record<string, unknown>): void => {
+  for (const k of [
+    'voiceChat',
+    'voiceChatName',
+    'voiceChatSilenceMinutes',
+    'voiceChatMaxMinutes',
+    'voiceChatStrict',
+    'voiceChatAutopilot',
+    'voiceChatAutopilotSeenVersion',
+  ])
+    if (Object.hasOwn(s, k)) out[k] = s[k]
+  // Empty there is its default: nothing was chosen.
+  if (s.voiceChatWay) out.voiceChatWay = s.voiceChatWay
+  const agreed = s.voiceChatConsent
+  if (Array.isArray(agreed))
+    out.voiceChatConsent = CLOUD.filter((id) => agreed.includes(`provider:${id}`))
 }
 
 const ofKind = (kind: (typeof KINDS)[string], v: unknown): boolean => {
@@ -549,6 +581,7 @@ export const flutterSettings = (
   // The sites with keys: the same record (`checkSettings` holds it to this app's rules).
   if (Array.isArray(s.siteKeys) && s.siteKeys.length) out.siteKeys = s.siteKeys
   if (Array.isArray(s.selfSettingsOff)) out.selfSettingsOff = s.selfSettingsOff
+  flutterVoiceChat(s, out)
   if (flag('helpers') !== undefined) out.subagents = flag('helpers')
   if (flag('learning') !== undefined) out.memory = flag('learning')
   if (text('pictures')) out.pictures = text('pictures')

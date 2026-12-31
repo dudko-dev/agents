@@ -297,5 +297,9 @@
   "fl.drop.title": "Abandonner ce qui est saisi?",
   "fl.drop.text": "Ce qui est saisi dans les autres discussions est perdu.",
   "fl.keyRefusedName": "Impossible de définir {name}.",
-  "fl.appearanceNote": "Le verre devient opaque de lui-même quand votre appareil demande plus de contraste."
+  "fl.appearanceNote": "Le verre devient opaque de lui-même quand votre appareil demande plus de contraste.",
+  "fl.talk.readDevice": "Les voix de votre appareil lisent les réponses à voix haute.",
+  "fl.talk.micDenied": "Le microphone est bloqué pour cette application. Autorisez-le dans les réglages du système, puis réessayez.",
+  "fl.talk.hintOpening": "Autorisez le microphone si le système le demande",
+  "fl.talk.hintSpeaking": "Écoute de nouveau quand la réponse est terminée"
 }

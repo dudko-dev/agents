@@ -104,6 +104,15 @@ const everySetting = <String, Object?>{
   'skin': 'default',
   'preset': 'paper',
   'theme': 'light',
+  'voiceChat': false,
+  'voiceChatWay': 'chain',
+  'voiceChatName': 'Friend',
+  'voiceChatSilenceMinutes': 5,
+  'voiceChatMaxMinutes': 60,
+  'voiceChatStrict': true,
+  'voiceChatAutopilot': false,
+  'voiceChatAutopilotSeenVersion': 2,
+  'voiceChatConsent': ['provider:google'],
 };
 
 /// The role choices and the fine settings of models, beside the settings.

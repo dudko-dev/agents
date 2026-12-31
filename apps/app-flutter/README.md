@@ -90,7 +90,7 @@ goes on), quitting on a computer (closing the window too), Android's Back from t
 closing or reloading the web page (the browser's own question). Connecting a server and turning
 saved chats off ask about text typed in the other chats too, answers or none. An agent on a server
 goes on without the app, so quitting does not ask about it. An update and a newer web build wait
-until no chat answers, the one on screen from a server too, and nothing is typed and unsent in any
+until no chat answers, the one on screen from a server too, no conversation by voice is on, and nothing is typed and unsent in any
 chat. While
 everything is deleted the app takes no press. A backup has every chat with what it has so far. On
 a phone the chats run in the background as the one on the screen does, and what each has answered
@@ -99,7 +99,7 @@ is saved as the app leaves the screen.
 **Settings** - a screen above the chat with Back, Close and the app's pill tabs; Back (and the
 system's Back) goes one level up, Close (and Esc) back to the chat, and text typed into a form
 and not saved (a key, a token, a skill under review) is asked about first. The tabs of what this app
-has (the app's Voice is not here yet):
+has:
 
 - **Providers**: each provider with "Connected" / "Answers in the chat", Use for the chat,
   Connect / Change and Remove the key (or Disconnect a server); your servers, each its own row.
@@ -1293,6 +1293,102 @@ What the platforms need for it (already in this app):
   and `NSPhotoLibraryUsageDescription` (the picker of pictures).
 - macOS, both `.entitlements`: `com.apple.security.device.audio-input`.
 
+### The sound of a voice conversation
+
+`lib/engines/live_audio/`: the microphone as a stream and the loudspeaker that
+`package:dudko_agent_flutter/voice_session.dart` asks its host for (`GeminiLiveAudio`,
+`platformLiveAudio()`). Only [a conversation by voice](#a-conversation-by-voice) opens the
+microphone through it.
+
+No dependency was added. `record` streams 16-bit PCM at 16 kHz; `audioplayers` plays whole files
+only, so what the agent says goes to each system's own player for raw samples:
+
+| Platform   | Microphone                                      | Echo cancelled by                                  | Loudspeaker (24 kHz)                              |
+| ---------- | ----------------------------------------------- | -------------------------------------------------- | ------------------------------------------------- |
+| Web        | `getUserMedia` and an AudioWorklet              | the browser                                        | Web Audio                                         |
+| Android    | `record_android`, the source and mode of a call | the system (`AcousticEchoCanceler`)                | AAudio by `dart:ffi`; Android 8.0 or newer        |
+| iOS, macOS | `record_darwin`                                 | Apple's voice processing                           | Audio Queue Services by `dart:ffi`                |
+| Windows    | `record_windows`                                | nothing                                            | `waveOut` by `dart:ffi`                           |
+| Linux      | `parecord`                                      | PulseAudio's filter modules; PipeWire: none        | `pacat` (`pulseaudio-utils`, as for the recorder) |
+
+- **Speaking over the agent** (barge-in) stops the sound at once. Where nothing cancels the echo
+  the microphone would hear the agent and stop it: there what is heard while the agent sounds is
+  replaced by silence, `liveAudioBargeIn` is false, and a button stops the agent.
+- **An open microphone hears, and the agent is heard.** Five seconds without a sound from the
+  microphone (a phone call, another program that took it), or with a loudspeaker that stands still
+  in the middle of an answer, end the session. A shorter interruption is waited out.
+- Nothing is written to disk. Closing lets the microphone go, also while it is still opening.
+- Android: the sound stays in headphones that are there when the conversation starts, and comes from
+  the loudspeaker otherwise. Headphones connected during a conversation get the sound from the next
+  conversation on: until then it stays on the loudspeaker.
+  `MODIFY_AUDIO_SETTINGS` (`AndroidManifest.xml`) is for that and for the mode of a call; it is
+  granted with the app. A voice message is recorded by a Bluetooth headset from Android 12 on; before
+  it that would take this permission, and the recorder does not use it.
+- iOS, macOS: on the loudspeaker the microphone may hear the agent. Apple's voice processing is made
+  for the sound of its own unit, and the agent's voice comes from an Audio Queue. Headphones avoid it.
+- A provider's text-to-speech for `say` and for questions must give WAV off the web (`decode`).
+
+## A conversation by voice
+
+Speak to the agent and hear it answer, with the chat going on underneath: your words and its
+answers are ordinary messages of the chat. It is on from the start: wherever one of the two ways
+below can work, its button stands in the message box in Send's place while there is nothing to
+send ("/voice" does the same), and Settings → Voice → Conversation switches it off. Nothing
+listens before you press it, a press meant for Stop or Send never counts, a bar says that it
+listens for as long as it does, and no sound is stored. It works with an agent on this device, not with a server
+you connected.
+
+Two ways, chosen there:
+
+- **Streaming** (with your Google key): the microphone goes to Google's live model, which hears,
+  answers and speaks in one voice.
+- **Recognition and read aloud**: your speech to text turns what you say into words (a provider
+  with your key, your own server, or a model on this device, which sends nothing), the chat's
+  agent answers, and your read aloud choice reads the answer (the device's voices, a model on
+  this device, or a provider, which receives the text).
+
+The settings also have the name it answers to, how long a silence ends it (3 minutes; silence
+counts only while the agent and its helpers are idle), the longest it may run (30 minutes), and
+two switches: **autopilot** (on: actions run at once while you talk, ones that cannot be undone
+too - writing or deleting a file of the app's workspace keeps no earlier version -, a badge says
+so, and a warning is shown before the first time if the chat's own mode asks) and **a spoken yes
+needs a number** (to allow an action by voice you say yes and the number you hear).
+
+Still asked on autopilot: a change of the app's own settings, a site off your list, a server's
+skill and code run under it, an action you have a rule for, and a request older than the
+conversation. A question is short - what will be done and the one thing that tells which - and the
+card on screen has everything. A "yes" said over the question has it asked once more, words that
+only say yes are never taken for a request, and the question heard back through the microphone is
+no answer. The first 2.5 seconds of the assistant's sound cannot be spoken over (the echo canceller
+needs them), and a streamed voice starts 0.2 s later, up to 0.4 s where it keeps running out.
+
+One request runs at a time, as the chat's own run: the app does not run background tasks by voice.
+
+Before the first conversation that sends sound to a provider the app asks, naming who gets the
+sound and who reads the answers. That permission is kept in this setting, apart from the consent
+for your messages; for your own server it holds for its address only. It is forgotten when you
+switch the conversation off, or withdraw that provider under Your data. Those questions, like the
+start dialog's own buttons, take no press for their first 700 ms: a double tap agrees to nothing.
+
+The conversation's settings go into a backup and come back from one, between this app and the web
+app in both directions, the permissions for cloud providers included. A permission for your own
+server is never taken from a backup: it is asked again. The app still asks its own consent before
+your messages go to a provider.
+
+It ends when you press End, when you open Settings or another screen over the chat, when you open
+or start another chat (a request still being answered goes on in the chat you left), and - on
+Android, iOS, macOS, Linux and Windows - when you leave the app, which includes a phone locking its
+screen: the app does not keep the screen on. The web build keeps it while the tab is hidden. A model
+picked from the chat's menu keeps it going, unless the new one would get your words or your voice
+without your permission: then the conversation ends, and starting it again asks first. Other programs' sound is not paused for a
+conversation. Where nothing cancels the echo (see
+[The sound of a voice conversation](#the-sound-of-a-voice-conversation)) you stop the agent with a
+button instead of speaking over it.
+
+Android needs 8.0 or newer for it: on Android 7 the button shows and starting fails.
+
+**Not yet run on a device with a microphone**, nor against Google's servers.
+
 ## Voice
 
 Settings → Voice, as the app has it (`lib/app/voice.dart`, `lib/app/voice_ui.dart`):
@@ -1628,15 +1724,15 @@ always the newest. A window left open asks the server when it is shown again and
 while it is: the site's build names itself in the page (`<meta name="app-build">`, written by
 `apps/site/scripts/flutter-app.mjs`). A newer build is loaded at once when nothing would be lost;
 while something would (an answer being written, a draft, a typed field, a dialog, a recording, a
-download) a band offers **Reload**, and the page is loaded by itself as soon as that has gone.
+conversation by voice, a download) a band offers **Reload**, and the page is loaded by itself as soon as that has gone.
 
 **What the person sees.** At each launch the app asks
 `https://agent.dudko.dev/api/version`; a failure then is silent. A newer version shows a band over
 the screens with **Update** and **Skip this version**. Settings → App and data → Updates has the
 switch that turns the checks off and **Check for updates**, which says why when it fails. **Update**
 downloads, verifies, unpacks, quits and starts the new version. It does not quit while a chat (any
-of them) is being answered, something is typed or attached and not sent in any chat, or a model is
-downloading: the band says so and waits for **Restart now**.
+of them) is being answered, a conversation by voice is on, something is typed or attached and not
+sent in any chat, or a model is downloading: the band says so and waits for **Restart now**.
 
 **What the server publishes.** `/api/version` answers
 `{"version", "released", "artifacts": [{"name", "url", "sha256", "bytes"}]}`, `url` on the same

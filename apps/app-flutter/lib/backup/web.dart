@@ -14,11 +14,13 @@ import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:dudko_agent_flutter/voice_session.dart' show cleanAssistantName;
 
 import '../app/listings.dart' show listedProviders;
 import '../app/look.dart';
 import '../app/tuning.dart' show parseRoleTuning, parseTunings, storedRoleTuning, tuningKey;
 import '../decisions/decision_models.dart' show decisionModels;
+import '../privacy/consent.dart' show Recipient;
 import '../search/embed.dart' show embeddingProviderIds;
 import '../servers/gateway.dart';
 import '../servers/in_use.dart' show ModelUse;
@@ -30,6 +32,7 @@ import '../settings/sites.dart' show chatSitesMax;
 import '../skills/import.dart';
 import '../speech/stt_catalog.dart' show deviceSpeechModels;
 import '../tts/tts_catalog.dart' show deviceTtsModels;
+import '../voice_chat/logic.dart' show voiceWayChain, voiceWayLive;
 import 'format.dart';
 import 'keys.dart';
 
@@ -247,6 +250,23 @@ Object? webChat(Object? value, WebNotes notes) {
 
 // ── settings and models ───────────────────────────────────────────────────────────────────────
 
+/// The kinds of the web's settings of a conversation by voice.
+bool _voiceChatKinds(Map<Object?, Object?> s) {
+  bool opt(String k, bool Function(Object?) ok) => !s.containsKey(k) || ok(s[k]);
+  bool str(Object? v, int max) => v is String && v.length <= max;
+  return const [
+        'voiceChat',
+        'voiceChatStrict',
+        'voiceChatAutopilot',
+      ].every((k) => opt(k, (v) => v is bool)) &&
+      opt('voiceChatAutopilotSeenVersion', (v) => v is num) &&
+      opt('voiceChatWay', (v) => str(v, 16)) &&
+      opt('voiceChatName', (v) => str(v, 200)) &&
+      opt('voiceChatSilenceMinutes', (v) => v is num) &&
+      opt('voiceChatMaxMinutes', (v) => v is num) &&
+      opt('voiceChatConsent', (v) => v is List && v.length <= 40 && v.every((p) => str(p, 64)));
+}
+
 /// A web field of the settings checked for its kind as the web's `SettingsSchema` declares it:
 /// a field of another kind fails the whole part (as it fails the web app's own check).
 bool _webSettingsKinds(Map<Object?, Object?> s) {
@@ -277,6 +297,7 @@ bool _webSettingsKinds(Map<Object?, Object?> s) {
             ),
       ) &&
       opt('autoAcross', (v) => v is bool) &&
+      _voiceChatKinds(s) &&
       opt('skillsOff', (v) => v is List && v.length <= 200 && v.every((n) => str(n, 64))) &&
       opt('selfSettingsOff', (v) => v is List && v.length <= 50 && v.every((n) => str(n, 64))) &&
       opt('pinnedModels', (v) => v is List) &&
@@ -365,6 +386,35 @@ Map<String, Object?> _migrated(Map<Object?, Object?> raw) {
   return s;
 }
 
+/// A conversation by voice, past its switches: the same way ids and bounds in both apps.
+void _voiceChat(Map<Object?, Object?> s, Map<String, Object?> out) {
+  if (s['voiceChatWay'] case final String way when way == voiceWayLive || way == voiceWayChain) {
+    out['voiceChatWay'] = way;
+  }
+  if (s['voiceChatName'] case final String name) {
+    out['voiceChatName'] = cleanAssistantName(name) ?? '';
+  }
+  if (s['voiceChatSilenceMinutes'] case final num minutes when minutes.isFinite) {
+    out['voiceChatSilenceMinutes'] = minutes.round().clamp(1, 60);
+  }
+  if (s['voiceChatMaxMinutes'] case final num minutes when minutes.isFinite) {
+    out['voiceChatMaxMinutes'] = minutes.round().clamp(1, 120);
+  }
+  // A whole number only, as the web app reads it: anything else says no warning was seen.
+  if (s['voiceChatAutopilotSeenVersion'] case final num seen
+      when seen.isFinite && seen == seen.roundToDouble()) {
+    out['voiceChatAutopilotSeenVersion'] = seen.toInt().clamp(0, 1000);
+  }
+  if (s['voiceChatConsent'] case final List<Object?> agreed) {
+    // A cloud provider's permission for its sound means the same here. A server's is kept under
+    // its address here, which the web's id does not say: it is asked again.
+    out['voiceChatConsent'] = [
+      for (final id in agreed)
+        if (id is String && listedProviders.contains(id)) Recipient.provider(id, id).key,
+    ].take(16).toList();
+  }
+}
+
 /// The web's settings (any version), the web's model records (`models.json`, read loosely: the
 /// image model per provider, the roles of a backup before version 4) and the names of the skills
 /// that come back - mapped to this app's settings record (`{v, set}`), then [checkSettings].
@@ -418,10 +468,12 @@ Part<Map<String, Object?>> webSettings(
   if (language != null && language != 'auto') out['lang'] = language;
   for (final k in const [
     'imageGeneration', 'webSearch', 'dictation', 'voiceMessages', 'readAloud', 'localSearch', //
-    'runJs', 'runSql', 'workspace', 'egress', 'selfSettings', 'askUser',
+    'runJs', 'runSql', 'workspace', 'egress', 'selfSettings', 'askUser', //
+    'voiceChat', 'voiceChatStrict', 'voiceChatAutopilot',
   ]) {
     if (flag(k) case final v?) out[k] = v;
   }
+  _voiceChat(s, out);
   if (text('egressAllow') case final v?) out['egressAllow'] = v;
   if (s['egressFromChat'] case final List<Object?> v) out['egressFromChat'] = v;
   // The picker's pinned and recent models: the same `{ provider, id }`.

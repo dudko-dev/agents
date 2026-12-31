@@ -292,5 +292,9 @@
   "fl.drop.title": "Qillqasqaykita wischunkichu?",
   "fl.drop.text": "Huk rimanakuykunapi qillqasqaykim chinkanqa.",
   "fl.keyRefusedName": "{name} mana churakuyta atinchu.",
-  "fl.appearanceNote": "Qispiqa kikinmanta hunt'asqa kapun, aparatoyki aswan chiqanchayta mañakuptin."
+  "fl.appearanceNote": "Qispiqa kikinmanta hunt'asqa kapun, aparatoyki aswan chiqanchayta mañakuptin.",
+  "fl.talk.readDevice": "Aparatoykipa kunkankunam kutichiyta sinchi ñawinchan.",
+  "fl.talk.micDenied": "Kay app nisqapaq micrófono harkasqa. Sistemapa allichayninpi saqiy, hinaspa yapamanta ruway.",
+  "fl.talk.hintOpening": "Sistema tapusuptiyki micrófonota saqiy",
+  "fl.talk.hintSpeaking": "Kutichiy tukuptin yapamanta uyarin"
 }
