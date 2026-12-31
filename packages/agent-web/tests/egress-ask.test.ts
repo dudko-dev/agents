@@ -543,6 +543,16 @@ test('guard: in a run with a grant a site question waits for the person, however
   }
 })
 
+test('guard: the yes to a run’s tool list is no yes to a site off the allow list', async () => {
+  for (const mode of ['autopilot', 'ask-writes'] as const) {
+    const x = await setup({ rounds: [['https://example.com/a']], answer: no, mode })
+    await x.agent.run('read the pages', { toolGrant: ['web_fetch'], toolGrantApproved: true })
+    assert.equal(x.asked.length, 1)
+    assert.ok(x.asked[0].site)
+    assert.deepEqual(x.net.urls(), [])
+  }
+})
+
 test('guard: stopping the run ends an open question and the calls waiting on it', async () => {
   const stop = new AbortController()
   const reasons: string[] = []

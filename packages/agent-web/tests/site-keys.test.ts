@@ -2213,3 +2213,53 @@ test('reading only: a set-up site leaves the schema and the consent of the tool 
   })
   assert.equal(writes.readOnly, false, 'a tool that may write is not marked read-only')
 })
+
+// A schedule's run is given its tools with the person's yes (`toolGrantApproved`). That yes is to
+// a list of names: it never answers a write made with the person's key to a site.
+test('guard: the yes to a run’s tool list is no yes to a write with a site’s key', async () => {
+  const x = await agentOf({ calls: [[GET], [POST]], answer: () => false })
+  await x.agent.run('do it', { toolGrant: ['web_fetch'], toolGrantApproved: true })
+  assert.deepEqual(
+    x.asked.map((r) => [r.toolName, r.siteWrite?.method]),
+    [['web_fetch', 'POST']],
+  )
+  assert.deepEqual(
+    x.net.seen.map((r) => r.method),
+    ['GET'],
+  )
+  // Autopilot writes unasked, as for any run.
+  const y = await agentOf({ calls: [[POST]], mode: 'autopilot', answer: () => false })
+  await y.agent.run('do it', { toolGrant: ['web_fetch'], toolGrantApproved: true })
+  assert.deepEqual([y.asked.length, y.net.seen.length], [0, 1])
+})
+
+test('guard: nor to a write a subagent makes with a `web_fetch` lent to it', async () => {
+  const net = web()
+  const asked: ToolApprovalRequest[] = []
+  const egress: IEgressPolicy = { siteHeaders: SITES, fetch: net.fetchImpl }
+  const agent = await createAgent({
+    logLevel: 'silent',
+    model: scriptedModel(delegating).model,
+    tools: {
+      helper: createSubagentTool({
+        name: 'h',
+        description: 'Delegate',
+        config: { model: scriptedModel(rounds([[POST]])).model },
+        tools: { web_fetch: createWebFetchTool({ policy: egress }) },
+      }),
+    },
+    toolApproval: {
+      mode: 'ask-writes',
+      onRequest: (req) => {
+        asked.push(req)
+        return false
+      },
+    },
+  })
+  await agent.run('do it', { toolGrant: ['helper', 'web_fetch'], toolGrantApproved: true })
+  assert.deepEqual(
+    asked.map((r) => [r.toolName, r.siteWrite?.method]),
+    [['web_fetch', 'POST']],
+  )
+  assert.equal(net.seen.length, 0)
+})

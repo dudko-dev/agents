@@ -119,10 +119,11 @@ interface Run {
   host?: ReturnType<typeof appOf>
   /** Before the person answers. */
   whileAsked?: () => void
+  options?: Parameters<Awaited<ReturnType<typeof createAgent>>['run']>[1]
 }
 
 /** One run in which the executor makes `calls` one after another; what was asked and answered. */
-const run = async ({ calls, decide, config, host = appOf(), whileAsked }: Run) => {
+const run = async ({ calls, decide, config, host = appOf(), whileAsked, options }: Run) => {
   const requests: ToolApprovalRequest[] = []
   const events: AgentEvent[] = []
   const offered: string[][] = []
@@ -157,7 +158,7 @@ const run = async ({ calls, decide, config, host = appOf(), whileAsked }: Run) =
       ...config?.toolApproval,
     },
   })
-  const result = await agent.run('Do it', { onEvent: (e) => events.push(e) })
+  const result = await agent.run('Do it', { ...options, onEvent: (e) => events.push(e) })
   const results = result.trace.flatMap((s) => s.toolCalls).map((c) => c.output as any)
   return { ...host, agent, requests, events, results, offered, result }
 }
@@ -243,6 +244,27 @@ test('host settings: asked in autopilot and past an allow rule; the card is the 
     applies: 'next-message',
     undoable: true,
   })
+})
+
+test('guard: the yes to a run’s tool list is no yes to a change of the app', async () => {
+  for (const mode of ['autopilot', 'ask-writes'] as const) {
+    const { requests, state, done } = await run({
+      calls: [set('theme', 'dark'), { name: 'run_app_action', args: { action: 'server_off' } }],
+      decide: () => ({ approved: false }),
+      config: { toolApproval: { mode } },
+      options: {
+        toolGrant: ['set_app_setting', 'run_app_action'],
+        toolGrantApproved: true,
+      },
+    })
+    assert.deepEqual(
+      requests.map((r) => r.toolName),
+      ['set_app_setting', 'run_app_action'],
+    )
+    assert.equal(state.theme, 'light')
+    assert.equal(state.server, true)
+    assert.deepEqual(done, [])
+  }
 })
 
 test('host settings: decideToolPermission never says "allow" of a tool asked every time', () => {
