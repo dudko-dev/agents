@@ -622,7 +622,7 @@ SpeakText createAudioSpeaker({
     void end([Object? error]) {
       if (playback.over) return;
       controller.abort();
-      unawaited(audio.stop().catchError((_) {}));
+      Future.sync(audio.stop).ignore();
       playback.end(error);
     }
 

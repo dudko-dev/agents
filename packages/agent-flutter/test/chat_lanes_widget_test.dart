@@ -955,6 +955,42 @@ void main() {
     await rig.close();
   });
 
+  testWidgets('GUARD: what is written as a deleted chat is left is forgotten with it', (
+    tester,
+  ) async {
+    final memory = MemoryStore();
+    final rig = await _rig(
+      tester,
+      create: (config) => LocalAgentController(
+        AgentConfig(
+          model: config.model,
+          planning: false,
+          synthesize: true,
+          logLevel: 'silent',
+          memory: memory,
+        ),
+        backgroundRuns: const BackgroundRuns(),
+      ),
+    );
+    final a = await rig.ask('a');
+    await rig.finish('a');
+    Future<int> kept() async => (await tester.runAsync(() => memory.load(a)))!.length;
+    expect(await kept(), greaterThan(0));
+    // What a conversation by voice does with what it had not written yet, as its chat is left.
+    var left = false;
+    rig.c.addListener(() {
+      if (left || rig.shown == a) return;
+      left = true;
+      rig.c.record(user: 'said aloud', assistant: 'noted', sessionId: a);
+    });
+    await rig.tap(find.descendant(of: _row(a), matching: find.byType(ChatIconButton)));
+    await rig.until(() => _row(a).evaluate().isEmpty, 'the row gone');
+    await rig.settle();
+    expect(left, isTrue);
+    expect(await kept(), 0);
+    await rig.close();
+  });
+
   testWidgets('over the limit the box says so and keeps the words and the attachments', (
     tester,
   ) async {
