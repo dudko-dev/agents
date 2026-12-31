@@ -127,7 +127,8 @@ export const siteCardSummary = (
 export interface SiteToolDeps {
   send: SendToWorker
   rules: () => SiteRules
-  mode: () => ToolApprovalMode
+  /** The calling run's mode (`PageToolDeps.mode`). */
+  mode: PageToolDeps['mode']
   /** The person's switch, read at each call. */
   enabled: () => boolean
   onAsk?: PageToolDeps['onAsk']
@@ -149,7 +150,8 @@ export const createSiteTools = (deps: SiteToolDeps): Record<SiteTool, AgentTool>
     shown: Record<string, string>,
   ): Promise<void> => {
     const rule = ruleFor(deps.rules(), t.url)
-    const decision = siteToolConsent({ tool, rule, mode: deps.mode() })
+    const mode = deps.mode(options, tool === 'site_tools_list')
+    const decision = siteToolConsent({ tool, rule, mode })
     if (decision === 'deny')
       throw new PageToolError(
         rule === 'deny'
@@ -162,7 +164,8 @@ export const createSiteTools = (deps: SiteToolDeps): Record<SiteTool, AgentTool>
       throw new PageToolError("this call needs the person's consent, and nobody can be asked here")
     const card = { tab: tabLabel(t), ...shown }
     assertShowable(siteCardSummary(tool, { ...card, site: t.site }), shown)
-    const done = tool === 'site_tools_list' && rule === 'ask' ? deps.onAsk?.(t.site) : undefined
+    const done =
+      tool === 'site_tools_list' && rule === 'ask' ? deps.onAsk?.(t.site, ctx.sessionId) : undefined
     try {
       await ctx.approve(pageGateName(tool, t.site), card, tool === 'site_tools_list', () =>
         siteCardSummary(tool, { ...card, site: t.site }),

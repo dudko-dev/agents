@@ -1,7 +1,7 @@
 import { Fragment, useSyncExternalStore } from 'react'
 import { isSiteRule, ruleFor, SITE_RULE_VALUES } from '../site-rules.ts'
 import { RULE_LABEL } from './BrowserTab.tsx'
-import { activeRule, getSnapshot, grant, setRule, subscribe } from './browser.ts'
+import { activeRule, askingIn, getSnapshot, grant, setRule, subscribe } from './browser.ts'
 
 /**
  * A site's name in the bar, whole: one longer than the room takes more lines, broken after a dot
@@ -25,16 +25,17 @@ const Host = ({ name }: { name: string }) => (
 /**
  * Above the composer:
  *
- * - while a page tool's card waits because a site's rule is Ask (every read and action on that
- *   site is asked, in every chat mode - Auto too), why, and "Always allow on <site>": the site's
- *   rule set to Allow by the person's own click (the card in the chat still waits for its answer);
+ * - while a page tool's card of the chat shown waits because a site's rule is Ask (every read and
+ *   action on that site is asked, in every chat mode - Auto too), why, and "Always allow on
+ *   <site>": the site's rule set to Allow by the person's own click (the card in the chat still
+ *   waits for its answer);
  * - else the active tab's site - "Allow on <site>" while the agent cannot read it (Chrome asks;
  *   the click is the gesture it needs), or its rule. Nothing for a browser page, an extension page
  *   or the stores (`guard.ts`).
  */
-export const SiteBar = () => {
+export const SiteBar = ({ chat }: { chat: string }) => {
   const s = useSyncExternalStore(subscribe, getSnapshot)
-  const asking = s.asking
+  const asking = askingIn(s, chat)
   if (asking && ruleFor(s.rules, `https://${asking}/`) === 'ask')
     return (
       <div

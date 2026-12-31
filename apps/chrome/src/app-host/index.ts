@@ -61,7 +61,7 @@ const useRunTools = (context: HostRunContext): HostRunTools => {
       ...createPageTools({
         send: sendToWorker,
         rules: currentRules,
-        mode: () => at.current.mode(),
+        mode: (options, readOnly) => at.current.mode(options, readOnly),
         seesPictures: () => at.current.seesPictures(),
         prepare: preparePicture,
         onAsk: askingOn,
@@ -75,7 +75,7 @@ const useRunTools = (context: HostRunContext): HostRunTools => {
     createSiteTools({
       send: sendToWorker,
       rules: currentRules,
-      mode: () => at.current.mode(),
+      mode: (options, readOnly) => at.current.mode(options, readOnly),
       enabled: webmcpOn,
       onAsk: askingOn,
     }),

@@ -276,8 +276,11 @@ export interface PageToolDeps {
   send: SendToWorker
   /** The person's site rules, read at each call. */
   rules: () => SiteRules
-  /** The chat's consent mode right now. */
-  mode: () => ToolApprovalMode
+  /**
+   * The consent mode of the run that makes this call, right now (given the call's own options):
+   * of its chat, never of the chat on screen.
+   */
+  mode: (options: unknown, readOnly: boolean) => ToolApprovalMode
   /** Whether the model's adapter can see a picture in a tool result. */
   seesPictures: () => boolean
   /** Makes the capture into the picture the model reads (browser-only: `pictures.ts`). */
@@ -290,10 +293,11 @@ export interface PageToolDeps {
   ) => Promise<{ picture: EncodedPicture; preview: string }>
   /**
    * A card is about to be shown because the SITE's rule is Ask (not for a secret field, which asks
-   * on every site): the panel offers the person that site's rule beside it. The returned function
-   * is called when the card is answered. Informs only - it decides nothing.
+   * on every site): the panel offers the person that site's rule beside it, in the chat that asks
+   * (`chat`). The returned function is called when the card is answered. Informs only - it decides
+   * nothing.
    */
-  onAsk?: (site: string) => () => void
+  onAsk?: (site: string, chat?: string) => () => void
   /** Tells of each tab that closes: its picture is dropped. */
   onTabClosed?: (drop: (tabId: number) => void) => void
 }
@@ -495,7 +499,7 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
     card: Record<string, unknown>,
     destination?: string,
   ): Promise<void> => {
-    const mode = deps.mode()
+    const mode = deps.mode(options, kind === 'read')
     const sites = [target.url, ...(destination !== undefined ? [destination] : [])]
     const decisions = sites.map((url) => ({
       url,
@@ -522,7 +526,7 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
     const asked = decisions.find((d) => d.decision !== 'allow' && d.rule === 'ask')
     const done =
       kind !== 'secret' && kind !== 'code' && asked
-        ? deps.onAsk?.(siteOf(asked.url) ?? gateSite)
+        ? deps.onAsk?.(siteOf(asked.url) ?? gateSite, ctx.sessionId)
         : undefined
     try {
       await ctx.approve(gateName, shown, kind === 'read', () => pageCardSummary(tool, shown, kind))

@@ -48,3 +48,16 @@ test('the panel registers the page-context script again at start while it is sha
   pageListeners.get('pagehide')!()
   assert.deepEqual(sent.at(-1), { op: 'debugger_detach', args: { own: true } })
 })
+
+// The panel shows one chat while others answer: a card of a chat that is not shown is not seen.
+test('the site bar explains a card of the chat shown only, each until it is answered (mutation: any chat’s card → fails)', async () => {
+  const browser = await import('../src/app-host/browser.ts')
+  const shown = (chat: string) => browser.askingIn(browser.getSnapshot(), chat)
+  const a = browser.askingOn('a.example', 'chat-a')
+  const b = browser.askingOn('b.example', 'chat-b')
+  assert.deepEqual(['chat-a', 'chat-b', 'chat-c'].map(shown), ['a.example', 'b.example', undefined])
+  b()
+  assert.equal(shown('chat-a'), 'a.example', 'one answered leaves the other’s')
+  a()
+  assert.equal(shown('chat-a'), undefined)
+})
