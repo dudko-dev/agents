@@ -1743,3 +1743,70 @@ class ChatPanelHead extends StatelessWidget {
     );
   }
 }
+
+/// A question before something that cannot be taken back: Cancel (focused) and the red button.
+/// True only when the red button is pressed.
+Future<bool> chatConfirm(
+  BuildContext context, {
+  required Key key,
+  required String words,
+  required String confirm,
+  Key? confirmKey,
+}) async {
+  final theme = AgentChatTheme.of(context);
+  final labels = AgentLabels.of(context);
+  final sure = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AgentChatThemeScope(
+      theme: theme,
+      child: AgentLabelsScope(
+        labels: labels,
+        child: Dialog(
+          key: key,
+          backgroundColor: theme.bg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(theme.radius),
+            side: BorderSide(color: theme.border),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            // Taller than the screen (large text, a low window), it scrolls.
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(words, style: theme.text()),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ChatButton(
+                        label: labels.t('cancel'),
+                        autofocus: true,
+                        minHeight: 40,
+                        onPressed: () => Navigator.of(ctx).pop(false),
+                      ),
+                      ChatButton(
+                        key: confirmKey,
+                        label: confirm,
+                        danger: true,
+                        filled: true,
+                        minHeight: 40,
+                        onPressed: () => Navigator.of(ctx).pop(true),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  return sure == true;
+}

@@ -1,5 +1,5 @@
 // The permissions of a server's tools on the servers screen (`McpServersPanel`): what may destroy
-// data is warned before it is allowed for good.
+// data is warned before it is allowed for good, and a removal is asked about.
 
 import 'dart:convert';
 
@@ -128,5 +128,45 @@ void main() {
       'files__look': ToolPermission.allow,
       'files__note': ToolPermission.allow,
     });
+  });
+
+  testWidgets('removing a server asks first, by the panel or the host', (tester) async {
+    final servers = await connected(tester, FakeMcp([toolOf('look')]));
+    await pumpPanel(tester, servers);
+    final remove = find.text('Remove this server');
+    await press(tester, remove);
+    expect(
+      find.text('Remove files from this device, with its headers and sign-in?'),
+      findsOneWidget,
+    );
+    await press(tester, find.text('Cancel'));
+    expect(servers.server('files'), isNotNull);
+
+    // The host's own question instead of the panel's.
+    final asked = <String>[];
+    var answer = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: McpServersPanel(
+            servers: servers,
+            confirmRemove: (_, server) async {
+              asked.add(server.name);
+              return answer;
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await press(tester, remove);
+    expect(asked, ['files']);
+    expect(find.byKey(const ValueKey('mcp-remove')), findsNothing);
+    expect(servers.server('files'), isNotNull);
+    answer = true;
+    await press(tester, remove);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(servers.server('files'), isNull);
   });
 }
