@@ -156,7 +156,7 @@ void _tests() {
       expect(s['imageProvider'], 'openai');
       expect(s['imageModel'], 'gpt-image-fake-1');
       expect(s['dictationEngine'], 'platform');
-      expect(s['voiceMessages'], false);
+      expect(s.containsKey('voiceMessages'), isFalse, reason: 'no such setting');
       expect(s['sttProvider'], 'openai');
       expect(s['sttModel'], 'whisper-fake-1');
       expect(s['ttsVoice'], 'Kore');

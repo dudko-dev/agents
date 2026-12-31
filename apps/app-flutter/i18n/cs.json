@@ -306,5 +306,6 @@
   "fl.talk.readDevice": "Odpovědi čtou nahlas hlasy vašeho zařízení.",
   "fl.talk.micDenied": "Mikrofon je pro tuto aplikaci zablokovaný. Povolte ho v nastavení systému a zkuste to znovu.",
   "fl.talk.hintOpening": "Pokud se systém zeptá, povolte mikrofon",
-  "fl.talk.hintSpeaking": "Znovu poslouchá, až odpověď skončí"
+  "fl.talk.hintSpeaking": "Znovu poslouchá, až odpověď skončí",
+  "fl.talk.turnsLead": "Bez rukou: po pauze se to, co řeknete, odešle do chatu jako zpráva a odpověď se přečte nahlas. Čtení zastavíte tlačítkem a pak řeknete „dočti“. Když asistent pracuje, mikrofon je vypnutý."
 }

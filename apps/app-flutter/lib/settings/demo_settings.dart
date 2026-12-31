@@ -252,8 +252,8 @@ class DemoSettings {
   int get voiceChatTaskTokens => _v('voiceChatTaskTokens');
 
   /// Voice (Settings → Voice), as the app has it: the provider that turns speech into text and
-  /// its model ('' : the app's pick); voice messages (an attached recording transcribed by that
-  /// model before the assistant reads it); a Listen button on each answer, read by this device's
+  /// its model ('' : the app's pick; an attached recording is transcribed by that model before
+  /// the assistant reads it); a Listen button on each answer, read by this device's
   /// voices ('device', the default: free, on the device) or a provider's ('provider': its key,
   /// its cost) - that provider, model and voice ('' : the app's pick) -, and the device's voice
   /// ('' : one of the text's language).
@@ -265,7 +265,6 @@ class DemoSettings {
   /// a download, and there is no speech to text until then - never a provider instead.
   String get sttEngine => _v('sttEngine');
   String get deviceSttModel => _v('deviceSttModel');
-  bool get voiceMessages => _v('voiceMessages');
 
   /// Who recognises dictation: 'provider' (the default, as the app's: the speech-to-text
   /// provider above, with your key - the voice recorded, then sent) or 'platform' (the browser's
@@ -474,14 +473,13 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'imageProvider': '',
   'imageModel': '',
   'pictures': 'ask',
-  // Voice, as the app has it (Settings → Voice): voice messages and a Listen button on, read by
-  // this device's voices; the providers, models and voices the app's pick.
+  // Voice, as the app has it (Settings → Voice): a Listen button on, read by this device's
+  // voices; the providers, models and voices the app's pick.
   'sttProvider': '',
   'sttModel': '',
   'sttEngine': 'provider',
   'deviceSttModel': 'whisper-base',
   'deviceImageModel': 'lcm-dreamshaper-v7',
-  'voiceMessages': true,
   'dictationEngine': 'provider',
   'readAloud': true,
   'readAloudEngine': 'device',

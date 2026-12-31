@@ -296,5 +296,6 @@
   "fl.talk.readDevice": "Aparatoykipa kunkankunam kutichiyta sinchi ñawinchan.",
   "fl.talk.micDenied": "Kay app nisqapaq micrófono harkasqa. Sistemapa allichayninpi saqiy, hinaspa yapamanta ruway.",
   "fl.talk.hintOpening": "Sistema tapusuptiyki micrófonota saqiy",
-  "fl.talk.hintSpeaking": "Kutichiy tukuptin yapamanta uyarin"
+  "fl.talk.hintSpeaking": "Kutichiy tukuptin yapamanta uyarin",
+  "fl.talk.turnsLead": "Mana makiwan: huk ch’inyay qhipaman, nisqayki chatman willay hina rin, kutichiytaq sinchita ñawinchakun. Ñawinchayta ñit’inawan sayachiy, chaymanta “ñawinchayta tukuy” niy. Yanapaq llank’achkaptin, micrófono wisq’asqa."
 }

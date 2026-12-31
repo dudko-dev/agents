@@ -135,10 +135,7 @@ void main() {
 
     test('the settings: on, read by the device; only known values kept', () {
       final s = DemoSettings();
-      expect(
-        (s.voiceMessages, s.readAloud, s.readAloudEngine, s.sttProvider, s.ttsVoice),
-        (true, true, 'device', '', ''),
-      );
+      expect((s.readAloud, s.readAloudEngine, s.sttProvider, s.ttsVoice), (true, 'device', '', ''));
       final bad = DemoSettings({
         'sttProvider': 'anthropic',
         'ttsProvider': 'qwen',

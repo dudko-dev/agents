@@ -296,5 +296,6 @@
   "fl.talk.readDevice": "Az eszköz hangjai olvassák fel a válaszokat.",
   "fl.talk.micDenied": "A mikrofon le van tiltva ennél az alkalmazásnál. Engedélyezze a rendszer beállításaiban, majd próbálja újra.",
   "fl.talk.hintOpening": "Engedélyezze a mikrofont, ha a rendszer kéri",
-  "fl.talk.hintSpeaking": "Újra figyel, amint a válasz véget ér"
+  "fl.talk.hintSpeaking": "Újra figyel, amint a válasz véget ér",
+  "fl.talk.turnsLead": "Kéz nélkül: szünet után az elmondottak üzenetként kerülnek a csevegésbe, a választ pedig felolvassa. A felolvasást a gombbal állíthatja le, majd mondja: „olvasd végig”. Amíg az asszisztens dolgozik, a mikrofon ki van kapcsolva."
 }

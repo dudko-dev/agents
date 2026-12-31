@@ -25,6 +25,16 @@ VoiceChatTransport liveTransport({
   createAudio: audio,
 );
 
+/// What voice turn by turn hears with: the chain's microphone, which lets go while the agent
+/// works. [reading]: whether the answer is being read now.
+VoiceInput turnsInput({
+  required GeminiLiveAudio Function() audio,
+  required bool Function() reading,
+}) {
+  final microphone = ChainMicrophone(audio: audio, agentSpeaks: reading);
+  return VoiceInput(detector: microphone, record: microphone.record);
+}
+
 /// The chain: the person's words written down ([transcribe]), answered by the chat, and read by a
 /// provider's voice ([synthesize] with [createPlayer]) or by the device's ([speak]).
 VoiceChatTransport chainTransport({
@@ -36,9 +46,8 @@ VoiceChatTransport chainTransport({
   required bool Function() agentSpeaks,
   required GeminiLiveAudio Function() audio,
 }) {
-  final microphone = ChainMicrophone(audio: audio, agentSpeaks: agentSpeaks);
   return VoiceChatChain(
-    inputs: [VoiceInput(detector: microphone, record: microphone.record)],
+    inputs: [turnsInput(audio: audio, reading: agentSpeaks)],
     transcribe: transcribe,
     synthesize: synthesize,
     createPlayer: createPlayer,

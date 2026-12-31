@@ -90,7 +90,6 @@ const everySetting = <String, Object?>{
   'sttEngine': 'device',
   'deviceSttModel': 'whisper-small',
   'deviceImageModel': 'sana-sprint-0.6b',
-  'voiceMessages': false,
   'dictationEngine': 'platform',
   'readAloud': false,
   'readAloudEngine': 'model',

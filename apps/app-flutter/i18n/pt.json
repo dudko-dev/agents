@@ -301,5 +301,6 @@
   "fl.talk.readDevice": "As vozes do seu dispositivo leem as respostas em voz alta.",
   "fl.talk.micDenied": "O microfone está bloqueado para esta aplicação. Autorize-o nas definições do sistema e tente novamente.",
   "fl.talk.hintOpening": "Autorize o microfone se o sistema pedir",
-  "fl.talk.hintSpeaking": "Volta a ouvir quando a resposta terminar"
+  "fl.talk.hintSpeaking": "Volta a ouvir quando a resposta terminar",
+  "fl.talk.turnsLead": "Sem mãos: depois de uma pausa, o que disse segue para o chat como mensagem e a resposta é lida em voz alta. Pare a leitura com o botão e depois diga «acaba de ler». Enquanto o assistente trabalha, o microfone está fechado."
 }

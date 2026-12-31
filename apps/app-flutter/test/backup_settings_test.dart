@@ -360,10 +360,10 @@ void main() {
       }
     });
 
-    test('an older backup of the web app says whether voice messages were on', () async {
-      // The web app has no such setting now; its backups of before still carry it.
+    test('an older backup of the web app that says voice messages were off is restored', () async {
+      // Neither app has the setting now; backups of before still carry it.
       final here = await _restoreWeb((set) => set['voiceMessages'] = false);
-      expect(here.set['voiceMessages'], false);
+      expect(here.set.containsKey('voiceMessages'), isFalse);
     });
 
     test('every setting of the web app is carried or said not to be', () async {

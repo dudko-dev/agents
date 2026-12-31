@@ -296,5 +296,6 @@
   "fl.talk.readDevice": "Enhetens stemmer leser svarene høyt.",
   "fl.talk.micDenied": "Mikrofonen er blokkert for denne appen. Tillat den i systeminnstillingene, og prøv igjen.",
   "fl.talk.hintOpening": "Tillat mikrofonen hvis systemet spør",
-  "fl.talk.hintSpeaking": "Den lytter igjen når svaret er ferdig"
+  "fl.talk.hintSpeaking": "Den lytter igjen når svaret er ferdig",
+  "fl.talk.turnsLead": "Håndfritt: etter en pause går det du har sagt til chatten som en melding, og svaret leses høyt. Stopp opplesningen med knappen, og si så «les ferdig». Mens assistenten jobber, er mikrofonen lukket."
 }

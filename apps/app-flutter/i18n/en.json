@@ -296,5 +296,6 @@
   "fl.talk.readDevice": "Your device’s voices read the answers aloud.",
   "fl.talk.micDenied": "The microphone is blocked for this app. Allow it in the system’s settings, then try again.",
   "fl.talk.hintOpening": "Allow the microphone if the system asks",
-  "fl.talk.hintSpeaking": "It listens again once the answer ends"
+  "fl.talk.hintSpeaking": "It listens again once the answer ends",
+  "fl.talk.turnsLead": "Hands-free: after a pause, what you said goes to the chat as a message, and the answer is read aloud. Press stop to cut the reading, then say “finish reading” to hear the rest. While the assistant works, the microphone is closed."
 }

@@ -307,7 +307,6 @@ const NOT_CARRIED: Record<string, string> = {
   semanticOff: 'why Search by meaning turned itself off is about the device that made it',
   customSkills: 'skills of an earlier version: in the skills store, carried as skills',
   deviceVoice: "a voice of that device's speech engine",
-  voiceMessages: 'the composer records no voice messages here (voice turn by turn instead)',
 }
 
 const restored = async (archive: Uint8Array): Promise<AppSettings> => {
@@ -342,6 +341,14 @@ describe('a backup of the Flutter app: its settings', () => {
     const settings = await restored(fixture(FLUTTER))
     for (const [key, check] of Object.entries(CARRIED))
       assert.doesNotThrow(() => check(settings), `${key} did not come back`)
+  })
+
+  // The Flutter app's composer recorded voice messages once, with a switch of its own.
+  test('one that carries the voice messages switch still restores; it is ignored', async () => {
+    const older = await withSettings((set) => {
+      set.voiceMessages = false
+    })
+    assert.deepStrictEqual(await restored(older), await restored(fixture(FLUTTER)))
   })
 
   test("guard: of its permissions for sound, only a cloud provider's is taken", async () => {

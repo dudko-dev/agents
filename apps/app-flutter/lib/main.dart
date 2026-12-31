@@ -192,7 +192,7 @@ Future<void> runAgentApp({
     // Dictation: the platform's own speech recognition where the plugin has one; null leaves
     // the composer its default.
     recognizer: pluginRecognizerFactory(),
-    // The microphone for a voice message and dictation through a provider: `record` on
+    // The microphone for dictation through a provider: `record` on
     // every platform (Linux through PulseAudio's parecord).
     capture: pluginAudioCapture,
     // Read aloud: the device's voices (the browser's speechSynthesis, dudko_agent_flutter_tts, or

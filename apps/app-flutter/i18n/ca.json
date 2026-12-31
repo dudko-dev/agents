@@ -301,5 +301,6 @@
   "fl.talk.readDevice": "Les veus del vostre dispositiu llegeixen les respostes en veu alta.",
   "fl.talk.micDenied": "El micròfon està bloquejat per a aquesta aplicació. Permeteu-lo a la configuració del sistema i torneu-ho a provar.",
   "fl.talk.hintOpening": "Permeteu el micròfon si el sistema ho demana",
-  "fl.talk.hintSpeaking": "Torna a escoltar quan acaba la resposta"
+  "fl.talk.hintSpeaking": "Torna a escoltar quan acaba la resposta",
+  "fl.talk.turnsLead": "Sense mans: després d’una pausa, el que heu dit va al xat com a missatge i la resposta es llegeix en veu alta. Atureu la lectura amb el botó i després digueu «acaba de llegir». Mentre l’assistent treballa, el micròfon està tancat."
 }

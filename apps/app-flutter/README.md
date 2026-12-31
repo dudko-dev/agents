@@ -1261,15 +1261,12 @@ asked when a button is first tapped, never before. Tested against a scripted pla
 scripted microphone (`test/speech_plugin_test.dart`, `test/recorder_test.dart`,
 `test/demo_app_test.dart`); **not yet run on a device with a microphone**.
 
-### Recording (voice messages, a provider's dictation)
+### Recording (a provider's dictation)
 
-The wave button beside "+" records a voice message (while Voice messages is on and a provider
-transcribes): Cancel throws it away, Done attaches it (`voice-<date>-<time>.wav`, its length as
-the note), and the provider turns it into text when the message is sent. Both it and a provider's
-dictation record through the plugin [`record`](https://pub.dev/packages/record) (BSD-3-Clause, its
-platform packages too) as 16-bit PCM, 16 kHz, mono, streamed into memory and wrapped as WAV -
-nothing is written to disk, no encoder is needed, five minutes (the longest; then it is stopped
-and attached) are about 9.6 MB:
+A provider's dictation records through the plugin [`record`](https://pub.dev/packages/record)
+(BSD-3-Clause, its platform packages too) as 16-bit PCM, 16 kHz, mono, streamed into memory and
+wrapped as WAV - nothing is written to disk, no encoder is needed, five minutes (the longest) are
+about 9.6 MB:
 
 | Platform   | What records                                                                                                                                                      |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1299,8 +1296,8 @@ What the platforms need for it (already in this app):
 
 `lib/engines/live_audio/`: the microphone as a stream and the loudspeaker that
 `package:dudko_agent_flutter/voice_session.dart` asks its host for (`GeminiLiveAudio`,
-`platformLiveAudio()`). Only [a conversation by voice](#a-conversation-by-voice) opens the
-microphone through it.
+`platformLiveAudio()`). [Voice turn by turn](#voice-turn-by-turn) and [a conversation by
+voice](#a-conversation-by-voice) open the microphone through it.
 
 No dependency was added. `record` streams 16-bit PCM at 16 kHz; `audioplayers` plays whole files
 only, so what the agent says goes to each system's own player for raw samples:
@@ -1324,11 +1321,40 @@ only, so what the agent says goes to each system's own player for raw samples:
   the loudspeaker otherwise. Headphones connected during a conversation get the sound from the next
   conversation on: until then it stays on the loudspeaker.
   `MODIFY_AUDIO_SETTINGS` (`AndroidManifest.xml`) is for that and for the mode of a call; it is
-  granted with the app. A voice message is recorded by a Bluetooth headset from Android 12 on; before
-  it that would take this permission, and the recorder does not use it.
+  granted with the app. Dictation records by a Bluetooth headset from Android 12 on; before it that
+  would take this permission, and the recorder does not use it.
 - iOS, macOS: on the loudspeaker the microphone may hear the agent. Apple's voice processing is made
   for the sound of its own unit, and the agent's voice comes from an Audio Queue. Headphones avoid it.
 - A provider's text-to-speech for `say` and for questions must give WAV off the web (`decode`).
+
+## Voice turn by turn
+
+The waveform button beside "+" switches the chat into speaking and listening by turns
+(`lib/voice_chat/turns.dart` over the package's `VoiceTurns`). You speak; a pause ends the phrase,
+and after 2 seconds (**Cancel**, or **Send now**) it goes to the chat as your message, marked for
+the assistant as said aloud. The assistant works as in the chat, with the microphone let go, and
+the answer is read aloud. Then it listens again. A reading you stop keeps the whole answer, with a
+mark where you stopped listening; **Finish reading** (or saying so) reads on, and the next message
+tells the assistant how far you heard. A request for approval can be answered "yes" or "no" aloud
+or in its card - never "always" -, and with **a spoken yes needs a number** it takes a press.
+Typing pauses the mode; sending, or **Continue**, goes on.
+
+It needs speech to text and a reader (the device's voices count): without speech to text the button
+says what is missing and leads to the setting. It runs with the limits, autopilot and the strict yes
+of [a conversation](#a-conversation-by-voice), whether a conversation is switched on or not, and one
+of the two is on at a time. It asks once per chat, naming what recognises speech and what reads;
+before the microphone first opens the app asks, as for a conversation, who gets the sound and whom
+your messages go to, and a "no" switches the mode off.
+
+In the web build talking over the reading stops it, and the screen is kept awake where the browser
+can. On Android, iOS, macOS, Linux and Windows the microphone hears nothing while the answer is
+read (headphones on Android are the exception), so a button stops the reading; the app does not
+keep the screen on.
+
+It ends when you press the button again, when you open Settings or another screen over the chat,
+when you leave the app (not the web build), when a conversation starts, when the sound would go to
+another provider or something to one you have not allowed, and by its silence and length limits. It
+works with an agent on this device, not with a server you connected.
 
 ## A conversation by voice
 
@@ -1410,13 +1436,14 @@ Android needs 8.0 or newer for it: on Android 7 the button shows and starting fa
 
 Settings → Voice, as the app has it (`lib/app/voice.dart`, `lib/app/voice_ui.dart`):
 
-- **Voice messages** (on by default): an audio file you attach is turned into text by a connected
+- **Audio files**: one you attach is turned into text by a connected
   provider's speech-to-text first - the one you chose, else the chat's provider, else the first
   that can (Google's Gemini transcription models, OpenAI's GPT transcribe models and Whisper,
   your gateway's Whisper large v3 turbo), picked from its listing as the app picks it
   (`gpt-transcribe` first at OpenAI; never a live one). That is the core's `media.transcriptionModel`,
   reading that provider's key from the vault at each call, bound to it (`ImageKeyStore`). It
-  shares the four media calls a run with `generate_image`. Off: an audio file is sent as a file.
+  shares the four media calls a run with `generate_image`. Where nothing transcribes, an audio file
+  is sent as a file.
 - **Dictation**: the composer's microphone button (below), recognised by the platform's own
   service, a provider's speech to text, or a model on this device (below).
 - **Listen** (on by default): a button under each finished answer reads it aloud - by the
@@ -1432,9 +1459,8 @@ read by: Listen reads with another provider's voice, else the device's, and says
 servers and your gateway are asked for the chosen model, and what they say of a refusal is shown.
 
 Consent (Settings → App and data → Privacy): the speech-to-text provider is one of the recipients
-the consent gate asks about before a run while voice messages are on - a model on this device
-too -, and a provider's voice asks before the first answer's text goes to it; a "no" sends
-nothing and Listen says so.
+the consent gate asks about before a run - a chat on a model on this device too -, and a provider's
+voice asks before the first answer's text goes to it; a "no" sends nothing and Listen says so.
 
 ### Speech to text on this device
 
@@ -1446,7 +1472,7 @@ what happens to your voice (Whisper and Canary are told the app's language and d
 Moonshine and Parakeet CTC understand English only; Parakeet TDT and Nemotron find the language by
 themselves among their own); "Manage downloads" with Delete asked first. Chosen and gone, it says so
 with one click to download it again: there is no speech to text until then, never a provider
-instead. With it, dictation and voice messages go through the model: nothing is sent, no provider is
+instead. With it, dictation, voice turn by turn and attached audio go through the model: nothing is sent, no provider is
 asked (the consent gate has no recipient for it), the text goes into the message.
 
 **The models** (`lib/speech/stt_catalog.dart`), the app's entries exactly - files, sizes and SHA-256

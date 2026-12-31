@@ -64,12 +64,21 @@ class FakeLiveAudio implements GeminiLiveAudio {
   /// [ms] of sound reach the microphone, loud or silent.
   Future<void> hear(int ms, {required bool loud}) async {
     for (var at = 0; at < ms; at += 50) {
-      _hear!(
-        Int16List.fromList([for (var i = 0; i < 800; i++) !loud ? 0 : (i.isEven ? 9000 : -9000)]),
-      );
+      _frame(loud);
       await Future<void>.delayed(const Duration(milliseconds: 1));
     }
   }
+
+  /// The same with no wait between, for a test that runs on its own clock.
+  void say(int ms, {required bool loud}) {
+    for (var at = 0; at < ms; at += 50) {
+      _frame(loud);
+    }
+  }
+
+  void _frame(bool loud) => _hear!(
+    Int16List.fromList([for (var i = 0; i < 800; i++) !loud ? 0 : (i.isEven ? 9000 : -9000)]),
+  );
 
   /// The ones opened and not let go.
   static List<FakeLiveAudio> get listening => [
@@ -226,7 +235,7 @@ class _Said implements SpeechPlayback {
 }
 
 /// A model that answers one thing, and says of any words that they were for the assistant.
-class _Model extends LanguageModel {
+class ScriptedVoiceModel extends LanguageModel {
   final prompts = <String>[];
 
   /// The names of the tools a call offered it.
@@ -270,7 +279,7 @@ const _question = 'What is the capital of France?';
 
 /// The app's own agent, its consent in front, over a scripted model; [allowed]: whom the person
 /// allowed of the two it sends to.
-Future<({ConsentedAgentController chat, _Model model, List<String> asked})> _consented(
+Future<({ConsentedAgentController chat, ScriptedVoiceModel model, List<String> asked})> consented(
   List<String> allowed, {
   BackgroundRuns? backgroundRuns,
 }) async {
@@ -281,7 +290,7 @@ Future<({ConsentedAgentController chat, _Model model, List<String> asked})> _con
   for (final id in allowed) {
     await store.grant(Recipient.provider(id, id));
   }
-  final model = _Model();
+  final model = ScriptedVoiceModel();
   final asked = <String>[];
   final chat = ConsentedAgentController(
     AgentConfig(model: model),
@@ -425,7 +434,7 @@ void main() {
   test('GUARD: a spoken request runs the app\'s own agent, and its answer is read', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     FakeLiveAudio.made.clear();
-    final (:chat, :model, :asked) = await _consented(['google', 'two']);
+    final (:chat, :model, :asked) = await consented(['google', 'two']);
     final said = <String>[];
     final conversation = _conversation(chat, said: said);
     addTearDown(() {
@@ -453,7 +462,7 @@ void main() {
   test('GUARD: with tasks switched off, a spoken request is the chat\'s one run', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     FakeLiveAudio.made.clear();
-    final (:chat, :model, :asked) = await _consented(['google', 'two']);
+    final (:chat, :model, :asked) = await consented(['google', 'two']);
     final held = model.hold = Completer<void>();
     final conversation = _conversation(chat, said: []);
     addTearDown(() {
@@ -475,7 +484,7 @@ void main() {
   });
 
   test('GUARD: the words go to nobody who is not allowed, a question about them either', () async {
-    final (:chat, :model, :asked) = await _consented(['google']);
+    final (:chat, :model, :asked) = await consented(['google']);
     addTearDown(chat.dispose);
     const question = ClosedQuestion(
       question: 'Were the new words said to the assistant?',
@@ -539,7 +548,7 @@ void main() {
     () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       FakeLiveAudio.made.clear();
-      final (:chat, :model, :asked) = await _consented([
+      final (:chat, :model, :asked) = await consented([
         'google',
         'two',
       ], backgroundRuns: const BackgroundRuns());

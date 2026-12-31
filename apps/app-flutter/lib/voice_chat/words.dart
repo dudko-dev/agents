@@ -1,6 +1,7 @@
 // A conversation by voice in the app's language (apps/app's voice-chat/words.ts): what is said
 // aloud and listened for, and the sentences that say where the sound goes.
 
+import 'package:dudko_agent_flutter/voice_screen.dart' show VoiceTurnsEngines;
 import 'package:dudko_agent_flutter/voice_session.dart';
 import 'package:flutter/foundation.dart';
 
@@ -40,6 +41,41 @@ String readSentence(String way, ChainRoute chain, String Function(String provide
   // The browser's voices on the web, the device's own anywhere else.
   if (kIsWeb) return tr('talk.readBrowser');
   return tr('fl.talk.readDevice');
+}
+
+/// What recognises and what reads in voice turn by turn, and what its start dialog says under
+/// them (apps/app's `turnEngines`).
+VoiceTurnsEngines turnEngines(ChainRoute chain, String Function(String provider) nameOf) {
+  final stt = chain.stt;
+  final tts = chain.tts;
+  final price = priceOf(voiceWayChain, chain);
+  return VoiceTurnsEngines(
+    recognition: stt == null
+        ? ''
+        : stt.provider == null
+        ? tr('od.title')
+        : nameOf(stt.provider!),
+    voice: tts?.engine == 'provider'
+        ? nameOf(tts!.provider!)
+        : tr(tts?.engine == 'model' ? 'voice.readModel' : 'voice.readDevice'),
+    note: [
+      if (price != null) '${priceText(price)}.',
+      soundSentence(voiceWayChain, chain, nameOf),
+      readSentence(voiceWayChain, chain, nameOf),
+    ].where((line) => line.isNotEmpty).join(' '),
+  );
+}
+
+/// The sentences of voice turn by turn as an app on a device says them; none on the web. Off the
+/// web the microphone hears nothing while the answer is read (`ChainMicrophone`; headphones on
+/// Android are the exception), so no sentence says that talking interrupts it.
+Map<String, Object> turnsLabelOverrides() {
+  if (kIsWeb) return const {};
+  return {
+    'voice.hintOpening': tr('fl.talk.hintOpening'),
+    'turns.lead': tr('fl.talk.turnsLead'),
+    'turns.hintReading': tr('fl.talk.hintSpeaking'),
+  };
 }
 
 /// The chat's sentences that speak of a browser, as an app on a device says them; none on the web.

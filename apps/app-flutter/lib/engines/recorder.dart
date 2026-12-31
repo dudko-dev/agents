@@ -1,5 +1,5 @@
-// ENGINE ADAPTER (the demo's, not the package's): the microphone for a voice message and for
-// dictation through a provider, by the plugin `record` (BSD-3-Clause, with its platform packages
+// ENGINE ADAPTER (the demo's, not the package's): the microphone for dictation through a
+// provider, by the plugin `record` (BSD-3-Clause, with its platform packages
 // record_android / record_darwin / record_linux / record_windows / record_web, BSD-3-Clause too).
 // `dudko_agent_flutter` depends on no recording plugin: a host gives the composer an
 // `AudioCaptureLike`, and this is one.
@@ -60,11 +60,10 @@ class _PluginRecorder implements PcmRecorder {
   Future<void> dispose() => _r.dispose();
 }
 
-/// The microphone for the composer (`ComposerVoiceMessageOptions.capture`,
-/// `createRecordingRecognizer(capture:)`): one per recording.
+/// The microphone for the composer (`createRecordingRecognizer(capture:)`): one per recording.
 AudioCaptureLike pluginAudioCapture() => PluginAudioCapture(_PluginRecorder());
 
-/// Whether a voice message is recorded by the microphone of a connected Bluetooth headset: not
+/// Whether dictation records by the microphone of a connected Bluetooth headset: not
 /// before Android 12. There it takes MODIFY_AUDIO_SETTINGS, which the app has for a voice
 /// conversation only (live_audio/microphone_record.dart), and puts the headset into a call.
 Future<bool> recordsFromHeadset({TargetPlatform? platform}) async =>
