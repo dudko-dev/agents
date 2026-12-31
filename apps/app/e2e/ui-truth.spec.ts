@@ -81,15 +81,15 @@ test('Back in the browser does not stop an answer on its way', async ({ page }) 
   hold = true
   await send(page, 'Two')
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
-  await page.goBack()
-  await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
-  release()
-  await expect(page.getByText('The second answer.')).toBeVisible()
-  await expect(page.getByText('Interrupted')).toHaveCount(0)
-  // Once it is there, Back is Back again.
-  await expect(page.getByRole('button', { name: 'Stop' })).toBeHidden()
+  await expect(page).toHaveURL(/\/chat\//)
+  // Back is Back: the chat before is shown, and the answer goes on in its own.
   await page.goBack()
   await expect(page.getByText('The first answer.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Stop' })).toBeHidden()
+  release()
+  await page.goForward()
+  await expect(page.getByText('The second answer.')).toBeVisible()
+  await expect(page.getByText('Interrupted')).toHaveCount(0)
 })
 
 test('an MCP server that was down when the app opened connects once it is up', async ({ page }) => {
