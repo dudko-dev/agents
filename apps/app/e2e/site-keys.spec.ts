@@ -231,9 +231,9 @@ test('changing data: off until the person allows it, then asked in the chat', as
   }
   await ask(page, 'Make an issue.')
   await answered(page)
-  // With no site to be changed the tool has no `method`: what the model asks for is left out, and
-  // the site is only read.
-  expect(api.sent.map((s) => [s.method, s.body])).toEqual([['GET', null]])
+  // With no site to be changed the tool has no `method`: a call that names one is refused, nothing
+  // is sent and nobody is asked.
+  expect(api.sent).toEqual([])
   await expect(page.locator('.awr-approval')).toHaveCount(0)
   expect(calls.map((c) => c.raw).join('\n')).not.toContain('a GET unless')
 
@@ -252,7 +252,7 @@ test('changing data: off until the person allows it, then asked in the chat', as
   await expect(card).toBeVisible()
   await expect(card).toContainText(`Always on ${HOST}`)
   await expect(card).not.toContainText('undefined')
-  expect(api.sent).toHaveLength(1)
+  expect(api.sent).toEqual([])
   expect(
     calls
       .slice(from)
@@ -261,10 +261,10 @@ test('changing data: off until the person allows it, then asked in the chat', as
   ).toContain('a GET unless')
   await card.getByRole('button', { name: 'Allow once' }).click()
   await answered(page)
-  expect(api.sent.slice(1).map((s) => [s.method, s.url, s.body])).toEqual([
+  expect(api.sent.map((s) => [s.method, s.url, s.body])).toEqual([
     ['POST', `https://${HOST}/issues`, '{"title":"A test"}'],
   ])
-  expect(api.sent[1]!.headers['authorization']).toBe(`Bearer ${TOKEN}`)
+  expect(api.sent[0]!.headers['authorization']).toBe(`Bearer ${TOKEN}`)
   await expect(await activity(page)).not.toContainText('undefined')
   expect(
     calls
