@@ -624,7 +624,15 @@ test('store: the live controller is exposed - a voice conversation drives it: re
       .filter(([name, value]) => typeof value === 'function' && !(name in agent))
       .map(([name]) => name)
       .sort(),
-    ['askAboutWrites', 'decide', 'dispose', 'getSnapshot', 'record', 'showSpoken'],
+    [
+      'askAboutWrites',
+      'decide',
+      'dispose',
+      'followRefusals',
+      'getSnapshot',
+      'record',
+      'showSpoken',
+    ],
   )
 
   assert.equal(controller.record({ user: 'what is said', assistant: 'what is answered' }), true)

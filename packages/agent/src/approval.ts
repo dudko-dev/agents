@@ -871,7 +871,11 @@ export const createApprovalController = (
       // Under the journal each call asks its own question, so that a parked one gets its own
       // answer back; the refusals are the run's all the same.
       run: store?.journal ? unshared(run) : run,
-      consent,
+      // "Always" names the run that asked: with several runs at once the host cannot tell.
+      consent: {
+        question: consent.question,
+        allow: (host) => consent.allow(host, store ? { runId: store.runId } : undefined),
+      },
       input,
       ...(opts.signal ? { signal: opts.signal } : {}),
       wait: () => store?.state?.clock?.pause() ?? (() => {}),

@@ -209,7 +209,8 @@ Each is documented in full on the controller's types (`AgentControllerMethods`, 
 conversation of your own needs is on it: `askAboutWrites()` (while held, the run asks before every
 change; it returns the release), `record({ user, assistant })` (an exchange no run made, into the
 transcript and the memory), `showSpoken(messageId, spoken)` (an answer cut at what was said aloud)
-and `decide(question)` (a closed question to a quick model of the agent's). Call them on the
+and `decide(question)` (a closed question to a quick model of the agent's). For a message box of
+your own, `followRefusals((refusal, words) => …)` tells of a run that was refused. Call them on the
 controller you read then; the scope disposes it, so do not call `dispose` yourself.
 
 With the option `backgroundRuns` (`true` or `{ maxRuns }`; off by default) a chat goes on answering
