@@ -226,6 +226,70 @@ test('a long chat moved to a small model: marked in the menu, summarised by the 
   expect(back.user).not.toContain('the person asked for long essays')
 })
 
+test('a message sent while the chat is being fitted waits for it, in the chat it was written in', async ({
+  page,
+  baseURL,
+}) => {
+  const long = 'This is a long essay about rivers. '.repeat(1200)
+  await connect(page, baseURL!, {
+    models: [BIG, SMALL],
+    windows: { [BIG]: 1_000_000, [SMALL]: 32_768 },
+    script: answers(long),
+  })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await chip(page).click()
+  await item(page, new RegExp(`^${BIG}`)).click()
+  for (const text of ['Write an essay', 'Write another', 'And one more']) {
+    await send(page, text)
+    await expect(lastAnswer(page)).toContainText('long essay about rivers', { timeout: 30_000 })
+  }
+  // The fitting's summary (by the model the chat ran on) is held until the test lets it go.
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  let summarising = false
+  await page.route('**/v1/chat/completions', async (route) => {
+    const body = route.request().postDataJSON() as {
+      model: string
+      messages: { role: string; content: unknown }[]
+    }
+    const system = JSON.stringify(body.messages.filter((m) => m.role === 'system'))
+    if (body.model === BIG && !/PLANNER|EXECUTOR|SYNTHESIZER/.test(system)) {
+      summarising = true
+      await held
+    }
+    await route.continue()
+  })
+  const before = server!.calls.length
+  await chip(page).click()
+  await item(page, new RegExp(`^${SMALL}`)).click()
+  await expect.poll(() => summarising).toBe(true)
+  await send(page, 'Ping')
+  // Shown in its chat; nothing of it asked of a model yet.
+  await expect(page.locator('.awr-msg--user').last()).toContainText('Ping')
+  await page.waitForTimeout(1000)
+  expect(server!.calls.slice(before)).toHaveLength(0)
+  // Another chat meanwhile: the message stays the first chat's.
+  await page.getByRole('button', { name: 'New chat' }).first().click()
+  await expect(page.locator('.awr-msg')).toHaveCount(0)
+  release()
+  await expect
+    .poll(() => server!.calls.slice(before).filter((c) => c.stage === 'synthesizer').length)
+    .toBe(1)
+  const planner = server!.calls.slice(before).find((c) => c.stage === 'planner')!
+  expect(planner.model).toBe(SMALL)
+  expect(planner.user).toContain('the person asked for long essays')
+  expect(planner.user.length).toBeLessThan(long.length)
+  // The fitting's summary only: the run had nothing left to compact on the small model.
+  expect(server!.calls.slice(before).filter((c) => c.stage === 'other')).toHaveLength(1)
+  await expect(page.locator('.awr-msg')).toHaveCount(0)
+  await page
+    .locator('.awr-history__item', { hasText: 'Write an essay' })
+    .locator('.awr-history__open')
+    .click()
+  await expect(page.locator('.awr-msg--user').last()).toContainText('Ping')
+  await expect(lastAnswer(page)).toContainText('Pong.')
+})
+
 test('a long chat moved to a small model with no model that can summarise it: said plainly', async ({
   page,
   baseURL,

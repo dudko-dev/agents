@@ -1745,3 +1745,63 @@ test('the mode a person picks is told; a mode that changed otherwise is not', as
   note.release('a')
   await run
 })
+
+// ── what a message waits for (`before`) ──────────────────────────────────
+
+/** A wait the test ends by hand. */
+const gate = () => {
+  let done = () => {}
+  const wait = new Promise<void>((resolve) => (done = resolve))
+  return { wait, done: () => done() }
+}
+
+test('before: the message is shown at once and runs in its own chat, another one opened', async (t) => {
+  const note = notes()
+  const model = tagged()
+  const c = await chatsOf(t, config(model.model, note))
+  const fit = gate()
+  open(c, 'a')
+  const run = c.run('[a] go', { before: () => fit.wait })
+  assert.deepEqual(said(c), ['[a] go', ''], 'in its chat before the wait is over')
+  await breathe()
+  assert.equal(model.calls.length, 0, 'the agent is not asked yet')
+  open(c, 'b')
+  assert.deepEqual(c.getSnapshot().chats, { a: 'working' })
+  fit.done()
+  assert.equal((await run)?.stopped, false)
+  assert.deepEqual(said(c), [], 'nothing of it in the chat opened meanwhile')
+  assert.deepEqual(note.written, ['a'])
+})
+
+test('before: Stop ends the wait, the agent is not asked and the message is given back', async (t) => {
+  const note = notes()
+  const model = tagged()
+  const c = await chatsOf(t, config(model.model, note))
+  open(c, 'a')
+  const run = c.run('[a] go', { before: () => new Promise<void>(() => {}) })
+  await breathe()
+  c.stop()
+  assert.equal(await run, undefined)
+  assert.equal(model.calls.length, 0)
+  assert.deepEqual(said(c), [])
+  assert.deepEqual(c.getSnapshot().undelivered, ['[a] go'])
+  assert.equal(c.getSnapshot().isRunning, false)
+})
+
+test('before: leaving a chat that cannot go on keeps the message for that chat', async (t) => {
+  const note = notes()
+  const model = tagged()
+  const c = await chatsOf(t, config(model.model, note), {})
+  const fit = gate()
+  open(c, 'a')
+  const run = c.run('[a] go', { before: () => fit.wait })
+  await breathe()
+  open(c, 'b')
+  assert.equal(await run, undefined, 'ended without waiting for what it waited for')
+  fit.done()
+  await breathe()
+  assert.equal(model.calls.length, 0)
+  assert.deepEqual([said(c), c.getSnapshot().undelivered], [[], []])
+  open(c, 'a')
+  assert.deepEqual(c.getSnapshot().undelivered, ['[a] go'])
+})
