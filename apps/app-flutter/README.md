@@ -1806,6 +1806,17 @@ builds what it can, keeps it as the run's artifact and says the upload was skipp
 | macOS          | the signed `.pkg`, an artifact (unsigned build without the signing secrets) | App Store Connect (TestFlight)                    |
 | Linux, Windows | the release bundles, artifacts (not STORE)                                  | -                                                 |
 
+**To the stores' review.** `.github/workflows/store-submit.yml` (Actions → Submit the app to the
+stores → Run workflow, from `main`), with the same keys. `status` only reads: the App Store's
+versions and their states, the build, Google Play's tracks. `submit` takes the build number of the
+upload and the version (`pubspec.yaml`): the App Store version that can be edited takes the build
+(it is made, or renamed) and goes to App Review; on Google Play the version code becomes the
+production track's full release, which Google reviews. A version already sent with the same build
+is skipped. A version that waits for review is left alone unless "cancel pending" is on, and one
+that is in review is never withdrawn. The store listing (texts, screenshots, the privacy answers)
+is not touched. The App Store Connect key needs the App Manager role, the Play service account
+the right to release to production.
+
 **Release checklist (web).** Once the web release with the storage switch (the one whose
 `lib/storage/start_web.dart` opens the IndexedDB store) is deployed, **the web app must not be
 rolled back to an older build**: the people whose data has been moved would see a blank page (the
