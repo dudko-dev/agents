@@ -159,6 +159,7 @@ const Map<String, Object> catalogQu = {
   'cmd.askAll': 'Sapa herramienta waqyaymanta ñawpaqta tapuy',
   'cmd.readOnly': 'Ñawinchayllapaq; tikraykunata mana niy',
   'cmd.think': 'Yuyaychakuyta churay: {levels}',
+  'cmd.voice': 'Kunkawan rimanakuyta qallariy',
   'thinking': 'Yuyaychakuy',
   'thinking.off': 'Kikinmanta',
   'thinking.none': 'Mana yuyaychakuspa',

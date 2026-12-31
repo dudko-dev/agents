@@ -157,6 +157,7 @@ const Map<String, Object> catalogEl = {
   'cmd.askAll': 'Ερώτηση πριν από κάθε κλήση εργαλείου',
   'cmd.readOnly': 'Μόνο ανάγνωση· οι αλλαγές απορρίπτονται',
   'cmd.think': 'Ορισμός σκέψης: {levels}',
+  'cmd.voice': 'Έναρξη φωνητικής συνομιλίας',
   'thinking': 'Σκέψη',
   'thinking.off': 'Προεπιλογή',
   'thinking.none': 'Χωρίς σκέψη',

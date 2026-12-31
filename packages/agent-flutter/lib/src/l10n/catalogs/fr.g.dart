@@ -163,6 +163,7 @@ const Map<String, Object> catalogFr = {
   'cmd.askAll': 'Demander avant chaque appel d’outil',
   'cmd.readOnly': 'Lecture seule ; refuser les modifications',
   'cmd.think': 'Régler la réflexion : {levels}',
+  'cmd.voice': 'Démarrer une conversation vocale',
   'thinking': 'Réflexion',
   'thinking.off': 'Par défaut',
   'thinking.none': 'Sans réflexion',

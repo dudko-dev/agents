@@ -164,6 +164,7 @@ const Map<String, Object> catalogBe = {
   'cmd.askAll': 'Пытацца перад кожным выклікам інструмента',
   'cmd.readOnly': 'Толькі чытаць; змены адхіляць',
   'cmd.think': 'Задаць мысленне: {levels}',
+  'cmd.voice': 'Пачаць размову голасам',
   'thinking': 'Мысленне',
   'thinking.off': 'Па змаўчанні',
   'thinking.none': 'Без мыслення',

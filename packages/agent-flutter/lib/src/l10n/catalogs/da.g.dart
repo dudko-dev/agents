@@ -153,6 +153,7 @@ const Map<String, Object> catalogDa = {
   'cmd.askAll': 'Spørg før hvert værktøjskald',
   'cmd.readOnly': 'Kun læsning; afvis ændringer',
   'cmd.think': 'Angiv tænkning: {levels}',
+  'cmd.voice': 'Start en talesamtale',
   'thinking': 'Tænkning',
   'thinking.off': 'Standard',
   'thinking.none': 'Ingen tænkning',

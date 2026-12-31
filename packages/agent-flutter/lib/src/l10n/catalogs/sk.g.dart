@@ -164,6 +164,7 @@ const Map<String, Object> catalogSk = {
   'cmd.askAll': 'Pýtať sa pred každým volaním nástroja',
   'cmd.readOnly': 'Len čítať; zmeny odmietať',
   'cmd.think': 'Nastaviť premýšľanie: {levels}',
+  'cmd.voice': 'Začať hlasový rozhovor',
   'thinking': 'Premýšľanie',
   'thinking.off': 'Predvolené',
   'thinking.none': 'Bez premýšľania',

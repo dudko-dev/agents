@@ -156,6 +156,7 @@ const Map<String, Object> catalogFi = {
   'cmd.askAll': 'Kysy ennen jokaista työkalukutsua',
   'cmd.readOnly': 'Vain luku; muutokset hylätään',
   'cmd.think': 'Aseta ajattelu: {levels}',
+  'cmd.voice': 'Aloita puhekeskustelu',
   'thinking': 'Ajattelu',
   'thinking.off': 'Oletus',
   'thinking.none': 'Ei ajattelua',

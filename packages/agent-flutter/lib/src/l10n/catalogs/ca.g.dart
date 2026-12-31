@@ -161,6 +161,7 @@ const Map<String, Object> catalogCa = {
   'cmd.askAll': 'Pregunta abans de cada crida a una eina',
   'cmd.readOnly': 'Només lectura; rebutja els canvis',
   'cmd.think': 'Defineix el raonament: {levels}',
+  'cmd.voice': 'Comença una conversa de veu',
   'thinking': 'Raonament',
   'thinking.off': 'Per defecte',
   'thinking.none': 'Sense raonament',

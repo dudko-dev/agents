@@ -165,6 +165,7 @@ const Map<String, Object> catalogRu = {
   'cmd.askAll': 'Спрашивать перед каждым вызовом инструмента',
   'cmd.readOnly': 'Только читать; изменения отклонять',
   'cmd.think': 'Задать размышление: {levels}',
+  'cmd.voice': 'Начать разговор голосом',
   'thinking': 'Размышление',
   'thinking.off': 'По умолчанию',
   'thinking.none': 'Без размышления',
