@@ -436,6 +436,7 @@ const appWordsEn =
     'no WebGPU\u0001'
     'this browser cannot run it\u0001'
     'No model matches “{query}”.\u0001'
+    'Search all models…\u0001'
     'Pin {model}\u0001'
     'Pinned\u0001'
     'Recent\u0001'

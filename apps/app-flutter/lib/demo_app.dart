@@ -4417,6 +4417,7 @@ class DemoAppState extends State<DemoApp> {
                     'models' => _rolesScreen(context, provider: e.provider),
                     'inuse' => _inUseScreen(context, e.provider!),
                     'pick' => _pickScreen(context),
+                    'role-pick' => _rolePickScreen(context, e.provider!),
                     'tune' => _tuneScreen(context, e.provider!),
                     _ => _connectScreen(context, e.provider!),
                   },
@@ -4642,31 +4643,10 @@ class DemoAppState extends State<DemoApp> {
       onClose: () => unawaited(_leave(all: true)),
       fill: input == null
           ? null
-          : ChatModelPicker(
-              sections: [
-                for (final p in input.connected)
-                  (
-                    provider: p,
-                    name: _nameOf(p),
-                    models: chatListOf(
-                      p,
-                      _listings.of(p)!.models,
-                      showAll: _showAll,
-                      keep: [if (chosen?.provider == p) chosen!.id],
-                    ),
-                  ),
-              ],
+          : _picker(
+              input.connected,
               value: chosen,
-              pinned: _settings.pinnedModels,
-              recent: _settings.recentModels,
-              onPin: (model) => _update({
-                'pinnedModels': storedModels(togglePin(_settings.pinnedModels, model, pinnedMax)),
-              }, apply: false),
-              hidden: [
-                for (final p in input.connected) hiddenCountOf(p, _listings.of(p)!.models),
-              ].fold<int>(0, (a, b) => a + b),
-              showAll: _showAll,
-              onShowAll: (v) => setState(() => _showAll = v),
+              keep: {if (chosen != null) chosen.id},
               onPick: (choice) {
                 _quickSelect(quickModelId(choice));
                 setState(() => _stack = []);
@@ -4675,6 +4655,66 @@ class DemoAppState extends State<DemoApp> {
       children: [if (input == null) Lead(tr('fl.rolesNoProvider'))],
     );
   }
+
+  /// A role's model from the picker: [entry] is `tier|provider` (no provider: every connected
+  /// one). The pick is the role's choice, and one of the recent models.
+  Widget _rolePickScreen(BuildContext context, String entry) {
+    final [tier, only] = entry.split('|');
+    final input = _rolesInput;
+    final providers = [
+      for (final p in input?.connected ?? const <String>[])
+        if (only.isEmpty || p == only) p,
+    ];
+    final keep = {for (final c in input?.choices.values ?? const <RoleModel>[]) c.id};
+    return AppScreen(
+      key: ValueKey('role-pick-$tier'),
+      title: tierName(tier),
+      onBack: () => unawaited(_leave()),
+      onClose: () => unawaited(_leave(all: true)),
+      fill: providers.isEmpty
+          ? null
+          : _picker(
+              providers,
+              value: input!.choices[tier],
+              keep: keep,
+              onPick: (choice) {
+                _chooseRole(tier, choice);
+                unawaited(_leave());
+              },
+            ),
+      children: [if (providers.isEmpty) Lead(tr('fl.rolesNoProvider'))],
+    );
+  }
+
+  /// The picker over [providers]' models, [keep] listed whatever "Show all models" says.
+  Widget _picker(
+    List<String> providers, {
+    required RoleModel? value,
+    required Set<String> keep,
+    required ValueChanged<RoleModel> onPick,
+  }) => ChatModelPicker(
+    sections: [
+      for (final p in providers)
+        (
+          provider: p,
+          name: _nameOf(p),
+          models: chatListOf(p, _listings.of(p)!.models, showAll: _showAll, keep: keep),
+        ),
+    ],
+    value: value,
+    pinned: _settings.pinnedModels,
+    recent: _settings.recentModels,
+    onPin: (model) => _update({
+      'pinnedModels': storedModels(togglePin(_settings.pinnedModels, model, pinnedMax)),
+    }, apply: false),
+    hidden: [
+      for (final p in providers) hiddenCountOf(p, _listings.of(p)!.models),
+    ].fold<int>(0, (a, b) => a + b),
+    showAll: _showAll,
+    onShowAll: (v) => setState(() => _showAll = v),
+    onTune: _openTune,
+    onPick: onPick,
+  );
 
   /// [provider]: one provider's models; else every role, [about] the server whose models in use
   /// are shown there (the one just connected, else the chat's).
@@ -4709,6 +4749,7 @@ class DemoAppState extends State<DemoApp> {
             listingLines: _listingLines(input),
             onContinue: done,
             onTune: _openTune,
+            onSearch: (tier) => _open2((name: 'role-pick', provider: '$tier|')),
             roleTuning: _settings.roleTuning,
             onThinking: (role, level) =>
                 _update({'roleTuning': withRoleThinking(_settings.roleTuning, role, level)}),
@@ -4725,6 +4766,7 @@ class DemoAppState extends State<DemoApp> {
             listingLines: _listingLines(input, only: provider),
             onContinue: done,
             onTune: _openTune,
+            onSearch: (tier) => _open2((name: 'role-pick', provider: '$tier|$provider')),
           ),
       ],
     );
