@@ -1113,8 +1113,9 @@ voices by name only.
 
 ### A conversation by voice
 
-Settings → Voice → **Conversation**, on by default: the chat has a **Voice conversation** button
-wherever a way below can work.
+Settings → Voice → **Conversation**, on by default: wherever a way below can work, the message box
+has a **Voice conversation** button - the round button at its end while the box is empty, Send again
+once you type or attach something - and the command `/voice`.
 You talk, the assistant answers aloud, and what you ask for becomes ordinary messages of the chat.
 Its code is the library's controller and screen (`@dudko.dev/agent-web-ui/voice-session`,
 `@dudko.dev/agent-web-react/voice`), loaded as its own chunk once the switch is on
