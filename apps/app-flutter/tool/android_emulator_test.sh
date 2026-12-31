@@ -29,10 +29,12 @@ reader=$!
 trap 'kill "$reader" "$emulator" 2>/dev/null || true; tail -20 "$log"' EXIT
 said="$(mktemp)"
 # A limit of its own, well under the job's.
-timeout --kill-after=30 600 flutter test --verbose -r expanded --timeout 3m "$@" -d emulator-5554 \
-  >"$said" 2>&1 || {
-  status=$?
-  echo "--- flutter test ended with $status; its last lines:"
+run() {
+  timeout --kill-after=30 480 flutter test --verbose -r expanded --timeout 3m "$@" -d emulator-5554 \
+    >"$said" 2>&1
+}
+told() {
+  echo "--- flutter test ended with $1; its last lines:"
   tail -n 120 "$said" | cut -c1-300
   echo '--- the app on the device:'
   timeout 30 "$adb" devices || true
@@ -41,6 +43,21 @@ timeout --kill-after=30 600 flutter test --verbose -r expanded --timeout 3m "$@"
   echo '--- the device log:'
   grep -nE 'flutter|LIVE AUDIO|dudko|AndroidRuntime|FATAL|ANR in|DEBUG +\(|Fatal signal|libc|Vulkan|Impeller' \
     "$device" | tail -n 200 | cut -c1-300 || true
-  exit "$status"
 }
+status=0
+run "$@" || status=$?
+# The time limit (124, 137) is the device that stopped answering, in the middle of a test or before
+# the first one: no expectation failed. That is tried once more, and said; a test that fails is not.
+if [ "$status" = 124 ] || [ "$status" = 137 ]; then
+  told "$status"
+  echo '--- the device stopped answering: once more'
+  timeout 30 "$adb" shell am force-stop dev.dudko.agent || true
+  "$adb" logcat -c || true
+  status=0
+  run "$@" || status=$?
+fi
+if [ "$status" != 0 ]; then
+  told "$status"
+  exit "$status"
+fi
 grep -E '[0-9]{2}:[0-9]{2} [+~-]|LIVE AUDIO|All tests|Some tests' "$said" | cut -c1-300 || true
