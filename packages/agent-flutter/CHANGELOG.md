@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `McpServersPanel`: a tool only the server's app may call is marked "for the app only", and has
+  its permission too.
 - `thinkingChoiceLabel(l, id, fellBack:)`: a kept level the run's models do not offer reads as
   "Default (High not available for these models)".
 - `McpServersPanel` asks before a server is removed, with its headers and sign-in;
