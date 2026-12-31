@@ -44,6 +44,7 @@ class AgentChatVoiceParts {
     this.screen,
     this.dock,
     this.dockAlone = false,
+    this.side,
     this.extra,
   });
 
@@ -71,6 +72,10 @@ class AgentChatVoiceParts {
 
   /// [dock] stands in the message box's place: the box keeps what is in it and is not shown.
   final bool dockAlone;
+
+  /// A column of its own after a wide chat (the list of background tasks); the chat gives it its
+  /// width.
+  final Widget? side;
 
   /// Over the whole chat, its side panels too. It takes no taps of its own.
   final Widget? extra;

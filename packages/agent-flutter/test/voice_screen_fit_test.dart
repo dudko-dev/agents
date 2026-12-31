@@ -20,6 +20,8 @@ Finder get _parts => find.byWidgetPredicate(
       const [
         'voice-screen',
         'voice-dock',
+        'voice-tasks-dock',
+        'voice-side',
         'voice-dialog',
         'voice-timer',
         'voice-autopilot',
@@ -127,6 +129,28 @@ void main() {
     await check('text');
     r.state.value = voiceOff;
     // A conversation just ended: its button takes no press at first.
+    await r.settle();
+    // With background tasks: on the screen, beside the message box and after the conversation.
+    for (final key in ['listening', 'speaking', 'waiting', 'closing', 'error', 'off']) {
+      r.state.value = voiceOff;
+      await r.settle();
+      r.tasks.value = voiceTasksSome();
+      r.state.value = voiceStates[key] ?? voiceOff;
+      await r.tester.pump();
+      await r.tester.pump(pressSettles);
+      await check('tasks, $key');
+      if (key == 'listening' && voiceKey('screen').evaluate().isNotEmpty) {
+        await r.tap(named(r.labels.t('voice.text')).first);
+        await check('tasks, text');
+      }
+      if (voiceKey('tasks-line').evaluate().isNotEmpty) {
+        await r.tap(voiceKey('tasks-line'));
+        await check('tasks, $key, opened');
+        await r.tap(voiceKey('tasks-line'));
+      }
+      r.tasks.value = const [];
+    }
+    r.state.value = voiceOff;
     await r.settle();
     for (final warn in [true, false]) {
       r.voice.options = voiceFull.copyWith(warnAutopilot: warn);

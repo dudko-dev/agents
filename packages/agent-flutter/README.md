@@ -860,7 +860,7 @@ chain on a model that runs on the device and no `fast` model.
 | `VoiceTasksOptions` | Default | What |
 | --- | --- | --- |
 | `board` | one of its own | your own board, over this chat's agent |
-| `maxConcurrent`, `limits` | 3 (1 on a device's model), none | of its own board |
+| `maxConcurrent`, `limits` | 3 (1 on a device's model), none | of its own board; `limits` is the token budget of all its tasks together |
 | `runOptions()` | - | run options of every task: `limits`, `onEvent`, ... |
 | `onTaskEvent(event, task)`, `onTaskEnd(task)` | - | every event of a task's run, and its end. `task` is a `VoiceTaskRun`: `id`, `sessionId` and `said`, what the person said for this task and nothing else |
 | `fast` | the chat's own model | the chain's model that talks and starts tasks: `VoiceTasksModel(model: ..., credentials: ...)` |
@@ -933,9 +933,11 @@ ends; show it while there is anything in it. `stopTask(id)` is for a Stop button
 - **Consent of the app:** a host that asks before anything is sent (in front of `run`) asks here
   too, by overriding `LocalAgentController.beforeTask()`: tasks do not go through `run`.
 - **Tasks share** the workspace's files (the last write wins), the agent's notebook, its MCP
-  connections and the provider's rate limits. Each has its own conversation memory. The tokens of
-  tasks and of the `fast` model are not in the chat's `totalUsage`: `limits` bounds the tasks'. The
-  chat's `onEvent` does not hear a task: use `runOptions`.
+  connections and the provider's rate limits. Each has its own conversation memory. The chat's
+  `onEvent` does not hear a task: use `runOptions`.
+- **What tasks spend** counts in the `totalUsage` of the chat they are from, also after it was
+  left. A budget (`limits`, or your board's) that is used up is asked about on the screen and by
+  voice; nothing starts until the person says yes.
 
 #### The screen of a conversation
 
@@ -954,8 +956,11 @@ final view = ValueNotifier(const VoiceViewState());
 
 // `voice` is the VoiceChat above. A notifier of your own, so that a failure of
 // `start` is shown too.
+final tasks = ValueNotifier<List<VoiceChatTask>>(const []);
+
 void show([Object? failure]) {
   final now = voice.value;
+  tasks.value = now.tasks;
   final asked = now.approval;
   final error = failure ?? now.closed?.error;
   view.value = VoiceViewState(
@@ -1008,6 +1013,8 @@ final screen = VoiceScreenController(
       : controller.deny(id),
   onAutopilotOff: () => voice.setAutopilot(false),
   onSendOverheard: voice.sendOverheard,
+  tasks: tasks, // the list of background tasks
+  onStopTask: voice.stopTask,
 );
 
 AgentChat(controller: controller, voice: screen);
@@ -1054,6 +1061,12 @@ Dispose the controller after the chat that shows it. Its options (`VoiceScreenOp
   `onAutopilotOff` the header only says that autopilot is on.
 - `levels`, a `ValueListenable<double>` from 0 to 1, moves the circle and the wave without a new
   state for each frame; without it they follow `state.level`.
+- With `tasks` the background tasks are listed, each with its state, its steps and a Stop
+  (`onStopTask`): under the words on the screen, a line that opens them over the bar and the message
+  box, a column beside a wide chat. The list stays after the conversation while tasks go on, and can
+  be put away once all are over. A request of a task is answered on its row on the screen; one that
+  does not fit there, and a task's question, bring the chat into view. A request says which task
+  asks. `VoiceTaskList` is the list alone.
 - Where both side panels leave a wide chat's column too thin (a tablet), the header's indicator
   (and its button, with `buttonPlace: header`) has a row of its own under it.
 - A screen reader is told the state and a request's question, not each word heard or said. With
