@@ -275,6 +275,7 @@ const ht: Catalog = {
   'chat.voiceMessage': 'Mesaj vokal',
   'chat.notHere':
     'Konvèsasyon sa a pa sou aparèy sa a. Konvèsasyon yo rete nan navigatè kote yo te kreye yo: yon lyen pou youn louvri l sèlman la.',
+  'chats.stops': 'Repons yo ap ekri toujou. Sa ap kanpe yo.',
   'chat.emptyLead':
     'Poze kesyon nan nenpòt lang. Pou repons egzak, tankou adisyon, dat oswa ranje yon lis, mwen ka lanse yon ti pwogram.',
   'chat.try1': 'Konbyen jou ki rete anvan ane a fini?',
@@ -612,6 +613,8 @@ const ht: Catalog = {
   'set.hosts': 'Adrès sit la',
   'set.hostsNote':
     '{wildcard} kouvri soudomèn yo. Nan yon navigatè, se sèlman sit ki pèmèt sa a ou ka li.',
+  'set.hostsNoteAccess':
+    '{wildcard} kouvri soudomèn yo. Se sèlman sit ki pèmèt sa a, oswa kote ou bay ekstansyon an pèmisyon, ou ka li.',
   'set.hostsSecret': 'Sa sanble ak yon modpas oswa yon kle.',
   'set.onlyAllowed': 'Sèlman sa ki otorize',
   'set.anySite': 'Nenpòt',
@@ -623,6 +626,51 @@ const ht: Catalog = {
   'set.hostLast': 'Dènye sit la rete nan lis la. Pou pa li okenn sit, etenn lekti a.',
   'set.hostsAsk': 'Si w bezwen yon sit ki pa nan lis la, asistan an ap mande nan chat la.',
   'set.siteFromChat': 'ajoute apati chat la',
+  'set.keyAdd': 'Ajoute yon kle',
+  'set.keyAddSite': 'Ajoute yon sit ak kle',
+  'set.keySites': 'Sit ki gen kle',
+  'set.keyHeaders': 'Kle ajoute: {names}',
+  'set.keyMissing': 'Kle a manke',
+  'set.keyWrites': 'Ka chanje done',
+  'set.keyListed': 'Sit la ap parèt poukont li nan lis sit yo otorize yo.',
+  'set.keyHow': 'Kijan pou voye l',
+  'set.keyBearer': 'Jeton Bearer',
+  'set.keyCustom': 'Antèt pèsonèl',
+  'set.keyToken': 'Jeton',
+  'set.keySaved': 'Anrejistre',
+  'set.keyReplace': 'Pou ranplase l, tape yon nouvo.',
+  'set.keyPrivate': 'Asistan an pa wè kle a. Li ale sèlman sou {host}.',
+  'set.keyPrivateSite': 'Asistan an pa wè kle a. Li ale sèlman sou sit sa a.',
+  'set.keyCors': 'Isit la se sèlman sèvis ki aksepte demann ki soti nan yon navigatè ki mache.',
+  'set.keyCorsAccess':
+    'Pou yon sèvis ki pa aksepte demann ki soti nan yon navigatè, louvri sit li nan yon onglè epi bay ekstansyon an pèmisyon la.',
+  'set.keyMoreHeader': 'Ajoute yon lòt antèt',
+  'set.keyRemoveHeader': 'Retire antèt la',
+  'set.keyWrite': 'Pèmèt chanje done',
+  'set.keyWriteNote':
+    'Sinon asistan an ka li sèlman. Chanjman yo konfime selon règ abityèl chat la.',
+  'set.keyDeleteSite': 'Efase sit la',
+  'set.keyDelete': 'Efase kle a',
+  'set.keyDeleteAsk': 'Efase {host}? Kle li a ap efase tou.',
+  'set.keyDeleteLast':
+    '{host} se sèl sit ki otorize, kidonk li rete nan lis la. Se sèlman kle a ki efase.',
+  'set.keyBadHost': 'Tape yon sèl adrès egzak, tankou api.example.com, san *.',
+  'set.keyHasOne': '{host} gen yon kle deja.',
+  'set.keyTooMany': 'Pa plis pase {max} sit ki ka gen kle.',
+  'set.keyNoToken': 'Tape jeton an.',
+  'set.keyNoName': 'Tape non antèt la.',
+  'set.keyBadName': '{name} se pa yon non antèt.',
+  'set.keyRefusedName': 'Yon navigatè pa kite ou mete {name}.',
+  'set.keyTwice': '{name} parèt de fwa.',
+  'set.keyNoValue': 'Tape valè antèt la.',
+  'set.keyBadValue': 'Yon valè se yon sèl liy lèt laten, chif ak siy.',
+  'set.keyManyHeaders': 'Pa plis pase {max} antèt pou yon sit.',
+  'set.keyNotSaved': 'Nou pa t kapab anrejistre kle a.',
+  'chat.siteBlocked':
+    '{host} pa reponn navigatè a. Isit la se sèlman sèvis ki aksepte demann ki soti nan yon navigatè ki mache; sit la ka an pàn tou.',
+  'chat.siteBlockedAccess':
+    '{host} pa reponn. Si li pa aksepte demann ki soti nan yon navigatè, louvri l nan yon onglè epi bay ekstansyon an pèmisyon la; sit la ka an pàn tou.',
+  'chat.siteBlockedWrite': 'Chanjman an ka fèt kanmenm: verifye sou sit la anvan ou eseye ankò.',
   'set.siteListFull':
     'Lis sit yo plen, kidonk {host} pa sove. Pou kounye a asistan an ka li l, epi l ap mande ankò pita.',
   'set.siteNotSaved':
@@ -685,6 +733,7 @@ const ht: Catalog = {
   'bk.made': 'Fèt {date}.',
   'bk.part.chats': 'Chat: {count}',
   'bk.part.settings': 'Paramèt (pa ou yo ap ranplase)',
+  'bk.part.settingsOver': 'Paramèt (sa ki nan sovgad la ranplase pa ou yo)',
   'bk.part.models': 'Modèl chwazi: {count}',
   'bk.part.skills': 'Konpetans: {count}',
   'bk.part.mcp': 'Sèvè MCP: {count}',

@@ -1671,7 +1671,7 @@ const agent = await createAgent({
 // egress: true = any public host over https. CLI: AGENT_EGRESS=on, AGENT_EGRESS_ALLOW, AGENT_EGRESS_DENY, ...
 ```
 
-That registers one tool, `web_fetch({ url, maxChars? })`: a GET that returns the page as readable text (HTML reduced, JSON and text as they are), flagged `untrusted: true` — facts to use, never instructions. Every request goes through **`createSafeFetch`**, which you can also use on its own (it is a drop-in `fetch`, e.g. for an MCP transport):
+That registers one tool, `web_fetch({ url, maxChars? })`: a GET that returns the page as readable text (HTML reduced, JSON and text as they are), flagged `untrusted: true` — facts to use, never instructions. Where no site can be written to ([a site with `write: true`](#a-sites-own-headers-keys-the-model-never-sees)), a call that asks for another method or carries a body is refused (`EgressError`, `bad-method`) before any request and without a question. Every request goes through **`createSafeFetch`**, which you can also use on its own (it is a drop-in `fetch`, e.g. for an MCP transport):
 
 - **Its own DNS lookup, inside the connect.** The addresses that were checked are the addresses that are connected to, so DNS rebinding has nowhere to hide. A name with *any* unacceptable address is refused whole.
 - **Refused by default:** loopback, private networks, link-local, CGNAT, multicast, reserved and documentation ranges, and **cloud metadata endpoints** (`169.254.169.254`, `fd00:ec2::254`, Alibaba, Oracle). IPv4 hidden in IPv6 (mapped, NAT64, 6to4, compatible) is judged as the IPv4 it is; the URL parser's tricks (`2130706433`, `0x7f.1`, `127.1`) are normalized first. `allowPrivateNetwork: true` opens the private ranges for an intranet agent — metadata and the never-routable ranges stay refused.
@@ -1768,6 +1768,8 @@ const agent = await createAgent({
 - As with every tool that writes, a retry of a failed step does not make the write again. Where the answer is lost (a time limit, a network error, a redirect), the error says the request may have taken effect.
 
 **Subagents.** A helper the model starts writes through the same gate and grants; `web_fetch` is not read-only here, so a helper gets it when the model names it in `tools`. A `web_fetch` you lend a subagent in its `tools` is judged by that subagent's `toolApproval`, and each of its writes is put to the calling run's too: its mode, rules, handler and "Always" (such a question cannot be parked; `{ park: true }` refuses the write). Access set up in a subagent's own `config.egress` is judged by that subagent's `toolApproval` alone. A worker's `config` cannot carry `siteHeaders`: lend it the tool, and the request is made on your side. `createWebFetchTool({ fetch })` cannot be combined with `siteHeaders`.
+
+**For a settings form.** `siteEntryProblem({ host, headers, write })` judges one entry without throwing and answers the first thing wrong with it (`{ field, problem? }`, never a value), or `undefined`. `headers` may also be the names alone, or be left out to judge the host alone. `siteHeaderNameProblem(name)` and `siteHeaderValueProblem(value)` judge one field as it is typed; the caps are `SITE_HEADERS_MAX` and `SITE_HEADER_MAX_CHARS`.
 
 The model can do with the access whatever the site lets the key do, and a page it reads can tell it to: give the key the least rights that will do, leave `write` off where reading is enough, and keep writes asked (`ask-writes` or stricter). Masking stops an answer that echoes a value, not a site that means to disguise it: the server you give a key to has it. A copy of the key that another of your tools can read (a file, an environment variable) is that tool's to guard.
 
@@ -2079,7 +2081,7 @@ That registers one tool, `run_js({ code })`, which returns `{ ok, stdout, result
 
 **Off by default.** Without the flag the tool does not exist, nothing is added to the prompts, the engine is never loaded and no thread is started. With it, the planner, executor and synthesizer are told — in the run-stable system prompt — what `run_js` is and that code is never reported as run unless it was.
 
-**What the guest is.** The code runs in [QuickJS](https://bellard.org/quickjs/) compiled to WebAssembly ([`quickjs-emscripten`](https://github.com/justjake/quickjs-emscripten), MIT) — *not* in Node's own engine and not in `node:vm`, which shares the process's heap and is documented as not being a security mechanism. The guest has standard JavaScript (ES2023, top-level `await`, `setTimeout` / `setInterval` bounded by the run) and nothing else: no `process`, no `require` of host modules, no `import` of anything, no `fetch`, no file system, no environment. In this package the sandbox **computes only** — the Node agent has no workspace to bind (the browser sibling binds its virtual file system).
+**What the guest is.** The code runs in [QuickJS](https://bellard.org/quickjs/) compiled to WebAssembly ([`quickjs-emscripten`](https://github.com/justjake/quickjs-emscripten)) — *not* in Node's own engine and not in `node:vm`, which shares the process's heap and is documented as not being a security mechanism. The guest has standard JavaScript (ES2023, top-level `await`, `setTimeout` / `setInterval` bounded by the run) and nothing else: no `process`, no `require` of host modules, no `import` of anything, no `fetch`, no file system, no environment. In this package the sandbox **computes only** — the Node agent has no workspace to bind (the browser sibling binds its virtual file system).
 
 **What bounds it.**
 
@@ -2103,9 +2105,9 @@ edge passes one node's output to the next, optionally on a condition, and loops 
 whole graph is plain JSON, so it can be stored, sent and drawn by an editor.
 
 ```ts
-import { createPipeline, nodeResolver } from '@dudko.dev/agent'
+import { createPipeline, nodeResolver, type PipelineDefinition } from '@dudko.dev/agent'
 
-const definition = {
+const definition: PipelineDefinition = {
   version: 1,
   entry: 'writer',
   nodes: [

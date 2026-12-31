@@ -614,6 +614,10 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
             host.insert(name, tool);
         }
     }
+    // A site's headers that cannot work as configured fail here, not at the first call.
+    if let Some(egress) = &config.egress {
+        crate::tools::safe_fetch::check_egress_policy(egress).map_err(Error::Config)?;
+    }
     // What `egress` switches on (web_fetch); a tool of the same name in `tools` wins. Never for
     // a helper or a graph node (`seed`): they reach the network through their caller's tools.
     if seed.is_none()
@@ -843,6 +847,7 @@ fn outer_of(config: &AgentConfig, run_id: &str) -> OuterRun {
             .or_else(|| outer.and_then(|o| o.shared_limits.clone())),
         // Per tool call: set where a run is started from one.
         journal: None,
+        sites: outer.map_or_else(Arc::default, |o| o.sites.clone()),
     }
 }
 
@@ -2293,6 +2298,7 @@ impl Agent {
                     shared: run_shared.clone(),
                     journal: None,
                     item_id: None,
+                    site: None,
                 };
                 Some(media.attach(goal, &audio, Some(&tool_run), &cancel).await)
             }
@@ -3191,7 +3197,10 @@ impl Run<'_> {
                         .filter(|c| {
                             c.ok && !is_replayed_tool_output(&c.output)
                                 && !core.builtins.contains(&c.name)
-                                && !core.tools.get(&c.name).is_some_and(|t| t.read_only)
+                                && !core
+                                    .tools
+                                    .get(&c.name)
+                                    .is_some_and(|t| t.reads_only(&c.input))
                         })
                         .map(|c| (c.name.clone(), c.input.clone()))
                         .collect();

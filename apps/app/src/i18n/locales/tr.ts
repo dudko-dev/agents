@@ -279,6 +279,7 @@ const tr: Catalog = {
   'chat.voiceMessage': 'Sesli mesaj',
   'chat.notHere':
     'Bu sohbet bu cihazda yok. Sohbetler oluşturuldukları tarayıcıda saklanır: bir sohbetin bağlantısı onu yalnızca orada açar.',
+  'chats.stops': 'Yanıtlar hâlâ yazılıyor. Bu işlem onları durdurur.',
   'chat.emptyLead':
     'İstediğiniz dilde sorun. Toplamlar, tarihler ya da bir listeyi düzenlemek gibi kesin yanıtlar için küçük bir program çalıştırabilirim.',
   'chat.try1': 'Yılın bitmesine kaç gün kaldı?',
@@ -619,6 +620,8 @@ const tr: Catalog = {
   'set.hosts': 'Site adresi',
   'set.hostsNote':
     '{wildcard} alt alan adlarını kapsar. Tarayıcıda yalnızca buna izin veren siteler okunabilir.',
+  'set.hostsNoteAccess':
+    '{wildcard} alt alan adlarını kapsar. Yalnızca buna izin veren veya uzantıya izin verdiğiniz siteler okunabilir.',
   'set.hostsSecret': 'Bu bir parola ya da anahtara benziyor.',
   'set.onlyAllowed': 'Yalnızca izin verilenler',
   'set.anySite': 'Herhangi biri',
@@ -630,6 +633,52 @@ const tr: Catalog = {
   'set.hostLast': 'Son site listede kalır. Hiçbir site okunmasın istiyorsanız okumayı kapatın.',
   'set.hostsAsk': 'Listede olmayan bir site gerekirse asistan sohbette sorar.',
   'set.siteFromChat': 'sohbetten eklendi',
+  'set.keyAdd': 'Anahtar ekle',
+  'set.keyAddSite': 'Anahtarlı site ekle',
+  'set.keySites': 'Anahtarlı siteler',
+  'set.keyHeaders': 'Anahtar eklendi: {names}',
+  'set.keyMissing': 'Anahtar yok',
+  'set.keyWrites': 'Veri değiştirebilir',
+  'set.keyListed': 'Site, izin verilenler listesinde kendiliğinden görünür.',
+  'set.keyHow': 'Nasıl gönderilsin',
+  'set.keyBearer': 'Bearer belirteci',
+  'set.keyCustom': 'Özel üstbilgi',
+  'set.keyToken': 'Belirteç',
+  'set.keySaved': 'Kaydedildi',
+  'set.keyReplace': 'Değiştirmek için yenisini yazın.',
+  'set.keyPrivate': 'Asistan anahtarı görmez. Yalnızca {host} adresine gönderilir.',
+  'set.keyPrivateSite': 'Asistan anahtarı görmez. Yalnızca bu siteye gönderilir.',
+  'set.keyCors': 'Burada yalnızca tarayıcıdan gelen istekleri kabul eden hizmetler çalışır.',
+  'set.keyCorsAccess':
+    'Tarayıcıdan gelen istekleri kabul etmeyen bir hizmet için sitesini bir sekmede açın ve uzantıya orada izin verin.',
+  'set.keyMoreHeader': 'Bir üstbilgi daha ekle',
+  'set.keyRemoveHeader': 'Üstbilgiyi kaldır',
+  'set.keyWrite': 'Verilerin değiştirilmesine izin ver',
+  'set.keyWriteNote':
+    'Yoksa asistan yalnızca okuyabilir. Değişiklikler sohbetin olağan kurallarına göre onaylanır.',
+  'set.keyDeleteSite': 'Siteyi sil',
+  'set.keyDelete': 'Anahtarı sil',
+  'set.keyDeleteAsk': '{host} silinsin mi? Anahtarı da silinir.',
+  'set.keyDeleteLast':
+    '{host} izin verilen tek site olduğu için listede kalır. Yalnızca anahtarı silinir.',
+  'set.keyBadHost': 'api.example.com gibi tek bir tam adres yazın, * olmadan.',
+  'set.keyHasOne': '{host} için zaten bir anahtar var.',
+  'set.keyTooMany': 'En fazla {max} sitenin anahtarı olabilir.',
+  'set.keyNoToken': 'Belirteci yazın.',
+  'set.keyNoName': 'Üstbilgi adını yazın.',
+  'set.keyBadName': '{name} bir üstbilgi adı değil.',
+  'set.keyRefusedName': 'Tarayıcı {name} üstbilgisinin ayarlanmasına izin vermez.',
+  'set.keyTwice': '{name} iki kez yazılmış.',
+  'set.keyNoValue': 'Üstbilginin değerini yazın.',
+  'set.keyBadValue': 'Değer; Latin harfleri, rakamlar ve işaretlerden oluşan tek bir satırdır.',
+  'set.keyManyHeaders': 'Bir site için en fazla {max} üstbilgi.',
+  'set.keyNotSaved': 'Anahtar kaydedilemedi.',
+  'chat.siteBlocked':
+    '{host} tarayıcıya yanıt vermedi. Burada yalnızca tarayıcıdan gelen istekleri kabul eden hizmetler çalışır; site kapalı da olabilir.',
+  'chat.siteBlockedAccess':
+    '{host} yanıt vermedi. Tarayıcıdan gelen istekleri kabul etmiyorsa onu bir sekmede açın ve uzantıya orada izin verin; site kapalı da olabilir.',
+  'chat.siteBlockedWrite':
+    'Değişiklik yine de yapılmış olabilir: yeniden denemeden önce sitede kontrol edin.',
   'set.siteListFull':
     'Site listesi dolu olduğu için {host} kaydedilmedi. Asistan şimdilik okuyabilir, daha sonra yeniden sorar.',
   'set.siteNotSaved':
@@ -693,6 +742,7 @@ const tr: Catalog = {
   'bk.made': 'Oluşturulma: {date}.',
   'bk.part.chats': 'Sohbetler: {count}',
   'bk.part.settings': 'Ayarlar (sizinkiler değiştirilir)',
+  'bk.part.settingsOver': 'Ayarlar (yedektekiler sizinkilerin yerini alır)',
   'bk.part.models': 'Seçilen modeller: {count}',
   'bk.part.skills': 'Beceriler: {count}',
   'bk.part.mcp': 'MCP sunucuları: {count}',

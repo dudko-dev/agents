@@ -284,6 +284,7 @@ const hr: Catalog = {
   'chat.voiceMessage': 'Glasovna poruka',
   'chat.notHere':
     'Ovaj razgovor nije na ovom uređaju. Razgovori se čuvaju u pregledniku u kojem su nastali: poveznica na razgovor otvara ga samo ondje.',
+  'chats.stops': 'Odgovori se još pišu. Ovo ih zaustavlja.',
   'chat.emptyLead':
     'Pitajte na bilo kojem jeziku. Za točne odgovore — zbrojeve, datume, sređivanje popisa — mogu pokrenuti mali program.',
   'chat.try1': 'Koliko je dana ostalo do kraja godine?',
@@ -634,6 +635,8 @@ const hr: Catalog = {
   'set.hosts': 'Adresa web-mjesta',
   'set.hostsNote':
     '{wildcard} obuhvaća poddomene. Iz preglednika se mogu čitati samo mjesta koja to dopuštaju.',
+  'set.hostsNoteAccess':
+    '{wildcard} obuhvaća poddomene. Mogu se čitati samo mjesta koja to dopuštaju ili na kojima ste dopustili proširenje.',
   'set.hostsSecret': 'Ovo izgleda kao lozinka ili ključ.',
   'set.onlyAllowed': 'Samo dopuštena',
   'set.anySite': 'Bilo koja',
@@ -645,6 +648,52 @@ const hr: Catalog = {
   'set.hostLast': 'Posljednje mjesto ostaje na popisu. Da se ne čita nijedno, isključite čitanje.',
   'set.hostsAsk': 'Ako zatreba web-mjesto koje nije na popisu, asistent će pitati u razgovoru.',
   'set.siteFromChat': 'dodano iz razgovora',
+  'set.keyAdd': 'Dodaj ključ',
+  'set.keyAddSite': 'Dodaj web-mjesto s ključem',
+  'set.keySites': 'Web-mjesta s ključevima',
+  'set.keyHeaders': 'Ključ dodan: {names}',
+  'set.keyMissing': 'Ključ nedostaje',
+  'set.keyWrites': 'Smije mijenjati podatke',
+  'set.keyListed': 'Web-mjesto samo će se pojaviti na popisu dopuštenih.',
+  'set.keyHow': 'Kako se šalje',
+  'set.keyBearer': 'Bearer token',
+  'set.keyCustom': 'Vlastito zaglavlje',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Spremljen',
+  'set.keyReplace': 'Za zamjenu upišite novi.',
+  'set.keyPrivate': 'Asistent ne vidi ključ. Šalje se samo na {host}.',
+  'set.keyPrivateSite': 'Asistent ne vidi ključ. Šalje se samo na ovo web-mjesto.',
+  'set.keyCors': 'Ovdje rade samo usluge koje primaju zahtjeve iz preglednika.',
+  'set.keyCorsAccess':
+    'Za uslugu koja ne prima zahtjeve iz preglednika otvorite njezino web-mjesto na kartici i ondje dopustite proširenje.',
+  'set.keyMoreHeader': 'Dodaj još jedno zaglavlje',
+  'set.keyRemoveHeader': 'Ukloni zaglavlje',
+  'set.keyWrite': 'Dopusti mijenjanje podataka',
+  'set.keyWriteNote':
+    'Inače asistent smije samo čitati. Promjene se potvrđuju prema uobičajenim pravilima razgovora.',
+  'set.keyDeleteSite': 'Izbriši web-mjesto',
+  'set.keyDelete': 'Izbriši ključ',
+  'set.keyDeleteAsk': 'Izbrisati {host}? Briše se i ključ.',
+  'set.keyDeleteLast':
+    '{host} je jedino dopušteno web-mjesto pa ostaje na popisu. Briše se samo ključ.',
+  'set.keyBadHost': 'Upišite jednu točnu adresu, npr. api.example.com, bez *.',
+  'set.keyHasOne': '{host} već ima ključ.',
+  'set.keyTooMany': 'Ključeve može imati najviše {max} web-mjesta.',
+  'set.keyNoToken': 'Upišite token.',
+  'set.keyNoName': 'Upišite naziv zaglavlja.',
+  'set.keyBadName': '{name} nije naziv zaglavlja.',
+  'set.keyRefusedName': 'Preglednik ne dopušta postaviti {name}.',
+  'set.keyTwice': '{name} je navedeno dvaput.',
+  'set.keyNoValue': 'Upišite vrijednost zaglavlja.',
+  'set.keyBadValue': 'Vrijednost je jedan redak latiničnih slova, znamenki i znakova.',
+  'set.keyManyHeaders': 'Najviše {max} zaglavlja za jedno web-mjesto.',
+  'set.keyNotSaved': 'Ključ nije bilo moguće spremiti.',
+  'chat.siteBlocked':
+    '{host} nije odgovorio pregledniku. Ovdje rade samo usluge koje primaju zahtjeve iz preglednika; moguće je i da web-mjesto ne radi.',
+  'chat.siteBlockedAccess':
+    '{host} nije odgovorio. Ako ne prima zahtjeve iz preglednika, otvorite ga na kartici i ondje dopustite proširenje; moguće je i da web-mjesto ne radi.',
+  'chat.siteBlockedWrite':
+    'Promjena je ipak možda izvršena: provjerite na web-mjestu prije novog pokušaja.',
   'set.siteListFull':
     'Popis web-mjesta je pun, pa {host} nije spremljen. Asistent ga zasad može čitati, a kasnije će ponovno pitati.',
   'set.siteNotSaved':
@@ -707,6 +756,7 @@ const hr: Catalog = {
   'bk.made': 'Napravljeno {date}.',
   'bk.part.chats': 'Razgovori: {count}',
   'bk.part.settings': 'Postavke (vaše se zamjenjuju)',
+  'bk.part.settingsOver': 'Postavke (one iz kopije zamjenjuju vaše)',
   'bk.part.models': 'Odabrani modeli: {count}',
   'bk.part.skills': 'Vještine: {count}',
   'bk.part.mcp': 'MCP poslužitelji: {count}',

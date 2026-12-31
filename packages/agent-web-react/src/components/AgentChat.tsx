@@ -229,6 +229,8 @@ export interface AgentChatProps {
   showRunRefusal?: boolean
   /** Draw that notice yourself (`<AgentComposer renderRunRefusal>`). */
   renderRunRefusal?: AgentComposerProps['renderRunRefusal']
+  /** A chat not shown holds typed text or files, or no longer does (`<AgentComposer>`). */
+  onHiddenDrafts?: AgentComposerProps['onHiddenDrafts']
   /**
    * Context meter (tokens by kind, budget bar, Compact) above the composer
    * (default false). A number draws the bar against that budget.
@@ -727,6 +729,7 @@ const AgentChatInner = ({
   showStopAll = true,
   showRunRefusal = true,
   renderRunRefusal,
+  onHiddenDrafts,
   activityOpen = false,
   showElicitation = true,
   showQuestions = true,
@@ -1703,6 +1706,8 @@ const AgentChatInner = ({
                     ...(showStopAll ? {} : { showStopAll }),
                     ...(showRunRefusal ? {} : { showRunRefusal }),
                     ...(renderRunRefusal ? { renderRunRefusal } : {}),
+                    ...(onHiddenDrafts ? { onHiddenDrafts } : {}),
+                    ...(chats && !chats.loading ? { chatIds: chats.chats.map((c) => c.id) } : {}),
                   }
                 : {})}
               {...composer}

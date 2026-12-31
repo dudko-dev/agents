@@ -1054,12 +1054,12 @@ on test data" writes a file and claims an output; with it the run is a visible t
   forget to remove. The alternatives all start from a full environment and subtract:
   `node:vm` shares the heap and intrinsics with the host and is documented as not a
   security mechanism; `isolated-vm` is a native addon (a build step per platform, no
-  browser, and it has needed maintenance rescue more than once); a sandboxed `<iframe>`
+  browser); a sandboxed `<iframe>`
   or a bare Web Worker runs the browser's real engine with `fetch`, timers and
   same-origin storage to be stripped one by one, differs from Node's semantics, and has
   no memory limit at all; a child process is Node-only and inherits the user's file
   system and network unless an OS sandbox is added. QuickJS-in-wasm is the same engine,
-  the same language level and the same limits in Node and in every browser, in one MIT
+  the same language level and the same limits in Node and in every browser, in one
   package (`quickjs-emscripten`) of about 0.5 MB of wasm.
 - **Why a worker as well.** The interrupt handler stops JavaScript at loop edges and
   calls; it cannot stop one long native call (a loop of `indexOf` over a large string
@@ -1902,19 +1902,20 @@ So the runner appends its own account, `[done: …]`, to the stored answer. Why 
 ## Whose call a model request is: a mark on the options
 
 A host watches its model with middleware around ONE object that every run shares, and needs the run
-of each failed call (to tell the right chat). The ways that were considered:
+of each failed call (to tell the right chat). The agent puts a mark on the call's options. Other
+ways do not work:
 
 - **`providerOptions` or a header** - both travel: a gateway forwards the options of providers it
   does not know, so the ids would leave the page unless every provider stripped them.
 - **A model object per run** - the host owns the model and wraps it itself; the agent cannot give it
   another one without the host's knowledge.
 - **A context that follows asynchronous code** (`AsyncLocalStorage`) - the browser has none.
-- **A mark on the call's options** (`Symbol.for`, in `model-run.ts`) - chosen. Each call site hands
-  the SDK the same model in a wrapper made for that one call, whose `transformParams` adds the
-  symbol to the options; the host's middleware, inside, sees it. A symbol key is not written by
-  `JSON.stringify` or `structuredClone` and no provider reads it, and it survives the SDK's retries
-  because every attempt goes through the same wrapper. Each provider's requests are tested to
-  carry nothing of the run.
+
+**The mark** is a symbol (`Symbol.for`, in `model-run.ts`). Each call site hands the SDK the same
+model in a wrapper made for that one call, whose `transformParams` adds the symbol to the options;
+the host's middleware, inside, sees it. A symbol key is not written by `JSON.stringify` or
+`structuredClone` and no provider reads it, and it survives the SDK's retries because every attempt
+goes through the same wrapper. Each provider's requests are tested to carry nothing of the run.
 
 The wrapper is made at the call, never stored: the run's model objects stay the ones the host gave,
 so what compares them or reads their settings (a tier's model, a WebLLM model's window) is

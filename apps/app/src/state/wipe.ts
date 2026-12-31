@@ -2,6 +2,7 @@ import { host } from '#app-host'
 import { modelsStore } from '../models/store.ts'
 import { DATABASES, isOwnKey, STORAGE, tellOtherTabs } from '../storage.ts'
 import { freeze } from './other-tabs.ts'
+import { isWorking, until } from './work.ts'
 
 const deleteDatabase = (name: string): Promise<void> =>
   new Promise((resolve) => {
@@ -62,11 +63,13 @@ export const deleteAppCaches = async (
  * Other tabs of the app share all of it, and each holds some of it in memory: they are told once
  * everything here has been done or asked for (the Web Storage cleared, every deletion in line),
  * and start again (`state/other-tabs.ts`) - so no tab writes back what was deleted. This tab
- * writes nothing of its own from the first step (`freeze`).
+ * writes nothing of its own from the first step (`freeze`, which also stops every answer).
  */
 export const deleteEverything = async (): Promise<void> => {
   freeze()
   modelsStore.reset()
+  // Every answer was stopped (`freeze`): waited for, so that none ends into the empty databases.
+  await until(() => !isWorking(), 5_000)
   try {
     clearPrefixed(localStorage)
     clearPrefixed(sessionStorage)

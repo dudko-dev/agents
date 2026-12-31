@@ -236,7 +236,10 @@ test.describe('the phone on its side', () => {
       const at = await page.evaluate(() => {
         const rect = (s: string) => document.querySelector(s)!.getBoundingClientRect()
         const header = document.querySelector('.awr-chat__header')!
-        const visible = [...header.children].filter((el) => el.getBoundingClientRect().width > 0)
+        // Not what is said to a screen reader only: it takes no room and is not seen.
+        const visible = [...header.children].filter(
+          (el) => el.getBoundingClientRect().width > 0 && !el.matches('.awr-find__sr'),
+        )
         const main = rect('.awr-chat__main')
         const of = (s: string) => [rect(s).left - main.left, main.right - rect(s).right]
         return {

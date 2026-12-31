@@ -3,8 +3,10 @@
 //! `tests/approval.rs`.
 
 use crate::error::{Error, Result};
-use crate::events::SubagentRef;
+use crate::events::{AgentEvent, SubagentRef};
 use crate::loop_types::PlanStep;
+use crate::tools::site_consent::EgressSite;
+use crate::tools::site_keys::EgressSiteWrite;
 use futures::future::BoxFuture;
 use indexmap::IndexMap;
 use serde_json::Value;
@@ -72,7 +74,36 @@ pub struct ToolApprovalRequest {
     /// Set when the call is asked ONLY because the tool runs code while the run acts on these
     /// MCP servers' skills (it would have been allowed otherwise).
     pub mcp_skills: Option<Vec<String>>,
+    /// Set when the request is about a site off the allow list (`egress.ask`), not about the
+    /// tool: the answer is for that address, `remember` is "Always for this host". No mode, rule
+    /// or "always allow" of the tools' answers it.
+    pub site: Option<EgressSite>,
+    /// Set when the call would change something at a site with access set up
+    /// (`egress.site_headers`): the method, the address, the body and the NAMES of the headers
+    /// that hold a key, never a value.
+    pub site_write: Option<EgressSiteWrite>,
 }
+
+/// What a tool says of one call for the gate, when it is not the same for every call: `web_fetch`
+/// with a site it can write to (`CallConsent`).
+#[derive(Default, Clone)]
+pub(crate) struct CallConsent {
+    /// This call changes nothing. `None`: the tool's mark says.
+    pub(crate) read_only: Option<bool>,
+    /// The tool refuses this call whatever anybody says, and does nothing for it: nobody is
+    /// asked.
+    pub(crate) refused: bool,
+    /// What "Always" is remembered under, in place of the tool's name.
+    pub(crate) grant: Option<String>,
+    /// What the request says of the call. Fails when the call cannot be described: then it is
+    /// not put at all.
+    pub(crate) site_write: Option<DescribeWrite>,
+}
+
+pub(crate) type DescribeWrite =
+    Arc<dyn Fn(CancellationToken) -> BoxFuture<'static, Result<EgressSiteWrite>> + Send + Sync>;
+
+pub(crate) type CallConsentOf = Arc<dyn Fn(&Value) -> CallConsent + Send + Sync>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolApprovalDecision {
@@ -156,6 +187,18 @@ pub(crate) fn request_json(req: &ToolApprovalRequest) -> Value {
     }
     if let Some(skill) = &req.skill {
         o.insert("skill".into(), skill.clone());
+    }
+    if let Some(site) = &req.site {
+        o.insert(
+            "site".into(),
+            serde_json::to_value(site).unwrap_or(Value::Null),
+        );
+    }
+    if let Some(write) = &req.site_write {
+        o.insert(
+            "siteWrite".into(),
+            serde_json::to_value(write).unwrap_or(Value::Null),
+        );
     }
     Value::Object(o)
 }
@@ -249,6 +292,17 @@ pub fn decide_tool_permission(
     rules: &IndexMap<String, ToolPermission>,
     remembered: &HashSet<String>,
 ) -> ToolPermission {
+    decide(tool_name, tool_name, read_only, mode, rules, remembered)
+}
+
+fn decide(
+    tool_name: &str,
+    grant: &str,
+    read_only: bool,
+    mode: ToolApprovalMode,
+    rules: &IndexMap<String, ToolPermission>,
+    remembered: &HashSet<String>,
+) -> ToolPermission {
     if let Some((_, rule)) = match_rule_entry(rules, tool_name) {
         return rule;
     }
@@ -256,7 +310,7 @@ pub fn decide_tool_permission(
     if by_mode == ToolPermission::Deny {
         return ToolPermission::Deny;
     }
-    if remembered.contains(tool_name) {
+    if remembered.contains(grant) {
         ToolPermission::Allow
     } else {
         by_mode
@@ -308,8 +362,19 @@ impl ApprovalState {
     }
 
     pub fn permission(&self, tool_name: &str, read_only: bool) -> ToolPermission {
-        decide_tool_permission(
+        self.permission_under(tool_name, tool_name, read_only)
+    }
+
+    /// The permission of a call whose "always allow" is remembered under `grant`.
+    pub(crate) fn permission_under(
+        &self,
+        tool_name: &str,
+        grant: &str,
+        read_only: bool,
+    ) -> ToolPermission {
+        decide(
             tool_name,
+            grant,
             read_only,
             self.mode(),
             &self.config.rules,
@@ -333,6 +398,24 @@ pub struct ApprovalEvents<'a> {
     pub requested: &'a (dyn Fn(&ToolApprovalRequest) + Send + Sync),
     /// (id, name, approved, reason, automatic)
     pub resolved: &'a (dyn Fn(&str, &str, bool, Option<&str>, bool) + Send + Sync),
+}
+
+/// The `tool.approval-requested` event of a request.
+pub(crate) fn requested_event(req: &ToolApprovalRequest) -> AgentEvent {
+    AgentEvent::ToolApprovalRequested {
+        id: req.id.clone(),
+        name: req.tool_name.clone(),
+        input: req.input.clone(),
+        read_only: req.read_only,
+        step: req.step.clone(),
+        subagent: req.subagent.clone(),
+        rule: req.rule.clone(),
+        summary: None,
+        skill: req.skill.clone(),
+        mcp_skills: req.mcp_skills.clone(),
+        site: req.site.clone(),
+        site_write: req.site_write.clone().map(Box::new),
+    }
 }
 
 /// The call the gate judges.
@@ -367,6 +450,7 @@ pub async fn gate_tool_call(
         cancel,
         Err("parking a run needs config.persistence.journal"),
         &|_| {},
+        CallConsent::default(),
     )
     .await
 }
@@ -381,10 +465,13 @@ pub(crate) async fn gate_tool_call_in(
     cancel: &CancellationToken,
     journal: std::result::Result<&crate::agent::journal::JournalCall, &str>,
     parked: &(dyn Fn(&str) + Send + Sync),
+    own: CallConsent,
 ) -> Result<()> {
-    let by_policy = state.permission(call.tool_name, call.read_only);
+    let grant = own.grant.as_deref().unwrap_or(call.tool_name);
+    let by_policy = state.permission_under(call.tool_name, grant, call.read_only);
     let permission = tighten_for_mcp_skills(by_policy, call.code_execution, &call.mcp_skills);
-    if permission == ToolPermission::Allow {
+    // A call the tool refuses anyway is left to it: a question about it would promise it.
+    if permission == ToolPermission::Allow || (permission == ToolPermission::Ask && own.refused) {
         return Ok(());
     }
     // Asked only because the run acts on an MCP server's skill: the request says which.
@@ -437,6 +524,11 @@ pub(crate) async fn gate_tool_call_in(
             "no approval handler configured"
         });
     }
+    // Unlike a summary, part of what is decided: without it the call is not put at all.
+    let site_write = match &own.site_write {
+        Some(describe) => Some(describe(cancel.clone()).await?),
+        None => None,
+    };
     let req = ToolApprovalRequest {
         id: id.clone(),
         tool_name: call.tool_name.to_string(),
@@ -451,6 +543,8 @@ pub(crate) async fn gate_tool_call_in(
         tool_call_id: call.tool_call_id,
         skill: None,
         mcp_skills: by_skill.then(|| call.mcp_skills.clone()),
+        site: None,
+        site_write,
     };
     (events.requested)(&req);
     // The run parks at the end of the tool round with this question.
@@ -522,11 +616,7 @@ pub(crate) async fn gate_tool_call_in(
         .await?;
     }
     if decision.approved && decision.remember {
-        state
-            .remembered
-            .lock()
-            .unwrap()
-            .insert(call.tool_name.to_string());
+        state.remembered.lock().unwrap().insert(grant.to_string());
     }
     (events.resolved)(
         &id,
@@ -592,6 +682,26 @@ pub(crate) struct McpSkillQuestion {
     pub subagent: Option<SubagentRef>,
 }
 
+/// What a question put to a person about something else than a call is about.
+pub(crate) enum About {
+    /// An MCP server's skill about to enter the model's context.
+    Skill(Value),
+    /// A site off the allow list (`egress.ask`).
+    Site(EgressSite),
+}
+
+/// A question about a skill or a site, and who asks.
+pub(crate) struct PersonQuestion<'a> {
+    pub tool_name: &'a str,
+    pub input: Value,
+    pub about: About,
+    pub read_only: bool,
+    pub step: Option<PlanStep>,
+    pub run_id: Option<String>,
+    pub subagent: Option<SubagentRef>,
+    pub tool_call_id: Option<String>,
+}
+
 /// [`ask_mcp_skill_consent`] with the run's journal: the card's id is stable (its place in the
 /// tool call that loads the skill), an answer on record or given with a resume is used, and a
 /// `park()` decision parks the run ([`Error::RunParked`]) - or why it cannot park. `parked`
@@ -604,16 +714,59 @@ pub(crate) async fn ask_mcp_skill_consent_in(
     journal: std::result::Result<&crate::agent::journal::JournalCall, &str>,
     parked: &(dyn Fn(&str) + Send + Sync),
 ) -> Result<McpSkillAnswer> {
-    let name = crate::skills::LOAD_SKILL_TOOL;
-    // persistence.journal: the question's stable id, and what is on record for it.
+    ask_person(
+        state,
+        PersonQuestion {
+            tool_name: crate::skills::LOAD_SKILL_TOOL,
+            input: q.input,
+            about: About::Skill(q.skill),
+            read_only: true,
+            step: q.step,
+            run_id: q.run_id,
+            subagent: q.subagent,
+            tool_call_id: None,
+        },
+        events,
+        cancel,
+        journal,
+        parked,
+    )
+    .await
+}
+
+/// The same question as a tool call's, about something else (a skill, a site): no mode, no rule
+/// and no "always allow" of the tools' answers it, and a yes with `remember` is the caller's to
+/// keep. Answers with who gave the answer; fails only when the run was stopped or parks.
+pub(crate) async fn ask_person(
+    state: &ApprovalState,
+    q: PersonQuestion<'_>,
+    events: ApprovalEvents<'_>,
+    cancel: &CancellationToken,
+    journal: std::result::Result<&crate::agent::journal::JournalCall, &str>,
+    parked: &(dyn Fn(&str) + Send + Sync),
+) -> Result<McpSkillAnswer> {
+    let name = q.tool_name;
+    let (skill, site) = match q.about {
+        About::Skill(skill) => (Some(skill), None),
+        About::Site(site) => (None, Some(site)),
+    };
+    // persistence.journal: the question's stable id, and what is on record for it. A site's is
+    // bound to the site: an answer about one is never taken for another.
     let (question, refusal) = match journal {
-        Ok(j) => (
-            Some(
-                j.scope
-                    .question_of(&j.call, "skill", name, &q.input, Some(&q.skill)),
-            ),
-            "",
-        ),
+        Ok(j) => {
+            let (kind, about) = match (&skill, &site) {
+                (Some(skill), _) => ("skill", Some(("skill", skill.clone()))),
+                (None, site) => (
+                    "tool",
+                    site.as_ref()
+                        .map(|s| ("site", serde_json::to_value(s).unwrap_or(Value::Null))),
+                ),
+            };
+            (
+                Some(j.scope.question_of(&j.call, kind, name, &q.input, about)),
+                "",
+            )
+        }
         Err(refusal) => (None, refusal),
     };
     let id = match &question {
@@ -650,14 +803,16 @@ pub(crate) async fn ask_mcp_skill_consent_in(
         id: id.clone(),
         tool_name: name.to_string(),
         input: q.input,
-        read_only: true,
+        read_only: q.read_only,
         step: q.step,
         run_id: q.run_id,
         subagent: q.subagent,
         rule: None,
-        tool_call_id: None,
-        skill: Some(q.skill),
+        tool_call_id: q.tool_call_id,
+        skill,
         mcp_skills: None,
+        site,
+        site_write: None,
     };
     (events.requested)(&req);
     let shown = request_json(&req);
@@ -722,7 +877,7 @@ pub(crate) async fn ask_mcp_skill_consent_in(
             }
         }
     };
-    // On record before the skill goes on: a crash after the answer does not ask again.
+    // On record before the call goes on: a crash after the answer does not ask again.
     if let Some(q) = &question
         && q.recorded.is_none()
     {

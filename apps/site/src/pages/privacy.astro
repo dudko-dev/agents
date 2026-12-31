@@ -131,10 +131,11 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
       <ul>
         <li>
           <strong>Your API keys</strong>, and the sign-in tokens and header values of MCP servers
-          you add - encrypted. On Android and iOS they are in the system's secure storage: the
-          iOS Keychain, and on Android encrypted with a key held by the Android Keystore. In a
-          browser they are encrypted with AES-GCM under a WebCrypto key that the browser does not
-          let out (non-extractable), kept in IndexedDB. Never in plain text.
+          and of sites you add (in the web app and the Chrome extension) - encrypted. On Android and
+          iOS they are in the system's secure
+          storage: the iOS Keychain, and on Android encrypted with a key held by the Android
+          Keystore. In a browser they are encrypted with AES-GCM under a WebCrypto key that the
+          browser does not let out (non-extractable), kept in IndexedDB. Never in plain text.
         </li>
         <li>
           <strong>Your chats, files, settings</strong>, the assistant's notes and lessons (memory),
@@ -178,8 +179,11 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
           list); you can change the list, or choose <strong>Any</strong> and let it read any public
           site. The request goes from your device
           to that site, which sees it like any visit - from a browser with no cookies and no
-          referrer, and answered only where the site lets pages of other sites read it; what the page
-          says goes to your AI provider as part of the chat.
+          referrer, and answered only where the site lets pages of other sites read it, or, in the
+          Chrome extension, where you allowed the extension on that site; what the page says goes to
+          your AI provider as part of the chat. In the web app and the Chrome extension, if you add a
+          key for a site, it is sent only to that site. The assistant can change data there only if
+          you allow it.
         </li>
         <li>
           <strong>MCP servers you add</strong> receive the calls the agent makes to their tools (the
@@ -276,11 +280,11 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
 
       <h2 id="security">Security</h2>
       <p>
-        Keys are encrypted at rest on your device (above) and are sent only to the provider they
-        belong to, over HTTPS. The apps ask before an action that changes something, unless you
-        choose otherwise. No method of storage is perfectly safe: anyone who can unlock your device
-        or your browser profile can use the apps as you. If you think a key has leaked, revoke it at
-        your provider.
+        Keys are encrypted at rest on your device (above) and are sent only to the provider, server
+        or site they belong to, over HTTPS. The apps ask before an action that changes something,
+        unless you choose otherwise. No method of storage is perfectly safe: anyone who can unlock
+        your device or your browser profile can use the apps as you. If you think a key has leaked,
+        revoke it at your provider.
       </p>
 
       <h2 id="choices">Your choices and deletion</h2>
@@ -412,8 +416,8 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
       </p>
       <p>
         <strong>Kept on your device, in the extension's storage.</strong> Your API keys (and the
-        header values of MCP servers you add), encrypted in the extension's IndexedDB with a key the
-        browser does not let out (WebCrypto AES-GCM, non-extractable); never in{' '}
+        header values of MCP servers and of sites you add), encrypted in the extension's IndexedDB
+        with a key the browser does not let out (WebCrypto AES-GCM, non-extractable); never in{' '}
         <code>chrome.storage</code>, Web Storage or a log. The sign-ins to MCP servers that use OAuth
         (their tokens, encrypted the same way). In IndexedDB too: your chats (until you delete
         them), the files of the workspace, the assistant's memory (its notes and lessons, while

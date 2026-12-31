@@ -20,6 +20,7 @@ import {
   type ApprovalSummarizer,
   type CallConsent,
   type ConsentEveryTime,
+  type ToolApprovalMode,
   type ToolChangeView,
 } from './approval.js'
 import {
@@ -69,6 +70,12 @@ export interface ToolRunContext {
     /** What the tool says of this very call (`CallConsent`): its "Always" and its card. */
     call?: CallConsent,
   ) => Promise<void>
+  /**
+   * The approval mode of THIS run for a call that only reads (or not), for a tool that decides by
+   * it inside: with several runs at once each has its own (`RunOptions.toolApprovalMode`), and a
+   * helper's calls have the one of the run that started it.
+   */
+  approvalMode?: (readOnly: boolean) => ToolApprovalMode
   /** The run's control, when the host passed one: subagents register here so they can be listed and stopped. */
   control?: RunControlPort
   /** The run's id (for provenance). */
@@ -433,9 +440,14 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
       remembered: o.approval.remembered,
     })
     if (permission === 'deny') return { covered: false }
+    // "Always" names the chat whose run asked: with several runs at once the app cannot tell.
+    const from = {
+      ...(o.sessionId !== undefined ? { sessionId: o.sessionId } : {}),
+      ...(o.runId ? { runId: o.runId } : {}),
+    }
     const { verdict, asked } = await settleSite({
       run: sites,
-      consent,
+      consent: { question: consent.question, allow: (host) => consent.allow(host, from) },
       input,
       signal: signal ?? o.signal,
       ...(o.clock ? { wait: o.clock.pause } : {}),
@@ -549,6 +561,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
                 undefined,
                 asked,
               ),
+            approvalMode: (ro) => approvalModeOf(o.approval, ro),
             ...(o.control ? { control: o.control } : {}),
             ...(o.runId ? { runId: o.runId } : {}),
             ...(o.modelRun ? { modelRun: o.modelRun } : {}),
@@ -596,7 +609,10 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
           ...(own?.grant !== undefined ? { grant: own.grant } : {}),
           ...(codeExecution ? { codeExecution, mcpSkills: o.mcpSkills?.() ?? [] } : {}),
         })
-        if (permission === 'allow' || site?.covered) return run()
+        // A call the tool refuses anyway is left to it: a question about it would promise it.
+        if (permission === 'allow' || site?.covered || (permission === 'ask' && own?.refused)) {
+          return run()
+        }
         return gate(
           name,
           input,

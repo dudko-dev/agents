@@ -11,7 +11,8 @@ use crate::providers::http_util::{
     HttpSettings, compact, post_json, read_json, sse_events, u64_of,
 };
 use crate::providers::reasoning::{
-    openai_chat_takes_temperature, openai_reasoning_efforts, resolve_openai_chat_reasoning_effort,
+    openai_chat_takes_temperature, openai_reasoning_efforts, resolve_deepseek_reasoning,
+    resolve_openai_chat_reasoning_effort,
 };
 use futures::StreamExt;
 use serde_json::{Map, Value, json};
@@ -86,16 +87,24 @@ impl OpenAICompatibleModel {
             .unwrap_or(&empty);
         let own = opts.get("reasoningEffort").and_then(Value::as_str);
         let reasoning = o.reasoning.as_deref();
-        let effort = if self.provider_name == "openai" {
-            resolve_openai_chat_reasoning_effort(
+        let level = reasoning.filter(|r| *r != "provider-default");
+        let mut thinking = None;
+        let effort = match self.provider_name.as_str() {
+            "openai" => resolve_openai_chat_reasoning_effort(
                 &self.model_id,
                 reasoning,
                 own,
                 !o.tools.is_empty(),
-            )?
-        } else {
-            own.or(reasoning.filter(|r| *r != "provider-default" && *r != "none"))
-                .map(str::to_string)
+            )?,
+            "deepseek" => {
+                let sent = resolve_deepseek_reasoning(reasoning, own, opts.get("thinking"));
+                thinking = sent.thinking;
+                sent.effort
+            }
+            // xAI's SDK asks through its Responses API: no Chat Completions rule to copy.
+            "xai" => own.or(level.filter(|l| *l != "none")).map(str::to_string),
+            // `@ai-sdk/openai-compatible`: the level as it is, `none` included.
+            _ => own.or(level).map(str::to_string),
         };
         // OpenAI's reasoning models take the output cap as `max_completion_tokens` and refuse
         // `max_tokens`, and a temperature only where the model takes one (the AI SDK's rules).
@@ -114,6 +123,10 @@ impl OpenAICompatibleModel {
         body.insert(cap.into(), json!(o.max_output_tokens));
         body.insert("temperature".into(), json!(temperature));
         body.insert("reasoning_effort".into(), json!(effort));
+        body.insert(
+            "thinking".into(),
+            json!(thinking.map(|t| json!({"type": t}))),
+        );
         if let Some(f) = &o.response_format {
             body.insert(
                 "response_format".into(),
@@ -160,7 +173,10 @@ impl OpenAICompatibleModel {
                 if self.provider_name == "openai" {
                     body.insert("prompt_cache_key".into(), v.clone());
                 }
-            } else if k != "reasoningEffort" && k != "reasoningSummary" {
+            } else if k != "reasoningEffort"
+                && k != "reasoningSummary"
+                && !(k == "thinking" && self.provider_name == "deepseek")
+            {
                 body.insert(k.clone(), v.clone());
             }
         }

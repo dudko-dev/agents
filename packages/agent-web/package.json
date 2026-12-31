@@ -55,6 +55,16 @@
         "default": "./dist/secrets.cjs"
       }
     },
+    "./site-headers": {
+      "import": {
+        "types": "./dist/site-headers.d.ts",
+        "default": "./dist/site-headers.js"
+      },
+      "require": {
+        "types": "./dist/site-headers.d.cts",
+        "default": "./dist/site-headers.cjs"
+      }
+    },
     "./host-settings": {
       "import": {
         "types": "./dist/host-settings.d.ts",

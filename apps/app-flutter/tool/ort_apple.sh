@@ -62,7 +62,7 @@ package() {
     [ "${DUDKO_ORT_OFFLINE:-}" = 1 ] && fail "the package is not in $cache and downloading is off"
     echo "ONNX Runtime: downloading $NUPKG_URL" >&2
     rm -f "$nupkg.part"
-    curl -sSfL --proto '=https' --proto-redir '=https' --tlsv1.2 --retry 3 \
+    curl -sSfL --proto '=https' --proto-redir '=https' --tlsv1.2 --retry 3 --retry-all-errors \
       --max-filesize "$NUPKG_SIZE" -o "$nupkg.part" "$NUPKG_URL" || {
       rm -f "$nupkg.part"
       fail "could not download $NUPKG_URL"

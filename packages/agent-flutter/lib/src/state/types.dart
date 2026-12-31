@@ -95,6 +95,17 @@ class StepView extends JsonView {
   String? get replanFailed => s('replanFailed');
 }
 
+/// A change to a site with access set up, as it is asked about ([ApprovalView.siteWrite]).
+typedef SiteWriteView = ({
+  String method,
+  String url,
+  String host,
+  String? body,
+  String? contentType,
+  List<String> headers,
+  bool once,
+});
+
 /// A tool call waiting for (or decided by) the person's consent (`ApprovalView`).
 class ApprovalView extends JsonView {
   const ApprovalView(super.json);
@@ -142,6 +153,28 @@ class ApprovalView extends JsonView {
   ({String host, String url})? get site {
     final v = obj(json, 'site');
     return v == null ? null : (host: '${v['host']}', url: '${v['url']}');
+  }
+
+  /// Set when `web_fetch` wants to write to a site the host set up access for (the core's
+  /// `siteWrite`, `egress.siteHeaders`): the method, the full address, the host, the body and the
+  /// NAMES of the headers that hold a key - never a value. "Always" is a yes with `remember`:
+  /// writes to this host, never "always allow web_fetch". [once] is set by an agent on a server,
+  /// which keeps no "Always": a view offers none.
+  SiteWriteView? get siteWrite {
+    final v = obj(json, 'siteWrite');
+    if (v == null) return null;
+    final headers = v['headers'];
+    final body = v['body'];
+    final contentType = v['contentType'];
+    return (
+      method: '${v['method']}',
+      url: '${v['url']}',
+      host: '${v['host']}',
+      body: body is String ? body : null,
+      contentType: contentType is String ? contentType : null,
+      headers: headers is List ? [for (final h in headers) '$h'] : const [],
+      once: v['once'] == true,
+    );
   }
 
   /// Set when an MCP App asks (not the agent): `server`, `tool` (the server's own name),

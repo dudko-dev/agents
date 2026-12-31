@@ -289,6 +289,16 @@ class _ChatDraft {
   bool get isEmpty => text.text.trim().isEmpty && attachments.isEmpty;
 }
 
+/// A chat that is being answered, as the composer names it ([AgentComposer.answering]).
+@immutable
+class AnsweringChat {
+  const AnsweringChat({required this.id, required this.title});
+  final String id;
+
+  /// Empty for one with no title yet: named "New chat".
+  final String title;
+}
+
 /// The message box.
 class AgentComposer extends StatefulWidget {
   const AgentComposer({
@@ -344,6 +354,11 @@ class AgentComposer extends StatefulWidget {
     this.runStartedAt,
     this.lastRunMs,
     this.refusalOf,
+    this.answering = const [],
+    this.onOpenChat,
+    this.onStopAll,
+    this.showStopAll = true,
+    this.showRunRefusal = true,
   });
 
   final bool running;
@@ -485,10 +500,27 @@ class AgentComposer extends StatefulWidget {
   final int? runStartedAt;
   final int? lastRunMs;
 
-  /// Why something cannot be done now, in words, or null: asked before a command that runs at
-  /// once, and (with a null command) before what was not delivered is sent. What is said is shown
-  /// and nothing is done.
-  final String? Function(SlashCommand? command)? refusalOf;
+  /// Why something cannot be done now because of the chats answering meanwhile, or null: asked
+  /// before a command that runs at once, and (with a null command) before a new message goes and
+  /// before what was not delivered is sent. What is refused is not done, and the box keeps what is
+  /// in it; the reason is said above it ([showRunRefusal]) until it could be done.
+  final RunRefusal? Function(SlashCommand? command)? refusalOf;
+
+  /// The OTHER chats being answered: the notice of a refusal names them, each a button that opens
+  /// it ([onOpenChat]), and they count for "Stop all".
+  final List<AnsweringChat> answering;
+  final void Function(String id)? onOpenChat;
+
+  /// Stops every chat: the button of [showStopAll]. Null: no button.
+  final VoidCallback? onStopAll;
+
+  /// "Stop all" beside Send while more than one chat is being answered (default true): Stop itself
+  /// stops the chat on screen only.
+  final bool showStopAll;
+
+  /// Why a send was not made because a limit of chats answered at once refuses it (default true).
+  /// The message stays in the box either way.
+  final bool showRunRefusal;
 
   @override
   State<AgentComposer> createState() => AgentComposerState();
@@ -504,6 +536,9 @@ class AgentComposerState extends State<AgentComposer> {
   bool _paletteDismissed = false;
   int _active = 0;
   bool _waiting = false;
+  // What a limit of chats answered at once refused: said while it still would be, in the chat
+  // where it was tried.
+  ({String? chat, SlashCommand? command})? _limit;
   // The chats files are being added to.
   final _addingIn = <String?>{};
   // The chats a dictation and a recording began in.
@@ -521,11 +556,12 @@ class AgentComposerState extends State<AgentComposer> {
   // to that one's draft.
   String? get _chat => widget.drafts == null ? null : widget.chat;
 
-  bool _shows(String? chat) => chat == _chat;
+  // Without drafts there is one box, and everything is its.
+  bool _shows(String? chat) => widget.drafts == null || chat == _chat;
 
   _ChatDraft? _draftOf(String? chat) => chat == null ? null : widget.drafts?._of(chat);
 
-  bool get _adding => _addingIn.contains(_chat);
+  bool get _adding => widget.drafts == null ? _addingIn.isNotEmpty : _addingIn.contains(_chat);
 
   /// What is in the box, put away as [chat]'s.
   void _keep(ComposerDrafts? drafts, String chat) {
@@ -775,7 +811,9 @@ class AgentComposerState extends State<AgentComposer> {
     }
     _syncDropAndPaste();
     final before = oldWidget.drafts == null ? null : oldWidget.chat;
-    if (before != null && before != _chat) {
+    if (widget.drafts == null) {
+      // One box from here on: what is in it stays.
+    } else if (before != null && before != _chat) {
       _turn(oldWidget.drafts, before);
     } else if (before == null && _chat != null) {
       // (One box until now: what is in it stays as this chat's.)
@@ -872,11 +910,10 @@ class AgentComposerState extends State<AgentComposer> {
     _shows(chat) ? setState(add) : add();
   }
 
-  /// A command that runs at once, unless it cannot now: then that is said, and the box stays.
+  /// A message or a command that cannot go now: then that is said, and the box stays.
   bool _refused(SlashCommand? command) {
-    final why = widget.refusalOf?.call(command);
-    if (why == null) return false;
-    _say(_Notice(why, tone: 'error'));
+    if (widget.refusalOf?.call(command) == null) return false;
+    setState(() => _limit = (chat: widget.chat, command: command));
     return true;
   }
 
@@ -1045,17 +1082,25 @@ class AgentComposerState extends State<AgentComposer> {
         );
         return;
     }
+    // Asked before anything is cleared or written: no run may start, so all stays as it is.
+    if (_refused(null)) return;
     // The message goes: the mic stops listening (its last words stay in the box).
     if (_stt?.listening ?? false) _stt!.stop();
     final attachments = _all;
     final chat = _chat;
+    final shown = widget.chat;
     final sent = widget.onSend(text, attachments);
     if (sent is Future<String?>) {
       unawaited(
         sent.then((refused) {
           if (!mounted) return;
           if (refused != null) {
-            if (refused.isNotEmpty) _sayIn(chat, _Notice(refused, tone: 'error'));
+            if (refused.isNotEmpty) {
+              _sayIn(chat, _Notice(refused, tone: 'error'));
+            } else if (widget.chat == shown) {
+              // (A limit reached while the message was on its way.)
+              _refused(null);
+            }
           } else if (_shows(chat)) {
             _clearSent();
           } else {
@@ -1468,7 +1513,7 @@ class AgentComposerState extends State<AgentComposer> {
     if (!mounted) return;
     if (files.isEmpty) {
       // (Another chat by now: its box is not the one pasted into.)
-      if (_chat != chat) return;
+      if (!_shows(chat)) return;
       final at = _focus.context;
       if (at != null) {
         Actions.maybeInvoke(at, const PasteTextIntent(SelectionChangedCause.keyboard));
@@ -1639,7 +1684,37 @@ class AgentComposerState extends State<AgentComposer> {
       );
     }
 
+    final limit = _limit;
+    final refusal = limit == null || limit.chat != widget.chat
+        ? null
+        : widget.refusalOf?.call(limit.command);
+    // Gone once it could be done: a limit reached again later is not said by itself.
+    if (limit != null && limit.chat == widget.chat && refusal == null) _limit = null;
+
     final notices = <Widget>[
+      if (refusal != null && widget.showRunRefusal)
+        notice(
+          switch (refusal) {
+            TooManyChatsRefusal(:final limit) => l.n('tooManyChatsAnswering', limit),
+            DeviceBusyRefusal() => l.t('deviceModelBusy'),
+            MessagePendingRefusal() => l.t('notSentUnavailable'),
+          },
+          key: const ValueKey('run-refusal'),
+          tone: 'warn',
+          onDismiss: () => setState(() => _limit = null),
+          actions: [
+            // (What is still on its way is this chat's own: no other chat to go to.)
+            if (widget.onOpenChat case final open? when refusal is! MessagePendingRefusal)
+              for (final chat in widget.answering)
+                ChatLinkButton(
+                  key: ValueKey('run-refusal-open-${chat.id}'),
+                  label:
+                      '${l.t('chatUnsavedOpen')}: '
+                      '${chat.title.isEmpty ? l.t('newChat') : chat.title}',
+                  onPressed: () => open(chat.id),
+                ),
+          ],
+        ),
       if (_waiting)
         notice(
           l.t('sendWhenReady'),
@@ -1930,6 +2005,25 @@ class AgentComposerState extends State<AgentComposer> {
               snug: compact ? 28 : 32,
               ApprovalModeSwitch(mode: mode, onChanged: widget.onApprovalMode!, compact: compact),
             ),
+          if (widget.showStopAll && widget.answering.length + (running ? 1 : 0) > 1)
+            if (widget.onStopAll case final stopAll?)
+              tool(
+                'stop-all',
+                role: DeckRole.end,
+                give: DeckGive.words,
+                snug: compact ? 28 : 32,
+                ToolbarChip(
+                  key: const ValueKey('composer-stop-all'),
+                  tooltip: l.t('stopAll'),
+                  semanticLabel: l.t('stopAll'),
+                  compact: compact,
+                  onPressed: stopAll,
+                  children: [
+                    AwrIcon(AwrIcons.stopAll, size: 14),
+                    if (!compact) ChipWords(l.t('stopAll')),
+                  ],
+                ),
+              ),
           if (canSteer)
             tool(
               'steer',

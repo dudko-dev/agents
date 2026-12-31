@@ -289,6 +289,7 @@ const sk: Catalog = {
   'chat.voiceMessage': 'Hlasová správa',
   'chat.notHere':
     'Tento chat na tomto zariadení nie je. Chaty sa ukladajú v prehliadači, v ktorom vznikli: odkaz na chat ho otvorí len tam.',
+  'chats.stops': 'Odpovede sa ešte píšu. Týmto ich zastavíte.',
   'chat.emptyLead':
     'Pýtajte sa v akomkoľvek jazyku. Na presné odpovede — súčty, dátumy, upratanie zoznamu — viem spustiť malý program.',
   'chat.try1': 'Koľko dní zostáva do konca roka?',
@@ -634,6 +635,8 @@ const sk: Catalog = {
   'set.hosts': 'Adresa webu',
   'set.hostsNote':
     '{wildcard} zahŕňa subdomény. Z prehliadača možno čítať len weby, ktoré to povoľujú.',
+  'set.hostsNoteAccess':
+    '{wildcard} zahŕňa subdomény. Čítať možno len weby, ktoré to povoľujú alebo na ktorých ste povolili rozšírenie.',
   'set.hostsSecret': 'Vyzerá to ako heslo alebo kľúč.',
   'set.onlyAllowed': 'Len povolené',
   'set.anySite': 'Akékoľvek',
@@ -645,6 +648,52 @@ const sk: Catalog = {
   'set.hostLast': 'Posledný web v zozname zostáva. Ak sa nemá čítať žiadny, vypnite čítanie.',
   'set.hostsAsk': 'Keď bude potrebný web, ktorý v zozname nie je, asistent sa opýta v chate.',
   'set.siteFromChat': 'pridaný z chatu',
+  'set.keyAdd': 'Pridať kľúč',
+  'set.keyAddSite': 'Pridať web s kľúčom',
+  'set.keySites': 'Weby s kľúčmi',
+  'set.keyHeaders': 'Kľúč pridaný: {names}',
+  'set.keyMissing': 'Kľúč chýba',
+  'set.keyWrites': 'Môže meniť údaje',
+  'set.keyListed': 'Web sa v zozname povolených objaví sám.',
+  'set.keyHow': 'Ako posielať',
+  'set.keyBearer': 'Bearer token',
+  'set.keyCustom': 'Vlastná hlavička',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Uložené',
+  'set.keyReplace': 'Ak ho chcete nahradiť, zadajte nový.',
+  'set.keyPrivate': 'Asistent kľúč nevidí. Posiela sa len na {host}.',
+  'set.keyPrivateSite': 'Asistent kľúč nevidí. Posiela sa len na tento web.',
+  'set.keyCors': 'Fungujú tu len služby, ktoré prijímajú požiadavky z prehliadača.',
+  'set.keyCorsAccess':
+    'Pri službe, ktorá neprijíma požiadavky z prehliadača, otvorte jej web na karte a povoľte tam rozšírenie.',
+  'set.keyMoreHeader': 'Pridať ďalšiu hlavičku',
+  'set.keyRemoveHeader': 'Odstrániť hlavičku',
+  'set.keyWrite': 'Povoliť zmeny údajov',
+  'set.keyWriteNote':
+    'Inak môže asistent len čítať. Zmeny sa potvrdzujú podľa bežných pravidiel chatu.',
+  'set.keyDeleteSite': 'Vymazať web',
+  'set.keyDelete': 'Vymazať kľúč',
+  'set.keyDeleteAsk': 'Vymazať {host}? Vymaže sa aj kľúč.',
+  'set.keyDeleteLast':
+    '{host} je jediný povolený web, preto v zozname zostane. Vymaže sa len kľúč.',
+  'set.keyBadHost': 'Zadajte jednu presnú adresu webu, napríklad api.example.com, bez *.',
+  'set.keyHasOne': '{host} už kľúč má.',
+  'set.keyTooMany': 'Kľúče môže mať najviac {max} webov.',
+  'set.keyNoToken': 'Zadajte token.',
+  'set.keyNoName': 'Zadajte názov hlavičky.',
+  'set.keyBadName': '{name} nie je názov hlavičky.',
+  'set.keyRefusedName': 'Prehliadač nedovolí nastaviť {name}.',
+  'set.keyTwice': '{name} je uvedené dvakrát.',
+  'set.keyNoValue': 'Zadajte hodnotu hlavičky.',
+  'set.keyBadValue': 'Hodnota je jeden riadok z latinských písmen, číslic a znakov.',
+  'set.keyManyHeaders': 'Najviac {max} hlavičiek pre jeden web.',
+  'set.keyNotSaved': 'Kľúč sa nepodarilo uložiť.',
+  'chat.siteBlocked':
+    '{host} prehliadaču neodpovedal. Fungujú tu len služby, ktoré prijímajú požiadavky z prehliadača; web tiež môže byť nedostupný.',
+  'chat.siteBlockedAccess':
+    '{host} neodpovedal. Ak neprijíma požiadavky z prehliadača, otvorte ho na karte a povoľte tam rozšírenie; web tiež môže byť nedostupný.',
+  'chat.siteBlockedWrite':
+    'Zmena sa napriek tomu mohla vykonať: skôr než to skúsite znova, overte to na webe.',
   'set.siteListFull':
     'Zoznam webov je plný, takže {host} sa neuložil. Asistent ho zatiaľ môže čítať a neskôr sa opýta znova.',
   'set.siteNotSaved':
@@ -706,6 +755,7 @@ const sk: Catalog = {
   'bk.made': 'Vytvorené {date}.',
   'bk.part.chats': 'Chaty: {count}',
   'bk.part.settings': 'Nastavenia (vaše budú nahradené)',
+  'bk.part.settingsOver': 'Nastavenia (tie, ktoré sú v zálohe, nahradia vaše)',
   'bk.part.models': 'Zvolené modely: {count}',
   'bk.part.skills': 'Zručnosti: {count}',
   'bk.part.mcp': 'Servery MCP: {count}',

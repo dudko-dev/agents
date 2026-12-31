@@ -118,14 +118,27 @@ one chosen later reaches it too) and the page it was asked about.
   way (`MessagePendingRefusal`: a follow-up a host's gate holds): `run` then resolves null.
 - `value.chats` names the chats that are not shown: `working`, `waiting` (an approval or a question
   waits there), `unseen` (a new answer, until the app is closed) or `failed`.
-- `stop()` stops the chat shown, `stopAll()` every chat, `stopSession(id)` one;
-  `forgetSession(id)` also drops the agent's memory of it.
+- `stop()` stops the chat shown, `stopAll()` every chat, `stopHiddenChats()` every chat but the
+  one shown, `stopSession(id)` one; `forgetSession(id)` also drops the agent's memory of it.
 - `AgentChat` opens any chat in its list, marks the ones above, keeps each chat's draft,
-  attachments, place and run time, saves the hidden ones, asks before it deletes a chat that is
-  answering, and says in the composer why a message cannot go. Leaving a chat stops reading
-  aloud, dictation and a recording; the words heard and the recording stay with that chat.
+  attachments, place and run time (without a `history` there is no list, and one box keeps its
+  text across a new chat) and saves the hidden ones. Leaving a chat stops reading aloud,
+  dictation and a recording; the words heard and the recording stay with that chat.
+- What the chat shows while several chats answer, each with the web chat's switch (all on by
+  default): the marks in the list, and on the list's button while a chat that is not shown waits
+  for you (`showChatActivity`); the chat's name over the cards that ask you (`showCardChat`);
+  "Stop all" beside Send while more than one chat is answering (`showStopAll`); and, when a limit
+  refuses a message, the reason in the composer with a button to each answering chat, the message
+  kept in the box (`showRunRefusal`). Before it deletes a chat that is answering it asks - in its
+  own dialog, or with your `confirmDeleteAnswering`.
 - The chat widget is what saves. A run that ends with no `AgentChat` mounted is kept by the
   controller, in memory only, and saved when one is mounted with a history again.
+- From outside the widget (`AgentChatActions`, given to `AgentChat.actions`): `save()` writes
+  what is not saved yet, of every chat, before an app quits; `freeze()` stops all writes while a
+  host restores or erases the stored chats, and returns what takes that back; `hiddenDrafts`
+  says that something typed or attached waits in a chat that is not shown.
+- A host's own command that sends a message is `SlashCommand(startsRun: true)`: it is refused
+  as a message is, and its text stays in the box.
 - A host with a composer or a list of its own has the same parts: `AgentComposer(chat:, drafts:,
   runStartedAt:, lastRunMs:, refusalOf:)` with a `ComposerDrafts`, `ChatHistoryList(marks:)`,
   `MessageList(place:, onPlace:)`, and `followHiddenChats` to save hidden chats.
@@ -231,11 +244,14 @@ chat.value.thinkingLevels;  // ['auto', 'off', 'low', 'high'], in menu order
 - On Gemini and OpenAI the Dart core sends the level the model has, as the web's AI SDK does: a
   level a model lacks becomes the nearest lower one it has, else the nearest higher (Gemini 3+
   `thinkingLevel`, Gemini 2.5 a `thinkingBudget`; OpenAI's `reasoning_effort`, where `'max'` is
-  `'xhigh'` at most over Chat Completions). On Gemini 3 and on OpenAI's models that cannot stop
-  reasoning, `'off'` is the model's lowest level. Any other OpenAI-compatible endpoint (xAI,
-  DeepSeek, your own server) gets the level as it is and may refuse one it does not know: offer
-  such a model only its own levels. A gateway answers 400 `invalid_thinking` to anything but `none` … `max` - which this
-  controller never sends: `setThinking` takes only the levels offered.
+  `'xhigh'` at most over Chat Completions). On Gemini 3, on Kimi K3 and on OpenAI's models that
+  cannot stop reasoning, `'off'` is the model's lowest level. DeepSeek and Kimi are asked as their
+  own AI SDK packages ask (the Dart core's README, "Where the Dart port differs"). Qwen, the
+  Cloudflare gateway and your own server get the level as it is, `'off'` as `'none'`; OpenRouter,
+  xAI and the Vercel gateway the level as it is, nothing for `'off'`. Any of those may refuse a
+  level it does not know: offer such a model only its own levels. A gateway answers 400
+  `invalid_thinking` to anything but `none` … `max` - which this controller never sends:
+  `setThinking` takes only the levels offered.
 - The pure helpers are exported: `thinkingChoices`, `isThinkingChoice`, `thinkingLevelsOf`,
   `sameThinkingLevels`, `initialThinkingOf`, `thinkingRunLevelOf` (`'auto'` → null, `'off'` →
   `'none'`) and `ThinkingChoiceState` (the web's `createThinkingChoice`: `set`, `offer`,
@@ -489,6 +505,13 @@ Under the buttons it says "Always" adds the site to the list in settings. The li
 nothing: keep the host in `onAllowHost`, or set `showSiteNote: false` (on `AgentChat` or
 `ToolApprovalPrompt`). For an agent on a server there is no "Always": it takes no `remember`.
 
+A change to a site with access set up (the core's `EgressPolicy(siteHeaders:)`, a site with
+`write: true`) is drawn as `SiteWriteCard`: what is done, the method, the host, the whole address,
+what is sent (JSON laid out, unseen characters written out) and the NAMES of the headers added -
+nothing of the model's words - with "Allow once", "Always on `<host>`" (the changes on that host)
+and "No". A `DELETE` is drawn as a warning; no "Always" is offered for an agent on a server or
+for a call an `ask` rule put.
+
 ### The composer
 
 The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
@@ -540,10 +563,10 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
   composer of your own takes drops onto itself, or onto the widget whose key is `dropZone`) and
   pasted into the box become attachments through the same checks, bounds and notices as "+";
   "Drop files here to attach them" covers the drop zone while files are dragged over it. Drops:
-  macOS, Windows, Linux, the web and Android (`desktop_drop`, Apache-2.0); a folder is skipped.
+  macOS, Windows, Linux, the web and Android (`desktop_drop`); a folder is skipped.
   Pastes: Ctrl+V / Cmd+V in the box takes files copied in the file manager (macOS, Windows,
   Linux) and, when the clipboard holds no text, a picture (a screenshot; desktop and an iPad's
-  keyboard - `pasteboard`, Apache-2.0), named `pasted-<date-time>.<ext>`; on the web the page's
+  keyboard - `pasteboard`), named `pasted-<date-time>.<ext>`; on the web the page's
   `paste` event carries the files (a screenshot, files copied in the file manager); on Android a
   picture the keyboard inserts (its clipboard, a GIF). Text on the clipboard is pasted as text,
   as ever - also when an app puts a picture of it beside it (a word processor) - and the
@@ -1089,11 +1112,10 @@ with append, `fs_delete`; the reads pass `ask-writes`, a write is asked):
   nothing: a write that fails deletes what this message wrote, says so, and the message does not
   go), so the model is told where each file is.
 
-What a host shows of it is its own, as on the web: `showFiles: false` drops the Files button and
-panel (the web's `showFilesPanel`; a workspace link then opens nothing) while the chips stay -
-the pictures and files an answer made still show; `showFileChips: false` drops the chips;
-`keepAttachments: false` keeps no attachment - it goes with its message only (the web's
-`composer.files: undefined`).
+What a host shows of it is its own, as on the web: `showFilesPanel: false` drops the Files button
+and panel (a workspace link then opens nothing) while the chips stay - the pictures and files an
+answer made still show; `showFileChips: false` drops the chips; `keepAttachments: false` keeps no
+attachment - it goes with its message only (the web's `composer.files: undefined`).
 
 **The sandboxed frame** (`SandboxedFrame`, agent-web-ui's `html-preview.ts` ported, string for
 string): untrusted HTML gets our Content-Security-Policy as its first element (no network source
@@ -1111,7 +1133,7 @@ WebSocket, a picture or frame from an address are refused), no top navigation, n
 without it nothing runs; `data:` / `blob:` pictures, fonts and media load in both. Linux and Windows
 have no web view Flutter can embed: there the preview shows the page's source with a button,
 "Open <name>", that opens THE SAME device page in a window of its own (`SandboxedWindowSurface`;
-`desktop_webview_window`, Apache-2.0 - WebKitGTK 4.1 on Linux, WebView2 on Windows -, the plugin
+`desktop_webview_window` - WebKitGTK 4.1 on Linux, WebView2 on Windows -, the plugin
 MCP Apps and the desktop sign-in already use, so nothing new is linked). The window is sent to one
 `data:text/html` address that holds the page itself (an opaque origin: nothing on disk, nothing
 fetched, no script of ours in it), may go there once and after it load only its own frames
@@ -1578,7 +1600,7 @@ connects what is on.
   page (`pageOrigin` is the page's own); on Android, iOS and macOS a WebView (`webview_flutter`)
   whose page is given `pageOrigin` - an origin the sandbox page's allowed hosts must list - and
   holds the same `<iframe>` and a relay to Dart. On Linux and Windows (Flutter embeds no web view
-  there) each app runs in a WINDOW of its own (`desktop_webview_window`, Apache-2.0 - WebKitGTK
+  there) each app runs in a WINDOW of its own (`desktop_webview_window` - WebKitGTK
   4.1 on Linux, WebView2 on Windows, the same plugin `flutter_web_auth_2` signs in with): the
   window opens `<pageOrigin>/mcp-app-window` and a script at document start - top frame and that
   exact address only - writes the same page (its policy first, the shell as the `srcdoc` of a
@@ -1622,7 +1644,7 @@ connects what is on.
 
 The web build needs `web/auth.html` (the Flutter app has one) and the server's CORS to allow the app's
 origin (with `Mcp-Method`, `Mcp-Name` and `MCP-Protocol-Version` for 2026-07-28). A desktop signs
-in through `flutter_web_auth_2`'s desktop web view (`desktop_webview_window`, Apache-2.0) like
+in through `flutter_web_auth_2`'s desktop web view (`desktop_webview_window`) like
 every other platform - `libwebkit2gtk-4.1-dev` is needed to build for Linux - unless the app opts
 into the loopback flow above.
 ### MCP: what the web has and where Flutter is
@@ -1716,7 +1738,7 @@ web the browser's built-in model (Chrome's and Edge's Prompt API,
 `apps/app-flutter/lib/engines/prompt_api_web.dart`, no package), and on Android, iOS, macOS,
 Linux and Windows llama.cpp through a package of its own,
 [`dudko_agent_flutter_llamadart`](../agent-flutter-llamadart): an `OnDeviceRuntime` over
-[`llamadart`](https://pub.dev/packages/llamadart) (MIT; llama.cpp, MIT) - GGUF models from a file
+[`llamadart`](https://pub.dev/packages/llamadart) (llama.cpp) - GGUF models from a file
 or a guarded https download. The Flutter app's README ("A model on
 this device") is the worked example: a picker of pinned models, the consent, the download policy,
 what each platform needs. An app that adds it takes on two things: its build hook downloads
@@ -1832,3 +1854,9 @@ Where the composer's dictation differs from the web's: off the web there is no d
 `ModelLoadBar` has no default text (the web's falls back to an English "Loading model…": the
 catalogs have no such label).
 And in the core: an on-device ENGINE (the seam is there, an engine is the host's).
+
+## License
+
+MIT © Siarhei Dudko. Third-party parts have licences of their own: `desktop_drop`, `pasteboard`
+and `desktop_webview_window` are Apache-2.0; `llamadart` and llama.cpp, which an app adds with
+`dudko_agent_flutter_llamadart`, are MIT.

@@ -288,6 +288,7 @@ const it: Catalog = {
   'chat.voiceMessage': 'Messaggio vocale',
   'chat.notHere':
     'Questa chat non è su questo dispositivo. Le chat restano nel browser in cui sono state create: un link a una chat la apre solo lì.',
+  'chats.stops': 'Alcune risposte sono ancora in corso. Così si interrompono.',
   'chat.emptyLead':
     'Chiedi in qualsiasi lingua. Per risposte esatte, come somme, date o un elenco da riordinare, posso eseguire un piccolo programma.',
   'chat.try1': 'Quanti giorni mancano alla fine dell’anno?',
@@ -641,6 +642,8 @@ const it: Catalog = {
   'set.hosts': 'Indirizzo del sito',
   'set.hostsNote':
     '{wildcard} comprende i sottodomini. Da un browser si possono leggere solo i siti che lo consentono.',
+  'set.hostsNoteAccess':
+    '{wildcard} comprende i sottodomini. Si possono leggere solo i siti che lo consentono o su cui avete consentito l’estensione.',
   'set.hostsSecret': 'Sembra una password o una chiave.',
   'set.onlyAllowed': 'Solo quelli consentiti',
   'set.anySite': 'Qualsiasi',
@@ -653,6 +656,52 @@ const it: Catalog = {
     'L’ultimo sito resta nell’elenco. Per non leggere nessun sito, disattivate la lettura.',
   'set.hostsAsk': 'Se serve un sito che non è nell’elenco, l’assistente lo chiede nella chat.',
   'set.siteFromChat': 'aggiunto dalla chat',
+  'set.keyAdd': 'Aggiungi una chiave',
+  'set.keyAddSite': 'Aggiungi un sito con chiave',
+  'set.keySites': 'Siti con chiave',
+  'set.keyHeaders': 'Chiave aggiunta: {names}',
+  'set.keyMissing': 'Manca la chiave',
+  'set.keyWrites': 'Può modificare i dati',
+  'set.keyListed': 'Il sito compare da solo nell’elenco di quelli consentiti.',
+  'set.keyHow': 'Come inviarla',
+  'set.keyBearer': 'Token Bearer',
+  'set.keyCustom': 'Intestazione personalizzata',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Salvato',
+  'set.keyReplace': 'Per sostituirlo, digitatene uno nuovo.',
+  'set.keyPrivate': 'L’assistente non vede la chiave. Viene inviata solo a {host}.',
+  'set.keyPrivateSite': 'L’assistente non vede la chiave. Viene inviata solo a questo sito.',
+  'set.keyCors': 'Qui funzionano solo i servizi che accettano richieste da un browser.',
+  'set.keyCorsAccess':
+    'Per un servizio che non accetta richieste da un browser, aprite il suo sito in una scheda e consentite lì l’estensione.',
+  'set.keyMoreHeader': 'Aggiungi un’altra intestazione',
+  'set.keyRemoveHeader': 'Rimuovi l’intestazione',
+  'set.keyWrite': 'Consenti di modificare i dati',
+  'set.keyWriteNote':
+    'Altrimenti l’assistente può solo leggere. Le modifiche si confermano secondo le normali regole della chat.',
+  'set.keyDeleteSite': 'Elimina il sito',
+  'set.keyDelete': 'Elimina la chiave',
+  'set.keyDeleteAsk': 'Eliminare {host}? Viene eliminata anche la chiave.',
+  'set.keyDeleteLast':
+    '{host} è l’unico sito consentito, quindi resta nell’elenco. Viene eliminata solo la chiave.',
+  'set.keyBadHost': 'Digitate un solo indirizzo esatto, come api.example.com, senza *.',
+  'set.keyHasOne': '{host} ha già una chiave.',
+  'set.keyTooMany': 'Non più di {max} siti possono avere una chiave.',
+  'set.keyNoToken': 'Digitate il token.',
+  'set.keyNoName': 'Digitate il nome dell’intestazione.',
+  'set.keyBadName': '{name} non è un nome di intestazione.',
+  'set.keyRefusedName': 'Il browser non permette di impostare {name}.',
+  'set.keyTwice': '{name} compare due volte.',
+  'set.keyNoValue': 'Digitate il valore dell’intestazione.',
+  'set.keyBadValue': 'Un valore è una riga di lettere latine, cifre e segni.',
+  'set.keyManyHeaders': 'Non più di {max} intestazioni per sito.',
+  'set.keyNotSaved': 'Impossibile salvare la chiave.',
+  'chat.siteBlocked':
+    '{host} non ha risposto al browser. Qui funzionano solo i servizi che accettano richieste da un browser; il sito potrebbe anche non essere raggiungibile.',
+  'chat.siteBlockedAccess':
+    '{host} non ha risposto. Se non accetta richieste da un browser, apritelo in una scheda e consentite lì l’estensione; il sito potrebbe anche non essere raggiungibile.',
+  'chat.siteBlockedWrite':
+    'La modifica potrebbe essere stata fatta comunque: controllate sul sito prima di riprovare.',
   'set.siteListFull':
     'L’elenco dei siti è pieno, quindi {host} non è stato salvato. Per ora l’assistente può leggerlo, più avanti lo chiederà di nuovo.',
   'set.siteNotSaved':
@@ -715,6 +764,7 @@ const it: Catalog = {
   'bk.made': 'Fatto il {date}.',
   'bk.part.chats': 'Chat: {count}',
   'bk.part.settings': 'Impostazioni (le tue vengono sostituite)',
+  'bk.part.settingsOver': 'Impostazioni (quelle nel backup sostituiscono le tue)',
   'bk.part.models': 'Modelli scelti: {count}',
   'bk.part.skills': 'Skill: {count}',
   'bk.part.mcp': 'Server MCP: {count}',

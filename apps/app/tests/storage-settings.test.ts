@@ -105,6 +105,16 @@ describe('which permission is the stricter', () => {
       egress: [true, false],
       // No host listed is any public host.
       egressAllow: ['', 'a.example, b.example', 'a.example'],
+      // A site taken off, or its permission to change data, is the stricter.
+      siteKeys: [
+        [
+          { host: 'a.example', headers: ['Authorization'], write: true },
+          { host: 'b.example', headers: ['X-Api-Key'] },
+        ],
+        [{ host: 'a.example', headers: ['Authorization'], write: true }],
+        [{ host: 'a.example', headers: ['Authorization'] }],
+        [],
+      ],
       semanticSearch: [true, false],
       autoAcross: [true, false],
       semanticEngine: ['provider', 'device'],

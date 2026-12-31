@@ -40,6 +40,46 @@ pub fn map_reasoning_to_provider_effort(
         .map(|c| c.to_string())
 }
 
+/// What DeepSeek is sent for a level (`@ai-sdk/deepseek` 3.0.105).
+pub struct DeepSeekReasoning {
+    /// `thinking.type`: `enabled` or `disabled`.
+    pub thinking: Option<String>,
+    /// `reasoning_effort`: `low`, `high` or `max`.
+    pub effort: Option<String>,
+}
+
+/// A level is `thinking` on or off and an effort of `low`, `high` or `max`. The call's own
+/// `reasoningEffort` and `thinking` options win over it.
+pub fn resolve_deepseek_reasoning(
+    reasoning: Option<&str>,
+    own_effort: Option<&str>,
+    own_thinking: Option<&Value>,
+) -> DeepSeekReasoning {
+    let level = reasoning.filter(|r| *r != "provider-default");
+    let asked = own_thinking
+        .and_then(|t| t.get("type"))
+        .and_then(Value::as_str);
+    let thinking = match asked {
+        Some("adaptive") => Some("enabled"),
+        Some(own) => Some(own),
+        None => level.map(|l| if l == "none" { "disabled" } else { "enabled" }),
+    };
+    let effort = match own_effort {
+        _ if thinking == Some("disabled") => None,
+        Some("medium") => Some("high".to_string()),
+        Some("xhigh") => Some("max".to_string()),
+        Some(own) => Some(own.to_string()),
+        None => map_reasoning_to_provider_effort(
+            level.filter(|l| *l != "none"),
+            &["low", "high", "max"],
+        ),
+    };
+    DeepSeekReasoning {
+        thinking: thinking.map(str::to_string),
+        effort,
+    }
+}
+
 fn share(level: &str) -> Option<f64> {
     Some(match level {
         "minimal" => 0.02,

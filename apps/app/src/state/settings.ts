@@ -48,6 +48,7 @@ import {
   type RoleTuning,
 } from '../agent/tuning.ts'
 import { DEFAULT_EGRESS_ALLOW, isEgressAllow, parseChatSites } from '../agent/egress.ts'
+import { parseSiteKeys, type SiteKeyRecord } from '../agent/site-keys.ts'
 import { isFrozen } from './other-tabs.ts'
 import { portSide } from './side.ts'
 
@@ -304,6 +305,13 @@ export interface AppSettings {
    */
   egressFromChat?: string[] | undefined
   /**
+   * The sites with access set up (Settings → Tools; `agent/site-keys.ts`): the host, the header
+   * NAMES, whether the assistant may change data there. The values are in the vault. Each is read
+   * without being listed in `egressAllow`; only the person sets one up. Added without a version:
+   * absent: none ever; `[]`: the last one was deleted.
+   */
+  siteKeys?: SiteKeyRecord[] | undefined
+  /**
    * Questions to the person (Settings → Tools): the core's `ask_user`, one closed question with
    * buttons. ON unless the person turns it off; off, the tool is not given to the agent and no
    * sentence of the instruction names it. Added without a version: a record without it reads as on.
@@ -392,7 +400,7 @@ export interface AppSettings {
   // ── The hands-free voice conversation (Settings → Voice → Conversation; `voice-chat/`) ──
   // All added without a version: a record without them reads as the defaults. None of them is
   // declared to the assistant (`agent/self-settings.ts`): only the person changes them.
-  /** Offered in the chat. OFF unless the person turns it on. */
+  /** Offered in the chat, unless the person turns it off. It starts only by a tap, and asks first. */
   voiceChat: boolean
   /** How it hears and speaks; absent: streaming with a Google key, else the chain. */
   voiceChatWay?: VoiceWay
@@ -476,7 +484,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   semanticSearch: false,
   semanticEngine: 'provider',
   appearance: 'standard',
-  voiceChat: false,
+  voiceChat: true,
   voiceChatName: '',
   voiceChatSilenceMinutes: 3,
   voiceChatMaxMinutes: 30,
@@ -674,6 +682,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
     }
   const modelUse = parseGatewayUse(value.modelUse)
   const egressFromChat = parseChatSites(value.egressFromChat)
+  const siteKeys = parseSiteKeys(value.siteKeys)
   return {
     v: SETTINGS_VERSION,
     language:
@@ -711,6 +720,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
       ? value.egressAllow
       : DEFAULT_SETTINGS.egressAllow,
     ...(egressFromChat.length ? { egressFromChat } : {}),
+    ...(siteKeys ? { siteKeys } : {}),
     // On only when it was turned on (it sends the person's text and costs money).
     semanticSearch: value.semanticSearch === true,
     // The device only when it was chosen; anything else is the provider, as before.
@@ -783,7 +793,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
           50,
         )
       : [],
-    voiceChat: value.voiceChat === true,
+    voiceChat: value.voiceChat !== false,
     ...(value.voiceChatWay === 'gemini-live' || value.voiceChatWay === 'chain'
       ? { voiceChatWay: value.voiceChatWay }
       : {}),
@@ -896,18 +906,6 @@ export const tellSettingsWritten = (settings: AppSettings): void => {
  */
 export const followSettings = (apply: (settings: AppSettings) => void): (() => void) =>
   portSide()?.settings.follow(apply) ?? onOtherTabChange('settings', () => apply(readSettings()))
-
-/**
- * The consent mode to store after the chat's render: the agent's - but only when the AGENT's mode
- * changed (the person picked one in the composer) and it is not what is stored. When the stored
- * mode changed (another tab's choice, read back here), the agent still shows the old one for a
- * render: that is not a choice, and writing it would undo the other tab's.
- */
-export const approvalModeToSave = (
-  before: ToolApprovalMode,
-  now: ToolApprovalMode,
-  stored: ToolApprovalMode,
-): ToolApprovalMode | undefined => (now !== before && now !== stored ? now : undefined)
 
 /** The settings key (the "delete everything" of Settings removes it). */
 export const SETTINGS_KEY = KEY

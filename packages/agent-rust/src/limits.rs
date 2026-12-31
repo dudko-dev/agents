@@ -19,9 +19,9 @@ pub enum WhenThinking {
     /// limit is the model's.
     #[default]
     Provider,
-    /// The largest default cap of the stage is sent - for servers whose own default is small
-    /// (some answer 256 tokens when asked for no limit), where "no cap" would cut a thinking
-    /// model off sooner than the default cap did.
+    /// The largest default cap of the stage is sent, never more than half the context window -
+    /// for servers whose own default is small (some answer 256 tokens when asked for no limit),
+    /// where "no cap" would cut a thinking model off sooner than the default cap did.
     Ceiling,
 }
 

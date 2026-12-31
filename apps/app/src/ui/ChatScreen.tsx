@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { stopDeviceImage, useDeviceImageProgress } from '../device-models/client.ts'
 import { DEVICE_MODELS } from '../device-models/models.ts'
+import { blockedSite } from '../agent/site-keys.ts'
 import { deviceSpeakerOf } from '../agent/speaker.ts'
 import type {
   AgentChatVoice,
@@ -55,6 +56,7 @@ import {
 import type { Fact } from '../memory/facts.ts'
 import type { LessonsSnapshot, LessonsStore } from '../memory/lesson-store.ts'
 import type { FactsStore } from '../memory/store.ts'
+import { readSettings } from '../state/settings.ts'
 import { getCredential } from '../state/vault.ts'
 import type { ChatVoice } from '../state/use-voice.ts'
 import type { TalkSettings } from './settings/ConversationBlock.tsx'
@@ -478,9 +480,10 @@ const DeviceImageLine = () => {
   )
 }
 
-const ScanReadingLine = ({ readings }: { readings: ScanReadings }) => {
+const ScanReadingLine = ({ readings, chat }: { readings: ScanReadings; chat: string }) => {
   const { t } = useI18n()
-  const state = useSyncExternalStore(readings.subscribe, readings.snapshot)
+  const snapshot = useCallback(() => readings.snapshot(chat), [readings, chat])
+  const state = useSyncExternalStore(readings.subscribe, snapshot)
   if (!state) return null
   return (
     <p className="notice notice--bar" role="status" data-testid="scan-reading">
@@ -492,7 +495,7 @@ const ScanReadingLine = ({ readings }: { readings: ScanReadings }) => {
           total: state.total,
         })}
       </span>
-      <button type="button" className="btn btn--small" onClick={() => readings.stop()}>
+      <button type="button" className="btn btn--small" onClick={() => readings.stop(chat)}>
         {t('pdf.scanStop')}
       </button>
     </p>
@@ -739,6 +742,7 @@ export const ChatScreen = ({
   offerTalk = false,
   onTalkOffered,
   onTalking,
+  onHiddenDrafts,
   voice,
   voicePending,
   onVoiceSettings,
@@ -794,6 +798,8 @@ export const ChatScreen = ({
   onTalkOffered?: () => void
   /** A conversation holds the microphone. */
   onTalking?: (talking: boolean) => void
+  /** Something is typed or attached in a chat that is not shown. */
+  onHiddenDrafts?: (held: boolean) => void
   /** Dictation, voice messages and read aloud (Settings: Voice). */
   voice: ChatVoice
   /** A chosen voice backend that cannot run yet (the registry): offered, never run. */
@@ -889,12 +895,14 @@ export const ChatScreen = ({
   latest.current = agent
   const track = useCallback(async <T,>(go: () => Promise<T>): Promise<T> => {
     const now = latest.current
+    // A chat being answered takes no second run: what is asked meanwhile is not counted as one.
+    if (thisRun.current.get(now.sessionId)?.done === false) return go()
     const r = {
       before: new Set(now.messages.filter((m) => m.role === 'assistant').map((m) => m.id)),
       compactions: now.compactions.length,
       done: false,
     }
-    thisRun.current = r
+    thisRun.current.set(now.sessionId, r)
     try {
       return await go()
     } finally {
@@ -1119,27 +1127,32 @@ export const ChatScreen = ({
   // core's `context.compacted` during that run). Kept for this page only.
   const runWin = picks ? runWindow(picks) : undefined
   const [runCtx, setRunCtx] = useState<Record<string, { window: number; compacted: boolean }>>({})
+  // By the chat and the answer: two chats count their messages alike. (A run's question and
+  // answer share its id, so the message's own is part of the key.)
+  const ctxKey = (m: { id: string; runId?: string }) =>
+    `${agent.sessionId}|${m.runId ?? ''}|${m.id}`
   // A run of this page: the answers there were and the compactions counted when it began; once it
   // has ended, its answer gets the line.
-  const thisRun = useRef<{ before: Set<string>; compactions: number; done: boolean } | undefined>(
-    undefined,
+  // (One per chat: several are answered at once.)
+  const thisRun = useRef(
+    new Map<string, { before: Set<string>; compactions: number; done: boolean }>(),
   )
   const [runEnded, setRunEnded] = useState(0)
   useEffect(() => {
-    const r = thisRun.current
+    const r = thisRun.current.get(agent.sessionId)
     if (!r || !r.done || agent.isRunning || !runWin) return
     const answer = [...agent.messages]
       .reverse()
       .find((m) => m.role === 'assistant' && !m.pending && !r.before.has(m.id))
     if (!answer) return
-    thisRun.current = undefined
+    thisRun.current.delete(agent.sessionId)
     setRunCtx((c) => ({
       ...c,
-      [answer.id]: { window: runWin, compacted: agent.compactions.length > r.compactions },
+      [ctxKey(answer)]: { window: runWin, compacted: agent.compactions.length > r.compactions },
     }))
     // The window is read when the answer is done.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agent.messages, agent.isRunning, agent.compactions.length, runEnded])
+  }, [agent.sessionId, agent.messages, agent.isRunning, agent.compactions.length, runEnded])
   // A run's failed models, as the chat says them: "not available to this key" always; a refused
   // key or an empty balance per role only with several providers (with one, the run's own error
   // says it already, for the one provider there is).
@@ -1230,6 +1243,7 @@ export const ChatScreen = ({
       skin={appearanceSkin(appearance)}
       labels={chatLabels}
       history={chats}
+      {...(onHiddenDrafts ? { onHiddenDrafts } : {})}
       // A host that draws its own title (Chrome's side panel names the extension) shows the mark
       // alone: one "Agent" on the screen, not two.
       title={
@@ -1292,7 +1306,7 @@ export const ChatScreen = ({
       // failed on their provider - also when the run went on and answered -, the pictures a
       // provider refused and the web searches that did not run.
       renderMessage={(m, shown) => {
-        const ctx = runCtx[m.id]
+        const ctx = runCtx[ctxKey(m)]
         const node = ctx ? (
           <>
             {shown}
@@ -1347,6 +1361,23 @@ export const ChatScreen = ({
       // in the answer, with its text and Undo. (The activity's "learned: …" line is off: the card
       // says it, in the UI's language.)
       renderToolCard={(call) => {
+        // A site with a key that the browser let nothing through of: said in the person's words.
+        const blocked =
+          call.name === 'web_fetch' && call.ok === false
+            ? blockedSite(call, readSettings().siteKeys)
+            : undefined
+        if (blocked)
+          return (
+            <p className="notice site-blocked" role="status" data-testid="site-blocked">
+              <InfoIcon />
+              <span>
+                {t(host.siteAccess ? 'chat.siteBlockedAccess' : 'chat.siteBlocked', {
+                  host: blocked.host,
+                })}
+                {blocked.write ? ` ${t('chat.siteBlockedWrite')}` : ''}
+              </span>
+            </p>
+          )
         // A voice made from the person's recording: the chat keeps the record of it.
         const voiceMade =
           call.name === MAKE_VOICE_TOOL && call.status === 'done' && call.ok !== false
@@ -1482,11 +1513,11 @@ export const ChatScreen = ({
       slots={{
         footerStart: (
           <>
-            {HostBar && <HostBar />}
+            {HostBar && <HostBar chat={agent.sessionId} />}
             {/* Why nothing can be sent: the chat's server waits for its models to be chosen. */}
             {!picks && <ChooseModelsNote provider={operator} onChoose={onChooseModels} bar />}
             {!picks && <UnreadModelsNote provider={operator} />}
-            <ScanReadingLine readings={readings} />
+            <ScanReadingLine readings={readings} chat={agent.sessionId} />
             <FitLine fit={fit} />
             {picking && (
               <ModelPicker

@@ -296,6 +296,7 @@ export const en = {
   'chat.voiceMessage': 'Voice message',
   'chat.notHere':
     'This chat is not on this device. Chats are kept in the browser they were made in: a link to one opens it only there.',
+  'chats.stops': 'Answers are still being written. This stops them.',
   'chat.emptyLead':
     'Ask in any language. For exact answers, like sums, dates or tidying a list, I can run a small program.',
   'chat.try1': 'How many days are left until the end of the year?',
@@ -647,6 +648,8 @@ export const en = {
   'set.hosts': 'Site address',
   'set.hostsNote':
     '{wildcard} covers subdomains. In a browser, only sites that allow it can be read.',
+  'set.hostsNoteAccess':
+    '{wildcard} covers subdomains. Only sites that allow it, or where you have allowed the extension, can be read.',
   'set.hostsSecret': 'This looks like a password or a key.',
   'set.onlyAllowed': 'Only allowed',
   'set.anySite': 'Any',
@@ -658,6 +661,52 @@ export const en = {
   'set.hostLast': 'The last site stays on the list. To read no sites, switch reading off.',
   'set.hostsAsk': 'For a site that is not on the list, the assistant asks in the chat.',
   'set.siteFromChat': 'added from chat',
+  'set.keyAdd': 'Add a key',
+  'set.keyAddSite': 'Add a site with a key',
+  'set.keySites': 'Sites with keys',
+  'set.keyHeaders': 'Key added: {names}',
+  'set.keyMissing': 'Key missing',
+  'set.keyWrites': 'Can change data',
+  'set.keyListed': 'The site appears in the allowed list by itself.',
+  'set.keyHow': 'How to send it',
+  'set.keyBearer': 'Bearer token',
+  'set.keyCustom': 'Custom header',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Saved',
+  'set.keyReplace': 'To replace it, type a new one.',
+  'set.keyPrivate': 'The assistant does not see the key. It is sent only to {host}.',
+  'set.keyPrivateSite': 'The assistant does not see the key. It is sent only to this site.',
+  'set.keyCors': 'Only services that accept requests from a browser work here.',
+  'set.keyCorsAccess':
+    'For a service that does not accept requests from a browser, open its site in a tab and allow the extension there.',
+  'set.keyMoreHeader': 'Add another header',
+  'set.keyRemoveHeader': 'Remove header',
+  'set.keyWrite': 'Allow changing data',
+  'set.keyWriteNote':
+    'Otherwise the assistant can only read. Changes are confirmed by the chat’s usual rules.',
+  'set.keyDeleteSite': 'Delete site',
+  'set.keyDelete': 'Delete key',
+  'set.keyDeleteAsk': 'Delete {host}? Its key is deleted too.',
+  'set.keyDeleteLast':
+    '{host} is the only allowed site, so it stays on the list. Its key is deleted.',
+  'set.keyBadHost': 'Enter one exact site address, such as api.example.com, without *.',
+  'set.keyHasOne': '{host} already has a key.',
+  'set.keyTooMany': 'No more than {max} sites can have keys.',
+  'set.keyNoToken': 'Type the token.',
+  'set.keyNoName': 'Type the header name.',
+  'set.keyBadName': '{name} is not a header name.',
+  'set.keyRefusedName': 'A browser does not let {name} be set.',
+  'set.keyTwice': '{name} is named twice.',
+  'set.keyNoValue': 'Type the header’s value.',
+  'set.keyBadValue': 'A value is one line of Latin letters, digits and signs.',
+  'set.keyManyHeaders': 'No more than {max} headers for one site.',
+  'set.keyNotSaved': 'The key could not be saved.',
+  'chat.siteBlocked':
+    '{host} did not answer the browser. Only services that accept requests from a browser work here; the site may also be down.',
+  'chat.siteBlockedAccess':
+    '{host} did not answer. If it does not accept requests from a browser, open it in a tab and allow the extension there; the site may also be down.',
+  'chat.siteBlockedWrite':
+    'The change may still have been made: check on the site before trying again.',
   'set.siteListFull':
     'The list of sites is full, so {host} was not saved. The assistant can read it for now and asks again later.',
   'set.siteNotSaved':
@@ -719,6 +768,7 @@ export const en = {
   'bk.made': 'Made on {date}.',
   'bk.part.chats': 'Chats: {count}',
   'bk.part.settings': 'Settings (yours are replaced)',
+  'bk.part.settingsOver': 'Settings (those in the backup replace yours)',
   'bk.part.models': 'Model choices: {count}',
   'bk.part.skills': 'Skills: {count}',
   'bk.part.mcp': 'MCP servers: {count}',

@@ -221,7 +221,11 @@ export interface AgentComposerProps {
    * Used for PDFs the model can't read (or every PDF with `convert: 'always'`)
    * and for files of a kind the model refuses. Return undefined to skip.
    */
-  convertFile?: (file: File) => Promise<ConvertedFile | undefined>
+  convertFile?: (
+    file: File,
+    /** `chat`: the chat whose box the file goes into, with several answered at once. */
+    of?: { chat?: string },
+  ) => Promise<ConvertedFile | undefined>
   /** When to use `convertFile` for PDFs (default 'when-needed'). */
   convert?: 'when-needed' | 'always'
   /** Save attachments into this virtual file system (under `/attachments/`). */
@@ -331,6 +335,16 @@ export interface AgentComposerProps {
    */
   answering?: AnsweringChat[]
   onOpenChat?: (id: string) => void
+  /**
+   * Something is typed or attached for a chat that is not shown (`backgroundRuns` keeps a box for
+   * each, in memory only), or no longer is: for a host that must not reload the page over it.
+   */
+  onHiddenDrafts?: (held: boolean) => void
+  /**
+   * The chats there are (a history's list): what is typed and attached in one that left the list -
+   * deleted - is let go of. `<AgentChat history>` gives it.
+   */
+  chatIds?: readonly string[]
   /**
    * "Stop all" beside Send while more than one chat is being answered (default true): Stop itself
    * stops the chat on screen only.
@@ -552,6 +566,8 @@ export const AgentComposer = ({
   chatOpening,
   answering,
   onOpenChat,
+  onHiddenDrafts,
+  chatIds,
   showStopAll = true,
   showRunRefusal = true,
   renderRunRefusal,
@@ -735,8 +751,39 @@ export const AgentComposer = ({
   const [refused, setRefused] = useState<
     { chat: string; of: 'run' | 'compact'; refusal: RunRefusal; text: string } | undefined
   >()
-  const refuse = (refusal: RunRefusal, of: 'run' | 'compact' = 'run') =>
+  const refuse = (refusal: RunRefusal, of: 'run' | 'compact' = 'run') => {
+    // (The agent takes no run now: no other chat to wait for or stop, only the words to keep.)
+    if (refusal.reason === 'not-ready') {
+      return setNotSent({ n: ++noteSeqRef.current, text: L.notSentUnavailable })
+    }
     setRefused({ chat: agent.sessionId, of, refusal, text: textRef.current })
+  }
+  // The command being run: should its run be refused, the line typed for it comes back.
+  const commandRef = useRef<string | undefined>(undefined)
+  const runCommand = (cmd: SlashCommand, args: string) => {
+    put('')
+    commandRef.current = args ? `/${cmd.name} ${args}` : `/${cmd.name}`
+    try {
+      // (A limit refuses before `run` returns, so the line is still known then.)
+      void cmd.run?.(args)
+    } finally {
+      commandRef.current = undefined
+    }
+  }
+  // A run refused with nobody asking: a command's, a suggestion's, a button of the host's. Its
+  // words are put into the box and the refusal is said, as for a message sent from here.
+  const onRefusedRunRef = useRef<(refusal: RunRefusal, words: string) => void>(() => {})
+  onRefusedRunRef.current = (refusal, words) => {
+    const back = commandRef.current ?? words
+    const box = textRef.current
+    if (back && !box.includes(back)) put(box ? `${back}\n${box}` : back)
+    refuse(refusal)
+  }
+  const controller = agent.agentController
+  useEffect(
+    () => controller?.followRefusals((refusal, words) => onRefusedRunRef.current(refusal, words)),
+    [controller],
+  )
   // Asked again at each render: the notice goes once a run could start.
   const refusal = refused?.chat === agent.sessionId ? agent.runRefusal?.(refused.of) : undefined
   useEffect(() => {
@@ -744,6 +791,8 @@ export const AgentComposer = ({
   }, [refused, refusal])
   // The box, its text and its chips, is each chat's own.
   const drafts = useChatDrafts<ComposerAttachment>({
+    onHeld: onHiddenDrafts,
+    chats: chatIds,
     chat: agent.backgroundRuns && chatOpening === undefined ? agent.sessionId : undefined,
     started: agent.messages?.length > 0,
     read: () => ({ text: textRef.current, items: pendingRef.current }),
@@ -1010,8 +1059,7 @@ export const AgentComposer = ({
     const args = parseSlash(text)?.args ?? ''
     setNeedsText(undefined)
     if (compactRefused(cmd)) return
-    setText('')
-    void cmd.run?.(args)
+    runCommand(cmd, args)
   }
 
   // ── attachments ─────────────────────────────────────────────────────────────
@@ -1154,7 +1202,7 @@ export const AgentComposer = ({
           continue
         }
         if (converts && convertFile) {
-          const converted = await convertFile(f)
+          const converted = await convertFile(f, origin === undefined ? {} : { chat: origin })
           if (converted) {
             const bytes = new Blob([converted.text]).size
             const sentOver = attachmentOverLimit({ bytes }, 'sent', transform, bounds)
@@ -1595,8 +1643,7 @@ export const AgentComposer = ({
       setNeedsText(undefined)
       if (does === 'run') {
         if (compactRefused(cmd)) return
-        setText('')
-        void cmd.run?.(parsed.args)
+        runCommand(cmd, parsed.args)
         return
       }
       void send(cmd.transform ? cmd.transform(parsed.args) : parsed.args, raw)

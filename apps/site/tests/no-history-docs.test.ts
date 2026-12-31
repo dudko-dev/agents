@@ -30,6 +30,11 @@ const RULES: [string, RegExp][] = [
     /\bearlier versions? (?:of (?:this|the) (?:app|package|extension)\b|did\b|kept\b|used to\b)/i,
   ],
   ['a decision of ours', /\bowner['’]s (?:call|decision)\b/i],
+  [
+    'a choice we made against something',
+    /\b(?:weighed|considered) and (?:not taken|rejected|turned down)\b|\b(?:ways|options) that were considered\b/i,
+  ],
+  ['what we looked at before building', /\bbefore (?:it|this) was written\b/i],
   ['a stage of our plan', /\b(?:stages? [1-9]\b|later stages\b)/i],
   [
     'a note that something was not checked',
@@ -41,12 +46,16 @@ const RULES: [string, RegExp][] = [
   ],
   [
     'a note that something was not tried',
-    /\b(?:has|have)(?: not|n['’]t) (?:yet )?been (?:tried|tested|verified|run (?:against|on|yet))\b/i,
+    /\b(?:has|have)(?:\s+\*{0,2}not|n['’]t) (?:yet )?been (?:tried|tested|verified|measured|run (?:against|on|yet))\b/i,
   ],
   ['a note about our tests', /\bnot checked by (?:the|our|this) [\w'’ ]{0,20}tests\b/i],
   ['a note that nothing was tried', /\bnothing here (?:was|has|is) /i],
   ['what one engine was tried with', /\b(?:verified|tested) (?:in|on) [\w ]{1,30}\bonly\b/i],
-  ['a doubt of ours', /\b(?:unverified|unproven|as recalled|not measured at all)\b/i],
+  [
+    'a doubt of ours',
+    /\b(?:unverified|unproven|as recalled|not measured at all|(?:is|are) untested)\b/i,
+  ],
+  ['not tried with the real thing', /\bnot yet (?:with|against) the (?:service|real)\b/i],
   ['a chore of ours', /\bmust be checked (?:once )?(?:in|on) a real\b/i],
 ]
 
@@ -92,6 +101,9 @@ test('the guard catches what it is for', () => {
     'There is no such field at the time of writing.',
     'Chats of earlier versions of the app stay.',
     'Stage 1 is the core loop, stage 2 the MCP client.',
+    'The maintained SDK was weighed and not taken: its transport makes its own client.',
+    'The ways that were considered:',
+    'Engines checked for the VM before it was written, none of them fit.',
     '- Images work.\n- **Not checked**: a real LocalAI.',
     'It is wired. Not verified against a real cloud.',
     'Masks: not verified against a real provider here.',
@@ -100,6 +112,10 @@ test('the guard catches what it is for', () => {
     'Verified in Chromium only: Firefox is not run.',
     'What that leaves unproven is listed below.',
     'The path must be checked once in a real browser.',
+    'It has **not yet been tried with OpenAI itself**, nor in Safari.',
+    'What that costs a phone’s battery has not been measured.',
+    'Safari, iOS and Firefox are untested.',
+    'Tried against a stand-in of ElevenLabs, not yet with the service itself.',
   ])
     assert.ok(historyIn(old).length > 0, old)
   assert.deepEqual(historyIn('# Title\n\nFine.\n\nThe list\nwas offered until then.'), [
@@ -115,6 +131,7 @@ test('the guard leaves what the product does alone', () => {
     'Flash costs $0.75 / $4.50 (until 2027-01-01, then more).',
     'The answer is checked against the form; labels are measured after trimming.',
     'A tab that has not been seen is read from the saved chat.',
+    'A message sent mid-run is weighed with its context; a bare model id is not taken.',
     'The prompt is read on a schedule; a task not tried again fails once.',
     'saved as `voice-2026-11-29-105207.webm`',
   ])

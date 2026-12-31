@@ -347,6 +347,34 @@ test('a follow-up keeps the conversation and its tools: the second turn is plann
   expect(seen).toContain('devtools_console')
 })
 
+test('one chat is answered at a time: a chat left goes on, another send waits for it', async () => {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  const calls = await scripted(ext, (c) => {
+    if (c.stage === 'planner') return plan('Answer')
+    if (c.stage === 'replanner')
+      return { text: JSON.stringify({ decision: 'finish', reason: 'ok' }) }
+    if (/alpha/i.test(c.user))
+      return c.stage === 'executor' ? { text: 'Done.', waitFor: held } : { text: 'About alpha.' }
+    return { text: 'About bravo.' }
+  })
+  const panel = await openPanel(ext)
+  await send(panel, 'Tell me about alpha')
+  await expect.poll(() => calls.some((c) => c.stage === 'executor')).toBe(true)
+  const newChat = panel.getByRole('button', { name: 'New chat' }).locator('visible=true')
+  if ((await newChat.count()) === 0) await panel.getByRole('button', { name: 'Show chats' }).click()
+  await newChat.first().click()
+  await send(panel, 'Tell me about bravo')
+  const refused = panel.getByText('1 chat is answering. Wait for it to finish, or stop it.')
+  await expect(refused).toBeVisible()
+  await expect(panel.getByRole('textbox', { name: 'Message' })).toHaveValue('Tell me about bravo')
+  expect(calls.some((c) => /bravo/i.test(c.user))).toBe(false)
+  release()
+  await expect(refused).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(lastAnswer(panel)).toHaveText('About bravo.')
+})
+
 test('no paths in the panel: chats are kept in the history state - the address never changes, Back still goes from chat to chat', async () => {
   await scripted(ext, (c) => {
     if (c.stage === 'planner') return plan('Answer')

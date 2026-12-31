@@ -201,8 +201,12 @@ test('useAgent: every method of the controller is handed out', async () => {
     .map(([name]) => name)
     // The hook's own to do: it renders what changes, takes new props and ends with the component.
     .filter((name) => !['subscribe', 'update', 'dispose'].includes(name))
-    // A voice conversation drives the controller itself.
-    .filter((name) => !['askAboutWrites', 'record', 'showSpoken', 'decide'].includes(name))
+    // A voice conversation drives the controller itself; a message box of your own follows the
+    // refusals through `agentController`.
+    .filter(
+      (name) =>
+        !['askAboutWrites', 'record', 'showSpoken', 'decide', 'followRefusals'].includes(name),
+    )
   controller.dispose()
   assert.ok(methods.includes('stopAll') && methods.includes('followHiddenChats'), `${methods}`)
   const hook = renderHook(() => useAgent(config), undefined)

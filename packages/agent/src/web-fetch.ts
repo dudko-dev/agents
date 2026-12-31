@@ -1,4 +1,4 @@
-import { tool, type Tool, type ToolSet } from 'ai'
+import { asSchema, jsonSchema, tool, type Tool, type ToolSet } from 'ai'
 import { z } from 'zod'
 import { markReadOnly, withCallConsent, type CallConsent } from './approval.ts'
 import { runContext } from './context.ts'
@@ -19,11 +19,14 @@ import {
   withSiteConsent,
   type EgressSite,
   type SiteConsent,
+  type SiteRunSource,
   type SiteVerdict,
 } from './site-consent.ts'
 import {
+  asksToWrite,
   planSiteRequest,
   SITE_BODY_MAX_BYTES,
+  SITE_READ_ONLY,
   siteDescription,
   siteKeyNames,
   siteMethodOf,
@@ -278,11 +281,11 @@ export const createWebFetchTool = (options: IWebFetchOptions = {}): Tool => {
   const asking = policy.ask === true && !options.fetch
   // "Always": the hosts a person allowed for the life of this tool (the agent's). Never stored.
   const allowed = new Set<string>()
-  const allow = (host: string): void => {
+  const allow = (host: string, from?: SiteRunSource): void => {
     allowed.add(host)
     // The app's to keep; a failure of its store takes nothing back.
     try {
-      void Promise.resolve(options.policy?.onAllowHost?.(host)).catch(() => {})
+      void Promise.resolve(options.policy?.onAllowHost?.(host, from)).catch(() => {})
     } catch {
       /* as above */
     }
@@ -435,6 +438,23 @@ export const createWebFetchTool = (options: IWebFetchOptions = {}): Tool => {
       .optional()
       .describe(`Cap on the returned text (default ${DEFAULT_MAX_CHARS})`),
   }
+  // A tool that only reads: what the providers are sent is the schema of `shape` alone, but a
+  // parsed call keeps a `method` or a `body` sent all the same, so that it can be refused.
+  // Dropped, a write would be made as a read and look done.
+  const offered = asSchema(z.object(shape))
+  const parsed = z.object({
+    ...shape,
+    method: z.unknown().optional(),
+    body: z.unknown().optional(),
+  })
+  const reading = jsonSchema(() => offered.jsonSchema, {
+    validate: async (value) => {
+      const result = await parsed.safeParseAsync(value)
+      return result.success
+        ? { success: true, value: result.data }
+        : { success: false, error: result.error }
+    },
+  })
   const inputSchema = (
     writable
       ? z.object({
@@ -452,7 +472,7 @@ export const createWebFetchTool = (options: IWebFetchOptions = {}): Tool => {
             .optional()
             .describe('What the body is (default json)'),
         })
-      : z.object(shape)
+      : reading
   ) as z.ZodType<IWebFetchInput>
 
   const fetchTool = tool({
@@ -475,6 +495,9 @@ export const createWebFetchTool = (options: IWebFetchOptions = {}): Tool => {
         // Without a site to write to, the tool only reads, whatever the input holds.
         const writing = writable && siteMethodOf(input) !== 'GET'
         let res: Response
+        if (!writable && asksToWrite(input)) {
+          throw new EgressError('bad-method', SITE_READ_ONLY)
+        }
         if (writing) {
           const { plan, url: address } = writeOf(input)
           res = await doFetch(address.href, {
@@ -558,16 +581,18 @@ export const createWebFetchTool = (options: IWebFetchOptions = {}): Tool => {
     },
   })
   markReadOnly(fetchTool, !writable && policy.allow.length > 0)
-  if (writable) {
-    withCallConsent(fetchTool, consentOf)
-  }
+  // A refused call changes nothing and is not one to ask about.
+  withCallConsent(
+    fetchTool,
+    writable ? consentOf : (input) => (asksToWrite(input) ? { readOnly: true, refused: true } : {}),
+  )
   if (!asking) {
     return fetchTool
   }
   return withSiteConsent(fetchTool, {
     question: (input) => {
       // A write is never a question about a site: only a site set up for it is written to.
-      if (writable && siteMethodOf(input) !== 'GET') {
+      if (writable ? siteMethodOf(input) !== 'GET' : asksToWrite(input)) {
         return undefined
       }
       const site = siteToAsk((input as { url?: unknown } | undefined)?.url, policy)

@@ -4,6 +4,7 @@
 export { useAgent, type UseAgentOptions, type UseAgentReturn } from './use-agent.js'
 export { AGENT_KEY, injectAgent, provideAgent } from './context.js'
 export type {
+  AgentController,
   AgentControllerActions,
   AgentControllerMethods,
   AgentControllerOptions,
@@ -14,6 +15,7 @@ export type {
   ForgetSessionOptions,
   ApproveOptions,
   ChatActivity,
+  ChatExchange,
   HiddenChatFollower,
   RunGoalOptions,
   RunRefusal,

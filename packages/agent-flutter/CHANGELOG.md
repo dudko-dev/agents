@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `AgentChat.showFilesPanel` and `showElicitation`: the web's names for the Files panel and for an
+  MCP server's questions. `showFiles` and `showElicitations` still work and are deprecated.
+- **The card for a change to a site with access set up** (the core's `egress.siteHeaders`):
+  `ToolApprovalPrompt` draws `SiteWriteCard` (`ApprovalView.siteWrite`) - what is done in plain
+  words and the method, the host, the whole address, the body (`readableBody`) and the headers'
+  names, with "Allow once", "Always on the host" (that host's changes) and "No"; a `DELETE` is
+  drawn as a warning, an agent on a server offers no "Always", the activity row names the host and
+  the method, and a writing `web_fetch` is previewed by its method and address
+  (`toolInputPreview`).
 - `describeVoiceCall(VoiceCallPhrases(...))` says a call that waits for approval in the person's
   language: the sentences of a setting, a skill, a tool, and a tool's own where the host has one.
   It is what `VoiceChatWords(describe:)` takes; without it the call is said in English.
@@ -52,8 +61,19 @@
   (`LocalAgentController(backgroundRuns: const BackgroundRuns())`, off by default; needs the core
   release that has it). The chat list opens any chat and marks the ones answering, waiting for
   you, with a new answer or failed; drafts, attachments, the place in the transcript and the run
-  time are kept per chat; at most 3 answer at once, one of them with a model on the device.
+  time are kept per chat (without a `history`, one box keeps its text); at most 3 answer at once,
+  one of them with a model on the device.
   `AgentChat` saves the chats that are not shown, those that ended while it was not mounted too.
+- While several chats answer, `AgentChat` has what the web chat has: "Stop all"
+  (`showStopAll`), the chat's name over the cards that ask you (`showCardChat`), the reason a
+  message cannot go with a button to each answering chat (`showRunRefusal`), a sign on the chat
+  list's button that another chat waits for you (`showChatActivity`, which also turns the list's
+  marks off) and your own question before a chat that is answering is deleted
+  (`confirmDeleteAnswering`).
+- `AgentChatActions.save()`, `freeze()` and `hiddenDrafts`: a host saves every chat before it
+  quits, stops the writes while it restores or erases them, and knows of unsent words in a chat
+  that is not shown. `SlashCommand(startsRun: true)` is refused where a message is, its words kept.
+  `stopHiddenChats()` stops every chat but the one shown.
 - Opening the chat that is on screen, before its last save is over, no longer loads the older copy
   over the answer; a chat left with a save under way opens as it was left.
 - `AgentComposerState.hasDraft` is true while the composer is taking dictation, as it is while

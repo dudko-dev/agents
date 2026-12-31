@@ -189,14 +189,30 @@ export interface AgentControllerOptions {
    * while the delete is under way).
    */
   backgroundRuns?: boolean | { maxRuns?: number }
+  /**
+   * The person picked a consent mode (`setApprovalMode`: the composer's menu and commands): the
+   * place to keep the choice. Not told of a change that came otherwise - a new config, or another
+   * chat shown, whose run has a mode of its own.
+   */
+  onApprovalModeChosen?: (mode: ToolApprovalMode) => void
+  /**
+   * While it answers `true`, no run starts: `run` is refused (`{ reason: 'not-ready' }`). For a
+   * host that is ending the runs before it changes what they run on. Asked at each run.
+   */
+  runsHeld?: () => boolean
 }
 
-/** Why something was refused while other chats are answered (`backgroundRuns`). */
+/** Why a run (or a compaction) was refused. */
 export type RunRefusal =
   /** `limit` chats are being answered already. */
   | { reason: 'too-many-chats'; limit: number }
   /** Another chat is being answered by the model on this device. */
   | { reason: 'device-busy' }
+  /**
+   * The agent takes no run now: it is being built again, the chat's run began meanwhile, or the
+   * host holds runs (`runsHeld`).
+   */
+  | { reason: 'not-ready' }
 
 export interface ApproveOptions {
   /** Also allow this tool for the rest of the agent's life ("always allow"). */
@@ -227,8 +243,8 @@ export interface RunGoalOptions {
    */
   mode?: 'plan' | 'orchestrator' | 'auto'
   /**
-   * Told when a limit refuses the run (`backgroundRuns`), before `run` returns: nothing was sent,
-   * and nothing of it is shown.
+   * Told when the run is refused (a limit of `backgroundRuns`, or an agent that takes none now),
+   * before `run` returns: nothing was sent, and nothing of it is shown.
    */
   onRefused?: (refusal: RunRefusal) => void
 }
@@ -500,6 +516,13 @@ export interface AgentController extends AgentControllerActions {
    */
   followHiddenChats: (follower: HiddenChatFollower) => () => void
   /**
+   * Tell `follower` of a `run` refused without an `onRefused` of its own - a command, a
+   * suggestion, a button of the host's - with the words it would have shown (`label`, else the
+   * goal), before `run` returns. Not of one refused because the chat is being answered already.
+   * `<AgentComposer>` puts the words back into its box and says why. Returns the unsubscribe.
+   */
+  followRefusals: (follower: (refusal: RunRefusal, words: string) => void) => () => void
+  /**
    * Call `listener` after every change (never at once on subscribing). Returns the unsubscribe.
    * After `dispose` nothing is called and subscribing does nothing.
    */
@@ -575,6 +598,7 @@ export type AgentControllerMethods = Omit<
   | 'record'
   | 'showSpoken'
   | 'decide'
+  | 'followRefusals'
 >
 
 // ── helpers ──────────────────────────────────────────────────────────────
@@ -914,8 +938,33 @@ export const createAgentController = (
   // `backgroundRuns`, none while a run of a chat that was left winds down.
   const occupied = (session: string): boolean =>
     [...lanes].some((l) => l.run && (l.sessionId === session || (!background() && l.detached)))
-  /** The limit that refuses a run of `session` by `of` now. */
+  const refusalFollowers = new Set<(refusal: RunRefusal, words: string) => void>()
+  const followRefusals = (follower: (refusal: RunRefusal, words: string) => void) => {
+    if (disposed) return () => {}
+    refusalFollowers.add(follower)
+    return () => void refusalFollowers.delete(follower)
+  }
+  // A refused run is said to whoever asked for it, else to the views that follow refusals.
+  const refused = (
+    refusal: RunRefusal,
+    goal: string,
+    runOptions: RunGoalOptions | undefined,
+    quiet = false,
+  ): void => {
+    if (disposed) return
+    if (runOptions?.onRefused) return runOptions.onRefused(refusal)
+    if (quiet) return
+    for (const follower of refusalFollowers) {
+      try {
+        follower(refusal, runOptions?.label ?? goal)
+      } catch {
+        /* a bad view must not break the others */
+      }
+    }
+  }
+  /** What refuses a run of `session` by `of` now: the host holding runs, or a limit. */
   const refusalOf = (session: string, of: Agent): RunRefusal | undefined => {
+    if (options.runsHeld?.()) return { reason: 'not-ready' }
     const others = [...lanes].filter((l) => l.run && l.sessionId !== session)
     const limit = maxRuns()
     if (others.length >= limit) return { reason: 'too-many-chats', limit }
@@ -980,7 +1029,7 @@ export const createAgentController = (
     agent?.setToolApprovalMode(next, tasks ? { runId: shown.run?.info.runId } : undefined)
   }
 
-  const setApprovalMode = (next: ToolApprovalMode): void => {
+  const applyApprovalMode = (next: ToolApprovalMode): void => {
     if (disposed) return
     const before = policy()
     mode = next
@@ -1259,11 +1308,14 @@ export const createAgentController = (
     // An agent was built: the core is loaded.
     const core = agentCoreIfLoaded()
     const session = lane.sessionId
-    // Not ready, or already running.
-    if (disposed || !current || !core || occupied(session)) return undefined
-    const refused = refusalOf(session, current)
-    if (refused) {
-      runOptions?.onRefused?.(refused)
+    // Not ready, or already running (the answer shows that: no view is told).
+    if (disposed || !current || !core || occupied(session)) {
+      refused({ reason: 'not-ready' }, goal, runOptions, occupied(session))
+      return undefined
+    }
+    const no = refusalOf(session, current)
+    if (no) {
+      refused(no, goal, runOptions)
       return undefined
     }
     // A view answers this chat's requests (`askAboutWrites`), or did when the run that this one
@@ -1512,8 +1564,9 @@ export const createAgentController = (
     const texts = shown.state.undelivered
     // A run under way or still winding down takes no other, and one over a limit is refused: the
     // words stay offered (`runRefusal` says why).
-    if (disposed || texts.length === 0 || occupied(shown.sessionId)) return
-    if (agent && refusalOf(shown.sessionId, agent)) return
+    // (With no agent - it is being built - they stay offered too.)
+    if (disposed || texts.length === 0 || occupied(shown.sessionId) || !agent) return
+    if (refusalOf(shown.sessionId, agent)) return
     owed.delete(shown.sessionId)
     dispatch({ type: 'undelivered', texts: [], settle: true })
     return run(texts.join('\n\n'))
@@ -1817,7 +1870,7 @@ export const createAgentController = (
     const nextMode = modeOf(next)
     if (nextMode !== configMode) {
       configMode = nextMode
-      if (nextMode !== mode) setApprovalMode(nextMode)
+      if (nextMode !== mode) applyApprovalMode(nextMode)
     }
     if (how.rebuild !== false || !Object.is(options.autoStart, autoStartBefore)) build()
     syncWatch()
@@ -1845,6 +1898,7 @@ export const createAgentController = (
     unfollowSkills?.()
     unfollowSkills = undefined
     listeners.clear()
+    refusalFollowers.clear()
   }
 
   const taskHost: ChatTaskHost = {
@@ -1916,6 +1970,7 @@ export const createAgentController = (
     },
     run,
     runRefusal,
+    followRefusals,
     stop,
     stopAll,
     stopChat,
@@ -1934,7 +1989,15 @@ export const createAgentController = (
     approve,
     deny,
     answerQuestion,
-    setApprovalMode,
+    setApprovalMode: (next) => {
+      if (disposed) return
+      applyApprovalMode(next)
+      try {
+        options.onApprovalModeChosen?.(next)
+      } catch {
+        /* a bad host handler must not undo the choice */
+      }
+    },
     setThinking: (level) => !disposed && thinking.set(level),
     setThinkingLevels: (levels) => {
       if (!disposed) thinking.offer({ thinkingLevels: levels })

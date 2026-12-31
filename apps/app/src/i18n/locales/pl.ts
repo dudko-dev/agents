@@ -287,6 +287,7 @@ const pl: Catalog = {
   'chat.voiceMessage': 'Wiadomość głosowa',
   'chat.notHere':
     'Tej rozmowy nie ma na tym urządzeniu. Rozmowy są przechowywane w przeglądarce, w której powstały: link do rozmowy otwiera ją tylko tam.',
+  'chats.stops': 'Odpowiedzi wciąż powstają. To je zatrzyma.',
   'chat.emptyLead':
     'Pytaj w dowolnym języku. Do dokładnych odpowiedzi — sum, dat, porządkowania listy — mogę uruchomić mały program.',
   'chat.try1': 'Ile dni zostało do końca roku?',
@@ -641,6 +642,8 @@ const pl: Catalog = {
   'set.hosts': 'Adres witryny',
   'set.hostsNote':
     '{wildcard} obejmuje subdomeny. Z przeglądarki można czytać tylko witryny, które na to pozwalają.',
+  'set.hostsNoteAccess':
+    '{wildcard} obejmuje subdomeny. Można czytać tylko witryny, które na to pozwalają albo na których rozszerzenie ma Twoje pozwolenie.',
   'set.hostsSecret': 'To wygląda na hasło lub klucz.',
   'set.onlyAllowed': 'Tylko dozwolone',
   'set.anySite': 'Dowolne',
@@ -653,6 +656,52 @@ const pl: Catalog = {
     'Ostatnia witryna zostaje na liście. Aby nie czytać żadnych witryn, wyłącz czytanie.',
   'set.hostsAsk': 'Gdy potrzebna będzie witryna spoza listy, asystent zapyta w czacie.',
   'set.siteFromChat': 'dodane z czatu',
+  'set.keyAdd': 'Dodaj klucz',
+  'set.keyAddSite': 'Dodaj witrynę z kluczem',
+  'set.keySites': 'Witryny z kluczami',
+  'set.keyHeaders': 'Dodano klucz: {names}',
+  'set.keyMissing': 'Brak klucza',
+  'set.keyWrites': 'Może zmieniać dane',
+  'set.keyListed': 'Witryna sama pojawi się na liście dozwolonych.',
+  'set.keyHow': 'Jak wysyłać',
+  'set.keyBearer': 'Token Bearer',
+  'set.keyCustom': 'Własny nagłówek',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Zapisany',
+  'set.keyReplace': 'Aby go zastąpić, wpisz nowy.',
+  'set.keyPrivate': 'Asystent nie widzi klucza. Jest wysyłany tylko do {host}.',
+  'set.keyPrivateSite': 'Asystent nie widzi klucza. Jest wysyłany tylko do tej witryny.',
+  'set.keyCors': 'Działają tu tylko usługi, które przyjmują żądania z przeglądarki.',
+  'set.keyCorsAccess':
+    'W przypadku usługi, która nie przyjmuje żądań z przeglądarki, otwórz jej witrynę w karcie i zezwól tam na rozszerzenie.',
+  'set.keyMoreHeader': 'Dodaj kolejny nagłówek',
+  'set.keyRemoveHeader': 'Usuń nagłówek',
+  'set.keyWrite': 'Zezwól na zmienianie danych',
+  'set.keyWriteNote':
+    'W przeciwnym razie asystent może tylko czytać. Zmiany są potwierdzane według zwykłych zasad czatu.',
+  'set.keyDeleteSite': 'Usuń witrynę',
+  'set.keyDelete': 'Usuń klucz',
+  'set.keyDeleteAsk': 'Usunąć {host}? Klucz też zostanie usunięty.',
+  'set.keyDeleteLast':
+    '{host} to jedyna dozwolona witryna, więc zostaje na liście. Usuwany jest tylko klucz.',
+  'set.keyBadHost': 'Wpisz jeden dokładny adres witryny, np. api.example.com, bez *.',
+  'set.keyHasOne': '{host} ma już klucz.',
+  'set.keyTooMany': 'Klucze może mieć najwyżej {max} witryn.',
+  'set.keyNoToken': 'Wpisz token.',
+  'set.keyNoName': 'Wpisz nazwę nagłówka.',
+  'set.keyBadName': '{name} nie jest nazwą nagłówka.',
+  'set.keyRefusedName': 'Przeglądarka nie pozwala ustawić {name}.',
+  'set.keyTwice': '{name} występuje dwa razy.',
+  'set.keyNoValue': 'Wpisz wartość nagłówka.',
+  'set.keyBadValue': 'Wartość to jedna linia liter łacińskich, cyfr i znaków.',
+  'set.keyManyHeaders': 'Najwyżej {max} nagłówków dla jednej witryny.',
+  'set.keyNotSaved': 'Nie udało się zapisać klucza.',
+  'chat.siteBlocked':
+    '{host} nie odpowiedział przeglądarce. Działają tu tylko usługi, które przyjmują żądania z przeglądarki; witryna może też nie działać.',
+  'chat.siteBlockedAccess':
+    '{host} nie odpowiedział. Jeśli nie przyjmuje żądań z przeglądarki, otwórz go w karcie i zezwól tam na rozszerzenie; witryna może też nie działać.',
+  'chat.siteBlockedWrite':
+    'Zmiana mimo to mogła zostać wprowadzona: sprawdź to w witrynie, zanim spróbujesz ponownie.',
   'set.siteListFull':
     'Lista witryn jest pełna, więc {host} nie został zapisany. Na razie asystent może go czytać, a później zapyta ponownie.',
   'set.siteNotSaved':
@@ -714,6 +763,7 @@ const pl: Catalog = {
   'bk.made': 'Utworzono {date}.',
   'bk.part.chats': 'Czaty: {count}',
   'bk.part.settings': 'Ustawienia (twoje zostaną zastąpione)',
+  'bk.part.settingsOver': 'Ustawienia (te z kopii zastąpią twoje)',
   'bk.part.models': 'Wybrane modele: {count}',
   'bk.part.skills': 'Umiejętności: {count}',
   'bk.part.mcp': 'Serwery MCP: {count}',

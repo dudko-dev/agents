@@ -281,6 +281,7 @@ const sv: Catalog = {
   'chat.voiceMessage': 'Röstmeddelande',
   'chat.notHere':
     'Den här chatten finns inte på den här enheten. Chattar sparas i webbläsaren där de skapades: en länk till en chatt öppnar den bara där.',
+  'chats.stops': 'Svar skrivs fortfarande. Det här stoppar dem.',
   'chat.emptyLead':
     'Fråga på vilket språk som helst. För exakta svar – summor, datum, att städa en lista – kan jag köra ett litet program.',
   'chat.try1': 'Hur många dagar är det kvar till årets slut?',
@@ -629,6 +630,8 @@ const sv: Catalog = {
   'set.hosts': 'Webbplatsens adress',
   'set.hostsNote':
     '{wildcard} omfattar underdomäner. I en webbläsare kan bara webbplatser som tillåter det läsas.',
+  'set.hostsNoteAccess':
+    '{wildcard} omfattar underdomäner. Bara webbplatser som tillåter det, eller där du har tillåtit tillägget, kan läsas.',
   'set.hostsSecret': 'Det här ser ut som ett lösenord eller en nyckel.',
   'set.onlyAllowed': 'Bara tillåtna',
   'set.anySite': 'Alla',
@@ -641,6 +644,52 @@ const sv: Catalog = {
     'Den sista webbplatsen stannar i listan. Stäng av läsningen om ingen webbplats ska läsas.',
   'set.hostsAsk': 'Behövs en webbplats som inte finns i listan frågar assistenten i chatten.',
   'set.siteFromChat': 'tillagd från chatten',
+  'set.keyAdd': 'Lägg till en nyckel',
+  'set.keyAddSite': 'Lägg till en webbplats med nyckel',
+  'set.keySites': 'Webbplatser med nycklar',
+  'set.keyHeaders': 'Nyckel tillagd: {names}',
+  'set.keyMissing': 'Nyckeln saknas',
+  'set.keyWrites': 'Får ändra data',
+  'set.keyListed': 'Webbplatsen visas av sig själv i listan över tillåtna.',
+  'set.keyHow': 'Hur den skickas',
+  'set.keyBearer': 'Bearer-token',
+  'set.keyCustom': 'Eget huvud',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Sparad',
+  'set.keyReplace': 'Skriv en ny för att ersätta den.',
+  'set.keyPrivate': 'Assistenten ser inte nyckeln. Den skickas bara till {host}.',
+  'set.keyPrivateSite': 'Assistenten ser inte nyckeln. Den skickas bara till den här webbplatsen.',
+  'set.keyCors': 'Här fungerar bara tjänster som tar emot anrop från en webbläsare.',
+  'set.keyCorsAccess':
+    'För en tjänst som inte tar emot anrop från en webbläsare: öppna dess webbplats i en flik och tillåt tillägget där.',
+  'set.keyMoreHeader': 'Lägg till ett huvud till',
+  'set.keyRemoveHeader': 'Ta bort huvudet',
+  'set.keyWrite': 'Tillåt att data ändras',
+  'set.keyWriteNote':
+    'Annars kan assistenten bara läsa. Ändringar bekräftas enligt chattens vanliga regler.',
+  'set.keyDeleteSite': 'Ta bort webbplatsen',
+  'set.keyDelete': 'Ta bort nyckeln',
+  'set.keyDeleteAsk': 'Ta bort {host}? Nyckeln tas också bort.',
+  'set.keyDeleteLast':
+    '{host} är den enda tillåtna webbplatsen och stannar därför i listan. Bara nyckeln tas bort.',
+  'set.keyBadHost': 'Ange en exakt adress, till exempel api.example.com, utan *.',
+  'set.keyHasOne': '{host} har redan en nyckel.',
+  'set.keyTooMany': 'Högst {max} webbplatser kan ha nycklar.',
+  'set.keyNoToken': 'Skriv token.',
+  'set.keyNoName': 'Skriv huvudets namn.',
+  'set.keyBadName': '{name} är inte ett huvudnamn.',
+  'set.keyRefusedName': 'En webbläsare tillåter inte att {name} sätts.',
+  'set.keyTwice': '{name} står två gånger.',
+  'set.keyNoValue': 'Skriv huvudets värde.',
+  'set.keyBadValue': 'Ett värde är en rad med latinska bokstäver, siffror och tecken.',
+  'set.keyManyHeaders': 'Högst {max} huvuden för en webbplats.',
+  'set.keyNotSaved': 'Nyckeln kunde inte sparas.',
+  'chat.siteBlocked':
+    '{host} svarade inte webbläsaren. Här fungerar bara tjänster som tar emot anrop från en webbläsare; webbplatsen kan också ligga nere.',
+  'chat.siteBlockedAccess':
+    '{host} svarade inte. Om den inte tar emot anrop från en webbläsare, öppna den i en flik och tillåt tillägget där; webbplatsen kan också ligga nere.',
+  'chat.siteBlockedWrite':
+    'Ändringen kan ändå ha gjorts: kontrollera på webbplatsen innan du försöker igen.',
   'set.siteListFull':
     'Listan över webbplatser är full, så {host} sparades inte. Assistenten kan läsa den tills vidare och frågar igen senare.',
   'set.siteNotSaved':
@@ -703,6 +752,7 @@ const sv: Catalog = {
   'bk.made': 'Gjord {date}.',
   'bk.part.chats': 'Chattar: {count}',
   'bk.part.settings': 'Inställningar (dina ersätts)',
+  'bk.part.settingsOver': 'Inställningar (de i säkerhetskopian ersätter dina)',
   'bk.part.models': 'Valda modeller: {count}',
   'bk.part.skills': 'Färdigheter: {count}',
   'bk.part.mcp': 'MCP-servrar: {count}',

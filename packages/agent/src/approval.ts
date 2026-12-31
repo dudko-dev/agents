@@ -79,8 +79,10 @@ export const isReadOnlyTool = (tool: unknown): boolean =>
  * `web_fetch` with a site it can write to). The tool's own `readOnly` mark says `false` then.
  */
 export interface CallConsent {
-  /** This call changes nothing. */
-  readOnly: boolean
+  /** This call changes nothing. Absent: the tool's mark says. */
+  readOnly?: boolean
+  /** The tool refuses this call whatever anybody says, and does nothing for it: nobody is asked. */
+  refused?: boolean
   /** What "Always" is remembered under, in place of the tool's name. */
   grant?: string
   /**
@@ -280,6 +282,8 @@ export interface IApprovalGateOptions {
   grant?: string
   // What the request says of a write to a site with access set up (CallConsent).
   describeWrite?: CallConsent['siteWrite']
+  // The tool refuses the call anyway (CallConsent): a rule may deny it, and nobody is asked.
+  refused?: boolean
   // The question is not one of this run's tool calls (a write made for a subagent): it is not
   // journaled, and cannot park.
   unjournaled?: boolean
@@ -491,7 +495,8 @@ export const createApprovalController = (
       ...(opts.codeExecution ? { codeExecution: true } : {}),
       ...(mcpSkills.length ? { mcpSkills } : {}),
     })
-    if (decision.permission === 'allow') {
+    // A call the tool refuses anyway is left to it: a question about it would promise it.
+    if (decision.permission === 'allow' || (decision.permission === 'ask' && opts.refused)) {
       return
     }
     const emit: EventHandler = store?.emit ?? deps.fallbackEmit ?? (() => {})
@@ -866,7 +871,11 @@ export const createApprovalController = (
       // Under the journal each call asks its own question, so that a parked one gets its own
       // answer back; the refusals are the run's all the same.
       run: store?.journal ? unshared(run) : run,
-      consent,
+      // "Always" names the run that asked: with several runs at once the host cannot tell.
+      consent: {
+        question: consent.question,
+        allow: (host) => consent.allow(host, store ? { runId: store.runId } : undefined),
+      },
       input,
       ...(opts.signal ? { signal: opts.signal } : {}),
       wait: () => store?.state?.clock?.pause() ?? (() => {}),

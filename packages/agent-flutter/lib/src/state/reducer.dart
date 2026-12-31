@@ -268,6 +268,19 @@ Map<String, Object?> _siteOf(Object? site) =>
       }
     : const {};
 
+/// The core's `siteWrite` (`egress.siteHeaders`): taken whole or not at all.
+Map<String, Object?> _siteWriteOf(Object? write) =>
+    write is Map &&
+        write['method'] is String &&
+        write['url'] is String &&
+        write['host'] is String &&
+        write['headers'] is List &&
+        (write['headers'] as List).every((h) => h is String) &&
+        (write['body'] == null || write['body'] is String) &&
+        (write['contentType'] == null || write['contentType'] is String)
+    ? {'siteWrite': write}
+    : const {};
+
 Map<String, Object?> _summaryOf(Object? summary) => summary is String && summary.trim().isNotEmpty
     ? {'summary': summary.length > 4000 ? summary.substring(0, 4000) : summary}
     : const {};
@@ -697,6 +710,7 @@ Json _applySubagent(Json state, Json event, List<String> ancestors, _Ctx ctx) {
                 ..._summaryOf(inner['summary']),
                 ..._changeOf(inner['change']),
                 ..._siteOf(inner['site']),
+                ..._siteWriteOf(inner['siteWrite']),
                 if (ctx.remote) 'remote': true,
                 'status': 'pending',
               }..removeWhere((_, v) => identical(v, undef)),
@@ -1644,6 +1658,7 @@ Json _applyEvent(Json state, Json event, _Ctx ctx) {
             ..._summaryOf(event['summary']),
             ..._changeOf(event['change']),
             ..._siteOf(event['site']),
+            ..._siteWriteOf(event['siteWrite']),
             if (ctx.remote) 'remote': true,
             'status': 'pending',
           }..removeWhere((_, v) => identical(v, undef)),

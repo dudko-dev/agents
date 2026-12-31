@@ -203,7 +203,14 @@ class RemoteAgentController extends AgentController {
       'isReady': s['status'] == 'ready',
       'pendingApprovals': [
         for (final a in objs(s, 'approvals'))
-          if (a['status'] == 'pending' && a['remote'] != true && !_answering.contains(a['id'])) a,
+          if (a['status'] == 'pending' && a['remote'] != true && !_answering.contains(a['id']))
+            // A server keeps no "Always" (`approve`): a write's card must not offer one.
+            a['siteWrite'] is Map
+                ? {
+                    ...a,
+                    'siteWrite': {...(a['siteWrite'] as Map), 'once': true},
+                  }
+                : a,
       ],
       // The model's questions (`ask_user`): its turn parks on them; `answerQuestion` posts it.
       'pendingQuestions': _pendingQuestionsOf(s),

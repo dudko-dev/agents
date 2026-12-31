@@ -152,6 +152,9 @@ Three ways, from the simplest:
      baseURL: 'http://localhost:11434/v1', // Ollama; LM Studio :1234/v1, llama-server :8080/v1, vLLM :8000/v1
      model: 'qwen3:8b', // the model's name on that server
      mcpServers: {},
+     maxIterations: 6,
+     maxStepsPerTask: 8,
+     logLevel: 'info',
    })
    ```
 
@@ -594,6 +597,7 @@ const agent = await createAgent({
   mcpServers: {},
   maxIterations: 6,
   maxStepsPerTask: 8,
+  logLevel: 'info',
 })
 ```
 
@@ -717,7 +721,8 @@ This package moved from `@modelcontextprotocol/sdk` 1.x to `@modelcontextprotoco
 - **Retry duplicates in events.** Executor LLM retries (5xx / 429 / network) restart `streamText`, so consumers may observe `step.text-delta` / `step.tool-call` / `step.tool-result` events repeated for the same step. The `retry` event with `phase: 'execute'` precedes each repeat — UIs should clear any per-step buffers on it.
 - **Mid-stream thought rewrites.** Some providers (notably Gemini structured outputs) rewrite `partialObjectStream.thought` from scratch instead of appending. The agent emits a single `log`-level warning and stops streaming `plan.thought-delta` for that run; the canonical thought still arrives in `plan.created`.
 - **`ask_user` is opt-in and capped by design.** An agent that asks is an agent that waits: off by default, and without a handler there is no tool and no prompt note - the wire is the one without `askUser`. Three questions a run by default, because an agent must not nag; the person's own words go to the model only, never into a question event. The browser sibling's [`docs/design.md`](https://github.com/dudko-dev/agents/blob/main/packages/agent-web/docs/design.md) ("Asking the user") has the reasons; the rules are one file shared byte for byte by both packages (`src/ask-user-shared.ts`).
+- **Of the browser sibling's API, not in this package.** `agent.decide`, one closed question outside a run (`decisionModel` answers the replanner's and a pipeline's route calls here, with no method of its own), and the self-settings tools (`createHostSettings` / `hostSettings` of `@dudko.dev/agent-web`, by which an app lets its agent change the app with consent every time).
 
 ## License
 
-MIT
+MIT. The sandbox's engine, `quickjs-emscripten`, is MIT too.

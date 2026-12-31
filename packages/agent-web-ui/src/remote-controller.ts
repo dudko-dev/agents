@@ -1115,6 +1115,8 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     // The server says what it refuses; one chat at a time is followed here.
     runRefusal: () => undefined,
     followHiddenChats: () => () => {},
+    // A server's refusal comes as the run's error.
+    followRefusals: () => () => {},
     stop,
     stopAll: stop,
     stopChat: (id) => {

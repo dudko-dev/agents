@@ -62,7 +62,7 @@ a model of your own - and ask.
   yet is never replaced by another: the chat says what is off until it is downloaded and leads to
   Settings → Voice. When you ask the assistant to transcribe an audio file with a model other than
   the one in Settings, it uses it only when you named it or picked it in its question.
-  A **conversation by voice** (off until you turn it on) lets you talk to the chat hands-free; see
+  A **conversation by voice** (on unless you turn it off) lets you talk to the chat hands-free; see
   "A conversation by voice".
 - **Remembers between chats** (Settings → Memory, on unless you turn it off): the assistant keeps
   its own memory on this device and writes it itself - short notes on what will help later (your
@@ -350,7 +350,7 @@ How to start each server for the app, as each server's documentation has it:
 ### Chat on this device
 
 Settings → Providers → **Chat on this device** (also on the start screen): a chat model of
-[WebLLM](https://github.com/mlc-ai/web-llm)'s catalogue (`@mlc-ai/web-llm` 0.2.89, Apache-2.0),
+[WebLLM](https://github.com/mlc-ai/web-llm)'s catalogue (`@mlc-ai/web-llm` 0.2.89),
 run in this browser on the device's GPU through WebGPU, in a Web Worker of the app's - no key,
 no server of yours, and the model makes no request during a chat. It is not the **On this
 device** choice of search by meaning and speech to text ([Models on this
@@ -767,8 +767,8 @@ says them). It reads 31 languages in ten voices of its own on the CPU (no phonem
 sent); choose **On this device** in Settings → Voice's "Read by" and pick it (downloaded first,
 after its consent), then one of its voices. A language it does not have is read by the device's
 voice, and the chat says so once. **Kokoro-82M** reads English only, in its 28 American and British voices; any other language is
-read by the device's voice. Its phonemes come from misaki-js (Apache-2.0, a JavaScript port of
-Kokoro's own G2P): no eSpeak NG and no GPL code anywhere. Its
+read by the device's voice. Its phonemes come from misaki-js, a JavaScript port of Kokoro's own
+G2P. Its
 phoneme data (27 MB) comes from this site with its first reading and is kept for offline use while
 Kokoro is on the device. **Qwen3-TTS 0.6B** reads ten languages (English, Chinese, Japanese,
 Korean, German, French, Russian, Portuguese, Spanish, Italian) in its nine voices; it runs on the
@@ -993,8 +993,8 @@ declaration is `src/agent/self-settings.ts`.
 
 ## Voice
 
-Settings → Voice: three switches, each on by default, and a conversation by voice, off by default;
-what each sends where.
+Settings → Voice: three switches and a conversation by voice, each on by default; what each sends
+where.
 
 - **Dictation** - the mic in the message box. Tap it (the browser asks for the microphone the
   first time), speak, tap again: the recording goes to the provider that turns speech into text,
@@ -1049,14 +1049,14 @@ On an iPhone Safari records AAC in MP4 (`audio/mp4`), and the app sends it as su
 ### Your voice on this device
 
 Settings → Voice → **Your voice on this device** (only where the browser gives WebGPU a graphics
-chip): download **Chatterbox** (Resemble AI's, MIT; onnx-community's ONNX, 1.4 GB; its consent says
+chip): download **Chatterbox** (Resemble AI's; onnx-community's ONNX, 1.4 GB; its consent says
 the size, where it comes from and that it speaks English only), then record or choose a short clip
 of your own voice - under the same one instruction line as below ("Use only your own voice, or one
 whose speaker has allowed you to copy it") - name it and **Make the voice**. The clip is KEPT in this
 browser (it is what the voice is made of), is never sent anywhere, and is deleted with the voice.
 Under Read aloud choose **Your voice on this device**: Listen then reads English answers in it, on
 the graphics chip, in the app's GPU worker; any other language is read by the device's voice, and
-the chat says so once. Its text tokenizer is plain character BPE - no phonemizer (no eSpeak, GPL).
+the chat says so once. Its text tokenizer is plain character BPE - no phonemizer.
 The browser path has no watermark (Resemble's own package adds its PerTh watermark; this ONNX path
 cannot). On a software WebGPU adapter it is far too slow to use. A piece of an answer is stopped after three minutes and five seconds a character.
 
@@ -1113,7 +1113,8 @@ voices by name only.
 
 ### A conversation by voice
 
-Settings → Voice → **Conversation**, off by default: the chat gets a **Voice conversation** button.
+Settings → Voice → **Conversation**, on by default: the chat has a **Voice conversation** button
+wherever a way below can work.
 You talk, the assistant answers aloud, and what you ask for becomes ordinary messages of the chat.
 Its code is the library's controller and screen (`@dudko.dev/agent-web-ui/voice-session`,
 `@dudko.dev/agent-web-react/voice`), loaded as its own chunk once the switch is on
@@ -1305,7 +1306,7 @@ Decisions, one picker:
 - **A model of your own server** that returns token logprobs (llama.cpp, vLLM): the question as
   a lettered choice cut to one token, the probabilities read from the letters. A server that
   returns no logprobs is said once in the run and not asked again.
-- **On this device**: a multilingual zero-shot classifier (mDeBERTa-v3 XNLI, MIT, about 340 MB),
+- **On this device**: a multilingual zero-shot classifier (mDeBERTa-v3 XNLI, about 340 MB),
   downloaded once after a consent that names its size, pinned and checked by size and SHA-256,
   run on WebAssembly in a worker - nothing is sent. Picked before it is here, it downloads in
   place and is used once it is ready; Cancel keeps what was chosen. It is a weaker judge: its
@@ -1516,6 +1517,29 @@ answers. A search's results are not cut to these sites. With a small context win
 tokens or fewer) the tool is left out. In the Chrome extension a site set to Deny is refused too.
 The assistant cannot turn it on or change the list.
 
+**Sites with keys** - for a service that asks for a token or an API key. On a site of the list
+tap **Add a key**, or use **Add a site with a key** (the site then appears in the list by itself).
+You give a Bearer token or headers of your own, for up to 20 sites with up to 20 headers each.
+The site's row shows the names of its headers and, when writing is on, "Can change data". A stored
+value is never shown again: an empty field keeps it, a new one replaces it. Removing such a site
+asks first and deletes its key; the only allowed site stays on the list, without the key.
+
+- Only headers are sent, with each request to that exact host over `https`: not to a subdomain or
+  another port, and a redirect is not followed.
+- The assistant does not see a value. It is told which sites it has access to, and a value of 8
+  characters or more that an answer repeats is hidden before the assistant reads it.
+- Only you set a site up: no tool, chat or settings change by asking does it.
+- The assistant only reads until you switch on **Allow changing data** for the site. Then POST,
+  PUT, PATCH and DELETE follow the approvals: "Ask" and "Ask always" ask first, with a card that
+  shows the address, what will be sent and the names of the headers; "Read only" refuses; "Auto"
+  sends without asking.
+- The browser's limit: the page makes the request itself, so the service has to accept requests
+  from a browser (CORS). When one does not answer, the chat says so. In the Chrome extension a site
+  you have allowed the extension on works too.
+
+The values are in the encrypted vault, with the model keys. With reading sites off, or with a
+small context window, nothing is sent.
+
 **Questions to you** is `ask_user`: the assistant can check with you, with buttons, when it is
 missing something. Off, it goes on with the most reasonable reading.
 
@@ -1583,9 +1607,11 @@ the start screen, or in Settings → App and data) and pick the file.
 | Memory | the assistant's notes and its lessons, as data - not under the passphrase (see "Memory") |
 | Files | the workspace, when "Include files" is ticked (the default); up to 512 MB together, as "Download all" |
 | Your servers | their list - each one's id and name - is in the settings; their addresses and forms with the keys (below) |
-| Keys | ONLY with a passphrase: every connected provider's key (and region), each of your servers' form with its key and extra headers, and the MCP header values |
+| Sites with keys | their list is in the settings - the site, the header names, whether changes are allowed; the values with the keys (below) |
+| Keys | ONLY with a passphrase: every connected provider's key (and region), each of your servers' form with its key and extra headers, the MCP header values and the values of the sites' headers |
 
 Not in it: the search index of your files and chats - it is built again from them after a restore.
+The Flutter app restores such a backup without the sites' keys: it has no sites with keys.
 
 - **Without a passphrase the file holds no key at all**, and the dialog says so: after a restore
   you enter the keys again.
@@ -1608,7 +1634,9 @@ A part that fails a check is left out whole and said so; the rest can still be r
 
 - **Keys** need the backup's passphrase. A wrong one is refused and nothing at all is written.
   The keys go into this copy's encrypted vault exactly as a key typed into the key form does. A
-  provider already connected here keeps its own key.
+  provider already connected here keeps its own key, and so does a site with a key. A site's
+  values go only to a site that is here with the same headers: restore the settings with them. A
+  site restored without its values says "Key missing".
 - **Chats** are merged by id: of two copies of one chat, the one updated later stays. The model
   remembers a restored chat as its transcript (what you can read).
 - **Files** never replace yours: a name that is taken gets a free one beside it
@@ -1619,9 +1647,12 @@ A part that fails a check is left out whole and said so; the rest can still be r
 - **Memory** is added to what is here: a note kept already is not added twice, a lesson of a name
   kept here stays as it is here, and when the notes or the lessons are full the rest is left out
   and counted.
-- **Settings** and **model choices** are the backup's. The exception is the models' fine
-  settings: the backup's are laid over the ones here, a model's whole, so a model the backup does
-  not name keeps its own.
+- **Settings**: every setting the backup sets replaces the one here; a setting it does not set
+  stays as it is - one added after the backup was made, one left out of the file because nothing
+  was chosen, one the Flutter app does not have - so a restore resets nothing and loosens nothing
+  the file says nothing of. The models' fine settings are laid over the ones here, a model's
+  whole, so a model the backup does not name keeps its own.
+- **Model choices** are the backup's.
 
 **A backup of the Flutter app** (AI Agent by dudko.dev on Android, iOS, the desktop and the
 web; its format `agent.dudko.dev/flutter-demo-backup`, version 1)
@@ -1721,3 +1752,9 @@ decrypt the vault (the non-extractable key stops copying the key material, not a
   an MCP server's own UI runs on a separate sandbox host.
 - Should the app ever move to an origin of its own, you would export your data, enter your keys
   again and reinstall the app.
+
+## License
+
+MIT © Siarhei Dudko, except the two converters named at the top of this page. Third-party
+parts have licences of their own, among them `@mlc-ai/web-llm` and misaki-js (Apache-2.0). A model
+you download has a licence of its own, which its consent names.

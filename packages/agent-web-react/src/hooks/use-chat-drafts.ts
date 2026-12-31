@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 /** What is in the message box of one chat. */
 export interface ChatDraft<A> {
@@ -20,6 +20,8 @@ export const useChatDrafts = <A>({
   read,
   write,
   onSwitch,
+  onHeld,
+  chats,
 }: {
   /** The chat shown; `undefined`: one box for all (the option is off), or one is being opened. */
   chat: string | undefined
@@ -29,13 +31,30 @@ export const useChatDrafts = <A>({
   write: (draft: ChatDraft<A>) => void
   /** Another chat is shown: what belonged to the one `left` goes. */
   onSwitch: (left: string) => void
+  /** Whether anything is kept for a chat that is not shown, told as it changes. */
+  onHeld?: ((held: boolean) => void) | undefined
+  /** The chats there are; `undefined`: not known. */
+  chats?: readonly string[] | undefined
 }) => {
   const [kept] = useState(() => ({
     stash: new Map<string, ChatDraft<A>>(),
     /** The key each chat's draft is stored under. */
     keys: new Map<string, string>(),
+    /** The chats that were in `chats` at some time: one that is not now was deleted. */
+    listed: new Set<string>(),
   }))
   const shown = useRef<{ chat: string; key: string } | undefined>(undefined)
+  const heldRef = useRef(false)
+  const onHeldRef = useRef(onHeld)
+  onHeldRef.current = onHeld
+  const tell = (held = kept.stash.size > 0): void => {
+    if (held === heldRef.current) return
+    heldRef.current = held
+    onHeldRef.current?.(held)
+  }
+  // Gone with the box: nothing is kept any more.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => () => tell(false), [])
   // Before the paint: the box of one chat is never seen over another.
   useLayoutEffect(() => {
     if (chat === undefined) return
@@ -50,6 +69,18 @@ export const useChatDrafts = <A>({
     write(kept.stash.get(key) ?? { text: '', items: [] })
     kept.stash.delete(key)
     onSwitch(was.chat)
+    tell()
+  })
+  // A deleted chat's draft goes (after the switch above, which may be what just put it by).
+  useLayoutEffect(() => {
+    if (!chats) return
+    const now = new Set(chats)
+    for (const id of chats) kept.listed.add(id)
+    let gone = false
+    for (const id of kept.stash.keys()) {
+      if (kept.listed.has(id) && !now.has(id)) gone = kept.stash.delete(id) || gone
+    }
+    if (gone) tell()
   })
 
   const isShown = (of: string): boolean => {
@@ -66,8 +97,12 @@ export const useChatDrafts = <A>({
     of: draftOf,
     /** Change `of`'s box, shown or not: for what arrives after another chat was opened. */
     change(of: string, edit: (draft: ChatDraft<A>) => ChatDraft<A>): void {
-      if (isShown(of)) write(edit(read()))
-      else kept.stash.set(kept.keys.get(of) ?? of, edit(draftOf(of)))
+      if (isShown(of)) return write(edit(read()))
+      const next = edit(draftOf(of))
+      const key = kept.keys.get(of) ?? of
+      if (empty(next)) kept.stash.delete(key)
+      else kept.stash.set(key, next)
+      tell()
     },
   }
 }

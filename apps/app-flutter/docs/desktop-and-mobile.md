@@ -51,6 +51,10 @@ screen (see [Backup](#backup-and-moving-between-devices)).
   panel, to open, save or delete. On a computer, drop files on the chat or paste them.
 - **Exact answers.** It runs small JavaScript programs and SQL over your tables, on the device.
 - **Pictures, voice, web search** through a provider you connected that offers them.
+- **Reads web pages** from the sites on your list (Settings → Tools → Reading sites); for another
+  site it asks first.
+- **Changes settings by asking.** Ask in words and it proposes the change on a card; nothing changes
+  until you press **Allow once**. It never changes keys, approvals, limits or backups.
 - **Memory and search.** Notes and lessons kept between chats, and search in your files and past
   chats.
 - **Skills and MCP servers.** Your own instructions for kinds of tasks, and tools of servers you
@@ -69,6 +73,13 @@ which is not offered on a Mac with an Intel processor.
 
 **AI Agent** opens Settings (⌘,), each of its sections, and Back Up and Restore. **Chat** has New
 Chat (⌘N) and Stop (⌘.). **Help** has About, Check for Updates, the help and Quit (⌘Q).
+
+## Several chats at once
+
+A chat goes on answering while you read or write in another: up to three at a time, one with a
+model on this device. The list of chats shows which are working, which wait for you and which have
+a new answer. Before something would end them - quitting, closing the window, Android's Back,
+removing a key, restoring or deleting your data - the app asks.
 
 ## Updates
 

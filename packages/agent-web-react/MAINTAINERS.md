@@ -39,6 +39,12 @@ challenge header be exposed;
 These cover what unit tests structurally cannot: effect ordering across a real
 render, a real navigation away and back, and IndexedDB.
 
+## Voice conversation: still to try
+
+The browser tests run in Chromium with a fake microphone and stand-ins of the services. Not tried
+yet: the ElevenLabs chain and the OpenAI Realtime transport with the services themselves; Safari,
+iOS and Firefox; what the ElevenLabs input's two captures of one microphone cost a phone's battery.
+
 ## Demo & deployment
 
 The demo app (Vite + React) lives in

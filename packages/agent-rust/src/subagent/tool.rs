@@ -345,10 +345,25 @@ fn pick_profile<'a>(
     }
 }
 
+// A worker is handed its config in a message: a site's headers never go into one.
+fn no_site_headers(name: &str, config: &AgentConfig) -> Result<()> {
+    if config
+        .egress
+        .as_ref()
+        .is_some_and(|e| !e.site_headers.is_empty())
+    {
+        return Err(Error::Config(format!(
+            "subagent \"{name}\": `egress.siteHeaders` cannot go into the `config` of a worker - give `web_fetch` as a host tool (`tools`), so the request is made on this side"
+        )));
+    }
+    Ok(())
+}
+
 fn validate(opts: &SubagentToolOptions) -> Result<()> {
     // A worker's config crosses into its thread: no host hook in it (the Node core checks it
     // when the tool is made, and a profile's config at the call).
     if let SubagentIsolation::Worker { config, .. } = &opts.isolation {
+        no_site_headers(&opts.name, config)?;
         crate::subagent::worker::assert_worker_safe_config(
             config,
             &format!("subagent \"{}\": config", opts.name),
@@ -612,6 +627,7 @@ pub fn create_subagent_tool(opts: SubagentToolOptions) -> Result<AgentTool> {
                             None => base,
                         };
                         // What a profile laid over the config is checked again: it crosses too.
+                        no_site_headers(&name, &child)?;
                         if let Some((pname, _)) = &profile {
                             crate::subagent::worker::assert_worker_safe_config(
                                 &child,
@@ -629,10 +645,13 @@ pub fn create_subagent_tool(opts: SubagentToolOptions) -> Result<AgentTool> {
                                 .clone()
                                 .map(|h| (h, r.shared.outer.root_run_id.clone()))
                         });
+                        let lent = tools
+                            .as_ref()
+                            .map(|t| crate::tools::wrap::asking_caller(t, run.as_deref()));
                         crate::subagent::worker::run_in_worker(
                             &name,
                             child,
-                            tools.as_ref(),
+                            lent.as_ref(),
                             &task,
                             run.clone(),
                             limits,
@@ -761,8 +780,8 @@ async fn run_in_process(
         None => base,
     };
     if let Some(host) = host_tools {
-        for (n, t) in host {
-            child.tools.insert(n.clone(), t.clone());
+        for (n, t) in crate::tools::wrap::asking_caller(host, run) {
+            child.tools.insert(n, t);
         }
     }
     // A child the host lets ask (`ask_user` in its config) asks through THE CALLING RUN: its

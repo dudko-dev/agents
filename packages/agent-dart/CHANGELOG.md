@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **`limits.whenThinking: 'ceiling'` never asks for more than half the context window.** On a
+  server with a small window the stage's largest default cap was more than a request can hold, and
+  the server refused it.
+- **A thinking level is sent to DeepSeek, Kimi, Qwen and your own server as the browser core sends
+  it.** DeepSeek and Kimi models were sent levels they do not have (`'medium'`, `'xhigh'`); they
+  now get an effort they have, or `thinking` on or off (README, "Where the Dart port differs").
+  `'none'` reaches `qwen`, `cloudflare-gateway` and `openai-compatible` endpoints as
+  `reasoning_effort: 'none'` (it was left out), so one that honours it stops thinking.
+- **A site's own headers**, as in the browser core: `EgressPolicy(siteHeaders: [EgressSiteHeaders(
+  host:, headers:, write:)])` (off by default) sets up access to one exact host - headers (a map or
+  a function) that the library adds to `web_fetch`'s requests and the model never sees, with an
+  answer that repeats a value masked and no redirect followed; `write: true` permits POST, PUT,
+  PATCH and DELETE to that host, asked as a write with `ToolApprovalRequest.siteWrite`
+  (`EgressSiteWrite`, header names only) and an "Always" for that host's writes alone. Where
+  `web_fetch` can write to no site, a call with another method or a body is refused (`bad-method`:
+  nothing is sent and nobody is asked), with or without `siteHeaders`.
 - **Asking about a site that is not on the list**, as in the browser core:
   `EgressPolicy(ask: true, onAllowHost: ...)` (off by default) puts a `web_fetch` of a host that is
   not on the `allow` list to the person instead of refusing it - Once, Always (that host for the

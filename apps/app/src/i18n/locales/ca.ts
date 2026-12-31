@@ -290,6 +290,7 @@ const ca: Catalog = {
   'chat.voiceMessage': 'Missatge de veu',
   'chat.notHere':
     "Aquest xat no és en aquest dispositiu. Els xats es desen al navegador on es van crear: un enllaç a un xat només l'obre allà.",
+  'chats.stops': 'Encara s’estan escrivint respostes. Això les atura.',
   'chat.emptyLead':
     'Pregunta en qualsevol llengua. Per a respostes exactes, com sumes, dates o endreçar una llista, puc executar un petit programa.',
   'chat.try1': 'Quants dies falten perquè s’acabi l’any?',
@@ -639,6 +640,8 @@ const ca: Catalog = {
   'set.hosts': 'Adreça del lloc',
   'set.hostsNote':
     '{wildcard} inclou els subdominis. Des d’un navegador només es poden llegir els llocs que ho permeten.',
+  'set.hostsNoteAccess':
+    '{wildcard} inclou els subdominis. Només es poden llegir els llocs que ho permeten o on heu permès l’extensió.',
   'set.hostsSecret': 'Això sembla una contrasenya o una clau.',
   'set.onlyAllowed': 'Només els permesos',
   'set.anySite': 'Qualsevol',
@@ -651,6 +654,52 @@ const ca: Catalog = {
     'L’últim lloc es queda a la llista. Per no llegir cap lloc, desactiveu la lectura.',
   'set.hostsAsk': 'Si cal un lloc que no és a la llista, l’assistent ho preguntarà al xat.',
   'set.siteFromChat': 'afegit des del xat',
+  'set.keyAdd': 'Afegeix una clau',
+  'set.keyAddSite': 'Afegeix un lloc amb clau',
+  'set.keySites': 'Llocs amb clau',
+  'set.keyHeaders': 'Clau afegida: {names}',
+  'set.keyMissing': 'Falta la clau',
+  'set.keyWrites': 'Pot canviar dades',
+  'set.keyListed': 'El lloc apareix sol a la llista de permesos.',
+  'set.keyHow': 'Com s’envia',
+  'set.keyBearer': 'Testimoni Bearer',
+  'set.keyCustom': 'Capçalera pròpia',
+  'set.keyToken': 'Testimoni',
+  'set.keySaved': 'Desat',
+  'set.keyReplace': 'Per substituir-lo, escriviu-ne un de nou.',
+  'set.keyPrivate': 'L’assistent no veu la clau. Només s’envia a {host}.',
+  'set.keyPrivateSite': 'L’assistent no veu la clau. Només s’envia a aquest lloc.',
+  'set.keyCors': 'Aquí només funcionen els serveis que accepten peticions des d’un navegador.',
+  'set.keyCorsAccess':
+    'Per a un servei que no accepta peticions des d’un navegador, obriu el seu lloc en una pestanya i permeteu-hi l’extensió.',
+  'set.keyMoreHeader': 'Afegeix una altra capçalera',
+  'set.keyRemoveHeader': 'Treu la capçalera',
+  'set.keyWrite': 'Permet canviar dades',
+  'set.keyWriteNote':
+    'Si no, l’assistent només pot llegir. Els canvis es confirmen amb les regles habituals del xat.',
+  'set.keyDeleteSite': 'Suprimeix el lloc',
+  'set.keyDelete': 'Suprimeix la clau',
+  'set.keyDeleteAsk': 'Voleu suprimir {host}? La clau també se suprimeix.',
+  'set.keyDeleteLast':
+    '{host} és l’únic lloc permès, així que es queda a la llista. Només se suprimeix la clau.',
+  'set.keyBadHost': 'Escriviu una sola adreça exacta, com ara api.example.com, sense *.',
+  'set.keyHasOne': '{host} ja té una clau.',
+  'set.keyTooMany': 'No més de {max} llocs poden tenir clau.',
+  'set.keyNoToken': 'Escriviu el testimoni.',
+  'set.keyNoName': 'Escriviu el nom de la capçalera.',
+  'set.keyBadName': '{name} no és un nom de capçalera.',
+  'set.keyRefusedName': 'El navegador no permet definir {name}.',
+  'set.keyTwice': '{name} hi surt dues vegades.',
+  'set.keyNoValue': 'Escriviu el valor de la capçalera.',
+  'set.keyBadValue': 'Un valor és una línia de lletres llatines, xifres i signes.',
+  'set.keyManyHeaders': 'No més de {max} capçaleres per lloc.',
+  'set.keyNotSaved': 'No s’ha pogut desar la clau.',
+  'chat.siteBlocked':
+    '{host} no ha respost al navegador. Aquí només funcionen els serveis que accepten peticions des d’un navegador; també pot ser que el lloc no funcioni.',
+  'chat.siteBlockedAccess':
+    '{host} no ha respost. Si no accepta peticions des d’un navegador, obriu-lo en una pestanya i permeteu-hi l’extensió; també pot ser que el lloc no funcioni.',
+  'chat.siteBlockedWrite':
+    'Potser el canvi s’ha fet igualment: comproveu-ho al lloc abans de tornar-ho a provar.',
   'set.siteListFull':
     'La llista de llocs és plena, així que {host} no s’ha desat. De moment l’assistent el pot llegir, i més endavant ho tornarà a preguntar.',
   'set.siteNotSaved':
@@ -713,6 +762,7 @@ const ca: Catalog = {
   'bk.made': 'Feta el {date}.',
   'bk.part.chats': 'Xats: {count}',
   'bk.part.settings': 'Configuració (la teva se substitueix)',
+  'bk.part.settingsOver': 'Configuració (la que hi ha a la còpia substitueix la teva)',
   'bk.part.models': 'Models triats: {count}',
   'bk.part.skills': 'Habilitats: {count}',
   'bk.part.mcp': 'Servidors MCP: {count}',

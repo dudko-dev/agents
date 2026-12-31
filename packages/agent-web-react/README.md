@@ -404,8 +404,9 @@ same `load` / `unload` / progress / switching:
 
 ```tsx
 import { useLocalModel, createWebLLMEngine, type LocalModelEngine } from '@dudko.dev/agent-web-react'
+import type { BrowserAIChatLanguageModel } from '@browser-ai/core'
 
-const builtIn: LocalModelEngine = {
+const builtIn: LocalModelEngine<BrowserAIChatLanguageModel> = {
   create: async () => (await import('@browser-ai/core')).browserAI('text', {
     expectedInputs: [{ type: 'text' }, { type: 'image' }],
   }),

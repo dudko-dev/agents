@@ -168,6 +168,7 @@ class ConsentedAgentController extends LocalAgentController {
     super.autoStart,
     super.createAgentWith,
     super.pageContextOptions,
+    super.backgroundRuns,
   }) : super(onEvent: runs?.observe);
 
   final ConsentGate gate;

@@ -30,6 +30,8 @@ import { useI18n } from '../../i18n/react.tsx'
 import { BUILTIN_SKILLS } from '../../skills/index.ts'
 import { getSkillsStore } from '../../skills/store.ts'
 import { saveHeldChats, setAsideForRestore } from '../../state/unsaved-chats.ts'
+import { stopForRestore } from '../../state/other-tabs.ts'
+import { askToEnd, endWork, saveWork } from '../../state/work.ts'
 import { tellOtherTabs } from '../../storage.ts'
 import { Dialog } from '../Dialog.tsx'
 import { RevealButton } from '../KeyForm.tsx'
@@ -148,6 +150,8 @@ export const BackupDialog = ({
     const includeFiles = (el.elements.namedItem('include-files') as HTMLInputElement).checked
     setBusy(true)
     try {
+      // What is being answered goes into the backup as far as it has come.
+      await saveWork()
       const made = await makeBackup(appBackupSource(), {
         includeFiles,
         appVersion: APP_VERSION,
@@ -286,7 +290,7 @@ const partLine = (
 ): { label: string; ok: boolean; left?: number } | undefined => {
   const p = opened[part]
   if (!p) return undefined
-  if (part === 'settings') return { label: t('bk.part.settings'), ok: p.ok }
+  if (part === 'settings') return { label: t('bk.part.settingsOver'), ok: p.ok }
   // A part that failed its checks is counted as the manifest says (nothing of it is used).
   const count = p.ok ? (p.value as unknown[]).length : (opened.manifest.contents[part] ?? 0)
   const left = p.ok ? (p.left ?? 0) : 0
@@ -458,12 +462,19 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
           flutter ? FLUTTER_BACKUP_FORMAT : undefined,
         )
         const servers = chosen.mcp && backup.mcp?.ok ? backup.mcp.value : []
-        const opened = servers.length ? plain : { ...plain, mcpHeaders: {} }
+        // A site's values are checked against the backup's own list of sites, and go only to a
+        // site this device has once the settings are written (`restoreKeys`).
+        const sites = backup.settings?.ok ? (backup.settings.value.siteKeys ?? []) : []
+        const opened = {
+          ...plain,
+          ...(servers.length ? {} : { mcpHeaders: {} }),
+          ...(sites.length ? {} : { siteHeaders: {} }),
+        }
         if (flutter) {
           const mapped = checkFlutterKeys(opened, servers, flutter)
           keys = mapped.keys
           keysLeft = mapped.leftOut
-        } else keys = checkKeys(opened, servers)
+        } else keys = checkKeys(opened, servers, sites)
       } catch (err) {
         return setView({
           at: 'summary',
@@ -475,19 +486,27 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
         })
       }
     }
-    if (field) field.value = ''
-    // What this window could not save waits while the chats are written, and comes back after.
-    const giveBack = chosen.chats ? setAsideForRestore() : undefined
-    let result: RestoreResult
-    try {
-      result = await restoreBackup(
-        backup,
-        { ...chosen, replaceSkills, ...(keys ? { keys } : {}) },
-        appRestoreTarget(),
-      )
-    } finally {
-      giveBack?.()
-    }
+    // The restore writes over what the answers being written go into: they stop first, asked, and
+    // are saved, so that the restore merges what was written.
+    if (!askToEnd(undefined, t('chats.stops'))) return setView({ at: 'summary', busy: false })
+    // (No new run until the restore is over, and none after it: the page starts again.)
+    const result = await endWork(async () => {
+      if (field) field.value = ''
+      // What this window could not save waits while the chats are written, and comes back after.
+      const giveBack = chosen.chats ? setAsideForRestore() : undefined
+      let written: RestoreResult
+      try {
+        written = await restoreBackup(
+          backup,
+          { ...chosen, replaceSkills, ...(keys ? { keys } : {}) },
+          appRestoreTarget(),
+        )
+      } finally {
+        giveBack?.()
+      }
+      stopForRestore()
+      return written
+    })
     // Every other tab of the app holds what it read before: told, it starts again (this one does
     // when the dialog closes) - so none writes its older copy over what was restored.
     tellOtherTabs('restored')

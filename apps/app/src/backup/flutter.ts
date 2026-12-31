@@ -78,12 +78,21 @@ export interface FlutterNotes {
   serverIds: Record<string, string>
   /** Its servers left out here (over SSE): their header values are left out with them. */
   sseServers: Set<string>
+  /**
+   * The settings of the mapping that the file does not set itself (the Flutter app's default of a
+   * model its choice needs): a restore takes one only where this device has none.
+   */
+  defaulted: string[]
+  /** The person's skills the file's list of switched-on skills is about. */
+  skillNames: string[]
 }
 
 export const flutterNotes = (): FlutterNotes => ({
   leftOut: {},
   serverIds: {},
   sseServers: new Set(),
+  defaulted: [],
+  skillNames: [],
 })
 
 const note = (notes: FlutterNotes, kind: FlutterLeftOut, n = 1) => {
@@ -460,6 +469,10 @@ const hostOf = (url: string): string => {
  * settings (version 5), for `checkSettings`. `skillNames`: the person's skills of the backup.
  * Undefined: not the Flutter app's settings (another shape, a newer version, a field of another
  * kind) - the part fails.
+ *
+ * The result NAMES what the file sets, and nothing else: a restore writes those settings and
+ * leaves the others as they are on the device (`restore.ts`). A name with `undefined` is a choice
+ * of "none" there.
  */
 export const flutterSettings = (
   raw: unknown,
@@ -539,10 +552,10 @@ export const flutterSettings = (
   if (text('approvalMode')) out.approvalMode = text('approvalMode')
   // The chat's thinking: the Flutter `off` is the provider's default (absent here), its `none` no
   // thinking (`off` here).
-  const thinking = text('thinking') ?? (FLUTTER_DEFAULTS.thinking as string)
-  if (thinking === 'none') out.thinking = 'off'
-  else if (thinking !== 'off') out.thinking = thinking
-  out.language = text('lang') ?? 'auto'
+  const thinking = text('thinking')
+  if (thinking)
+    out.thinking = thinking === 'none' ? 'off' : thinking === 'off' ? undefined : thinking
+  if (Object.hasOwn(s, 'lang')) out.language = text('lang') ?? 'auto'
   for (const k of [
     'imageGeneration',
     'webSearch',
@@ -582,11 +595,21 @@ export const flutterSettings = (
   capability('ttsProvider', 'ttsModel', 'speech', 'speechModel')
   if (text('ttsVoice')) out.speechVoice = text('ttsVoice')
   // Pictures from the model on the device are a choice of their own here, not a provider.
+  // A model the choice needs and the file does not name: the Flutter app's default, for a device
+  // that has none of its own.
+  const orDefault = (key: 'deviceImageModel' | 'readModel') => {
+    const own = text(key)
+    if (!own) notes.defaulted.push(key)
+    out[key] = own ?? (FLUTTER_DEFAULTS[key] as string)
+  }
   if (text('imageProvider') === 'device') {
     out.imageEngine = 'device'
-    out.deviceImageModel = text('deviceImageModel') ?? (FLUTTER_DEFAULTS.deviceImageModel as string)
+    orDefault('deviceImageModel')
   } else {
-    if (text('imageProvider')) roles.image = text('imageProvider') as string
+    if (text('imageProvider')) {
+      out.imageEngine = 'provider'
+      roles.image = text('imageProvider') as string
+    }
     if (text('deviceImageModel')) out.deviceImageModel = text('deviceImageModel')
   }
 
@@ -594,12 +617,13 @@ export const flutterSettings = (
   if (dictation) out.dictationEngine = dictation === 'platform' ? 'browser' : dictation
   for (const k of ['sttEngine', 'deviceSttModel', 'readAloudEngine', 'readModel', 'readModelVoice'])
     if (text(k)) out[k] = text(k)
-  if (text('readAloudEngine') === 'model') out.readModel ??= FLUTTER_DEFAULTS.readModel
+  if (text('readAloudEngine') === 'model') orDefault('readModel')
 
   // Search by meaning: its provider (or the device) and model, on or off.
   const semantic = text('semanticProvider')
   if (semantic === 'device') out.semanticEngine = 'device'
   else if (semantic) {
+    out.semanticEngine = 'provider'
     roles.embeddings = semantic
     const id = text('semanticModel')
     if (id) out.embeddingModel = { provider: semantic, id }
@@ -614,19 +638,22 @@ export const flutterSettings = (
       prefs[k] = Math.min(BOUNDS[k].max, Math.max(BOUNDS[k].min, n))
   }
   if (flag('autoCompact') === false) prefs.compaction = false
-  if (Object.keys(prefs).length) out.agentPrefs = prefs
+  // On there is Auto here: named without a value.
+  const compacts = flag('autoCompact') === true ? { compaction: undefined } : {}
+  const named = { ...prefs, ...compacts }
+  if (Object.keys(named).length) out.agentPrefs = named
   // The look: one of the Flutter app's four is one of this app's four; any other stays standard.
-  const look = Object.fromEntries(
-    (['preset', 'skin', 'theme'] as const).map((k) => [k, text(k) ?? FLUTTER_DEFAULTS[k]]),
-  )
-  const appearance = APPEARANCES.find((a) =>
-    (['preset', 'skin', 'theme'] as const).every((k) => LOOKS[a][k] === look[k]),
-  )
-  if (appearance) out.appearance = appearance
-  else note(notes, 'look')
+  const parts = ['preset', 'skin', 'theme'] as const
+  if (parts.some((k) => text(k))) {
+    const look = Object.fromEntries(parts.map((k) => [k, text(k) ?? FLUTTER_DEFAULTS[k]]))
+    const appearance = APPEARANCES.find((a) => parts.every((k) => LOOKS[a][k] === look[k]))
+    if (appearance) out.appearance = appearance
+    else note(notes, 'look')
+  }
   // The person's own skills that are switched off there are off here.
   const enabled = Array.isArray(s.enabledSkills) ? (s.enabledSkills as string[]) : undefined
-  out.skillsOff = enabled ? skillNames.filter((n) => !enabled.includes(n)) : []
+  if (enabled) out.skillsOff = skillNames.filter((n) => !enabled.includes(n))
+  notes.skillNames = [...skillNames]
   out.roles = roles
   // The role choices (its `modelRoles`, from version 0.0.8): of the providers that are here.
   if (isRecord(s.modelRoles)) {
@@ -651,20 +678,12 @@ export const flutterSettings = (
     const one = choice(chat)
     if (one) out.chatModel = one
   }
-  // Decisions: on by default in the Flutter app, where the default does something only for a run
-  // on Google's models; off here until chosen. Carried where it was chosen there, or did something.
-  const chosen = Object.hasOwn(s, 'decision') || Object.hasOwn(s, 'decisionBy')
-  const runsOn = [
-    roles.chat,
-    (out.chatModel as { provider: string } | undefined)?.provider,
-    ...Object.values((out.roleModels ?? {}) as Record<string, { provider: string }>).map(
-      (m) => m.provider,
-    ),
-  ]
-  const onGoogle = runsOn.includes('google')
-  if ((flag('decision') ?? FLUTTER_DEFAULTS.decision) && (chosen || onGoogle)) {
-    out.decisionRole =
-      (text('decisionBy') ?? FLUTTER_DEFAULTS.decisionBy) === 'device'
+  // Decisions: on by default in the Flutter app, off here until chosen. Carried only where it
+  // was chosen there: a default is nobody's choice, and here it would switch something on.
+  if (Object.hasOwn(s, 'decision') || Object.hasOwn(s, 'decisionBy')) {
+    out.decisionRole = !(flag('decision') ?? FLUTTER_DEFAULTS.decision)
+      ? undefined
+      : (text('decisionBy') ?? FLUTTER_DEFAULTS.decisionBy) === 'device'
         ? { engine: 'device' }
         : { engine: 'provider', model: { provider: 'google', id: DECISION_MODELS.google!.model } }
   }

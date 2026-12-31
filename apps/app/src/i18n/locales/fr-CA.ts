@@ -23,6 +23,9 @@ const frCA: Catalog = {
   'chat.try1': tight(fr['chat.try1']),
   'set.removeConfirm': tight(fr['set.removeConfirm']),
   'set.hostsNote': tight(fr['set.hostsNote']),
+  'set.keyDeleteAsk': tight(fr['set.keyDeleteAsk']),
+  'chat.siteBlocked': tight(fr['chat.siteBlocked']),
+  'chat.siteBlockedAccess': tight(fr['chat.siteBlockedAccess']),
   'err.network': tight(fr['err.network']),
   'voice.sttCostOpenrouter': tight(fr['voice.sttCostOpenrouter']),
   'voice.notTranscript':

@@ -124,6 +124,8 @@ pub use tools::safe_fetch::{
     EgressError, EgressErrorCode, EgressPolicy, EgressProtocol, FetchError, FetchInit,
     RedirectMode, ResolvedAddress, SafeFetch, SafeResponse, create_safe_fetch,
 };
+pub use tools::site_consent::EgressSite;
+pub use tools::site_keys::{EgressSiteHeaders, EgressSiteWrite, SiteHeadersFn, SiteHeadersSource};
 pub use tools::tool::{AgentTool, ModelOutputArgs, ToolCallContext, ToolSet, define_tool};
 pub use tools::web_fetch::{
     WEB_FETCH_TOOL, WebFetchFn, WebFetchOptions, create_egress_tools, create_web_fetch_tool,

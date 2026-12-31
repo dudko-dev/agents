@@ -25,6 +25,9 @@ abstract final class AwrIcons {
   static const send = AwrIconData(['M22 2 11 13', 'M22 2 15 22l-4-9-9-4Z']);
   static final stop = AwrIconData([_rect(6, 6, 12, 12, 2)]);
   static const spinner = AwrIconData(['M21 12a9 9 0 1 1-6.219-8.56']);
+
+  /// Stop all: the stop square with a second one behind it.
+  static final stopAll = AwrIconData([_rect(4, 8, 12, 12, 2), 'M9 4h9a2 2 0 0 1 2 2v9']);
   static const check = AwrIconData(['M20 6 9 17l-5-5']);
   static const alert = AwrIconData([
     'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z',

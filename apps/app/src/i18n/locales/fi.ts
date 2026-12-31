@@ -280,6 +280,7 @@ const fi: Catalog = {
   'chat.voiceMessage': 'Ääniviesti',
   'chat.notHere':
     'Tätä keskustelua ei ole tällä laitteella. Keskustelut säilyvät selaimessa, jossa ne aloitettiin: linkki keskusteluun avaa sen vain siellä.',
+  'chats.stops': 'Vastauksia kirjoitetaan vielä. Tämä pysäyttää ne.',
   'chat.emptyLead':
     'Kysy millä kielellä tahansa. Tarkkoja vastauksia varten, kuten summia, päivämääriä tai luettelon siistimistä, voin ajaa pienen ohjelman.',
   'chat.try1': 'Montako päivää on vuoden loppuun?',
@@ -627,6 +628,8 @@ const fi: Catalog = {
   'set.hosts': 'Sivuston osoite',
   'set.hostsNote':
     '{wildcard} kattaa aliverkkotunnukset. Selaimessa voi lukea vain sivustoja, jotka sallivat sen.',
+  'set.hostsNoteAccess':
+    '{wildcard} kattaa aliverkkotunnukset. Lukea voi vain sivustoja, jotka sallivat sen tai joilla olet sallinut laajennuksen.',
   'set.hostsSecret': 'Tämä näyttää salasanalta tai avaimelta.',
   'set.onlyAllowed': 'Vain sallitut',
   'set.anySite': 'Kaikki',
@@ -639,6 +642,52 @@ const fi: Catalog = {
     'Viimeinen sivusto pysyy luettelossa. Jos mitään sivustoa ei saa lukea, kytke lukeminen pois.',
   'set.hostsAsk': 'Jos tarvitaan sivusto, jota ei ole luettelossa, avustaja kysyy keskustelussa.',
   'set.siteFromChat': 'lisätty keskustelusta',
+  'set.keyAdd': 'Lisää avain',
+  'set.keyAddSite': 'Lisää sivusto, jolla on avain',
+  'set.keySites': 'Sivustot, joilla on avain',
+  'set.keyHeaders': 'Avain lisätty: {names}',
+  'set.keyMissing': 'Avain puuttuu',
+  'set.keyWrites': 'Saa muuttaa tietoja',
+  'set.keyListed': 'Sivusto näkyy sallittujen luettelossa itsestään.',
+  'set.keyHow': 'Miten avain lähetetään',
+  'set.keyBearer': 'Bearer-tunniste',
+  'set.keyCustom': 'Oma otsake',
+  'set.keyToken': 'Tunniste',
+  'set.keySaved': 'Tallennettu',
+  'set.keyReplace': 'Korvaa se kirjoittamalla uusi.',
+  'set.keyPrivate': 'Avustaja ei näe avainta. Se lähetetään vain osoitteeseen {host}.',
+  'set.keyPrivateSite': 'Avustaja ei näe avainta. Se lähetetään vain tälle sivustolle.',
+  'set.keyCors': 'Tässä toimivat vain palvelut, jotka hyväksyvät pyyntöjä selaimesta.',
+  'set.keyCorsAccess':
+    'Jos palvelu ei hyväksy pyyntöjä selaimesta, avaa sen sivusto välilehteen ja salli laajennus siellä.',
+  'set.keyMoreHeader': 'Lisää toinen otsake',
+  'set.keyRemoveHeader': 'Poista otsake',
+  'set.keyWrite': 'Salli tietojen muuttaminen',
+  'set.keyWriteNote':
+    'Muuten avustaja voi vain lukea. Muutokset vahvistetaan keskustelun tavallisten sääntöjen mukaan.',
+  'set.keyDeleteSite': 'Poista sivusto',
+  'set.keyDelete': 'Poista avain',
+  'set.keyDeleteAsk': 'Poistetaanko {host}? Myös sen avain poistetaan.',
+  'set.keyDeleteLast':
+    '{host} on ainoa sallittu sivusto, joten se pysyy luettelossa. Vain avain poistetaan.',
+  'set.keyBadHost': 'Kirjoita yksi tarkka osoite, esimerkiksi api.example.com, ilman merkkiä *.',
+  'set.keyHasOne': 'Sivustolla {host} on jo avain.',
+  'set.keyTooMany': 'Avain voi olla enintään {max} sivustolla.',
+  'set.keyNoToken': 'Kirjoita tunniste.',
+  'set.keyNoName': 'Kirjoita otsakkeen nimi.',
+  'set.keyBadName': '{name} ei ole otsakkeen nimi.',
+  'set.keyRefusedName': 'Selain ei anna asettaa otsaketta {name}.',
+  'set.keyTwice': '{name} on mainittu kahdesti.',
+  'set.keyNoValue': 'Kirjoita otsakkeen arvo.',
+  'set.keyBadValue': 'Arvo on yksi rivi latinalaisia kirjaimia, numeroita ja merkkejä.',
+  'set.keyManyHeaders': 'Enintään {max} otsaketta sivustoa kohti.',
+  'set.keyNotSaved': 'Avainta ei voitu tallentaa.',
+  'chat.siteBlocked':
+    '{host} ei vastannut selaimelle. Tässä toimivat vain palvelut, jotka hyväksyvät pyyntöjä selaimesta; sivusto voi myös olla poissa käytöstä.',
+  'chat.siteBlockedAccess':
+    '{host} ei vastannut. Jos se ei hyväksy pyyntöjä selaimesta, avaa se välilehteen ja salli laajennus siellä; sivusto voi myös olla poissa käytöstä.',
+  'chat.siteBlockedWrite':
+    'Muutos on silti voinut toteutua: tarkista sivustolta ennen kuin yrität uudelleen.',
   'set.siteListFull':
     'Sivustoluettelo on täynnä, joten sivustoa {host} ei tallennettu. Avustaja voi toistaiseksi lukea sitä ja kysyy myöhemmin uudelleen.',
   'set.siteNotSaved':
@@ -701,6 +750,7 @@ const fi: Catalog = {
   'bk.made': 'Tehty {date}.',
   'bk.part.chats': 'Keskustelut: {count}',
   'bk.part.settings': 'Asetukset (omasi korvataan)',
+  'bk.part.settingsOver': 'Asetukset (varmuuskopiossa olevat korvaavat omasi)',
   'bk.part.models': 'Valitut mallit: {count}',
   'bk.part.skills': 'Taidot: {count}',
   'bk.part.mcp': 'MCP-palvelimet: {count}',

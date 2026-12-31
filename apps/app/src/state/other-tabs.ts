@@ -80,6 +80,16 @@ const stop = (): void => {
 }
 
 /**
+ * This tab restored a backup itself: what it holds is older than the device, and an answer that
+ * did not stop when told must write nothing into the restored data. No writes and no runs from
+ * here on; the page starts again when the person closes the dialog.
+ */
+export const stopForRestore = (): void => {
+  stop()
+  call(watchers)
+}
+
+/**
  * From now on this tab writes nothing of the app's own (settings, the MCP list, the model
  * records: their writers check `isFrozen`) and what runs here is stopped. Once; for good. For a
  * deletion: what was held of the data goes too.

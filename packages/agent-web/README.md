@@ -960,9 +960,9 @@ passing one node's output to the next, optionally on a condition, loops allowed 
 plain JSON, so it can be stored, shared and drawn by an editor.
 
 ```ts
-import { createPipeline, nodeResolver } from '@dudko.dev/agent-web'
+import { createPipeline, nodeResolver, type PipelineDefinition } from '@dudko.dev/agent-web'
 
-const definition = {
+const definition: PipelineDefinition = {
   version: 1,
   entry: 'writer',
   nodes: [
@@ -1302,8 +1302,8 @@ await watch.stop()
   connection that does not close (`onBlocked`, next to `version`, says so).
 - **The vault without the agent**: `@dudko.dev/agent-web/secrets` (`IndexedDBVault`,
   `VaultCredentialStore`, `MemoryCredentialStore`, `getOrCreateVaultKey`, `encryptJSON`,
-  `decryptJSON`) loads `idb` and the vault only - for a page that stores or lists keys before (or
-  without) the agent. The same objects as the main entry's.
+  `decryptJSON`, `findSecret`) loads `idb` and the vault only - for a page that stores or lists keys
+  before (or without) the agent. The same objects as the main entry's.
 
 Details: [Several tabs](docs/capabilities.md#several-tabs) ·
 [what crosses, and who can post](docs/security.md#several-tabs-what-crosses-and-who-can-post) ·
@@ -1480,4 +1480,4 @@ If you do import it:
 
 ## License
 
-MIT © Siarhei Dudko
+MIT © Siarhei Dudko. The sandbox's engine, `quickjs-emscripten`, is MIT too.

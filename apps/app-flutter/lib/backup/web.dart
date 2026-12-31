@@ -1,4 +1,4 @@
-// A backup made by the WEB app (`apps/app`, format `agent.dudko.dev/app-backup`, versions 1 to 3)
+// A backup made by the WEB app (`apps/app`, format `agent.dudko.dev/app-backup`, versions 1 to 4)
 // read here: its manifest checked as the web app checks it (`backup/format.ts`' ManifestSchema
 // and the version rules of `backup/read.ts`), then each part MAPPED to this app's shape and
 // checked whole by THIS app's own rules (`format.dart`: the same functions as a backup of this
@@ -38,8 +38,10 @@ import 'keys.dart';
 /// The web app's format (`BACKUP_FORMAT`): its keys are bound to it too (`keys.ts`' AAD).
 const webBackupFormat = 'agent.dudko.dev/app-backup';
 
-/// The newest web version this app reads: 2 added `memory.json`, 3 `lessons.json`.
-const webBackupVersion = 3;
+/// The newest web version this app reads: 2 added `memory.json`, 3 `lessons.json`, 4 the headers
+/// of the web app's sites with keys (under the passphrase; this app has no such sites: left out,
+/// and the preview says so).
+const webBackupVersion = 4;
 
 /// The newest version of the web app's settings this app knows (`SETTINGS_VERSION`).
 const webSettingsVersion = 5;
@@ -59,14 +61,14 @@ const _webDeviceImageModel = 'janus-pro-1b';
 class WebNotes {
   WebNotes(this.version);
 
-  /// The web backup's version (1 to 3).
+  /// The web backup's version (1 to 4).
   final int version;
 
   /// Left out, by kind: `chatApps` (chats whose MCP App views are dropped), `skillBuiltin`
   /// (skills named as a built-in skill here), `deviceChat` (the chat ran on the web's "Chat on
   /// this device"), `servers` (your servers, which come back only with the keys: their addresses
   /// are kept with them), `roles` (role choices on the device or an unknown provider), `voices`
-  /// (own / cloned voices), `semantic` (search by meaning on a provider
+  /// (own / cloned voices), `siteKeys` (sites with keys), `semantic` (search by meaning on a provider
   /// this app cannot use), `settings` (settings this app does not have: always 1 when there are
   /// settings), `keys` (keys of providers this app does not have: known once opened).
   final Map<String, int> leftOut = {};
@@ -425,6 +427,8 @@ Part<Map<String, Object?>> webSettings(
     }
     notes.note('servers', notes.serverTitles.length);
   }
+  // The sites with keys: this app sends no headers of a site's own.
+  if (s['siteKeys'] case final List<Object?> sites) notes.note('siteKeys', sites.length);
   // The gateway's choice of its models (its address is with its keys).
   if (s['modelUse'] case final Map<Object?, Object?> use) {
     notes.gatewayModels = ModelUse.parse(use[gatewayProvider]);

@@ -281,6 +281,7 @@ const nb: Catalog = {
   'chat.voiceMessage': 'Talemelding',
   'chat.notHere':
     'Denne samtalen finnes ikke på denne enheten. Samtaler lagres i nettleseren der de ble laget: en lenke til en samtale åpner den bare der.',
+  'chats.stops': 'Det skrives fortsatt svar. Dette stopper dem.',
   'chat.emptyLead':
     'Spør på hvilket som helst språk. For nøyaktige svar – summer, datoer, å rydde i en liste – kan jeg kjøre et lite program.',
   'chat.try1': 'Hvor mange dager er det igjen av året?',
@@ -626,6 +627,8 @@ const nb: Catalog = {
   'set.hosts': 'Nettstedets adresse',
   'set.hostsNote':
     '{wildcard} dekker underdomener. I en nettleser kan bare nettsteder som tillater det, leses.',
+  'set.hostsNoteAccess':
+    '{wildcard} dekker underdomener. Bare nettsteder som tillater det, eller der du har tillatt utvidelsen, kan leses.',
   'set.hostsSecret': 'Dette ser ut som et passord eller en nøkkel.',
   'set.onlyAllowed': 'Bare tillatte',
   'set.anySite': 'Alle',
@@ -638,6 +641,52 @@ const nb: Catalog = {
     'Det siste nettstedet blir på listen. Slå av lesing hvis ingen nettsteder skal leses.',
   'set.hostsAsk': 'Trengs det et nettsted som ikke er på listen, spør assistenten i chatten.',
   'set.siteFromChat': 'lagt til fra chatten',
+  'set.keyAdd': 'Legg til en nøkkel',
+  'set.keyAddSite': 'Legg til et nettsted med nøkkel',
+  'set.keySites': 'Nettsteder med nøkler',
+  'set.keyHeaders': 'Nøkkel lagt til: {names}',
+  'set.keyMissing': 'Nøkkelen mangler',
+  'set.keyWrites': 'Kan endre data',
+  'set.keyListed': 'Nettstedet dukker opp av seg selv i listen over tillatte.',
+  'set.keyHow': 'Hvordan den sendes',
+  'set.keyBearer': 'Bearer-token',
+  'set.keyCustom': 'Egen header',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Lagret',
+  'set.keyReplace': 'Skriv en ny for å erstatte den.',
+  'set.keyPrivate': 'Assistenten ser ikke nøkkelen. Den sendes bare til {host}.',
+  'set.keyPrivateSite': 'Assistenten ser ikke nøkkelen. Den sendes bare til dette nettstedet.',
+  'set.keyCors': 'Her virker bare tjenester som tar imot forespørsler fra en nettleser.',
+  'set.keyCorsAccess':
+    'For en tjeneste som ikke tar imot forespørsler fra en nettleser: Åpne nettstedet i en fane og tillat utvidelsen der.',
+  'set.keyMoreHeader': 'Legg til enda en header',
+  'set.keyRemoveHeader': 'Fjern headeren',
+  'set.keyWrite': 'Tillat endring av data',
+  'set.keyWriteNote':
+    'Ellers kan assistenten bare lese. Endringer bekreftes etter de vanlige reglene i chatten.',
+  'set.keyDeleteSite': 'Slett nettstedet',
+  'set.keyDelete': 'Slett nøkkelen',
+  'set.keyDeleteAsk': 'Slette {host}? Nøkkelen slettes også.',
+  'set.keyDeleteLast':
+    '{host} er det eneste tillatte nettstedet og blir derfor på listen. Bare nøkkelen slettes.',
+  'set.keyBadHost': 'Skriv én nøyaktig adresse, for eksempel api.example.com, uten *.',
+  'set.keyHasOne': '{host} har allerede en nøkkel.',
+  'set.keyTooMany': 'Høyst {max} nettsteder kan ha nøkler.',
+  'set.keyNoToken': 'Skriv inn tokenet.',
+  'set.keyNoName': 'Skriv inn navnet på headeren.',
+  'set.keyBadName': '{name} er ikke et headernavn.',
+  'set.keyRefusedName': 'En nettleser lar ikke {name} settes.',
+  'set.keyTwice': '{name} står to ganger.',
+  'set.keyNoValue': 'Skriv inn verdien til headeren.',
+  'set.keyBadValue': 'En verdi er én linje med latinske bokstaver, tall og tegn.',
+  'set.keyManyHeaders': 'Høyst {max} headere for ett nettsted.',
+  'set.keyNotSaved': 'Nøkkelen kunne ikke lagres.',
+  'chat.siteBlocked':
+    '{host} svarte ikke nettleseren. Her virker bare tjenester som tar imot forespørsler fra en nettleser; nettstedet kan også være nede.',
+  'chat.siteBlockedAccess':
+    '{host} svarte ikke. Hvis den ikke tar imot forespørsler fra en nettleser, åpne den i en fane og tillat utvidelsen der; nettstedet kan også være nede.',
+  'chat.siteBlockedWrite':
+    'Endringen kan likevel ha blitt gjort: sjekk på nettstedet før du prøver igjen.',
   'set.siteListFull':
     'Listen over nettsteder er full, så {host} ble ikke lagret. Assistenten kan lese det inntil videre og spør igjen senere.',
   'set.siteNotSaved':
@@ -700,6 +749,7 @@ const nb: Catalog = {
   'bk.made': 'Laget {date}.',
   'bk.part.chats': 'Chatter: {count}',
   'bk.part.settings': 'Innstillinger (dine erstattes)',
+  'bk.part.settingsOver': 'Innstillinger (de i sikkerhetskopien erstatter dine)',
   'bk.part.models': 'Valgte modeller: {count}',
   'bk.part.skills': 'Ferdigheter: {count}',
   'bk.part.mcp': 'MCP-servere: {count}',

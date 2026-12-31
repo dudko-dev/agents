@@ -280,6 +280,7 @@ const gn: Catalog = {
   'chat.voiceMessage': "Ñe'ẽ marandu",
   'chat.notHere':
     "Ko ñomongeta ndaipóri ko mba'e'ápe. Ñomongeta oñeñongatu kundahárape oñemoheñói haguépe: peteĩ juajuha ombojuruja chupe upépe añoite.",
+  'chats.stops': 'Ñembohovái ojehai gueteri. Péva ombopyta.',
   'chat.emptyLead':
     'Eporandu oimeraẽ ñe’ẽme. Mbohovái hekopete hag̃ua, ñembojuaju, ára térã peteĩ lista ñemohenda, ikatu amomba’apo peteĩ programa michĩ.',
   'chat.try1': '¿Mboy ára opyta ary opa peve?',
@@ -623,6 +624,8 @@ const gn: Catalog = {
   'set.hosts': 'Tenda kundaharape',
   'set.hostsNote':
     '{wildcard} ojaho’i dominio-ra’y. Navegador guive ikatu oñemoñe’ẽ umi tenda ohejáva upéva año.',
+  'set.hostsNoteAccess':
+    '{wildcard} ojaho’i dominio-ra’y. Ikatu oñemoñe’ẽ umi tenda ohejáva upéva térã nde emoneĩhápe extensión año.',
   'set.hostsSecret': 'Kóva ojogua ñe’ẽñemi térã llave.',
   'set.onlyAllowed': 'Ñemoneĩmbyre año',
   'set.anySite': 'Oimeraẽva',
@@ -635,6 +638,51 @@ const gn: Catalog = {
   'set.hostsAsk':
     'Oñeikotevẽramo peteĩ tenda ndaipóriva tysýipe, pytyvõhára oporandúta ñemongetápe.',
   'set.siteFromChat': 'oñemoĩva ñemongetágui',
+  'set.keyAdd': 'Embojoapy peteĩ clave',
+  'set.keyAddSite': 'Embojoapy peteĩ tenda clave reheve',
+  'set.keySites': 'Tenda oguerekóva clave',
+  'set.keyHeaders': 'Clave oñemoĩ: {names}',
+  'set.keyMissing': 'Ndaipóri clave',
+  'set.keyWrites': 'Ikatu omoambue marandu',
+  'set.keyListed': 'Tenda osẽta ijeheguiete umi oñemoneĩva tysýipe.',
+  'set.keyHow': 'Mba’éichapa oñemondo',
+  'set.keyBearer': 'Token Bearer',
+  'set.keyCustom': 'Cabecera nemba’éva',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Oñeñongatu',
+  'set.keyReplace': 'Emyengovia hag̃ua, ehai peteĩ pyahu.',
+  'set.keyPrivate': 'Pytyvõhára ndohechái clave. Oñemondo {host}-pe añoite.',
+  'set.keyPrivateSite': 'Pytyvõhára ndohechái clave. Oñemondo ko tendápe añoite.',
+  'set.keyCors': 'Ko’ápe omba’apo umi servicio omoneĩva mba’ejerure navegador-gui añoite.',
+  'set.keyCorsAccess':
+    'Peteĩ servicio nomoneĩriva mba’ejerure navegador-guigua g̃uarã, eipe’a itenda peteĩ pestaña-pe ha emoneĩ upépe extensión.',
+  'set.keyMoreHeader': 'Embojoapy ambue cabecera',
+  'set.keyRemoveHeader': 'Eipe’a cabecera',
+  'set.keyWrite': 'Emoneĩ oñemoambue hag̃ua marandu',
+  'set.keyWriteNote':
+    'Ndaupéichairõ pytyvõhára ikatu omoñe’ẽ añoite. Moambue oñemoañete ñemongeta rembiapoukapy jepiguáre.',
+  'set.keyDeleteSite': 'Embogue tenda',
+  'set.keyDelete': 'Embogue clave',
+  'set.keyDeleteAsk': 'Emboguépa {host}? Oñemboguéta avei iclave.',
+  'set.keyDeleteLast':
+    '{host} ha’e tenda oñemoneĩva peteĩnte, upévare opyta tysýipe. Oñembogue clave añoite.',
+  'set.keyBadHost': 'Ehai peteĩ kundaharapetépe, techapyrã api.example.com, * ỹre.',
+  'set.keyHasOne': '{host} oguerekóma peteĩ clave.',
+  'set.keyTooMany': '{max} tendánte ikatu oguereko clave.',
+  'set.keyNoToken': 'Ehai token.',
+  'set.keyNoName': 'Ehai cabecera réra.',
+  'set.keyBadName': '{name} ndaha’éi cabecera réra.',
+  'set.keyRefusedName': 'Navegador ndohejái oñemoĩ {name}.',
+  'set.keyTwice': '{name} ojehai mokõi jey.',
+  'set.keyNoValue': 'Ehai cabecera valor.',
+  'set.keyBadValue': 'Peteĩ valor ha’e peteĩ línea tai latino, papapy ha ta’ãnga’i reheguáva.',
+  'set.keyManyHeaders': '{max} cabecera peve peteĩ tendápe g̃uarã.',
+  'set.keyNotSaved': 'Ndaikatúi oñeñongatu clave.',
+  'chat.siteBlocked':
+    '{host} ndombohováiri navegador-pe. Ko’ápe omba’apo umi servicio omoneĩva mba’ejerure navegador-gui añoite; ikatu avei tenda ndoikói.',
+  'chat.siteBlockedAccess':
+    '{host} ndombohováiri. Nomoneĩriramo mba’ejerure navegador-guigua, eipe’a peteĩ pestaña-pe ha emoneĩ upépe extensión; ikatu avei tenda ndoikói.',
+  'chat.siteBlockedWrite': 'Ikatu moambue ojejapo jepe: ehecha tendápe eha’ã jey mboyve.',
   'set.siteListFull':
     'Tenda tysýi henyhẽma, upévare {host} noñeñongatúi. Ko’ág̃a pytyvõhára ikatu omoñe’ẽ, ha upe rire oporandu jey.',
   'set.siteNotSaved':
@@ -697,6 +745,7 @@ const gn: Catalog = {
   'bk.made': 'Ojejapo {date}.',
   'bk.part.chats': 'Chat-kuéra: {count}',
   'bk.part.settings': 'Ñemboheko (nde mba’e oñemyengovéta)',
+  'bk.part.settingsOver': 'Ñemboheko (umi oĩva copia-pe omyengovia nde mba’e)',
   'bk.part.models': 'Modelo poravopyre: {count}',
   'bk.part.skills': 'Katupyrykuéra: {count}',
   'bk.part.mcp': 'Servidor MCP-kuéra: {count}',

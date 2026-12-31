@@ -10,11 +10,15 @@
 // - test/fixtures/web_backup/v1.zip       - a version-1 file (no notes; settings of version 3,
 //   the roles in models.json);
 // - test/fixtures/web_backup/damaged.zip  - a manifest that says three chats over two;
-// - test/fixtures/web_backup/newer.zip    - a version-4 manifest;
+// - test/fixtures/web_backup/newer.zip    - a version-4 manifest over a version-3 file (newer than
+//   the app of its time: version 4 is read now);
 // - test/fixtures/web_backup/v3_choice.zip - v3_keys with a choice of which of one server's models
 //   are used (the web app's `ServerEntry.models`);
 // - test/fixtures/web_backup/v3_all.zip    - v3_keys with EVERY setting of the web app changed
-//   (`apps/app/tests/helpers/every-setting.ts`), for the guard of what comes back here.
+//   (`apps/app/tests/helpers/every-setting.ts`), for the guard of what comes back here;
+// - test/fixtures/web_backup/v4_sites.zip  - v3_keys with a site that has a header of its own, its
+//   value under the passphrase: what makes the web app write version 4;
+// - test/fixtures/web_backup/newer5.zip    - a version-5 manifest.
 //
 // The protocol package (`packages/agent-protocol/storage/fixtures/backup/old/`) holds these files
 // (all but v3_choice.zip) byte for byte, as what the web app of their time wrote: what it writes
@@ -409,6 +413,18 @@ const v3choice = await made(PASSPHRASE, {
 const { EVERY_SETTING } = await load('../tests/helpers/every-setting.ts')
 const v3all = await made(PASSPHRASE, { settings: () => EVERY_SETTING })
 
+const siteKeys = [
+  { host: 'api.example.test', headers: ['Authorization'], bearer: true, write: true },
+]
+const siteHeaders = {
+  'api.example.test': { Authorization: 'Bearer FAKE-site-token-not-real-0006' },
+}
+const v4sites = await made(PASSPHRASE, {
+  settings: () => ({ ...settingsV5, siteKeys }),
+  keys: async () => ({ ...keys, siteHeaders }),
+})
+const newer5 = await alter(v3, (e) => manifestEdit(e, (m) => (m.version = 5)))
+
 const fixtures = {
   'v3.zip': v3,
   'v3_keys.zip': v3keys,
@@ -418,23 +434,28 @@ const fixtures = {
   'newer.zip': newer,
   'v3_choice.zip': v3choice,
   'v3_all.zip': v3all,
+  'v4_sites.zip': v4sites,
+  'newer5.zip': newer5,
 }
 
-// The web app reads its own: every part whole (the damaged and the newer file it refuses).
+// The web app reads its own: every part whole (the damaged and the newer files it refuses).
 const BUILTIN = ['run-js', 'sql', 'files']
-for (const name of ['v3.zip', 'v3_keys.zip', 'v2.zip', 'v1.zip', 'v3_choice.zip', 'v3_all.zip']) {
+const READ = ['v3.zip', 'v3_keys.zip', 'v2.zip', 'v1.zip', 'newer.zip']
+for (const name of [...READ, 'v3_choice.zip', 'v3_all.zip', 'v4_sites.zip']) {
   const opened = await openBackup(fixtures[name], { builtinSkills: BUILTIN })
   for (const part of ['chats', 'settings', 'models', 'skills', 'mcp', 'facts', 'lessons', 'files', 'keys']) {
     if (opened[part] && !opened[part].ok) throw new Error(`${name}: the web app refuses its ${part}`)
   }
 }
 // And the keys, with the passphrase, by its own rules.
-for (const name of ['v3_keys.zip', 'v3_choice.zip', 'v3_all.zip']) {
+for (const name of ['v3_keys.zip', 'v3_choice.zip', 'v3_all.zip', 'v4_sites.zip']) {
   const opened = await openBackup(fixtures[name], { builtinSkills: BUILTIN })
   const plain = await decryptKeys(opened.keys.value, PASSPHRASE, opened.manifest.id)
-  checkKeys(plain, opened.mcp.value)
+  checkKeys(plain, opened.mcp.value, opened.settings.value.siteKeys)
+  const version = name === 'v4_sites.zip' ? 4 : 3
+  if (opened.manifest.version !== version) throw new Error(`${name}: version ${opened.manifest.version}`)
 }
-for (const [name, code] of [['damaged.zip', 'damaged'], ['newer.zip', 'newer']]) {
+for (const [name, code] of [['damaged.zip', 'damaged'], ['newer5.zip', 'newer']]) {
   const refused = await openBackup(fixtures[name], { builtinSkills: BUILTIN }).then(
     () => undefined,
     (err) => err.code,

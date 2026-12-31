@@ -154,6 +154,12 @@ export const SHARED_KEYS = {
 export const mcpHeadersRef = (serverId: string): string => `app:mcp:${serverId}:headers`
 
 /**
+ * The values of a site's headers in the vault (`state/site-keys.ts`): one encrypted record, by
+ * the site's host.
+ */
+export const siteKeyRef = (host: string): string => `app:site:${host}:headers`
+
+/**
  * What another tab of the app can change under this one, and what this tab does about it:
  * - `credentials` - a provider's key stored or removed (the core's `credentials` notice of its
  *   `VaultCredentialStore`, `STORAGE.core`): the connected providers are listed again, nothing

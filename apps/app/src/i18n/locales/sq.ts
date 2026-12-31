@@ -278,6 +278,7 @@ const sq: Catalog = {
   'chat.voiceMessage': 'Mesazh zanor',
   'chat.notHere':
     'Kjo bisedë nuk është në këtë pajisje. Bisedat ruhen në shfletuesin ku u krijuan: një lidhje drejt një bisede e hap atë vetëm atje.',
+  'chats.stops': 'Përgjigjet po shkruhen ende. Kjo i ndal ato.',
   'chat.emptyLead':
     'Pyesni në çdo gjuhë. Për përgjigje të sakta, si shuma, data ose rregullimi i një liste, mund të ekzekutoj një program të vogël.',
   'chat.try1': 'Sa ditë kanë mbetur deri në fund të vitit?',
@@ -624,6 +625,8 @@ const sq: Catalog = {
   'set.hosts': 'Adresa e sajtit',
   'set.hostsNote':
     '{wildcard} përfshin nëndomenet. Nga një shfletues mund të lexohen vetëm sajtet që e lejojnë.',
+  'set.hostsNoteAccess':
+    '{wildcard} përfshin nëndomenet. Mund të lexohen vetëm sajtet që e lejojnë ose ku e keni lejuar zgjerimin.',
   'set.hostsSecret': 'Kjo duket si fjalëkalim ose çelës.',
   'set.onlyAllowed': 'Vetëm të lejuarat',
   'set.anySite': 'Çdo sajt',
@@ -636,6 +639,52 @@ const sq: Catalog = {
     'Sajti i fundit mbetet në listë. Që të mos lexohet asnjë sajt, çaktivizoni leximin.',
   'set.hostsAsk': 'Nëse duhet një sajt që nuk është në listë, asistenti do të pyesë në bisedë.',
   'set.siteFromChat': 'shtuar nga biseda',
+  'set.keyAdd': 'Shtoni një çelës',
+  'set.keyAddSite': 'Shtoni një sajt me çelës',
+  'set.keySites': 'Sajte me çelësa',
+  'set.keyHeaders': 'Çelësi u shtua: {names}',
+  'set.keyMissing': 'Mungon çelësi',
+  'set.keyWrites': 'Mund të ndryshojë të dhëna',
+  'set.keyListed': 'Sajti shfaqet vetë në listën e të lejuarve.',
+  'set.keyHow': 'Si të dërgohet',
+  'set.keyBearer': 'Token Bearer',
+  'set.keyCustom': 'Krye vetjak',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'I ruajtur',
+  'set.keyReplace': 'Për ta zëvendësuar, shkruani një të ri.',
+  'set.keyPrivate': 'Ndihmësi nuk e sheh çelësin. Dërgohet vetëm te {host}.',
+  'set.keyPrivateSite': 'Ndihmësi nuk e sheh çelësin. Dërgohet vetëm te ky sajt.',
+  'set.keyCors': 'Këtu funksionojnë vetëm shërbimet që pranojnë kërkesa nga një shfletues.',
+  'set.keyCorsAccess':
+    'Për një shërbim që nuk pranon kërkesa nga një shfletues, hapeni sajtin e tij në një skedë dhe lejojeni zgjerimin atje.',
+  'set.keyMoreHeader': 'Shtoni një krye tjetër',
+  'set.keyRemoveHeader': 'Hiqni kreun',
+  'set.keyWrite': 'Lejo ndryshimin e të dhënave',
+  'set.keyWriteNote':
+    'Përndryshe ndihmësi mund vetëm të lexojë. Ndryshimet konfirmohen sipas rregullave të zakonshme të bisedës.',
+  'set.keyDeleteSite': 'Fshi sajtin',
+  'set.keyDelete': 'Fshi çelësin',
+  'set.keyDeleteAsk': 'Të fshihet {host}? Fshihet edhe çelësi.',
+  'set.keyDeleteLast':
+    '{host} është sajti i vetëm i lejuar, ndaj mbetet në listë. Fshihet vetëm çelësi.',
+  'set.keyBadHost': 'Shkruani një adresë të saktë, si api.example.com, pa *.',
+  'set.keyHasOne': '{host} e ka tashmë një çelës.',
+  'set.keyTooMany': 'Jo më shumë se {max} sajte mund të kenë çelësa.',
+  'set.keyNoToken': 'Shkruani token-in.',
+  'set.keyNoName': 'Shkruani emrin e kreut.',
+  'set.keyBadName': '{name} nuk është emër kreu.',
+  'set.keyRefusedName': 'Shfletuesi nuk lejon të vendoset {name}.',
+  'set.keyTwice': '{name} është shënuar dy herë.',
+  'set.keyNoValue': 'Shkruani vlerën e kreut.',
+  'set.keyBadValue': 'Një vlerë është një rresht me shkronja latine, shifra dhe shenja.',
+  'set.keyManyHeaders': 'Jo më shumë se {max} krerë për një sajt.',
+  'set.keyNotSaved': 'Çelësi nuk u ruajt dot.',
+  'chat.siteBlocked':
+    '{host} nuk iu përgjigj shfletuesit. Këtu funksionojnë vetëm shërbimet që pranojnë kërkesa nga një shfletues; mund edhe që sajti të mos punojë.',
+  'chat.siteBlockedAccess':
+    '{host} nuk u përgjigj. Nëse nuk pranon kërkesa nga një shfletues, hapeni në një skedë dhe lejojeni zgjerimin atje; mund edhe që sajti të mos punojë.',
+  'chat.siteBlockedWrite':
+    'Ndryshimi mund të jetë bërë megjithatë: kontrolloni në sajt para se të provoni përsëri.',
   'set.siteListFull':
     'Lista e sajteve është plot, prandaj {host} nuk u ruajt. Tani për tani asistenti mund ta lexojë dhe më vonë do të pyesë përsëri.',
   'set.siteNotSaved':
@@ -697,6 +746,7 @@ const sq: Catalog = {
   'bk.made': 'Bërë më {date}.',
   'bk.part.chats': 'Biseda: {count}',
   'bk.part.settings': 'Cilësimet (tuajat zëvendësohen)',
+  'bk.part.settingsOver': 'Cilësimet (ato në kopje zëvendësojnë tuajat)',
   'bk.part.models': 'Modele të zgjedhura: {count}',
   'bk.part.skills': 'Aftësi: {count}',
   'bk.part.mcp': 'Serverë MCP: {count}',

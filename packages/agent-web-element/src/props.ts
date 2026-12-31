@@ -165,6 +165,7 @@ export const CHAT_OPTION_KEYS = [
   'showThinking',
   'showOtherTabs',
   'showUnsaved',
+  'showChatNotHere',
   'showChatActivity',
   'confirmDeleteAnswering',
   'showCardChat',
@@ -177,6 +178,7 @@ export const CHAT_OPTION_KEYS = [
   'defaultHistoryOpen',
   'defaultFilesOpen',
   'narrowWidth',
+  'showFilesPanel',
   'showFilesMenu',
   'showFilesNote',
   'fileFolders',
@@ -186,6 +188,7 @@ export const CHAT_OPTION_KEYS = [
   'resizableFiles',
   'historyWidth',
   'filesWidth',
+  'onHiddenDrafts',
   'onHistoryWidthChange',
   'onFilesWidthChange',
   'readAloud',
@@ -205,6 +208,8 @@ export const CHAT_OPTION_KEYS = [
   'onElicitationAnswer',
   'textOnly',
   'allowRemember',
+  'hostSettings',
+  'showHostChanges',
 ] as const
 
 /** The composer's options a host may set through the element's `composer` property (data only). */

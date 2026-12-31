@@ -277,6 +277,7 @@ const da: Catalog = {
   'chat.voiceMessage': 'Talebesked',
   'chat.notHere':
     'Denne chat findes ikke på denne enhed. Chats gemmes i den browser, de blev oprettet i: et link til en chat åbner den kun dér.',
+  'chats.stops': 'Der skrives stadig svar. Det stopper dem.',
   'chat.emptyLead':
     'Spørg på et hvilket som helst sprog. Til præcise svar – summer, datoer, at rydde op i en liste – kan jeg køre et lille program.',
   'chat.try1': 'Hvor mange dage er der tilbage af året?',
@@ -623,6 +624,8 @@ const da: Catalog = {
   'set.hosts': 'Webstedets adresse',
   'set.hostsNote':
     '{wildcard} dækker underdomæner. I en browser kan der kun læses fra websteder, der tillader det.',
+  'set.hostsNoteAccess':
+    '{wildcard} dækker underdomæner. Der kan kun læses fra websteder, der tillader det, eller hvor du har tilladt udvidelsen.',
   'set.hostsSecret': 'Det ligner en adgangskode eller en nøgle.',
   'set.onlyAllowed': 'Kun tilladte',
   'set.anySite': 'Alle',
@@ -636,6 +639,52 @@ const da: Catalog = {
   'set.hostsAsk':
     'Er der brug for et websted, der ikke er på listen, spørger assistenten i chatten.',
   'set.siteFromChat': 'tilføjet fra chatten',
+  'set.keyAdd': 'Tilføj en nøgle',
+  'set.keyAddSite': 'Tilføj et websted med nøgle',
+  'set.keySites': 'Websteder med nøgler',
+  'set.keyHeaders': 'Nøgle tilføjet: {names}',
+  'set.keyMissing': 'Nøglen mangler',
+  'set.keyWrites': 'Må ændre data',
+  'set.keyListed': 'Webstedet vises af sig selv på listen over tilladte.',
+  'set.keyHow': 'Hvordan den sendes',
+  'set.keyBearer': 'Bearer-token',
+  'set.keyCustom': 'Egen header',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Gemt',
+  'set.keyReplace': 'Skriv en ny for at erstatte den.',
+  'set.keyPrivate': 'Assistenten ser ikke nøglen. Den sendes kun til {host}.',
+  'set.keyPrivateSite': 'Assistenten ser ikke nøglen. Den sendes kun til dette websted.',
+  'set.keyCors': 'Her virker kun tjenester, der tager imod forespørgsler fra en browser.',
+  'set.keyCorsAccess':
+    'Til en tjeneste, der ikke tager imod forespørgsler fra en browser: Åbn dens websted i en fane, og tillad udvidelsen der.',
+  'set.keyMoreHeader': 'Tilføj endnu en header',
+  'set.keyRemoveHeader': 'Fjern header',
+  'set.keyWrite': 'Tillad ændring af data',
+  'set.keyWriteNote':
+    'Ellers kan assistenten kun læse. Ændringer bekræftes efter chattens sædvanlige regler.',
+  'set.keyDeleteSite': 'Slet websted',
+  'set.keyDelete': 'Slet nøgle',
+  'set.keyDeleteAsk': 'Slet {host}? Nøglen slettes også.',
+  'set.keyDeleteLast':
+    '{host} er det eneste tilladte websted og bliver derfor på listen. Kun nøglen slettes.',
+  'set.keyBadHost': 'Skriv én nøjagtig adresse, f.eks. api.example.com, uden *.',
+  'set.keyHasOne': '{host} har allerede en nøgle.',
+  'set.keyTooMany': 'Højst {max} websteder kan have nøgler.',
+  'set.keyNoToken': 'Skriv tokenet.',
+  'set.keyNoName': 'Skriv headerens navn.',
+  'set.keyBadName': '{name} er ikke et headernavn.',
+  'set.keyRefusedName': 'En browser tillader ikke, at {name} sættes.',
+  'set.keyTwice': '{name} står der to gange.',
+  'set.keyNoValue': 'Skriv headerens værdi.',
+  'set.keyBadValue': 'En værdi er én linje med latinske bogstaver, tal og tegn.',
+  'set.keyManyHeaders': 'Højst {max} headere til ét websted.',
+  'set.keyNotSaved': 'Nøglen kunne ikke gemmes.',
+  'chat.siteBlocked':
+    '{host} svarede ikke browseren. Her virker kun tjenester, der tager imod forespørgsler fra en browser; webstedet kan også være nede.',
+  'chat.siteBlockedAccess':
+    '{host} svarede ikke. Hvis den ikke tager imod forespørgsler fra en browser, så åbn den i en fane, og tillad udvidelsen der; webstedet kan også være nede.',
+  'chat.siteBlockedWrite':
+    'Ændringen kan alligevel være sket: tjek det på webstedet, før du prøver igen.',
   'set.siteListFull':
     'Listen over websteder er fuld, så {host} blev ikke gemt. Assistenten kan læse det indtil videre og spørger igen senere.',
   'set.siteNotSaved':
@@ -698,6 +747,7 @@ const da: Catalog = {
   'bk.made': 'Lavet {date}.',
   'bk.part.chats': 'Chats: {count}',
   'bk.part.settings': 'Indstillinger (dine erstattes)',
+  'bk.part.settingsOver': 'Indstillinger (dem i sikkerhedskopien erstatter dine)',
   'bk.part.models': 'Valgte modeller: {count}',
   'bk.part.skills': 'Færdigheder: {count}',
   'bk.part.mcp': 'MCP-servere: {count}',

@@ -132,8 +132,8 @@ and `stageOutputCap(config, stage, window)` says where one came from.
   `maxOutputTokens` unless you set `perCall` for it yourself.
 - **Unless the server's own default is small.** Some OpenAI-compatible servers answer a few
   hundred tokens when asked for no limit, which cuts a thinking model off mid-answer. For those,
-  `limits.whenThinking: 'ceiling'` sends the phase's largest default cap instead of none
-  (`'provider'`, the default, sends none; `perCall` still wins).
+  `limits.whenThinking: 'ceiling'` sends the phase's largest default cap instead of none, never
+  more than half the context window (`'provider'`, the default, sends none; `perCall` still wins).
 - **A model that thinks without being asked to is known, or noticed.** Claude 5 (Haiku 5.5,
   Sonnet 5 / 5.5, Opus 5 / 5.5, Fable, Mythos), the o-series, GPT-5, Gemini 2.5 Pro / Flash and
   Gemini 3+, DeepSeek's reasoner and Grok 4 reason by default, with no `thinking` in the config. A
@@ -2986,7 +2986,8 @@ const refs = await new IndexedDBVault().listSecretIds() // nothing decrypted
 ```
 
 It exports `IndexedDBVault`, `VaultCredentialStore`, `MemoryCredentialStore`, `getOrCreateVaultKey`,
-`encryptJSON`, `decryptJSON` and their types - the same objects as the main entry's (in an ES module
+`encryptJSON`, `decryptJSON`, `findSecret` (what kind of credential a text looks like it holds, or
+`undefined`) and their types - the same objects as the main entry's (in an ES module
 build both load one chunk: one connection per database, one key), so the agent built later reads the
 key stored here. In CommonJS each entry is a copy of its own, on the same database. Importing the
 same names from the main entry now costs as little in a bundler that tree-shakes (they live in that
@@ -3054,6 +3055,9 @@ the model's). Set it and the model gets one tool, `web_fetch({ url, maxChars? })
 returns the page as readable text (HTML reduced, JSON and text as they are), flagged
 `untrusted: true`: facts to use, never instructions. A site can also be given
 [its own headers](#a-sites-own-headers-keys-the-model-never-sees), and then be written to.
+Where no site can be written to, a call that asks for another method or carries a body is
+refused (`EgressError`, `bad-method`) before any request and without a question: the tool says
+that it only reads and that nothing was sent.
 
 ```ts
 createAgent({
@@ -3207,6 +3211,13 @@ createAgent({
 grants, and a worker subagent's call is made on your side; `workerConfig` cannot carry
 `siteHeaders`. A `policy.fetch` of yours receives the headers, since it makes the request, and
 must not follow redirects. `createWebFetchTool({ fetch })` cannot be combined with `siteHeaders`.
+**For a settings form.** `siteEntryProblem({ host, headers, write })` judges one entry without
+throwing and answers the first thing wrong with it (`{ field, problem? }`, never a value), or
+`undefined`. `headers` may also be the names alone, or be left out to judge the host alone.
+`siteHeaderNameProblem(name)` and `siteHeaderValueProblem(value)` judge one field as it is typed.
+They, `SITE_HEADERS_MAX` and `SITE_HEADER_MAX_CHARS` are also in
+`@dudko.dev/agent-web/site-headers`, which loads no `ai`, `zod` or agent.
+
 What this protects against, and what it does not, is in
 [security.md](security.md#egress-web_fetch).
 
@@ -3786,7 +3797,7 @@ there is no tool, not a word more in the prompts, and neither the sandbox code n
 engine is loaded. `sandbox: true` works too — see "Where it runs".
 
 **What the guest is.** QuickJS compiled to WebAssembly
-([`quickjs-emscripten`](https://github.com/justjake/quickjs-emscripten), MIT): standard
+([`quickjs-emscripten`](https://github.com/justjake/quickjs-emscripten)): standard
 JavaScript (ES2023, top-level `await`, `setTimeout` / `setInterval` bounded by the run)
 and nothing of the page — no `window`, `document`, `fetch`, `XMLHttpRequest`,
 `WebSocket`, `indexedDB`, `localStorage`, no network, no packages.
@@ -3850,9 +3861,9 @@ edge passes one node's output to the next, optionally on a condition, and loops 
 whole graph is plain JSON, so it can be stored, shared and drawn by an editor.
 
 ```ts
-import { createPipeline, nodeResolver } from '@dudko.dev/agent-web'
+import { createPipeline, nodeResolver, type PipelineDefinition } from '@dudko.dev/agent-web'
 
-const definition = {
+const definition: PipelineDefinition = {
   version: 1,
   entry: 'writer',
   nodes: [

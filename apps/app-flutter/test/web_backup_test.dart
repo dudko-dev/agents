@@ -25,6 +25,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:dudko_agent/dudko_agent.dart' show ToolPermission;
+import 'package:dudko_agent_app/backup/backup_section.dart';
 import 'package:dudko_agent_app/backup/format.dart';
 import 'package:dudko_agent_app/backup/keys.dart';
 import 'package:dudko_agent_app/backup/read.dart';
@@ -410,10 +411,36 @@ void _tests() {
 
     test('a damaged file and a newer one are refused in words, a stranger is no backup', () {
       refused(fixture('damaged.zip'), 'damaged');
-      refused(fixture('newer.zip'), 'newer');
+      refused(fixture('newer5.zip'), 'newer');
       refused(
         manifestEdited(fixture('v3.zip'), (m) => m['format'] = 'agent.dudko.dev/other'),
         'not-backup',
+      );
+    });
+  });
+
+  group('a web backup with a site that has headers of its own (version 4)', () {
+    test('is read; its keys come back, the site\'s header is left out', () async {
+      final b = open(fixture('v4_sites.zip'));
+      expect(b.web!.version, 4);
+      expect(b.settings!.ok, isTrue);
+      // The preview says it, before a passphrase is typed: no host, no header, no value.
+      expect(b.web!.leftOut['siteKeys'], 1);
+      expect(webLeftOutLines(b.web!), contains('Sites with keys'));
+      expect(webLeftOutLines(b.web!).join(' '), isNot(contains('api.example.test')));
+      expect(open(fixture('v3.zip')).web!.leftOut['siteKeys'], isNull);
+      final plain = await decryptKeys(
+        b.keys!.value,
+        webPassphrase,
+        b.manifest.id,
+        backupFormat: keysFormatFor(true),
+      );
+      final checked = checkWebKeys(plain, b.mcp!.value!, b.web!);
+      expect(plain.providers['anthropic'], {'apiKey': 'FAKE-anthropic-key-not-real-0001'});
+      expect(jsonEncode(plain.toJson()), isNot(contains('FAKE-site-token')));
+      expect(
+        jsonEncode([for (final h in checked.headers.values) h]),
+        isNot(contains('FAKE-site-token')),
       );
     });
   });

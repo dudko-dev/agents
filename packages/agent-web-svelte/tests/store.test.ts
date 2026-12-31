@@ -607,3 +607,51 @@ test('store: backgroundRuns - a chat goes on, is marked and followed, through a 
   agent.destroy()
   assert.doesNotThrow(() => agent.followHiddenChats({ update: () => {}, release: () => {} })())
 })
+
+// ── the controller ───────────────────────────────────────────────────────
+
+test('store: the live controller is exposed - a voice conversation drives it: record, showSpoken, askAboutWrites, decide', async () => {
+  // The model's every answer outside the stages is one word: `decide`'s.
+  const agent = createAgent(base(plain('yes').model))
+  assert.equal(agent.controller, undefined, 'nothing is made for a store nobody reads')
+  const view = mount(agent)
+  await until(() => view.last().isReady, 'the agent')
+  const controller = agent.controller!
+  assert.equal(controller.agent, agent.agent)
+  // Every other method of the controller is forwarded as it is.
+  assert.deepEqual(
+    Object.entries(controller)
+      .filter(([name, value]) => typeof value === 'function' && !(name in agent))
+      .map(([name]) => name)
+      .sort(),
+    [
+      'askAboutWrites',
+      'decide',
+      'dispose',
+      'followRefusals',
+      'getSnapshot',
+      'record',
+      'showSpoken',
+    ],
+  )
+
+  assert.equal(controller.record({ user: 'what is said', assistant: 'what is answered' }), true)
+  await until(() => view.last().messages.length === 2, 'the exchange in the store')
+  controller.showSpoken(view.last().messages[1].id, 'what is')
+  assert.equal(view.last().messages[1].content, 'what is')
+  const release = controller.askAboutWrites()
+  assert.equal(typeof release, 'function')
+  release!()
+  const chosen = await controller.decide({
+    question: 'Is it said?',
+    options: [{ id: 'yes' }, { id: 'no' }],
+    context: 'what is said',
+  })
+  assert.equal(chosen, 'yes')
+
+  view.off()
+  await microtasks()
+  assert.equal(agent.controller, undefined, 'gone with the last subscriber')
+  assert.equal(controller.disposed, true)
+  agent.destroy()
+})

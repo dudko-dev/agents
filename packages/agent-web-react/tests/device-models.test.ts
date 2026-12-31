@@ -216,7 +216,7 @@ test('guard: onDownload only from the consent’s confirm, onDelete only from th
   assert.equal(src.match(/\bonDelete\(/g)?.length, 1, 'one call of onDelete')
   assert.match(
     src,
-    /data-testid="device-delete-confirm"\s+onClick=\{\(\) => \{\s+setOpen\(undefined\)\s+void onDelete\(m\.id\)/,
+    /data-testid="device-delete-confirm"\s+onClick=\{\(\) => \{\s+setOpen\(undefined\)\s+const deleted = onDelete\(m\.id\)/,
   )
   // The row's Download opens the consent; it calls no host function.
   assert.match(

@@ -8,6 +8,7 @@ import {
 import { formatBytes } from '../i18n/format.ts'
 import { useI18n } from '../i18n/react.tsx'
 import type { MessageKey } from '../i18n/en.ts'
+import { askToEnd, endWork } from '../state/work.ts'
 import {
   askPersistence,
   deleteDeviceModel,
@@ -172,19 +173,28 @@ const OnDeviceSetup = ({
     }
   }
   const stop = async () => {
+    const { stopWorker, workerCalls } = await import('../device-chat/client.ts')
+    // Ending the worker ends an answer it is writing too: asked first, then stopped and saved.
+    if (workerCalls() > 0) {
+      if (!askToEnd(undefined, t('chats.stops'))) return
+      await endWork()
+    }
     stopped.current = true
-    const { stopWorker } = await import('../device-chat/client.ts')
     stopWorker()
   }
   const remove = async (row: CatalogueRow) => {
-    const { stopWorker } = await import('../device-chat/client.ts')
-    stopWorker()
-    await deleteDeviceModel(pageCaches(), row.record)
-    // The last model gone: what the service worker kept of the chat's worker goes too.
-    void syncChatRuntimeOffline()
-    const next = await reread()
-    const left = [...next.values()].some((s) => s === 'downloaded')
-    if (connected) await (left ? onRecheck() : onRemove()).catch(() => undefined)
+    // This stops the chat's worker: the answers being written stop first, asked, and are saved.
+    if (!askToEnd(undefined, t('chats.stops'))) return
+    await endWork(async () => {
+      const { stopWorker } = await import('../device-chat/client.ts')
+      stopWorker()
+      await deleteDeviceModel(pageCaches(), row.record)
+      // The last model gone: what the service worker kept of the chat's worker goes too.
+      void syncChatRuntimeOffline()
+      const next = await reread()
+      const left = [...next.values()].some((s) => s === 'downloaded')
+      if (connected) await (left ? onRecheck() : onRemove()).catch(() => undefined)
+    })
     setBusy(undefined)
   }
 
@@ -318,9 +328,10 @@ const OnDeviceSetup = ({
           else if (odIds.has(id)) odRows.onDownload(id)
         }}
         onStop={(id) => (odIds.has(id) ? odRows.onStop(id) : void stop())}
+        // Answered with its promise: no second Delete and no Download meanwhile.
         onDelete={(id) => {
           const row = byId.get(id)
-          if (row) void remove(row)
+          if (row) return remove(row)
           else if (odIds.has(id)) void odRows.onDelete(id)
         }}
         onConsentOpen={(id) => (odIds.has(id) ? odRows.onConsentOpen() : undefined)}

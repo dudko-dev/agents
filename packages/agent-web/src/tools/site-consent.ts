@@ -20,8 +20,15 @@ export interface SiteConsent {
    * without asking).
    */
   question: (input: unknown) => EgressSite | undefined
-  /** "Always": this host, exactly, for the agent's life; the app is told. */
-  allow: (host: string) => void
+  /** "Always": this host, exactly, for the agent's life; the app is told, with the run that asked. */
+  allow: (host: string, from?: SiteRunSource) => void
+}
+
+/** The run a site was asked for in. */
+export interface SiteRunSource {
+  /** Its session (chat). */
+  sessionId?: string
+  runId?: string
 }
 
 /**

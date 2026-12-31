@@ -1,9 +1,10 @@
 /**
  * "A site's own headers" (`egress.siteHeaders`): access a host has set up for one site, sent by
  * the library and never seen by the model. This module holds what does not depend on the rest of
- * the package - what a configuration may say, what a write may look like, and the masking of an
- * answer that repeats a value - so that it is one file with no imports, copied as it is by the
- * ports. `egress.ts` decides which request gets the headers; `approval.ts` asks about writes.
+ * the package - what a configuration may say (refused when the policy is resolved, or judged one
+ * entry at a time for a settings form), what a write may look like, and the masking of an answer
+ * that repeats a value - so that it is one file with no imports, copied as it is by the ports.
+ * `egress.ts` decides which request gets the headers; `approval.ts` asks about writes.
  */
 
 export type SiteHeadersSource =
@@ -58,8 +59,10 @@ export const SITE_CONTENT_TYPES: Readonly<Record<string, string>> = {
 export const SITE_SECRET_MIN_CHARS = 8
 /** What stands where a value was. */
 export const SITE_MASK = '[hidden]'
-const SITE_HEADER_MAX_CHARS = 8192
-const SITE_HEADERS_MAX = 20
+/** The longest value of a header, in characters (once trimmed). */
+export const SITE_HEADER_MAX_CHARS = 8192
+/** The most headers of one site. */
+export const SITE_HEADERS_MAX = 20
 // Headers whose values are public by their meaning: they are sent, and not looked for in an
 // answer - looked for, "application/json" or a version's date would shred it. With them: "If-*"
 // and names ending in "-version". Any other name is taken to hold a key: when unsure, hide.
@@ -89,11 +92,11 @@ const INTERNAL_NAME = /\.(?:localhost|local|internal|intranet|lan|home|corp|home
 // mistake is not printed back.
 const SHOWN_HOST = /^(?=.{1,100}$)[A-Za-z0-9*-]+(?:\.[A-Za-z0-9*-]+)+\.?$/
 
-const siteHost = (value: unknown, at: string): string => {
-  const bad = (why: string): never => {
-    const shown = typeof value === 'string' && SHOWN_HOST.test(value) ? ` "${value}"` : ''
-    throw new Error(`${at}.host${shown} ${why}`)
-  }
+// A host as it is used (lower case, no final dot), or why it is not one exact public name.
+const readHost = (
+  value: unknown,
+): { host: string; why?: undefined } | { host?: undefined; why: string } => {
+  const bad = (why: string) => ({ why })
   if (typeof value !== 'string' || !value) return bad('is missing: one exact host name')
   if (/[^\x21-\x7e]/.test(value))
     return bad('has spaces or non-ASCII characters (write an international name as "xn--...")')
@@ -119,7 +122,14 @@ const siteHost = (value: unknown, at: string): string => {
     read = undefined
   }
   if (read !== host) return bad('is not a name a URL can carry')
-  return host
+  return { host }
+}
+
+const siteHost = (value: unknown, at: string): string => {
+  const { host, why } = readHost(value)
+  if (why === undefined) return host
+  const shown = typeof value === 'string' && SHOWN_HOST.test(value) ? ` "${value}"` : ''
+  throw new Error(`${at}.host${shown} ${why}`)
 }
 
 const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,100}$/
@@ -165,7 +175,56 @@ const SHOWN_NAME = /^[A-Za-z-]{1,40}$/
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   Object.prototype.toString.call(v) === '[object Object]'
 
-/** The one place header names and values are judged. Throws without repeating a value. */
+/** What is wrong with a header's name: not a header name, or one that cannot be set. */
+export const siteHeaderNameProblem = (name: string): 'name' | 'refused' | undefined => {
+  if (!HEADER_NAME.test(name)) return 'name'
+  const low = name.toLowerCase()
+  return REFUSED_HEADERS.has(low) || REFUSED_PREFIXES.some((p) => low.startsWith(p))
+    ? 'refused'
+    : undefined
+}
+
+/**
+ * What is wrong with a header's value: `characters` - not a string of printable ASCII on one
+ * line; `length` - empty once trimmed, or longer than `SITE_HEADER_MAX_CHARS`.
+ */
+export const siteHeaderValueProblem = (value: unknown): 'characters' | 'length' | undefined => {
+  if (typeof value !== 'string' || !HEADER_VALUE.test(value)) return 'characters'
+  const { length } = value.trim()
+  return length && length <= SITE_HEADER_MAX_CHARS ? undefined : 'length'
+}
+
+type HeaderProblem = 'name' | 'refused' | 'twice' | 'characters' | 'length'
+
+// The first header that cannot be sent, or all of them as they are sent. Without `valueOf` the
+// names alone are judged.
+const judgeHeaders = (
+  names: readonly unknown[],
+  valueOf?: (name: string) => unknown,
+):
+  | { list: SiteHeaderList; problem?: undefined }
+  | { problem: HeaderProblem; name: string; index: number } => {
+  const seen = new Set<string>()
+  const list: SiteHeaderList = []
+  for (let index = 0; index < names.length; index += 1) {
+    const name = names[index]
+    if (typeof name !== 'string') return { problem: 'name', name: '', index }
+    const wrong = siteHeaderNameProblem(name)
+    if (wrong) return { problem: wrong, name, index }
+    const low = name.toLowerCase()
+    if (seen.has(low)) return { problem: 'twice', name, index }
+    seen.add(low)
+    if (!valueOf) continue
+    // Read once: what is judged is what is sent.
+    const raw = valueOf(name)
+    const bad = siteHeaderValueProblem(raw)
+    if (bad) return { problem: bad, name, index }
+    list.push([name, (raw as string).trim()])
+  }
+  return { list }
+}
+
+/** A site's headers as they are sent. Throws without repeating a value. */
 export const checkSiteHeaders = (value: unknown, at = 'egress.siteHeaders'): SiteHeaderList => {
   if (!isRecord(value)) {
     throw new Error(`${at}.headers must be an object of names and values, or a function`)
@@ -174,35 +233,74 @@ export const checkSiteHeaders = (value: unknown, at = 'egress.siteHeaders'): Sit
   if (!names.length || names.length > SITE_HEADERS_MAX) {
     throw new Error(`${at}.headers needs 1 to ${SITE_HEADERS_MAX} headers`)
   }
-  const seen = new Set<string>()
-  return names.map((name, i) => {
-    const which = SHOWN_NAME.test(name) ? `"${name}"` : `number ${i + 1}`
-    if (!HEADER_NAME.test(name)) {
-      throw new Error(`${at}.headers: header ${which} has a name that is not a header name`)
-    }
+  const judged = judgeHeaders(names, (name) => value[name])
+  if (judged.problem === undefined) return judged.list
+  const { problem, name } = judged
+  const which = SHOWN_NAME.test(name) ? `"${name}"` : `number ${judged.index + 1}`
+  if (problem === 'name') {
+    throw new Error(`${at}.headers: header ${which} has a name that is not a header name`)
+  }
+  if (problem === 'refused') {
     const low = name.toLowerCase()
     const prefix = REFUSED_PREFIXES.find((p) => low.startsWith(p))
-    if (prefix || REFUSED_HEADERS.has(low)) {
-      throw new Error(
-        `${at}.headers: a "${prefix ? `${prefix}*` : low}" header cannot be set (a browser drops it, or it changes what the request is)`,
-      )
-    }
-    if (seen.has(low)) throw new Error(`${at}.headers: header ${which} is given twice`)
-    seen.add(low)
-    const raw = value[name]
-    if (typeof raw !== 'string' || !HEADER_VALUE.test(raw)) {
-      throw new Error(
-        `${at}.headers: the value of header ${which} must be a string of printable ASCII, with no line break or other control character`,
-      )
-    }
-    const trimmed = raw.trim()
-    if (!trimmed || trimmed.length > SITE_HEADER_MAX_CHARS) {
-      throw new Error(
-        `${at}.headers: the value of header ${which} is empty or longer than ${SITE_HEADER_MAX_CHARS} characters`,
-      )
-    }
-    return [name, trimmed]
-  })
+    throw new Error(
+      `${at}.headers: a "${prefix ? `${prefix}*` : low}" header cannot be set (a browser drops it, or it changes what the request is)`,
+    )
+  }
+  if (problem === 'twice') throw new Error(`${at}.headers: header ${which} is given twice`)
+  if (problem === 'characters') {
+    throw new Error(
+      `${at}.headers: the value of header ${which} must be a string of printable ASCII, with no line break or other control character`,
+    )
+  }
+  throw new Error(
+    `${at}.headers: the value of header ${which} is empty or longer than ${SITE_HEADER_MAX_CHARS} characters`,
+  )
+}
+
+/** What is wrong with one entry of `egress.siteHeaders`. A value is never part of it. */
+export type SiteEntryProblem =
+  /** Not `{ host, headers, write? }`: no object, or one with another field. */
+  | { field: 'entry' }
+  | { field: 'host' }
+  | { field: 'write' }
+  /** `shape`: no object of names and values; `count`: none, or more than `SITE_HEADERS_MAX`. */
+  | { field: 'headers'; problem: 'shape' | 'count' }
+  /** One header: its name as given. */
+  | { field: 'header'; name: string; problem: HeaderProblem }
+
+/**
+ * One entry of `egress.siteHeaders` judged without throwing, for a settings form: the first thing
+ * wrong with it, or `undefined`. `headers` may also be the names alone (a form, or a record that
+ * keeps the values elsewhere); left out, the host alone is judged. A function is judged at each
+ * call. That no two entries have one host is the list's rule, not an entry's.
+ */
+export const siteEntryProblem = (entry: {
+  host: string
+  headers?: SiteHeadersSource | readonly string[]
+  write?: boolean
+}): SiteEntryProblem | undefined => {
+  if (!isRecord(entry)) return { field: 'entry' }
+  if (Object.keys(entry).some((k) => k !== 'host' && k !== 'headers' && k !== 'write')) {
+    return { field: 'entry' }
+  }
+  const { host, headers, write } = entry as { host?: unknown; headers?: unknown; write?: unknown }
+  if (readHost(host).why !== undefined) return { field: 'host' }
+  if (write !== undefined && typeof write !== 'boolean') return { field: 'write' }
+  if (headers === undefined || typeof headers === 'function') return undefined
+  const values = isRecord(headers) ? headers : undefined
+  const names: unknown[] | undefined = values
+    ? Object.keys(values)
+    : Array.isArray(headers)
+      ? headers
+      : undefined
+  if (!names) return { field: 'headers', problem: 'shape' }
+  if (!names.length || names.length > SITE_HEADERS_MAX) {
+    return { field: 'headers', problem: 'count' }
+  }
+  const judged = judgeHeaders(names, values ? (name) => values[name] : undefined)
+  if (judged.problem === undefined) return undefined
+  return { field: 'header', name: judged.name, problem: judged.problem }
 }
 
 const unlessStopped = <T>(p: Promise<T>, signal: AbortSignal | undefined): Promise<T> => {
@@ -303,6 +401,20 @@ export const planSiteRequest = (input: unknown): SiteRequestPlan => {
   }
   return { method, body, contentType: SITE_CONTENT_TYPES[kind] }
 }
+
+/**
+ * Whether a call asks a tool that only reads for more than that: a method other than GET, or a
+ * body. An empty field is none (some models fill every field).
+ */
+export const asksToWrite = (input: unknown): boolean => {
+  const { method, body } = (input ?? {}) as { method?: unknown; body?: unknown }
+  const absent = (v: unknown): boolean => v === undefined || v === null || v === ''
+  return !absent(body) || !(absent(method) || String(method).toUpperCase() === 'GET')
+}
+
+/** The refusal of such a call. */
+export const SITE_READ_ONLY =
+  'egress denied: this tool only reads here (a GET with no body) - nothing was sent or changed'
 
 /** What "Always" for a write is remembered under: this host's writes, and nothing else. */
 export const siteWriteGrant = (host: string): string => `web_fetch\u0000write\u0000${host}`

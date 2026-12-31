@@ -17,7 +17,7 @@ use crate::loop_types::Usage;
 use crate::providers::registry::CredentialStore;
 use crate::tools::safe_fetch::{
     EgressErrorCode, EgressPolicy, EgressProtocol, FetchError, FetchInit, RedirectMode,
-    ResolvedEgressPolicy, SafeFetch, check_egress_url, resolve_egress_policy,
+    ResolvedEgressPolicy, SafeFetch, check_egress_url, resolve_egress_policy, site_to_ask,
 };
 use crate::tools::tool::{AgentTool, ToolCallContext, ToolSet, define_tool};
 use crate::tools::web_fetch::describe_url;
@@ -882,6 +882,8 @@ pub fn search_egress_policy(
         timeout_ms: Some(search.timeout_ms.unwrap_or(SEARCH_TIMEOUT_MS).max(1)),
         ca: egress.map(|e| e.ca.clone()).unwrap_or_default(),
         lookup: egress.and_then(|e| e.lookup.clone()),
+        // No site's headers, nobody asked: the search API is all this policy reaches.
+        ..Default::default()
     })
 }
 
@@ -978,7 +980,11 @@ impl Search {
         let Some(policy) = &self.model_policy else {
             return true;
         };
-        if check_egress_url(url, policy, "GET").is_err() {
+        // With `ask` a site off the allow list can still be read, after a yes. Not a grounded
+        // result's redirect link: a yes for its host would not reach the site.
+        if check_egress_url(url, policy, "GET").is_err()
+            && (self.provider.is_some() || site_to_ask(url.as_str(), policy).is_none())
+        {
             return false;
         }
         // The site a grounded result names: a host on the deny list is dropped by name too.

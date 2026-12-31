@@ -683,9 +683,14 @@ OutputCap stageOutputCap(AgentConfig c, ThinkingStage stage, int contextWindowTo
   if (set != null) return OutputCap(tokens: set > 0 ? set : null, derived: false);
   final thinking = resolveThinking(thinkingFor(stage, c.thinking, c.stageThinking));
   if ((thinking.reasoning != null && thinking.reasoning != 'none') || stageReasons(c, stage)) {
-    return c.limits?.whenThinking == 'ceiling'
-        ? OutputCap(tokens: _budgetShares[stage]!.max, derived: false, thinking: true)
-        : const OutputCap(derived: false);
+    if (c.limits?.whenThinking != 'ceiling') return const OutputCap(derived: false);
+    // Never more than half the window: a server refuses a request that cannot fit. (With no
+    // window known the 128k default stands here: every ceiling is under half of a modest one.)
+    return OutputCap(
+      tokens: math.min(_budgetShares[stage]!.max, contextWindowTokens ~/ 2),
+      derived: false,
+      thinking: true,
+    );
   }
   return OutputCap(tokens: _share(contextWindowTokens, stage), derived: true);
 }

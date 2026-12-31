@@ -60,6 +60,7 @@ const servers = (opened: OpenedBackup): McpServerRecord[] =>
 
 /** A notes record as `flutterSettings` / `flutterMcp` leave it for the fixture. */
 const fixtureNotes = (): FlutterNotes => ({
+  ...flutterNotes(),
   leftOut: {},
   ownServerUrl: 'https://llm.example.test/v1',
   serverIds: { maps: 'flutter-mcp-1', docs: 'flutter-mcp-2' },

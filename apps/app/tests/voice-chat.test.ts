@@ -286,9 +286,10 @@ describe('the words said and listened for', () => {
 })
 
 describe('what is stored of it', () => {
-  test('left out: switched off, autopilot on, nothing agreed to', () => {
+  test('left out: offered, autopilot on, nothing agreed to; switched off, it stays off', () => {
     const none = parseSettings('{}')
-    assert.equal(none.voiceChat, false)
+    assert.equal(none.voiceChat, true)
+    assert.equal(parseSettings('{"voiceChat":false}').voiceChat, false)
     assert.equal(none.voiceChatAutopilot, true)
     assert.equal(none.voiceChatAutopilotSeen, false)
     assert.deepEqual(none.voiceChatConsent, [])
@@ -297,13 +298,11 @@ describe('what is stored of it', () => {
   test('from a file or another app: only providers agreed to, a name on one line, known ways', () => {
     const read = parseSettings(
       JSON.stringify({
-        voiceChat: 'yes',
         voiceChatWay: 'telepathy',
         voiceChatName: '  Ada\n\nLovelace ',
         voiceChatConsent: ['google', 'everyone', 7, 'google'],
       }),
     )
-    assert.equal(read.voiceChat, false)
     assert.equal(read.voiceChatWay, undefined)
     assert.equal(read.voiceChatName, 'Ada Lovelace')
     assert.deepEqual(read.voiceChatConsent, ['google'])
@@ -313,7 +312,7 @@ describe('what is stored of it', () => {
 describe('a conversation under way', () => {
   test('counts as running: no update of the app loads the page under it', () => {
     const route = readFileSync(new URL('../src/ui/ChatRoute.tsx', import.meta.url), 'utf8')
-    assert.match(route, /onRunning\(agent\.isRunning \|\| talking\)/)
+    assert.match(route, /onRunning\(agent\.isRunning \|\| unseen \|\| talking\)/)
     assert.match(route, /onTalking=\{setTalking\}/)
   })
 })

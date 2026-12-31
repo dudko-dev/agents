@@ -4,6 +4,16 @@ The extension's own versions (`manifest.json`), newest first. Not published on t
 
 ## Unreleased
 
+- **Settings has a Tools tab**: a switch for each built-in tool, Reading sites (the assistant reads
+  the sites on your list, or any public site), Questions to you, and Approvals.
+- **Sites with keys**: a Bearer token or headers of your own for one site (Settings → Tools). The
+  assistant does not see them, and changes data there only if you allow it.
+- **A thinking level per role**: the Smart and the Balanced cards in Settings → Models each have
+  Thinking.
+- **Long chats are compacted with a model that thinks**, too; a summary that cannot be written no
+  longer stops it, and room is kept for the answer.
+- **A backup carries the new settings** as well: the list of sites, sites with keys (their keys only
+  under the passphrase), questions to you and what the assistant may change when you ask.
 - **A site that is not on your list** is asked about in the chat (Once, Always or No); Always adds
   it to the list in Settings → Tools, marked as added from chat.
 - **The site's whole name is shown** in the bar above the message box.

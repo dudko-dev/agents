@@ -753,6 +753,8 @@ async fn run_agent_node(
                 node_id.clone(),
             );
             let (steer, tools) = (steer, deps.tools.clone());
+            // The inputs of the calls in flight: whether one only reads may depend on them.
+            let inputs: Mutex<HashMap<String, Value>> = Mutex::default();
             Arc::new(move |e: &EventEnvelope| {
                 if let AgentEvent::Error { phase, error, .. } = &e.event
                     && phase == "run"
@@ -770,11 +772,30 @@ async fn run_agent_node(
                     while let AgentEvent::SubagentEvent { event, .. } = inner {
                         inner = &event.event;
                     }
-                    if let AgentEvent::StepToolResult { name, ok: true, .. } = inner
-                        && name != SPAWN_SUBAGENT_TOOL
-                        && tools.get(name).is_some_and(|t| !t.read_only)
+                    if let AgentEvent::StepToolCall {
+                        name,
+                        input,
+                        call_id,
+                        ..
+                    } = inner
                     {
-                        steer.acted(name);
+                        let key = call_id.as_ref().unwrap_or(name).clone();
+                        inputs.lock().unwrap().insert(key, input.clone());
+                    }
+                    if let AgentEvent::StepToolResult {
+                        name,
+                        ok: true,
+                        call_id,
+                        ..
+                    } = inner
+                        && name != SPAWN_SUBAGENT_TOOL
+                    {
+                        let inputs = inputs.lock().unwrap();
+                        let input = inputs.get(call_id.as_ref().unwrap_or(name));
+                        let input = input.unwrap_or(&Value::Null);
+                        if tools.get(name).is_some_and(|t| !t.reads_only(input)) {
+                            steer.acted(name);
+                        }
                     }
                 }
                 emit(AgentEvent::SubagentEvent {
@@ -1492,20 +1513,7 @@ impl GraphReviser {
                 mcp_skills: vec![],
             },
             ApprovalEvents {
-                requested: &move |req| {
-                    emit(AgentEvent::ToolApprovalRequested {
-                        id: req.id.clone(),
-                        name: req.tool_name.clone(),
-                        input: req.input.clone(),
-                        read_only: req.read_only,
-                        step: req.step.clone(),
-                        subagent: req.subagent.clone(),
-                        rule: req.rule.clone(),
-                        summary: None,
-                        skill: None,
-                        mcp_skills: None,
-                    })
-                },
+                requested: &move |req| emit(crate::tools::approval::requested_event(req)),
                 resolved: &move |id, name, approved, reason, automatic| {
                     emit2(AgentEvent::ToolApprovalResolved {
                         id: id.to_string(),

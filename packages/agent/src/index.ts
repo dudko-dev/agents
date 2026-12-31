@@ -199,9 +199,18 @@ export {
   resolveEgressPolicy,
 } from './safe-fetch.ts'
 export type { EgressErrorCode, IEgressPolicy, IResolvedAddress, SafeFetch } from './safe-fetch.ts'
-export type { EgressSite } from './site-consent.ts'
+export type { EgressSite, SiteRunSource } from './site-consent.ts'
 // A site's own headers (`egress.siteHeaders`): access the library sends and the model never sees.
 export type { EgressSiteWrite, IEgressSiteHeaders, SiteHeadersSource } from './site-keys.ts'
+// Its rules, judged without throwing: for a settings form.
+export {
+  SITE_HEADERS_MAX,
+  SITE_HEADER_MAX_CHARS,
+  siteEntryProblem,
+  siteHeaderNameProblem,
+  siteHeaderValueProblem,
+  type SiteEntryProblem,
+} from './site-keys.ts'
 export { createWebFetchTool, createEgressTools, htmlToText, WEB_FETCH_TOOL } from './web-fetch.ts'
 // Search: the web_search tool (the host's function, or Google Search via Gemini grounding through the safe fetch).
 export {

@@ -37,7 +37,10 @@ import { isDeviceStt, type SttChoice } from '../state/use-voice.ts'
 import { PROVIDERS, buildModel } from '../providers/registry.ts'
 import { serverIdOf, type ProviderId, type ServerProviderId } from '../providers/types.ts'
 import { mediaMakerOf, type MediaMaker } from '../models/maker.ts'
-import { onFreeze } from '../state/other-tabs.ts'
+import { isFrozen, onFreeze } from '../state/other-tabs.ts'
+import { siteHeadersOf, useSiteKeys } from '../state/site-keys.ts'
+import type { SiteKeyRecord } from './site-keys.ts'
+import { isEnding } from '../state/work.ts'
 import { getCredential } from '../state/vault.ts'
 import type { Credential } from '../providers/types.ts'
 import { getSessions } from '../state/stores.ts'
@@ -61,7 +64,7 @@ import {
   type HelperProfile,
 } from './helpers.ts'
 import type { ModelFailure } from './use-unavailable.ts'
-import { appRuns, ownRuns } from './runs.ts'
+import { appRuns, modeOfCall, ownRuns } from './runs.ts'
 import { createDocTools } from '../tools/docs/tools.ts'
 import { createSqlTools } from '../tools/sql/tools.ts'
 import { agentRules } from './consent.ts'
@@ -238,6 +241,8 @@ export const useAppAgent = (options: {
    */
   knowledge: { on: boolean; index: KnowledgeService; chats: ChatSource }
   approvalMode: ToolApprovalMode
+  /** The person picked a consent mode in the chat: kept for the next time. */
+  onApprovalMode: (mode: ToolApprovalMode) => void
   /** When the person asks for a picture: ask, always generate, always draw (Settings: Images). */
   pictures: PictureChoice
   locale: string
@@ -288,6 +293,12 @@ export const useAppAgent = (options: {
   egress?: readonly string[]
   /** "Always" on a site the chat asked about: adds it to the list; why not, when it could not. */
   onAllowSite?: (host: string) => string | undefined
+  /**
+   * The sites with a key (Settings → Tools, `site-keys.ts`): `web_fetch` reads each, listed or
+   * not, with its headers, and changes data on those the person permitted. Nothing of them with
+   * the switch off (`egress` absent).
+   */
+  siteKeys?: readonly SiteKeyRecord[] | undefined
   /**
    * Questions to the person (Settings → Tools): the core's `ask_user`. Off, the model is not
    * given it, and neither the instruction nor a tool of the app names it. Absent: on.
@@ -618,19 +629,19 @@ export const useAppAgent = (options: {
 
   // The host's part of the run (`src/host/`: the browser's tabs and pages in the Chrome
   // extension; nothing on the web): its tools, their consent rules, a paragraph of the
-  // instruction. They read the chat's mode and the roles' providers at each call.
-  const modeRef = useRef<ToolApprovalMode>(options.approvalMode)
+  // instruction. They read the calling run's mode and the roles' providers at each call.
   const picksRef = useRef(picks)
   picksRef.current = picks
   const hosted = host.useRunTools({
-    mode: () => modeRef.current,
+    mode: modeOfCall,
     seesPictures: () => seesToolPictures(picksRef.current),
   })
 
   // What the person added - skills, MCP servers' tools, the facts of the memory - is part of the
-  // agent's config, and a change of it rebuilds the agent. Never under a run: a server that
-  // connects, a skill saved in another window, or a fact the assistant saves while it works is
-  // taken up when it has finished - so the system prompt of a run never changes under it.
+  // agent's config, and a change of it rebuilds the agent. Not under the run of the chat shown: a
+  // server that connects, a skill saved in another window, or a fact the assistant saves while it
+  // works is taken up when it has finished. A chat answered unseen keeps the agent its run began
+  // with (the controller's), so it does not hold the change back from the next run.
   const wanted = {
     skills: options.skills,
     mcp: options.mcp,
@@ -664,8 +675,8 @@ export const useAppAgent = (options: {
   // `web_fetch` costs its definition on every call, and a page it reads is thousands of tokens:
   // none in a small window, like the lessons.
   // "Always" on a site adds it to the list while the run that asked goes on - in this tab or in
-  // another. A list that only grew is the next agent's, once no run goes: the agent going is not
-  // made again under its run. Any other change of the list is taken at once - also a site
+  // another. A list that only grew is the next agent's, once the chat shown is not answered: the
+  // agent going is not made again under its run. Any other change of the list is taken at once - also a site
   // "Always" saved that the person takes off again, which the agent going still reads.
   const wantedHosts = compact ? undefined : options.egress
   const saved = useRef(new Set<string>())
@@ -675,24 +686,40 @@ export const useAppAgent = (options: {
   const takenBack = wantedHosts?.length
     ? [...saved.current].filter((host) => !wantedHosts.includes(host))
     : []
+  // A key whose values are not here is no key: the site is read as any other.
+  const siteKeys = useSiteKeys(compact ? undefined : options.siteKeys).filter((k) => !k.missing)
+  // Which hosts have one, and which may be changed: the rest is read at each request. A run that
+  // goes keeps its agent, which `siteHeadersOf` holds to the settings as they are.
+  const keyed = siteKeys.map((k) => `${k.host}${k.write ? '+write' : ''}`).join(' ')
   const readKey = readHosts
-    ? `read:${readHosts.join(' ')}${takenBack.length ? ` not:${takenBack.join(' ')}` : ''}`
+    ? `read:${readHosts.join(' ')}${takenBack.length ? ` not:${takenBack.join(' ')}` : ''}${
+        keyed ? ` keys:${keyed}` : ''
+      }`
     : ''
   const denyKey = hosted?.denyHosts?.join(' ') ?? ''
   const allowSiteRef = useRef(options.onAllowSite)
   allowSiteRef.current = options.onAllowSite
-  /** A site "Always" could not add to the list: said in the chat until dismissed. */
-  const [siteNotSaved, setSiteNotSaved] = useState<{ host: string; full: boolean }>()
-  const onAllowHost = useCallback((host: string) => {
+  /** A site "Always" could not add to the list: said in the chat that asked, until dismissed. */
+  const [notSaved, setNotSaved] = useState<Record<string, { host: string; full: boolean }>>({})
+  const onAllowHost = useCallback((host: string, from?: { sessionId?: string }) => {
     saved.current.add(host)
     const refused = allowSiteRef.current?.(host)
     if (!refused) return
     saved.current.delete(host)
-    setSiteNotSaved({ host, full: refused === 'full' })
+    // (One that names no chat is said in whichever is shown.)
+    const chat = from?.sessionId ?? ''
+    setNotSaved((all) => ({ ...all, [chat]: { host, full: refused === 'full' } }))
   }, [])
   // What the run gets of the web: `web_search` and `web_fetch` (`egress.ts`).
   const web = useMemo(
-    () => webRun({ hosts: readHosts, deny: hosted?.denyHosts, searching, onAllowHost }),
+    () =>
+      webRun({
+        hosts: readHosts,
+        deny: hosted?.denyHosts,
+        searching,
+        onAllowHost,
+        siteHeaders: siteKeys.map(siteHeadersOf),
+      }),
     // `readKey` and `denyKey` stand for the lists.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [searching, readKey, denyKey],
@@ -1044,8 +1071,15 @@ export const useAppAgent = (options: {
   // `RunOptions.thinking`. Changed without a rebuild (the run reads it when it starts).
   const agent = useAgent(config, {
     ...controllerThinking(options.thinking ?? 'auto'),
+    // A chat left goes on answering; how many at once is the host's (`features.chatsAtOnce`).
+    backgroundRuns: { maxRuns: host.features.chatsAtOnce },
     onRunEvent: owned.observe,
     onRunEnd,
+    // Only what the person picked: the mode of a chat shown again is that chat's, not a choice.
+    onApprovalModeChosen: options.onApprovalMode,
+    // While the answers are being ended (a key or a server removed, a restore), and in a tab
+    // that is to start again: no new one; the message stays in the box.
+    runsHeld: () => isEnding() || isFrozen(),
     deps: [
       ready?.key ?? '',
       extrasKey(extras),
@@ -1067,22 +1101,21 @@ export const useAppAgent = (options: {
   // The controller goes with this view (`useAgent`'s effect disposes it, and was declared before
   // this one): what its runs still hold goes too.
   useEffect(() => () => owned.drop(), [owned])
-  modeRef.current = agent.approvalMode as ToolApprovalMode
-  // Another tab deleted everything or restored a backup: this tab starts again, and its run (a
-  // run of THIS tab's: `stop` never reaches another tab's) is stopped first, so that it writes
+  // Another tab deleted everything or restored a backup: this tab starts again, and its runs -
+  // every chat's (`stopAll` never reaches another tab's) - are stopped first, so that they write
   // nothing more (`state/other-tabs.ts`).
-  const stopRef = useRef(agent.stop)
-  stopRef.current = agent.stop
+  const stopRef = useRef(agent.stopAll)
+  stopRef.current = agent.stopAll
   useEffect(() => onFreeze(() => stopRef.current()), [])
   const pending = extrasKey(wanted) !== extrasKey(extras)
   useEffect(() => {
-    if (pending && !agent.isRunning && appRuns.idle()) setExtras(wanted)
+    if (pending && !agent.isRunning) setExtras(wanted)
     // `pending` stands for `wanted`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pending, agent.isRunning, runsOver])
   useEffect(() => {
     if (builtHosts === wantedHosts) return
-    if (!held || (!agent.isRunning && appRuns.idle())) setBuiltHosts(wantedHosts)
+    if (!held || !agent.isRunning) setBuiltHosts(wantedHosts)
   }, [builtHosts, wantedHosts, held, agent.isRunning, runsOver])
 
   // What a run found gone goes to the listings once no run goes: the picks move on then, and
@@ -1136,8 +1169,9 @@ export const useAppAgent = (options: {
     window: facts?.window,
     /** The helpers' profiles in use (for their model's name in the chat). */
     helpers: ready?.helpers.map((h) => h.profile) ?? [],
-    siteNotSaved,
-    dismissSiteNotSaved: () => setSiteNotSaved(undefined),
+    siteNotSaved: notSaved[agent.sessionId] ?? notSaved[''],
+    dismissSiteNotSaved: () =>
+      setNotSaved(({ [agent.sessionId]: _shown, '': _any, ...rest }) => rest),
     ready: Boolean(ready),
     building: Boolean(key) && !ready,
   }

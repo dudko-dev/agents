@@ -239,9 +239,14 @@ Future<KeysPlain> decryptKeys(
   } on FormatException {
     throw const KeysError('damaged', 'not JSON');
   }
-  if (value is! Map || !_exactly(value, const {'providers', 'mcpHeaders'})) {
+  // `siteHeaders`: the web app's sites with keys (version 4 there). This app sends no headers of
+  // a site's own: checked to be what it says, and left out.
+  final siteHeaders = value is Map && value.containsKey('siteHeaders');
+  if (value is! Map ||
+      !_exactly(value, {'providers', 'mcpHeaders', if (siteHeaders) 'siteHeaders'})) {
     throw const KeysError('damaged', 'not the keys of a backup');
   }
+  if (siteHeaders) _stringMaps(value['siteHeaders'], 8192);
   return KeysPlain(
     // A web server's `headers` field is its whole set as one JSON text (8 values of 4096
     // characters, escaped), as the web app's reader takes it: each value's own cap is

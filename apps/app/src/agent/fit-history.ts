@@ -13,6 +13,7 @@ import type { LanguageModel } from 'ai'
 import { TIERS } from '../models/families.ts'
 import type { RolePicks } from '../models/rank.ts'
 import type { ModelInfo } from '../providers/types.ts'
+import { isFrozen } from '../state/other-tabs.ts'
 
 /**
  * A chat switched to a model whose window cannot hold it (the composer's menu, Settings → Models,
@@ -177,11 +178,15 @@ export class FittingStore implements ContextStore {
     if (!view || all.length < view.covered) return all
     return [view.summary, ...all.slice(view.covered)]
   }
-  append(sessionId: string, message: StoredMessage): Promise<void> {
-    return this.inner.append(sessionId, message)
+  // Nothing is written by a tab whose data was deleted or replaced: a run that did not stop when
+  // told would make the database again, or write into the restored one.
+  async append(sessionId: string, message: StoredMessage): Promise<void> {
+    if (isFrozen()) return
+    await this.inner.append(sessionId, message)
   }
   async replace(sessionId: string, messages: StoredMessage[]): Promise<void> {
     this.views.delete(sessionId)
+    if (isFrozen()) return
     await this.inner.replace(sessionId, messages)
   }
   async clear(sessionId: string): Promise<void> {

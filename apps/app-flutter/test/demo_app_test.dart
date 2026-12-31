@@ -222,6 +222,7 @@ Future<DemoAppState> pumpApp(
   UpdateInstaller? updater,
   Future<String> Function()? appVersion,
   WebBuild? webBuild,
+  void Function()? Function(bool Function() losing)? askBeforeLeaving,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -272,6 +273,7 @@ Future<DemoAppState> pumpApp(
     updater: updater,
     appVersion: appVersion,
     webBuild: webBuild,
+    askBeforeLeaving: askBeforeLeaving,
     createAgentWith: (config) {
       h.built.add(config);
       return createAgent(alter?.call(config) ?? config);
@@ -1552,7 +1554,7 @@ void main() {
     expect(h.config.media!.imageInputs, isTrue);
     var chat = chatOf(tester);
     expect(chat.files, isNotNull);
-    expect((chat.showFiles, chat.keepAttachments), (true, true));
+    expect((chat.showFilesPanel, chat.keepAttachments), (true, true));
     expect(chat.longText?.excerptChars, 4000);
     await tester.runAsync(() => chat.files!.write('/notes/kept.md', 'mine'));
     await openSettings(tester, 'tools');
@@ -1587,7 +1589,7 @@ void main() {
     expect(h.config.media!.imageInputs, isFalse);
     await tap(tester, find.byKey(const ValueKey('screen-close')));
     chat = chatOf(tester);
-    expect((chat.showFiles, chat.keepAttachments), (false, false));
+    expect((chat.showFilesPanel, chat.keepAttachments), (false, false));
     expect(chat.longText?.excerptChars, isNull);
     // Deletes nothing: the file is there, and back in the tools when Files is on again.
     expect(chat.files, isNotNull);
@@ -1646,6 +1648,24 @@ void main() {
     expect(find.textContaining('Off: the assistant cannot search your files'), findsOneWidget);
   });
 
+  for (final (window, helpers) in [(compactWindow, false), (compactWindow + 1, true)]) {
+    testWidgets('helpers in a window of $window tokens: ${helpers ? 'offered' : 'none'}', (
+      tester,
+    ) async {
+      final h = await harness(tester);
+      await tester.runAsync(
+        () => SembastRecords.main(h.db).put('settings', {
+          'v': settingsVersion,
+          'set': {'contextWindowTokens': window},
+        }),
+      );
+      final app = await pumpApp(tester, h);
+      expect(app.settings.helpers, isTrue);
+      expect(h.config.compaction?.contextWindowTokens, window);
+      expect(h.config.subagents, helpers ? isNotNull : isNull);
+    });
+  }
+
   testWidgets('a small context window takes the newest notes only, and says how many not', (
     tester,
   ) async {
@@ -1674,7 +1694,9 @@ void main() {
     final h = await harness(tester);
     await pumpApp(tester, h);
     expect(h.config.learning, isNotNull);
-    expect(h.config.subagents?.dynamic, isTrue);
+    final helpers = h.config.subagents?.dynamic as DynamicSubagentsConfig?;
+    expect((helpers?.maxChildren, helpers?.maxConcurrent, helpers?.maxDepth), (4, 2, 1));
+    expect(helpers?.defaultTools, 'read-only');
     expect(h.config.askUser, isNotNull);
     expect((h.config.decisionModel! as DecisionModelSpec).model, decisionModelId);
     expect(h.config.tools!.keys, containsAll(['remember_fact', 'forget_fact']));
@@ -1864,7 +1886,7 @@ void main() {
     expect(chat.transcript.showToolCalls, isTrue);
     expect(chat.transcript.showUsage, isTrue);
     expect(chat.history, isNotNull);
-    expect(chat.showFiles, isTrue);
+    expect(chat.showFilesPanel, isTrue);
     expect(chat.longText?.maxInputChars, 4000);
     expect(chat.locale, 'en');
     await openSettings(tester, 'app');
@@ -1900,7 +1922,7 @@ void main() {
     expect(chat.transcript.showUsage, isFalse);
     expect(chat.showTotalUsage, isFalse);
     expect(chat.history, isNull);
-    expect(chat.showFiles, isFalse);
+    expect(chat.showFilesPanel, isFalse);
     expect(chat.longText, isNull);
     expect(chat.locale, 'de');
     expect(chat.preset, 'paper');

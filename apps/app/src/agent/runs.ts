@@ -1,4 +1,4 @@
-import { toolRunContextOf, type AgentEvent } from '@dudko.dev/agent-web'
+import { toolRunContextOf, type AgentEvent, type ToolApprovalMode } from '@dudko.dev/agent-web'
 import type { AgentRunInfo } from '@dudko.dev/agent-web-react'
 import type { ElicitationQueue, PendingElicitation } from '@dudko.dev/agent-web-react/mcp'
 import { createRunLedger, type RunLedger } from '../capabilities/ledger.ts'
@@ -10,6 +10,13 @@ import type { ModelFailure } from './use-unavailable.ts'
  * nothing that belongs to a run is kept in one place for all of them: a record per run id, made
  * at the run's `run.start` and dropped when the run is over.
  */
+
+/**
+ * The consent mode of the run that makes this call (`HostRunContext.mode`): that of its chat,
+ * never of the chat on screen. A call that names no run is taken for a read-only one.
+ */
+export const modeOfCall = (toolOptions: unknown, readOnly: boolean): ToolApprovalMode =>
+  toolRunContextOf(toolOptions)?.approvalMode?.(readOnly) ?? 'read-only'
 
 /** A failure heard while runs go: a failed model, a search that did not run, a refused picture. */
 export type RunFailure =
@@ -198,6 +205,32 @@ export const routedQuestions =
     const asked = sessionId === undefined ? request : { ...request, sessionId }
     return handler(asked, context)
   }
+
+/**
+ * The servers' questions the chat `sessionId` shows: those its runs asked (a helper's too, known
+ * here by `sessionId`) and those of no run. Without their `runId`, by which the chat component
+ * would judge them again and drop a helper's.
+ */
+export const questionsOf = (all: readonly RunQuestion[], sessionId: string): PendingElicitation[] =>
+  all
+    .filter((question) => question.sessionId === undefined || question.sessionId === sessionId)
+    .map(({ runId: _run, sessionId: _chat, ...question }) => question)
+
+/**
+ * The marks of the chats not shown, with one whose server asks something as waiting for the
+ * person: such a question is kept by the app, so the chat's run does not know of it. The same
+ * object when none does.
+ */
+export const marksWithQuestions = <M extends string>(
+  chats: Readonly<Record<string, M>>,
+  all: readonly RunQuestion[],
+): Readonly<Record<string, M | 'waiting'>> => {
+  const asking = all.flatMap((question) =>
+    question.sessionId && chats[question.sessionId] === 'working' ? [question.sessionId] : [],
+  )
+  if (!asking.length) return chats
+  return { ...chats, ...Object.fromEntries(asking.map((id) => [id, 'waiting' as const])) }
+}
 
 /** The runs of the page's agent (`use-app-agent.ts`); the MCP manager asks it whose a call is. */
 export const appRuns = createAppRuns()

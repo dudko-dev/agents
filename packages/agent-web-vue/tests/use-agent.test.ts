@@ -660,3 +660,52 @@ test('vue: backgroundRuns - a chat goes on, is marked and followed; runRefusal, 
   assert.equal((await other)?.stopped, true)
   second.unmount()
 })
+
+// ── the controller ───────────────────────────────────────────────────────
+
+test('vue: the controller is exposed - a voice conversation drives it: record, showSpoken, askAboutWrites, decide', async () => {
+  let inSetup: unknown = 'not asked'
+  const { agent: a, unmount } = mountAgent(
+    // The model's every answer outside the stages is one word: `decide`'s.
+    [base(plain('yes'), { memory: new IndexedDBStore({ dbName: unique('memory') }) })],
+    (early) => (inSetup = early.controller.value),
+  )
+  assert.equal(inSetup, undefined, 'none before the mount')
+  const controller = a.controller.value!
+  await ready(a)
+  assert.equal(controller.agent, a.agent.value)
+  // Every other method of the controller is forwarded as it is.
+  assert.deepEqual(
+    Object.entries(controller)
+      .filter(([name, value]) => typeof value === 'function' && !(name in a))
+      .map(([name]) => name)
+      .sort(),
+    [
+      'askAboutWrites',
+      'decide',
+      'dispose',
+      'followRefusals',
+      'getSnapshot',
+      'record',
+      'showSpoken',
+      'subscribe',
+      'update',
+    ],
+  )
+
+  assert.equal(controller.record({ user: 'what is said', assistant: 'what is answered' }), true)
+  await until(() => a.messages.value.length === 2, 'the exchange in the transcript')
+  controller.showSpoken(a.messages.value[1].id, 'what is')
+  assert.equal(a.messages.value[1].content, 'what is')
+  const release = controller.askAboutWrites()
+  assert.equal(typeof release, 'function')
+  release!()
+  const chosen = await controller.decide({
+    question: 'Is it said?',
+    options: [{ id: 'yes' }, { id: 'no' }],
+    context: 'what is said',
+  })
+  assert.equal(chosen, 'yes')
+  unmount()
+  assert.equal(controller.disposed, true, 'the scope disposes it')
+})

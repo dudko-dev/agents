@@ -61,7 +61,13 @@ const OLD: { file: string; source: string; note: string }[] = [
       ['v3', 'web-v3', 'the web app, version 3 (notes and lessons)'],
       ['v3_keys', 'web-v3-keys', 'the web app, version 3, with keys under a passphrase'],
       ['damaged', 'web-damaged', 'the web app: the manifest counts three chats, there are two'],
-      ['newer', 'web-newer', 'the web app: a version 4'],
+      [
+        'newer',
+        'web-newer',
+        'the web app: a version-4 manifest over a version-3 file (read since version 4 is)',
+      ],
+      ['newer5', 'web-newer5', 'the web app: a version 5'],
+      ['v4_sites', 'web-v4-sites', "the web app, version 4: a site's headers under the passphrase"],
     ] as const
   ).map(([from, to, note]) => ({
     file: `old/${to}.zip`,
