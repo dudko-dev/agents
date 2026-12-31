@@ -3686,7 +3686,7 @@ void main() {
     await pumpApp(tester, h, servers: servers);
     await openSettings(tester, 'mcp');
     final dialog = find.byKey(const ValueKey('confirm-dialog'));
-    await tap(tester, find.text('Remove this server'));
+    await tap(tester, find.text('Remove'));
     expect(
       find.descendant(
         of: dialog,
@@ -3696,9 +3696,58 @@ void main() {
     );
     await tap(tester, find.descendant(of: dialog, matching: find.text('Cancel')));
     expect(servers.server('notes'), isNotNull);
-    await tap(tester, find.text('Remove this server'));
+    await tap(tester, find.text('Remove'));
     await tap(tester, find.descendant(of: dialog, matching: find.text('Remove')).last);
     expect(servers.server('notes'), isNull);
+  });
+
+  testWidgets('an MCP tool set to Block is not offered to the model', (tester) async {
+    final h = await harness(tester);
+    Map<String, Object?> result(String method) => method == 'initialize'
+        ? {
+            'protocolVersion': '2025-06-18',
+            'capabilities': {'tools': <String, Object?>{}},
+            'serverInfo': {'name': 'fake', 'version': '1'},
+          }
+        : {
+            'tools': [
+              for (final name in ['look', 'wipe'])
+                {
+                  'name': name,
+                  'inputSchema': {'type': 'object'},
+                },
+            ],
+          };
+    final servers = McpServers(
+      vault: MemoryVaultForTests(),
+      redirectUrl: 'https://agent.dudko.dev/app-flutter/oauth-native',
+      httpClient: MockClient((r) async {
+        if (r.method != 'POST') return http.Response('', r.method == 'DELETE' ? 200 : 405);
+        final message = jsonDecode(r.body) as Map;
+        if (message['id'] == null) return http.Response('', 202);
+        return http.Response(
+          jsonEncode({
+            'jsonrpc': '2.0',
+            'id': message['id'],
+            'result': result(message['method'] as String),
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    await tester.runAsync(
+      () => servers.add(const McpServerSpec(name: 'notes', url: 'https://mcp.example/mcp')),
+    );
+    await pumpApp(tester, h, servers: servers);
+    expect(h.config.tools!.keys, containsAll(['notes__look', 'notes__wipe']));
+    await tester.runAsync(
+      () => servers.setToolPermission('notes', 'notes__wipe', ToolPermission.deny),
+    );
+    await settle(tester);
+    expect(h.config.tools!.keys, contains('notes__look'));
+    expect(h.config.tools!.keys, isNot(contains('notes__wipe')));
+    expect(h.config.toolApproval!.rules!['notes__wipe'], ToolPermission.deny);
   });
 
   testWidgets('every feature of the chat has a switch in its tab that takes it away', (

@@ -1786,7 +1786,7 @@ class DemoAppState extends State<DemoApp> {
     final withRoles = onDevice
         ? picked
         : ownServerConfig(picked, picks: roles, server: _model.server != null);
-    final withMcp = _settings.mcp ? _deps.mcp.applyTo(withRoles) : withRoles;
+    final withMcp = _settings.mcp ? _withoutBlocked(_deps.mcp.applyTo(withRoles)) : withRoles;
     final full = forWindow(onDevice ? withMcp : _withSearch(withMcp));
     // The assistant changes the app's settings, each change asked (`self_settings.dart`); the
     // core keeps these tools from helpers.
@@ -2530,6 +2530,24 @@ class DemoAppState extends State<DemoApp> {
             host: blocked.host,
             write: blocked.write,
           );
+  }
+
+  /// An MCP tool set to "Block" is not offered to the model at all (the web app's
+  /// `withoutBlocked`); its rule stays in the consent gate, for an MCP App's calls.
+  AgentConfig _withoutBlocked(AgentConfig config) {
+    final mcp = _deps.mcp;
+    final offered = mcp.tools;
+    final blocked = {
+      for (final MapEntry(:key, :value) in mcp.toolRules.entries)
+        if (value == ToolPermission.deny && offered.containsKey(key)) key,
+    };
+    if (blocked.isEmpty) return config;
+    return config.copyWith(
+      tools: {
+        for (final MapEntry(:key, :value) in (config.tools ?? const {}).entries)
+          if (!blocked.contains(key)) key: value,
+      },
+    );
   }
 
   UndoSkillStore? _lessonStore;
@@ -4407,7 +4425,16 @@ class DemoAppState extends State<DemoApp> {
       builder: (context, child) => Directionality(
         textDirection: appTextDirection(appLanguage),
         child: AgentLabelsScope(
-          labels: AgentLabels.forLocale(s.lang),
+          // The MCP panel in the web app's words.
+          labels: AgentLabels.forLocale(s.lang).withOverrides({
+            'mcpRemove': tr('mcp.remove'),
+            'mcpReadOnly': tr('mcp.readOnly'),
+            'mcpDestructive': tr('mcp.tool.destructive'),
+            'mcpPermission.default': tr('mcp.perm.mode'),
+            'mcpPermission.allow': tr('mcp.perm.allow'),
+            'mcpPermission.ask': tr('mcp.perm.ask'),
+            'mcpPermission.deny': tr('mcp.perm.deny'),
+          }),
           child: AgentChatThemeScope(
             theme: chat,
             child: DemoLookScope(
