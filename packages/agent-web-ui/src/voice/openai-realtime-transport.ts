@@ -1,6 +1,7 @@
 import type { VoiceSource } from './approvals.js'
 import { CHARACTER, createClipPlayer, newClip, OUT, wordsUpTo, type Clip } from './clip-player.js'
 import { createHostSpeech } from './host-speech.js'
+import { createOpeningGuard } from './opening.js'
 import { createOpenAIRealtimeAudio } from './openai-realtime-audio.js'
 import {
   connectOpenAIRealtime,
@@ -92,6 +93,12 @@ export interface OpenAIRealtimeTransportOptions extends RealtimeAudioOptions {
    * Without it the model reads them, and a question it reads otherwise than written is refused.
    */
   synthesize?: SynthesizeSpeech
+  /**
+   * The first this many ms the assistant is heard in a conversation, its own sound cannot
+   * interrupt it: the browser's echo canceller has not settled yet. Silence is sent in place of
+   * the microphone's sound meanwhile (default 2500; 0: none).
+   */
+  openingGuardMs?: number
   /** The microphone and the loudspeaker (default `createOpenAIRealtimeAudio(options)`). */
   createAudio?: () => RealtimeAudio
   /** Default: the page's `WebSocket`. */
@@ -323,6 +330,7 @@ export const createOpenAIRealtimeTransport = (
       },
     })
     const { heardOf, pump } = player
+    const openingGuard = createOpeningGuard(options.openingGuardMs)
     const host = createHostSpeech({
       player,
       audio,
@@ -745,6 +753,8 @@ export const createOpenAIRealtimeTransport = (
     }
     const hearMicrophone = (pcm: Int16Array) => {
       if (closed) return
+      // The first words come back before the echo canceller has settled: silence goes instead.
+      if (openingGuard.covers(pcm.length / OUT, player.sounding)) pcm = new Int16Array(pcm.length)
       const at = now()
       kept.push({ pcm, at })
       const from = Math.max(

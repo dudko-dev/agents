@@ -49,6 +49,14 @@ export const fakeLive = (clock: ReturnType<typeof fakeClock>) => {
     get messages() {
       return this.sent.slice(1).filter((m) => !m.realtimeInput?.audio)
     }
+    /** How much of the sound it was sent was not silence, in ms. */
+    get loudMs() {
+      return this.sent
+        .filter((m) => m.realtimeInput?.audio)
+        .map((m) => Buffer.from(m.realtimeInput.audio.data, 'base64'))
+        .filter((bytes) => bytes.some((b) => b !== 0))
+        .reduce((ms, bytes) => ms + bytes.length / 2 / 16, 0)
+    }
     get audioMs() {
       return this.sent
         .filter((m) => m.realtimeInput?.audio)
@@ -148,10 +156,10 @@ export const fakeLive = (clock: ReturnType<typeof fakeClock>) => {
     audio,
     createAudio,
     /** The microphone hears `ms` of something, while the clock runs. */
-    async hear(ms: number) {
+    async hear(ms: number, level = 0) {
       for (let t = 0; t < ms; t += 40) {
         await clock.advance(40)
-        onAudio?.(new Int16Array(640))
+        onAudio?.(new Int16Array(640).fill(level))
       }
       await settled()
     },

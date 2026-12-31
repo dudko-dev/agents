@@ -108,6 +108,8 @@ const setup = (
     createAudio: () => audio.element,
     objectUrl: audio.objectUrl,
     now: clock.now,
+    // Barge-in from the first word; the guard of the opening has its own test.
+    openingGuardMs: 0,
     ...options,
   })
   const session = createVoiceSession({
@@ -206,6 +208,31 @@ test('barge-in: the answer stops and the transcript gets exactly what was said',
   h.mic.say('Wait, only December')
   await h.feed(h.mic, false, 800)
   assert.equal(h.heard.at(-1)?.text, 'Wait, only December')
+})
+
+test('the first sound of a conversation cannot be spoken over', async () => {
+  const h = setup({ openingGuardMs: undefined })
+  await h.session.start()
+  await h.say('What is new?')
+  assert.equal(h.session.getSnapshot().status, 'speaking')
+  await h.feed(h.mic, true, 2400)
+  assert.equal(h.of('barge-in').length, 0, 'its own voice, say, come back')
+  assert.equal(h.of('user').length, 1, 'and no words are made of it')
+  await h.feed(h.mic, true, 600)
+  assert.equal(h.of('barge-in').length, 1, 'after 2.5 s of it the person is heard')
+  h.mic.say('Wait, only December')
+  await h.feed(h.mic, false, 800)
+  assert.equal(h.heard.at(-1)?.text, 'Wait, only December')
+})
+
+test('what is said right after the first sound is heard', async () => {
+  const h = setup({ openingGuardMs: undefined })
+  await h.session.start()
+  await h.say('What is new?')
+  for (let i = 0; i < 3; i++) await h.audio.end()
+  await h.feed(h.mic, false, 400)
+  await h.say('And in December?')
+  assert.equal(h.heard.at(-1)?.text, 'And in December?')
 })
 
 test('an "uh-huh" under the agent’s voice does not stop it, and is not sent anywhere', async () => {

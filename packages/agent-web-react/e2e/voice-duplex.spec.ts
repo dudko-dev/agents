@@ -96,7 +96,8 @@ test('the microphone is heard, the answer plays and stops when it is spoken over
     data: Buffer.from(tone.buffer).toString('base64'),
   })
   await expect.poll(() => page.evaluate(() => window.duplex.state().status)).toBe('speaking')
-  await page.waitForTimeout(2000)
+  // Nobody can speak over the first 2.5 s of a conversation's sound.
+  await page.waitForTimeout(4000)
   words('three', 'user', 'Thank you.')
   await expect.poll(() => page.evaluate(() => window.duplex.said)).toHaveLength(2)
 
@@ -107,7 +108,7 @@ test('the microphone is heard, the answer plays and stops when it is spoken over
   expect(errors).toEqual([])
   expect(said).toEqual(['What time is it?', 'Thank you.'])
   expect(bargeIns).toBe(1)
-  // About two of the ten seconds.
+  // About four of the ten seconds.
   expect(answers[0]).toMatch(/^It is/)
   expect(answers[0]).not.toMatch(/city/)
 

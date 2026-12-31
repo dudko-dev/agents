@@ -4,6 +4,7 @@
  */
 
 import { keepRunning } from './audio-context.js'
+import { createLead } from './opening.js'
 
 /** What the Live API hears: 16-bit PCM, mono, at this rate. */
 export const GEMINI_LIVE_INPUT_RATE = 16_000
@@ -82,9 +83,6 @@ export const GEMINI_LIVE_CAPTURE_WORKLET = `registerProcessor('dd-gemini-live-ca
 })
 `
 
-/** Sound given now starts this much later, so that the next piece arrives in time. */
-const LEAD_S = 0.05
-
 export const createGeminiLiveAudio = (options: GeminiLiveAudioOptions = {}): GeminiLiveAudio => {
   let closed = false
   let stream: MediaStream | undefined
@@ -94,6 +92,7 @@ export const createGeminiLiveAudio = (options: GeminiLiveAudioOptions = {}): Gem
   /** What has played out and is no longer in `nodes`. */
   let past = 0
   let next = 0
+  const startOf = createLead()
 
   const microphone = () =>
     navigator.mediaDevices.getUserMedia({
@@ -172,7 +171,7 @@ export const createGeminiLiveAudio = (options: GeminiLiveAudioOptions = {}): Gem
       node.buffer = buffer
       node.connect(output.destination)
       const { currentTime } = output
-      if (next < currentTime) next = currentTime + LEAD_S
+      next = startOf(next, currentTime)
       node.start(next)
       nodes.push({ node, at: next, duration: buffer.duration })
       next += buffer.duration

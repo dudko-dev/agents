@@ -7,6 +7,7 @@ import {
   type VoiceFrame,
 } from './endpointer.js'
 import type { TranscribeAudio } from './recognizer.js'
+import { createOpeningGuard } from './opening.js'
 import { MicError, startRecording, type RecordedAudio, type Recording } from './record.js'
 import { createSentenceSegmenter } from './sentences.js'
 import { languageOfText, speakableText } from './speak.js'
@@ -62,6 +63,12 @@ export interface ChainedTransportOptions extends Pick<
   lang?: string
   /** When an utterance ends. */
   endpointer?: EndpointerOptions
+  /**
+   * The first this many ms the assistant is heard in a conversation, its own sound cannot
+   * interrupt it: the browser's echo canceller has not settled yet. What the owner's microphone
+   * hears meanwhile is not taken for speech (default 2500; 0: none).
+   */
+  openingGuardMs?: number
   /** A monotonic clock in ms (default `performance.now`; tests). */
   now?: () => number
 }
@@ -131,6 +138,7 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
     let ids = 0
     let held = false
     let turn: Turn | undefined
+    const openingGuard = createOpeningGuard(options.openingGuardMs)
     /** Utterances of others waiting for their answer. */
     const waiting: { text: string; source: VoiceSource }[] = []
     const closed = () => closing.signal.aborted
@@ -376,6 +384,9 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
 
       const push = (frame: VoiceFrame) => {
         if (closed()) return
+        // The first words come back before the echo canceller has settled: not speech.
+        if (source === 'owner' && openingGuard.covers(frame.ms, queue.speaking))
+          frame = { ...frame, speech: false }
         if (source === 'owner') queue.hear(frame)
         // When the frame was heard, not when it came.
         const end = now() - lagOf(frame)

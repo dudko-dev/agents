@@ -16,6 +16,7 @@ import {
   type LiveServerMessage,
 } from './gemini-live-connection.js'
 import { readWithGeminiLive } from './gemini-live-reader.js'
+import { createOpeningGuard } from './opening.js'
 import type { SynthesizeSpeech } from './speak.js'
 import type { SpokenText, VoiceTransport, VoiceTransportHandlers } from './transport.js'
 
@@ -81,6 +82,12 @@ export interface GeminiLiveTransportOptions extends GeminiLiveAudioOptions {
    * Without it Gemini reads them, and a question it reads otherwise than written is refused.
    */
   synthesize?: SynthesizeSpeech
+  /**
+   * The first this many ms the assistant is heard in a conversation, its own sound cannot
+   * interrupt it: the browser's echo canceller has not settled yet. Silence is sent in place of
+   * the microphone's sound meanwhile (default 2500; 0: none).
+   */
+  openingGuardMs?: number
   /** The microphone and the loudspeaker (default `createGeminiLiveAudio(options)`). */
   createAudio?: () => GeminiLiveAudio
   /** Default: the page's `WebSocket`. */
@@ -363,8 +370,11 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
         ? Math.min(clip.samples, playing.base + Math.round(audio.playedMs() * OUT))
         : clip.heard
 
+    /** Something of the assistant's comes out of the loudspeaker now. */
+    const sounding = () => !!playing && heardOf(playing.clip) < playing.clip.samples
     /** Something that may be spoken over is being heard right now. */
-    const audible = () => !!playing && !asking() && heardOf(playing.clip) < playing.clip.samples
+    const audible = () => sounding() && !asking()
+    const openingGuard = createOpeningGuard(options.openingGuardMs)
 
     /** Stop what plays, to go on from there or not at all. */
     const halt = () => {
@@ -915,6 +925,8 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
     }
     const hearMicrophone = (pcm: Int16Array) => {
       if (closed) return
+      // The first words come back before the echo canceller has settled: silence goes instead.
+      if (openingGuard.covers(pcm.length / IN, sounding())) pcm = new Int16Array(pcm.length)
       if (live) return sendAudio(pcm, now())
       // Nobody was told yet that it listens.
       if (!opened) return
