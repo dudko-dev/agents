@@ -5,6 +5,8 @@
 - **`limits.whenThinking: 'ceiling'` never asks for more than half the context window.** On a
   server with a small window the stage's largest default cap was more than a request can hold, and
   the server refused it.
+- `siteEntryProblem`, `siteHeaderNameProblem` and `siteHeaderValueProblem` judge a site's headers
+  without throwing, for a settings form, with `siteHeadersMax` and `siteHeaderMaxChars`.
 - **A thinking level is sent to DeepSeek, Kimi, Qwen and your own server as the browser core sends
   it.** DeepSeek and Kimi models were sent levels they do not have (`'medium'`, `'xhigh'`); they
   now get an effort they have, or `thinking` on or off (README, "Where the Dart port differs").

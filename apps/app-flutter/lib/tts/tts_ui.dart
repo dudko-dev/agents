@@ -349,7 +349,7 @@ class ReadOtherNotice extends StatelessWidget {
   final VoidCallback onDismiss;
 
   @override
-  Widget build(BuildContext context) => _ReadNotice(
+  Widget build(BuildContext context) => ComposerNotice(
     boxKey: const ValueKey('read-other-language'),
     dismissKey: const ValueKey('read-other-dismiss'),
     text: voiceModelOther(model),
@@ -364,7 +364,7 @@ class ReadReplacedNotice extends StatelessWidget {
   final VoidCallback onDismiss;
 
   @override
-  Widget build(BuildContext context) => _ReadNotice(
+  Widget build(BuildContext context) => ComposerNotice(
     boxKey: const ValueKey('read-replaced'),
     dismissKey: const ValueKey('read-replaced-dismiss'),
     text: tr('voice.readReplaced', {'provider': provider}),
@@ -372,9 +372,10 @@ class ReadReplacedNotice extends StatelessWidget {
   );
 }
 
-/// A line about the last reading, above the composer until dismissed.
-class _ReadNotice extends StatelessWidget {
-  const _ReadNotice({
+/// A line about what happened, above the composer until dismissed.
+class ComposerNotice extends StatelessWidget {
+  const ComposerNotice({
+    super.key,
     required this.boxKey,
     required this.dismissKey,
     required this.text,

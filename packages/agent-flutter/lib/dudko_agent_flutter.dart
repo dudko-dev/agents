@@ -15,6 +15,9 @@ export 'package:dudko_agent/dudko_agent.dart'
 
 export 'src/canvas/geometry.dart';
 export 'src/canvas/labels.dart';
+// For a host's own model picker: the rows as the chat's lists them, and the pinned and recent.
+export 'src/composer/model_search.dart'
+    show PickerModel, PickerRow, pickerRows, pinnedMax, recentMax, togglePin, withRecent;
 export 'src/controller/controller.dart';
 export 'src/controller/hidden_chats.dart' show ChatActivity, HiddenChatFollower;
 export 'src/controller/local_controller.dart';

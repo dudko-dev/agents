@@ -471,7 +471,7 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
           ...(sites.length ? {} : { siteHeaders: {} }),
         }
         if (flutter) {
-          const mapped = checkFlutterKeys(opened, servers, flutter)
+          const mapped = checkFlutterKeys(opened, servers, flutter, sites)
           keys = mapped.keys
           keysLeft = mapped.leftOut
         } else keys = checkKeys(opened, servers, sites)

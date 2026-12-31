@@ -534,7 +534,8 @@ a CRC that does not match. The limits are in `x-limits`: 64 MiB an entry, 10 MiB
 **The two old formats.** The reader takes `agent.dudko.dev/app-backup` v1 to v4 (the web app: no
 facts before v2, no lessons before v3, the headers of sites with keys under the passphrase from v4,
 the counts one way) and `agent.dudko.dev/flutter-demo-backup`
-v1 (counts both ways, one model at most). The writer writes the shared format only. Archives made by
+v1 (counts both ways, one model at most; the headers of sites with keys under the passphrase, a
+field that is there only when there are any). The writer writes the shared format only. Archives made by
 the apps' own writers are in [`fixtures/backup/old`](fixtures/backup/old): **frozen copies**, never
 regenerated (the generator copies the app's file once, and the hash is checked; the test also checks
 that the app's file is still the same while the app has it). What each app makes of each readable

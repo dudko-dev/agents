@@ -38,6 +38,7 @@ import '../memory/store.dart';
 import '../servers/gateway.dart';
 import '../servers/server_secrets.dart' show serverRefPattern, serverSecretType;
 import '../settings/demo_settings.dart';
+import '../settings/site_keys.dart';
 import '../skills/import.dart';
 import '../skills/store.dart';
 import '../skills/unzip.dart';
@@ -682,6 +683,24 @@ class BackupKey {
     headers[e.key] = {...e.value};
   }
   return (keys: keys, headers: headers);
+}
+
+/// The header values of the sites with keys as the passphrase opened them: each for a site of
+/// the backup's settings ([sites]), under exactly its record's names, each a value the core
+/// sends. Anything else: `damaged`.
+Map<String, Map<String, String>> checkSiteValues(
+  Map<String, Map<String, String>> siteHeaders,
+  List<SiteKeyRecord> sites,
+) {
+  final out = <String, Map<String, String>>{};
+  for (final e in siteHeaders.entries) {
+    final record = sites.where((s) => s.host == e.key).firstOrNull;
+    if (record == null || !fitsRecord(record, e.value)) {
+      throw BackupError('damaged', 'the keys do not fit this backup');
+    }
+    out[e.key] = {...e.value};
+  }
+  return out;
 }
 
 /// A gateway secret a request takes: the token, or the Access service token's two parts.

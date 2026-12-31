@@ -87,6 +87,13 @@
       "source": "apps/app/tests/fixtures/flutter-backup/newer.zip"
     },
     {
+      "file": "old/flutter-v1-sites.zip",
+      "group": "old",
+      "note": "the Flutter app, version 1: a site's headers under the passphrase",
+      "sha256": "3842337d251e386432e4309bde5ec502ee063a99cea6adfb16a68b5697927fa3",
+      "source": "apps/app/tests/fixtures/flutter-backup/v1_sites.zip"
+    },
+    {
       "file": "new/full-web.zip",
       "group": "new",
       "note": "made by the web app: every part, the keys under the passphrase",

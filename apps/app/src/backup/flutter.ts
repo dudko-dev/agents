@@ -4,6 +4,7 @@ import { QWEN_REGIONS } from '../providers/qwen.ts'
 import type { Region } from '../providers/def.ts'
 import { MCP_LIMITS, serverNameOf, type McpServerRecord } from '../mcp/servers.ts'
 import { APPEARANCES, type Appearance } from '../state/settings.ts'
+import type { SiteKeyRecord } from '../agent/site-keys.ts'
 import { EGRESS_ALLOW_MAX } from '../agent/egress.ts'
 import { DECISION_MODELS } from '../agent/decision-models.ts'
 import { BOUNDS } from '../agent/tuning.ts'
@@ -14,7 +15,7 @@ import {
   parseModelUse,
   type ModelUse,
 } from '../providers/servers.ts'
-import { SERVER_ID } from '../providers/types.ts'
+import { SERVER_ID, type ProviderId } from '../providers/types.ts'
 import { BACKUP_FORMAT, BACKUP_LIMITS, type Manifest } from './format.ts'
 import { checkKeys, type CheckedKeys } from './read.ts'
 import { KeysError, type KeysPlain } from './keys.ts'
@@ -232,8 +233,8 @@ const FLUTTER_DEFAULTS: Record<string, unknown> = {
   theme: 'dark',
   deviceImageModel: 'lcm-dreamshaper-v7',
   readModel: 'kokoro-82m-en',
-  decision: true,
   decisionBy: 'google',
+  decisionModel: '',
 }
 
 /** The gateway's provider id in both apps, and the names its two secrets are kept under there. */
@@ -253,6 +254,7 @@ const KINDS: Record<string, 'string' | 'boolean' | 'int' | 'strings' | 'hosts'> 
   deviceImageModel: 'string',
   decision: 'boolean',
   decisionBy: 'string',
+  decisionModel: 'string',
   approvalMode: 'string',
   thinking: 'string',
   lang: 'string',
@@ -576,6 +578,8 @@ export const flutterSettings = (
   // Empty is a choice too: any public host.
   if (typeof s.egressAllow === 'string') out.egressAllow = s.egressAllow
   if (Array.isArray(s.egressFromChat)) out.egressFromChat = s.egressFromChat
+  // The sites with keys: the same record (`checkSettings` holds it to this app's rules).
+  if (Array.isArray(s.siteKeys) && s.siteKeys.length) out.siteKeys = s.siteKeys
   if (Array.isArray(s.selfSettingsOff)) out.selfSettingsOff = s.selfSettingsOff
   flutterVoiceChat(s, out)
   if (flag('helpers') !== undefined) out.subagents = flag('helpers')
@@ -629,18 +633,41 @@ export const flutterSettings = (
     if (id) out.embeddingModel = { provider: semantic, id }
   }
   if (semantic && flag('semanticSearch') !== undefined) out.semanticSearch = flag('semanticSearch')
-  // The fine settings of a run this app has (`agentPrefs`), within this app's bounds; 0 is "no
-  // cap" there, none here.
-  const prefs: Record<string, number | false> = {}
+  /** A model of its choices, when its provider is here. */
+  const choice = (v: unknown): { provider: string; id: string } | undefined => {
+    if (!isRecord(v) || typeof v.provider !== 'string' || typeof v.id !== 'string') return undefined
+    const { provider, id } = v
+    const here =
+      CLOUD.includes(provider) ||
+      (provider === GATEWAY && !!notes.gateway) ||
+      servers.some((x) => `local:${x.id}` === provider)
+    return here && id && id.length <= 200 ? { provider, id } : undefined
+  }
+  // The fine settings of a run (`agentPrefs`), within this app's bounds; 0 is "no cap" for the
+  // tool calls and the tokens there, and none for the revisions and the helpers.
+  const prefs: Record<string, number | false | { provider: string; id: string }> = {}
   for (const k of ['maxIterations', 'maxToolCalls', 'maxTotalTokens'] as const) {
     const n = s[k]
     if (typeof n === 'number' && n > 0)
       prefs[k] = Math.min(BOUNDS[k].max, Math.max(BOUNDS[k].min, n))
   }
+  for (const k of ['maxPlanSteps', 'maxRevisions', 'helpersPerRun', 'stepTimeoutSec'] as const) {
+    const n = s[k]
+    if (typeof n === 'number') prefs[k] = Math.min(BOUNDS[k].max, Math.max(BOUNDS[k].min, n))
+  }
+  if (typeof s.compactionThreshold === 'number')
+    prefs.threshold = Math.min(
+      BOUNDS.threshold.max,
+      Math.max(BOUNDS.threshold.min, s.compactionThreshold),
+    )
+  const summariser = choice(s.summariser)
+  if (summariser) prefs.summariser = summariser
   if (flag('autoCompact') === false) prefs.compaction = false
   // On there is Auto here: named without a value.
   const compacts = flag('autoCompact') === true ? { compaction: undefined } : {}
-  const named = { ...prefs, ...compacts }
+  // Its '' is the Auto summariser, named the same way.
+  const answers = s.summariser === '' ? { summariser: undefined } : {}
+  const named = { ...prefs, ...compacts, ...answers }
   if (Object.keys(named).length) out.agentPrefs = named
   // The look: one of the Flutter app's four is one of this app's four; any other stays standard.
   const parts = ['preset', 'skin', 'theme'] as const
@@ -655,19 +682,14 @@ export const flutterSettings = (
   if (enabled) out.skillsOff = skillNames.filter((n) => !enabled.includes(n))
   notes.skillNames = [...skillNames]
   out.roles = roles
+  // The picker's pinned and recent models.
+  for (const key of ['pinnedModels', 'recentModels'] as const) {
+    const list = s[key]
+    if (Array.isArray(list)) out[key] = list.flatMap((m) => choice(m) ?? [])
+  }
   // The role choices (its `modelRoles`, from version 0.0.8): of the providers that are here.
   if (isRecord(s.modelRoles)) {
     const { roles: tiers, across, chat } = s.modelRoles
-    const choice = (v: unknown): { provider: string; id: string } | undefined => {
-      if (!isRecord(v) || typeof v.provider !== 'string' || typeof v.id !== 'string')
-        return undefined
-      const { provider, id } = v
-      const here =
-        CLOUD.includes(provider) ||
-        (provider === GATEWAY && !!notes.gateway) ||
-        servers.some((x) => `local:${x.id}` === provider)
-      return here && id && id.length <= 200 ? { provider, id } : undefined
-    }
     const roleModels: Record<string, { provider: string; id: string }> = {}
     for (const tier of ['smart', 'medium', 'cheap']) {
       const model = choice(isRecord(tiers) ? tiers[tier] : undefined)
@@ -678,14 +700,17 @@ export const flutterSettings = (
     const one = choice(chat)
     if (one) out.chatModel = one
   }
-  // Decisions: on by default in the Flutter app, off here until chosen. Carried only where it
-  // was chosen there: a default is nobody's choice, and here it would switch something on.
-  if (Object.hasOwn(s, 'decision') || Object.hasOwn(s, 'decisionBy')) {
-    out.decisionRole = !(flag('decision') ?? FLUTTER_DEFAULTS.decision)
-      ? undefined
-      : (text('decisionBy') ?? FLUTTER_DEFAULTS.decisionBy) === 'device'
-        ? { engine: 'device' }
-        : { engine: 'provider', model: { provider: 'google', id: DECISION_MODELS.google!.model } }
+  // Decisions: off by default in both apps. Carried only where the switch was set there: who
+  // answers, picked without it, switches nothing on or off. A cloud provider with its decision
+  // model, a server of the backup with the model chosen there, or the device.
+  if (Object.hasOwn(s, 'decision')) {
+    const by = (text('decisionBy') ?? FLUTTER_DEFAULTS.decisionBy) as string
+    const id = servers.some((x) => `local:${x.id}` === by)
+      ? text('decisionModel')
+      : DECISION_MODELS[by as ProviderId]?.model
+    if (!flag('decision')) out.decisionRole = undefined
+    else if (by === 'device') out.decisionRole = { engine: 'device' }
+    else if (id) out.decisionRole = { engine: 'provider', model: { provider: by, id } }
   }
   // The roles' thinking levels: the same name and shape (`parseSettings` checks them).
   if (isRecord(s.roleTuning)) out.roleTuning = s.roleTuning
@@ -849,6 +874,7 @@ export const checkFlutterKeys = (
   plain: KeysPlain,
   servers: readonly McpServerRecord[],
   notes: FlutterNotes,
+  sites: readonly SiteKeyRecord[] = [],
 ): { keys: CheckedKeys; leftOut: number } => {
   const damaged = () => new KeysError('damaged', 'the keys do not fit this backup')
   const providers: KeysPlain['providers'] = {}
@@ -930,5 +956,6 @@ export const checkFlutterKeys = (
     if (!id) throw damaged()
     mcpHeaders[id] = headers
   }
-  return { keys: checkKeys({ providers, mcpHeaders }, servers), leftOut }
+  const { siteHeaders } = plain
+  return { keys: checkKeys({ providers, mcpHeaders, siteHeaders }, servers, sites), leftOut }
 }
