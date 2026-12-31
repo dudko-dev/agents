@@ -248,7 +248,8 @@ handle off; to keep the widths across visits:
   dismissible;
 - **"+"**, **Ctrl+V** and **drag & drop** for files and images;
 - **"/" commands**: `/compact`, `/new` ([below](#what-new-does)), `/stop`, `/autopilot`, `/ask`,
-  `/ask-all`, `/read-only`, `/think <level>`, and every skill as
+  `/ask-all`, `/read-only`, `/think <level>`, `/voice` where the chat offers
+  [a conversation by voice](#a-conversation-by-voice), and every skill as
   `/skill-name <goal>`; add your own with `commands`;
 - **run timer**, **running subagents** ("2 agents"), the **model + thinking**
   chip (with a switcher), the **consent-mode** chip ("⚡ Auto"), a **mic**
@@ -507,8 +508,9 @@ logic on its own; `startRecording` / `useAudioRecorder` the recorder (`RecordedA
 
 ## A conversation by voice
 
-The screen of a hands-free conversation: a headphones button in the header, a bar in the message
-box's place, a screen on a narrow or low chat and a dialog before a start. It is its own entry,
+The screen of a hands-free conversation: a headphones button in the message box and the `/voice`
+command, a bar in the message box's place, a screen on a narrow or low chat and a dialog before a
+start. It is its own entry,
 `@dudko.dev/agent-web-react/voice`, and off unless you pass it: nothing of it is in the main entry.
 
 The components draw a state and report taps. They open no microphone, play no sound and run no
@@ -547,6 +549,7 @@ const voice = useVoiceChat({
 | `levels` | `{ subscribe }` for the level, to move the circle and the wave without rendering |
 | `tasks`, `onStopTask` | The background tasks (`VoiceChatSnapshot.tasks`) and the tap on Stop (`voice.stopTask`). The list below is shown in the places of `renderTasks`, with nothing more to do |
 | `renderTasks` | `(place) => node`, your own list of background tasks, `null` when there is none: `'side'` is a column beside a wide chat, `'screen'` the room under the words, `'dock'` above the message box of a narrow chat. A running conversation keeps the place, so what you add moves neither the circle nor the buttons; with no conversation it is there while you return something |
+| `buttonPlace` | Where the button stands. `'send'` (default): in Send's place while the message box is empty - no text, no file, nothing running; Send again as soon as something is typed or attached. `'toolbar'`: a button of its own in the message box's toolbar; on a bar where it would cut the model's name further, it stands in Send's place. `'header'`: in the chat's header |
 | `disabled`, `labels` | The entry off; your words |
 
 ### Background tasks
@@ -590,8 +593,14 @@ What it keeps:
 - A screen reader is told the state and a request for approval, not the words heard or said.
 - `motion="reduced"`, `motion="none"` and `prefers-reduced-motion` stop what moves.
 
-A custom `header` slot keeps the button and the indicator on a row of their own. A layout of your
-own can use the parts: `VoiceButton`, `VoiceBar`, `VoiceScreen`, `VoiceStartDialog`,
+**Starting it.** The button, and `/voice` in the message box's "/" list, do the same: the dialog,
+or the start itself with `confirm: false`, inside the person's own tap or Enter. The command is
+offered only while the button is (not while a conversation goes), and is left out with
+`builtinCommands: false`. Enter in an empty box starts nothing. With `composer={false}` or a
+`components.Composer` of your own the button is in the header.
+
+A custom `header` slot keeps the header's parts (the indicator, and the button where it is the
+header's) on a row of their own. A layout of your own can use the parts: `VoiceButton`, `VoiceBar`, `VoiceScreen`, `VoiceStartDialog`,
 `VoiceApproval`, `VoiceTasks`, `VoiceTimer`, `VoiceAutopilot`.
 
 ## Talking to the agent while it works

@@ -41,14 +41,29 @@ const asked = {
 }
 
 type Part = 'header' | 'screen' | 'dock' | 'extra'
+type Parts = ReturnType<ReturnType<typeof useVoiceChat>['parts']>
 
 const draw = (
   state: VoiceViewState,
   compact: boolean,
   options: Partial<UseVoiceChatOptions> = {},
+  composer = true,
 ): Record<Part, string> => {
   const out: Record<Part, string> = { header: '', screen: '', dock: '', extra: '' }
-  let parts: ReturnType<ReturnType<typeof useVoiceChat>['parts']> | undefined
+  const parts = partsOf(state, compact, options, { compact, composer })
+  for (const part of Object.keys(out) as Part[])
+    out[part] = renderToStaticMarkup(createElement(Fragment, null, parts[part]))
+  return out
+}
+
+/** The hook's parts themselves, not their markup. */
+function partsOf(
+  state: VoiceViewState,
+  compact = false,
+  options: Partial<UseVoiceChatOptions> = {},
+  shape: { compact: boolean; composer?: boolean } = { compact },
+): Parts {
+  let parts: Parts | undefined
   renderToStaticMarkup(
     createElement(() => {
       parts = useVoiceChat({
@@ -57,13 +72,11 @@ const draw = (
         onEnd: () => {},
         onAnswer: () => {},
         ...options,
-      }).parts({ compact })
+      }).parts(shape)
       return null
     }),
   )
-  for (const part of Object.keys(out) as Part[])
-    out[part] = renderToStaticMarkup(createElement(Fragment, null, parts![part]))
-  return out
+  return parts!
 }
 
 /** Every way the microphone can be on. */
@@ -91,6 +104,11 @@ test('the indicator is shown whenever the microphone is not off, in every view',
         // And over a side panel.
         assert.match(drawn.extra, /awr-voicefloat/, `${name}: over a panel`)
         assert.doesNotMatch(drawn.header, /awr-voiceentry/, `${name}: no second way in`)
+        for (const buttonPlace of ['send', 'toolbar', 'header'] as const) {
+          const shape = { compact, composer: true }
+          const parts = partsOf({ ...on, ...over }, compact, { needsChat, buttonPlace }, shape)
+          assert.equal(parts.entry, undefined, `${name}: none in the message box either`)
+        }
       }
     }
   }
@@ -99,9 +117,8 @@ test('the indicator is shown whenever the microphone is not off, in every view',
 test('with the microphone off there is the way in and nothing else', () => {
   for (const compact of [false, true]) {
     const drawn = draw(off, compact)
-    assert.match(drawn.header, /awr-voiceentry/)
-    assert.match(drawn.header, new RegExp(`aria-label="${L.title}"`))
-    assert.doesNotMatch(drawn.header, /awr-voicechip|awr-voiceauto/)
+    // The message box's by default: nothing in the header.
+    assert.equal(drawn.header, '')
     assert.equal(drawn.screen, '')
     assert.equal(drawn.dock, '')
     assert.doesNotMatch(drawn.extra, /awr-voicefloat/)
@@ -111,9 +128,112 @@ test('with the microphone off there is the way in and nothing else', () => {
   }
 })
 
+test('the way in is the message box’s, in Send’s place, unless the host puts it elsewhere', () => {
+  for (const compact of [false, true]) {
+    for (const [buttonPlace, place] of [
+      [undefined, 'send'],
+      ['send', 'send'],
+      ['toolbar', 'toolbar'],
+    ] as const) {
+      const options = buttonPlace ? { buttonPlace } : {}
+      const { entry, header } = partsOf(off, compact, options, { compact, composer: true })
+      assert.equal(entry?.place, place)
+      assert.equal(entry?.label, L.title)
+      assert.equal(entry?.opensDialog, true)
+      assert.equal(header, null, 'no second way in')
+    }
+    // In the header: asked for, or a chat that draws no message box.
+    for (const [buttonPlace, composer] of [
+      ['header', true],
+      ['send', false],
+      ['toolbar', false],
+    ] as const) {
+      const drawn = draw(off, compact, { buttonPlace }, composer)
+      assert.match(drawn.header, /awr-voiceentry/)
+      assert.match(drawn.header, new RegExp(`aria-label="${L.title}"`))
+      assert.doesNotMatch(drawn.header, /awr-voicechip|awr-voiceauto/)
+      const shape = { compact, composer }
+      assert.equal(partsOf(off, compact, { buttonPlace }, shape).entry, undefined)
+    }
+  }
+})
+
 test('a host can put the way in off', () => {
-  assert.match(draw(off, false, { disabled: true }).header, /awr-voiceentry[^>]*disabled=""/)
-  assert.doesNotMatch(draw(off, false).header, /disabled/)
+  assert.equal(partsOf(off, false, { disabled: true }).entry?.disabled, true)
+  assert.equal(partsOf(off).entry?.disabled, undefined)
+  const header = (options: Partial<UseVoiceChatOptions>) =>
+    draw(off, false, { buttonPlace: 'header', ...options }).header
+  assert.match(header({ disabled: true }), /awr-voiceentry[^>]*disabled=""/)
+  assert.doesNotMatch(header({}), /disabled/)
+})
+
+const controller = {
+  ...createInitialAgentState(),
+  pendingApprovals: [],
+  pendingQuestions: [],
+  approvalMode: 'ask-writes',
+  isRunning: false,
+  isReady: true,
+  approve: () => {},
+  deny: () => {},
+  stopSubagent: () => false,
+  sessionId: 's',
+  agent: undefined,
+} as unknown as NonNullable<Parameters<typeof AgentChat>[0]['controller']>
+
+/** A whole chat with a conversation by voice, as markup. */
+const chatOf = (
+  state: VoiceViewState,
+  options: Partial<UseVoiceChatOptions> = {},
+  props: Partial<Parameters<typeof AgentChat>[0]> = {},
+) =>
+  renderToStaticMarkup(
+    createElement(() => {
+      const voice = useVoiceChat({
+        state,
+        onStart: () => {},
+        onEnd: () => {},
+        onAnswer: () => {},
+        ...options,
+      })
+      return createElement(AgentChat, { controller, voice, ...props })
+    }),
+  )
+const buttons = (html: string) => html.match(/<button[^>]*>/g) ?? []
+const named = (html: string, name: string) =>
+  buttons(html).filter((b) => b.includes(`aria-label="${name}"`))
+
+test('an empty box: the button at its end starts a conversation; Send while one goes', () => {
+  const html = chatOf(off)
+  const [button, ...more] = named(html, L.title)
+  assert.equal(more.length, 0, 'one way in')
+  assert.match(button!, /class="awr-sendbtn awr-voiceentry"/)
+  assert.match(button!, /aria-haspopup="dialog"/)
+  assert.doesNotMatch(button!, /disabled/)
+  assert.equal(named(html, defaultLabels.send).length, 0)
+  assert.doesNotMatch(html, /awr-voicehead/)
+
+  const talking = chatOf(on)
+  assert.equal(named(talking, L.title).length, 0)
+  assert.equal(named(talking, defaultLabels.send).length, 1)
+  // Put off by the host: the button stays, and is off.
+  assert.match(named(chatOf(off, { disabled: true }), L.title)[0]!, /disabled=""/)
+})
+
+test('"toolbar": a button of its own, and Send stays Send', () => {
+  const html = chatOf(off, { buttonPlace: 'toolbar' })
+  assert.match(named(html, L.title)[0]!, /class="awr-iconbtn awr-voiceentry"/)
+  assert.equal(named(html, L.title).length, 1)
+  assert.match(named(html, defaultLabels.send)[0]!, /class="awr-sendbtn"[^>]*disabled=""/)
+  assert.doesNotMatch(html, /awr-sendswap/)
+})
+
+test('a chat without the package’s message box keeps the button in the header', () => {
+  for (const props of [{ composer: false as const }, { components: { Composer: () => null } }]) {
+    const html = chatOf(off, {}, props)
+    assert.equal(named(html, L.title).length, 1)
+    assert.match(html, /awr-voicehead/)
+  }
 })
 
 test('a narrow or low chat takes the screen, a wide one the bar in the message box’s place', () => {
@@ -139,7 +259,7 @@ test('a failure says what and how to put it right, and offers the way in again',
     assert.match(view, new RegExp(L.retry))
     assert.match(view, new RegExp(`>${defaultLabels.close}<`))
     assert.doesNotMatch(view, new RegExp(`>${L.end}<`))
-    assert.match(drawn.header, /awr-voiceentry/)
+    assert.equal(partsOf(failed, compact).entry?.label, L.title)
     assert.doesNotMatch(drawn.header, /awr-voicechip/)
     assert.match(drawn.extra, new RegExp(`aria-live="polite">${L.errorPermission}\\. `))
   }
@@ -203,23 +323,6 @@ test('a request for approval: what, what to say, both buttons - not while closin
   assert.ok(onlyButton.dock.includes('Create the file?'))
 })
 
-/** The hook's parts themselves, not their markup. */
-const partsOf = (state: VoiceViewState, compact = false) => {
-  let parts: ReturnType<ReturnType<typeof useVoiceChat>['parts']> | undefined
-  renderToStaticMarkup(
-    createElement(() => {
-      parts = useVoiceChat({
-        state,
-        onStart: () => {},
-        onEnd: () => {},
-        onAnswer: () => {},
-      }).parts({ compact })
-      return null
-    }),
-  )
-  return parts!
-}
-
 test('a request that runs by itself: your line, and one button that stops it', () => {
   const auto = { line: 'Runs by itself in 4 s unless you speak.', stop: 'Stop it' }
   const state = { ...on, approval: { ...asked, waiting: false, auto } }
@@ -242,7 +345,7 @@ test('the request the view asks about is named to the chat, which draws no secon
   assert.equal(partsOf({ ...off, approval: asked }).approvalId, undefined)
 
   const call = (id: string, name: string) => ({ id, name, input: {} })
-  const controller = {
+  const asking = {
     ...createInitialAgentState(),
     pendingApprovals: [call('a1', 'first_tool'), call('a2', 'second_tool')],
     approvalMode: 'ask',
@@ -257,7 +360,7 @@ test('the request the view asks about is named to the chat, which draws no secon
   const chat = (approvalId?: string) =>
     renderToStaticMarkup(
       createElement(AgentChat, {
-        controller,
+        controller: asking,
         composer: false,
         voice: {
           parts: () => ({

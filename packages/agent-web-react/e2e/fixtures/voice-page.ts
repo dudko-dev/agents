@@ -31,7 +31,10 @@ export interface VoicePageOptions {
   state?: Partial<VoiceViewState>
   /** The hook's options the test fixes. */
   options?: Partial<
-    Pick<UseVoiceChatOptions, 'ways' | 'limits' | 'warnAutopilot' | 'confirm' | 'approvalModeName'>
+    Pick<
+      UseVoiceChatOptions,
+      'ways' | 'limits' | 'warnAutopilot' | 'confirm' | 'approvalModeName' | 'buttonPlace'
+    >
   >
   /** The host can mute. */
   mute?: boolean
@@ -95,10 +98,11 @@ const levels = (l: (level: number) => void) => {
 
 let tap: Event | undefined
 window.addEventListener('click', (e) => (tap = e), true)
+window.addEventListener('keydown', (e) => (tap = e), true)
 
 /**
  * The event this is called inside of. `window.event` is not set for listeners inside a shadow
- * root (the `shadow` project): there the click must still be on its way.
+ * root (the `shadow` project): there the click or the key must still be on its way.
  */
 const underWay = (): string =>
   window.__AWR_SHADOW__ ? (tap?.eventPhase ? tap.type : '-') : (window.event?.type ?? '-')
