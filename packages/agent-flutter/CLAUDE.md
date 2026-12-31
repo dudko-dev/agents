@@ -181,6 +181,16 @@ avoided goes in the README.
   The conversation that drives a chat, ported file for file too: `chat.dart` (`VoiceChat`:
   `createVoiceChat`), `addressed.dart` (was it said to the assistant), `chat_words.dart`, `autopilot.dart` (`voiceAutopilotStep`), `choose.dart`,
   `level.dart`, `detector.dart` (`EnergyVad`; `EnergyVoiceDetector` cuts a host's PCM into frames),
+  and its BACKGROUND TASKS: `tasks.dart` (the board, the dispatcher's tools, the news),
+  `own_words.dart` (which of the person's words a task gets), `addresses.dart`, `task_talk.dart`,
+  `task_words.dart`, `reply_question.dart`, and `ChatTaskHost` (`controller.dart`,
+  `local_controller.dart`). The pure parts are held to the TypeScript by
+  `tool/gen_voice_task_fixtures.mjs` (`test/voice_task_fixtures_test.dart`; `VOICE_UI_DIR` names
+  another agent-web-ui). Different on purpose: there is no `Intl.Segmenter`, so a script written
+  without spaces is taken character by character (a part is matched with a neighbour), and left out
+  of the fixtures; the option is `tasks: null`, not `false`; `beforeTask` is a host's consent. Its
+  tests are ported case by case: `voice_chat_tasks`, `voice_tasks_words`, `voice_own_words`,
+  `voice_addresses`, `controller_tasks` (`test/helpers/voice_tasks.dart`),
   `chained_transport.dart`, `speech_queue.dart` (a new player for each sentence: the app's player
   is gone once stopped), and in the controllers `askAboutWrites`, `record`, `showSpoken`, `decide` (the core's
   `Agent.decide` on the device, null on a server). Their
@@ -516,7 +526,14 @@ page and a chat out of sight; `onStart` inside a tap and never otherwise; autopi
 under its warning; `allow` only from Allow, none on an announced action, a tap begun on one request
 never answering the next; a failure put away staying away; the state told and never the words; the
 focus never into the message box by itself; nothing moving with reduced motion - the `guard:`
-groups of `test/voice_screen_test.dart`) and the session lock's
+groups of `test/voice_screen_test.dart`), background tasks by voice
+(an order only of the person's words, one part once; a change with an address they did not say
+asked; nothing started by words for somebody else; "never mind" taking back the latest request only;
+an option's words before the stop words; a turn that only started tasks told by the app; no change
+announced while words are with a model; a task's requests answered by nothing but their own answer -
+the `guard:` tests of `test/voice_chat_tasks_test.dart`, `test/voice_tasks_words_test.dart`,
+`test/voice_own_words_test.dart`, `test/voice_addresses_test.dart`,
+`test/controller_tasks_test.dart`) and the session lock's
 platforms (two holders never at once - in one process and across processes -, a dead holder's
 lock freed, a notice never the data, a window never hearing its own message - `test/file_sync_test.dart`,
 `test/web/sync_web_test.dart`): each guard has a test, and a change to one needs a mutation check (break it, see

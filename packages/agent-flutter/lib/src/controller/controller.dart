@@ -7,7 +7,7 @@
 import 'dart:async';
 
 import 'package:dudko_agent/dudko_agent.dart'
-    show AbortSignal, CompactResult, ClosedQuestion, RunFile;
+    show AbortSignal, Agent, AgentConfig, AgentEvent, CompactResult, ClosedQuestion, RunFile;
 import 'package:flutter/foundation.dart';
 
 import '../page_context/page_context.dart';
@@ -150,6 +150,29 @@ class AgentSnapshot extends AgentUiState {
 class PendingQuestion extends QuestionView {
   PendingQuestion(super.json);
   int? get expiresAt => numOf(json, 'expiresAt')?.toInt();
+}
+
+/// What runs of this agent that are not the chat's - background tasks - need of the chat they
+/// belong to (`VoiceChat`'s tasks). Only an agent on this device has it.
+abstract interface class ChatTaskHost {
+  /// The agent in use and the config it was built from; null while there is none.
+  ({Agent agent, AgentConfig config})? get current;
+
+  /// The agent for a run beside the chat's that is about to begin, once the host lets it send
+  /// ([LocalAgentController.beforeTask]). Throws when there is none, or it may not.
+  Future<Agent> agentForTask();
+
+  /// Another agent of the chat's, built as its own is: a key goes to its provider only.
+  Future<Agent> create(AgentConfig config);
+
+  /// A task asks the person: [event] announced the request or the question [id], and has not
+  /// reached the controller's handler yet. It joins `pendingApprovals` / `pendingQuestions` of
+  /// whatever chat is shown, is answered with `approve` / `deny` / `answerQuestion`, and the end of
+  /// the chat's own run, its Stop or another chat do not answer it. Returns what takes it back.
+  void Function() hold(String id, AgentEvent event);
+
+  /// Aborted when that conversation is cleared or deleted, or the controller disposed.
+  AbortSignal signal(String sessionId);
 }
 
 /// What a view calls. Both controllers implement it.
@@ -372,6 +395,9 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
   void setThinkingLevels(List<ThinkingChoice> levels) {
     if (!_disposed) _thinking.offer(thinkingLevels: levels);
   }
+
+  /// For background tasks beside the chat's runs; null with an agent on a server.
+  ChatTaskHost? get taskHost => null;
 
   /// A closed question to a quick model of the agent's, outside any run: nothing of it is a message
   /// or memory. Answers with the id of the chosen option, or null: no answer in time, or an agent

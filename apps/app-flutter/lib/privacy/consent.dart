@@ -231,6 +231,13 @@ class ConsentedAgentController extends LocalAgentController {
     return super.compact();
   }
 
+  /// A task beside the chat's run sends too (a voice conversation starts them): the same consent
+  /// first.
+  @override
+  Future<void> beforeTask() async {
+    if (!await gate.ensure() || disposed) throw StateError(_notAllowed);
+  }
+
   /// An MCP App's tool call goes to its server: the same consent first (refused: the app is told
   /// no, nothing is called).
   @override

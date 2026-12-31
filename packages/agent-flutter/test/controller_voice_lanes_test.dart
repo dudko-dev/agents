@@ -31,6 +31,24 @@ class _Views implements HiddenChatFollower {
   void release(String id) {}
 }
 
+/// Writes one message at a time, when it is [let].
+class _SlowMemory extends MemoryStore {
+  final waiting = <String>[];
+  final written = <String>[];
+  final _gates = <Completer<void>>[];
+  void let() => _gates.removeAt(0).complete();
+
+  @override
+  Future<void> append(String sessionId, StoredMessage message) async {
+    waiting.add(message.content);
+    _gates.add(Completer());
+    await _gates.last.future;
+    waiting.remove(message.content);
+    written.add(message.content);
+    await super.append(sessionId, message);
+  }
+}
+
 /// A controller with its model, tool and memory; the chat shown is `a`.
 class _Chats {
   _Chats._(this.model, this.note, this.memory, this.c);
@@ -43,10 +61,11 @@ class _Chats {
     ToolApprovalMode mode = ToolApprovalMode.autopilot,
     bool streamed = false,
     BackgroundRuns? backgroundRuns = const BackgroundRuns(),
+    MemoryStore? memory,
   }) async {
     final model = TaggedModel(streamed: streamed);
     final note = HeldNotes();
-    final memory = MemoryStore();
+    memory ??= MemoryStore();
     final c = GatedController(
       AgentConfig(
         model: model,
@@ -210,6 +229,26 @@ void main() {
     expect(await t.remembered('b'), isNot(contains('user: to b')));
   });
 
+  test('an exchange waits for each one before it in its chat', () async {
+    final memory = _SlowMemory();
+    final t = await _Chats.open(memory: memory);
+    t.c
+      ..record(user: '1')
+      ..record(user: '2');
+    await _until(() => memory.waiting.isNotEmpty, 'the first');
+    memory.let();
+    await _until(() => memory.waiting.length == 1 && memory.written.isNotEmpty, 'the second');
+    // The first is done, the second is being written.
+    t.c.record(user: '3');
+    await _breathe();
+    expect(memory.waiting, ['2']);
+    memory.let();
+    await _until(() => memory.waiting.contains('3'), 'the third');
+    memory.let();
+    await _breathe();
+    expect(memory.written, ['1', '2', '3']);
+  });
+
   test('guard: decide is charged to the chat that asked, hidden or not', () async {
     final t = await _Chats.open();
     t.note.hold('a');
@@ -262,6 +301,38 @@ void main() {
       expect(t.c.value.undelivered, ['[a2] go on']);
       t.c.sendUndelivered();
       await _until(() => t.model.writing('a2'), 'the words sent');
+    });
+
+    test('that other run is stopped with words of its own waiting: both are offered', () async {
+      final (t, gate) = await waiting();
+      unawaited(t.c.run('[a3] go'));
+      gate.complete(true);
+      await _until(() => t.model.writing('a3'), 'its answer');
+      expect(t.c.send('[a4] and'), isTrue);
+      t.c.stop();
+      await t.idle();
+      expect(t.c.value.undelivered, unorderedEquals(['[a2] go on', '[a4] and']));
+      t.c.discardUndelivered();
+      t.show('b');
+      t.show('a');
+      expect(t.c.value.undelivered, isEmpty);
+    });
+
+    test('guard: of a run that did not ask: its words stay in their chat too', () async {
+      final t = await _Chats.open(streamed: true, backgroundRuns: null);
+      unawaited(t.c.run('[a1] go'));
+      await _until(() => t.model.writing('a1'), 'the answer');
+      expect(t.c.send('[a2] go on'), isTrue);
+      final gate = t.c.gate = Completer<bool>();
+      t.model.end('a1');
+      await _until(() => t.c.asked.contains('[a2] go on'), 'the follow-up');
+      t.show('b');
+      gate.complete(true);
+      await _breathe();
+      expect(t.c.value.messages, isEmpty);
+      expect(t.note.written, ['a1']);
+      t.show('a');
+      expect(t.c.value.undelivered, ['[a2] go on']);
     });
 
     test('what the host runs after it is a run of its own', () async {

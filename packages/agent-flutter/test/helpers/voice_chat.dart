@@ -214,9 +214,15 @@ class CountingChat extends LocalAgentController {
 
   /// (Null: the agent itself.)
   FutureOr<String?> Function(ClosedQuestion question)? judge = (_) => 'addressed';
+
+  /// Waited for before an answer.
+  Future<void>? Function(ClosedQuestion question)? judging;
   @override
   Future<String?> decide(ClosedQuestion question, {AbortSignal? signal, int? timeoutMs}) async {
     judged.add(question);
+    // (No await without one: what is asked begins at once.)
+    final held = judging?.call(question);
+    if (held != null) await held;
     return judge == null
         ? super.decide(question, signal: signal, timeoutMs: timeoutMs)
         : judge!(question);
@@ -235,8 +241,13 @@ class CountingChat extends LocalAgentController {
   }
 }
 
+/// A conversation of a test.
+abstract interface class Talking {
+  VoiceChat get voice;
+}
+
 /// A conversation by the chain over a chat.
-class Chained {
+class Chained implements Talking {
   Chained(
     AgentController chat, {
     this.call = false,
@@ -250,6 +261,8 @@ class Chained {
     VoiceChatWords words = const VoiceChatWords(),
     VoiceListenFor listenFor = VoiceListenFor.addressed,
     String? assistantName,
+    // One run at a time; the tests of the background tasks ask for them.
+    VoiceTasksOptions? tasks,
   }) {
     sound.auto = true;
     voice = VoiceChat(
@@ -287,6 +300,7 @@ class Chained {
       words: words,
       listenFor: listenFor,
       assistantName: assistantName,
+      tasks: tasks,
       approvals: reads
           ? VoiceApprovalOptions(
               read: ({required question, required reply, required signal}) async =>
@@ -303,6 +317,7 @@ class Chained {
 
   /// A second microphone, of somebody else in a call.
   final bool call;
+  @override
   late final VoiceChat voice;
   final clock = FakeClock();
   final mic = FakeMic(VoiceSource.owner);
