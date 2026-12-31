@@ -200,6 +200,12 @@ const RENDERS = process.env.TURNS_RENDERS
 const shot = async (page: Page, name: string) => {
   if (!RENDERS) return
   mkdirSync(RENDERS, { recursive: true })
+  // A dialog is pictured once it has come in, not half way.
+  await page
+    .locator('dialog[open]')
+    .evaluateAll((all) =>
+      Promise.all(all.flatMap((el) => el.getAnimations()).map((animation) => animation.finished)),
+    )
   await page.screenshot({ path: join(RENDERS, `${name}.png`), scale: 'device' })
 }
 // The pictures are a phone's (a finger's sizes), with the page moving as it does for a person.
