@@ -32,7 +32,6 @@ import 'format.dart';
 import 'read.dart';
 
 /// Where a backup is written (the demo's stores: `io.dart`; fakes in the tests).
-
 abstract class RestoreTarget {
   Future<ChatRecord?> chat(String id);
   Future<void> putChat(ChatRecord record);

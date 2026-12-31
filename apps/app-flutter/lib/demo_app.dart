@@ -4452,6 +4452,7 @@ class DemoAppState extends State<DemoApp> {
         approvalModeName: _modeName,
         allowed: _talkAllowed,
         allow: _allowTalk,
+        soundKey: _soundKey,
         askSound: _askSound,
         transport: _talkTransport,
       ),
@@ -4544,6 +4545,23 @@ class DemoAppState extends State<DemoApp> {
     return reading?.engine == 'provider' ? _recipientOf(reading!.provider!) : null;
   }
 
+  /// What a permission for [provider]'s getting sound is kept under: the person's server or
+  /// gateway by its address, as the consent for messages is.
+  String _soundKey(String provider) => _recipientOf(provider)?.key ?? provider;
+
+  /// A consent withdrawn in Settings takes the permission for that one's sound with it.
+  void _forgetSound(String key) {
+    final kept = _settings.voiceChatConsent;
+    if (kept.contains(key)) {
+      _update({
+        'voiceChatConsent': [
+          for (final k in kept)
+            if (k != key) k,
+        ],
+      }, apply: false);
+    }
+  }
+
   bool _talkAllowed(String way) => [..._recipients(), ?_talkReader(way)].every(_consent.has);
 
   /// Everything a conversation sends text to, allowed before its microphone opens: the run's
@@ -4571,6 +4589,7 @@ class DemoAppState extends State<DemoApp> {
     final chain = _talkRoute.chain;
     return askVoiceSound(
       context,
+      to: providers.map(_nameOf).join(', '),
       lines: [soundSentence(way, chain, _nameOf), readSentence(way, chain, _nameOf)],
     );
   }
@@ -4608,7 +4627,7 @@ class DemoAppState extends State<DemoApp> {
   /// Google's key for the streamed way, from the vault at each connection - and only while its
   /// sound is allowed.
   Future<String?> _liveKey() async {
-    if (!_settings.voiceChatConsent.contains('google')) return null;
+    if (!_settings.voiceChatConsent.contains(_soundKey('google'))) return null;
     final spec = _specOn('google', 'live');
     final ref = spec?.credentialRef;
     if (spec == null || ref == null) return null;
@@ -4631,7 +4650,7 @@ class DemoAppState extends State<DemoApp> {
         final stt = _sttChoice;
         final model = stt == null ? null : _transcriptionOf(stt.provider, stt.modelId);
         if (stt == null || model == null) throw Exception(dictationNoProvider);
-        if (!_settings.voiceChatConsent.contains(stt.provider)) {
+        if (!_settings.voiceChatConsent.contains(_soundKey(stt.provider))) {
           throw Exception(dictationNotAllowed(_nameOf(stt.provider)));
         }
         text = await transcribeWith(model)(audio, lang: lang, signal: signal);
@@ -5260,7 +5279,7 @@ class DemoAppState extends State<DemoApp> {
           AppSection(
             title: tr('set.data'),
             children: [
-              PrivacyParts(consent: _consent, openLink: _openLink),
+              PrivacyParts(consent: _consent, openLink: _openLink, onWithdraw: _forgetSound),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,

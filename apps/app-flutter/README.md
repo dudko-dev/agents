@@ -1291,7 +1291,7 @@ only, so what the agent says goes to each system's own player for raw samples:
 
 Speak to the agent and hear it answer, with the chat going on underneath: your words and its
 answers are ordinary messages of the chat. **Off** until you turn it on in Settings → Voice →
-Conversation. Nothing listens before you press the conversation's button in the composer, a bar
+Conversation. Nothing listens before you press the conversation's button in the chat's header, a bar
 says that it listens for as long as it does, and no sound is stored. It works with an agent on
 this device, not with a server you connected.
 
@@ -1306,22 +1306,24 @@ Two ways, chosen there:
 
 The settings also have the name it answers to, how long a silence ends it (3 minutes; silence
 counts only while the agent and its helpers are idle), the longest it may run (30 minutes), and
-two switches: **autopilot** (on: it acts without asking while you talk, with a badge that says so,
-and one warning if the chat's own mode was different) and **strict** (it answers only what is
-plainly said to it). With autopilot off, a request to allow something is asked aloud and you
-answer aloud.
+two switches: **autopilot** (on: actions run without questions while you talk, ones that cannot be
+undone are announced first, a badge says so, and there is one warning if the chat's own mode was
+different) and **a spoken yes needs a number** (to allow an action by voice you say yes and the
+number you hear). With autopilot off, a request to allow something is asked aloud and you answer
+aloud.
 
 Before the first conversation that sends sound to a provider the app asks, naming who gets the
 sound and who reads the answers. That permission is kept in this setting, apart from the consent
-for your messages, and is forgotten when you switch the conversation off. None of the
+for your messages; for your own server it holds for its address only. It is forgotten when you
+switch the conversation off, or withdraw that provider under Your data. None of the
 conversation's settings goes into a backup: on another device, or after restoring one, you switch
 it on and set it up again.
 
 It ends when you press End, when you open Settings or another screen over the chat, and - on
-Android, iOS, macOS, Linux and Windows - when you leave the app. The web build keeps it while the
-tab is hidden. A model picked from the chat's menu keeps it going; if your speech to text follows
-the model's provider and you have not allowed the new one to get your voice, nothing is sent to it:
-end the conversation and start it again to be asked. Other programs' sound is not paused for a
+Android, iOS, macOS, Linux and Windows - when you leave the app, which includes a phone locking its
+screen: the app does not keep the screen on. The web build keeps it while the tab is hidden. A model
+picked from the chat's menu keeps it going, unless the new one would get your words or your voice
+without your permission: then the conversation ends, and starting it again asks first. Other programs' sound is not paused for a
 conversation. Where nothing cancels the echo (see
 [The sound of a voice conversation](#the-sound-of-a-voice-conversation)) you stop the agent with a
 button instead of speaking over it.

@@ -204,7 +204,7 @@ class DemoSettings {
 
   /// Settings → Voice → Conversation, as the app's: talking hands free. OFF until the person
   /// turns it on; the way ('' : the first that works), the assistant's name, the two limits, and
-  /// what approvals do while talking. [voiceChatConsent]: the providers the person agreed to send
+  /// what approvals do while talking. [voiceChatConsent]: whom the person agreed to send
   /// the SOUND to (asked before the first sound, forgotten when the conversation is switched off).
   bool get voiceChat => _v('voiceChat');
   String get voiceChatWay => _v('voiceChatWay');
@@ -557,7 +557,7 @@ bool _valid(String key, Object? value) => switch (key) {
   'voiceChatConsent' =>
     value is List &&
         value.length <= 16 &&
-        value.every((p) => p is String && p.length <= 100 && findSecret(p) == null),
+        value.every((p) => p is String && p.length <= 300 && findSecret(p) == null),
   'lang' => _oneOf(value, agentLabelLocales),
   'skin' => _oneOf(value, chatSkins),
   'preset' => value == 'default' || _oneOf(value, chatPresetIds),

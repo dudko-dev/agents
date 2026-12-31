@@ -3,26 +3,31 @@
 // itself is `live_audio_test.dart`'s; the conversation's own rules are the package's.
 //
 // GUARDs, each mutation-checked: off until switched on; no microphone before the person agreed to
-// where the sound goes; a "no" opens nothing; Settings over the chat, the switch and leaving the
-// app end it; the permission is forgotten with the switch and never restored from a backup.
+// where the sound goes; a "no" opens nothing; Settings over the chat, the switch, leaving the app
+// and a model that would send to someone not allowed end it; no words go to such a one; the
+// permission is forgotten with the switch or a withdrawn consent, and never restored from a backup.
+// And a spoken request runs the app's own agent, with its consent in front.
 
 import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
-import 'package:dudko_agent/dudko_agent.dart' show AbortController;
+import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_app/app/voice_ui.dart' show readProviderLabel;
 import 'package:dudko_agent_app/demo_app.dart';
 import 'package:dudko_agent_app/engines/live_audio/mic_errors.dart';
 import 'package:dudko_agent_app/engines/speech_out_native.dart' show talkAudioContext;
+import 'package:dudko_agent_app/privacy/consent.dart';
 import 'package:dudko_agent_app/voice_chat/conversation.dart';
 import 'package:dudko_agent_app/voice_chat/logic.dart' show voiceWayChain;
 import 'package:dudko_agent_app/voice_chat/session.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
+import 'package:dudko_agent_app/storage/records.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_flutter/voice_screen.dart';
 import 'package:dudko_agent_flutter/voice_session.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sembast/sembast_memory.dart' hide Finder;
 
 import 'demo_app_test.dart';
 
@@ -34,6 +39,17 @@ class FakeLiveAudio implements GeminiLiveAudio {
   }
   var opened = 0;
   var closed = 0;
+  void Function(Int16List pcm)? _hear;
+
+  /// [ms] of sound reach the microphone, loud or silent.
+  Future<void> hear(int ms, {required bool loud}) async {
+    for (var at = 0; at < ms; at += 50) {
+      _hear!(
+        Int16List.fromList([for (var i = 0; i < 800; i++) !loud ? 0 : (i.isEven ? 9000 : -9000)]),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+  }
 
   /// The ones opened and not let go.
   static List<FakeLiveAudio> get listening => [
@@ -46,7 +62,11 @@ class FakeLiveAudio implements GeminiLiveAudio {
   Future<void> open({
     required void Function(Int16List pcm) onAudio,
     required void Function(Object error) onLost,
-  }) async => opened++;
+  }) async {
+    _hear = onAudio;
+    opened++;
+  }
+
   @override
   void play(Int16List pcm) {}
   @override
@@ -122,6 +142,9 @@ class _Chat extends AgentController {
 
   void event(Json e) => apply(EventAction(e, at: 1700000000000));
 
+  /// The chat tells its listeners, as it does when its model changed.
+  void poke() => changed();
+
   @override
   void noSuchMethod(Invocation invocation) {}
 }
@@ -138,54 +161,191 @@ class _Said implements SpeechPlayback {
   void stop() {}
 }
 
+/// A model that answers one thing, and says of any words that they were for the assistant.
+class _Model extends LanguageModel {
+  final prompts = <String>[];
+
+  @override
+  String get provider => 'test';
+  @override
+  String get modelId => 'scripted';
+
+  @override
+  Stream<StreamPart> doStream(ModelCallOptions options) async* {
+    final system = (options.system ?? '').toLowerCase();
+    final asked = [
+      for (final m in options.messages)
+        if (m.role == 'user') m.text,
+    ].join('\n');
+    prompts.add(asked);
+    yield TextDeltaPart(switch (system) {
+      _ when asked.contains('The new words') => 'addressed',
+      _ when system.contains('you are the replanner') => '{"decision":"finish","reason":"done"}',
+      _ when system.contains('you are the planner') =>
+        '{"thought":"Say it.","steps":[{"description":"Answer."}]}',
+      _ => 'Paris is the capital of France.',
+    });
+    yield const FinishPart(
+      finishReason: 'stop',
+      usage: Usage(inputTokens: 3, outputTokens: 1, totalTokens: 4),
+    );
+  }
+}
+
+const _question = 'What is the capital of France?';
+
+/// The app's own agent, its consent in front, over a scripted model; [allowed]: whom the person
+/// allowed of the two it sends to.
+Future<({ConsentedAgentController chat, _Model model, List<String> asked})> _consented(
+  List<String> allowed,
+) async {
+  final store = ConsentStore(
+    SembastRecords.main(await databaseFactoryMemory.openDatabase('talk-consent-${_stores++}')),
+  );
+  await store.load();
+  for (final id in allowed) {
+    await store.grant(Recipient.provider(id, id));
+  }
+  final model = _Model();
+  final asked = <String>[];
+  final chat = ConsentedAgentController(
+    AgentConfig(model: model),
+    gate: ConsentGate(
+      store: store,
+      recipients: () => [Recipient.provider('google', 'google'), Recipient.provider('two', 'two')],
+      ask: (r) async {
+        asked.add(r.id);
+        return false;
+      },
+    ),
+  );
+  for (var i = 0; i < 200 && !chat.value.isReady; i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+  expect(chat.value.isReady, isTrue);
+  return (chat: chat, model: model, asked: asked);
+}
+
+var _stores = 0;
+
+Conversation _conversation(
+  AgentController chat, {
+  required List<String> said,
+  bool Function()? allowed,
+  String transcript = _question,
+}) => Conversation(
+  chat: chat,
+  host: ConversationHost(
+    settings: () => (
+      on: true,
+      way: voiceWayChain,
+      name: '',
+      silenceMinutes: 3,
+      maxMinutes: 30,
+      strict: false,
+      autopilot: false,
+      autopilotSeen: false,
+      consent: const <String>[],
+      approvalMode: 'ask-writes',
+    ),
+    save: (_) {},
+    route: () => (
+      googleKey: false,
+      chain: (
+        stt: (provider: null, own: false),
+        tts: (engine: 'device', provider: null, own: false),
+      ),
+      canSpeak: true,
+    ),
+    nameOf: (provider) => provider,
+    approvalModeName: () => 'Ask',
+    allowed: (_) => allowed?.call() ?? true,
+    allow: (_) async => true,
+    soundKey: (provider) => provider,
+    askSound: (_, _) async => true,
+    transport: (way, agentSpeaks, onProblem) => chainTransport(
+      transcribe: (_, {required lang, required signal}) async => transcript,
+      speak: (text, {lang, required onState}) {
+        said.add(text);
+        return _Said();
+      },
+      lang: 'en-US',
+      agentSpeaks: agentSpeaks,
+      audio: FakeLiveAudio.new,
+    ),
+  ),
+);
+
 void main() {
+  test('GUARD: a spoken request runs the app\'s own agent, and its answer is read', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    FakeLiveAudio.made.clear();
+    final (:chat, :model, :asked) = await _consented(['google', 'two']);
+    final said = <String>[];
+    final conversation = _conversation(chat, said: said);
+    addTearDown(() {
+      conversation.dispose();
+      chat.dispose();
+    });
+    conversation.screen.onStart(const VoiceStartChoice(way: voiceWayChain));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final mic = FakeLiveAudio.listening.single;
+    await mic.hear(500, loud: false);
+    await mic.hear(700, loud: true);
+    await mic.hear(1500, loud: false);
+    for (var i = 0; i < 400 && !said.join(' ').contains('Paris'); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(said.join(' '), contains('Paris is the capital of France.'));
+    expect(
+      [for (final m in chat.value.messages) '${m.role}: ${m.content}'],
+      ['user: $_question', 'assistant: Paris is the capital of France.'],
+    );
+    expect(asked, isEmpty);
+  });
+
+  test('GUARD: the words go to nobody who is not allowed, a question about them either', () async {
+    final (:chat, :model, :asked) = await _consented(['google']);
+    addTearDown(chat.dispose);
+    const question = ClosedQuestion(
+      question: 'Were the new words said to the assistant?',
+      options: [DecisionOption(id: 'addressed', description: 'yes')],
+      context: 'The new words (JSON): "hello"',
+    );
+    expect(await chat.decide(question), isNull);
+    expect(model.prompts, isEmpty);
+    expect(asked, isEmpty, reason: 'the run asks, not the question');
+    expect(await chat.run('hello'), isNull);
+    expect(asked, ['two']);
+    expect(model.prompts, isEmpty);
+  });
+
+  testWidgets('GUARD: a model that would send to someone not allowed ends the conversation', (
+    tester,
+  ) async {
+    FakeLiveAudio.made.clear();
+    final chat = _Chat();
+    var allowed = true;
+    final conversation = _conversation(chat, said: [], allowed: () => allowed);
+    addTearDown(conversation.dispose);
+    conversation.screen.onStart(const VoiceStartChoice(way: voiceWayChain));
+    await tester.pump(const Duration(milliseconds: 100));
+    chat.poke();
+    expect(conversation.active, isTrue);
+    allowed = false;
+    chat.poke();
+    await tester.pump(const Duration(seconds: 1));
+    expect(conversation.active, isFalse);
+    expect(FakeLiveAudio.listening, isEmpty);
+  });
+
   testWidgets('GUARD: a request a voice cannot ask about brings the chat\'s card forward', (
     tester,
   ) async {
     FakeLiveAudio.made.clear();
     final chat = _Chat();
-    final said = <String>[];
-    final conversation = Conversation(
-      chat: chat,
-      host: ConversationHost(
-        settings: () => (
-          on: true,
-          way: voiceWayChain,
-          name: '',
-          silenceMinutes: 3,
-          maxMinutes: 30,
-          strict: false,
-          autopilot: false,
-          autopilotSeen: false,
-          consent: const <String>[],
-          approvalMode: 'ask-writes',
-        ),
-        save: (_) {},
-        route: () => (
-          googleKey: false,
-          chain: (
-            stt: (provider: null, own: false),
-            tts: (engine: 'device', provider: null, own: false),
-          ),
-          canSpeak: true,
-        ),
-        nameOf: (provider) => provider,
-        approvalModeName: () => 'Ask',
-        allowed: (_) => true,
-        allow: (_) async => true,
-        askSound: (_, _) async => true,
-        transport: (way, agentSpeaks, onProblem) => chainTransport(
-          transcribe: (_, {required lang, required signal}) async => '',
-          speak: (text, {lang, required onState}) {
-            said.add(text);
-            return _Said();
-          },
-          lang: 'en-US',
-          agentSpeaks: agentSpeaks,
-          audio: FakeLiveAudio.new,
-        ),
-      ),
-    );
+    final conversation = _conversation(chat, said: []);
     addTearDown(conversation.dispose);
     conversation.screen.onStart(const VoiceStartChoice(way: voiceWayChain));
     await tester.pump(const Duration(milliseconds: 100));
@@ -231,9 +391,11 @@ void main() {
     await _start(tester);
     expect(_key('voice-consent'), findsOneWidget);
     expect(FakeLiveAudio.openedEver, 0);
+    expect(find.textContaining('Send the sound to Google'), findsOneWidget);
+    expect(find.textContaining('{provider}'), findsNothing);
     await tap(tester, _key('voice-consent-cancel'));
     expect(FakeLiveAudio.openedEver, 0);
-    expect(await tester.runAsync(h.dump), isNot(contains('voiceChatConsent: [google]')));
+    expect(await tester.runAsync(h.dump), isNot(contains('voiceChatConsent: [provider:google]')));
 
     await _start(tester);
     await tap(tester, _key('voice-consent-allow'));
@@ -241,7 +403,7 @@ void main() {
     expect(FakeLiveAudio.openedEver, 0);
     await tap(tester, _key('consent-continue'));
     expect(FakeLiveAudio.openedEver, 1);
-    expect(await tester.runAsync(h.dump), contains('voiceChatConsent: [google]'));
+    expect(await tester.runAsync(h.dump), contains('voiceChatConsent: [provider:google]'));
   });
 
   testWidgets('GUARD: Settings over the chat end it', (tester) async {
@@ -280,13 +442,26 @@ void main() {
     await _switchOn(tester);
     await _start(tester);
     await _agree(tester);
-    expect(await tester.runAsync(h.dump), contains('voiceChatConsent: [google]'));
+    expect(await tester.runAsync(h.dump), contains('voiceChatConsent: [provider:google]'));
     await openSettings(tester, 'voice');
     await tap(tester, _key('talk-on'));
     expect(await tester.runAsync(h.dump), contains('voiceChat: false'));
-    expect(await tester.runAsync(h.dump), isNot(contains('voiceChatConsent: [google]')));
+    expect(await tester.runAsync(h.dump), isNot(contains('voiceChatConsent: [provider:google]')));
     await tap(tester, _key('screen-close'));
     expect(_key('voice-entry'), findsNothing);
+  });
+
+  testWidgets('GUARD: a consent withdrawn takes the permission for its sound with it', (
+    tester,
+  ) async {
+    final h = await _pump(tester);
+    await _switchOn(tester);
+    await _start(tester);
+    await _agree(tester);
+    expect(await tester.runAsync(h.dump), contains('voiceChatConsent: [provider:google]'));
+    await openSettings(tester, 'app');
+    await tap(tester, _key('withdraw-provider:google'));
+    expect(await tester.runAsync(h.dump), isNot(contains('voiceChatConsent: [provider:google]')));
   });
 
   testWidgets('GUARD: the gates of its own refuse a provider the person did not allow', (

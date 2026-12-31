@@ -66,10 +66,11 @@ String? wayOf(String chosen, List<String> ways) =>
 List<String> soundTo(String way, Hearing? stt) =>
     way == voiceWayLive ? const ['google'] : [?stt?.provider];
 
-/// Which of them the person has not agreed to yet.
-List<String> notAgreed(List<String> to, List<String> agreed) => [
+/// Which of them the person has not agreed to yet. [keyOf]: what a permission for one is kept
+/// under, so that a server's holds for its address only.
+List<String> notAgreed(List<String> to, List<String> agreed, String Function(String) keyOf) => [
   for (final provider in to)
-    if (!agreed.contains(provider)) provider,
+    if (!agreed.contains(keyOf(provider))) provider,
 ];
 
 /// The price a way is shown with, of what it really uses: none where neither side is a provider

@@ -90,7 +90,7 @@ const everySetting = <String, Object?>{
   'voiceChatStrict': true,
   'voiceChatAutopilot': false,
   'voiceChatAutopilotSeen': true,
-  'voiceChatConsent': ['google'],
+  'voiceChatConsent': ['provider:google'],
 };
 
 /// The role choices and the fine settings of models, beside the settings.

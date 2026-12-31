@@ -48,6 +48,7 @@ class ConversationHost {
     required this.approvalModeName,
     required this.allowed,
     required this.allow,
+    required this.soundKey,
     required this.askSound,
     required this.transport,
   });
@@ -60,6 +61,9 @@ class ConversationHost {
 
   /// Everything a conversation this way sends text to was allowed already.
   final bool Function(String way) allowed;
+
+  /// What a permission for a provider's getting sound is kept under.
+  final String Function(String provider) soundKey;
 
   /// Ask what was not; false when the person said no.
   final Future<bool> Function(String way) allow;
@@ -122,6 +126,9 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
   var _asking = false;
   var _disposed = false;
 
+  /// The conversation got as far as listening: a failure after that is not one to begin.
+  var _listened = false;
+
   /// A request was left to the screen (a skill, no clear answer): only the chat has its card.
   var _leftToChat = false;
 
@@ -134,9 +141,7 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
     final s = state.value;
     if (active || s.error == null) return null;
     if (refusedKey(s.error)) return 'key';
-    return s.elapsedSeconds == 0 && voiceProblemOf(s.error) == VoiceViewProblem.unknown
-        ? 'start'
-        : null;
+    return !_listened && voiceProblemOf(s.error) == VoiceViewProblem.unknown ? 'start' : null;
   }
 
   /// The chat's sentences as this conversation says them: why it failed, and what an app on a
@@ -176,19 +181,26 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
 
   /// A question of the chat's own waits for the person: the voice screen gives way to it.
   void _chatChanged() {
+    if (_endIfNotAllowed()) return;
     final waiting = chat.value.pendingQuestions.isNotEmpty;
     if (waiting == _waiting) return;
     _waiting = waiting;
     refresh();
   }
 
+  /// GUARD: another model picked while talking, or anything else that would send to someone the
+  /// person has not allowed, ends the conversation: starting it again asks.
+  bool _endIfNotAllowed() {
+    final begun = _begun;
+    if (begun == null || !active || host.allowed(begun.way)) return false;
+    stop();
+    return true;
+  }
+
   List<String> get _ways {
     final route = host.route();
     return waysFor(googleKey: route.googleKey, chain: route.chain, canSpeak: route.canSpeak);
   }
-
-  /// A conversation can be offered here.
-  bool get offered => active || (host.settings().on && _ways.isNotEmpty);
 
   /// Tell the screen what the settings and the chat say now.
   void refresh() {
@@ -230,6 +242,7 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
     );
     // Switched off in Settings: what goes on ends.
     if (!talk.on) stop();
+    _endIfNotAllowed();
     if (_voice != null) _show();
   }
 
@@ -264,7 +277,7 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
       mode: talk.approvalMode,
       seen: talk.autopilotSeen,
     );
-    final providers = notAgreed(soundTo(way, host.route().chain.stt), talk.consent);
+    final providers = notAgreed(soundTo(way, host.route().chain.stt), talk.consent, host.soundKey);
     // Nothing to ask: begun at once, inside the tap.
     if (providers.isEmpty && host.allowed(way)) return _begin(way, autopilot, warned);
     _asking = true;
@@ -273,7 +286,10 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
         if (providers.isNotEmpty) {
           if (!await host.askSound(way, providers) || _disposed) return;
           host.save({
-            'voiceChatConsent': {...host.settings().consent, ...providers}.toList(),
+            'voiceChatConsent': {
+              ...host.settings().consent,
+              ...providers.map(host.soundKey),
+            }.toList(),
           });
         }
         if (!host.allowed(way) && !await host.allow(way)) return;
@@ -289,6 +305,7 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
     _end();
     problem.value = null;
     kind.value = null;
+    _listened = false;
     _begun = (way: way, autopilot: autopilot);
     final talk = host.settings();
     VoiceChat? made;
@@ -340,6 +357,7 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
     if (voice == null || _disposed) return;
     final s = voice.value;
     final talk = host.settings();
+    if (s.session.status == VoiceSessionStatus.listening) _listened = true;
     level.value = s.level;
     var next = voiceViewStateOf(
       s.session,

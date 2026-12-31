@@ -10,10 +10,14 @@ import '../app/i18n.dart';
 import '../settings/controls.dart';
 import '../settings/look.dart';
 
-/// [lines]: where the sound goes, then who reads the answers (none when empty).
-Future<bool> askVoiceSound(BuildContext context, {required List<String> lines}) async {
+/// [to]: who gets the sound. [lines]: where it goes, then who reads the answers (none when empty).
+Future<bool> askVoiceSound(
+  BuildContext context, {
+  required String to,
+  required List<String> lines,
+}) async {
   final look = DemoLook.read(context);
-  final title = tr('talk.consentTitle');
+  final title = tr('talk.consentTitle', {'provider': to});
   final answer = await showGeneralDialog<bool>(
     context: context,
     barrierDismissible: true,

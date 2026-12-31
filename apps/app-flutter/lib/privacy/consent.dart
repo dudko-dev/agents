@@ -11,7 +11,8 @@
 
 import 'dart:async';
 
-import 'package:dudko_agent/dudko_agent.dart' show AbortSignal, AppSamplingView, AppToolCallRequest;
+import 'package:dudko_agent/dudko_agent.dart'
+    show AbortSignal, AppSamplingView, AppToolCallRequest, ClosedQuestion;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/foundation.dart';
 
@@ -138,6 +139,9 @@ class ConsentGate {
   final AskConsent ask;
   Future<bool>? _asking;
 
+  /// Every recipient of the next run consented already: nothing to ask.
+  bool get allowed => recipients().every(store.has);
+
   /// True when every recipient consented - asking for the ones that have not, one at a time, and
   /// keeping each yes. A "no" stops there: false, and the caller sends nothing. Two calls at once
   /// share one round of questions.
@@ -193,7 +197,10 @@ class ConsentedAgentController extends LocalAgentController {
     Map<String, Object?>? context,
     String? mode,
   }) async {
-    if (!await gate.ensure() || disposed) return null;
+    // With nothing to ask, the run begins before this returns: a voice conversation reads from
+    // the chat whether it did.
+    if (!gate.allowed && !await gate.ensure()) return null;
+    if (disposed) return null;
     return _asRun(
       () => super.run(
         goal,
@@ -205,6 +212,12 @@ class ConsentedAgentController extends LocalAgentController {
       ),
     );
   }
+
+  /// The words go with the question (a voice conversation asks about what it heard): to nobody
+  /// who is not allowed yet. Nothing is asked for here; the run that follows asks.
+  @override
+  Future<String?> decide(ClosedQuestion question, {AbortSignal? signal, int? timeoutMs}) async =>
+      gate.allowed ? super.decide(question, signal: signal, timeoutMs: timeoutMs) : null;
 
   @override
   Future<ChatRunResult?> resume(String runId) async {
