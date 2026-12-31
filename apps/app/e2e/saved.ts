@@ -445,11 +445,11 @@ export const slowStore = async (
         return begin.apply(this, args)
       }
       if (from === 'the end of the next run') {
-        // Before the save the run's end asks for: an observer hears that the run is over (a saved
-        // chat can be deleted again) before the app's own effects run.
+        // Before the save the run's end asks for: an observer hears that the run is over (the
+        // composer's Stop is Send again) before the app's own effects run.
         let running = false
         const watch = new MutationObserver(() => {
-          if (document.querySelector('.awr-history__delete:disabled')) running = true
+          if (document.querySelector('.awr-sendbtn--stop')) running = true
           else if (running) {
             watch.disconnect()
             hold()
@@ -459,7 +459,7 @@ export const slowStore = async (
           subtree: true,
           childList: true,
           attributes: true,
-          attributeFilter: ['disabled'],
+          attributeFilter: ['class'],
         })
       }
       Object.assign(window, {

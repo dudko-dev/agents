@@ -104,8 +104,11 @@ export interface HostDeviceChat {
 
 /** What the host's tools may read of the run, at the moment of a call. */
 export interface HostRunContext {
-  /** The chat's consent mode now (the composer's switch changes it during a chat). */
-  mode: () => ToolApprovalMode
+  /**
+   * The consent mode of the run that makes this call, now (the composer's switch changes it
+   * during a chat): of its chat, never of the chat on screen. Given the call's own options.
+   */
+  mode: (toolOptions: unknown, readOnly: boolean) => ToolApprovalMode
   /** Whether every model of the run gets a picture a tool returns (else the tool says it). */
   seesPictures: () => boolean
 }
@@ -169,8 +172,8 @@ export interface AppHost {
   /** A React hook: what goes with each message as quoted data (the chat's `pageContext`). */
   usePageContext: () => PageContextOptions | undefined
   settingsTab?: HostSettingsTab
-  /** Drawn above the composer (e.g. "Allow on <site>"). */
-  ChatBar?: ComponentType
+  /** Drawn above the composer (e.g. "Allow on <site>"), told the chat shown. */
+  ChatBar?: ComponentType<{ chat: string }>
   /**
    * The person can allow the app on a site (the extension's page access), and a site allowed so
    * answers it whether or not it accepts requests from a browser: an extension's own page with the

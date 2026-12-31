@@ -480,9 +480,10 @@ const DeviceImageLine = () => {
   )
 }
 
-const ScanReadingLine = ({ readings }: { readings: ScanReadings }) => {
+const ScanReadingLine = ({ readings, chat }: { readings: ScanReadings; chat: string }) => {
   const { t } = useI18n()
-  const state = useSyncExternalStore(readings.subscribe, readings.snapshot)
+  const snapshot = useCallback(() => readings.snapshot(chat), [readings, chat])
+  const state = useSyncExternalStore(readings.subscribe, snapshot)
   if (!state) return null
   return (
     <p className="notice notice--bar" role="status" data-testid="scan-reading">
@@ -494,7 +495,7 @@ const ScanReadingLine = ({ readings }: { readings: ScanReadings }) => {
           total: state.total,
         })}
       </span>
-      <button type="button" className="btn btn--small" onClick={() => readings.stop()}>
+      <button type="button" className="btn btn--small" onClick={() => readings.stop(chat)}>
         {t('pdf.scanStop')}
       </button>
     </p>
@@ -894,6 +895,8 @@ export const ChatScreen = ({
   latest.current = agent
   const track = useCallback(async <T,>(go: () => Promise<T>): Promise<T> => {
     const now = latest.current
+    // A chat being answered takes no second run: what is asked meanwhile is not counted as one.
+    if (thisRun.current.get(now.sessionId)?.done === false) return go()
     const r = {
       before: new Set(now.messages.filter((m) => m.role === 'assistant').map((m) => m.id)),
       compactions: now.compactions.length,
@@ -1124,6 +1127,10 @@ export const ChatScreen = ({
   // core's `context.compacted` during that run). Kept for this page only.
   const runWin = picks ? runWindow(picks) : undefined
   const [runCtx, setRunCtx] = useState<Record<string, { window: number; compacted: boolean }>>({})
+  // By the chat and the answer: two chats count their messages alike. (A run's question and
+  // answer share its id, so the message's own is part of the key.)
+  const ctxKey = (m: { id: string; runId?: string }) =>
+    `${agent.sessionId}|${m.runId ?? ''}|${m.id}`
   // A run of this page: the answers there were and the compactions counted when it began; once it
   // has ended, its answer gets the line.
   // (One per chat: several are answered at once.)
@@ -1141,7 +1148,7 @@ export const ChatScreen = ({
     thisRun.current.delete(agent.sessionId)
     setRunCtx((c) => ({
       ...c,
-      [answer.id]: { window: runWin, compacted: agent.compactions.length > r.compactions },
+      [ctxKey(answer)]: { window: runWin, compacted: agent.compactions.length > r.compactions },
     }))
     // The window is read when the answer is done.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1299,7 +1306,7 @@ export const ChatScreen = ({
       // failed on their provider - also when the run went on and answered -, the pictures a
       // provider refused and the web searches that did not run.
       renderMessage={(m, shown) => {
-        const ctx = runCtx[m.id]
+        const ctx = runCtx[ctxKey(m)]
         const node = ctx ? (
           <>
             {shown}
@@ -1506,11 +1513,11 @@ export const ChatScreen = ({
       slots={{
         footerStart: (
           <>
-            {HostBar && <HostBar />}
+            {HostBar && <HostBar chat={agent.sessionId} />}
             {/* Why nothing can be sent: the chat's server waits for its models to be chosen. */}
             {!picks && <ChooseModelsNote provider={operator} onChoose={onChooseModels} bar />}
             {!picks && <UnreadModelsNote provider={operator} />}
-            <ScanReadingLine readings={readings} />
+            <ScanReadingLine readings={readings} chat={agent.sessionId} />
             <FitLine fit={fit} />
             {picking && (
               <ModelPicker

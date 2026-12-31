@@ -907,18 +907,6 @@ export const tellSettingsWritten = (settings: AppSettings): void => {
 export const followSettings = (apply: (settings: AppSettings) => void): (() => void) =>
   portSide()?.settings.follow(apply) ?? onOtherTabChange('settings', () => apply(readSettings()))
 
-/**
- * The consent mode to store after the chat's render: the agent's - but only when the AGENT's mode
- * changed (the person picked one in the composer) and it is not what is stored. When the stored
- * mode changed (another tab's choice, read back here), the agent still shows the old one for a
- * render: that is not a choice, and writing it would undo the other tab's.
- */
-export const approvalModeToSave = (
-  before: ToolApprovalMode,
-  now: ToolApprovalMode,
-  stored: ToolApprovalMode,
-): ToolApprovalMode | undefined => (now !== before && now !== stored ? now : undefined)
-
 /** The settings key (the "delete everything" of Settings removes it). */
 export const SETTINGS_KEY = KEY
 

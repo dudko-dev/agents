@@ -30,6 +30,22 @@ export const stopWork = async (): Promise<void> => {
   await Promise.all([...all].map((work) => work.stop().catch((err: unknown) => console.error(err))))
 }
 
+let ending = 0
+
+/** Work is being ended for something that needs it over: nothing new is run meanwhile. */
+export const isEnding = (): boolean => ending > 0
+
+/** `stopWork`, then `then`, which needed it over. Nothing new is run until that is done. */
+export const endWork = async <T = void>(then?: () => T | Promise<T>): Promise<T> => {
+  ending += 1
+  try {
+    await stopWork()
+    return (await then?.()) as T
+  } finally {
+    ending -= 1
+  }
+}
+
 export const saveWork = async (): Promise<void> => {
   await Promise.all(
     [...all].map(async (work) => {

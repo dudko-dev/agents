@@ -46,7 +46,7 @@ import { LanguageSelect } from './LanguageSelect.tsx'
 import { LegalLinks } from './Onboarding.tsx'
 import { host } from '#app-host'
 import { Switch } from './settings/Switch.tsx'
-import { askToEnd, isWorking, stopWork } from '../state/work.ts'
+import { askToEnd, endWork, isWorking } from '../state/work.ts'
 import { ReadingSitesCard } from './settings/ReadingSitesCard.tsx'
 import type { ToolFeatures } from '../agent/features.ts'
 import type { SelfCardProps } from './settings/SelfSettingsCard.tsx'
@@ -206,6 +206,8 @@ const ProviderRow = ({
   const { t } = useI18n()
   const [state, setState] = useState<'idle' | 'checking' | 'ok'>('idle')
   const [error, setError] = useState<ProviderError | undefined>()
+  // The answers are being stopped and the key removed: nothing else is done with the row meanwhile.
+  const [removing, setRemoving] = useState(false)
   const onDevice = PROVIDERS[id].onDevice === true
   const server = isServerProvider(id)
   // A server (or the gateway) that cannot answer until its models are chosen is not offered for
@@ -257,7 +259,12 @@ const ProviderRow = ({
           )}
           {onDevice ? (
             // The models on the device: download another, delete one.
-            <button type="button" className="btn btn--small" onClick={onConnect}>
+            <button
+              type="button"
+              className="btn btn--small"
+              onClick={onConnect}
+              disabled={removing}
+            >
               {t('device.title')}
             </button>
           ) : (
@@ -265,14 +272,19 @@ const ProviderRow = ({
               type="button"
               className="btn btn--small"
               onClick={() => void recheck()}
-              disabled={state === 'checking'}
+              disabled={state === 'checking' || removing}
             >
               {state === 'checking' ? t('key.checking') : t('set.recheck')}
             </button>
           )}
           {!onDevice && !server && (
             // The key's form again: the stored key stays until the new one is checked.
-            <button type="button" className="btn btn--small" onClick={onConnect}>
+            <button
+              type="button"
+              className="btn btn--small"
+              onClick={onConnect}
+              disabled={removing}
+            >
               {t('set.replaceKey')}
             </button>
           )}
@@ -286,8 +298,12 @@ const ProviderRow = ({
                   ? t('srv.removeConfirm', { server: PROVIDERS[id].label })
                   : t('set.removeConfirm', { provider: PROVIDERS[id].label })
               // The answers being written may be on this key: they stop first, and are saved.
-              if (askToEnd(question, t('chats.stops'))) void stopWork().then(onRemove)
+              if (!askToEnd(question, t('chats.stops'))) return
+              setRemoving(true)
+              void endWork(onRemove).finally(() => setRemoving(false))
             }}
+            disabled={removing}
+            aria-busy={removing}
           >
             {t(onDevice ? 'device.remove' : server ? 'common.delete' : 'set.remove')}
           </button>
