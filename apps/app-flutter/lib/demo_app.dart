@@ -5589,6 +5589,9 @@ class DemoAppState extends State<DemoApp> {
                   );
                 },
               ),
+              // A browser says when it is asked for less transparency; a device says only more
+              // contrast (`app/solid.dart`), so that is all the apps say.
+              Note(kIsWeb ? tr('set.appearanceNote') : tr('fl.appearanceNote')),
             ],
           ),
           _group(SettingsGroup.chatUi, snapshot, remote),

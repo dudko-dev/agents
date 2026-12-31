@@ -297,5 +297,6 @@
   "fl.leave.title": "Poistutaanko sovelluksesta?",
   "fl.drop.title": "Hylätäänkö kirjoitettu teksti?",
   "fl.drop.text": "Muihin keskusteluihin kirjoitettu teksti menetetään.",
-  "fl.keyRefusedName": "Otsaketta {name} ei voi asettaa."
+  "fl.keyRefusedName": "Otsaketta {name} ei voi asettaa.",
+  "fl.appearanceNote": "Lasi muuttuu itsestään umpinaiseksi, kun laitteesi pyytää enemmän kontrastia."
 }

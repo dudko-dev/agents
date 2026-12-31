@@ -297,5 +297,6 @@
   "fl.leave.title": "De app verlaten?",
   "fl.drop.title": "Getypte tekst weggooien?",
   "fl.drop.text": "Wat in andere chats is getypt, gaat verloren.",
-  "fl.keyRefusedName": "{name} kan niet worden ingesteld."
+  "fl.keyRefusedName": "{name} kan niet worden ingesteld.",
+  "fl.appearanceNote": "Glas wordt vanzelf dekkend als je apparaat om meer contrast vraagt."
 }

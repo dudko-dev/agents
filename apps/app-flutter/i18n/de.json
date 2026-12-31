@@ -297,5 +297,6 @@
   "fl.leave.title": "App verlassen?",
   "fl.drop.title": "Getipptes verwerfen?",
   "fl.drop.text": "Was in anderen Chats getippt ist, geht verloren.",
-  "fl.keyRefusedName": "{name} kann nicht gesetzt werden."
+  "fl.keyRefusedName": "{name} kann nicht gesetzt werden.",
+  "fl.appearanceNote": "Glas wird von selbst deckend, wenn dein Gerät mehr Kontrast verlangt."
 }

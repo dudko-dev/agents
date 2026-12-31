@@ -297,5 +297,6 @@
   "fl.leave.title": "Uygulamadan çıkılsın mı?",
   "fl.drop.title": "Yazılanlar silinsin mi?",
   "fl.drop.text": "Diğer sohbetlerde yazılanlar kaybolur.",
-  "fl.keyRefusedName": "{name} ayarlanamaz."
+  "fl.keyRefusedName": "{name} ayarlanamaz.",
+  "fl.appearanceNote": "Cihazınız daha fazla kontrast istediğinde cam kendiliğinden opak olur."
 }

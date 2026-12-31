@@ -302,5 +302,6 @@
   "fl.leave.title": "Părăsiți aplicația?",
   "fl.drop.title": "Renunțați la ce ați scris?",
   "fl.drop.text": "Ce ați scris în alte conversații se pierde.",
-  "fl.keyRefusedName": "{name} nu poate fi setat."
+  "fl.keyRefusedName": "{name} nu poate fi setat.",
+  "fl.appearanceNote": "Sticla devine opacă de la sine când dispozitivul cere mai mult contrast."
 }

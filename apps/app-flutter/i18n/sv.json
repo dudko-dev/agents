@@ -297,5 +297,6 @@
   "fl.leave.title": "Lämna appen?",
   "fl.drop.title": "Kasta det som skrivits?",
   "fl.drop.text": "Det som skrivits i andra chattar går förlorat.",
-  "fl.keyRefusedName": "{name} kan inte anges."
+  "fl.keyRefusedName": "{name} kan inte anges.",
+  "fl.appearanceNote": "Glas blir helt av sig självt när din enhet ber om mer kontrast."
 }

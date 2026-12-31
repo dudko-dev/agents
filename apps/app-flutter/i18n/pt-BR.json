@@ -302,5 +302,6 @@
   "fl.leave.title": "Sair do app?",
   "fl.drop.title": "Descartar o que foi digitado?",
   "fl.drop.text": "O que foi digitado em outras conversas se perde.",
-  "fl.keyRefusedName": "Não é possível definir {name}."
+  "fl.keyRefusedName": "Não é possível definir {name}.",
+  "fl.appearanceNote": "O vidro fica opaco sozinho quando o dispositivo pede mais contraste."
 }

@@ -302,5 +302,6 @@
   "fl.leave.title": "Quitter l’application ?",
   "fl.drop.title": "Abandonner ce qui est saisi ?",
   "fl.drop.text": "Ce qui est saisi dans les autres discussions est perdu.",
-  "fl.keyRefusedName": "Impossible de définir {name}."
+  "fl.keyRefusedName": "Impossible de définir {name}.",
+  "fl.appearanceNote": "Le verre devient opaque de lui-même quand votre appareil demande plus de contraste."
 }

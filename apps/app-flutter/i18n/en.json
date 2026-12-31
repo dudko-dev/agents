@@ -297,5 +297,6 @@
   "fl.leave.title": "Leave the app?",
   "fl.drop.title": "Drop what is typed?",
   "fl.drop.text": "What is typed in other chats is lost.",
-  "fl.keyRefusedName": "{name} cannot be set."
+  "fl.keyRefusedName": "{name} cannot be set.",
+  "fl.appearanceNote": "Glass turns solid by itself when your device asks for more contrast."
 }

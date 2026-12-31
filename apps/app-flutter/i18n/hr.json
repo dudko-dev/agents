@@ -302,5 +302,6 @@
   "fl.leave.title": "Napustiti aplikaciju?",
   "fl.drop.title": "Odbaciti upisano?",
   "fl.drop.text": "Ono što je upisano u drugim razgovorima gubi se.",
-  "fl.keyRefusedName": "{name} se ne može postaviti."
+  "fl.keyRefusedName": "{name} se ne može postaviti.",
+  "fl.appearanceNote": "Staklo samo postaje puno kada vaš uređaj traži više kontrasta."
 }

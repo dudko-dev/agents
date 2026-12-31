@@ -297,5 +297,6 @@
   "fl.leave.title": "Kilép az alkalmazásból?",
   "fl.drop.title": "Elveti a beírtakat?",
   "fl.drop.text": "A többi csevegésben beírt szöveg elvész.",
-  "fl.keyRefusedName": "A(z) {name} nem állítható be."
+  "fl.keyRefusedName": "A(z) {name} nem állítható be.",
+  "fl.appearanceNote": "Az üveg magától tömörré válik, ha az eszközöd nagyobb kontrasztot kér."
 }

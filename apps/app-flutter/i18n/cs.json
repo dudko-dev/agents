@@ -307,5 +307,6 @@
   "fl.leave.title": "Opustit aplikaci?",
   "fl.drop.title": "Zahodit napsaný text?",
   "fl.drop.text": "Text napsaný v ostatních chatech se ztratí.",
-  "fl.keyRefusedName": "{name} nelze nastavit."
+  "fl.keyRefusedName": "{name} nelze nastavit.",
+  "fl.appearanceNote": "Sklo se samo změní na plné, když zařízení žádá vyšší kontrast."
 }

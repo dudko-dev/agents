@@ -307,5 +307,6 @@
   "fl.leave.title": "Opuścić aplikację?",
   "fl.drop.title": "Odrzucić wpisany tekst?",
   "fl.drop.text": "Tekst wpisany w innych czatach przepadnie.",
-  "fl.keyRefusedName": "Nie można ustawić {name}."
+  "fl.keyRefusedName": "Nie można ustawić {name}.",
+  "fl.appearanceNote": "Szkło samo staje się pełne, gdy urządzenie prosi o większy kontrast."
 }

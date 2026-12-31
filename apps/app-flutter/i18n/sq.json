@@ -297,5 +297,6 @@
   "fl.leave.title": "Të dilet nga aplikacioni?",
   "fl.drop.title": "Të hidhet ajo që keni shkruar?",
   "fl.drop.text": "Ajo që keni shkruar në biseda të tjera humbet.",
-  "fl.keyRefusedName": "{name} nuk mund të vendoset."
+  "fl.keyRefusedName": "{name} nuk mund të vendoset.",
+  "fl.appearanceNote": "Xhami bëhet vetë i plotë kur pajisja juaj kërkon më shumë kontrast."
 }
