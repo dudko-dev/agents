@@ -16,6 +16,7 @@ import 'package:flutter/foundation.dart' show debugPrint, mapEquals, protected;
 import '../page_context/page_context.dart';
 import '../state/json.dart';
 import '../vault/vault.dart';
+import '../voice/session/read_position.dart' show heardTail;
 import '../state/reducer.dart';
 import 'controller.dart';
 import 'hidden_chats.dart';
@@ -493,8 +494,16 @@ class LocalAgentController extends AgentController {
     /// This run in another mode than the config's ('plan' | 'orchestrator' | 'auto'): the
     /// composer's `/orchestrate` runs one message as a graph of agents.
     String? mode,
-  }) =>
-      _go(goal, label: label, attachments: attachments, files: files, mode: mode, context: context);
+    bool byVoice = false,
+  }) => _go(
+    goal,
+    label: label,
+    attachments: attachments,
+    files: files,
+    mode: mode,
+    context: context,
+    byVoice: byVoice,
+  );
 
   @override
   List<Map<String, Object?>> get skills => _agent?.skills ?? const [];
@@ -588,6 +597,7 @@ class LocalAgentController extends AgentController {
     String? mode,
     String? resumeFromRunId,
     Map<String, Object?>? context,
+    bool byVoice = false,
   }) async {
     final routed = Zone.current[_followKey];
     final follow = routed is _FollowUp && !routed.taken ? routed : null;
@@ -641,6 +651,8 @@ class LocalAgentController extends AgentController {
     var left = <String>[];
     var stopped = false;
     final shownGoal = label ?? goal;
+    // (Read before this message's turn is there.)
+    final cut = _heardOf(lane.state);
     // A chat that was left without its run going on hears nothing more.
     void say(AgentAction action) {
       if (!lane.detached) _applyTo(lane, action);
@@ -652,7 +664,7 @@ class LocalAgentController extends AgentController {
         resumeFromRunId == null &&
         (shownGoal.trim().isNotEmpty || (attachments?.isNotEmpty ?? false));
     if (shownAtAll) {
-      say(SubmittedAction(shownGoal, attachments: attachments, runId: runId));
+      say(SubmittedAction(shownGoal, attachments: attachments, runId: runId, byVoice: byVoice));
     }
     final written = Completer<void>();
     _writing[written.future] = lane.sessionId;
@@ -678,6 +690,8 @@ class LocalAgentController extends AgentController {
           images: files == null || files.isEmpty ? null : files,
           mode: mode,
           context: pageCtx,
+          byVoice: byVoice ? true : null,
+          readAloudUpTo: cut,
           thinking: run.thinking,
           // Its own, so that a mode loosened in another chat is not this one's; and so that a run
           // whose requests a view answers asks about its writes ([askAboutWrites]).
@@ -704,6 +718,7 @@ class LocalAgentController extends AgentController {
                 maxEvents: maxEvents,
                 at: _now(),
                 attachments: start && (attachments?.isNotEmpty ?? false) ? attachments : null,
+                byVoice: start && byVoice,
               ),
             );
             try {
@@ -1161,6 +1176,20 @@ class LocalAgentController extends AgentController {
   @override
   void showSpoken(String messageId, String spoken, {String? sessionId}) =>
       _landIn(sessionId ?? _shown.sessionId, SpokenAction(messageId, spoken));
+
+  @override
+  void markHeard(String messageId, int? offset, {String? sessionId}) =>
+      _landIn(sessionId ?? _shown.sessionId, HeardAction(messageId, offset));
+
+  /// What the last answer of a chat was read aloud up to, when the reading was stopped.
+  String? _heardOf(Json state) {
+    for (final m in objs(state, 'messages').reversed) {
+      if (m['role'] != 'assistant') continue;
+      final at = numOf(m, 'heardUpTo')?.toInt();
+      return at == null ? null : heardTail('${m['content'] ?? ''}', at);
+    }
+    return null;
+  }
 
   /// What no run says of a chat lands in that chat, shown or not.
   void _landIn(String session, AgentAction action) {

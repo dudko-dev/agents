@@ -49,6 +49,9 @@ typedef VoiceRespond =
       required AbortSignal signal,
     });
 
+/// After the microphone was opened again ([ChainedTransport.mute]) the echo canceller settles anew.
+const _reopenGuardMs = 800;
+
 /// In quiet a new recording is started this often: how much of it an utterance can bring along.
 const _renewMs = 2000;
 
@@ -195,6 +198,12 @@ class ChainedTransport extends VoiceTransport {
 
   @override
   void interrupt() => _session?.interrupt();
+
+  /// Close the microphone, or open it again: while closed nothing is heard, recorded or kept, and
+  /// what was heard of an utterance that had not ended is dropped. Of an open session. A detector
+  /// that is a [PausableVoiceDetector] lets the device's microphone go meanwhile. Fails when it
+  /// cannot be had again.
+  Future<void> mute(bool on) => _running.mute(on);
 }
 
 class _Listening {
@@ -210,8 +219,9 @@ class _Listening {
   final talking = <String>{};
   var ids = 0;
   var held = false;
+  var muted = false;
   _Turn? turn;
-  late final openingGuard = OpeningGuard(o.openingGuardMs);
+  late var openingGuard = OpeningGuard(o.openingGuardMs);
 
   /// Utterances of others waiting for their answer.
   final waiting = <({String text, VoiceSource source})>[];
@@ -395,6 +405,21 @@ class _Listening {
     queue.kick();
   }
 
+  Future<void> mute(bool on) async {
+    if (closed || on == muted) return;
+    muted = on;
+    if (on) {
+      for (final channel in channels) {
+        channel.mute();
+      }
+      return;
+    }
+    openingGuard = OpeningGuard(
+      math.max(openingGuard.left, math.min(o.openingGuardMs, _reopenGuardMs)),
+    );
+    await Future.wait([for (final channel in channels) channel.unmute()], eagerError: true);
+  }
+
   void interrupt() {
     waiting.clear();
     stopTurn();
@@ -412,7 +437,7 @@ class _Channel {
 
   /// The only input may leave it out: then it is the owner's.
   final VoiceSource source;
-  final Endpointer endpointer;
+  Endpointer endpointer;
   num now() => l.o.now();
 
   /// What runs now, the oldest first: in quiet two for a moment, so that none begins too late.
@@ -446,8 +471,8 @@ class _Channel {
     take.recording.then<void>(
       (_) => take.from = now(),
       onError: (Object error) {
-        // While it opens, [open] fails with it.
-        if (opened && !l.closed) l.handlers.onError(error, fatal: true);
+        // While it opens, [open] fails with it. A take that was let go may fail.
+        if (opened && !l.closed && takes.contains(take)) l.handlers.onError(error, fatal: true);
       },
     );
   }
@@ -560,7 +585,7 @@ class _Channel {
   }
 
   void push(VoiceFrame frame) {
-    if (l.closed) return;
+    if (l.closed || l.muted) return;
     // The first words come back before the echo canceller has settled: not speech.
     if (source == VoiceSource.owner && l.openingGuard.covers(frame.ms, l.queue.speaking)) {
       frame = VoiceFrame(
@@ -592,6 +617,23 @@ class _Channel {
 
   /// Nothing heard before [until] may be read with an utterance that begins after it.
   void forget(num until) => clean = math.max(clean, until);
+
+  void mute() {
+    if (utterance case final u?) l.talking.remove(u.id);
+    utterance = null;
+    endpointer = Endpointer(l.o.endpointer);
+    drop([...takes]);
+    if (input.detector case final PausableVoiceDetector detector) detector.pause();
+  }
+
+  Future<void> unmute() async {
+    if (input.detector case final PausableVoiceDetector detector) await detector.resume();
+    // Closed again, or for good, while the microphone was asked for.
+    if (l.muted || l.closed || takes.isNotEmpty) return;
+    clean = now();
+    start();
+    await takes.last.recording;
+  }
 
   Future<void> open() async {
     input.partials?.call((text) {

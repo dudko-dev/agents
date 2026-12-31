@@ -23,6 +23,7 @@ class GatedController extends LocalAgentController {
     List<RunFile>? files,
     Map<String, Object?>? context,
     String? mode,
+    bool byVoice = false,
   }) async {
     asked.add(goal);
     if (gate case final held? when !await held.future) return null;
@@ -33,6 +34,7 @@ class GatedController extends LocalAgentController {
       files: files,
       context: context,
       mode: mode,
+      byVoice: byVoice,
     );
     final then = afterRun;
     afterRun = null;

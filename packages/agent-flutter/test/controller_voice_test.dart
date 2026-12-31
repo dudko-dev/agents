@@ -288,11 +288,47 @@ void main() {
     expect(((done['messages']! as List).first as Map)['content'], 'One. Two.');
   });
 
+  test(
+    'a spoken message is marked and the agent told; a stopped reading goes with the next',
+    () async {
+      final c = await TestChat.open();
+      String prompts(int from) => c.model.calls.skip(from).map((call) => call.user).join('\n');
+      await c.chat.run('typed');
+      expect(prompts(0), isNot(contains('said the GOAL aloud')));
+      var from = c.model.calls.length;
+      final running = c.chat.run('sum up November', byVoice: true);
+      // Marked as soon as it is shown, before the run says anything of its own.
+      expect(c.chat.value.messages.where((m) => m.role == 'user').last.byVoice, isTrue);
+      await running;
+      final [user, answer] = c.chat.value.messages.sublist(c.chat.value.messages.length - 2);
+      expect(user.byVoice, isTrue);
+      expect(user.content, 'sum up November', reason: 'the words are the message itself');
+      expect(prompts(from), contains('said the GOAL aloud'));
+      expect(prompts(from), isNot(contains('was being read aloud')));
+      final heard = answerText.indexOf('Anything');
+      c.chat.markHeard(answer.id, heard);
+      expect(c.chat.value.messages.last.heardUpTo, heard);
+      from = c.model.calls.length;
+      await c.chat.run('what was next?');
+      expect(prompts(from), matches(RegExp(r'last words they heard[^"]*"It is done\."')));
+      // Said once: the run after that follows another answer.
+      from = c.model.calls.length;
+      await c.chat.run('thanks');
+      expect(prompts(from), isNot(contains('was being read aloud')));
+      // Read to its end after all, it is no mark.
+      final last = c.chat.value.messages.last.id;
+      c.chat.markHeard(last, 2);
+      c.chat.markHeard(last, null);
+      expect(c.chat.value.messages.last.json.containsKey('heardUpTo'), isFalse);
+    },
+  );
+
   test('guard: a controller without these says so: nothing held, recorded or cut', () {
     final chat = FakeController();
     expect(chat.askAboutWrites(), isNull);
     expect(chat.record(user: 'hi'), isFalse);
     expect(() => chat.showSpoken('m', 'x'), returnsNormally);
+    expect(() => chat.markHeard('m', 1), returnsNormally);
     chat.dispose();
   });
 

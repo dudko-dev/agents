@@ -426,6 +426,12 @@ class ChatMessageView extends JsonView {
   bool get pending => b('pending');
   int? get startedAt => iOrNull('startedAt');
 
+  /// The person's words of this message were recognized from their voice (voice turn by turn).
+  bool get byVoice => b('byVoice');
+
+  /// Reading this answer aloud was stopped here, an offset into [content]: "Finish reading".
+  int? get heardUpTo => iOrNull('heardUpTo');
+
   /// The run of its turn (`run.start`'s `runId`), on the user message and the answer.
   String? get runId => s('runId');
 

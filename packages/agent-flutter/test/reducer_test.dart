@@ -18,6 +18,33 @@ Json fold(List<Json> events, {Json? from}) {
 const step = {'id': 's1', 'description': 'Do it'};
 
 void main() {
+  test('a spoken message is marked through the run, and a stopped reading on its answer', () {
+    var state = createInitialAgentState();
+    void act(AgentAction action) => state = agentStateReducer(state, action);
+    ChatMessageView at(int i) => AgentUiState(state).messages[i];
+    act(const SubmittedAction('Sum up', byVoice: true));
+    expect(at(0).byVoice, isTrue);
+    // The run's own turn takes its place: the mark stays, with or without saying it again.
+    act(const EventAction({'type': 'run.start', 'goal': 'Sum up'}, at: 1000));
+    expect(at(0).byVoice, isTrue);
+    act(const EventAction({'type': 'run.start', 'goal': 'Again'}, at: 2000, byVoice: true));
+    expect(AgentUiState(state).messages.lastWhere((m) => m.role == 'user').byVoice, isTrue);
+    act(const EventAction({'type': 'synthesize.delta', 'delta': 'One. Two.'}, at: 3000));
+    final id = AgentUiState(state).messages.last.id;
+    ChatMessageView answer() => AgentUiState(state).messages.last;
+    act(HeardAction(id, 5));
+    expect(answer().heardUpTo, isNull, reason: 'not while it is written');
+    act(
+      LoadAction([
+        for (final m in AgentUiState(state).messages) {...m.json, 'pending': false},
+      ]),
+    );
+    act(HeardAction(id, 9999));
+    expect(answer().heardUpTo, answer().content.length);
+    act(HeardAction(id, null));
+    expect(answer().json.containsKey('heardUpTo'), isFalse);
+  });
+
   test('a compaction without a summary says so', () {
     final s = AgentUiState(
       fold([

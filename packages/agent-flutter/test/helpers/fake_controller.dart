@@ -52,9 +52,11 @@ class FakeController extends AgentController {
     List<Json>? attachments,
     List<RunFile>? files,
     Map<String, Object?>? context,
+    bool byVoice = false,
   }) async {
     calls.add('run:$goal');
     lastContext = context;
+    lastByVoice = byVoice;
     if (files != null && files.isNotEmpty) {
       calls.add('files:${files.map((f) => '${f.name}|${f.mediaType}').join(',')}');
     }
@@ -63,6 +65,7 @@ class FakeController extends AgentController {
   }
 
   List<RunFile>? lastFiles;
+  bool lastByVoice = false;
   Map<String, Object?>? lastContext;
   List<Map<String, Object?>> skillList = const [];
   ({bool? images, bool? pdf, bool? files})? caps;

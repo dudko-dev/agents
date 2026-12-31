@@ -67,6 +67,7 @@ export 'src/vault/vault.dart';
 export 'src/theme/theme.dart';
 export 'src/voice/read_aloud.dart';
 export 'src/voice/recognizer.dart';
+export 'src/voice/session/read_position.dart';
 export 'src/widgets/agent_chat.dart';
 export 'src/widgets/composer.dart';
 export 'src/widgets/device_models.dart';

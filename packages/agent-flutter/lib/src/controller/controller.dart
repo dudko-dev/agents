@@ -329,12 +329,17 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
   ///
   /// [context] is what the person is looking at for this message: null collects it now from
   /// [pageContextOptions]; an empty map sends none (the person turned sharing off).
+  ///
+  /// [byVoice]: the words were recognized from the person's voice. The message keeps it, and the
+  /// agent on the device is told that this is their spoken request, which speech to text may have
+  /// misheard.
   Future<ChatRunResult?> run(
     String goal, {
     String? label,
     List<Json>? attachments,
     List<RunFile>? files,
     Map<String, Object?>? context,
+    bool byVoice = false,
   });
 
   /// Summarise the conversation now (`/compact`): null when there is nothing to compact with (no
@@ -457,6 +462,11 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
   /// being written, or when [spoken] is not a proper beginning of it. [sessionId]: the chat the
   /// message is of (default: the one shown).
   void showSpoken(String messageId, String spoken, {String? sessionId}) {}
+
+  /// Reading this answer aloud was stopped at [offset] of its text, or (null) no longer is: the
+  /// message shows it (`ChatMessageView.heardUpTo`), and the run after it is told how far the
+  /// person heard. [sessionId]: the chat the message is of (default: the one shown).
+  void markHeard(String messageId, int? offset, {String? sessionId}) {}
 
   /// Clear the whole conversation: the view and the agent's memory of it. This is not a new saved
   /// chat: an agent on the device keeps its session id, so what is sent afterwards is saved into the
