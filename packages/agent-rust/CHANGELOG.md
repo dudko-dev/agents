@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A plan step a small model wrote as an object (`{ "step": "lookup_order", "detail": "..." }`) is
+  read as one step from its text and numbers; it used to be dropped without a word, and a plan of
+  such steps came out empty. A skill's name is still a string only.
 - Compaction works with a model that thinks, as in the browser core. The summary call had a small
   output cap that the reasoning counts against (OpenAI, Gemini), so the summary came back empty,
   the conversation was left as it was with nothing said, and the same paid call was made again

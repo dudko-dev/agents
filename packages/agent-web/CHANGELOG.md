@@ -18,6 +18,7 @@
 - A task of a board may have a budget of its own: `limits` of `board.start`
 
 ### :bug: Fixes
+- **A plan step a small model wrote as an object (`{ "step": "lookup_order", "detail": "..." }`) is a step**: A plan step a small model wrote as an object (`{ "step": "lookup_order", "detail": "..." }`) is read as one step from its text and numbers; it used to be dropped without a word, and a plan of such steps came out empty. A skill's name is still a string only.
 - **`limits.whenThinking: 'ceiling'` asks for at most half the context window**, as the Node package does, so that a server with a small window does not refuse the request
 - **Task board**: a failed call is not told as made good (`recovered`) by a call whose arguments JSON cannot tell from its own (a `Set`, a `Map`, a function, NaN): it stands, as `retried`. An answer belongs to the call with its id and its name
 - **Task board**: a site the person kept `web_fetch` from (`egress.ask`) counts as refused by the person, with the run's later calls for it, and is no longer told as a failed lookup

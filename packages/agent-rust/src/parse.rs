@@ -98,22 +98,68 @@ fn as_object(text: &str) -> Option<Map<String, Value>> {
     }
 }
 
-/// Distinct, non-empty, trimmed strings of a JSON array, at most `cap`.
-pub fn normalize_steps(arr: Option<&Value>, cap: usize) -> Vec<String> {
+// A number a step may carry, written the same way by every port of the core: an integer without
+// a fraction, anything else as it is. Outside this range the languages print exponents their own
+// way, so such a number is left out.
+fn step_number(n: &serde_json::Number) -> String {
+    let Some(f) = n.as_f64() else {
+        return String::new();
+    };
+    if !f.is_finite() || f.abs() >= 1e15 || (f != 0.0 && f.abs() < 1e-6) {
+        return String::new();
+    }
+    if f.fract() == 0.0 {
+        (f as i64).to_string()
+    } else {
+        f.to_string()
+    }
+}
+
+/// A step a small model wrote as an object (`{"step": "lookup_order", "detail": "…"}`) instead
+/// of a string: its string and number values, in order, as one line. Nested objects and arrays,
+/// booleans and nulls are left out; an object with no text is no step.
+fn step_of_object(obj: &Map<String, Value>) -> String {
+    let parts: Vec<String> = obj
+        .values()
+        .map(|v| match v {
+            Value::String(s) => s.trim().to_string(),
+            Value::Number(n) => step_number(n),
+            _ => String::new(),
+        })
+        .filter(|part| !part.is_empty())
+        .collect();
+    parts.join(": ")
+}
+
+fn normalize_items(arr: Option<&Value>, cap: usize, objects: bool) -> Vec<String> {
     let Some(Value::Array(items)) = arr else {
         return vec![];
     };
     let mut seen = std::collections::HashSet::new();
     let mut out = Vec::new();
     for item in items {
-        let Value::String(s) = item else { continue };
-        let step = s.trim();
+        let step = match item {
+            Value::String(s) => s.trim().to_string(),
+            Value::Object(obj) if objects => step_of_object(obj),
+            _ => continue,
+        };
         if out.len() >= cap || step.is_empty() || !seen.insert(step.to_lowercase()) {
             continue;
         }
-        out.push(step.to_string());
+        out.push(step);
     }
     out
+}
+
+/// Distinct, non-empty, trimmed steps of a JSON array, at most `cap`. An item that is an object
+/// becomes one step from its string and number values (see `step_of_object`).
+pub fn normalize_steps(arr: Option<&Value>, cap: usize) -> Vec<String> {
+    normalize_items(arr, cap, true)
+}
+
+/// Names (the planner's `skills`): strings only - an object is never read as a name.
+fn normalize_names(arr: Option<&Value>, cap: usize) -> Vec<String> {
+    normalize_items(arr, cap, false)
 }
 
 fn decode_json_string(body: &str) -> String {
@@ -196,14 +242,14 @@ pub fn parse_planner_response(raw: &str) -> PlannerResult {
         return PlannerResult {
             reply: string_of(&obj, "reply"),
             plan: normalize_steps(obj.get("plan"), 12),
-            skills: normalize_steps(obj.get("skills"), 12),
+            skills: normalize_names(obj.get("skills"), 12),
         };
     }
     if PLAN_KEY.is_match(&text) {
         return PlannerResult {
             reply: salvage_string(&text, "reply"),
             plan: normalize_steps(Some(&values(salvage_string_array(&text, "plan"))), 12),
-            skills: normalize_steps(Some(&values(salvage_string_array(&text, "skills"))), 12),
+            skills: normalize_names(Some(&values(salvage_string_array(&text, "skills"))), 12),
         };
     }
     PlannerResult {

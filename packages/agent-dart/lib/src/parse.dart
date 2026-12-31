@@ -89,14 +89,40 @@ Map<String, Object?>? _asObject(String text) {
   return v is Map ? asObject(v) : null;
 }
 
-/// Trim, drop empties, de-duplicate (case-insensitive), cap length.
-List<String> normalizeSteps(Object? arr, [int cap = 12]) {
+// A number a step may carry, written the same way by every port of the core: an integer without
+// a fraction, anything else as it is. Outside this range the languages print exponents their own
+// way, so such a number is left out.
+String _stepNumber(num n) {
+  if (!n.isFinite || n.abs() >= 1e15 || (n != 0 && n.abs() < 1e-6)) return '';
+  return n == n.truncateToDouble() ? n.toInt().toString() : n.toString();
+}
+
+/// A step a small model wrote as an object (`{"step": "lookup_order", "detail": "…"}`) instead of
+/// a string: its string and number values, in order, as one line. Nested objects and arrays,
+/// booleans and nulls are left out; an object with no text is no step.
+String _stepOfObject(Map<Object?, Object?> obj) {
+  final parts = <String>[];
+  for (final v in obj.values) {
+    final part = v is String ? v.trim() : (v is num ? _stepNumber(v) : '');
+    if (part.isNotEmpty) parts.add(part);
+  }
+  return parts.join(': ');
+}
+
+List<String> _normalizeItems(Object? arr, int cap, {required bool objects}) {
   if (arr is! List) return [];
   final seen = <String>{};
   final out = <String>[];
   for (final s in arr) {
-    if (out.length >= cap || s is! String) continue;
-    final step = s.trim();
+    if (out.length >= cap) continue;
+    final String step;
+    if (s is String) {
+      step = s.trim();
+    } else if (objects && s is Map) {
+      step = _stepOfObject(s);
+    } else {
+      continue;
+    }
     final key = step.toLowerCase();
     if (step.isEmpty || seen.contains(key)) continue;
     seen.add(key);
@@ -104,6 +130,14 @@ List<String> normalizeSteps(Object? arr, [int cap = 12]) {
   }
   return out;
 }
+
+/// Trim, drop empties, de-duplicate (case-insensitive), cap length. An item that is an object
+/// becomes one step from its string and number values (see [_stepOfObject]).
+List<String> normalizeSteps(Object? arr, [int cap = 12]) =>
+    _normalizeItems(arr, cap, objects: true);
+
+/// Names (the planner's `skills`): strings only - an object is never read as a name.
+List<String> _normalizeNames(Object? arr) => _normalizeItems(arr, 12, objects: false);
 
 String _decodeJsonString(String body) {
   final v = tryJsonDecode('"$body"');
@@ -168,14 +202,14 @@ PlannerResult parsePlannerResponse(String raw) {
     return PlannerResult(
       reply: reply,
       plan: normalizeSteps(obj['plan']),
-      skills: normalizeSteps(obj['skills']),
+      skills: _normalizeNames(obj['skills']),
     );
   }
   if (_planKey.hasMatch(text)) {
     return PlannerResult(
       reply: _salvageString(text, 'reply'),
       plan: normalizeSteps(_salvageStringArray(text, 'plan')),
-      skills: normalizeSteps(_salvageStringArray(text, 'skills')),
+      skills: _normalizeNames(_salvageStringArray(text, 'skills')),
     );
   }
   return PlannerResult(reply: looksLikeJson(text) ? '' : text.trim(), plan: [], skills: []);

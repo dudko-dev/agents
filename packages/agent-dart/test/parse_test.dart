@@ -41,6 +41,98 @@ void main() {
       expect(normalizeSteps('not a list'), isEmpty);
     });
 
+    // Phi-4-mini-instruct on the device (temperature 0) answered the planner's
+    // `"plan": ["step text"]` with objects. Each is one step, not nothing: an empty plan cost a
+    // second planner call.
+    test('an object item is one step from its string and number values, in order', () {
+      // One string.
+      expect(
+        normalizeSteps([
+          {'step': ' Look up the order '},
+        ]),
+        ['Look up the order'],
+      );
+      // Several strings (the measured reply).
+      expect(
+        normalizeSteps([
+          {'step': 'lookup_order', 'detail': "!lookup_order(order_id: 'A-1042')"},
+        ]),
+        ["lookup_order: !lookup_order(order_id: 'A-1042')"],
+      );
+      // Numbers: an integer without a fraction, a fraction as it is; an exponent-sized one left out.
+      expect(
+        normalizeSteps([
+          {'id': 1, 'step': 'Look up', 'weight': 2.5, 'whole': 3.0, 'big': 1e21, 'tiny': 1e-9},
+        ]),
+        ['1: Look up: 2.5: 3'],
+      );
+      // Nested objects and arrays, booleans, nulls and blank strings are ignored.
+      expect(
+        normalizeSteps([
+          {
+            'step': 'Call the tool',
+            'args': {'id': 'A-1042'},
+            'tools': ['lookup'],
+            'done': false,
+            'x': null,
+            'y': ' ',
+          },
+        ]),
+        ['Call the tool'],
+      );
+      // Nothing usable: dropped, as are an array item and a bare number.
+      expect(
+        normalizeSteps([
+          <String, Object?>{},
+          {
+            'args': {'a': 'b'},
+          },
+          {'ok': true},
+          ['a'],
+          5,
+          null,
+        ]),
+        isEmpty,
+      );
+    });
+
+    test('strings and objects mixed: order kept, de-duplicated across both, capped', () {
+      expect(
+        normalizeSteps([
+          'First',
+          {'step': 'Second'},
+          {'step': 'first'},
+          ' third ',
+          {'a': 'x', 'b': 'y'},
+        ]),
+        ['First', 'Second', 'third', 'x: y'],
+      );
+      expect(
+        normalizeSteps([
+          {'step': 'a'},
+          'b',
+          {'step': 'c'},
+          'd',
+        ], 2),
+        ['a', 'b'],
+      );
+      expect(normalizeSteps(List.generate(20, (i) => {'step': 's$i'})), hasLength(12));
+      // Strings alone behave as before.
+      expect(normalizeSteps(['a', ' a ', 'b', 5, null, ''], 2), ['a', 'b']);
+    });
+
+    test('a plan of objects is a plan (planner, replanner); skills stay names', () {
+      final r = parsePlannerResponse(
+        '{ "reply": "", "plan": [ { "step": "lookup_order", "detail": "!lookup_order(order_id: \'A-1042\')" } ], "skills": [ { "name": "orders" }, "billing" ] }',
+      );
+      expect(r.plan, ["lookup_order: !lookup_order(order_id: 'A-1042')"]);
+      expect(r.skills, ['billing']);
+      final re = parseReplannerResponse(
+        '{ "decision": "revise", "reason": "r", "plan": [ { "step": "Retry", "n": 2 }, "Report" ] }',
+      );
+      expect(re.plan, ['Retry: 2', 'Report']);
+    });
+
     test('an unterminated <think> is reasoning to the end', () {
       expect(parsePlannerResponse('<think>still thinking about {"plan":["x"]}').plan, isEmpty);
       expect(stripThinking('a<thinking>b</thinking>c'), 'ac');

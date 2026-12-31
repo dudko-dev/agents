@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A plan step a small model wrote as an object (`{ "step": "lookup_order", "detail": "..." }`) is
+  read as one step from its text and numbers; it used to be dropped without a word, and a plan of
+  such steps came out empty. A skill's name is still a string only.
 - `mcpToolKey(server, tool)`: the key a server's tool is mounted under, for a rule or a choice
   filed about it.
 - **`limits.whenThinking: 'ceiling'` never asks for more than half the context window.** On a
