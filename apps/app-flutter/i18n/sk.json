@@ -307,5 +307,9 @@
   "fl.leave.title": "Opustiť aplikáciu?",
   "fl.drop.title": "Zahodiť napísaný text?",
   "fl.drop.text": "Text napísaný v ostatných chatoch sa stratí.",
-  "fl.keyRefusedName": "{name} nemožno nastaviť."
+  "fl.keyRefusedName": "{name} nemožno nastaviť.",
+  "fl.talk.readDevice": "Odpovede čítajú nahlas hlasy vášho zariadenia.",
+  "fl.talk.micDenied": "Mikrofón je pre túto aplikáciu zablokovaný. Povoľte ho v nastaveniach systému a skúste to znova.",
+  "fl.talk.hintOpening": "Ak sa systém opýta, povoľte mikrofón",
+  "fl.talk.hintSpeaking": "Znova počúva, keď odpoveď skončí"
 }

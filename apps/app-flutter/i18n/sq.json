@@ -297,5 +297,9 @@
   "fl.leave.title": "Të dilet nga aplikacioni?",
   "fl.drop.title": "Të hidhet ajo që keni shkruar?",
   "fl.drop.text": "Ajo që keni shkruar në biseda të tjera humbet.",
-  "fl.keyRefusedName": "{name} nuk mund të vendoset."
+  "fl.keyRefusedName": "{name} nuk mund të vendoset.",
+  "fl.talk.readDevice": "Zërat e pajisjes suaj i lexojnë përgjigjet me zë.",
+  "fl.talk.micDenied": "Mikrofoni është bllokuar për këtë aplikacion. Lejojeni te cilësimet e sistemit dhe provoni përsëri.",
+  "fl.talk.hintOpening": "Lejoni mikrofonin nëse sistemi pyet",
+  "fl.talk.hintSpeaking": "Dëgjon përsëri kur përgjigjja mbaron"
 }

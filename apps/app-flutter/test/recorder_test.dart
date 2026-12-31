@@ -4,8 +4,10 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:dudko_agent_app/engines/live_audio/headphones.dart';
 import 'package:dudko_agent_app/engines/recorder.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:record/record.dart';
 
@@ -55,6 +57,8 @@ class FakeRecorder implements PcmRecorder {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('records 16-bit PCM, 16 kHz mono, and hands it back as WAV - then lets go', () async {
     final r = FakeRecorder();
     final c = PluginAudioCapture(r);
@@ -72,6 +76,28 @@ void main() {
     expect(ByteData.sublistView(audio.bytes).getUint32(24, Endian.little), 16000);
     expect(audio.bytes.sublist(44), [1, 2, 3, 4, 5, 6]);
     expect(r.calls, ['permission', 'start', 'stop', 'dispose']);
+  });
+
+  test('a Bluetooth headset records on Android 12 and newer, and not before', () async {
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    addTearDown(() => messenger.setMockMethodCallHandler(headphonesChannel, null));
+    for (final (level, headset) in [(30, false), (31, true), (36, true), (null, true)]) {
+      messenger.setMockMethodCallHandler(headphonesChannel, (call) async {
+        expect(call.method, 'apiLevel');
+        return level;
+      });
+      expect(await recordsFromHeadset(platform: TargetPlatform.android), headset);
+      final r = FakeRecorder();
+      final c = PluginAudioCapture(
+        r,
+        headsetMicrophone: () => recordsFromHeadset(platform: TargetPlatform.android),
+      );
+      await c.start();
+      expect(r.config!.androidConfig.manageBluetooth, headset);
+      await c.cancel();
+    }
+    messenger.setMockMethodCallHandler(headphonesChannel, (_) => fail('asked'));
+    expect(await recordsFromHeadset(platform: TargetPlatform.iOS), isTrue);
   });
 
   test('guard: a refused permission - not-allowed, nothing started', () async {

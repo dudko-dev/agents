@@ -302,5 +302,9 @@
   "fl.leave.title": "Sair do app?",
   "fl.drop.title": "Descartar o que foi digitado?",
   "fl.drop.text": "O que foi digitado em outras conversas se perde.",
-  "fl.keyRefusedName": "Não é possível definir {name}."
+  "fl.keyRefusedName": "Não é possível definir {name}.",
+  "fl.talk.readDevice": "As vozes do seu dispositivo leem as respostas em voz alta.",
+  "fl.talk.micDenied": "O microfone está bloqueado para este aplicativo. Permita-o nas configurações do sistema e tente de novo.",
+  "fl.talk.hintOpening": "Permita o microfone se o sistema pedir",
+  "fl.talk.hintSpeaking": "Volta a ouvir quando a resposta termina"
 }

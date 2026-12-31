@@ -302,5 +302,9 @@
   "fl.leave.title": "Napustiti aplikaciju?",
   "fl.drop.title": "Odbaciti upisano?",
   "fl.drop.text": "Ono što je upisano u drugim razgovorima gubi se.",
-  "fl.keyRefusedName": "{name} se ne može postaviti."
+  "fl.keyRefusedName": "{name} se ne može postaviti.",
+  "fl.talk.readDevice": "Glasovi vašeg uređaja čitaju odgovore naglas.",
+  "fl.talk.micDenied": "Mikrofon je blokiran za ovu aplikaciju. Dopustite ga u postavkama sustava i pokušajte ponovno.",
+  "fl.talk.hintOpening": "Dopustite mikrofon ako sustav pita",
+  "fl.talk.hintSpeaking": "Ponovno sluša kad odgovor završi"
 }
