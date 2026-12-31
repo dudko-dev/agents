@@ -51,7 +51,7 @@ test('a message goes to the gateway and its answer streams in; text only; the se
   // Text only by default: no "+", no voice, no consent-mode chip; the placeholder names no paste.
   await expect(chat.getByRole('textbox')).toBeVisible()
   await expect(chat.getByRole('button', { name: 'Attach files' })).toHaveCount(0)
-  await expect(chat.getByRole('button', { name: /voice message|Dictate|microphone/i })).toHaveCount(
+  await expect(chat.getByRole('button', { name: /turn by turn|Dictate|microphone/i })).toHaveCount(
     0,
   )
   await expect(chat.getByRole('button', { name: /Tool consent/ })).toHaveCount(0)
