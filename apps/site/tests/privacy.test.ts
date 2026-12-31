@@ -103,8 +103,10 @@ test('it holds the key statements', () => {
     'web_fetch',
     'Hugging Face',
     'Dictation',
-    // A conversation by voice: in which apps, and that it ends when the app is left.
+    // A conversation by voice: in which apps, what goes on after it, and that it ends when the
+    // app is left.
     'A conversation by voice (the web app and the mobile app; it starts only when you start it',
+    'tasks at once, which go on after the conversation while the app is open',
     'nothing listens in the background',
     // Store sections.
     'Microphone',
