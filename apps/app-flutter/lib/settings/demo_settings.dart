@@ -10,7 +10,13 @@
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
-    show agentLabelLocales, chatPresetIds, credentialOriginOf, thinkingChoices;
+    show
+        agentLabelLocales,
+        chatPresetIds,
+        credentialOriginOf,
+        pinnedMax,
+        recentMax,
+        thinkingChoices;
 
 import '../app/i18n.dart' show deviceLanguage;
 import '../app/images.dart' show imageProviderIds, pictureChoices;
@@ -273,6 +279,11 @@ class DemoSettings {
   /// 'device' (the classifier downloaded to this device).
   String get decisionBy => _v('decisionBy');
 
+  /// The models pinned in the picker, newest first, and the ones chosen there last (the app's
+  /// `pinnedModels` / `recentModels`).
+  List<RoleModel> get pinnedModels => parseModelList(_v<Object>('pinnedModels'), pinnedMax);
+  List<RoleModel> get recentModels => parseModelList(_v<Object>('recentModels'), recentMax);
+
   bool get showToolCalls => _v('showToolCalls');
   bool get showUsage => _v('showUsage');
 
@@ -367,6 +378,8 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   // Off until turned on, as in the web app (a record from before keeps it: [SettingsStore.load]).
   'decision': false,
   'decisionBy': 'google',
+  'pinnedModels': const <Object?>[],
+  'recentModels': const <Object?>[],
   'showToolCalls': true,
   'showUsage': true,
   'history': true,
@@ -502,6 +515,8 @@ bool _valid(String key, Object? value) => switch (key) {
   'egressFromChat' => value is List && value.length <= chatSitesMax && value.every(isChatSite),
   // Each entry is judged where it is read (`parseSiteKeys`).
   'siteKeys' => value is List,
+  // Likewise (`parseModelList`).
+  'pinnedModels' || 'recentModels' => value is List,
   'searchProvider' => value == '' || _oneOf(value, searchProviderIds),
   // A model id: short, and never a credential pasted into the wrong box.
   'searchModel' => value is String && value.length <= 200 && findSecret(value) == null,
@@ -537,6 +552,31 @@ bool _valid(String key, Object? value) => switch (key) {
   _ => defaultSettings[key] is bool && value is bool,
 };
 
+/// A list of models as stored: each a provider and an id; anything else is left out.
+List<RoleModel> parseModelList(Object? raw, int max) => raw is! List
+    ? const []
+    : [
+        for (final m in raw)
+          if (m case {
+            'provider': final String provider,
+            'id': final String id,
+          } when _modelPart(provider, 64) && _modelPart(id, 200))
+            (provider: provider, id: id),
+      ].take(max).toList();
+
+/// [models] as written.
+List<Map<String, String>> storedModels(Iterable<RoleModel> models) => [
+  for (final m in models) {'provider': m.provider, 'id': m.id},
+];
+
+bool _modelPart(String text, int max) =>
+    text.isNotEmpty &&
+    text.length <= max &&
+    !text.contains(_controlChars) &&
+    findSecret(text) == null;
+
+final _controlChars = RegExp(r'[\x00-\x1f\x7f]');
+
 Map<String, Object?> _knownOnly(Map<Object?, Object?> value) => {
   for (final key in defaultSettings.keys)
     if (value.containsKey(key) && _valid(key, value[key])) key: value[key],
@@ -549,6 +589,9 @@ Map<String, Object?> storableSettings(Map<String, Object?> set) {
   final known = _knownOnly(set);
   if (known['roleTuning'] case final roles?) {
     known['roleTuning'] = storedRoleTuning(parseRoleTuning(roles));
+  }
+  for (final (key, max) in const [('pinnedModels', pinnedMax), ('recentModels', recentMax)]) {
+    if (known[key] case final list?) known[key] = storedModels(parseModelList(list, max));
   }
   // Of a site with a key, only its host, its headers' names and its two choices are written.
   if (known['siteKeys'] case final sites?) {

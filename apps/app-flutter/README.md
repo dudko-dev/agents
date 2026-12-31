@@ -70,7 +70,7 @@ Qwen and Kimi: the region's) - several providers' keys side by side.
 gear at the end), the model menu in the composer, as the app's: Auto (the chat provider's
 three roles), Auto across providers (with more than one connected), one model of any connected
 provider for everything (planner, every step, the answer - until an Auto is chosen again; kept
-across a restart), All models… (every model of every connected provider, your servers among them, searchable: one pressed answers), then the model on the device.
+across a restart), All models… (every model of every connected provider, your servers among them, searchable, with the pinned and recently chosen ones on top: one pressed answers), then the model on the device.
 Switching keeps the conversation; the next run is on the choice.
 
 **Several chats at once**: a chat goes on answering while you read another. Up to three chats

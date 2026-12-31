@@ -189,7 +189,11 @@ const CARRIED: Record<string, Check> = {
   ]),
   askUser: is('askUser', false),
   helpers: is('subagents', false),
-  // Off there: nothing to choose here (the two below say what is chosen when on).
+  pinnedModels: is('pinnedModels', [{ provider: 'anthropic', id: 'claude-opus-fake-1' }]),
+  recentModels: is('recentModels', [
+    { provider: 'google', id: 'gemini-flash-fake-1' },
+    { provider: 'anthropic', id: 'claude-sonnet-fake-1' },
+  ]),
   decision: is('decisionRole', { engine: 'device' }),
   decisionBy: is('decisionRole', { engine: 'device' }),
   selfSettings: is('selfSettings', false),
@@ -385,8 +389,6 @@ const restoredOverEvery = async (
 /** What the Flutter app has no setting for: never in a backup of its. */
 const FLUTTER_SAYS_NOTHING: readonly (keyof AppSettings)[] = [
   'v',
-  'pinnedModels',
-  'recentModels',
   'deviceVoice',
   'ownVoices',
   'voiceApi',

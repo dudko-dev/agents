@@ -119,6 +119,12 @@ final Map<String, void Function(_Here here)> _carried = {
     'cheap': {'provider': 'local:srv00001', 'id': 'llama-fake-8b'},
   }),
   'autoAcross': (h) => expect(h.roles['across'], true),
+  'pinnedModels': (h) => expect(h.set['pinnedModels'], [
+    {'provider': 'openai', 'id': 'gpt-fake-1'},
+  ]),
+  'recentModels': (h) => expect(h.set['recentModels'], [
+    {'provider': 'google', 'id': 'gemini-flash-fake-1'},
+  ]),
   'servers': (h) {
     final server = h.model.servers.firstWhere((s) => s.id == 'srv00001');
     expect(server.name, 'Home');
@@ -190,8 +196,6 @@ final Map<String, void Function(_Here here)> _carried = {
 /// The web app's settings that have nothing to mean here, and why.
 const Map<String, String> _notCarried = {
   'v': 'the version of the file, not a setting',
-  'pinnedModels': 'this app pins no models',
-  'recentModels': 'this app keeps no list of recent models',
   'deviceVoice': 'a voice of the browser that made the backup; this app names its device\'s own',
   'ownVoices': 'this app makes no voices',
   'voiceApi': 'the way those voices are made',

@@ -40,6 +40,13 @@ const everySetting = <String, Object?>{
       'write': true,
     },
   ],
+  'pinnedModels': [
+    {'provider': 'anthropic', 'id': 'claude-opus-fake-1'},
+  ],
+  'recentModels': [
+    {'provider': 'google', 'id': 'gemini-flash-fake-1'},
+    {'provider': 'anthropic', 'id': 'claude-sonnet-fake-1'},
+  ],
   'helpers': false,
   'askUser': false,
   'decision': true,

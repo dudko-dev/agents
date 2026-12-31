@@ -279,6 +279,8 @@ bool _webSettingsKinds(Map<Object?, Object?> s) {
       opt('autoAcross', (v) => v is bool) &&
       opt('skillsOff', (v) => v is List && v.length <= 200 && v.every((n) => str(n, 64))) &&
       opt('selfSettingsOff', (v) => v is List && v.length <= 50 && v.every((n) => str(n, 64))) &&
+      opt('pinnedModels', (v) => v is List) &&
+      opt('recentModels', (v) => v is List) &&
       [
         'memory',
         'subagents',
@@ -422,6 +424,10 @@ Part<Map<String, Object?>> webSettings(
   }
   if (text('egressAllow') case final v?) out['egressAllow'] = v;
   if (s['egressFromChat'] case final List<Object?> v) out['egressFromChat'] = v;
+  // The picker's pinned and recent models: the same `{ provider, id }`.
+  for (final (key, max) in const [('pinnedModels', pinnedMax), ('recentModels', recentMax)]) {
+    if (s[key] case final List<Object?> list) out[key] = storedModels(parseModelList(list, max));
+  }
   // The sites with keys, names and choices: the same record; those this app can send for.
   if (s['siteKeys'] case final List<Object?> listed) {
     final sites = parseSiteKeys(listed)!;

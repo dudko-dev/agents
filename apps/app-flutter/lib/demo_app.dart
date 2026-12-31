@@ -3152,16 +3152,28 @@ class DemoAppState extends State<DemoApp> {
       case 'auto' || 'across':
         _useAuto(across: q.kind == 'across');
       case 'model':
+        _usedModel(q.choice!);
         _useChatModel(q.choice!);
       default:
         return;
     }
   }
 
+  /// A model the person chose, for the chat or for a role: the picker's recent ones, it first.
+  void _usedModel(RoleModel model) => _update({
+    'recentModels': storedModels(withRecent(_settings.recentModels, model, recentMax)),
+  }, apply: false);
+
   /// Auto, or Auto across providers.
   void _useAuto({required bool across}) {
     unawaited(_listings.setAuto(across: across));
     _toListed(null);
+  }
+
+  /// A role's model picked on the roles' screen; null: Automatic.
+  void _chooseRole(String tier, RoleModel? model) {
+    if (model != null) _usedModel(model);
+    unawaited(_listings.choose(tier, model));
   }
 
   /// One model for everything.
@@ -4313,6 +4325,11 @@ class DemoAppState extends State<DemoApp> {
                   ),
               ],
               value: chosen,
+              pinned: _settings.pinnedModels,
+              recent: _settings.recentModels,
+              onPin: (model) => _update({
+                'pinnedModels': storedModels(togglePin(_settings.pinnedModels, model, pinnedMax)),
+              }, apply: false),
               hidden: [
                 for (final p in input.connected) hiddenCountOf(p, _listings.of(p)!.models),
               ].fold<int>(0, (a, b) => a + b),
@@ -4355,7 +4372,7 @@ class DemoAppState extends State<DemoApp> {
             inUse: inUse,
             showAll: _showAll,
             onShowAll: (v) => setState(() => _showAll = v),
-            onChoice: (tier, c) => unawaited(_listings.choose(tier, c)),
+            onChoice: _chooseRole,
             onAcross: (v) => unawaited(_listings.setAcross(v)),
             listingLines: _listingLines(input),
             onContinue: done,
@@ -4371,7 +4388,7 @@ class DemoAppState extends State<DemoApp> {
             input: input,
             inUse: inUse,
             showAll: _showAll,
-            onChoice: (tier, c) => unawaited(_listings.choose(tier, c)),
+            onChoice: _chooseRole,
             onRoles: () => _open2(const (name: 'tiers', provider: null)),
             listingLines: _listingLines(input, only: provider),
             onContinue: done,

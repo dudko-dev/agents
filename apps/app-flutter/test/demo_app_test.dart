@@ -2376,6 +2376,66 @@ void main() {
     expect(app.listings.chatModel?.provider, 'anthropic');
   });
 
+  testWidgets('the picker pins models, keeps the recent ones on top, and stores both', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    List<String> rows() => [
+      for (final w in tester.widgetList(
+        find.byWidgetPredicate((w) => '${w.key}'.startsWith("[<'pick-model-")),
+      ))
+        (w.key! as ValueKey<String>).value.substring('pick-model-'.length),
+    ];
+    String said(Iterable<({String provider, String id})> models) =>
+        models.map((m) => '${m.provider}|${m.id}').join(',');
+    Future<void> openPicker() async {
+      chatOf(tester).model!.onSelect!(Quick.all);
+      await settle(tester);
+      expect(app.screens, ['pick']);
+    }
+
+    // A press scrolls its row to the top: the headings are looked for from the list's start.
+    Future<void> toTop() async {
+      await tester.drag(find.byKey(const ValueKey('picker-list')), const Offset(0, 9000));
+      await settle(tester);
+    }
+
+    await openPicker();
+    final second = rows()[1];
+    expect(find.text('Pinned'), findsNothing);
+    await tap(tester, find.byKey(ValueKey('pin-model-$second')));
+    expect(said(app.settings.pinnedModels), second);
+    await toTop();
+    expect(find.text('Pinned'), findsOneWidget);
+    expect(rows().first, 'pinned:$second');
+    await tap(tester, find.byKey(ValueKey('pin-model-pinned:$second')));
+    expect(app.settings.pinnedModels, isEmpty);
+    await toTop();
+    expect(find.text('Pinned'), findsNothing);
+    // A model chosen is a recent one, on top the next time.
+    await tap(tester, find.byKey(ValueKey('pick-model-$second')));
+    expect(app.screens, isEmpty);
+    expect(said(app.settings.recentModels), second);
+    await openPicker();
+    expect(rows().first, 'recent:$second');
+    expect(find.text('Recent'), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
+    // A role's model too, before it.
+    await openSettings(tester, 'models');
+    await tap(tester, find.byKey(const ValueKey('roles-open')));
+    final select = tester.widget<SelectBox<String>>(
+      find.byKey(const ValueKey('tier-select-smart')),
+    );
+    final other = select.options.map((o) => o.value).firstWhere((v) => v.isNotEmpty && v != second);
+    select.onChanged!(other);
+    await settle(tester);
+    expect(said(app.settings.recentModels), '$other,$second');
+    // Stored: read again on the next start.
+    final stored = await tester.runAsync(() => SettingsStore(SembastRecords.main(h.db)).load());
+    expect(said(stored!.recentModels), '$other,$second');
+  });
+
   testWidgets('Settings → Providers names who answers; "Use for the chat" makes it so', (
     tester,
   ) async {

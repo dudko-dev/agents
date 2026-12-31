@@ -624,19 +624,24 @@ export const flutterSettings = (
   if (enabled) out.skillsOff = skillNames.filter((n) => !enabled.includes(n))
   notes.skillNames = [...skillNames]
   out.roles = roles
+  /** A model of its choices, when its provider is here. */
+  const choice = (v: unknown): { provider: string; id: string } | undefined => {
+    if (!isRecord(v) || typeof v.provider !== 'string' || typeof v.id !== 'string') return undefined
+    const { provider, id } = v
+    const here =
+      CLOUD.includes(provider) ||
+      (provider === GATEWAY && !!notes.gateway) ||
+      servers.some((x) => `local:${x.id}` === provider)
+    return here && id && id.length <= 200 ? { provider, id } : undefined
+  }
+  // The picker's pinned and recent models.
+  for (const key of ['pinnedModels', 'recentModels'] as const) {
+    const list = s[key]
+    if (Array.isArray(list)) out[key] = list.flatMap((m) => choice(m) ?? [])
+  }
   // The role choices (its `modelRoles`, from version 0.0.8): of the providers that are here.
   if (isRecord(s.modelRoles)) {
     const { roles: tiers, across, chat } = s.modelRoles
-    const choice = (v: unknown): { provider: string; id: string } | undefined => {
-      if (!isRecord(v) || typeof v.provider !== 'string' || typeof v.id !== 'string')
-        return undefined
-      const { provider, id } = v
-      const here =
-        CLOUD.includes(provider) ||
-        (provider === GATEWAY && !!notes.gateway) ||
-        servers.some((x) => `local:${x.id}` === provider)
-      return here && id && id.length <= 200 ? { provider, id } : undefined
-    }
     const roleModels: Record<string, { provider: string; id: string }> = {}
     for (const tier of ['smart', 'medium', 'cheap']) {
       const model = choice(isRecord(tiers) ? tiers[tier] : undefined)
