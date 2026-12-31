@@ -61,6 +61,10 @@ export const catalog: VoiceWordsCatalog = {
     'Başladım: {titles}. Sonra cevabımda bir sorun çıktı. Başka bir şey de istediyseniz yeniden söyleyin.',
   tasksGoOn:
     'Arka planda çalışma sürüyor: {titles}. İzninizi gerektiren bir değişiklik ekranda bekliyor.',
+  budgetUsedUp:
+    'Arka plan görevlerinin token bütçesi bitti, bu yüzden erken sona erdiler. Yenisiyle devam edilsin mi?',
+  budgetMore: 'Evet',
+  budgetEnough: 'Hayır',
 }
 
 export const words = voiceWordsFromCatalog(catalog)

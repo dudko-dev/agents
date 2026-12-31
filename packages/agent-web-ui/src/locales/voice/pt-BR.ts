@@ -61,6 +61,10 @@ export const catalog: VoiceWordsCatalog = {
     'Comecei: {titles}. Depois algo deu errado com a minha resposta. Se você pediu mais alguma coisa, repita, por favor.',
   tasksGoOn:
     'O trabalho continua em segundo plano: {titles}. Uma alteração que precisa da sua permissão espera por ela na tela.',
+  budgetUsedUp:
+    'O orçamento de tokens das tarefas em segundo plano acabou e elas terminaram antes. Continuar com um novo?',
+  budgetMore: 'Sim',
+  budgetEnough: 'Não',
 }
 
 export const words = voiceWordsFromCatalog(catalog)

@@ -62,6 +62,10 @@ export const catalog: VoiceWordsCatalog = {
     'Práca sa začala: {titles}. Potom sa s mojou odpoveďou niečo pokazilo. Ak ste chceli ešte niečo, povedzte to, prosím, znova.',
   tasksGoOn:
     'Na pozadí pokračuje práca: {titles}. Zmena, ktorá potrebuje vaše povolenie, naň čaká na obrazovke.',
+  budgetUsedUp:
+    'Rozpočet tokenov úloh na pozadí sa minul, preto skončili skôr. Pokračovať s novým?',
+  budgetMore: 'Áno',
+  budgetEnough: 'Nie',
 }
 
 export const words = voiceWordsFromCatalog(catalog)

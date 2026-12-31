@@ -60,6 +60,10 @@ export const catalog: VoiceWordsCatalog = {
     'Añepyrũma: {titles}. Upéi oĩ mba’e osẽvaíva che ñembohováipe. Rejerurérõ ambue mba’e, ere jey.',
   tasksGoOn:
     'Tembiapo oku’e gueteri tapykuépe: {titles}. Pe moambue oikotevẽva ne ñemoneĩ oha’arõ mba’erechahápe.',
+  budgetUsedUp:
+    'Opáma token presupuesto tembiapo tapykuegua peg̃uarã, upévare opa voi. Amotenondépa peteĩ pyahúre?',
+  budgetMore: 'Héẽ',
+  budgetEnough: 'Nahániri',
 }
 
 export const words = voiceWordsFromCatalog(catalog)

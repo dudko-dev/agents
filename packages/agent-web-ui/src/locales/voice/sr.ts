@@ -61,6 +61,10 @@ export const catalog: VoiceWordsCatalog = {
     'Рад је започет: {titles}. Затим је нешто пошло наопако са мојим одговором. Ако сте тражили још нешто, реците то поново.',
   tasksGoOn:
     'У позадини се наставља рад: {titles}. Промена којој треба ваша дозвола чека је на екрану.',
+  budgetUsedUp:
+    'Буџет токена за задатке у позадини је потрошен, па су завршили раније. Наставити са новим?',
+  budgetMore: 'Да',
+  budgetEnough: 'Не',
 }
 
 export const words = voiceWordsFromCatalog(catalog)
