@@ -141,17 +141,35 @@ describe('the work that goes on in the page', () => {
   })
 })
 
+/** Locks nobody waits for, as far as `holdAsAnswer` and `answerRunning` use them (Node 22 has none). */
+const fakeLocks = (): LockManager => {
+  const held = new Set<{ name: string; mode: string }>()
+  return {
+    request: async (name: string, work: () => Promise<unknown>) => {
+      const lock = { name, mode: 'exclusive' }
+      held.add(lock)
+      try {
+        return await work()
+      } finally {
+        held.delete(lock)
+      }
+    },
+    query: async () => ({ held: [...held], pending: [] }),
+  } as unknown as LockManager
+}
+
 test('a conversation by voice holds a lock a move of the storage waits for', async () => {
-  assert.equal(await answerRunning(navigator.locks), false)
-  const release = holdAsAnswer()
-  const second = holdAsAnswer()
+  const locks = fakeLocks()
+  assert.equal(await answerRunning(locks), false)
+  const release = holdAsAnswer(locks)
+  const second = holdAsAnswer(locks)
   await until(() => true)
-  assert.equal(await answerRunning(navigator.locks), true)
+  assert.equal(await answerRunning(locks), true)
   release()
   await new Promise((resolve) => setTimeout(resolve, 20))
-  assert.equal(await answerRunning(navigator.locks), true, 'the other goes on')
+  assert.equal(await answerRunning(locks), true, 'the other goes on')
   second()
   await new Promise((resolve) => setTimeout(resolve, 20))
-  assert.equal(await answerRunning(navigator.locks), false)
+  assert.equal(await answerRunning(locks), false)
   assert.doesNotThrow(() => holdAsAnswer(undefined)())
 })

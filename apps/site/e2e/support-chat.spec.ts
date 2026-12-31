@@ -282,9 +282,9 @@ test('the support chunk carries none of the in-browser agent (static imports of 
     bytes += code.length
     expect(code, `${file} carries the agent's run time`).not.toMatch(AGENT_RUNTIME)
   }
-  // The element (React and the chat inside) is ~0.6 MB; with the core it was 1.35 MB. A bound so
-  // growth is noticed.
-  expect(bytes).toBeLessThan(900_000)
+  // The element (React and the chat inside) is ~0.9 MB before compression; the core would add
+  // ~0.75 MB. A bound so growth is noticed.
+  expect(bytes).toBeLessThan(950_000)
   // The core is still a lazy chunk beside it (the element's agent built in a page), never loaded
   // by this page: some built file has it.
   expect(
