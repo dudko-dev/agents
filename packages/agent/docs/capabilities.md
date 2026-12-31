@@ -1660,8 +1660,9 @@ and a daily one moves with them to another zone. "In an hour" and "at 18:00 toda
 **What a run may do without asking** is chosen when it is set (`tools`), and said on the card, in the
 list and by the model. It is no wider than the chat: the names come from `tools(chat)`, and when the time
 comes what the chat no longer has is left out (`fired.unavailable`). A call of any other tool waits for
-the person, in every mode; the request carries `beyondGrant: true`. Whatever a run of a schedule asks, it
-waits without a time limit.
+the person, in every mode; the request carries `beyondGrant: true`. Whatever consent a run of a schedule asks
+for, it waits without a time limit; an `ask_user` question and an MCP server's own question keep
+theirs.
 
 **A run that parks** (`{ park: true }` with `persistence.journal`) keeps the card with the question: a
 yes that comes on resume is to that card, however long it took.
