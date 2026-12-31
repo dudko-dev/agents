@@ -58,6 +58,7 @@ import 'app/voice.dart';
 import 'app/voice_ui.dart';
 import 'app/words.dart';
 import 'memory/cards.dart';
+import 'memory/lessons.dart';
 import 'memory/memory_section.dart';
 import 'memory/store.dart';
 import 'memory/tools.dart';
@@ -1736,7 +1737,7 @@ class DemoAppState extends State<DemoApp> {
       settings: _settings,
       effect: _effect,
       choice: _choice,
-      notebook: _deps.storage.notebook,
+      notebook: _notebook,
       onDevice: onDevice,
       userSkills: _skills.skills,
       deviceDecisionModel: _deps.decisionModel?.decisionModel(),
@@ -2529,6 +2530,70 @@ class DemoAppState extends State<DemoApp> {
             host: blocked.host,
             write: blocked.write,
           );
+  }
+
+  UndoSkillStore? _lessonStore;
+
+  /// The notebook the agent writes to, with what the chat's lesson cards need.
+  UndoSkillStore get _notebook {
+    final under = _deps.storage.notebook;
+    final made = _lessonStore;
+    if (made != null && identical(made.notebook, under)) return made;
+    return _lessonStore = UndoSkillStore(
+      under,
+      _deps.storage.settings,
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+  }
+
+  /// A lesson the assistant wrote down, wrote again or forgot: the card of a note, under the
+  /// lessons' own words, with Undo.
+  Widget? _lessonCard(BuildContext context, AgentController c, ToolCallView call) {
+    final event = lessonEventOf(call);
+    if (event == null) return null;
+    final notebook = _notebook..read();
+    final state = notebook.stateOf(event);
+    final key = 'lesson:${event.kind.name}:${event.name}:${event.content}';
+    return AgentLabelsScope(
+      key: ValueKey('lesson-card-${event.kind.name}:${event.name}'),
+      labels: AgentLabels.of(context).withOverrides({
+        'memorySaved': tr('mem.lessonSaved'),
+        'memoryUpdated': tr('mem.lessonUpdated'),
+        'memoryForgotten': tr('mem.lessonForgotten'),
+      }),
+      child: MemoryCard(
+        kind: event.kind,
+        text: notebook.textOf(event),
+        undone: state == UndoState.undone,
+        problem: _undoProblems[key],
+        onUndo: state != UndoState.can
+            ? null
+            : () async {
+                String? problem;
+                try {
+                  problem = switch (await notebook.undo(event)) {
+                    LessonUndo.done => null,
+                    LessonUndo.full => tr('mem.err.lessonsFull'),
+                    LessonUndo.gone => tr('mem.err.lessonChanged'),
+                  };
+                  if (c is LocalAgentController) await c.reloadLearnedSkills();
+                } catch (_) {
+                  problem = tr('mem.err.failed');
+                }
+                if (!mounted) return null;
+                setState(() {
+                  if (problem == null) {
+                    _undoProblems.remove(key);
+                  } else {
+                    _undoProblems[key] = problem;
+                  }
+                });
+                return null;
+              },
+      ),
+    );
   }
 
   Widget? _memoryCard(ToolCallView call) {
@@ -4101,6 +4166,7 @@ class DemoAppState extends State<DemoApp> {
   Future<void> _restart() async {
     _disconnectServer();
     _link = null;
+    _lessonStore = null;
     await _facts.reload();
     await _skills.reload();
     if (!mounted) return;
@@ -4262,6 +4328,7 @@ class DemoAppState extends State<DemoApp> {
   /// The page after everything was deleted: every store read again (empty), the settings back to
   /// their defaults.
   Future<void> _afterDeleteEverything() async {
+    _lessonStore = null;
     await _facts.reload();
     await _skills.reload();
     await _consent.load();
@@ -5856,7 +5923,8 @@ class DemoAppState extends State<DemoApp> {
         // app's `target="_blank"`: only http(s) and mailto, on the person's tap.
         onOpenLink: (href) => _openLink(href, mail: true),
         // The assistant's notes: each change a card with Undo (the app's memory cards).
-        toolCardBuilder: (context, call, _) => _memoryCard(call) ?? _siteBlockedNote(call),
+        toolCardBuilder: (context, call, _) =>
+            _memoryCard(call) ?? _lessonCard(context, c, call) ?? _siteBlockedNote(call),
         // A change the assistant made to the app: a line with Undo.
         hostSettings: c is RemoteAgentController ? null : _host,
         // A run that failed says so in the app's words (`RunError`), never the provider's text;
@@ -6063,6 +6131,8 @@ class DemoAppState extends State<DemoApp> {
           showThoughts: s.showThoughts,
           showToolCalls: s.showToolCalls,
           showUsage: s.showUsage,
+          // The lesson cards say it.
+          showLearned: false,
         ),
         showTotalUsage: s.showUsage,
         showContext: s.contextMeter && s.maxTotalTokens > 0 ? s.maxTotalTokens : null,

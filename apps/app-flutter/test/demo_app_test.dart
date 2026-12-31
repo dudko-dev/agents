@@ -3288,6 +3288,82 @@ void main() {
     await tester.pump(const Duration(minutes: 3));
   });
 
+  testWidgets('a lesson written down or changed is a card with Undo', (tester) async {
+    final h = await harness(tester);
+    final gemini = ScriptedGemini();
+    Map<String, Object?>? call;
+    final client = MockClient((r) async {
+      final save = call;
+      if (save != null && r.body.contains('You are the EXECUTOR')) {
+        call = null;
+        final chunk = jsonEncode({
+          'candidates': [
+            {
+              'content': {
+                'role': 'model',
+                'parts': [
+                  {
+                    'functionCall': {'name': 'save_skill', 'args': save},
+                  },
+                ],
+              },
+              'finishReason': 'STOP',
+            },
+          ],
+        });
+        return r.url.path.contains('stream')
+            ? http.Response('data: $chunk\n\n', 200, headers: {'content-type': 'text/event-stream'})
+            : http.Response(chunk, 200, headers: {'content-type': 'application/json'});
+      }
+      final copy = http.Request(r.method, r.url)
+        ..headers.addAll(r.headers)
+        ..bodyBytes = r.bodyBytes;
+      return http.Response.fromStream(await gemini.client.send(copy));
+    });
+    await pumpApp(tester, h, modelClient: client, size: const Size(1280, 1800));
+    final c = chatOf(tester).controller..setApprovalMode('autopilot');
+    Future<List<String>> lessons() async => [
+      for (final s in (await tester.runAsync(() async => SembastSkillStore(h.db).list()))!)
+        '${s.name}: ${s.content.trim()}',
+    ];
+    const first = 'Wait ten seconds, then ask once more.';
+    const second = 'Wait a minute, then ask once more.';
+    Future<void> teach(String steps) async {
+      call = {
+        'name': 'retry-on-429',
+        'description': 'When a provider says 429',
+        'instructions': steps,
+      };
+      await runTo(tester, c, 'Remember how');
+      await settle(tester);
+    }
+
+    await teach(first);
+    expect(await lessons(), ['retry-on-429: $first']);
+    Finder cards() => find.byType(MemoryCard);
+    Finder on(int i, String text) => find.descendant(of: cards().at(i), matching: find.text(text));
+    expect(on(0, 'Learned'), findsOneWidget);
+    expect(on(0, 'When a provider says 429'), findsOneWidget);
+    expect(find.textContaining('learned:'), findsNothing);
+    await teach(second);
+    expect(await lessons(), ['retry-on-429: $second']);
+    expect(on(1, 'Lesson updated'), findsOneWidget);
+    // The first card's lesson has changed since: nothing to undo there.
+    expect(on(0, 'Undo'), findsNothing);
+    await tap(tester, on(1, 'Undo'));
+    await settle(tester);
+    expect(await lessons(), ['retry-on-429: $first']);
+    expect(on(1, 'Undone'), findsOneWidget);
+    // As it was written again, the first card's Undo takes it away.
+    await tap(tester, on(0, 'Undo'));
+    await settle(tester);
+    expect(await lessons(), isEmpty);
+    expect(on(0, 'Undone'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    await tester.pump(const Duration(minutes: 3));
+  });
+
   testWidgets('Settings → Memory: a note told, a refused one said, deleted; the agent reads them', (
     tester,
   ) async {
