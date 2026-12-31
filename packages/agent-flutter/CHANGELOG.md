@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `McpServersPanel`: "Always allow" on a tool that may delete or change data is warned first and
+  kept only on the second press.
 - `pickerRows`, `PickerModel`, `togglePin`, `withRecent`, `pinnedMax` and `recentMax` are exported:
   a host's own model picker lists models as the chat's does, the pinned and recent ones on top.
 - `AgentChat.showFilesPanel` and `showElicitation`: the web's names for the Files panel and for an
