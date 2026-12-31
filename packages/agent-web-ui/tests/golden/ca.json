@@ -1253,7 +1253,7 @@
  "voice.oneInSettings": "El límit es pot canviar a la configuració.",
  "voice.headphones": "Amb auriculars és més fàcil interrompre.",
  "voice.autopilotWarning": "El pilot automàtic estarà activat durant la conversa",
- "voice.autopilotWarningNote([\"Ab «1» x\"])": "Ara el xat està en «Ab «1» x». En una conversa les accions s’executen sense preguntar; les irreversibles s’anuncien abans. Per desactivar-ho: el botó o la frase «pregunteu-m’ho».",
+ "voice.autopilotWarningNote([\"Ab «1» x\"])": "Ara el xat està en «Ab «1» x». En una conversa les accions s’executen sense preguntar, també les irreversibles. Per desactivar-ho: el botó o la frase «pregunteu-m’ho».",
  "voice.begin": "Comença",
  "voice.beginAsking": "Comença sense pilot automàtic",
  "voice.cancel": "Cancel·la",

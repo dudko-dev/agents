@@ -793,7 +793,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.headphones': 'W słuchawkach przerywanie działa pewniej.',
   'voice.autopilotWarning': 'Na czas rozmowy włączy się autopilot',
   'voice.autopilotWarningNote':
-    'Czat jest teraz w trybie „{mode}”. W rozmowie działania są wykonywane bez pytań, a nieodwracalne są zapowiadane wcześniej. Wyłączenie: przyciskiem albo słowami „pytaj mnie”.',
+    'Czat jest teraz w trybie „{mode}”. W rozmowie działania są wykonywane bez pytań, także nieodwracalne. Wyłączenie: przyciskiem albo słowami „pytaj mnie”.',
   'voice.begin': 'Rozpocznij',
   'voice.beginAsking': 'Rozpocznij bez autopilota',
   'voice.conversation': 'Rozmowa',

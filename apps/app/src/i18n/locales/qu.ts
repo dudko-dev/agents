@@ -567,7 +567,7 @@ const qu: Catalog = {
   'talk.tokensNone': 'Mana saywayuq',
   'talk.autopilot': 'Rimanakuypi piloto automático',
   'talk.autopilotHint':
-    'Ruwaykunaqa mana tapuspa purin; mana kutichiy atiqkunaqa ñawpaqta willakun. Huk kutilla yuyampay rikurin.',
+    'Ruwaykunaqa mana tapuspa purin, mana kutichiy atiqkunapas. Huk kutilla yuyampay rikurin.',
   'talk.consentTitle': '{provider}-man kunkata apachisunchu?',
   'talk.consentKept': 'Kunkaqa mana waqaychakunchu. Nisqaqa chatpa sapa kuti willakuynin tukun.',
   'talk.consentAllow': 'Saqilly hinaspa qallariy',

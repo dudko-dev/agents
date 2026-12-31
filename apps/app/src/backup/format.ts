@@ -495,7 +495,7 @@ export const SettingsSchema = z.looseObject({
   voiceChatMaxMinutes: z.number().optional(),
   voiceChatStrict: z.boolean().optional(),
   voiceChatAutopilot: z.boolean().optional(),
-  voiceChatAutopilotSeen: z.boolean().optional(),
+  voiceChatAutopilotSeenVersion: z.number().optional(),
   voiceChatConsent: z.array(z.string().max(64)).max(40).optional(),
   voiceChatTasks: z.boolean().optional(),
   voiceChatTaskTokens: z.number().optional(),

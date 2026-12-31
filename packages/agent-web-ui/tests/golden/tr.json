@@ -1253,7 +1253,7 @@
  "voice.oneInSettings": "Sınır ayarlardan değiştirilebilir.",
  "voice.headphones": "Kulaklıkla söz kesmek daha güvenilir çalışır.",
  "voice.autopilotWarning": "Görüşme boyunca otomatik pilot açık olacak",
- "voice.autopilotWarningNote([\"Ab «1» x\"])": "Sohbet şu anda “Ab «1» x” modunda. Görüşmede işlemler sorulmadan yapılır; geri alınamayanlar önceden bildirilir. Kapatmak için düğmeyi kullanın veya “bana sor” deyin.",
+ "voice.autopilotWarningNote([\"Ab «1» x\"])": "Sohbet şu anda “Ab «1» x” modunda. Görüşmede işlemler, geri alınamayanlar da, sorulmadan yapılır. Kapatmak için düğmeyi kullanın veya “bana sor” deyin.",
  "voice.begin": "Başlat",
  "voice.beginAsking": "Otomatik pilot olmadan başlat",
  "voice.cancel": "İptal",

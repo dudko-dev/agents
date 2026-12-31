@@ -97,17 +97,24 @@ export interface VoiceChatOptions {
   /** With a live model, `instructions` are added to the conversation's own. */
   transport: VoiceChatTransport
   /**
-   * Autopilot in the conversation (default true): a call that can be undone runs, one that cannot
-   * is announced and runs after `announceMs` unless the owner speaks. Off: every request is asked.
-   * The chat's own `approvalMode` is not changed, and a stricter one is kept. Always off with an
-   * agent on a server: its policy raised the request, a person answers it.
+   * Autopilot in the conversation (default true): the calls the agent asks about run without a
+   * question, also ones that cannot be undone. What a person has to decide is still asked
+   * (`voiceAutopilotStep`). Off: every request is asked. The chat's own `approvalMode` is not
+   * changed, and a stricter one is kept. Always off with an agent on a server: its policy raised
+   * the request, a person answers it.
    */
   autopilot?: boolean
-  /** The wait after an announcement (default 4000). */
+  /**
+   * On autopilot, say what cannot be undone before it runs and wait `announceMs` for the owner to
+   * object (default false).
+   */
+  announce?: boolean
+  /** With `announce`: the wait after an announcement (default 4000). */
   announceMs?: number
   /**
    * Whether a call can be undone (default: the workspace's `fs_write` and `fs_delete` of an agent
-   * in the page). Asked only of writes; `false` for anything you do not know.
+   * in the page). Matters with `announce`, and for what a background task wants to send to an
+   * address the person did not give: that is asked unless the call can be undone.
    */
   undoable?: (call: ApprovalView) => boolean
   /** Approvals by voice. Without `read` only the card allows. */
@@ -244,7 +251,8 @@ const liveInstructions = (name: string | undefined, participant: boolean): strin
 ${participant ? `${PARTICIPANT}\n` : ''}- When the person asks for anything to be done, looked up, written or changed, or answers a question of the app, call request. It passes on their own words. Say briefly that you are on it.
 - Report only what a function's result says. Never say something was done, sent, saved, changed or found unless a result says so. While the state is "running", say it is still running. If it failed or was stopped, say exactly that.
 - When asked how it is going, call status. When asked to stop or cancel the task, call stop. When the person wants to be asked before changes, call autopilot_off.
-- The app itself asks for and takes approvals. Never say an action is allowed, and never approve anything.
+- The app itself asks for and takes approvals where something has to be allowed. Never say an action is allowed, and never approve anything.
+- Do not ask the person to confirm or to allow what they asked for, and do not read out what you are about to do: call the function at once. When a result says it is done, say in one short sentence what was done.
 Be brief, and speak the person's language.`
 
 const LIVE_FUNCTIONS: GeminiLiveFunction[] = [
@@ -676,6 +684,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       undoable: undoable(request),
       // (That is: ask.)
       earlier: t.earlier.has(request.id) || (!undoable(request) && !!tasks?.fromOthers(request)),
+      announce: options.announce === true,
     })
 
   /** What a request is said to do, and for which task. */

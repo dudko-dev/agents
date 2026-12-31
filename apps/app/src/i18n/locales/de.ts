@@ -573,7 +573,7 @@ const de: Catalog = {
   'talk.tokensNone': 'Keine Grenze',
   'talk.autopilot': 'Autopilot in Gesprächen',
   'talk.autopilotHint':
-    'Aktionen laufen ohne Rückfragen; unumkehrbare werden vorher angesagt. Ein Hinweis erscheint einmal.',
+    'Aktionen laufen ohne Rückfragen, auch unumkehrbare. Ein Hinweis erscheint einmal.',
   'talk.consentTitle': 'Ton an {provider} senden?',
   'talk.consentKept':
     'Der Ton wird nicht gespeichert. Das Gesagte wird zu gewöhnlichen Nachrichten im Chat.',

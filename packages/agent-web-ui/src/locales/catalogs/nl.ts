@@ -727,7 +727,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.headphones': 'Met een koptelefoon werkt onderbreken betrouwbaarder.',
   'voice.autopilotWarning': 'De automatische piloot staat aan tijdens dit gesprek',
   'voice.autopilotWarningNote':
-    'De chat staat nu op ‘{mode}’. In een gesprek worden acties zonder vragen uitgevoerd; onomkeerbare worden vooraf aangekondigd. Uitzetten: met de knop of door ‘vraag het me’ te zeggen.',
+    'De chat staat nu op ‘{mode}’. In een gesprek worden acties zonder vragen uitgevoerd, ook onomkeerbare. Uitzetten: met de knop of door ‘vraag het me’ te zeggen.',
   'voice.begin': 'Starten',
   'voice.beginAsking': 'Starten zonder automatische piloot',
   'voice.conversation': 'Gesprek',

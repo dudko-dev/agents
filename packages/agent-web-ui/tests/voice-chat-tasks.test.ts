@@ -42,6 +42,7 @@ test('by default the live model gets the task functions, in Google’s spelling'
   assert.equal(JSON.stringify(functions).includes('maxLength'), false)
   assert.ok(functions.every((f) => f.behavior === 'NON_BLOCKING'))
   assert.match(setup.systemInstruction.parts[0].text, /in the person's own words and language/)
+  assert.match(setup.systemInstruction.parts[0].text, /Do not ask the person to confirm/)
   end(c, h)
 })
 

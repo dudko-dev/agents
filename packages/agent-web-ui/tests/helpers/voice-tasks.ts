@@ -172,6 +172,8 @@ export const liveTasks = async (
       read: async ({ reply }) =>
         /\byes\b/i.test(reply) ? 'allow' : /\bno\b/i.test(reply) ? 'deny' : 'unclear',
     },
+    // Most tests of what waits are of the announcing mode; the default has its own.
+    announce: true,
     ...over,
   })
   let sockets = 0

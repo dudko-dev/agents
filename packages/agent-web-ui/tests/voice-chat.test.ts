@@ -95,7 +95,41 @@ test('autopilot: a change of the workspace just runs; the chat’s mode is as it
   c.chat.dispose()
 })
 
-test('autopilot: what cannot be undone is said aloud first, and runs after the wait', async () => {
+test('autopilot by default: what cannot be undone runs at once, nothing read out or asked', async () => {
+  const c = await chatOf()
+  const h = chained(c.chat, { announce: undefined })
+  await h.voice.start()
+  await h.say('mail Bob')
+  await until(() => c.kit.ran.length === 1, 'the send')
+  await rest(h, c.chat)
+  assert.deepEqual(c.kit.ran, ['mail__send to Bob'])
+  assert.equal(h.snapshot().approval, undefined)
+  assert.deepEqual(h.spoken, ['It is done.', 'Anything else?'])
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
+test('autopilot by default: switched off by the phrase, what comes after is asked', async () => {
+  const c = await chatOf()
+  const h = chained(c.chat, { announce: undefined })
+  await h.voice.start()
+  c.kit.hold()
+  await h.say('write the notes')
+  await until(() => c.kit.ran.length === 1, 'the write')
+  await h.say('ask me first')
+  assert.equal(h.snapshot().autopilot, false)
+  c.kit.release()
+  await rest(h, c.chat)
+  await h.say('mail Bob')
+  await asked(h, c.chat)
+  await h.tick()
+  await until(() => h.snapshot().session.approval?.waiting === true, 'the question')
+  assert.deepEqual(c.kit.ran, ['fs_write notes.md'])
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
+test('autopilot, announcing: what cannot be undone is said aloud first, and runs after the wait', async () => {
   const c = await chatOf()
   const h = chained(c.chat)
   await h.voice.start()

@@ -712,7 +712,7 @@ const Map<String, Object> catalogGn = {
   'voice.headphones': 'Apysápe jeguareve, ijetu’u’ỹve rejoko hag̃ua iñe’ẽ.',
   'voice.autopilotWarning': 'Piloto automático oikóta ñomongeta aja',
   'voice.autopilotWarningNote':
-      'Ko’ág̃a chat oĩ “{mode}”-pe. Ñomongeta aja tembiapo ojejapo porandu’ỹre; ojevy’ỹva oje’e mboyve. Embogue hag̃ua: votõ térã “eporandu chéve”.',
+      'Ko’ág̃a chat oĩ “{mode}”-pe. Ñomongeta aja tembiapo ojejapo porandu’ỹre, avei ojevy’ỹva. Embogue hag̃ua: votõ térã “eporandu chéve”.',
   'voice.begin': 'Eñepyrũ',
   'voice.beginAsking': 'Eñepyrũ piloto automático’ỹre',
   'voice.conversation': 'Ñomongeta',

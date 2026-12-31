@@ -562,7 +562,7 @@ const nl: Catalog = {
   'talk.tokensNone': 'Geen limiet',
   'talk.autopilot': 'Automatische piloot in gesprekken',
   'talk.autopilotHint':
-    'Acties lopen zonder vragen; onomkeerbare worden eerst aangekondigd. Eenmaal verschijnt een waarschuwing.',
+    'Acties lopen zonder vragen, ook onomkeerbare. Eenmaal verschijnt een waarschuwing.',
   'talk.consentTitle': 'Geluid naar {provider} sturen?',
   'talk.consentKept':
     'Het geluid wordt niet bewaard. Wat gezegd is, wordt gewone berichten van de chat.',

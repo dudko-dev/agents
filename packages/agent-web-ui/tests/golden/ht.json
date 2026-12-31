@@ -1253,7 +1253,7 @@
  "voice.oneInSettings": "Ou ka chanje limit la nan paramèt yo.",
  "voice.headphones": "Ak kas ekoutè, li pi fasil pou koupe lapawòl.",
  "voice.autopilotWarning": "Pilòt otomatik la ap aktive pandan konvèsasyon an",
- "voice.autopilotWarningNote([\"Ab «1» x\"])": "Chat la sou “Ab «1» x” kounye a. Nan yon konvèsasyon, aksyon yo fèt san kesyon; sa yo pa ka defèt yo anonse davans. Pou fèmen li: bouton an oswa di “mande mwen”.",
+ "voice.autopilotWarningNote([\"Ab «1» x\"])": "Chat la sou “Ab «1» x” kounye a. Nan yon konvèsasyon, aksyon yo fèt san kesyon, menm sa yo pa ka defèt. Pou fèmen li: bouton an oswa di “mande mwen”.",
  "voice.begin": "Kòmanse",
  "voice.beginAsking": "Kòmanse san pilòt otomatik",
  "voice.cancel": "Anile",

@@ -40,6 +40,7 @@ import {
   replyReaderOf,
   soundTo,
   warnsAutopilot,
+  AUTOPILOT_WARNING,
   wayOf,
   waysFor,
   type VoiceWay,
@@ -275,7 +276,8 @@ export const Conversation = memo(function Conversation({
     voice.start().then(
       () => {
         // The warning is shown once: accepted, and the conversation began.
-        if (warned && chosen.autopilot) talk.onChange({ voiceChatAutopilotSeen: true })
+        if (warned && chosen.autopilot)
+          talk.onChange({ voiceChatAutopilotSeenVersion: AUTOPILOT_WARNING })
       },
       // The state says why (the microphone refused, no connection).
       () => {},

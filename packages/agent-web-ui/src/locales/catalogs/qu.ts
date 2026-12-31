@@ -737,7 +737,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.headphones': 'Audífonowanqa hark’ayqa aswan allinmi.',
   'voice.autopilotWarning': 'Piloto automático rimanakuy pachapi kawsachkanqa',
   'voice.autopilotWarningNote':
-    'Kunanqa chat “{mode}” nisqapim. Rimanakuypiqa ruwaykuna mana tapuspalla purin; mana kutichiy atiqtaqa ñawpaqtam willan. Wañuchinapaq: botón utaq “tapuway” nispa.',
+    'Kunanqa chat “{mode}” nisqapim. Rimanakuypiqa ruwaykuna mana tapuspalla purin, mana kutichiy atiqkunapas. Wañuchinapaq: botón utaq “tapuway” nispa.',
   'voice.begin': 'Qallariy',
   'voice.beginAsking': 'Mana piloto automáticowan qallariy',
   'voice.conversation': 'Rimanakuy',

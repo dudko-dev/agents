@@ -1253,7 +1253,7 @@
  "voice.oneInSettings": "Gränsen kan ändras i inställningarna.",
  "voice.headphones": "Med hörlurar går det säkrare att avbryta.",
  "voice.autopilotWarning": "Autopiloten är på under samtalet",
- "voice.autopilotWarningNote([\"Ab «1» x\"])": "Chatten är nu inställd på ”Ab «1» x”. I ett samtal körs åtgärder utan frågor; de som inte går att ångra meddelas i förväg. Stäng av med knappen eller genom att säga ”fråga mig”.",
+ "voice.autopilotWarningNote([\"Ab «1» x\"])": "Chatten är nu inställd på ”Ab «1» x”. I ett samtal körs åtgärder utan frågor, även de som inte går att ångra. Stäng av med knappen eller genom att säga ”fråga mig”.",
  "voice.begin": "Starta",
  "voice.beginAsking": "Starta utan autopilot",
  "voice.cancel": "Avbryt",

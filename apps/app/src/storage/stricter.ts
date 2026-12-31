@@ -165,7 +165,7 @@ export const STRICTER: { [K in keyof AppSettings]-?: Tighten<AppSettings[K]> | n
   voiceChatMaxMinutes: lower,
   voiceChatStrict: on,
   voiceChatAutopilot: off,
-  voiceChatAutopilotSeen: off,
+  voiceChatAutopilotSeenVersion: lower,
   voiceChatConsent: fewer,
   // Several runs at once spend more than one.
   voiceChatTasks: off,

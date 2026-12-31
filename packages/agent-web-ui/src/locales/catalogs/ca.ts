@@ -751,7 +751,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.headphones': 'Amb auriculars és més fàcil interrompre.',
   'voice.autopilotWarning': 'El pilot automàtic estarà activat durant la conversa',
   'voice.autopilotWarningNote':
-    'Ara el xat està en «{mode}». En una conversa les accions s’executen sense preguntar; les irreversibles s’anuncien abans. Per desactivar-ho: el botó o la frase «pregunteu-m’ho».',
+    'Ara el xat està en «{mode}». En una conversa les accions s’executen sense preguntar, també les irreversibles. Per desactivar-ho: el botó o la frase «pregunteu-m’ho».',
   'voice.begin': 'Comença',
   'voice.beginAsking': 'Comença sense pilot automàtic',
   'voice.conversation': 'Conversa',

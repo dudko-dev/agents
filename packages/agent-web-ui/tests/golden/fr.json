@@ -1253,7 +1253,7 @@
  "voice.oneInSettings": "La limite se modifie dans les paramètres.",
  "voice.headphones": "Avec un casque, il est plus facile d’interrompre.",
  "voice.autopilotWarning": "Le pilote automatique sera activé pendant la conversation",
- "voice.autopilotWarningNote([\"Ab «1» x\"])": "La discussion est actuellement en mode « Ab «1» x ». Pendant une conversation, les actions s’exécutent sans question ; celles qui sont irréversibles sont annoncées avant. Pour le désactiver : le bouton, ou dites « demande-moi ».",
+ "voice.autopilotWarningNote([\"Ab «1» x\"])": "La discussion est actuellement en mode « Ab «1» x ». Pendant une conversation, les actions s’exécutent sans question, y compris celles qui sont irréversibles. Pour le désactiver : le bouton, ou dites « demande-moi ».",
  "voice.begin": "Démarrer",
  "voice.beginAsking": "Démarrer sans pilote automatique",
  "voice.cancel": "Annuler",

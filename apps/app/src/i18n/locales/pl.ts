@@ -570,7 +570,7 @@ const pl: Catalog = {
   'talk.tokensNone': 'Bez limitu',
   'talk.autopilot': 'Autopilot w rozmowach',
   'talk.autopilotHint':
-    'Działania są wykonywane bez pytań, a nieodwracalne najpierw zapowiadane. Ostrzeżenie pojawia się raz.',
+    'Działania są wykonywane bez pytań, także nieodwracalne. Ostrzeżenie pojawia się raz.',
   'talk.consentTitle': 'Wysyłać dźwięk do {provider}?',
   'talk.consentKept':
     'Dźwięk nie jest przechowywany. To, co powiedziano, staje się zwykłymi wiadomościami czatu.',

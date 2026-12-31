@@ -572,7 +572,7 @@ const ro: Catalog = {
   'talk.tokensNone': 'Fără limită',
   'talk.autopilot': 'Pilot automat în conversații',
   'talk.autopilotHint':
-    'Acțiunile rulează fără întrebări; cele ireversibile sunt anunțate înainte. Avertismentul apare o singură dată.',
+    'Acțiunile rulează fără întrebări, inclusiv cele ireversibile. Avertismentul apare o singură dată.',
   'talk.consentTitle': 'Trimiteți sunetul către {provider}?',
   'talk.consentKept': 'Sunetul nu este păstrat. Ce s-a spus devine mesaje obișnuite ale chatului.',
   'talk.consentAllow': 'Permite și începe',

@@ -1253,7 +1253,7 @@
  "voice.oneInSettings": "Limit można zmienić w ustawieniach.",
  "voice.headphones": "W słuchawkach przerywanie działa pewniej.",
  "voice.autopilotWarning": "Na czas rozmowy włączy się autopilot",
- "voice.autopilotWarningNote([\"Ab «1» x\"])": "Czat jest teraz w trybie „Ab «1» x”. W rozmowie działania są wykonywane bez pytań, a nieodwracalne są zapowiadane wcześniej. Wyłączenie: przyciskiem albo słowami „pytaj mnie”.",
+ "voice.autopilotWarningNote([\"Ab «1» x\"])": "Czat jest teraz w trybie „Ab «1» x”. W rozmowie działania są wykonywane bez pytań, także nieodwracalne. Wyłączenie: przyciskiem albo słowami „pytaj mnie”.",
  "voice.begin": "Rozpocznij",
  "voice.beginAsking": "Rozpocznij bez autopilota",
  "voice.cancel": "Anuluj",

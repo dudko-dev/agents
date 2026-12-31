@@ -562,7 +562,7 @@ const hu: Catalog = {
   'talk.tokensNone': 'Nincs korlát',
   'talk.autopilot': 'Robotpilóta a beszélgetésekben',
   'talk.autopilotHint':
-    'A műveletek kérdés nélkül futnak; a visszavonhatatlanokat előre bejelenti. Egyszer figyelmeztetés jelenik meg.',
+    'A műveletek kérdés nélkül futnak, a visszavonhatatlanok is. Egyszer figyelmeztetés jelenik meg.',
   'talk.consentTitle': 'Elküldhető a hang ide: {provider}?',
   'talk.consentKept':
     'A hangot nem tároljuk. Az elhangzottak a csevegés közönséges üzenetei lesznek.',

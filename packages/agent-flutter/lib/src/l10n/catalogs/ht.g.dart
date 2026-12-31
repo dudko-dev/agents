@@ -699,7 +699,7 @@ const Map<String, Object> catalogHt = {
   'voice.headphones': 'Ak kas ekoutè, li pi fasil pou koupe lapawòl.',
   'voice.autopilotWarning': 'Pilòt otomatik la ap aktive pandan konvèsasyon an',
   'voice.autopilotWarningNote':
-      'Chat la sou “{mode}” kounye a. Nan yon konvèsasyon, aksyon yo fèt san kesyon; sa yo pa ka defèt yo anonse davans. Pou fèmen li: bouton an oswa di “mande mwen”.',
+      'Chat la sou “{mode}” kounye a. Nan yon konvèsasyon, aksyon yo fèt san kesyon, menm sa yo pa ka defèt. Pou fèmen li: bouton an oswa di “mande mwen”.',
   'voice.begin': 'Kòmanse',
   'voice.beginAsking': 'Kòmanse san pilòt otomatik',
   'voice.conversation': 'Konvèsasyon',

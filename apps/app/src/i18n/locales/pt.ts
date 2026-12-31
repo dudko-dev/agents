@@ -571,7 +571,7 @@ const pt: Catalog = {
   'talk.tokensNone': 'Sem limite',
   'talk.autopilot': 'Piloto automático nas conversas',
   'talk.autopilotHint':
-    'As ações correm sem perguntas; as irreversíveis são anunciadas antes. É mostrado um aviso uma vez.',
+    'As ações correm sem perguntas, incluindo as irreversíveis. É mostrado um aviso uma vez.',
   'talk.consentTitle': 'Enviar o som para {provider}?',
   'talk.consentKept':
     'O som não é guardado. O que foi dito passa a ser mensagens normais da conversa.',

@@ -1253,7 +1253,7 @@
  "voice.oneInSettings": "Ograničenje se menja u podešavanjima.",
  "voice.headphones": "Sa slušalicama je prekidanje pouzdanije.",
  "voice.autopilotWarning": "Autopilot će biti uključen tokom razgovora",
- "voice.autopilotWarningNote([\"Ab «1» x\"])": "Ćaskanje je sada u režimu „Ab «1» x“. U razgovoru se radnje izvršavaju bez pitanja, a nepovratne se najavljuju unapred. Isključivanje: dugmetom ili rečima „pitaj me“.",
+ "voice.autopilotWarningNote([\"Ab «1» x\"])": "Ćaskanje je sada u režimu „Ab «1» x“. U razgovoru se radnje izvršavaju bez pitanja, i one nepovratne. Isključivanje: dugmetom ili rečima „pitaj me“.",
  "voice.begin": "Počni",
  "voice.beginAsking": "Počni bez autopilota",
  "voice.cancel": "Otkaži",

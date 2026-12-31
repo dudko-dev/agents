@@ -759,7 +759,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.headphones': 'Avec un casque, il est plus facile d’interrompre.',
   'voice.autopilotWarning': 'Le pilote automatique sera activé pendant la conversation',
   'voice.autopilotWarningNote':
-    'La discussion est actuellement en mode « {mode} ». Pendant une conversation, les actions s’exécutent sans question ; celles qui sont irréversibles sont annoncées avant. Pour le désactiver : le bouton, ou dites « demande-moi ».',
+    'La discussion est actuellement en mode « {mode} ». Pendant une conversation, les actions s’exécutent sans question, y compris celles qui sont irréversibles. Pour le désactiver : le bouton, ou dites « demande-moi ».',
   'voice.begin': 'Démarrer',
   'voice.beginAsking': 'Démarrer sans pilote automatique',
   'voice.conversation': 'Conversation',

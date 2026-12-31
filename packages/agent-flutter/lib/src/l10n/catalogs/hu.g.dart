@@ -723,7 +723,7 @@ const Map<String, Object> catalogHu = {
   'voice.headphones': 'Fülhallgatóval megbízhatóbb a közbeszólás.',
   'voice.autopilotWarning': 'A beszélgetés alatt be lesz kapcsolva a robotpilóta',
   'voice.autopilotWarningNote':
-      'A csevegés most „{mode}” módban van. Beszélgetés közben a műveletek kérdés nélkül futnak; a visszafordíthatatlanokat előre bejelenti. Kikapcsolás: a gombbal vagy a „kérdezz meg” mondattal.',
+      'A csevegés most „{mode}” módban van. Beszélgetés közben a műveletek kérdés nélkül futnak, a visszafordíthatatlanok is. Kikapcsolás: a gombbal vagy a „kérdezz meg” mondattal.',
   'voice.begin': 'Indítás',
   'voice.beginAsking': 'Indítás robotpilóta nélkül',
   'voice.conversation': 'Beszélgetés',

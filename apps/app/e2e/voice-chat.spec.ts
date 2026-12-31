@@ -403,15 +403,19 @@ test('on a phone a request no voice could answer brings the chat with its card, 
   await expect.poll(() => live(page)).toBe(0)
 })
 
-test('on autopilot an action that cannot be undone is announced first, and Stop holds it', async ({
+test('on autopilot an action that cannot be undone runs at once: nothing announced or asked', async ({
   page,
 }) => {
   const mcp = await startLocalMcpServer({ cors: '*' })
   try {
+    // Said once; the loop of the fake microphone plays on, unheard.
     let words = 'Send hi to the server.'
-    const gemini = await mockGemini(page, script({ name: 'docs__echo', args: { text: 'hi' } }), {
-      transcribe: () => words,
-    })
+    const transcribe = () => {
+      const now = words
+      words = ''
+      return now
+    }
+    await mockGemini(page, script({ name: 'docs__echo', args: { text: 'hi' } }), { transcribe })
     await open(page)
     await page.getByRole('button', { name: 'Settings' }).click()
     await page.getByRole('tab', { name: 'MCP servers' }).click()
@@ -423,18 +427,13 @@ test('on autopilot an action that cannot be undone is announced first, and Stop 
     await expect(page.locator('[data-mcp="docs"] [data-tool="docs__echo"]')).toHaveCount(1)
     await backToChat(page)
     await turnOn(page)
-    await hold(page, 'I am about to')
     await begin(page)
-    const card = page.locator('.awr-voiceask')
-    await expect(card).toContainText('Running on autopilot', { timeout: 30_000 })
-    words = ''
-    await expect(card).toContainText('echo')
-    await expect(card.getByRole('button', { name: 'Allow', exact: true })).toHaveCount(0)
-    await card.getByRole('button', { name: 'Stop', exact: true }).click()
-    await expect(card).toHaveCount(0)
-    expect(mcp.calls).toHaveLength(0)
+    await expect.poll(() => mcp.calls.length, { timeout: 30_000 }).toBe(1)
     await expect(page.locator('.awr-msg--assistant').last()).toContainText(ANSWER)
-    expect(gemini.calls.some((c) => c.stage === 'executor')).toBe(true)
+    await expect(page.locator('.awr-voiceask')).toHaveCount(0)
+    const said = () => page.evaluate(() => (window as unknown as { __said: string[] }).__said)
+    expect((await said()).join(' ')).not.toContain('I am about to')
+    expect(mcp.calls).toHaveLength(1)
     await end(page).click()
     await expect.poll(() => live(page)).toBe(0)
   } finally {

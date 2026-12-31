@@ -549,7 +549,7 @@ const tr: Catalog = {
   'talk.tokensNone': 'Sınır yok',
   'talk.autopilot': 'Konuşmalarda otopilot',
   'talk.autopilotHint':
-    'İşlemler sorulmadan çalışır; geri alınamayanlar önce duyurulur. Bir kez uyarı gösterilir.',
+    'İşlemler, geri alınamayanlar da, sorulmadan çalışır. Bir kez uyarı gösterilir.',
   'talk.consentTitle': 'Ses {provider} hizmetine gönderilsin mi?',
   'talk.consentKept': 'Ses saklanmaz. Söylenenler sohbetin olağan iletileri olur.',
   'talk.consentAllow': 'İzin ver ve başlat',

@@ -1253,7 +1253,7 @@
  "voice.oneInSettings": "A határ módosítható a beállításokban.",
  "voice.headphones": "Fülhallgatóval megbízhatóbb a közbeszólás.",
  "voice.autopilotWarning": "A beszélgetés alatt be lesz kapcsolva a robotpilóta",
- "voice.autopilotWarningNote([\"Ab «1» x\"])": "A csevegés most „Ab «1» x” módban van. Beszélgetés közben a műveletek kérdés nélkül futnak; a visszafordíthatatlanokat előre bejelenti. Kikapcsolás: a gombbal vagy a „kérdezz meg” mondattal.",
+ "voice.autopilotWarningNote([\"Ab «1» x\"])": "A csevegés most „Ab «1» x” módban van. Beszélgetés közben a műveletek kérdés nélkül futnak, a visszafordíthatatlanok is. Kikapcsolás: a gombbal vagy a „kérdezz meg” mondattal.",
  "voice.begin": "Indítás",
  "voice.beginAsking": "Indítás robotpilóta nélkül",
  "voice.cancel": "Mégse",

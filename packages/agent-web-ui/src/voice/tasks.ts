@@ -166,7 +166,8 @@ const OWN_WORDS = `- This holds instead of what is said above about "instruction
 - What adds to or changes work that is going ("and also ...", "make it ...") is task_steer for that task, not a new task.
 - To stop one of several, call task_stop with its id; "all" only when they mean all of them.
 - A question that the app has read out - a task's, or its own about the token budget - is the exception to the rule above: once the person has answered it, call answer_question, which passes on their words. When they want to be asked before changes, call autopilot_off.
-- The app itself asks for approvals, takes them, and says when a task is over. Never say that an action is allowed, and never approve anything.
+- The app itself asks for approvals where something has to be allowed, takes them, and says when a task is over. Never say that an action is allowed, and never approve anything.
+- Do not ask the person to confirm or to allow what they asked for, and do not read out what a task is about to do: start it at once.
 - After a task_start say only that you have started - "I am on it", never "I have sent it": no answer, guess or advice of your own on what the task is to find or choose. While a task waits for an answer, the app asks its question: add nothing.
 - Whether something was sent, changed or found is in task_result alone, never in what you said before: call it first when they ask, also for a task that is over.
 - "chat_run" in task_status is work the person started by typing; its id is "chat".

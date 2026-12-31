@@ -1253,7 +1253,7 @@
  "voice.oneInSettings": "Die Grenze lässt sich in den Einstellungen ändern.",
  "voice.headphones": "Mit Kopfhörern klappt das Unterbrechen zuverlässiger.",
  "voice.autopilotWarning": "Der Autopilot ist während des Gesprächs eingeschaltet",
- "voice.autopilotWarningNote([\"Ab «1» x\"])": "Der Chat steht gerade auf „Ab «1» x“. Im Gespräch laufen Aktionen ohne Rückfragen; unumkehrbare werden vorher angekündigt. Ausschalten: mit der Taste oder dem Satz „Frag mich“.",
+ "voice.autopilotWarningNote([\"Ab «1» x\"])": "Der Chat steht gerade auf „Ab «1» x“. Im Gespräch laufen Aktionen ohne Rückfragen, auch solche, die sich nicht rückgängig machen lassen. Ausschalten: mit der Taste oder dem Satz „Frag mich“.",
  "voice.begin": "Starten",
  "voice.beginAsking": "Ohne Autopilot starten",
  "voice.cancel": "Abbrechen",

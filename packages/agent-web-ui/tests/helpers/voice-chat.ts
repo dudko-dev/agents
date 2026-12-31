@@ -264,6 +264,8 @@ export const chained = (chat: VoiceChatOptions['chat'], { call, ...over }: Over 
     },
     // One run at a time; the tests of the background tasks ask for them.
     tasks: false,
+    // Most tests of what waits are of the announcing mode; the default has its own.
+    announce: true,
     ...over,
   })
   const feed = async (speech: boolean, ms: number) => {

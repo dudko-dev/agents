@@ -23,6 +23,7 @@ import type { ProviderId } from '../src/providers/types.ts'
 import type { SttChoice } from '../src/state/use-voice.ts'
 import { parseSettings } from '../src/state/settings.ts'
 import {
+  AUTOPILOT_WARNING,
   autopilotFor,
   failureOf,
   needsNetwork,
@@ -146,7 +147,7 @@ describe('who gets the sound, and was it agreed to', () => {
 
 describe('autopilot: always given, never assumed', () => {
   const given = (setting: boolean, mode: ToolApprovalMode, seen: boolean, accepted: boolean) =>
-    autopilotFor({ setting, mode, seen, accepted })
+    autopilotFor({ setting, mode, seen: seen ? AUTOPILOT_WARNING : 0, accepted })
 
   test('setting off: never, in any mode, whatever the dialog said', () => {
     for (const mode of ['autopilot', 'ask-writes', 'ask-all', 'read-only'] as const)
@@ -156,30 +157,45 @@ describe('autopilot: always given, never assumed', () => {
   })
 
   test('setting on, chat already on autopilot: on, with no warning to accept', () => {
-    assert.equal(warnsAutopilot({ setting: true, mode: 'autopilot', seen: false }), false)
+    assert.equal(warnsAutopilot({ setting: true, mode: 'autopilot', seen: 0 }), false)
     // The dialog's `false` of a warning never shown is not "off".
     assert.equal(given(true, 'autopilot', false, false), true)
     assert.equal(given(true, 'autopilot', true, false), true)
   })
 
   test('setting on, chat asking about changes: the warning once, and its answer', () => {
-    assert.equal(warnsAutopilot({ setting: true, mode: 'ask-writes', seen: false }), true)
+    assert.equal(warnsAutopilot({ setting: true, mode: 'ask-writes', seen: 0 }), true)
     assert.equal(given(true, 'ask-writes', false, false), false)
     assert.equal(given(true, 'ask-writes', false, true), true)
     // Accepted before: not asked again, and on.
-    assert.equal(warnsAutopilot({ setting: true, mode: 'ask-writes', seen: true }), false)
+    assert.equal(
+      warnsAutopilot({ setting: true, mode: 'ask-writes', seen: AUTOPILOT_WARNING }),
+      false,
+    )
     assert.equal(given(true, 'ask-writes', true, false), true)
+  })
+
+  test('who accepted an earlier warning is warned again: what it says has changed', () => {
+    const before = AUTOPILOT_WARNING - 1
+    assert.equal(warnsAutopilot({ setting: true, mode: 'ask-writes', seen: before }), true)
+    assert.equal(
+      autopilotFor({ setting: true, mode: 'ask-writes', seen: before, accepted: false }),
+      false,
+    )
+    // What was stored before there were versions says nothing of this one.
+    const stored = JSON.stringify({ voiceChatAutopilotSeen: true })
+    assert.equal(parseSettings(stored).voiceChatAutopilotSeenVersion, 0)
   })
 
   test('a chat stricter than Ask keeps its strictness', () => {
     for (const mode of ['ask-all', 'read-only'] as const) {
-      assert.equal(warnsAutopilot({ setting: true, mode, seen: false }), false, mode)
+      assert.equal(warnsAutopilot({ setting: true, mode, seen: 0 }), false, mode)
       for (const seen of [false, true]) assert.equal(given(true, mode, seen, true), false, mode)
     }
   })
 
   test('setting off: no warning either', () => {
-    assert.equal(warnsAutopilot({ setting: false, mode: 'ask-writes', seen: false }), false)
+    assert.equal(warnsAutopilot({ setting: false, mode: 'ask-writes', seen: 0 }), false)
   })
 })
 
@@ -302,7 +318,7 @@ describe('what is stored of it', () => {
     assert.equal(none.voiceChat, true)
     assert.equal(parseSettings('{"voiceChat":false}').voiceChat, false)
     assert.equal(none.voiceChatAutopilot, true)
-    assert.equal(none.voiceChatAutopilotSeen, false)
+    assert.equal(none.voiceChatAutopilotSeenVersion, 0)
     assert.deepEqual(none.voiceChatConsent, [])
   })
 

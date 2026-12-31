@@ -558,7 +558,7 @@ const sv: Catalog = {
   'talk.tokensNone': 'Ingen gräns',
   'talk.autopilot': 'Autopilot i samtal',
   'talk.autopilotHint':
-    'Åtgärder körs utan frågor; oåterkalleliga annonseras först. En varning visas en gång.',
+    'Åtgärder körs utan frågor, även sådana som inte går att ångra. En varning visas en gång.',
   'talk.consentTitle': 'Skicka ljudet till {provider}?',
   'talk.consentKept': 'Ljudet sparas inte. Det som sagts blir vanliga meddelanden i chatten.',
   'talk.consentAllow': 'Tillåt och starta',

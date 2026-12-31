@@ -544,7 +544,7 @@ const ht: Catalog = {
   'talk.tokensNone': 'San limit',
   'talk.autopilot': 'Pilòt otomatik nan konvèsasyon',
   'talk.autopilotHint':
-    'Aksyon yo fèt san kesyon; sa ki pa ka defèt yo anonse anvan. Yon avètisman parèt yon fwa.',
+    'Aksyon yo fèt san kesyon, menm sa ki pa ka defèt. Yon avètisman parèt yon fwa.',
   'talk.consentTitle': 'Voye son an bay {provider}?',
   'talk.consentKept': 'Son an pa sere. Sa ki te di vin mesaj òdinè nan chat la.',
   'talk.consentAllow': 'Pèmèt epi kòmanse',
