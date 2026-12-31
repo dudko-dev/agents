@@ -36,7 +36,8 @@ import 'keys.dart';
 const webBackupFormat = 'agent.dudko.dev/app-backup';
 
 /// The newest web version this app reads: 2 added `memory.json`, 3 `lessons.json`, 4 the headers
-/// of the web app's sites with keys (under the passphrase; this app has no such sites).
+/// of the web app's sites with keys (under the passphrase; this app has no such sites: left out,
+/// and the preview says so).
 const webBackupVersion = 4;
 
 /// The newest version of the web app's settings this app knows (`SETTINGS_VERSION`).
@@ -64,7 +65,7 @@ class WebNotes {
   /// (skills named as a built-in skill here), `deviceChat` (the chat ran on the web's "Chat on
   /// this device"), `servers` (your servers, which come back only with the keys: their addresses
   /// are kept with them), `roles` (role choices on the device or an unknown provider), `voices`
-  /// (own / cloned voices), `semantic` (search by meaning on a provider
+  /// (own / cloned voices), `siteKeys` (sites with keys), `semantic` (search by meaning on a provider
   /// this app cannot use), `settings` (settings this app does not have: always 1 when there are
   /// settings), `keys` (keys of providers this app does not have: known once opened).
   final Map<String, int> leftOut = {};
@@ -381,6 +382,8 @@ Part<Map<String, Object?>> webSettings(
     }
     notes.note('servers', notes.serverTitles.length);
   }
+  // The sites with keys: this app sends no headers of a site's own.
+  if (s['siteKeys'] case final List<Object?> sites) notes.note('siteKeys', sites.length);
   // The gateway's choice of its models (its address is with its keys).
   if (s['modelUse'] case final Map<Object?, Object?> use) {
     notes.gatewayModels = ModelUse.parse(use[gatewayProvider]);

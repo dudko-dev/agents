@@ -570,6 +570,7 @@ const appWordKeys = <String>[
   'set.hostsNote',
   'set.hostsSecret',
   'set.keyOk',
+  'set.keySites',
   'set.language',
   'set.models',
   'set.onlyAllowed',

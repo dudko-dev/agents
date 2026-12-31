@@ -93,6 +93,7 @@ List<String> webLeftOutLines(WebNotes notes) {
         'servers' => tr('bk.fl.server'),
         'roles' => trn('fl.bk.web.roles', e.value),
         'voices' => tr('fl.bk.web.voices'),
+        'siteKeys' => tr('set.keySites'),
         'semantic' => tr('fl.bk.web.semantic'),
         'settings' => tr('fl.bk.web.settings'),
         _ => tr('fl.bk.web.other'),

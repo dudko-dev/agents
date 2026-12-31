@@ -25,6 +25,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:dudko_agent/dudko_agent.dart' show ToolPermission;
+import 'package:dudko_agent_app/backup/backup_section.dart';
 import 'package:dudko_agent_app/backup/format.dart';
 import 'package:dudko_agent_app/backup/keys.dart';
 import 'package:dudko_agent_app/backup/read.dart';
@@ -423,6 +424,11 @@ void _tests() {
       final b = open(fixture('v4_sites.zip'));
       expect(b.web!.version, 4);
       expect(b.settings!.ok, isTrue);
+      // The preview says it, before a passphrase is typed: no host, no header, no value.
+      expect(b.web!.leftOut['siteKeys'], 1);
+      expect(webLeftOutLines(b.web!), contains('Sites with keys'));
+      expect(webLeftOutLines(b.web!).join(' '), isNot(contains('api.example.test')));
+      expect(open(fixture('v3.zip')).web!.leftOut['siteKeys'], isNull);
       final plain = await decryptKeys(
         b.keys!.value,
         webPassphrase,
