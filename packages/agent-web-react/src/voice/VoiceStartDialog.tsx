@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../index.js'
+import { SettledButton } from './SettledButton.js'
 import { cx, useIsoLayoutEffect } from './shared.js'
 import type { VoiceLimits, VoiceStartChoice, VoiceWay } from './shared.js'
 
@@ -172,21 +173,19 @@ export const VoiceStartDialog = ({
               {L.voice.cancel}
             </button>
             {warnAutopilot && (
-              <button
-                type="button"
+              <SettledButton
                 className="awr-btn"
                 onClick={() => onStart({ way: chosen, autopilot: false })}
               >
                 {L.voice.beginAsking}
-              </button>
+              </SettledButton>
             )}
-            <button
-              type="button"
+            <SettledButton
               className="awr-btn awr-btn--primary"
               onClick={() => onStart({ way: chosen, autopilot: Boolean(warnAutopilot) })}
             >
               {L.voice.begin}
-            </button>
+            </SettledButton>
           </div>
         </div>
       )}

@@ -250,7 +250,7 @@ test('a narrow or low chat takes the screen, a wide one the bar in the message b
   assert.match(needed.dock, /awr-voicebar/)
 })
 
-test('a failure says what and how to put it right, and offers the way in again', () => {
+test('a failure says what and how to put it right; the way in comes back when it is closed', () => {
   const failed = { ...off, problem: 'not-allowed' as const }
   for (const compact of [false, true]) {
     const drawn = draw(failed, compact)
@@ -259,7 +259,8 @@ test('a failure says what and how to put it right, and offers the way in again',
     assert.match(view, new RegExp(L.retry))
     assert.match(view, new RegExp(`>${defaultLabels.close}<`))
     assert.doesNotMatch(view, new RegExp(`>${L.end}<`))
-    assert.equal(partsOf(failed, compact).entry?.label, L.title)
+    // Retry is the way in meanwhile: the button would wait under the bar, for Close tapped twice.
+    assert.equal(partsOf(failed, compact).entry, undefined)
     assert.doesNotMatch(drawn.header, /awr-voicechip/)
     assert.match(drawn.extra, new RegExp(`aria-live="polite">${L.errorPermission}\\. `))
   }

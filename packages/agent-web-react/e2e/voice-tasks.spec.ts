@@ -190,6 +190,7 @@ test('a request has one card, which says its task; without the voice it is in th
     await expect(cards(page)).toHaveCount(1)
     await expect(cards(page)).toContainText(LETTER.title)
     await expect(page.locator('.awr-voicetask .awr-voiceask')).toHaveCount(0)
+    await page.waitForTimeout(750)
     await cards(page).getByRole('button', { name: V.allow }).click()
     expect(await calls(page)).toEqual(['answer r1 allow'])
   }
@@ -304,6 +305,7 @@ test('a press begun on one request of a task never answers its next one', async 
     if (by === 'mouse') await page.mouse.up()
     else await page.keyboard.up('Space')
     expect(await calls(page), by).toEqual([])
+    await page.waitForTimeout(750)
     await allow(page).click()
     expect(await calls(page), by).toEqual(['answer r2 allow'])
   }

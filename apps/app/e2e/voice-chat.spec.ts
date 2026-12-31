@@ -218,7 +218,9 @@ const tapTalk = async (page: Page) => {
 /** The button, the start dialog, and the consent the first time. */
 const begin = async (page: Page, how: 'Start' | 'Start without autopilot' = 'Start') => {
   await tapTalk(page)
+  await page.waitForTimeout(750)
   await startDialog(page).getByRole('button', { name: how, exact: true }).click()
+  await page.waitForTimeout(750)
   await consent(page).getByRole('button', { name: 'Allow and start' }).click()
   await expect.poll(() => live(page)).toBe(1)
 }
@@ -249,6 +251,7 @@ test('on from the start: consent, the dialog, talk; the words are ordinary messa
 
   await tapTalk(page)
   await expect(startDialog(page)).toContainText('Autopilot will be on for this conversation')
+  await page.waitForTimeout(750)
   await startDialog(page).getByRole('button', { name: 'Start', exact: true }).click()
   await expect(consent(page)).toContainText('Send the sound to Google AI?')
   // Refused: nothing starts, the microphone is not even asked for.
@@ -285,6 +288,7 @@ test('on from the start: consent, the dialog, talk; the words are ordinary messa
   // Again: agreed to and warned before, so the dialog starts it at once.
   await tapTalk(page)
   await expect(startDialog(page)).not.toContainText('Autopilot will be on')
+  await page.waitForTimeout(750)
   await startDialog(page).getByRole('button', { name: 'Start', exact: true }).click()
   await expect.poll(() => live(page)).toBe(1)
   await expect(consent(page)).toHaveCount(0)
@@ -306,6 +310,7 @@ test('on from the start: consent, the dialog, talk; the words are ordinary messa
   await talkSwitch(page).click()
   await backToChat(page)
   await tapTalk(page)
+  await page.waitForTimeout(750)
   await startDialog(page).getByRole('button', { name: 'Start', exact: true }).click()
   await expect(consent(page)).toBeVisible()
   await consent(page).getByRole('button', { name: 'Cancel' }).click()
@@ -324,7 +329,9 @@ test('the way in is the message box’s, not the header’s; "/voice" opens the 
   await box(page).fill('/voi')
   await expect(command).toContainText('Start a voice conversation')
   await box(page).press('Enter')
+  await page.waitForTimeout(750)
   await startDialog(page).getByRole('button', { name: 'Start', exact: true }).click()
+  await page.waitForTimeout(750)
   await consent(page).getByRole('button', { name: 'Allow and start' }).click()
   await expect.poll(() => live(page)).toBe(1)
   await expect(page.locator('.awr-msg--user')).toHaveCount(0)
@@ -341,6 +348,7 @@ test('the way in is the message box’s, not the header’s; "/voice" opens the 
   // Picked from the list, agreed to before: the dialog's Start is the only tap left.
   await box(page).fill('/voi')
   await command.click()
+  await page.waitForTimeout(750)
   await startDialog(page).getByRole('button', { name: 'Start', exact: true }).click()
   await expect.poll(() => live(page)).toBe(1)
   await end(page).click()
@@ -366,6 +374,7 @@ test('words not said to the assistant are shown, not sent, until the person send
   words = ''
   await expect(page.locator('.awr-msg--user')).toHaveCount(0)
   expect(gemini.calls.filter((c) => c.stage === 'planner')).toHaveLength(0)
+  await page.waitForTimeout(750)
   await talk.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(userSaid(page, 'We should buy some milk.')).toHaveCount(1)
   await end(page).click()
@@ -381,7 +390,9 @@ test('the microphone refused: said in words, nothing left open', async ({ page }
   })
   await turnOn(page)
   await tapTalk(page)
+  await page.waitForTimeout(750)
   await startDialog(page).getByRole('button', { name: 'Start', exact: true }).click()
+  await page.waitForTimeout(750)
   await consent(page).getByRole('button', { name: 'Allow and start' }).click()
   await expect(page.getByText('No access to the microphone', { exact: true })).toBeVisible()
   expect(await live(page)).toBe(0)
@@ -405,6 +416,7 @@ test('without autopilot an action is asked about once, and only the person’s t
   // One prompt for one request: the transcript's own card gives way to the voice's.
   await page.getByRole('button', { name: 'Text', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Allow', exact: true })).toHaveCount(1)
+  await page.waitForTimeout(750)
   await page.getByRole('button', { name: 'Allow', exact: true }).click()
   await expect(page.locator('.awr-voiceask')).toHaveCount(0)
   await expect(page.locator('.awr-msg--assistant').last()).toContainText(ANSWER)
@@ -564,8 +576,11 @@ test('several things at once: two from one sentence, asked after, one stopped, t
   await expect(row('Hotels')).toHaveClass(/is-working/)
   expect(await asksBeforeLeaving(page)).toBe(true)
 
-  // The next conversation has it in its list, and says when it is over.
+  // The next conversation has it in its list, and says when it is over. Its button stands where
+  // End was a moment ago.
+  await page.waitForTimeout(750)
   await talkButton(page).click()
+  await page.waitForTimeout(750)
   await startDialog(page).getByRole('button', { name: 'Start', exact: true }).click()
   await expect.poll(() => live(page)).toBe(1)
   await expect(row('Hotels')).toHaveClass(/is-working/)
@@ -664,6 +679,7 @@ test('a phone: a task’s request that the voice leaves to the screen has its bu
   words = ''
   const allow = page.getByRole('button', { name: 'Allow', exact: true })
   await expect(allow).toBeInViewport()
+  await page.waitForTimeout(750)
   await allow.click()
   await expect(page.locator('.awr-voicetask.is-done')).toHaveCount(1, { timeout: 30_000 })
   await end(page).click()
@@ -689,6 +705,7 @@ test('a chat change ends it, and so does opening another screen', async ({ page 
   await expect(end(page)).toHaveCount(0)
 
   await tapTalk(page)
+  await page.waitForTimeout(750)
   await startDialog(page).getByRole('button', { name: 'Start', exact: true }).click()
   await expect.poll(() => live(page)).toBe(1)
   await page.getByRole('button', { name: 'Settings' }).click()
@@ -907,8 +924,10 @@ test('the streamed way: Google’s socket gets the key and the sound, End closes
   await expect(block(page).locator('[data-way="gemini-live"]')).toContainText('$0.012')
   await backToChat(page)
   await tapTalk(page)
+  await page.waitForTimeout(750)
   await startDialog(page).getByRole('button', { name: 'Start', exact: true }).click()
   await expect(consent(page)).toContainText('Google')
+  await page.waitForTimeout(750)
   await consent(page).getByRole('button', { name: 'Allow and start' }).click()
   // The sound goes by the capture worklet, a file of the app.
   await expect.poll(() => socket.audio).toBeGreaterThan(5)
@@ -1020,6 +1039,7 @@ for (const size of [
     await dialog.getByRole('button', { name: 'Начать без автопилота', exact: true }).click()
     await expect(consent(page)).toBeVisible()
     await shot('consent')
+    await page.waitForTimeout(750)
     await consent(page).getByRole('button', { name: 'Разрешить и начать' }).click()
     await expect(page.locator('.awr-voiceask')).toBeVisible({ timeout: 30_000 })
     said.words = ''
@@ -1077,6 +1097,7 @@ test('renders of low windows', async ({ browser, baseURL }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await button.click()
   await dialog.getByRole('button', { name: 'Начать без автопилота', exact: true }).click()
+  await page.waitForTimeout(750)
   await consent(page).getByRole('button', { name: 'Разрешить и начать' }).click()
   await expect(page.locator('.awr-voiceask')).toBeVisible({ timeout: 30_000 })
   said.words = ''

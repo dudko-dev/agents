@@ -18,7 +18,11 @@ import {
   type AgentChatVoice,
   type AgentLabelsOverride,
 } from '@dudko.dev/agent-web-react'
-import { useVoiceChat, type VoiceStartChoice } from '@dudko.dev/agent-web-react/voice'
+import {
+  SettledButton,
+  useVoiceChat,
+  type VoiceStartChoice,
+} from '@dudko.dev/agent-web-react/voice'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '../i18n/react.tsx'
 import { useHasServers, useMcp } from '../mcp/use-mcp.ts'
@@ -490,8 +494,7 @@ export const Conversation = memo(function Conversation({
         <button type="button" className="btn" onClick={() => setAsking(undefined)}>
           {t('common.cancel')}
         </button>
-        <button
-          type="button"
+        <SettledButton
           className="btn btn--primary"
           onClick={() => {
             const { providers, warned, ...chosen } = asking
@@ -503,7 +506,7 @@ export const Conversation = memo(function Conversation({
           }}
         >
           {t('talk.consentAllow')}
-        </button>
+        </SettledButton>
       </div>
     </Dialog>
   )
