@@ -513,19 +513,33 @@ Part<Map<String, Object?>> webSettings(
     out['semanticSearch'] = on && embeds;
     if (on && !embeds) notes.note('semantic');
   }
-  // The fine settings of a run (`agentPrefs`) this app has, within this app's bounds.
+  // The fine settings of a run (`agentPrefs`), within this app's bounds; 0 is "no cap" for the
+  // tool calls and the tokens there, and none for the revisions and the helpers.
   if (s['agentPrefs'] case final Map<Object?, Object?> prefs) {
-    void limit(String k, int min, int max) {
-      if (prefs[k] case final int n when n > 0) out[k] = n.clamp(min, max);
+    void limit(String k, int min, int max, {String? here, bool none = false}) {
+      if (prefs[k] case final int n when n > 0 || (none && n == 0)) {
+        out[here ?? k] = n.clamp(min, max);
+      }
     }
 
-    limit('maxIterations', 1, 20);
+    limit('maxIterations', 1, 50);
     limit('maxToolCalls', 1, 10000);
     limit('maxTotalTokens', 1, 100000000);
+    limit('threshold', 50, 95, here: 'compactionThreshold');
+    limit('maxPlanSteps', 1, 30);
+    limit('maxRevisions', 0, 10, none: true);
+    limit('helpersPerRun', 0, 10, none: true);
+    limit('stepTimeoutSec', 30, 1800);
+    if (_roleModel(prefs['summariser']) case final model?
+        when _providerHere(model.provider) != null) {
+      out['summariser'] = storedModels([
+        (provider: _providerHere(model.provider)!, id: model.id),
+      ]).first;
+    }
     if (prefs['compaction'] == false) out['autoCompact'] = false;
   }
-  // Decisions: off in the web app until chosen (on here by default, so off is said). This app
-  // asks Google's decision model or the classifier on the device.
+  // Decisions: off in both apps until chosen. This app asks Google's decision model or the
+  // classifier on the device.
   final decision = s['decisionRole'] is Map ? s['decisionRole'] as Map : null;
   final chosenModel = decision?['engine'] == 'provider' ? _roleModel(decision!['model']) : null;
   final byDevice = decision?['engine'] == 'device';

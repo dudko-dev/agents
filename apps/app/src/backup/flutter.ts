@@ -598,18 +598,41 @@ export const flutterSettings = (
     if (id) out.embeddingModel = { provider: semantic, id }
   }
   if (semantic && flag('semanticSearch') !== undefined) out.semanticSearch = flag('semanticSearch')
-  // The fine settings of a run this app has (`agentPrefs`), within this app's bounds; 0 is "no
-  // cap" there, none here.
-  const prefs: Record<string, number | false> = {}
+  /** A model of its choices, when its provider is here. */
+  const choice = (v: unknown): { provider: string; id: string } | undefined => {
+    if (!isRecord(v) || typeof v.provider !== 'string' || typeof v.id !== 'string') return undefined
+    const { provider, id } = v
+    const here =
+      CLOUD.includes(provider) ||
+      (provider === GATEWAY && !!notes.gateway) ||
+      servers.some((x) => `local:${x.id}` === provider)
+    return here && id && id.length <= 200 ? { provider, id } : undefined
+  }
+  // The fine settings of a run (`agentPrefs`), within this app's bounds; 0 is "no cap" for the
+  // tool calls and the tokens there, and none for the revisions and the helpers.
+  const prefs: Record<string, number | false | { provider: string; id: string }> = {}
   for (const k of ['maxIterations', 'maxToolCalls', 'maxTotalTokens'] as const) {
     const n = s[k]
     if (typeof n === 'number' && n > 0)
       prefs[k] = Math.min(BOUNDS[k].max, Math.max(BOUNDS[k].min, n))
   }
+  for (const k of ['maxPlanSteps', 'maxRevisions', 'helpersPerRun', 'stepTimeoutSec'] as const) {
+    const n = s[k]
+    if (typeof n === 'number') prefs[k] = Math.min(BOUNDS[k].max, Math.max(BOUNDS[k].min, n))
+  }
+  if (typeof s.compactionThreshold === 'number')
+    prefs.threshold = Math.min(
+      BOUNDS.threshold.max,
+      Math.max(BOUNDS.threshold.min, s.compactionThreshold),
+    )
+  const summariser = choice(s.summariser)
+  if (summariser) prefs.summariser = summariser
   if (flag('autoCompact') === false) prefs.compaction = false
   // On there is Auto here: named without a value.
   const compacts = flag('autoCompact') === true ? { compaction: undefined } : {}
-  const named = { ...prefs, ...compacts }
+  // Its '' is the Auto summariser, named the same way.
+  const answers = s.summariser === '' ? { summariser: undefined } : {}
+  const named = { ...prefs, ...compacts, ...answers }
   if (Object.keys(named).length) out.agentPrefs = named
   // The look: one of the Flutter app's four is one of this app's four; any other stays standard.
   const parts = ['preset', 'skin', 'theme'] as const
@@ -624,16 +647,6 @@ export const flutterSettings = (
   if (enabled) out.skillsOff = skillNames.filter((n) => !enabled.includes(n))
   notes.skillNames = [...skillNames]
   out.roles = roles
-  /** A model of its choices, when its provider is here. */
-  const choice = (v: unknown): { provider: string; id: string } | undefined => {
-    if (!isRecord(v) || typeof v.provider !== 'string' || typeof v.id !== 'string') return undefined
-    const { provider, id } = v
-    const here =
-      CLOUD.includes(provider) ||
-      (provider === GATEWAY && !!notes.gateway) ||
-      servers.some((x) => `local:${x.id}` === provider)
-    return here && id && id.length <= 200 ? { provider, id } : undefined
-  }
   // The picker's pinned and recent models.
   for (const key of ['pinnedModels', 'recentModels'] as const) {
     const list = s[key]

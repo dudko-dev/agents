@@ -288,7 +288,7 @@ void main() {
       'v': 99,
       'set': {'maxIterations': 9},
     });
-    expect((await SettingsStore(SembastRecords.main(db)).load()).maxIterations, 6);
+    expect((await SettingsStore(SembastRecords.main(db)).load()).maxIterations, 8);
     await records.record('settings').put(db, 'nonsense');
     await records.record('model').put(db, ['nonsense']);
     expect((await SettingsStore(SembastRecords.main(db)).load()).overrides, isEmpty);

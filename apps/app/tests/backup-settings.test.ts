@@ -174,6 +174,16 @@ const CARRIED: Record<string, Check> = {
   maxToolCalls: pref('maxToolCalls', 40),
   maxIterations: pref('maxIterations', 9),
   autoCompact: pref('compaction', false),
+  compactionThreshold: pref('threshold', 70),
+  summariser: (s) =>
+    assert.deepStrictEqual(s.agentPrefs?.summariser, {
+      provider: 'google',
+      id: 'gemini-flash-fake-1',
+    }),
+  maxPlanSteps: pref('maxPlanSteps', 5),
+  maxRevisions: pref('maxRevisions', 0),
+  helpersPerRun: pref('helpersPerRun', 1),
+  stepTimeoutSec: pref('stepTimeoutSec', 300),
   // The Flutter person's skills that are not switched on there are off here.
   enabledSkills: is('skillsOff', ['notes-helper']),
   learning: is('memory', false),

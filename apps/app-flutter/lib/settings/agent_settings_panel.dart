@@ -39,6 +39,9 @@ String shortTokens(int n) {
 /// The groups of the agent's settings, each drawn where its tab puts it.
 enum SettingsGroup { abilities, advanced, memory, chatUi, mcp, skills }
 
+/// A model that may write the summaries, under its provider's name.
+typedef SummariserOption = ({RoleModel model, String label, String provider});
+
 class AgentSettingsPanel extends StatefulWidget {
   const AgentSettingsPanel({
     super.key,
@@ -64,7 +67,16 @@ class AgentSettingsPanel extends StatefulWidget {
     this.semantic,
     this.decisions,
     this.runWindow,
+    this.summarisers = const [],
+    this.onSummariser,
+    this.answering,
   });
+
+  /// The connected chat models that may write the summaries, and the choice of one (null: Auto);
+  /// [answering]: the model that writes the answers now, Auto's summariser.
+  final List<SummariserOption> summarisers;
+  final void Function(RoleModel? model)? onSummariser;
+  final String? answering;
 
   /// The window of the roles the run is on, from their listing (null: [model]'s own).
   final int? runWindow;
@@ -358,16 +370,19 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
         onChanged: (v) => _set('thinking', v),
       ),
     );
-    Widget number(String key, String label, int value, int max) => Field(
-      label: label,
-      child: _NumberBox(
-        boxKey: ValueKey('input-$key'),
-        label: label,
-        value: value,
-        max: max,
-        onChanged: (v) => _set(key, v),
-      ),
-    );
+    Widget number(String key, String label, int value, int max, {int min = 1, String? note}) =>
+        Field(
+          label: label,
+          below: note == null ? null : Note(note),
+          child: _NumberBox(
+            boxKey: ValueKey('input-$key'),
+            label: label,
+            value: value,
+            min: min,
+            max: max,
+            onChanged: (v) => _set(key, v),
+          ),
+        );
     return Gapped(
       gap: 12,
       children: [
@@ -403,8 +418,12 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
                   onChanged: (v) => _set('maxToolCalls', v),
                 ),
               ),
-              number('maxIterations', tr('fl.loop.steps'), s.maxIterations, 20),
+              number('maxIterations', tr('fl.loop.steps'), s.maxIterations, 50),
               number('maxStepsPerTask', tr('fl.loop.rounds'), s.maxStepsPerTask, 12),
+              number('maxPlanSteps', tr('adv.maxPlanSteps'), s.maxPlanSteps, 30),
+              number('maxRevisions', tr('adv.maxRevisions'), s.maxRevisions, 10, min: 0),
+              number('helpersPerRun', tr('adv.helpersPerRun'), s.helpersPerRun, 10, min: 0),
+              number('stepTimeoutSec', tr('adv.stepTimeout'), s.stepTimeoutSec, 1800, min: 30),
               Field(
                 label: tr('fl.loop.window'),
                 child: SelectBox<int>(
@@ -440,6 +459,21 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
             s.autoCompact,
             lead: tr('fl.loop.compactLead'),
           ),
+          if (s.autoCompact)
+            FieldGrid(
+              columns: columns,
+              children: [
+                number(
+                  'compactionThreshold',
+                  tr('adv.threshold'),
+                  s.compactionThreshold,
+                  95,
+                  min: 50,
+                  note: tr('adv.thresholdAuto', {'value': defaultSettings['compactionThreshold']!}),
+                ),
+                if (widget.onSummariser case final choose?) _summariser(s, choose),
+              ],
+            ),
           _switch(
             'fastAnswers',
             tr('fl.loop.fast'),
@@ -448,6 +482,36 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
           ),
         ],
       ],
+    );
+  }
+
+  /// "Who writes the summaries": Auto, or a connected model; a chosen one that is not connected
+  /// any more stays listed by its id.
+  Widget _summariser(DemoSettings s, void Function(RoleModel? model) choose) {
+    String of(RoleModel m) => '${m.provider}|${m.id}';
+    final chosen = s.summariser;
+    final listed = widget.summarisers.any((o) => o.model == chosen);
+    final several = {for (final o in widget.summarisers) o.provider}.length > 1;
+    return Field(
+      label: tr('adv.summariser'),
+      below: Note(tr('adv.summariserAuto', {'model': widget.answering ?? '—'})),
+      child: SelectBox<String>(
+        key: const ValueKey('select-summariser'),
+        semanticLabel: tr('adv.summariser'),
+        value: chosen == null ? '' : of(chosen),
+        options: [
+          SelectOption('', tr('tune.optAuto')),
+          if (chosen != null && !listed) SelectOption(of(chosen), chosen.id),
+          for (final o in widget.summarisers)
+            SelectOption(of(o.model), o.label, group: several ? o.provider : null),
+        ],
+        onChanged: (v) {
+          if (v.isEmpty) return choose(null);
+          for (final o in widget.summarisers) {
+            if (of(o.model) == v) choose(o.model);
+          }
+        },
+      ),
     );
   }
 
@@ -579,12 +643,14 @@ class _NumberBox extends StatefulWidget {
     required this.boxKey,
     required this.label,
     required this.value,
+    this.min = 1,
     required this.max,
     required this.onChanged,
   });
   final Key boxKey;
   final String label;
   final int value;
+  final int min;
   final int max;
   final ValueChanged<int> onChanged;
 
@@ -604,7 +670,7 @@ class _NumberBoxState extends State<_NumberBox> {
     final draft = _draft;
     if (draft == null) return;
     setState(() => _draft = null);
-    final next = (int.tryParse(draft.trim()) ?? _before).clamp(1, widget.max);
+    final next = (int.tryParse(draft.trim()) ?? _before).clamp(widget.min, widget.max);
     if (next != widget.value) widget.onChanged(next);
   }
 
@@ -621,7 +687,7 @@ class _NumberBoxState extends State<_NumberBox> {
       onChanged: (v) {
         setState(() => _draft = v);
         final n = int.tryParse(v.trim());
-        if (n != null && n >= 1 && n <= widget.max) widget.onChanged(n);
+        if (n != null && n >= widget.min && n <= widget.max) widget.onChanged(n);
       },
     ),
   );

@@ -3,6 +3,14 @@
 
 /// The app's words in English, in the order of `appWordKeys` (see `unpackAppWords`).
 const appWordsEn =
+    'Other models asked per answer\u0001'
+    'Steps in a plan\u0001'
+    'Plan revisions per answer\u0001'
+    'Time limit of a step (seconds)\u0001'
+    'Who writes the summaries\u0001'
+    'Auto: the model that writes the answers ({model}).\u0001'
+    'Compact at (% of the window)\u0001'
+    'Auto: {value}%. Lower compacts sooner, which costs a summary more often.\u0001'
     'Advanced\u0001'
     'Back up\u0001'
     'Back up first\u0001'
@@ -637,6 +645,7 @@ const appWordsEn =
     'Use a number from {min} to {max}.\u0001'
     'Advanced. The app sets all of this by itself: change a field only when this model does not run well. Each field says what Auto gives.\u0001'
     'Fine-tune {model}\u0001'
+    'Auto\u0001'
     'A token budget\u0001'
     'High\u0001'
     'Low\u0001'

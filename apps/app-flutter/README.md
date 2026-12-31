@@ -116,8 +116,10 @@ has (the app's Voice is not here yet):
   finish (off until turned on; in use when a Google key is saved and the chat is on Google) - or, "Answered by: On this
   device", a classifier downloaded to the device (see
   [Decisions on this device](#decisions-on-this-device)); and Advanced: thinking, tokens / run,
-  tool calls / run, steps / run, rounds / step, the context window, auto-compact, and "skip the
-  replanner and the final answer".
+  tool calls / run, steps / run, rounds / step, the steps of a plan and its revisions, other
+  models asked per answer, a step's time limit, the context window, auto-compact with the share
+  of the window it starts at and who writes the summaries (a chosen provider is allowed first),
+  and "skip the replanner and the final answer".
 - **Images**: which connected provider makes pictures (Off, one that can, or a model on this
   device - see [Pictures on this device](#pictures-on-this-device)), its image model
   ("Automatic" names the app's pick) and what the assistant does when you ask for a picture (Ask

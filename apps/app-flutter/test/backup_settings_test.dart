@@ -219,18 +219,15 @@ const Map<String, String> _notCarried = {
 final Map<String, void Function(_Here here)> _carriedPrefs = {
   'compaction': (h) => expect(h.set['autoCompact'], false),
   'maxToolCalls': (h) => expect(h.set['maxToolCalls'], 40),
-  // 30 there; at most 20 here.
-  'maxIterations': (h) => expect(h.set['maxIterations'], 20),
+  'maxIterations': (h) => expect(h.set['maxIterations'], 30),
   'maxTotalTokens': (h) => expect(h.set['maxTotalTokens'], 500000),
-};
-
-const Map<String, String> _notCarriedPrefs = {
-  'threshold': 'this app compacts at the library\'s share of the window',
-  'summariser': 'this app summarises with the chat\'s model',
-  'maxPlanSteps': 'this app does not limit the steps of a plan by a setting',
-  'maxRevisions': 'this app does not limit the plan\'s revisions by a setting',
-  'helpersPerRun': 'this app does not limit helpers by a setting',
-  'stepTimeoutSec': 'this app does not limit a step\'s time by a setting',
+  'threshold': (h) => expect(h.set['compactionThreshold'], 70),
+  'summariser': (h) =>
+      expect(h.set['summariser'], {'provider': 'google', 'id': 'gemini-flash-fake-1'}),
+  'maxPlanSteps': (h) => expect(h.set['maxPlanSteps'], 5),
+  'maxRevisions': (h) => expect(h.set['maxRevisions'], 3),
+  'helpersPerRun': (h) => expect(h.set['helpersPerRun'], 2),
+  'stepTimeoutSec': (h) => expect(h.set['stepTimeoutSec'], 60),
 };
 
 void main() {
@@ -297,7 +294,7 @@ void main() {
       );
       expect(_carried.keys.toSet().intersection(_notCarried.keys.toSet()), isEmpty);
       final prefs = (web['agentPrefs']! as Map).keys.cast<String>().toSet();
-      expect({..._carriedPrefs.keys, ..._notCarriedPrefs.keys}, prefs);
+      expect(_carriedPrefs.keys.toSet(), prefs);
     });
 
     test('Search by meaning on a provider: its provider and model, on or off', () async {

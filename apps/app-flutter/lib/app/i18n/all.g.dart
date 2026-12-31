@@ -85,6 +85,14 @@ String appWordsAsset(String tag) => 'assets/i18n/$tag.txt';
 
 /// The keys, in the order every language's texts are in.
 const appWordKeys = <String>[
+  'adv.helpersPerRun',
+  'adv.maxPlanSteps',
+  'adv.maxRevisions',
+  'adv.stepTimeout',
+  'adv.summariser',
+  'adv.summariserAuto',
+  'adv.threshold',
+  'adv.thresholdAuto',
   'adv.title',
   'bk.backUp',
   'bk.backUpFirst',
@@ -719,6 +727,7 @@ const appWordKeys = <String>[
   'tune.errRange',
   'tune.lead',
   'tune.openFor',
+  'tune.optAuto',
   'tune.optBudget',
   'tune.optHigh',
   'tune.optLow',

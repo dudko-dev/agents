@@ -41,6 +41,7 @@ import 'app/roles_screen.dart';
 import 'app/runs.dart';
 import 'app/search.dart';
 import 'app/search_ui.dart';
+import 'app/summariser.dart';
 import 'app/site_key_form.dart';
 import 'app/tools_ui.dart';
 import 'app/screens.dart';
@@ -1142,6 +1143,11 @@ class DemoAppState extends State<DemoApp> {
     }
     final m = _model;
     final providers = <String>{};
+    // Whoever writes the summaries reads the conversation.
+    if (_settings.summariser case final pick?
+        when _chatLists?.connected.contains(pick.provider) ?? false) {
+      providers.add(pick.provider);
+    }
     final roles = _roles;
     if (roles != null) {
       for (final t in tiers) {
@@ -1628,6 +1634,7 @@ class DemoAppState extends State<DemoApp> {
       userSkills: _skills.skills,
       deviceDecisionModel: _deps.decisionModel?.decisionModel(),
       onAllowHost: _allowSite,
+      summariser: onDevice ? null : _summariserModel(),
       siteHeaders: [
         for (final site in _sitesInUse)
           siteHeadersOf(
@@ -2456,6 +2463,8 @@ class DemoAppState extends State<DemoApp> {
           : CompactionConfig(
               auto: _settings.autoCompact,
               contextWindowTokens: window,
+              thresholdRatio: config.compaction?.thresholdRatio,
+              model: config.compaction?.model,
               keepRecentTurns: 4,
             ),
       clear: {if (roles.distinct <= 1) 'executorTiers'},
@@ -2467,6 +2476,54 @@ class DemoAppState extends State<DemoApp> {
   List<HelperProfile> get _helperProfiles {
     final input = _rolesInput;
     return input == null ? const [] : helperProfiles(input.listings, _nameOf);
+  }
+
+  /// The model of Settings → Models → Advanced that writes the summaries; null: the answering one
+  /// (Auto), also when the chosen one's provider is not connected any more. It is asked only
+  /// where the person allowed that provider to receive their text (`_recipients` asks before a
+  /// run).
+  LanguageModel? _summariserModel() {
+    final pick = _settings.summariser;
+    if (pick == null || !(_chatLists?.connected.contains(pick.provider) ?? false)) return null;
+    final spec = _specOn(pick.provider, pick.id);
+    final to = _recipientOf(pick.provider);
+    if (spec == null || to == null) return null;
+    return SummaryModel(
+      spec: spec,
+      allowed: () => _consent.has(to),
+      build: () async => isGatewayProvider(pick.provider)
+          ? _gatewayModel(spec, byHand: true, role: 'smart')
+          : await _modelOf(spec),
+    );
+  }
+
+  /// The connected chat models, as the roles list them.
+  List<SummariserOption> get _summarisers {
+    final lists = _chatLists;
+    if (lists == null) return const [];
+    final chosen = _settings.summariser;
+    return [
+      for (final p in lists.connected)
+        for (final row in chatListOf(
+          p,
+          _listings.of(p)!.models,
+          showAll: false,
+          keep: [if (chosen?.provider == p) chosen!.id],
+        ))
+          (model: (provider: p, id: row.model.id), label: row.model.label, provider: _nameOf(p)),
+    ];
+  }
+
+  /// The summariser chosen in Settings; null: Auto. Its provider receives the conversation, so it
+  /// is allowed first - a no changes nothing.
+  Future<void> _chooseSummariser(RoleModel? model) async {
+    if (model != null) {
+      final to = _recipientOf(model.provider);
+      if (to == null || !await _consentTo(to) || !mounted) return;
+    }
+    _update({
+      'summariser': model == null ? '' : storedModels([model]).first,
+    });
   }
 
   /// [config] with `ask_model`: the run's workspace tools as the helpers' host tools (each call
@@ -2482,6 +2539,7 @@ class DemoAppState extends State<DemoApp> {
         ...createFileTools(_files),
         if (_settings.runSql) ..._sql.tools,
       }, on: _settings.workspace),
+      perRun: _settings.helpersPerRun,
       httpClient: _modelClient,
     );
     if (tool == null) return config;
@@ -4810,6 +4868,9 @@ class DemoAppState extends State<DemoApp> {
       onReset: _reset,
       model: _model,
       effect: _effect,
+      summarisers: group == SettingsGroup.advanced && !remote ? _summarisers : const [],
+      onSummariser: remote ? null : (model) => unawaited(_chooseSummariser(model)),
+      answering: _roles?.smart.model.label ?? _model.label,
       runWindow: switch (_roles) {
         final r? => switch (windowOfModels([r.smart.model, r.medium.model, r.cheap.model])) {
           > 0 && final window => window,

@@ -44,6 +44,7 @@ import 'package:dudko_agent_app/distribution.dart';
 import 'package:dudko_agent_app/search/tools.dart';
 import 'package:dudko_agent_app/servers/own_server.dart';
 import 'package:dudko_agent_app/memory/facts.dart' show maxLessons;
+import 'package:dudko_agent_app/app/helpers.dart' show helperTool;
 import 'package:dudko_agent_app/settings/agent_config.dart';
 import 'package:dudko_agent_app/settings/controls.dart';
 import 'package:dudko_agent_app/settings/models.dart';
@@ -1843,6 +1844,19 @@ void main() {
     expect(h.config.maxToolCalls, 25);
     await type(tester, 'input-maxIterations', '9');
     expect(h.config.maxIterations, 9);
+    await type(tester, 'input-maxPlanSteps', '5');
+    expect(h.config.maxPlanSteps, 5);
+    await type(tester, 'input-maxRevisions', '0');
+    expect(h.config.maxRevisions, 0);
+    await type(tester, 'input-stepTimeoutSec', '300');
+    expect(h.config.chatTimeoutMs, 300000);
+    await type(tester, 'input-compactionThreshold', '70');
+    expect(h.config.compaction?.thresholdRatio, 0.7);
+    // Below the bound, left there: the bound.
+    await type(tester, 'input-compactionThreshold', '5');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle(tester);
+    expect(app.settings.compactionThreshold, 50);
     final rounds0 = h.config.maxStepsPerTask;
     await type(tester, 'input-maxStepsPerTask', '2');
     expect(h.config.maxStepsPerTask, 2);
@@ -1869,6 +1883,40 @@ void main() {
     await tap(tester, find.byKey(const ValueKey('check-fastAnswers')));
     expect(h.config.replan, isFalse);
     expect(h.config.synthesize, isFalse);
+  });
+
+  testWidgets('Advanced: helpers per answer, and who writes the summaries', (tester) async {
+    final h = await harness(tester);
+    await h.keys.saveKey(ref: 'openai', providerType: 'openai', apiKey: 'sk-${'Hv8r' * 10}');
+    final app = await pumpApp(tester, h, size: const Size(1280, 900));
+    expect(h.config.tools?[helperTool]?.description, contains('At most 4 per answer'));
+    await openSettings(tester, 'models');
+    await tap(tester, find.text('Advanced'));
+    await type(tester, 'input-helpersPerRun', '1');
+    expect(h.config.tools?[helperTool]?.description, contains('At most 1 per answer'));
+    await type(tester, 'input-helpersPerRun', '0');
+    expect(h.config.tools?[helperTool], isNull);
+
+    expect(h.config.compaction?.model, isNull);
+    final other = tester
+        .widget<SelectBox<String>>(find.byKey(const ValueKey('select-summariser')))
+        .options
+        .firstWhere((o) => o.value.startsWith('openai|'));
+    // Its provider receives the conversation: asked first, and a no changes nothing.
+    await choose(tester, 'select-summariser', other.label);
+    expect(find.byKey(const ValueKey('consent-dialog')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('consent-cancel')));
+    expect(app.settings.summariser, isNull);
+    expect(h.config.compaction?.model, isNull);
+    await choose(tester, 'select-summariser', other.label);
+    await tap(tester, find.byKey(const ValueKey('consent-continue')));
+    final chosen = app.settings.summariser!;
+    expect((chosen.provider, 'openai|${chosen.id}'), ('openai', other.value));
+    expect(h.config.compaction?.model?.modelId, chosen.id);
+    expect(h.config.compaction?.model?.provider, 'openai.chat');
+    await choose(tester, 'select-summariser', 'Auto');
+    expect(app.settings.summariser, isNull);
+    expect(h.config.compaction?.model, isNull);
   });
 
   testWidgets('App and data: the chat\'s parts, its language and its look', (tester) async {
@@ -2040,7 +2088,7 @@ void main() {
     expect(h.config.maxIterations, 9);
     await tap(tester, find.byKey(const ValueKey('reset')));
     expect(app.settings.overrides, isEmpty);
-    expect(h.config.maxIterations, 6);
+    expect(h.config.maxIterations, 8);
     expect(app.controller!.value.approvalMode, 'ask-writes');
   });
 

@@ -115,6 +115,22 @@ class DemoSettings {
   int get maxStepsPerTask => _v('maxStepsPerTask');
   bool get autoCompact => _v('autoCompact');
 
+  /// The share of the window a conversation fills before it is summarised, in percent.
+  int get compactionThreshold => _v('compactionThreshold');
+
+  /// The model that writes the summaries; null: the one that writes the answers.
+  RoleModel? get summariser => parseModelList([_set['summariser']], 1).firstOrNull;
+
+  /// The steps of a plan, and the revisions of one answer's plan.
+  int get maxPlanSteps => _v('maxPlanSteps');
+  int get maxRevisions => _v('maxRevisions');
+
+  /// Other models asked (`ask_model`) per answer; 0: none.
+  int get helpersPerRun => _v('helpersPerRun');
+
+  /// One step's time limit, in seconds.
+  int get stepTimeoutSec => _v('stepTimeoutSec');
+
   /// No replanning and no separate final answer.
   bool get fastAnswers => _v('fastAnswers');
 
@@ -354,9 +370,16 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'showThoughts': true,
   'maxTotalTokens': 0,
   'maxToolCalls': 0,
-  'maxIterations': 6,
+  // Steps run per answer and the fine settings below: the web app's "Auto" values (`BOUNDS`).
+  'maxIterations': 8,
   'maxStepsPerTask': 4,
   'autoCompact': true,
+  'compactionThreshold': 85,
+  'summariser': '',
+  'maxPlanSteps': 8,
+  'maxRevisions': 2,
+  'helpersPerRun': 4,
+  'stepTimeoutSec': 120,
   'fastAnswers': false,
   'contextWindowTokens': 0,
   'enabledSkills': [for (final s in builtinSkills) s.name],
@@ -498,7 +521,14 @@ bool _valid(String key, Object? value) => switch (key) {
   'roleTuning' => value is Map,
   'maxTotalTokens' => _intIn(value, 0, 100000000),
   'maxToolCalls' => _intIn(value, 0, 10000),
-  'maxIterations' => _intIn(value, 1, 20),
+  'maxIterations' => _intIn(value, 1, 50),
+  'compactionThreshold' => _intIn(value, 50, 95),
+  // A model, or '' (Auto): judged where it is read.
+  'summariser' => value == '' || value is Map,
+  'maxPlanSteps' => _intIn(value, 1, 30),
+  'maxRevisions' => _intIn(value, 0, 10),
+  'helpersPerRun' => _intIn(value, 0, 10),
+  'stepTimeoutSec' => _intIn(value, 30, 1800),
   'maxStepsPerTask' => _intIn(value, 1, 12),
   'contextWindowTokens' => _intIn(value, 0, 100000000),
   'enabledSkills' =>
@@ -592,6 +622,9 @@ Map<String, Object?> storableSettings(Map<String, Object?> set) {
   }
   for (final (key, max) in const [('pinnedModels', pinnedMax), ('recentModels', recentMax)]) {
     if (known[key] case final list?) known[key] = storedModels(parseModelList(list, max));
+  }
+  if (known['summariser'] case final chosen?) {
+    known['summariser'] = storedModels(parseModelList([chosen], 1)).firstOrNull ?? '';
   }
   // Of a site with a key, only its host, its headers' names and its two choices are written.
   if (known['siteKeys'] case final sites?) {

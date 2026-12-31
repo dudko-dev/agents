@@ -160,6 +160,8 @@ AgentConfig configOf({
   void Function(String host)? onAllowHost,
   // The sites with keys, their values read at each request (`siteHeadersOf`).
   List<EgressSiteHeaders> siteHeaders = const [],
+  // The model that writes the summaries (Settings → Models → Advanced), when it can be used.
+  LanguageModel? summariser,
 }) {
   final s = settings;
   // The classifier on this device (the app's `decisionConfig` for `device`): its model, the
@@ -178,10 +180,18 @@ AgentConfig configOf({
     maxToolCalls: s.maxToolCalls > 0 ? s.maxToolCalls : null,
     maxIterations: s.maxIterations,
     maxStepsPerTask: s.maxStepsPerTask,
+    maxPlanSteps: s.maxPlanSteps,
+    maxRevisions: s.maxRevisions,
+    chatTimeoutMs: s.stepTimeoutSec * 1000,
     compaction: CompactionConfig(
       auto: s.autoCompact,
       contextWindowTokens: effect.window,
-      // No threshold of its own: the core compacts at 85% of the window.
+      // Unset, the core's own: 85% of the window, or less where the next answer would not fit.
+      thresholdRatio: s.compactionThreshold == defaultSettings['compactionThreshold']
+          ? null
+          : s.compactionThreshold / 100,
+      // A model on the device summarises for itself: nothing of its chat is sent.
+      model: onDevice ? null : summariser,
       keepRecentTurns: 4,
     ),
     // "Skip the replanner and the final answer": the step's own reply is the answer. A model on
@@ -244,6 +254,12 @@ String rebuildKeyOf(
   s.maxToolCalls,
   s.maxIterations,
   s.maxStepsPerTask,
+  s.maxPlanSteps,
+  s.maxRevisions,
+  s.stepTimeoutSec,
+  s.compactionThreshold,
+  s.summariser,
+  s.helpersPerRun,
   s.autoCompact,
   s.fastAnswers,
   e.window,

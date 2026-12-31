@@ -5,6 +5,7 @@
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_app/servers/own_server.dart';
 import 'package:dudko_agent_app/servers/server_calls.dart' show serverMarkOf;
+import 'package:dudko_agent_app/app/summariser.dart';
 import 'package:dudko_agent_app/settings/agent_config.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_app/settings/models.dart';
@@ -12,6 +13,18 @@ import 'package:dudko_agent_app/settings/sites.dart';
 import 'package:dudko_agent_app/storage/records.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/sembast_memory.dart';
+
+class _Summarises extends LanguageModel {
+  @override
+  String get provider => 'test.chat';
+  @override
+  String get modelId => 'test';
+  @override
+  Stream<StreamPart> doStream(ModelCallOptions options) => const Stream.empty();
+  @override
+  Future<ModelResponse> doGenerate(ModelCallOptions options) async =>
+      ModelResponse(text: 'short', finishReason: 'stop', usage: const Usage());
+}
 
 ModelOption _model(String id) => modelOptions(device: true).firstWhere((m) => m.id == id);
 
@@ -43,8 +56,12 @@ void main() {
   test('the defaults: the web demo\'s, with consent asked before a change', () {
     final c = _config(const {});
     expect(c.toolApproval?.mode, ToolApprovalMode.askWrites);
-    expect(c.maxIterations, 6);
+    // The web app's "Auto" limits.
+    expect(c.maxIterations, 8);
     expect(c.maxStepsPerTask, 4);
+    expect((c.maxPlanSteps, c.maxRevisions, c.chatTimeoutMs), (8, 2, 120000));
+    expect(c.compaction?.thresholdRatio, isNull, reason: 'the core\'s own share');
+    expect(c.compaction?.model, isNull, reason: 'the model that answers summarises');
     expect(c.limits, isNull, reason: 'no token budget');
     expect(c.maxToolCalls, isNull);
     expect(c.compaction?.auto, isTrue);
@@ -294,6 +311,10 @@ void main() {
       'maxToolCalls': 20,
       'maxIterations': 9,
       'maxStepsPerTask': 2,
+      'maxPlanSteps': 5,
+      'maxRevisions': 0,
+      'stepTimeoutSec': 300,
+      'compactionThreshold': 70,
       'contextWindowTokens': 32000,
       'autoCompact': false,
       'fastAnswers': true,
@@ -302,6 +323,8 @@ void main() {
     expect(c.maxToolCalls, 20);
     expect(c.maxIterations, 9);
     expect(c.maxStepsPerTask, 2);
+    expect((c.maxPlanSteps, c.maxRevisions, c.chatTimeoutMs), (5, 0, 300000));
+    expect(c.compaction?.thresholdRatio, 0.7);
     expect(c.compaction?.contextWindowTokens, 32000);
     expect(c.compaction?.auto, isFalse);
     expect(c.replan, isFalse);
@@ -363,6 +386,14 @@ void main() {
       {'decision': true},
       {'fastAnswers': true},
       {'autoCompact': false},
+      {'compactionThreshold': 60},
+      {
+        'summariser': {'provider': 'google', 'id': 'gemini-2.5-flash'},
+      },
+      {'maxPlanSteps': 3},
+      {'maxRevisions': 0},
+      {'helpersPerRun': 0},
+      {'stepTimeoutSec': 600},
       {'contextWindowTokens': 8000},
       {'enabledSkills': <String>[]},
     ]) {
@@ -380,7 +411,45 @@ void main() {
     });
     expect(s.overrides, isEmpty);
     expect(s.approvalMode, 'ask-writes');
-    expect(s.maxIterations, 6);
+    expect(s.maxIterations, 8);
+    // Each limit within the web app's bounds; what a person chose before stays.
+    final out = DemoSettings({
+      'maxIterations': 51,
+      'compactionThreshold': 49,
+      'maxPlanSteps': 0,
+      'maxRevisions': 11,
+      'helpersPerRun': -1,
+      'stepTimeoutSec': 29,
+      'summariser': 'gemini',
+    });
+    expect((out.maxIterations, out.compactionThreshold, out.maxPlanSteps), (8, 85, 8));
+    expect((out.maxRevisions, out.helpersPerRun, out.stepTimeoutSec), (2, 4, 120));
+    expect(out.summariser, isNull);
+    expect(DemoSettings({'maxIterations': 6}).maxIterations, 6);
+  });
+
+  test('guard: a summariser is asked only where its provider is allowed', () async {
+    var allowed = false;
+    var builds = 0;
+    final model = SummaryModel(
+      spec: const ProviderModelSpec(providerType: 'google', model: 'gemini-2.5-flash'),
+      allowed: () => allowed,
+      build: () async {
+        builds++;
+        return _Summarises();
+      },
+    );
+    expect((model.provider, model.modelId), ('google.generative-ai', 'gemini-2.5-flash'));
+    await expectLater(model.doGenerate(ModelCallOptions(messages: const [])), throwsStateError);
+    await expectLater(
+      model.doStream(ModelCallOptions(messages: const [])),
+      emitsError(isStateError),
+    );
+    expect(builds, 0, reason: 'nothing built, nothing sent');
+    allowed = true;
+    expect((await model.doGenerate(ModelCallOptions(messages: const []))).text, 'short');
+    await model.doGenerate(ModelCallOptions(messages: const []));
+    expect(builds, 1);
   });
 
   test('the thinking level as the controller names it', () {
