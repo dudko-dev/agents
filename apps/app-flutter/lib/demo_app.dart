@@ -5057,6 +5057,11 @@ class DemoAppState extends State<DemoApp> {
         soundKey: _soundKey,
         askSound: _askSound,
         transport: _talkTransport,
+        toolTitle: (name) => _deps.mcp.servers
+            .expand((server) => server.tools)
+            .where((tool) => tool.key == name)
+            .firstOrNull
+            ?.title,
       ),
     );
     talk.kind.addListener(_changed);

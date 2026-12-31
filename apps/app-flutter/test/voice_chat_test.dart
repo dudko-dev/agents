@@ -307,6 +307,7 @@ Conversation _conversation(
     allow: (_) async => true,
     soundKey: (provider) => provider,
     askSound: (_, _) async => true,
+    toolTitle: (_) => null,
     transport: (way, agentSpeaks, onProblem) => chainTransport(
       transcribe: (_, {required lang, required signal}) async => transcript,
       speak: (text, {lang, required onState}) {

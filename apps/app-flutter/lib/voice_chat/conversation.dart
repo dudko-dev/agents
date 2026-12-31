@@ -51,9 +51,13 @@ class ConversationHost {
     required this.soundKey,
     required this.askSound,
     required this.transport,
+    required this.toolTitle,
   });
 
   final ConversationSettings Function() settings;
+
+  /// The title of a tool of one of the person's servers, to name it aloud; null: its own name.
+  final String? Function(String name) toolTitle;
   final void Function(Map<String, Object?> changes) save;
   final ConversationRoute Function() route;
   final String Function(String provider) nameOf;
@@ -155,14 +159,15 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
   };
 
   @override
-  AgentChatVoiceParts parts(BuildContext context, {required bool compact}) {
-    final parts = screen.parts(context, compact: compact);
+  AgentChatVoiceParts parts(BuildContext context, {required bool compact, bool composer = true}) {
+    final parts = screen.parts(context, compact: compact, composer: composer);
     final words = problem.value;
     if (words == null || !active) return parts;
     return AgentChatVoiceParts(
       active: parts.active,
       approvalId: parts.approvalId,
       header: parts.header,
+      entry: parts.entry,
       screen: parts.screen,
       dock: Column(
         mainAxisSize: MainAxisSize.min,
@@ -335,6 +340,7 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
           strict: talk.strict ? VoiceApprovalStrictness.code : VoiceApprovalStrictness.off,
         ),
         words: voiceWords(),
+        toolTitle: host.toolTitle,
         assistantName: talk.name.isEmpty ? null : talk.name,
         silenceTimeoutMs: talk.silenceMinutes * 60000,
         maxDurationMs: talk.maxMinutes * 60000,
@@ -386,7 +392,8 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
         ? null
         : chat.value.pendingApprovals.where((a) => a.id == request.id).firstOrNull;
     if (request != null && call != null) {
-      final words = describeCall()(call);
+      // All of it, on the card: aloud it is said short.
+      final words = voiceWords().describe(call, full: true);
       final detail = words.isEmpty
           ? words
           : String.fromCharCode(words.runes.first).toUpperCase() +
