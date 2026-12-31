@@ -316,7 +316,9 @@ class VoiceScreenController extends ChangeNotifier implements AgentChatVoice {
       active: _on,
       // What this view asks about is not asked a second time by the transcript.
       approvalId: active ? asked?.id : null,
-      entry: _on || !inBox
+      // Not while a conversation that failed still stands in the box's place: the button would be
+      // there under it, its moment without a press over, when Close is tapped twice.
+      entry: _on || active || !inBox
           ? null
           : AgentChatVoiceEntry(
               onStart: () {
