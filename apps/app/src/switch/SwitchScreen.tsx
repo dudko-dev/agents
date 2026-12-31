@@ -93,6 +93,12 @@ export const SwitchScreen = ({ screen, texts }: { screen: Screen; texts: SwitchT
         { label: say('wiped.delete'), press: () => screen.answer('delete'), kind: 'danger' },
       )
       break
+    case 'delete-held':
+      title = t('set.deleteAll')
+      lines.push(t('set.deleteHeld'))
+      // A step: it may be said again, and the button pressed again.
+      buttons.push({ label: t('ks.semRetry'), press: screen.retry, kind: 'primary', step: true })
+      break
     case 'error':
       title = say('error.title')
       if (screen.halfMade && !sure) lines.push(say('error.halfMade'))

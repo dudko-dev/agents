@@ -706,6 +706,8 @@ const es: Catalog = {
   'legal.terms': 'Condiciones de uso',
   'legal.support': 'Apoyar el proyecto',
   'set.deleteAllGo': 'Borrar todo',
+  'set.deleteHeld':
+    'Todavía no se ha borrado todo: tus datos siguen en uso. Cierra las demás pestañas y ventanas de la aplicación y el borrado terminará solo.',
   'bk.backUpFirst': 'Hacer antes una copia',
   'bk.title': 'Copia de seguridad',
   'bk.lead':

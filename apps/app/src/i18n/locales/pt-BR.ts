@@ -705,6 +705,8 @@ const ptBR: Catalog = {
   'legal.terms': 'Termos de uso',
   'legal.support': 'Apoiar o projeto',
   'set.deleteAllGo': 'Apagar tudo',
+  'set.deleteHeld':
+    'Ainda não foi tudo apagado: seus dados ainda estão em uso. Feche as outras abas e janelas do app, e a exclusão termina sozinha.',
   'bk.backUpFirst': 'Fazer backup antes',
   'bk.title': 'Backup',
   'bk.lead':

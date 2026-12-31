@@ -707,6 +707,8 @@ const pt: Catalog = {
   'legal.terms': 'Termos de utilização',
   'legal.support': 'Apoiar o projeto',
   'set.deleteAllGo': 'Apagar tudo',
+  'set.deleteHeld':
+    'Ainda não foi tudo apagado: os seus dados ainda estão a ser usados. Feche os outros separadores e janelas da aplicação, e a eliminação termina sozinha.',
   'bk.backUpFirst': 'Fazer primeiro uma cópia',
   'bk.title': 'Cópia de segurança',
   'bk.lead':

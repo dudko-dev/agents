@@ -708,6 +708,8 @@ const ro: Catalog = {
   'legal.terms': 'Condiții de utilizare',
   'legal.support': 'Susținerea proiectului',
   'set.deleteAllGo': 'Ștergeți tot',
+  'set.deleteHeld':
+    'Încă nu s-a șters totul: datele dvs. sunt încă folosite. Închideți celelalte file și ferestre ale aplicației, iar ștergerea se va încheia de la sine.',
   'bk.backUpFirst': 'Faceți întâi o copie',
   'bk.title': 'Copie de rezervă',
   'bk.lead':

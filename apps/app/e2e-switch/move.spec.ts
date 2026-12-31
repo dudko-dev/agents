@@ -1,5 +1,5 @@
 import { expect, test } from '../e2e/test.ts'
-import type { Page } from '@playwright/test'
+import type { BrowserContext, Page } from '@playwright/test'
 import { connectGoogle, mockGemini, plan, type GeminiCall } from '../e2e/providers.ts'
 import {
   MOVED,
@@ -645,10 +645,11 @@ const noMarker = () => {
   }
 }
 
-test('"Delete everything" with the old databases raised and the search index running elsewhere: no worker makes one again', async ({
-  context,
-  page,
-}) => {
+/**
+ * Both tabs on the old data with every database raised, the move having failed part way, the
+ * second with the search index's worker running. `other` is the second.
+ */
+const raisedWithTwoTabs = async (context: BrowserContext, page: Page) => {
   await mockGemini(page, script)
   await oldBuild(page)
   await begin(page)
@@ -671,13 +672,21 @@ test('"Delete everything" with the old databases raised and the search index run
   await other.goto('./')
   await shows(other, ['About alpha.'])
   await searching
+  return other
+}
 
+/** Settings → App and data → "Delete everything", confirmed. */
+const deleteAll = async (page: Page) => {
   await openSettings(page, 'App and data')
   await page.getByRole('button', { name: 'Delete everything on this device' }).click()
   await page
     .getByTestId('delete-dialog')
     .getByRole('button', { name: 'Delete everything', exact: true })
     .click()
+}
+
+/** Each tab is on an empty device, and stays so over a load: nothing came back. */
+const bothEmpty = async (page: Page, other: Page) => {
   const first = page.getByRole('button', { name: /^Google AI/ })
   await expect(first).toBeVisible()
   await expect(other.getByRole('button', { name: /^Google AI/ })).toBeVisible()
@@ -686,6 +695,79 @@ test('"Delete everything" with the old databases raised and the search index run
     await expect(tab.getByRole('button', { name: /^Google AI/ })).toBeVisible()
     await expect(tab.locator('[data-testid^="switch-"]')).toHaveCount(0)
   }
+}
+
+test('"Delete everything" with the old databases raised and the search index running elsewhere: no worker makes one again', async ({
+  context,
+  page,
+}) => {
+  const other = await raisedWithTwoTabs(context, page)
+  await deleteAll(page)
+  await bothEmpty(page, other)
+})
+
+/**
+ * A browser that never says a deletion is kept waiting. Firefox does not, where one connection has
+ * answered `versionchange` and stays and another closes after that: it looks whether all have
+ * answered only when one says it stays, not when one closes.
+ */
+const neverSaysBlocked = () => {
+  const remove = IDBFactory.prototype.deleteDatabase
+  IDBFactory.prototype.deleteDatabase = function (this: IDBFactory, name: string) {
+    const request = remove.call(this, name)
+    Object.defineProperty(request, 'onblocked', { get: () => null, set: () => {} })
+    return request
+  }
+}
+
+test('"Delete everything" where the browser never says a deletion is kept waiting: no tab keeps a database, and it ends', async ({
+  context,
+  page,
+}) => {
+  await context.addInitScript(neverSaysBlocked)
+  const other = await raisedWithTwoTabs(context, page)
+  await deleteAll(page)
+  await bothEmpty(page, other)
+})
+
+test('"Delete everything" while a tab keeps a database open: said in bounded time, and finished when that tab is closed', async ({
+  context,
+  page,
+}) => {
+  await mockGemini(page, script)
+  await begin(page)
+  await send(page, 'alpha')
+  await saved(page, 'agent-app-store', 'About alpha.')
+  // A page of the origin that never lets go: it does nothing about `versionchange`, as a tab of
+  // another build may, or one the browser has stopped.
+  const holder = await context.newPage()
+  await holder.goto('/app/favicon.svg')
+  await holder.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        const request = indexedDB.open('agent-app')
+        request.onsuccess = () => {
+          ;(window as unknown as { __held: IDBDatabase }).__held = request.result
+          done()
+        }
+      }),
+  )
+
+  await deleteAll(page)
+  const dialog = page.getByTestId('delete-dialog')
+  await expect(dialog.getByRole('alert')).toContainText('Not everything is deleted yet')
+  // Still held: asked again, said again.
+  await dialog.getByRole('button', { name: 'Try again' }).click()
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
+  await expect(dialog.getByRole('alert')).toContainText('Not everything is deleted yet')
+
+  await holder.close()
+  const first = page.getByRole('button', { name: /^Google AI/ })
+  await expect(first).toBeVisible()
+  await page.reload()
+  await expect(first).toBeVisible()
+  await expect(page.locator('[data-testid^="switch-"]')).toHaveCount(0)
+  expect(await everything(page, 'agent-app-store')).not.toContain('About alpha.')
 })
 
 /** The settings' row of the new store. */

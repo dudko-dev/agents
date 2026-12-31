@@ -46,6 +46,8 @@ export type Screen =
   | { kind: 'ask-wiped'; answer: (answer: 'delete' | 'keep') => void }
   /** `halfMade`: a database of the old data lacks a part of itself, and nothing of it was changed. */
   | { kind: 'error'; retry: () => void; remove: () => void; halfMade?: boolean }
+  /** "Delete everything" could not delete all of it yet. */
+  | { kind: 'delete-held'; retry: () => void }
 
 export type Show = (screen: Screen) => void
 
@@ -89,7 +91,8 @@ export interface StartEnv {
   afterMove(): Promise<void>
   /** One tab at a time answers a question: run `act` alone, after telling `waiting` if need be. */
   alone<T>(waiting: () => void, act: () => Promise<T>): Promise<T>
-  deleteEverything(): Promise<void>
+  /** `held`: not everything is gone in time (`state/wipe.ts`); it finishes when it can. */
+  deleteEverything(held?: () => void): Promise<void>
   sleep(ms: number): Promise<void>
   /** `act` in `ms`, unless what is returned is called first. */
   after(ms: number, act: () => void): () => void
@@ -336,9 +339,13 @@ const behind = (env: StartEnv, show: Show, safe: boolean): (() => void) => {
   }
 }
 
+/** "Delete everything" from a screen of the start: said where not all of it goes in time. */
+export const wipe = (env: StartEnv, show: Show): Promise<void> =>
+  env.deleteEverything(() => show({ kind: 'delete-held', retry: () => void wipe(env, show) }))
+
 /** The person cannot be served from either side. */
 const stuck = (env: StartEnv, show: Show): Promise<never> => {
-  show({ kind: 'error', retry: env.reload, remove: () => void env.deleteEverything() })
+  show({ kind: 'error', retry: env.reload, remove: () => void wipe(env, show) })
   return new Promise<never>(() => {})
 }
 
@@ -397,7 +404,7 @@ const follow = async (env: StartEnv, show: Show, seen: Look): Promise<Started> =
   return answered(env, show, plan, async (now) => {
     if (answer === 'delete') {
       // Reloads the page: nothing follows it.
-      await env.deleteEverything()
+      await wipe(env, show)
       return new Promise<never>(() => {})
     }
     return keep(env, show, now)

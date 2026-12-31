@@ -698,6 +698,8 @@ const hr: Catalog = {
   'legal.terms': 'Uvjeti korištenja',
   'legal.support': 'Podrška projektu',
   'set.deleteAllGo': 'Izbriši sve',
+  'set.deleteHeld':
+    'Još nije sve izbrisano: vaši se podaci i dalje koriste. Zatvorite ostale kartice i prozore aplikacije i brisanje će se dovršiti samo.',
   'bk.backUpFirst': 'Najprije sigurnosna kopija',
   'bk.title': 'Sigurnosna kopija',
   'bk.lead':

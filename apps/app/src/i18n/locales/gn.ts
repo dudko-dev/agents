@@ -688,6 +688,8 @@ const gn: Catalog = {
   'legal.terms': "Mba'éichapa ojeporu",
   'legal.support': 'Eipytyvõ tembiapópe',
   'set.deleteAllGo': 'Embogue opavave',
+  'set.deleteHeld':
+    'Ndoguepái gueteri opa mba’e: nde dato ojeporu gueteri. Emboty aplicación ambue tenda ha ovetã, ha pe ñembogue oñemohu’ãta ijeheguiete.',
   'bk.backUpFirst': 'Ejapo raẽ peteĩ copia',
   'bk.title': 'Copia de seguridad',
   'bk.lead':

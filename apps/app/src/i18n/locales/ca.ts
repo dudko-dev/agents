@@ -704,6 +704,8 @@ const ca: Catalog = {
   'legal.terms': "Condicions d'ús",
   'legal.support': 'Donar suport al projecte',
   'set.deleteAllGo': 'Esborra-ho tot',
+  'set.deleteHeld':
+    'Encara no s’ha esborrat tot: les teves dades encara s’estan fent servir. Tanca les altres pestanyes i finestres de l’aplicació i l’esborrat s’acabarà sol.',
   'bk.backUpFirst': 'Fes primer una còpia',
   'bk.title': 'Còpia de seguretat',
   'bk.lead':

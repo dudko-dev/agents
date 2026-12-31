@@ -694,6 +694,8 @@ const sv: Catalog = {
   'legal.terms': 'Användarvillkor',
   'legal.support': 'Stöd projektet',
   'set.deleteAllGo': 'Radera allt',
+  'set.deleteHeld':
+    'Allt är inte raderat än: dina uppgifter används fortfarande. Stäng appens andra flikar och fönster, så slutförs raderingen av sig själv.',
   'bk.backUpFirst': 'Säkerhetskopiera först',
   'bk.title': 'Säkerhetskopia',
   'bk.lead':

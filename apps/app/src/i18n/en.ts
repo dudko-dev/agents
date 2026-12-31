@@ -711,6 +711,8 @@ export const en = {
   'legal.terms': 'Terms of use',
   'legal.support': 'Support the project',
   'set.deleteAllGo': 'Delete everything',
+  'set.deleteHeld':
+    'Not everything is deleted yet: your data is still in use. Close the other tabs and windows of the app, and the deletion finishes by itself.',
   'bk.backUpFirst': 'Back up first',
   'bk.title': 'Backup',
   'bk.lead':

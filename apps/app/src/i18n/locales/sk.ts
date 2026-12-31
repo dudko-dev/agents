@@ -697,6 +697,8 @@ const sk: Catalog = {
   'legal.terms': 'Podmienky používania',
   'legal.support': 'Podporiť projekt',
   'set.deleteAllGo': 'Vymazať všetko',
+  'set.deleteHeld':
+    'Ešte nie je vymazané všetko: vaše údaje sa stále používajú. Zavrite ostatné karty a okná aplikácie a vymazávanie sa dokončí samo.',
   'bk.backUpFirst': 'Najprv zálohovať',
   'bk.title': 'Záloha',
   'bk.lead':

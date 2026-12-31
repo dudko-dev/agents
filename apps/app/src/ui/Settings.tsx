@@ -600,12 +600,19 @@ const DeleteEverything = ({
   onDelete,
   onBackUpFirst,
 }: {
-  onDelete: () => Promise<void>
+  onDelete: (held: () => void) => Promise<void>
   onBackUpFirst: () => void
 }) => {
   const { t } = useI18n()
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
+  // Not all of it could be deleted in time (`state/wipe.ts`): said, the dialog staying.
+  const [held, setHeld] = useState(false)
+  const remove = () => {
+    setBusy(true)
+    setHeld(false)
+    void onDelete(() => setHeld(true)).finally(() => setBusy(false))
+  }
   return (
     <>
       <button type="button" className="btn btn--danger" onClick={() => setAsking(true)}>
@@ -618,36 +625,45 @@ const DeleteEverything = ({
           busy={busy}
           testId="delete-dialog"
         >
-          <p>
-            {t('set.deleteAllConfirm')}
-            {isWorking() ? ` ${t('chats.stops')}` : ''}
-          </p>
+          {held ? (
+            <p role="alert">{t('set.deleteHeld')}</p>
+          ) : (
+            <p>
+              {t('set.deleteAllConfirm')}
+              {isWorking() ? ` ${t('chats.stops')}` : ''}
+            </p>
+          )}
           <div className="prow__actions dialog__actions">
-            <button
-              type="button"
-              className="btn btn--primary"
-              disabled={busy}
-              onClick={() => {
-                setAsking(false)
-                onBackUpFirst()
-              }}
-            >
-              {t('bk.backUpFirst')}
-            </button>
-            <button
-              type="button"
-              className="btn btn--danger"
-              disabled={busy}
-              onClick={() => {
-                setBusy(true)
-                void onDelete().finally(() => setBusy(false))
-              }}
-            >
-              {t('set.deleteAllGo')}
-            </button>
-            <button type="button" className="btn" disabled={busy} onClick={() => setAsking(false)}>
-              {t('common.cancel')}
-            </button>
+            {held ? (
+              <button type="button" className="btn btn--primary" onClick={remove}>
+                {t('ks.semRetry')}
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  disabled={busy}
+                  onClick={() => {
+                    setAsking(false)
+                    onBackUpFirst()
+                  }}
+                >
+                  {t('bk.backUpFirst')}
+                </button>
+                <button type="button" className="btn btn--danger" disabled={busy} onClick={remove}>
+                  {t('set.deleteAllGo')}
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy}
+                  onClick={() => setAsking(false)}
+                >
+                  {t('common.cancel')}
+                </button>
+              </>
+            )}
           </div>
         </Dialog>
       )}
@@ -977,7 +993,7 @@ export const SettingsScreen = ({
   onChooseModels: (id: ProviderId) => void
   onRecheck: (id: ProviderId) => Promise<void>
   onRemove: (id: ProviderId) => Promise<void>
-  onDeleteEverything: () => Promise<void>
+  onDeleteEverything: (held: () => void) => Promise<void>
   /** The agent's fine settings, at the end of Models (`settings/AgentAdvanced.tsx`). */
   advanced?: ComponentProps<typeof AgentAdvanced>
   /** The assistant changing settings: the built-in card of the MCP servers tab. */

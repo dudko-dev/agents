@@ -683,6 +683,8 @@ const tr: Catalog = {
   'legal.terms': 'Kullanım koşulları',
   'legal.support': 'Projeye destek',
   'set.deleteAllGo': 'Her şeyi sil',
+  'set.deleteHeld':
+    'Henüz her şey silinmedi: verileriniz hâlâ kullanımda. Uygulamanın diğer sekmelerini ve pencerelerini kapatın; silme işlemi kendiliğinden tamamlanır.',
   'bk.backUpFirst': 'Önce yedekle',
   'bk.title': 'Yedek',
   'bk.lead':

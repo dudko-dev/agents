@@ -689,6 +689,8 @@ const da: Catalog = {
   'legal.terms': 'Vilkår for brug',
   'legal.support': 'Støt projektet',
   'set.deleteAllGo': 'Slet alt',
+  'set.deleteHeld':
+    'Ikke alt er slettet endnu: dine data er stadig i brug. Luk appens andre faner og vinduer, så bliver sletningen færdig af sig selv.',
   'bk.backUpFirst': 'Tag en sikkerhedskopi først',
   'bk.title': 'Sikkerhedskopi',
   'bk.lead':
