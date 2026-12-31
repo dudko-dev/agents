@@ -714,6 +714,8 @@ const de: Catalog = {
   'legal.terms': 'Nutzungsbedingungen',
   'legal.support': 'Projekt unterstützen',
   'set.deleteAllGo': 'Alles löschen',
+  'set.deleteHeld':
+    'Noch ist nicht alles gelöscht: Ihre Daten werden noch verwendet. Schließen Sie die anderen Tabs und Fenster der App, dann wird das Löschen von selbst abgeschlossen.',
   'bk.backUpFirst': 'Zuerst sichern',
   'bk.title': 'Sicherung',
   'bk.lead':

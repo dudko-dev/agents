@@ -692,6 +692,8 @@ const fi: Catalog = {
   'legal.terms': 'Käyttöehdot',
   'legal.support': 'Tue projektia',
   'set.deleteAllGo': 'Poista kaikki',
+  'set.deleteHeld':
+    'Kaikkea ei ole vielä poistettu: tietosi ovat yhä käytössä. Sulje sovelluksen muut välilehdet ja ikkunat, niin poisto valmistuu itsestään.',
   'bk.backUpFirst': 'Varmuuskopioi ensin',
   'bk.title': 'Varmuuskopio',
   'bk.lead':

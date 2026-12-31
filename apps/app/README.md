@@ -1747,7 +1747,9 @@ without a reload:
   tab is found by the other's search. A server removed in one tab is disconnected in
   the others; its headers stay in the encrypted vault and nowhere else.
 - **"Delete everything" or "Restore from a backup"** in one tab: the other tabs start again at
-  once (and say why), so none of them writes back what was deleted or replaced.
+  once (and say why), so none of them writes back what was deleted or replaced. A deletion that a
+  tab still holds up is said after a few seconds ("Try again"), and the app starts over only once
+  everything is gone.
 
 What crosses between tabs is which thing changed, never what it changed to: no key, no header,
 no message, no file. Any page of the site could send such a notice; a tab only reads its own

@@ -694,6 +694,8 @@ const cs: Catalog = {
   'legal.terms': 'Podmínky použití',
   'legal.support': 'Podpořit projekt',
   'set.deleteAllGo': 'Smazat vše',
+  'set.deleteHeld':
+    'Ještě není smazáno vše: vaše data se stále používají. Zavřete ostatní karty a okna aplikace a mazání se dokončí samo.',
   'bk.backUpFirst': 'Nejdřív zálohovat',
   'bk.title': 'Záloha',
   'bk.lead':

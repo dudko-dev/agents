@@ -702,6 +702,8 @@ const nl: Catalog = {
   'legal.terms': 'Gebruiksvoorwaarden',
   'legal.support': 'Het project steunen',
   'set.deleteAllGo': 'Alles verwijderen',
+  'set.deleteHeld':
+    'Nog niet alles is verwijderd: je gegevens zijn nog in gebruik. Sluit de andere tabbladen en vensters van de app, dan wordt het verwijderen vanzelf voltooid.',
   'bk.backUpFirst': 'Eerst een back-up maken',
   'bk.title': 'Back-up',
   'bk.lead':

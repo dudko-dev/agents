@@ -702,6 +702,8 @@ const qu: Catalog = {
   'legal.terms': "Llamk'achinapaq kamachikuykuna",
   'legal.support': "Llamk'ayta yanapay",
   'set.deleteAllGo': 'Tukuyta pichay',
+  'set.deleteHeld':
+    'Manaraqmi tukuyta pichanraqchu: datosniykikuna llamk’achkanraqmi. Aplicacionpa huk pestañankunata, ventanankunatapas wisqay, pichayqa kikinmanta tukukunqa.',
   'bk.backUpFirst': 'Ñawpaqta waqaychana copiata ruway',
   'bk.title': 'Waqaychana copia',
   'bk.lead':

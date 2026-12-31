@@ -705,6 +705,8 @@ const it: Catalog = {
   'legal.terms': "Condizioni d'uso",
   'legal.support': 'Sostenere il progetto',
   'set.deleteAllGo': 'Elimina tutto',
+  'set.deleteHeld':
+    'Non è ancora stato eliminato tutto: i tuoi dati sono ancora in uso. Chiudi le altre schede e finestre dell’app e l’eliminazione si completerà da sola.',
   'bk.backUpFirst': 'Prima fai un backup',
   'bk.title': 'Backup',
   'bk.lead':

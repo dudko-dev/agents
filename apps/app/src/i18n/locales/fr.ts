@@ -715,6 +715,8 @@ const fr: Catalog = {
   'legal.terms': "Conditions d'utilisation",
   'legal.support': 'Soutenir le projet',
   'set.deleteAllGo': 'Tout supprimer',
+  'set.deleteHeld':
+    'Tout n’est pas encore supprimé : vos données sont encore utilisées. Fermez les autres onglets et fenêtres de l’application, et la suppression se terminera d’elle-même.',
   'bk.backUpFirst': 'Sauvegarder d’abord',
   'bk.title': 'Sauvegarde',
   'bk.lead':

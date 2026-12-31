@@ -702,6 +702,8 @@ const hu: Catalog = {
   'legal.terms': 'Felhasználási feltételek',
   'legal.support': 'A projekt támogatása',
   'set.deleteAllGo': 'Minden törlése',
+  'set.deleteHeld':
+    'Még nem törlődött minden: az adatai még használatban vannak. Zárja be az alkalmazás többi lapját és ablakát, és a törlés magától befejeződik.',
   'bk.backUpFirst': 'Előbb mentés',
   'bk.title': 'Biztonsági mentés',
   'bk.lead':

@@ -675,6 +675,8 @@ const ht: Catalog = {
   'legal.terms': 'Kondisyon itilizasyon',
   'legal.support': 'Sipòte pwojè a',
   'set.deleteAllGo': 'Efase tout',
+  'set.deleteHeld':
+    'Poko tout efase: done ou yo toujou ap sèvi. Fèmen lòt onglè ak fenèt aplikasyon an, epi efasman an ap fini poukont li.',
   'bk.backUpFirst': 'Fè yon sovgad anvan',
   'bk.title': 'Sovgad',
   'bk.lead':

@@ -706,6 +706,8 @@ const pl: Catalog = {
   'legal.terms': 'Warunki korzystania',
   'legal.support': 'Wsparcie projektu',
   'set.deleteAllGo': 'Usuń wszystko',
+  'set.deleteHeld':
+    'Jeszcze nie wszystko usunięto: Twoje dane są nadal w użyciu. Zamknij pozostałe karty i okna aplikacji, a usuwanie dokończy się samo.',
   'bk.backUpFirst': 'Najpierw kopia zapasowa',
   'bk.title': 'Kopia zapasowa',
   'bk.lead':

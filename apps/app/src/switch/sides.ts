@@ -2,7 +2,7 @@
 // error screen - never the app on the side it did not choose.
 import type { StorageBackend } from '@dudko.dev/agent-store-indexeddb'
 import { MoveHalfMade } from '@dudko.dev/agent-store-indexeddb/move'
-import { start, type Show, type StartEnv, type Why } from './start.ts'
+import { start, wipe, type Show, type StartEnv, type Why } from './start.ts'
 
 export interface Sides {
   /** The storage ports: the core's database pinned, the choice made, the settings read. */
@@ -33,7 +33,7 @@ export const takeSide = async (env: StartEnv, screen: Show, sides: Sides): Promi
     screen({
       kind: 'error',
       retry: env.reload,
-      remove: () => void env.deleteEverything(),
+      remove: () => void wipe(env, screen),
       ...(error instanceof MoveHalfMade ? { halfMade: true } : {}),
     })
     // The start ends here: the screen's buttons load the page again.

@@ -689,6 +689,8 @@ const sq: Catalog = {
   'legal.terms': 'Kushtet e përdorimit',
   'legal.support': 'Mbështet projektin',
   'set.deleteAllGo': 'Fshi gjithçka',
+  'set.deleteHeld':
+    'Ende nuk është fshirë gjithçka: të dhënat tuaja janë ende në përdorim. Mbyllni skedat dhe dritaret e tjera të aplikacionit dhe fshirja do të përfundojë vetë.',
   'bk.backUpFirst': 'Bëni fillimisht një kopje',
   'bk.title': 'Kopje rezervë',
   'bk.lead':

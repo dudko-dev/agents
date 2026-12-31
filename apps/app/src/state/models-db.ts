@@ -35,13 +35,17 @@ const open = (): Promise<IDBDatabase> => {
     }
     req.onsuccess = () => {
       const db = req.result
-      // Another tab deletes this database ("Delete everything": `newVersion` null) or a newer
-      // copy of the app upgrades it: this connection would hold that up, and what this page
-      // holds is older than the device now. Closed, and the page starts again - also where the
-      // other tab's notice cannot arrive (no BroadcastChannel). Not while this tab wipes itself.
+      // Another tab, or this one ("Delete everything": `newVersion` null), deletes this database,
+      // or a newer copy of the app upgrades it. Closed in every case: a connection that stays
+      // holds that up, and Firefox then may not even say so (no `blocked` where another tab closes
+      // its own after this one stayed), which left the deletion waiting for ever.
       db.onversionchange = (event) => {
-        if (isFrozen()) return
         db.close()
+        // Going away: the closed connection stays the page's one, so nothing here opens the
+        // database - and makes it - again.
+        if (isFrozen()) return
+        // What this page holds is older than the device now: it starts again - also where the
+        // other tab's notice cannot arrive (no BroadcastChannel).
         opened = undefined
         startAgain(event.newVersion === null ? 'wiped' : 'updated')
       }
