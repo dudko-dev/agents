@@ -163,6 +163,16 @@ export 'src/tools/consent_mark.dart' show ToolChangeValue, ToolChangeView, ToolC
 export 'src/tools/ask_user.dart';
 export 'src/tools/egress.dart' hide siteToAsk, egressFollowsRedirects, isDeclinedSite;
 export 'src/tools/site_consent.dart' show EgressSite;
+export 'src/tools/site_keys.dart'
+    show
+        siteEntryProblem,
+        SiteEntryProblem,
+        siteHeaderNameProblem,
+        SiteHeaderNameProblem,
+        siteHeaderValueProblem,
+        SiteHeaderValueProblem,
+        siteHeaderMaxChars,
+        siteHeadersMax;
 export 'src/tools/mode.dart';
 export 'src/tools/schema.dart';
 export 'src/tools/search.dart';

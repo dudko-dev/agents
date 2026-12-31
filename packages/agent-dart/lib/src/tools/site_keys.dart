@@ -98,8 +98,10 @@ const siteSecretMinChars = 8;
 
 /// What stands where a value was.
 const siteMask = '[hidden]';
-const _siteHeaderMaxChars = 8192;
-const _siteHeadersMax = 20;
+
+/// The longest value of a header, in characters (once trimmed), and the most headers of one site.
+const siteHeaderMaxChars = 8192;
+const siteHeadersMax = 20;
 // Headers whose values are public by their meaning: they are sent, and not looked for in an
 // answer - looked for, "application/json" or a version's date would shred it. With them: "If-*"
 // and names ending in "-version". Any other name is taken to hold a key: when unsure, hide.
@@ -195,13 +197,65 @@ final _headerValue = RegExp(r'^[\t\x20-\x7e]*$');
 // A name is printed in an error only without digits: keys have them, header names rarely.
 final _shownName = RegExp(r'^[A-Za-z-]{1,40}$');
 
+/// What is wrong with a header's name: not a header name, or one that cannot be set.
+enum SiteHeaderNameProblem { name, refused }
+
+SiteHeaderNameProblem? siteHeaderNameProblem(String name) {
+  if (!_headerName.hasMatch(name)) return SiteHeaderNameProblem.name;
+  final low = name.toLowerCase();
+  return _refusedHeaders.contains(low) || _refusedPrefixes.any(low.startsWith)
+      ? SiteHeaderNameProblem.refused
+      : null;
+}
+
+/// What is wrong with a header's value: [characters] - not a string of printable ASCII on one
+/// line; [length] - empty once trimmed, or longer than [siteHeaderMaxChars].
+enum SiteHeaderValueProblem { characters, length }
+
+SiteHeaderValueProblem? siteHeaderValueProblem(Object? value) {
+  if (value is! String || !_headerValue.hasMatch(value)) return SiteHeaderValueProblem.characters;
+  final length = value.trim().length;
+  return length > 0 && length <= siteHeaderMaxChars ? null : SiteHeaderValueProblem.length;
+}
+
+/// What is wrong with one entry of `egress.siteHeaders`, judged without throwing, for a settings
+/// form. A value is never part of it. [field]: `host`; `headers` (none, or more than
+/// [siteHeadersMax]); `header` - [name] as given, and [problem] `name`, `refused` or `twice`.
+class SiteEntryProblem {
+  const SiteEntryProblem(this.field, {this.name, this.problem});
+  final String field;
+  final String? name;
+  final String? problem;
+}
+
+/// The first thing wrong with a site's entry, or null. [headers] are the names alone; left out,
+/// the host alone is judged. That no two entries have one host is the list's rule, not an entry's.
+SiteEntryProblem? siteEntryProblem({required String host, List<String>? headers}) {
+  try {
+    _siteHost(host, 'egress.siteHeaders');
+  } on ArgumentError {
+    return const SiteEntryProblem('host');
+  }
+  if (headers == null) return null;
+  if (headers.isEmpty || headers.length > siteHeadersMax) return const SiteEntryProblem('headers');
+  final seen = <String>{};
+  for (final name in headers) {
+    final wrong = siteHeaderNameProblem(name)?.name;
+    if (wrong != null) return SiteEntryProblem('header', name: name, problem: wrong);
+    if (!seen.add(name.toLowerCase())) {
+      return SiteEntryProblem('header', name: name, problem: 'twice');
+    }
+  }
+  return null;
+}
+
 /// The one place header names and values are judged. Throws without repeating a value.
 SiteHeaderList checkSiteHeaders(Object? value, [String at = 'egress.siteHeaders']) {
   if (value is! Map) {
     throw ArgumentError('$at.headers must be an object of names and values, or a function');
   }
-  if (value.isEmpty || value.length > _siteHeadersMax) {
-    throw ArgumentError('$at.headers needs 1 to $_siteHeadersMax headers');
+  if (value.isEmpty || value.length > siteHeadersMax) {
+    throw ArgumentError('$at.headers needs 1 to $siteHeadersMax headers');
   }
   final seen = <String>{};
   final out = <(String, String)>[];
@@ -210,29 +264,31 @@ SiteHeaderList checkSiteHeaders(Object? value, [String at = 'egress.siteHeaders'
     final name = entry.key;
     i += 1;
     final which = name is String && _shownName.hasMatch(name) ? '"$name"' : 'number $i';
-    if (name is! String || !_headerName.hasMatch(name)) {
+    final wrong = name is String ? siteHeaderNameProblem(name) : SiteHeaderNameProblem.name;
+    if (name is! String || wrong == SiteHeaderNameProblem.name) {
       throw ArgumentError('$at.headers: header $which has a name that is not a header name');
     }
     final low = name.toLowerCase();
-    final prefix = _refusedPrefixes.where(low.startsWith).firstOrNull;
-    if (prefix != null || _refusedHeaders.contains(low)) {
+    if (wrong == SiteHeaderNameProblem.refused) {
+      final prefix = _refusedPrefixes.where(low.startsWith).firstOrNull;
       throw ArgumentError(
         '$at.headers: a "${prefix != null ? '$prefix*' : low}" header cannot be set (a browser drops it, or it changes what the request is)',
       );
     }
     if (!seen.add(low)) throw ArgumentError('$at.headers: header $which is given twice');
     final raw = entry.value;
-    if (raw is! String || !_headerValue.hasMatch(raw)) {
+    final bad = siteHeaderValueProblem(raw);
+    if (bad == SiteHeaderValueProblem.characters) {
       throw ArgumentError(
         '$at.headers: the value of header $which must be a string of printable ASCII, with no line break or other control character',
       );
     }
-    final trimmed = raw.trim();
-    if (trimmed.isEmpty || trimmed.length > _siteHeaderMaxChars) {
+    if (bad != null) {
       throw ArgumentError(
-        '$at.headers: the value of header $which is empty or longer than $_siteHeaderMaxChars characters',
+        '$at.headers: the value of header $which is empty or longer than $siteHeaderMaxChars characters',
       );
     }
+    final trimmed = (raw! as String).trim();
     out.add((name, trimmed));
   }
   return out;

@@ -163,6 +163,72 @@ avoided goes in the README.
   the web by a conditional import; null elsewhere), `read_aloud.dart` (`ReadAloudController` =
   `useReadAloud`); the Listen buttons (`ReadAloudControl`, `AgentChat.readAloud`) in
   `widgets/messages.dart`. Tests: `test/read_aloud_test.dart` (the TS cases, fake engine and player).
+  `session/` (an entry of its own, `lib/voice_session.dart`: the chat imports none of it) - the
+  hands-free conversation, agent-web-ui's `./voice-session` ported file for file: `session.dart`
+  (`VoiceSession`, a `ValueListenable`), `transport.dart` (the seam), `endpointer.dart`,
+  `sentences.dart`, `approvals.dart` (which spoken "yes" counts), `gemini_live_transport.dart` with
+  `_connection`, `_reader`, `_audio` (the microphone and loudspeaker, a SEAM) and `_socket*`
+  (`dart:io` / the page's WebSocket). A change to those TypeScript files is made here too:
+  `tool/gen_voice_fixtures.mjs` writes `test/generated/voice_cases.json` (the pure functions) and
+  `voice_traces.json` (whole sessions, driven by seeded random steps through the TypeScript and
+  its tests' own server, sound and clock), and `test/voice_fixtures_test.dart` runs the port on both
+  and the generator's `--check`. After a change of the logic run it with more traces and another
+  seed too (edit the numbers, do not commit them). `tests/voice-{session,endpointer,sentences,
+  approvals,gemini-live}.test.ts` are ported case by case (`test/voice_*_test.dart`). Different on
+  purpose: enums where the web has strings, `wordsOf` writes the Greek final sigma as the other
+  one, the Unicode normalization is `unorm_dart`'s. NOT ported: the browser's sound of
+  `gemini-live-audio.ts` and the browser's detector of `detector.ts` (its worklet).
+  The conversation that drives a chat, ported file for file too: `chat.dart` (`VoiceChat`:
+  `createVoiceChat`), `addressed.dart` (was it said to the assistant), `chat_words.dart` (the
+  defaults, `describeVoiceCall`), `phrases.dart` (stop, options, yes: which phrase was said),
+  `words_catalog.dart` (`locales/voice/build.ts`; of the web's 33 catalogs only `en.ts` is here,
+  without the token budget of the tasks, which the port has not), `opening.dart` (the guard of the
+  first sound; `VoiceLead` is for the host's player), `autopilot.dart` (`voiceAutopilotStep`),
+  `choose.dart`,
+  `level.dart`, `detector.dart` (`EnergyVad`; `EnergyVoiceDetector` cuts a host's PCM into frames),
+  and its BACKGROUND TASKS: `tasks.dart` (the board, the dispatcher's tools, the news),
+  `own_words.dart` (which of the person's words a task gets), `addresses.dart`, `task_talk.dart`,
+  `task_words.dart`, `reply_question.dart`, and `ChatTaskHost` (`controller.dart`,
+  `local_controller.dart`). The pure parts are held to the TypeScript by
+  `tool/gen_voice_task_fixtures.mjs` (`test/voice_task_fixtures_test.dart`; `VOICE_UI_DIR` names
+  another agent-web-ui), and the phrases, `describeVoiceCall`, `opening.dart` and the words of
+  fourteen real catalogs by `tool/gen_voice_words_fixtures.mjs` (`test/voice_words_fixtures_test.dart`).
+  Different on purpose: what is cut in a description has no blank left before the comma; there is no `Intl.Segmenter`, so a script written
+  without spaces is taken character by character (a part is matched with a neighbour), and left out
+  of the fixtures; the option is `tasks: null`, not `false`; `beforeTask` is a host's consent. Its
+  tests are ported case by case: `voice_chat_tasks`, `voice_tasks_words`, `voice_own_words`,
+  `voice_addresses`, `controller_tasks` (`test/helpers/voice_tasks.dart`),
+  `chained_transport.dart`, `speech_queue.dart` (a new player for each sentence: the app's player
+  is gone once stopped), and in the controllers `askAboutWrites`, `record`, `showSpoken`, `decide` (the core's
+  `Agent.decide` on the device, null on a server). Their
+  TypeScript tests are ported case by case: `voice_speech_queue`, `voice_chained`,
+  `voice_autopilot` (with the detector and `voiceWays`), `voice_chat`, `voice_chat_live`, `voice_addressed`,
+  `controller_voice`, `controller_voice_lanes` (`test/*_test.dart`; `test/helpers/voice_chat.dart` is a real core with a
+  scripted model, `voice_sound.dart` the microphone and loudspeaker). No counterpart here: a run of
+  another tab, a core with no mode per run, one token budget for all tasks with its question (the
+  Dart core's board cannot begin it anew), the tasks' tokens in the chat's total. A follow-up of a run that asked about its writes asks
+  too, shown or not (the web's shown one only while a view still holds the chat). Not tried with a real
+  microphone, on a device or against Google's servers.
+  The conversation's SCREEN is an entry of its own too (`lib/voice_screen.dart`, `voice/screen/`):
+  agent-web-react's `src/voice/*` ported, its container queries read as widths and heights in `em`
+  (`emOf`) in `screen.dart` / `bar.dart` / `dialog.dart`. `controller.dart` is `use-voice-chat.tsx`
+  (what stands where, the focus, the indicator over what covers the header), `options.dart` the
+  public options, `header.dart`, `approval.dart`, `orb.dart` (drawn, no assets) and `parts.dart` the
+  pieces. The way in is the composer's (`AgentChatVoiceEntry` in the parts, `composer.dart`): in
+  Send's place while the box is empty, and "/voice" (`SlashCommand.opensView`: run inside the
+  Enter, also while the agent works). Guards, `test/voice_button_test.dart`: a press begun before
+  the button took Stop's or Send's place, or within 700 ms of it (the press's start and its end),
+  starts nothing; key repeats are swallowed. NOT ported: the web's `'toolbar'` place and the
+  narrow-bar squeeze; a focus kept on the button when it turns into Send. The chat knows only the slot, `widgets/voice_slot.dart` (`AgentChatVoice`, its parts, and
+  `AgentChatVoiceCover`: a side panel lies over the chat), and gives way with
+  `widgets/giving_column.dart`. A change to the web's screen is made here too. Different on
+  purpose: in a wide chat whose side panels leave the column thin (less the header's margin: 300 px
+  for the button, 500 px and more with the text's size for the indicator) the header's part has a
+  row of its own - the web's header squeezes by CSS, this one cannot; a failure in a narrow bar has its buttons under the words; a failure put away stays away
+  whatever it says next, until a start; the indicator over a sheet or a page is an entry of the root
+  overlay. NOT ported: the list of background tasks. Tests: `test/voice_screen_test.dart` (what a tap
+  does, the guards), `test/voice_screen_fit_test.dart` (every state at every size, text at twice the
+  size, right to left, 33 languages), over `test/helpers/voice_rig.dart`.
   The composer's microphone button (`showMic`, `ComposerSpeechOptions`) is in
   `widgets/composer.dart`. NO engine is a dependency of this package - no native LLM runtime, no
   speech plugin, no permission: an engine is the host's (the Flutter app's `lib/engines/`). Tests:
@@ -449,7 +515,45 @@ no recognizer built and nothing asked before the microphone button is tapped, le
 turning the button off aborting the recognizer; a recording's microphone let go on stop, cancel,
 the limit, a failed start or stop and dispose, a cancel while the permission is asked keeping
 nothing, an aborted dictation delivering nothing - `test/record_test.dart`, `test/local_model_test.dart`,
-`test/voice_test.dart`, `test/web/browser_recognizer_web_test.dart`) and the session lock's
+`test/voice_test.dart`, `test/web/browser_recognizer_web_test.dart`), the voice session (nothing
+opened before `start()`, `microphone` true at every moment, no spoken "yes" but the owner's, begun
+after the whole question and its echo, whole, in time and the last thing said; a question read
+otherwise than written never heard; what the model does of an overheard "yes" refused; the
+credential in no event, error or log - the `guard:` tests of `test/voice_approvals_test.dart`,
+`test/voice_session_test.dart`, `test/voice_gemini_live_test.dart`,
+`test/voice_live_socket_test.dart`), the voice conversation (nothing
+held or opened before `start()`; what runs by itself, is announced (off by default) or is asked -
+`voiceAutopilotStep`, a server agent's requests always asked, another chat's task too; a yes that is
+no answer allowing nothing, never sent to the run, asked again once and never announced then; the
+question heard back no reply; an option said with its accents, each of several clear; the first
+2.5 s of the assistant's sound not spoken over; a held run asking to its end and in
+its follow-up; no announced call after anybody spoke, may have spoken unheard, the card
+answered, autopilot went off or the conversation is closing; autopilot switched on by the button
+only; only the owner drives, stops or approves; the chain starting nothing without a clear "addressed"
+in time, words acting in the order said, a "stop" or the end dropping what is judged, overheard words
+sent once and by the person only, the name cleaned; a server's skill on the card only; the live model's
+functions carry the person's words, never the model's, and say only what happened; a recording
+never read with older sound, a clipped one never a yes; every end releasing the microphone, the
+timers and the hold - the `guard:` tests of `test/voice_autopilot_test.dart`,
+`test/voice_words_fixtures_test.dart`, `test/controller_voice_lanes_test.dart`,
+`test/voice_chat_test.dart`, `test/voice_addressed_test.dart`,
+`test/voice_chat_live_test.dart`, `test/voice_chained_test.dart`,
+`test/voice_speech_queue_test.dart`, `test/controller_voice_test.dart`), the conversation's screen
+(the indicator drawn at every moment the microphone is not off, over a panel, a sheet, a dialog, a
+page and a chat out of sight; `onStart` inside a tap and never otherwise; autopilot only from Start
+under its warning; `allow` only from Allow, none on an announced action, a tap begun on one request
+never answering the next; a failure put away staying away; the state told and never the words; the
+focus never into the message box by itself; nothing moving with reduced motion - the `guard:`
+groups of `test/voice_screen_test.dart`), background tasks by voice
+(an order only of the person's words, one part once; a change with an address they did not say
+asked; a host told the person's own words only (`VoiceTaskRun.said`); nothing started by words for somebody else; "never mind" taking back the latest request only;
+an option's words before the stop words, but a stop phrase only once: the next one in a row is no
+option and stops everything, several tasks too, and without tasks only when it was begun after the
+question was read out (`_goesOn`, `_insists`, `_Talk.read` / `began` in `chat.dart`); a turn that only started tasks told
+by the app; no change announced while words are with a model; a task's requests answered by nothing but their own answer -
+the `guard:` tests of `test/voice_chat_tasks_test.dart`, `test/voice_tasks_words_test.dart`,
+`test/voice_own_words_test.dart`, `test/voice_addresses_test.dart`,
+`test/controller_tasks_test.dart`) and the session lock's
 platforms (two holders never at once - in one process and across processes -, a dead holder's
 lock freed, a notice never the data, a window never hearing its own message - `test/file_sync_test.dart`,
 `test/web/sync_web_test.dart`): each guard has a test, and a change to one needs a mutation check (break it, see

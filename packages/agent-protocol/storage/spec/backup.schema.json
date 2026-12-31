@@ -411,7 +411,7 @@
       }
     },
     "WebKeysPlain": {
-      "description": "What is under the passphrase of `agent.dudko.dev/app-backup`: the same, and from version 4 the header values of the sites with keys (`siteKeys` of the web app's settings), by host.",
+      "description": "What is under the passphrase of `agent.dudko.dev/app-backup` and `agent.dudko.dev/flutter-demo-backup`: the same, and the header values of the sites with keys (`siteKeys` of the app's settings), by host - in the web app's from version 4, in the Flutter app's when there are any.",
       "type": "object",
       "additionalProperties": false,
       "required": ["providers", "mcpHeaders"],
