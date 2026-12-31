@@ -137,7 +137,7 @@ test('autopilot, announcing: what cannot be undone is said aloud first, and runs
   await asked(h, c.chat)
   await h.tick()
   await until(() => h.snapshot().approval?.stage === 'waiting', 'the wait')
-  assert.equal(h.spoken[0], 'I am about to use send of mail: text to Bob.')
+  assert.equal(h.spoken[0], 'I am about to use send of mail, details on the screen.')
   assert.equal(h.spoken[1], 'Speak now if I should ask first.')
   assert.deepEqual(h.snapshot().approval, {
     id: c.chat.getSnapshot().pendingApprovals[0].id,
@@ -1272,6 +1272,92 @@ test('lanes: a run refused because another chat is answered keeps what was said'
   await until(() => c.said().length === 2, 'the words')
   assert.deepEqual(c.said(), ['user: mail Bob', 'assistant: That did not work.'])
   c.kit.release()
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
+test('a yes after the question was given up is no word for the run: it is asked once more', async () => {
+  const c = await chatOf()
+  const h = chained(c.chat, { autopilot: false })
+  await h.voice.start()
+  await h.say('mail Bob')
+  await asked(h, c.chat)
+  await h.tick()
+  await until(() => h.snapshot().session.approval?.waiting === true, 'the question')
+  // Nobody answers in time.
+  await h.tick(31_000)
+  await h.tick()
+  assert.equal(h.spoken.at(-1), 'Please answer on the screen.')
+  assert.equal(h.snapshot().session.approval, undefined)
+
+  await h.say('yes, send it')
+  await h.tick()
+  await until(() => h.snapshot().session.approval?.waiting === true, 'asked again')
+  assert.deepEqual(c.kit.ran, [], 'guard: the yes before the question allowed nothing')
+  await h.tick(31_000)
+  await h.tick()
+  // Once: after that only the card, and it is said.
+  const questions = () => h.spoken.filter((s) => s.startsWith('May I')).length
+  assert.equal(questions(), 2)
+  const reminders = () => h.spoken.filter((s) => s === 'Please answer on the screen.').length
+  const before = reminders()
+  await h.say('yes')
+  await h.tick()
+  await h.tick()
+  assert.equal(questions(), 2)
+  assert.equal(reminders(), before + 1)
+  assert.equal(h.snapshot().session.approval, undefined)
+  assert.deepEqual(c.kit.ran, [])
+
+  c.chat.approve(c.chat.getSnapshot().pendingApprovals[0].id)
+  await rest(h, c.chat)
+  const sent = c.calls.map((call) => call.user).join('\n')
+  assert.ok(!sent.includes('send it'), 'no yes reached the run')
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
+test('a yes while an action is announced is no word for the run, anything else is', async () => {
+  for (const [said, steered] of [
+    ['yes, send it', false],
+    ['yes, and copy Ann', true],
+  ] as const) {
+    const c = await chatOf()
+    const h = chained(c.chat)
+    await h.voice.start()
+    await h.say('mail Bob')
+    await asked(h, c.chat)
+    await h.tick()
+    await until(() => h.snapshot().approval?.stage === 'waiting', 'the wait')
+    await h.say(said)
+    await h.tick()
+    await until(() => h.snapshot().session.approval?.waiting === true, 'the question')
+    assert.deepEqual(c.kit.ran, [], said)
+    await h.tick(1000)
+    await h.say('yes')
+    await h.tick()
+    await rest(h, c.chat)
+    assert.deepEqual(c.kit.ran, ['mail__send to Bob'], said)
+    const sent = c.calls.map((call) => call.user).join('\n')
+    assert.equal(sent.includes(said), steered, said)
+    h.voice.dispose()
+    c.chat.dispose()
+  }
+})
+
+test('the question is one short sentence, by the tool’s title; the card has all of it', async () => {
+  const c = await chatOf()
+  const h = chained(c.chat, {
+    autopilot: false,
+    toolTitle: (name) => (name === 'mail__send' ? 'Send an e-mail' : undefined),
+  })
+  await h.voice.start()
+  await h.say('mail Bob')
+  await asked(h, c.chat)
+  await h.tick()
+  await until(() => h.snapshot().session.approval?.waiting === true, 'the question')
+  assert.ok(h.spoken.includes('May I use Send an e-mail of mail, details on the screen?'))
+  assert.equal(h.snapshot().session.approval?.detail, 'Use send of mail: text to Bob')
   h.voice.dispose()
   c.chat.dispose()
 })

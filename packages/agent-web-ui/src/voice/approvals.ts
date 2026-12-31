@@ -1,3 +1,5 @@
+import { isSameWord, wordsOf } from './own-words.js'
+
 /**
  * "Yes" by voice: whether a spoken reply is ACCEPTED as the answer to a request for approval.
  * A SECURITY BOUNDARY. What a reply means is read by a model (`read`, a seam); whether it counts
@@ -49,6 +51,8 @@ export interface VoiceApprovalRequest {
    * function is called for every time it is asked; with `strict: 'code'` it must say `code`.
    */
   question: string | ((context: { attempt: number; code?: string }) => string)
+  /** Everything about it, for a screen: the question says it short. */
+  detail?: string
 }
 
 export type VoiceApprovalReason =
@@ -95,6 +99,8 @@ export interface PendingVoiceApproval {
   id: string
   /** The question as it was last asked. */
   question: string
+  /** The request's `detail`. */
+  detail?: string
   attempt: number
   strict: VoiceApprovalStrictness
   /** The question has been said: the answer is waited for. */
@@ -140,6 +146,25 @@ export const VOICE_APPROVAL_MAX_ASKS = 3
 export const VOICE_APPROVAL_ECHO_GUARD_MS = 250
 /** A question that has not been said to its end by then never will be. */
 const ASK_CAP_MS = 60_000
+/** Fewer words than this are never taken for an echo: "no" stands, whatever the question says. */
+const ECHO_WORDS = 4
+const ECHO_SHARE = 0.8
+
+/** Whether a reply is the question heard again: nearly all of its words, in the question's order. */
+const isEcho = (reply: string, question: string): boolean => {
+  const heard = wordsOf(reply)
+  if (heard.length < ECHO_WORDS) return false
+  const asked = wordsOf(question)
+  let from = 0
+  let found = 0
+  for (const { word } of heard) {
+    const at = asked.findIndex((q, i) => i >= from && isSameWord(q.word, word))
+    if (at < 0) continue
+    found++
+    from = at + 1
+  }
+  return found >= heard.length * ECHO_SHARE
+}
 
 const randomCode = (): string => {
   // 180 = 2 x 90: every code as likely as any other.
@@ -177,6 +202,8 @@ interface Current {
   /** Counts what the owner says, begun and ended: an "allow" read before the last is out of date. */
   version: number
   earlyAsked: boolean
+  /** A "yes" was said over it: asked again as soon as it has been said. */
+  again?: boolean
   /** Aborts the asking and the reading. */
   controller: AbortController
   clearTimer?: () => void
@@ -201,6 +228,7 @@ export const createVoiceApprovals = (
     c && {
       id: c.request.id,
       question: c.question,
+      ...(c.request.detail ? { detail: c.request.detail } : {}),
       attempt: c.attempt,
       strict,
       waiting: c.askedAt !== undefined,
@@ -252,6 +280,7 @@ export const createVoiceApprovals = (
   const ask = (c: Current) => {
     c.attempt++
     c.askedAt = undefined
+    c.again = false
     c.deadline = Infinity
     c.said = []
     c.incomplete = false
@@ -286,6 +315,7 @@ export const createVoiceApprovals = (
       .then(({ completed }) => {
         if (current !== c || c.attempt !== attempt) return
         if (!completed) return settle(c, 'deny', 'not-spoken')
+        if (c.again) return ask(c)
         c.askedAt = deps.now()
         c.deadline = c.askedAt + timeoutMs
         c.clearTimer?.()
@@ -325,9 +355,11 @@ export const createVoiceApprovals = (
     if (!counts) {
       // "Yes" over the end of the question: it never counts, but the person thinks they have
       // answered - asked again, once.
-      if (verdict === 'allow' && c.askedAt !== undefined && !c.earlyAsked && c.attempt < maxAsks) {
+      if (verdict === 'allow' && !c.earlyAsked && c.attempt < maxAsks) {
         c.earlyAsked = true
-        ask(c)
+        // A question still being said is said to its end first.
+        if (c.askedAt !== undefined) ask(c)
+        else c.again = true
       }
       return
     }
@@ -395,10 +427,13 @@ export const createVoiceApprovals = (
       const reply = text.trim()
       const counts =
         mine && !speaking && utterance.at >= Math.max(c.askedAt ?? Infinity, quietAt) + echoGuardMs
+      // The agent's own question, come back through the microphone, answers nothing: not even "no".
+      // (What begins once the echo guard is over is the person's, whatever it repeats.)
+      const echo = !counts && isEcho(reply, c.question)
       // Also when nothing is left of it: a lost "no" must not leave the "yes" before it standing.
       if (incomplete && (counts || (mine && c.said.length))) c.incomplete = true
       if (counts && reply) c.said.push(reply)
-      else if (mine && reply) void read(c, reply, false)
+      else if (mine && reply && !echo) void read(c, reply, false)
       // Read as a whole, and again after a noise: "yes" is not lost by a cough.
       if (c.said.length) void read(c, c.said.join(' '), true)
       return mine

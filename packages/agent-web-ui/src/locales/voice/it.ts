@@ -25,9 +25,12 @@ export const catalog: VoiceWordsCatalog = {
   tool: 'usare lo strumento {tool}',
   serverTool: 'usare lo strumento {tool} di {server}',
   more: 'e altro, sullo schermo',
+  details: 'i dettagli sono sullo schermo',
   on: 'attivo',
   off: 'disattivato',
   autopilotOffPhrases: 'chiedimi, disattiva il pilota automatico',
+  allowPhrases:
+    'sì, va bene, d’accordo, certo, vai, fallo, invia, invialo, manda, mandalo, consento, autorizzo, confermo, ok',
   quote: '«{text}»',
   please: 'per favore, per piacere',
   stopPhrases:

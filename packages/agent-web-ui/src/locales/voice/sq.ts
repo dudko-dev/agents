@@ -25,9 +25,11 @@ export const catalog: VoiceWordsCatalog = {
   tool: 'të përdor mjetin {tool}',
   serverTool: 'të përdor mjetin {tool} të {server}',
   more: 'dhe më shumë, në ekran',
+  details: 'hollësitë janë në ekran',
   on: 'ndezur',
   off: 'fikur',
   autopilotOffPhrases: 'më pyet, fike autopilotin',
+  allowPhrases: 'po, në rregull, sigurisht, vazhdo, bëje, dërgo, dërgoje, lejoj, konfirmoj, ok',
   quote: '«{text}»',
   please: 'të lutem, ju lutem',
   stopPhrases:

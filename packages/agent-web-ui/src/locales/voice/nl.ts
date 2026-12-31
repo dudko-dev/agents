@@ -25,9 +25,12 @@ export const catalog: VoiceWordsCatalog = {
   tool: 'het hulpmiddel {tool} gebruiken',
   serverTool: 'het hulpmiddel {tool} van {server} gebruiken',
   more: 'en meer, op het scherm',
+  details: 'details op het scherm',
   on: 'aan',
   off: 'uit',
   autopilotOffPhrases: 'vraag het me, automatische piloot uit',
+  allowPhrases:
+    'ja, oké, ok, goed, natuurlijk, ga je gang, doe maar, doe het, verstuur, verstuur het, stuur, stuur het, toestaan, ik sta het toe, bevestig, akkoord',
   quote: '„{text}”',
   please: 'alsjeblieft, alstublieft',
   stopPhrases:

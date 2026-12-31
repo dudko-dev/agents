@@ -55,6 +55,7 @@ export const voiceWordsFromCatalog = (catalog: VoiceWordsCatalog): VoiceChatWord
       tool: (tool, server) =>
         server === undefined ? say('tool', { tool }) : say('serverTool', { tool, server }),
       more: say('more'),
+      details: say('details'),
       on: say('on'),
       off: say('off'),
       tools: {
@@ -114,5 +115,6 @@ export const voiceWordsFromCatalog = (catalog: VoiceWordsCatalog): VoiceChatWord
     stopPhrases: phrases('stopPhrases', 'stop'),
     takeBackPhrases,
     autopilotOffPhrases: phrases('autopilotOffPhrases', 'autopilot off'),
+    allowPhrases: phrases('allowPhrases'),
   }
 }

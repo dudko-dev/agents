@@ -25,9 +25,12 @@ export const catalog: VoiceWordsCatalog = {
   tool: 'fer servir l’eina {tool}',
   serverTool: 'fer servir l’eina {tool} de {server}',
   more: 'i més, a la pantalla',
+  details: 'els detalls són a la pantalla',
   on: 'activat',
   off: 'desactivat',
   autopilotOffPhrases: 'pregunteu-m’ho, pregunta-m’ho, desactiva el pilot automàtic',
+  allowPhrases:
+    'sí, d’acord, és clar, endavant, fes-ho, envia, envia-ho, envia’l, envieu-ho, ho permeto, confirmo, val',
   quote: '«{text}»',
   please: 'si us plau, sisplau',
   stopPhrases:

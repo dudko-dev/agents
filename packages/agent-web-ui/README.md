@@ -1040,9 +1040,13 @@ const voice = createVoiceSession({
 
 const { decision, reason } = await voice.requestApproval({
   id: 'send-1',
-  question: 'Send the report to Ivan by e-mail?', // name the whole action
+  question: 'Send the report to Ivan by e-mail?', // short: what, and to whom
+  detail: 'To ivan@example.com, attachment report.pdf', // all of it, for a screen
 })
 ```
+
+A "yes" said before the question has been said to its end allows nothing, and the question is
+asked once more. The question heard again through the microphone is no reply, not even a "no".
 
 A "yes" begun too soon after the question is asked again: sooner than about 0.6 s with the chained
 transport (`echoGuardMs`, 350 ms for a late detector, and what the recorder needs to start), because
@@ -1131,6 +1135,7 @@ not taken as said to the assistant) and `assistantName`. The methods: `start`, `
 | `announceMs` | 4000 | with `announce`: the wait after an announcement |
 | `undoable(call)` | `fs_write`, `fs_delete` | whether a write can be undone |
 | `approvals` | - | [approvals by voice](#approvals-by-voice); without `read` only the card allows |
+| `toolTitle(name)` | - | a tool's title, said in place of its name (an MCP tool's `title`) |
 | `tasks` | on | [background tasks](#several-tasks-at-once-by-voice); `false` for one run at a time |
 | `words` | English | what is said and listened for (`DEFAULT_VOICE_CHAT_WORDS`; [33 languages](#the-words-of-a-voice-conversation)) |
 | `liveInstructions` | built in | the live model's system instruction; `transport.instructions` is added to it |
@@ -1186,6 +1191,14 @@ With them and without:
     `announceMs`, unless somebody speaks or the connection is made again: then it is a question.
     The workspace keeps no previous version of a file, so a host that wants its writes announced
     gives its own `undoable`.
+- **What a question says** is one short sentence: what is done (the tool's title, else its name in
+  words, and the server) and the one argument that tells which - a recipient, a file, an address or
+  a title. "Details on the screen" is added when something is left out, and the card holds every
+  argument (`words.describe(call, { full: true })`). A change of a setting is said with what it was
+  and what it becomes.
+- **A "yes" that is no answer** - said before the question, or after it was left to the card - is
+  never passed to the run (`words.allowPhrases`): the question is asked once more, and the card
+  waits.
 - **Autopilot off:** every request is a question: the card, and a spoken yes, whichever answers
   first. "Ask me first" or "turn off autopilot" switches it off; only `setAutopilot(true)` switches
   it on.

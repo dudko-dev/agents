@@ -41,7 +41,7 @@ import {
   type VoiceSessionEvent,
   type VoiceSessionSnapshot,
 } from './session.js'
-import { optionsSaid } from './phrases.js'
+import { isMadeOfVoicePhrases, optionsSaid } from './phrases.js'
 import {
   createGeminiDuplexTransport,
   type GeminiDuplexTransportOptions,
@@ -117,6 +117,11 @@ export interface VoiceChatOptions {
    * address the person did not give: that is asked unless the call can be undone.
    */
   undoable?: (call: ApprovalView) => boolean
+  /**
+   * The title of a tool, where it has one (an MCP tool's): a call is named by it aloud, not by the
+   * tool's name. The card shows the name and every argument.
+   */
+  toolTitle?: (name: string) => string | undefined
   /** Approvals by voice. Without `read` only the card allows. */
   approvals?: VoiceApprovalOptions
   /** See `createVoiceSession`. */
@@ -318,6 +323,8 @@ interface Current {
   spoke: boolean
   /** End the wait now. */
   wake?: () => void
+  /** No voice answered it: it was left to its card. */
+  shown?: boolean
 }
 
 /** A part of a chained answer that came from a message of the chat. */
@@ -373,6 +380,10 @@ interface Talk {
   /** Words the model answered by itself, a moment before they are recorded. */
   answered?: { user: string; assistant: string }
   stopRecord?: () => void
+  /** Requests asked once more for a yes that was no answer. */
+  askedAgain: Set<string>
+  /** The chain's words that are such a yes: not for the run. */
+  yes?: string
   /** The person has spoken since the model last had words for the agent or asked its status. */
   spoke: boolean
   /** When the last of `unsent` was heard. */
@@ -689,7 +700,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
 
   /** What a request is said to do, and for which task. */
   const actionOf = (request: ApprovalView): string => {
-    const action = words.describe(request)
+    const action = words.describe(request, { title: options.toolTitle?.(request.name) })
     const title = tasks?.taskOf(request.id)?.title
     return title ? words.actionOfTask(action, title) : action
   }
@@ -804,8 +815,48 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     approvalsStep(t)
   }
 
+  /** Words that say only yes while a request waits for a person. */
+  const yesToRequest = (t: Talk, text: string): boolean => {
+    const s = chat.getSnapshot()
+    // A question of the model's own may have "yes" for an option.
+    if (!s.pendingApprovals.length || s.pendingQuestions.length || t.tasks?.asked()) return false
+    return (
+      isMadeOfVoicePhrases(text, words.allowPhrases) &&
+      s.pendingApprovals.some((a) => a.id === t.current?.id || stepOf(t, a) !== 'run')
+    )
+  }
+
+  /**
+   * Such a yes came too early or too late to be the answer: the request that was left to its card
+   * is asked once more. The yes itself allows nothing.
+   */
+  const askAgain = (t: Talk): void => {
+    if (talk !== t || !listening()) return
+    const { current } = t
+    // Announced, or being asked: what comes of that answers.
+    if (current && !current.shown) return
+    const request = chat
+      .getSnapshot()
+      .pendingApprovals.find((a) =>
+        current ? a.id === current.id : t.handled.has(a.id) && stepOf(t, a) !== 'run',
+      )
+    if (!request) return
+    if (t.askedAgain.has(request.id)) return void say(words.onScreen)
+    t.askedAgain.add(request.id)
+    // Asked, never announced: an announcement nobody answers would run it.
+    t.earlier.add(request.id)
+    if (current) {
+      current.shown = false
+      void ask(t, current, request)
+    } else {
+      t.handled.delete(request.id)
+      approvalsStep(t)
+    }
+  }
+
   /** No voice can answer it: its card waits, and what other tasks ask has its turn. */
   const onScreen = async (t: Talk, current: Current) => {
+    current.shown = true
     await say(words.onScreen)
     if (!t.tasks || talk !== t || t.current !== current) return
     t.current = undefined
@@ -821,9 +872,11 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     // A server's skill is read before it is allowed: the card shows it, a voice cannot.
     if (!options.approvals?.read || request.skill) return onScreen(t, current)
     const action = actionOf(request)
+    const detail = words.describe(request, { full: true })
     const result = await session.requestApproval({
       id: request.id,
       question: ({ code }) => words.mayI(action, code),
+      detail: detail.charAt(0).toLocaleUpperCase() + detail.slice(1),
     })
     if (!still()) return
     if (result.reason === 'spoken' || result.reason === 'button') {
@@ -1043,6 +1096,12 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     if (source !== 'owner') return
     t.turning = true
     t.over = false
+    if (t.yes !== undefined && t.yes === text) {
+      t.yes = undefined
+      // The answer it was said over goes on being told.
+      if (!t.tasks && chat.getSnapshot().isRunning) yield* follow(t, signal)
+      return
+    }
     const fixed = (words: string) => {
       t.turnLength += words.length
       return words
@@ -1667,7 +1726,11 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         if (t.halted !== undefined) return halt()
         const said = takeWords(t)
         if (!said)
-          return reply({ state: 'not started', reason: 'The person has said nothing new.' })
+          return reply(
+            s.pendingApprovals.length
+              ? { state: 'waiting for approval', note: 'The app asks the person itself.' }
+              : { state: 'not started', reason: 'The person has said nothing new.' },
+          )
         if (!isChoice(t, said) && isStop(said)) {
           chat.record({ user: said }, t.sessionId)
           return halt()
@@ -1771,7 +1834,11 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
               if (hasVoicePhrase(event.text, words.autopilotOffPhrases)) setAutopilot(false)
             }
             if (!event.forApproval) {
-              if (!chained) liveHeard(t, event.text)
+              if (yesToRequest(t, event.text)) {
+                // Never a word for the run.
+                if (chained) t.yes = event.text
+                later(t, () => askAgain(t), 0)
+              } else if (!chained) liveHeard(t, event.text)
             } else {
               hearStop(event.text)
               if (isStop(event.text)) {
@@ -2117,6 +2184,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
         timers: new Set(),
         waiting: new Set(),
         handled: new Set(),
+        askedAgain: new Set(),
         asked: new Set(),
         earlier: new Set(s.pendingApprovals.map((a) => a.id)),
         began: 0,

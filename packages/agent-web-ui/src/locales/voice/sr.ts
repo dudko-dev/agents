@@ -25,9 +25,12 @@ export const catalog: VoiceWordsCatalog = {
   tool: 'употребим алат {tool}',
   serverTool: 'употребим алат {tool} сервера {server}',
   more: 'и још на екрану',
+  details: 'детаљи су на екрану',
   on: 'укључено',
   off: 'искључено',
   autopilotOffPhrases: 'питај ме, искључи аутопилот',
+  allowPhrases:
+    'да, може, добро, наравно, хајде, уради то, пошаљи, пошаљи то, дозвољавам, потврђујем',
   quote: '„{text}“',
   please: 'молим, молим те, молим вас',
   stopPhrases:

@@ -25,9 +25,11 @@ export const catalog: VoiceWordsCatalog = {
   tool: 'bruke verktøyet {tool}',
   serverTool: 'bruke verktøyet {tool} fra {server}',
   more: 'og mer, på skjermen',
+  details: 'detaljene står på skjermen',
   on: 'på',
   off: 'av',
   autopilotOffPhrases: 'spør meg, slå av autopiloten, autopilot av',
+  allowPhrases: 'ja, ok, greit, selvfølgelig, kjør, gjør det, send, send det, tillat, bekreft',
   quote: '«{text}»',
   please: 'takk, vær så snill',
   stopPhrases:
