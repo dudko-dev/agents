@@ -122,6 +122,9 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
   var _asking = false;
   var _disposed = false;
 
+  /// A request was left to the screen (a skill, no clear answer): only the chat has its card.
+  var _leftToChat = false;
+
   /// A conversation holds the microphone.
   bool get active => state.value.microphone != VoiceMicrophone.off;
 
@@ -222,7 +225,7 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
         seen: talk.autopilotSeen,
       ),
       approvalModeName: host.approvalModeName(),
-      needsChat: snapshot.pendingQuestions.isNotEmpty,
+      needsChat: snapshot.pendingQuestions.isNotEmpty || _leftToChat,
       disabled: !talk.on || ways.isEmpty,
     );
     // Switched off in Settings: what goes on ends.
@@ -382,6 +385,13 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
           ),
         );
       }
+    }
+    final left =
+        call != null && request?.stage == VoiceChatApprovalStage.asking && next.approval == null;
+    if (left != _leftToChat) {
+      _leftToChat = left;
+      // Which draws the state again, with the chat brought forward or not.
+      return refresh();
     }
     // Switched off by the button or the phrase: a retry keeps it off.
     if (!s.autopilot && _begun != null) _begun = (way: _begun!.way, autopilot: false);

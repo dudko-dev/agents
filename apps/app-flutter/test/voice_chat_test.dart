@@ -14,7 +14,12 @@ import 'package:dudko_agent_app/app/voice_ui.dart' show readProviderLabel;
 import 'package:dudko_agent_app/demo_app.dart';
 import 'package:dudko_agent_app/engines/live_audio/mic_errors.dart';
 import 'package:dudko_agent_app/engines/speech_out_native.dart' show talkAudioContext;
+import 'package:dudko_agent_app/voice_chat/conversation.dart';
+import 'package:dudko_agent_app/voice_chat/logic.dart' show voiceWayChain;
+import 'package:dudko_agent_app/voice_chat/session.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:dudko_agent_flutter/voice_screen.dart';
 import 'package:dudko_agent_flutter/voice_session.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -100,7 +105,111 @@ Future<void> _agree(WidgetTester tester) async {
   if (_key('consent-continue').evaluate().isNotEmpty) await tap(tester, _key('consent-continue'));
 }
 
+/// A chat whose state the test sets, folded by the real reducer.
+class _Chat extends AgentController {
+  _Chat() : super(spread(createInitialAgentState(), {'status': 'running'}));
+
+  @override
+  Json snapshotOf(Json s) => {
+    ...s,
+    'isRunning': true,
+    'isReady': false,
+    'pendingApprovals': pendingApprovalsOf(s),
+    'pendingQuestions': const <Json>[],
+    'approvalMode': 'ask-writes',
+    'sessionId': 'chat-1',
+  };
+
+  void event(Json e) => apply(EventAction(e, at: 1700000000000));
+
+  @override
+  void noSuchMethod(Invocation invocation) {}
+}
+
+/// A voice that has said everything at once.
+class _Said implements SpeechPlayback {
+  @override
+  Future<void> get done async {}
+  @override
+  void pause() {}
+  @override
+  void resume() {}
+  @override
+  void stop() {}
+}
+
 void main() {
+  testWidgets('GUARD: a request a voice cannot ask about brings the chat\'s card forward', (
+    tester,
+  ) async {
+    FakeLiveAudio.made.clear();
+    final chat = _Chat();
+    final said = <String>[];
+    final conversation = Conversation(
+      chat: chat,
+      host: ConversationHost(
+        settings: () => (
+          on: true,
+          way: voiceWayChain,
+          name: '',
+          silenceMinutes: 3,
+          maxMinutes: 30,
+          strict: false,
+          autopilot: false,
+          autopilotSeen: false,
+          consent: const <String>[],
+          approvalMode: 'ask-writes',
+        ),
+        save: (_) {},
+        route: () => (
+          googleKey: false,
+          chain: (
+            stt: (provider: null, own: false),
+            tts: (engine: 'device', provider: null, own: false),
+          ),
+          canSpeak: true,
+        ),
+        nameOf: (provider) => provider,
+        approvalModeName: () => 'Ask',
+        allowed: (_) => true,
+        allow: (_) async => true,
+        askSound: (_, _) async => true,
+        transport: (way, agentSpeaks, onProblem) => chainTransport(
+          transcribe: (_, {required lang, required signal}) async => '',
+          speak: (text, {lang, required onState}) {
+            said.add(text);
+            return _Said();
+          },
+          lang: 'en-US',
+          agentSpeaks: agentSpeaks,
+          audio: FakeLiveAudio.new,
+        ),
+      ),
+    );
+    addTearDown(conversation.dispose);
+    conversation.screen.onStart(const VoiceStartChoice(way: voiceWayChain));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(conversation.active, isTrue);
+    expect(conversation.screen.options.needsChat, isFalse);
+
+    chat.event({
+      'type': 'tool.approval-requested',
+      'id': 'p1',
+      'name': 'read_skill',
+      'input': {'name': 'gardening'},
+      'readOnly': false,
+      'skill': {'name': 'gardening', 'description': 'How to prune', 'server': 'garden'},
+      'step': {'id': 's1', 'description': 'Read it'},
+    });
+    await tester.pump(const Duration(seconds: 1));
+    expect(conversation.state.value.approval, isNull);
+    expect(conversation.screen.options.needsChat, isTrue);
+    conversation.stop();
+    await tester.pump(const Duration(seconds: 1));
+    expect(conversation.screen.options.needsChat, isFalse);
+    expect(FakeLiveAudio.listening, isEmpty);
+  });
+
   testWidgets('GUARD: off until it is switched on: no way in, no microphone', (tester) async {
     await _pump(tester);
     expect(_key('voice-entry'), findsNothing);
