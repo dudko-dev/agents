@@ -623,11 +623,8 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
     onAgentSpeech(speaking) {
       approvals?.agentSpeaking(speaking)
     },
-    onBargeIn() {
-      if (!reading) return
-      reading = undefined
-      to('listening')
-    },
+    // The reading ends by itself then: `say` returns what was said, and `read` takes the turn back.
+    onBargeIn() {},
     onTurnStart() {},
     onTurnEnd() {},
     onFunctionCall() {},
