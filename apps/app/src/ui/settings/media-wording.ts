@@ -41,4 +41,4 @@ export const sttEngineKey = (provider: ProviderId): MessageKey =>
 
 /** Speech to text by a provider: where the recording goes. */
 export const sttSendsKey = (provider: ProviderId): MessageKey =>
-  isGatewayProvider(provider) ? 'voice.sttSendsGateway' : 'voice.sttSends'
+  isGatewayProvider(provider) ? 'voice.sttSoundGateway' : 'voice.sttSound'

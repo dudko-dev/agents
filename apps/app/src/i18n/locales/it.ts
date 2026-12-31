@@ -457,6 +457,8 @@ const it: Catalog = {
     'Nessuno dei vostri fornitori trasforma qui la voce in testo (Google, OpenAI, OpenRouter e Cloudflare AI Gateway sì).',
   'voice.sttModel': 'Modello voce-testo',
   'voice.sttSends':
+    'Una registrazione va a {provider} con la vostra chiave, solo quando usate il microfono. Non resta su questo dispositivo, a meno che non la inviate come messaggio vocale.',
+  'voice.sttSound':
     'L’audio va a {provider} con la vostra chiave, solo quando usate il microfono o allegate una registrazione. Ciò che sente il microfono non resta su questo dispositivo.',
   'voice.sttCostOpenai': 'OpenAI addebita al minuto di audio: circa $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
@@ -470,6 +472,9 @@ const it: Catalog = {
   'voice.engineBrowser': 'Il servizio vocale del browser stesso',
   'voice.engineBrowserNote':
     'Con il servizio del browser la vostra voce va al produttore del browser – Google in Chrome, Apple in Safari – e non a un fornitore che avete collegato.',
+  'voice.messages': 'Messaggi vocali',
+  'voice.messagesNote':
+    '{provider} trasforma un messaggio vocale in testo prima che l’assistente lo legga; la registrazione resta con i vostri file.',
   'voice.readTitle': 'Lettura ad alta voce',
   'voice.read': 'Un pulsante Ascolta su ogni risposta',
   'voice.readBy': 'Letto da',
@@ -494,6 +499,8 @@ const it: Catalog = {
   'voice.readSendsGateway':
     'Il testo della risposta passa dal vostro Cloudflare AI Gateway ogni volta che premete Ascolta.',
   'voice.sttSendsGateway':
+    'La registrazione passa dal vostro Cloudflare AI Gateway, solo quando usate il microfono. Non resta su questo dispositivo, a meno che non la inviate come messaggio vocale.',
+  'voice.sttSoundGateway':
     'L’audio passa dal vostro Cloudflare AI Gateway, solo quando usate il microfono o allegate una registrazione. Ciò che sente il microfono non resta su questo dispositivo.',
   'voice.sttCostCloudflare':
     'Workers AI addebita al minuto di audio: circa $0.0005 (whisper-large-v3-turbo).',
@@ -1148,6 +1155,8 @@ const it: Catalog = {
   'od.sttModel': 'Modello su questo dispositivo',
   'od.sttNote':
     'La tua voce viene trasformata in testo da Whisper su questo dispositivo: la registrazione non viene inviata ed è gratis; il testo poi va al modello della chat come tutto ciò che digiti. Whisper riceve la lingua dell’app ({language}) e non ne rileva un’altra: per dettare in un’altra lingua, cambia la lingua dell’app ({where}) o scegli un fornitore. Whisper base è più veloce; Whisper small sbaglia meno (in russo circa la metà), ma è tre volte più grande da scaricare e da far lavorare.',
+  'od.messagesNote':
+    'Un messaggio vocale viene conservato come file del tuo spazio di lavoro e trascritto su questo dispositivo prima che l’assistente pianifichi la risposta: la registrazione resta qui, il suo testo va al modello della chat.',
   'od.sttMissing': 'il modello non è su questo dispositivo (scaricalo in Impostazioni → Voce)',
   'od.sttFailed':
     'il modello su questo dispositivo non è riuscito a funzionare (forse il browser ha poca memoria)',

@@ -459,6 +459,8 @@ const es: Catalog = {
     'Ninguno de sus proveedores convierte aquí la voz en texto (Google, OpenAI, OpenRouter y Cloudflare AI Gateway sí).',
   'voice.sttModel': 'Modelo de voz a texto',
   'voice.sttSends':
+    'Una grabación va a {provider} con su clave, solo cuando usa el micrófono. No se guarda en este dispositivo salvo que la envíe como mensaje de voz.',
+  'voice.sttSound':
     'El sonido va a {provider} con su clave, solo cuando usa el micrófono o adjunta una grabación. Lo que oye el micrófono no se guarda en este dispositivo.',
   'voice.sttCostOpenai': 'OpenAI cobra por minuto de audio: unos $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
@@ -472,6 +474,9 @@ const es: Catalog = {
   'voice.engineBrowser': 'El servicio de voz del propio navegador',
   'voice.engineBrowserNote':
     'Con el servicio del navegador su voz va al fabricante del navegador —Google en Chrome, Apple en Safari—, no a un proveedor que haya conectado.',
+  'voice.messages': 'Mensajes de voz',
+  'voice.messagesNote':
+    '{provider} convierte un mensaje de voz en texto antes de que el asistente lo lea; la grabación se guarda con sus archivos.',
   'voice.readTitle': 'Lectura en voz alta',
   'voice.read': 'Un botón Escuchar en cada respuesta',
   'voice.readBy': 'Lo lee',
@@ -496,6 +501,8 @@ const es: Catalog = {
   'voice.readSendsGateway':
     'El texto de la respuesta pasa por tu Cloudflare AI Gateway cada vez que pulsas Escuchar.',
   'voice.sttSendsGateway':
+    'La grabación pasa por tu Cloudflare AI Gateway, solo cuando usas el micrófono. No se guarda en este dispositivo, salvo que la envíes como mensaje de voz.',
+  'voice.sttSoundGateway':
     'El sonido pasa por tu Cloudflare AI Gateway, solo cuando usas el micrófono o adjuntas una grabación. Lo que oye el micrófono no se guarda en este dispositivo.',
   'voice.sttCostCloudflare':
     'Workers AI cobra por minuto de audio: unos $0.0005 (whisper-large-v3-turbo).',
@@ -1153,6 +1160,8 @@ const es: Catalog = {
   'od.sttModel': 'Modelo en este dispositivo',
   'od.sttNote':
     'Whisper convierte tu voz en texto en este dispositivo: la grabación no se envía y es gratis; después el texto va al modelo del chat como todo lo que escribes. Whisper recibe el idioma de la aplicación ({language}) y no detecta otro: para dictar en otro idioma, cambia el idioma de la aplicación ({where}) o elige un proveedor. Whisper base es más rápido; Whisper small se equivoca menos (en ruso, más o menos la mitad), pero es tres veces más grande en descarga y en trabajo.',
+  'od.messagesNote':
+    'Un mensaje de voz se guarda como archivo de tu espacio de trabajo y se transcribe en este dispositivo antes de que el asistente planifique su respuesta: la grabación se queda aquí, su texto va al modelo del chat.',
   'od.sttMissing': 'el modelo no está en este dispositivo (descárgalo en Ajustes → Voz)',
   'od.sttFailed':
     'el modelo de este dispositivo no pudo ejecutarse (quizá al navegador le falta memoria)',

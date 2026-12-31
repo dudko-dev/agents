@@ -457,6 +457,8 @@ const de: Catalog = {
     'Keiner Ihrer Anbieter macht hier aus Sprache Text (Google, OpenAI, OpenRouter und Cloudflare AI Gateway können es).',
   'voice.sttModel': 'Sprache-zu-Text-Modell',
   'voice.sttSends':
+    'Eine Aufnahme geht mit Ihrem Schlüssel an {provider}, nur wenn Sie das Mikrofon benutzen. Auf diesem Gerät bleibt sie nur, wenn Sie sie als Sprachnachricht senden.',
+  'voice.sttSound':
     'Der Ton geht mit Ihrem Schlüssel an {provider}, nur wenn Sie das Mikrofon benutzen oder eine Aufnahme anhängen. Was das Mikrofon hört, bleibt nicht auf diesem Gerät.',
   'voice.sttCostOpenai': 'OpenAI rechnet pro Minute Audio ab: etwa $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
@@ -470,6 +472,9 @@ const de: Catalog = {
   'voice.engineBrowser': 'Der Sprachdienst des Browsers',
   'voice.engineBrowserNote':
     'Mit dem Dienst des Browsers geht Ihre Stimme an dessen Hersteller – Google in Chrome, Apple in Safari –, nicht an einen Anbieter, den Sie verbunden haben.',
+  'voice.messages': 'Sprachnachrichten',
+  'voice.messagesNote':
+    '{provider} macht aus einer Sprachnachricht Text, bevor der Assistent sie liest; die Aufnahme bleibt bei Ihren Dateien.',
   'voice.readTitle': 'Vorlesen',
   'voice.read': 'Eine Anhören-Taste an jeder Antwort',
   'voice.readBy': 'Gelesen von',
@@ -495,6 +500,8 @@ const de: Catalog = {
   'voice.readSendsGateway':
     'Der Text der Antwort geht über Ihr Cloudflare AI Gateway, jedes Mal, wenn Sie Anhören drücken.',
   'voice.sttSendsGateway':
+    'Eine Aufnahme geht über Ihr Cloudflare AI Gateway, nur wenn Sie das Mikrofon benutzen. Sie wird nicht auf diesem Gerät gespeichert, außer Sie senden sie als Sprachnachricht.',
+  'voice.sttSoundGateway':
     'Der Ton geht über Ihr Cloudflare AI Gateway, nur wenn Sie das Mikrofon benutzen oder eine Aufnahme anhängen. Was das Mikrofon hört, bleibt nicht auf diesem Gerät.',
   'voice.sttCostCloudflare':
     'Workers AI rechnet nach Audiominuten ab: etwa $0.0005 (whisper-large-v3-turbo).',
@@ -1169,6 +1176,8 @@ const de: Catalog = {
   'od.sttModel': 'Modell auf diesem Gerät',
   'od.sttNote':
     'Ihre Stimme wird von Whisper auf diesem Gerät in Text umgewandelt: Die Aufnahme wird nicht gesendet, und es ist kostenlos; der Text geht dann an das Modell des Chats wie alles, was Sie tippen. Whisper bekommt die Sprache der App ({language}) und erkennt keine andere: Um in einer anderen Sprache zu diktieren, wechseln Sie die Sprache der App ({where}) oder wählen Sie einen Anbieter. Whisper base ist schneller; Whisper small macht weniger Fehler (auf Russisch etwa halb so viele), ist aber dreimal so groß beim Laden und bei der Arbeit.',
+  'od.messagesNote':
+    'Eine Sprachnachricht wird als Datei Ihres Arbeitsbereichs gespeichert und auf diesem Gerät transkribiert, bevor der Assistent seine Antwort plant: Die Aufnahme bleibt hier, ihr Text geht an das Modell des Chats.',
   'od.sttMissing':
     'das Modell ist nicht auf diesem Gerät (laden Sie es unter Einstellungen → Sprache)',
   'od.sttFailed':

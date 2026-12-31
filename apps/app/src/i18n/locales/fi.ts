@@ -447,6 +447,8 @@ const fi: Catalog = {
     'Mikään palveluntarjoajistasi ei muuta täällä puhetta tekstiksi (Google, OpenAI, OpenRouter ja Cloudflare AI Gateway muuttavat).',
   'voice.sttModel': 'Puhe tekstiksi -malli',
   'voice.sttSends':
+    'Äänitys menee palveluun {provider} avaimellasi vain, kun käytät mikrofonia. Sitä ei säilytetä laitteella, ellet lähetä sitä ääniviestinä.',
+  'voice.sttSound':
     'Ääni menee palveluun {provider} avaimellasi vain, kun käytät mikrofonia tai liität äänitteen. Mikrofonin kuulemaa ei säilytetä tällä laitteella.',
   'voice.sttCostOpenai': 'OpenAI laskuttaa äänen minuuttien mukaan: noin $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
@@ -460,6 +462,9 @@ const fi: Catalog = {
   'voice.engineBrowser': 'Selaimen oma puhepalvelu',
   'voice.engineBrowserNote':
     'Selaimen palvelua käytettäessä äänesi menee selaimen valmistajalle – Googlelle Chromessa, Applelle Safarissa – eikä yhdistämällesi palveluntarjoajalle.',
+  'voice.messages': 'Ääniviestit',
+  'voice.messagesNote':
+    '{provider} muuttaa ääniviestin tekstiksi ennen kuin avustaja lukee sen; äänitys säilytetään tiedostojesi kanssa.',
   'voice.readTitle': 'Ääneen lukeminen',
   'voice.read': 'Kuuntele-painike jokaisessa vastauksessa',
   'voice.readBy': 'Lukija',
@@ -483,6 +488,8 @@ const fi: Catalog = {
   'voice.readSendsGateway':
     'Vastauksen teksti kulkee Cloudflare AI Gatewaysi kautta aina, kun painat Kuuntele.',
   'voice.sttSendsGateway':
+    'Äänite kulkee Cloudflare AI Gatewaysi kautta vain, kun käytät mikrofonia. Sitä ei säilytetä tällä laitteella, ellet lähetä sitä ääniviestinä.',
+  'voice.sttSoundGateway':
     'Ääni kulkee Cloudflare AI Gatewaysi kautta vain, kun käytät mikrofonia tai liität äänitteen. Mikrofonin kuulemaa ei säilytetä tällä laitteella.',
   'voice.sttCostCloudflare':
     'Workers AI laskuttaa äänen keston mukaan: noin $0.0005 minuutilta (whisper-large-v3-turbo).',
@@ -1132,6 +1139,8 @@ const fi: Catalog = {
   'od.sttModel': 'Malli tällä laitteella',
   'od.sttNote':
     'Whisper muuttaa äänesi tekstiksi tällä laitteella: tallennetta ei lähetetä, ja se on ilmaista; teksti menee sitten keskustelun mallille kuten kaikki mitä kirjoitat. Whisper saa sovelluksen kielen ({language}) eikä tunnista muuta: sanellaksesi toisella kielellä vaihda sovelluksen kieli ({where}) tai valitse tarjoaja. Whisper base on nopeampi; Whisper small tekee vähemmän virheitä (venäjäksi noin puolet), mutta on kolme kertaa suurempi ladata ja ajaa.',
+  'od.messagesNote':
+    'Ääniviesti tallennetaan työtilasi tiedostoksi ja litteroidaan tällä laitteella ennen kuin avustaja suunnittelee vastauksensa: tallenne jää tänne, sen teksti menee keskustelun mallille.',
   'od.sttMissing': 'malli ei ole tällä laitteella (lataa se kohdassa Asetukset → Ääni)',
   'od.sttFailed': 'tämän laitteen mallia ei voitu ajaa (selaimelta voi puuttua muistia)',
   'od.sttTimeout': 'tämän laitteen malli kesti liian kauan ja pysäytettiin',

@@ -456,6 +456,8 @@ const ro: Catalog = {
     'Niciunul dintre furnizorii dvs. nu transformă aici vorbirea în text (Google, OpenAI, OpenRouter și Cloudflare AI Gateway o fac).',
   'voice.sttModel': 'Model vorbire în text',
   'voice.sttSends':
+    'O înregistrare merge la {provider} cu cheia dvs., doar când folosiți microfonul. Nu rămâne pe acest dispozitiv decât dacă o trimiteți ca mesaj vocal.',
+  'voice.sttSound':
     'Sunetul ajunge la {provider} cu cheia dvs., doar când folosiți microfonul sau atașați o înregistrare. Ce aude microfonul nu este păstrat pe acest dispozitiv.',
   'voice.sttCostOpenai': 'OpenAI taxează pe minut de audio: circa $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
@@ -469,6 +471,9 @@ const ro: Catalog = {
   'voice.engineBrowser': 'Serviciul de voce al browserului',
   'voice.engineBrowserNote':
     'Cu serviciul browserului, vocea dvs. merge la producătorul browserului – Google în Chrome, Apple în Safari –, nu la un furnizor pe care l-ați conectat.',
+  'voice.messages': 'Mesaje vocale',
+  'voice.messagesNote':
+    '{provider} transformă mesajul vocal în text înainte ca asistentul să-l citească; înregistrarea rămâne cu fișierele dvs.',
   'voice.readTitle': 'Citire cu voce tare',
   'voice.read': 'Un buton Ascultă la fiecare răspuns',
   'voice.readBy': 'Citit de',
@@ -493,6 +498,8 @@ const ro: Catalog = {
   'voice.readSendsGateway':
     'Textul răspunsului trece prin Cloudflare AI Gateway al dvs. de fiecare dată când apăsați Ascultă.',
   'voice.sttSendsGateway':
+    'O înregistrare trece prin Cloudflare AI Gateway al dvs., doar când folosiți microfonul. Nu este păstrată pe acest dispozitiv decât dacă o trimiteți ca mesaj vocal.',
+  'voice.sttSoundGateway':
     'Sunetul trece prin Cloudflare AI Gateway al dvs., doar când folosiți microfonul sau atașați o înregistrare. Ce aude microfonul nu este păstrat pe acest dispozitiv.',
   'voice.sttCostCloudflare':
     'Workers AI taxează la minutul de audio: circa $0.0005 (whisper-large-v3-turbo).',
@@ -1147,6 +1154,8 @@ const ro: Catalog = {
   'od.sttModel': 'Model pe acest dispozitiv',
   'od.sttNote':
     'Vocea ta e transformată în text de Whisper pe acest dispozitiv: înregistrarea nu e trimisă și e gratuit; textul merge apoi la modelul conversației ca orice tastezi. Whisper primește limba aplicației ({language}) și nu recunoaște alta: ca să dictezi în altă limbă, schimbă limba aplicației ({where}) sau alege un furnizor. Whisper base e mai rapid; Whisper small greșește mai rar (în rusă cam la jumătate), dar e de trei ori mai mare la descărcare și la lucru.',
+  'od.messagesNote':
+    'Un mesaj vocal e păstrat ca fișier al spațiului tău de lucru și transcris pe acest dispozitiv înainte ca asistentul să-și planifice răspunsul: înregistrarea rămâne aici, textul ei merge la modelul conversației.',
   'od.sttMissing': 'modelul nu este pe acest dispozitiv (descărcați-l din Setări → Voce)',
   'od.sttFailed':
     'modelul de pe acest dispozitiv nu a putut rula (poate browserului îi lipsește memoria)',
