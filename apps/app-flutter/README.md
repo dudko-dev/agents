@@ -1339,6 +1339,8 @@ conversation. Where nothing cancels the echo (see
 [The sound of a voice conversation](#the-sound-of-a-voice-conversation)) you stop the agent with a
 button instead of speaking over it.
 
+Android needs 8.0 or newer for it: on Android 7 the button shows and starting fails.
+
 **Not yet run on a device with a microphone**, nor against Google's servers.
 
 ## Voice
