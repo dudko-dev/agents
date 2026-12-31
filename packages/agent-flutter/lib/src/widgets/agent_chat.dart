@@ -41,6 +41,7 @@ import 'device_models.dart';
 import 'file_list.dart';
 import 'files.dart';
 import '../files/sandboxed_surface.dart';
+import 'giving_column.dart';
 import 'graph.dart';
 import 'header_row.dart';
 import 'host_settings.dart';
@@ -57,6 +58,7 @@ import 'prompts.dart';
 import 'reveal.dart';
 import 'room.dart';
 import 'search_body.dart';
+import 'voice_slot.dart';
 
 /// The time of a saved chat as its row says it: the hour today, else the date (the web's
 /// `defaultTime`, written out: `HH:MM` / `YYYY-MM-DD`).
@@ -507,6 +509,11 @@ class AgentChatActions {
   bool get hiddenDrafts => _chat?._drafts.isNotEmpty ?? false;
 }
 
+/// The narrowest column whose header holds, beside its own buttons, a conversation's offer, or
+/// ([on]) its indicator: the time and the autopilot's badge, about 300 px in the longest language.
+double _voiceRoom(BuildContext context, {required bool on}) =>
+    on ? 200 + MediaQuery.textScalerOf(context).scale(300) : 300;
+
 class AgentChat extends StatefulWidget {
   const AgentChat({
     super.key,
@@ -568,6 +575,7 @@ class AgentChat extends StatefulWidget {
     this.showMic = true,
     this.speech,
     this.voiceMessage,
+    this.voice,
     this.composerToolbar,
     this.model,
     this.thinking,
@@ -754,7 +762,8 @@ class AgentChat extends StatefulWidget {
   questionBuilder;
 
   /// The footer's box in your own frame. A frame that stacks more around [fallback] gives it the
-  /// room left (`Flexible`), so that a low chat still shows Send.
+  /// room left (`Flexible`), so that a low chat still shows Send. [fallback] keeps its state (a
+  /// `GlobalKey`): show one of it at a time, not an old and a new one as an `AnimatedSwitcher` does.
   final Widget Function(BuildContext context, AgentSnapshot s, Widget fallback)? composerBuilder;
   final Widget? emptyState;
   final void Function(String href)? onOpenLink;
@@ -772,6 +781,10 @@ class AgentChat extends StatefulWidget {
   /// The composer's voice-message button (null: none): the host's microphone. Never with
   /// [textOnly].
   final ComposerVoiceMessageOptions? voiceMessage;
+
+  /// A conversation by voice (off without it): its button and indicator in the header, its bar or
+  /// screen in the chat. `VoiceScreenController` of `package:dudko_agent_flutter/voice_screen.dart`.
+  final AgentChatVoice? voice;
   final Widget? composerToolbar;
 
   /// The composer's model chip (and switcher: a menu, or the picker for a long list) and thinking
@@ -982,6 +995,7 @@ class AgentChat extends StatefulWidget {
 class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
   // The whole chat is the composer's drop zone (the React chat passes its root).
   final _panelKey = GlobalKey(debugLabel: 'agent-chat-drop-zone');
+  final _composerKey = GlobalKey(debugLabel: 'agent-chat-composer');
   List<ChatRecord> _chats = const [];
   Object? _historyError;
 
@@ -1700,7 +1714,13 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     if (several) {
       _drafts.forget(rec.id);
       _places.remove(rec.id);
-      // The agent's memory of it goes too.
+    }
+    // The open chat deleted: a new one in its place (as the web chat does), unless the person
+    // went to another one meanwhile.
+    if (mounted && rec.id == widget.controller.value.sessionId) _startNew();
+    if (several) {
+      // The agent's memory of it goes too - after the chat is left: what a conversation by voice
+      // had not written yet is written then, and goes with the rest.
       unawaited(
         c
             .forgetSession(rec.id)
@@ -1709,9 +1729,6 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
             ),
       );
     }
-    // The open chat deleted: a new one in its place (as the web chat does), unless the person
-    // went to another one meanwhile.
-    if (mounted && rec.id == widget.controller.value.sessionId) _startNew();
   }
 
   Future<bool> _sureToStop(BuildContext context, ChatRecord rec) async {
@@ -1758,14 +1775,17 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       theme: theme,
       child: AgentLabelsScope(
         labels: labels,
-        child: ValueListenableBuilder<AgentSnapshot>(
-          valueListenable: widget.controller,
-          builder: (context, s, _) => McpAppApprovalScope(
+        child: ListenableBuilder(
+          listenable: Listenable.merge([widget.controller, widget.voice]),
+          builder: (context, _) => McpAppApprovalScope(
             onApprove: (id, {required remember}) =>
                 widget.controller.approve(id, remember: remember),
             onDeny: (id, reason) => widget.controller.deny(id, reason),
             allowRemember: widget.allowRemember ?? widget.controller is! RemoteAgentController,
-            child: KeyedSubtree(key: _panelKey, child: _panel(context, theme, labels, s)),
+            child: KeyedSubtree(
+              key: _panelKey,
+              child: _panel(context, theme, labels, widget.controller.value),
+            ),
           ),
         ),
       ),
@@ -1793,7 +1813,25 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
         final filesOpen = filesWanted && !(narrow && historyOpen);
         _historyShown = historyOpen;
         _historyBuilt = history && _historyChoice != false && (historyOpen || _historyBuilt);
-        final main = _main(context, t, l, s, remote, history, narrow, historyOpen, filesOpen);
+        final low = box.maxHeight <= lowChat;
+        final talk = widget.voice?.parts(
+          context,
+          compact: narrow || low,
+          composer: widget.showComposer,
+        );
+        final main = _main(
+          context,
+          t,
+          l,
+          s,
+          remote,
+          history,
+          narrow,
+          low,
+          historyOpen,
+          filesOpen,
+          talk,
+        );
         // `.awr-chat--narrow > .awr-chat__sidebar`: min(88%, 360px).
         final over = math.min(box.maxWidth * 0.88, 360.0);
         Widget close(VoidCallback onClose) => ChatIconButton(
@@ -2000,7 +2038,16 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                   painter: t.isGlass
                       ? _GlassBackdrop(t.bg, t.glassTint1, t.glassTint2)
                       : _GlassBackdrop(t.bg, null, null),
-                  child: panel,
+                  child: Stack(
+                    fit: StackFit.passthrough,
+                    children: [
+                      panel,
+                      if (talk?.extra case final extra?)
+                        Positioned.fill(
+                          child: AgentChatVoiceCover(covered: overlay, child: extra),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -2018,8 +2065,10 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     bool remote,
     bool history,
     bool narrow,
+    bool low,
     bool historyOpen,
     bool filesOpen,
+    AgentChatVoiceParts? talk,
   ) {
     final c = widget.controller;
     final several = _several;
@@ -2028,16 +2077,23 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       _consentChat = s.sessionId;
       _leaving = null;
     }
-    final approvals = widget.showApprovals && s.pendingApprovals.isNotEmpty
+    // Not the request a conversation by voice asks about on its own card.
+    final asked = talk?.approvalId == null
+        ? s.pendingApprovals
+        : [
+            for (final a in s.pendingApprovals)
+              if (a.id != talk!.approvalId) a,
+          ];
+    final approvals = widget.showApprovals && asked.isNotEmpty
         ? (() {
             final fallback = ToolApprovalPrompt(
-              approvals: s.pendingApprovals,
+              approvals: asked,
               allowRemember: widget.allowRemember ?? !remote,
               showSiteNote: widget.showSiteNote,
               onApprove: (id, {required remember}) => c.approve(id, remember: remember),
               onDeny: (id, reason) => c.deny(id, reason),
             );
-            return widget.approvalBuilder?.call(context, s.pendingApprovals, fallback) ?? fallback;
+            return widget.approvalBuilder?.call(context, asked, fallback) ?? fallback;
           })()
         : null;
     final questions = widget.showQuestions && s.pendingQuestions.isNotEmpty
@@ -2081,7 +2137,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     final consent = _approvalsSlot(
       context,
       approvals,
-      folds: s.pendingApprovals.any((a) => a.change != null || a.site != null),
+      folds: asked.any((a) => a.change != null || a.site != null),
     );
     var waiting =
         (consent != null || questions != null || elicitations != null || appRequests != null)
@@ -2114,6 +2170,9 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
           ];
     final textOnly = widget.textOnly || remote;
     final composerFallback = AgentComposer(
+      // Its state goes with it wherever a host's [AgentChat.composerBuilder] puts it: what is
+      // typed, and that a press must not open the microphone yet.
+      key: _composerKey,
       running: s.isRunning,
       status: s.status,
       ready: s.isReady,
@@ -2166,10 +2225,15 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
           // Saved chats: "/new" is the list's "New chat", whether the list is shown or not.
           onNewChat: widget.history == null ? null : _newChat,
           newChatDisabled: several ? false : null,
+          onVoice: switch (talk?.entry) {
+            final entry? when !entry.disabled => entry.onStart,
+            _ => null,
+          },
         ),
         ...widget.commands,
       ],
       showCommands: widget.showCommands,
+      voiceEntry: talk?.entry,
       model: widget.model,
       thinking: thinkingChip,
       longText: widget.longText,
@@ -2187,9 +2251,10 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
       onAttach: widget.onAttach,
       onRemoveAttachment: widget.onRemoveAttachment,
       textOnly: textOnly,
-      showMic: widget.showMic,
+      // While a conversation by voice listens, the message box has no microphones of its own.
+      showMic: widget.showMic && !(talk?.active ?? false),
       speech: widget.speech,
-      voiceMessage: widget.voiceMessage,
+      voiceMessage: talk?.active ?? false ? null : widget.voiceMessage,
       toolbar: widget.composerToolbar,
       showAgents: widget.showAgents,
       approvalMode: widget.showApprovalMode && !remote ? s.approvalMode : null,
@@ -2365,7 +2430,9 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     }
 
     final bodyBase = phone ? t.gap(10) : t.gap(16);
-    Widget footerOf(double width, double most, bool low) {
+    final dock = talk?.dock;
+    final dockAlone = dock != null && talk!.dockAlone;
+    Widget footerOf(double width, double most) {
       // A low chat keeps less around the box.
       final around = low ? const EdgeInsets.fromLTRB(8, 4, 8, 4) : footer;
       return ConstrainedBox(
@@ -2406,7 +2473,33 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                             },
                     ),
                   ),
-                if (composer != null) Flexible(child: composer),
+                if (composer != null || dock != null)
+                  Flexible(
+                    child: GivingColumn(
+                      gives: 1,
+                      gap: t.gap(8),
+                      // What a conversation by voice adds leaves the message box its rows.
+                      least: dock == null || dockAlone || composer == null
+                          ? 0
+                          : math.min(132, most / 2),
+                      children: [
+                        dock ?? const SizedBox.shrink(),
+                        if (composer != null)
+                          _Kept(
+                            hidden: dockAlone,
+                            child: LayoutBuilder(
+                              builder: (context, box) => ChatRoom(
+                                low: low,
+                                composer: dock == null
+                                    ? math.max(0, most - around.vertical)
+                                    : box.maxHeight,
+                                child: composer,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),
@@ -2416,9 +2509,15 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
 
     return LayoutBuilder(
       builder: (context, box) {
-        final low = box.maxHeight <= lowChat;
         // On a phone held upright the header stays as it is when the keyboard opens.
         final lowHeader = low && box.maxWidth >= 500;
+        // A wide chat whose side panels leave this column thin (a tablet): the header has no room
+        // for a conversation's indicator, or its offer, among its buttons.
+        final margin = lowHeader ? null : widget.headerStyle?.margin;
+        final below =
+            talk != null &&
+            !narrow &&
+            box.maxWidth - (margin?.horizontal ?? 0) < _voiceRoom(context, on: talk.active);
         final header = widget.showHeader
             ? _header(
                 context,
@@ -2430,7 +2529,9 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                 narrow,
                 historyOpen,
                 filesOpen,
+                talk,
                 low: lowHeader,
+                voiceBelow: below,
               )
             : null;
         return Column(
@@ -2440,22 +2541,43 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
             // gets the glass on that box (`_header`), not a full-width pane behind it.
             if (header != null) widget.headerStyle?.decoration != null ? header : pane(header),
             ?notHere,
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, rest) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: transcriptOf(insetFor(rest.maxWidth, bodyBase))),
-                    if (composer != null || widget.showContext != null)
-                      // The transcript keeps a strip for a line or two of the last message; the
-                      // footer has the rest, at least what the box itself needs.
-                      footerOf(
-                        rest.maxWidth,
-                        math.max(rest.maxHeight - 64, math.min(rest.maxHeight, 128)),
-                        low,
-                      ),
-                  ],
+            // A header of the host's own or none, or one with no room: the conversation's indicator
+            // has a row.
+            if (header == null || below)
+              if (talk?.header case final own?)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+                  child: Align(alignment: AlignmentDirectional.centerEnd, child: own),
                 ),
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // Under the conversation's screen the transcript and the message box stay as
+                  // they are: their place, the typed words, what is attached.
+                  _Kept(
+                    hidden: talk?.screen != null,
+                    child: LayoutBuilder(
+                      builder: (context, rest) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: transcriptOf(insetFor(rest.maxWidth, bodyBase))),
+                          if (composer != null || widget.showContext != null || dock != null)
+                            // The transcript keeps a strip for a line or two of the last message;
+                            // the footer has the rest, at least what the box itself needs.
+                            footerOf(
+                              rest.maxWidth,
+                              math.max(
+                                rest.maxHeight - 64,
+                                math.min(rest.maxHeight, dock == null || dockAlone ? 128 : 240),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  ?talk?.screen,
+                ],
               ),
             ),
           ],
@@ -2500,10 +2622,14 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     bool history,
     bool narrow,
     bool historyOpen,
-    bool filesOpen, {
+    bool filesOpen,
+    AgentChatVoiceParts? talk, {
     required bool low,
+    required bool voiceBelow,
   }) {
     final status = s.isRunning ? 'running' : s.status;
+    final talking = talk?.active ?? false;
+    final usage = widget.showTotalUsage && !(talking && (narrow || low));
     // The chats that are not shown and wait for the person, for the list's button and what a
     // screen reader is told.
     final activity = history && _several && widget.showChatActivity;
@@ -2579,9 +2705,10 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
               ),
       ),
       // A narrow header keeps the dot and drops the word.
-      if (widget.showStatus) StatusDot(status: status, showText: false),
+      // While a conversation by voice is on, its indicator says what the status would.
+      if (widget.showStatus && !talking) StatusDot(status: status, showText: false),
       // ... and so does a chat between two panels, once the usage has given way.
-      if (widget.showStatus && !narrow)
+      if (widget.showStatus && !narrow && !talking)
         HeaderPart(
           fit: HeaderFit.drop,
           joined: true,
@@ -2593,10 +2720,10 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
           ),
         ),
       // The web's badge is in the row before the first run too, empty: it keeps its 8 px gap.
-      if (widget.showTotalUsage && s.totalUsage.isEmpty) const SizedBox.shrink(),
+      if (usage && s.totalUsage.isEmpty) const SizedBox.shrink(),
       // The conversation's total gives way first where the row has no room for it, each part of
       // it whole and the last one first (each answer still shows its own usage under it).
-      if (widget.showTotalUsage && !s.totalUsage.isEmpty) ...[
+      if (usage && !s.totalUsage.isEmpty) ...[
         HeaderPart(
           fit: HeaderFit.drop,
           child: UsageBadge(usage: s.totalUsage, compact: true, title: l.t('totalUsage')),
@@ -2609,6 +2736,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
               child: UsagePart(usage: s.totalUsage, index: i, title: l.t('totalUsage')),
             ),
       ],
+      if (!voiceBelow) ?talk?.header,
       if (_workspace != null && widget.showFiles)
         ChatIconButton(
           key: const ValueKey('files-open'),
@@ -2748,6 +2876,23 @@ class ChatHeaderStyle {
   /// The corner of the header's own buttons (chats, files): a header drawn as a pill gives them
   /// round ones. Default: the control's.
   final double? buttonRadius;
+}
+
+/// [child], or - [hidden] - the same child laid out and kept, but not seen, touched, focused or
+/// read out, and with nothing in it moving.
+class _Kept extends StatelessWidget {
+  const _Kept({required this.hidden, required this.child});
+  final bool hidden;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Offstage(
+    offstage: hidden,
+    child: TickerMode(
+      enabled: !hidden,
+      child: ExcludeFocus(excluding: hidden, child: child),
+    ),
+  );
 }
 
 /// The web's entrance of a panel: a fade, and [from] px (from the start side when negative,

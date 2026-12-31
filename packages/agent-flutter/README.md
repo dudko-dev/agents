@@ -634,6 +634,436 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
   `ReadAloudController` is the same logic without the chat (`useReadAloud`); `ReadAloudControl`
   the buttons alone.
 
+### Voice session
+
+`package:dudko_agent_flutter/voice_session.dart` is the logic of a hands-free conversation: the
+person speaks, the agent answers aloud, the person may speak over it, and it listens again. It is
+the web package's [voice session](https://agent.dudko.dev/docs/ui/#voice-session) in Dart: the same
+states, events, times and decisions. It draws nothing, and the chat does not use it by itself.
+
+```dart
+import 'package:dudko_agent_flutter/voice_session.dart';
+
+late final VoiceSession voice;
+voice = VoiceSession(
+  transport: GeminiLiveTransport(
+    credentials: () async => GeminiLiveCredential.apiKey(await readKey()),
+    lang: 'en-US',
+    createAudio: MyAudio.new, // your microphone and loudspeaker (below)
+    instructions: 'You are a helpful assistant. Be brief.',
+    functions: const [
+      GeminiLiveFunction(
+        name: 'start_task',
+        description: 'Start a task in the background. Its result comes later.',
+        parameters: {
+          'type': 'OBJECT',
+          'properties': {
+            'title': {'type': 'STRING'},
+          },
+        },
+      ),
+    ],
+  ),
+  onEvent: (event) {
+    switch (event) {
+      case VoiceUserSaid(:final text):
+        addToChat('user', text);
+      case VoiceAgentSaid(:final turn):
+        addToChat('assistant', turn.spoken);
+      case VoiceFunctionCall(:final id):
+        unawaited(runTask(event).then((result) => voice.sendFunctionResult(id, result)));
+      case VoiceClosing():
+        event.say('It has been quiet, so I will stop listening.');
+      default:
+    }
+  },
+  // The words so far, of the person and of the agent: for the screen.
+  onPartial: (partial) => showLine(partial.id, partial.text, mine: partial.fromUser),
+);
+
+// Call it in the tap: the system asks for the microphone.
+await voice.start();
+```
+
+`VoiceSession` is a `ValueListenable`: draw it with a `ValueListenableBuilder`.
+
+- **It never listens by itself.** Only `start()` opens the microphone, and `value.microphone`
+  (`off`, `opening`, `on`) says so at every moment: show an indicator for anything but `off`.
+  `stop()` lets go of it at once. Nothing it hears is stored.
+- **It closes itself** after three minutes of silence (`silenceTimeoutMs`) and after thirty minutes
+  whatever happens (`maxDurationMs`); 0 means never. Silence counts only while nobody speaks, the
+  agent neither thinks nor speaks, no approval is asked and nothing works: tell it with
+  `setWorking(true)` while a task runs.
+- **The microphone and the loudspeaker are yours.** This package links no recording plugin and no
+  player. Extend `GeminiLiveAudio`: `open` hands on 16-bit PCM at 16 kHz, with echo cancellation
+  (without it the agent hears itself and stops), `play` takes 24 kHz, `playedMs` says how much was
+  heard, `silence` stops the sound at once, `close` lets everything go. `decode` is needed only
+  with `synthesize`, your own text-to-speech for `say` and for questions.
+- **The first sentence** cannot be spoken over: until the device's echo canceller has learned the
+  loudspeaker, the assistant's own words come back through the microphone. For the first
+  `openingGuardMs` of sound it makes (2500; both transports take it, 0 turns it off) what the
+  microphone hears is taken for silence. `stop()` and a button work at once.
+- **When a streamed voice starts** is your player's to do. Start each piece where `VoiceLead` says:
+  `startOf(next, now)`, both in seconds of your output's clock, `next` being the end of the last
+  piece (0 at the start and after `silence`). It is 0.2 s after a first piece, and up to 0.4 s when
+  pieces keep coming too late. Without a lead the first words stutter on a phone's network.
+- **Your key.** Everything the microphone hears while the session runs, silence too, goes from the
+  device to Google under Google's terms for that key: tell the person. The key is asked for with
+  each connection, is not stored, and is in no event or error. Never ship your own key in an app:
+  give the person's, or a short-lived token from your server (`GeminiLiveCredential.token`).
+- **Approvals by voice.** `requestApproval` asks aloud and completes with a decision; give
+  `approvals: VoiceApprovalOptions(read: ...)`, your call to a model that reads the reply. A "yes"
+  counts only from an input marked `VoiceSource.owner`, begun after the whole question was said.
+  A "yes" said over the question has it asked once more, and the question heard back through the
+  microphone is no reply. Silence, an unclear reply and a question not said to its end are a "no". `strict` asks for a
+  two-digit code as well, or takes only the button (`answerApproval`). What a spoken approval
+  cannot prevent is in
+  [the web package's list](https://agent.dudko.dev/docs/ui/#the-gemini-live-transport): a function
+  that matters asks for its own approval on every call.
+
+`Endpointer` (when a turn ends), `SentenceSegmenter` (a streamed answer cut into sentences) and
+`SpeechQueue` (what is said, in order, and stopped when the person speaks) work on their own too.
+For another way to hear and speak, implement `VoiceTransport`.
+
+#### A conversation that drives a chat
+
+`VoiceChat` joins a session to a chat controller. What the person says and what the agent says are
+ordinary messages of the chat, as text; no sound is kept. An answer that was spoken over shows what
+was said (`ChatMessageView.written` keeps the whole).
+
+```dart
+final voice = VoiceChat(
+  chat: controller, // a LocalAgentController or a RemoteAgentController
+  transport: VoiceChatChain(
+    inputs: [VoiceInput(detector: microphone, record: microphone.record)], // yours, see below
+    transcribe: (audio, {required lang, required signal}) => mySpeechToText(audio, signal),
+    synthesize: (text, {lang, required signal}) => myTextToSpeech(text, signal),
+    createPlayer: MyPlayer.new,
+  ),
+  // or VoiceChatGeminiLive(credentials: ..., lang: 'en-US', createAudio: MyAudio.new)
+  // listenFor: VoiceListenFor.everything, // only for the chain with an agent on a server, see below
+  approvals: VoiceApprovalOptions(read: createApprovalReader(controller)), // or your own `read`
+  // tasks: null, // one run at a time; by default each request is a background task
+);
+
+await voice.start(); // in the tap
+```
+
+If your controller overrides `run`, do your own asking before the conversation: a `run` that waits
+for something first is taken for one that was refused.
+
+It is a `ValueListenable` too: `session` (the session's), `seconds`, `heard`, `saying`, `level` (0
+to 1, for a wave), `autopilot`, `approval` (the call, and whether it is `announcing`, `waiting` or
+`asking`; `taskId` when a background task asks), `tasks` (the background tasks), `closed` (why it
+ended), `overheard` (the last words not taken as said to the assistant, with an `id`),
+`assistantName`. Its methods: `start`, `stop`, `interrupt`, `setAutopilot`, `stopTask(id)`,
+`sendOverheard(id)`, `setAssistantName`, `dispose`. One conversation at a time: a second one ends the first.
+
+- **It acts when it is spoken to** (`listenFor: VoiceListenFor.addressed`, the default): by
+  `assistantName`, directly, or as the talk with it goes on. One person alone at the app needs no
+  name. People talking to each other, a TV or text read aloud start nothing, and when it is unclear,
+  nothing starts. Such words are not added to the chat or to memory: `overheard` shows the last ones
+  until the next words or the end, and `sendOverheard(id)` sends them, for a button the person
+  presses. A bare "stop" needs no name, any speech still pauses an announced action, and being spoken
+  to approves nothing.
+  - Gemini Live: the live model judges, and stays silent.
+  - The chain asks the controller (`AgentController.decide`) about each utterance. An agent on the
+    device answers with its decision model or a quick model, and what it costs is in the chat's total
+    usage. When it says neither yes nor no in 5 s (`voiceAddressedMs`), or fails, the words count as
+    said to the assistant if its name is in them, or if the talk with it was within a minute and
+    nobody has spoken to somebody else since; other words are overheard. An agent on a server cannot
+    be asked: use `VoiceListenFor.everything` with the chain there, or give your controller a `decide`
+    of its own.
+- **The chain** (speech-to-text, the chat's agent, text-to-speech): an utterance is sent to the
+  agent, and the answer is read sentence by sentence as it is written. Speaking over the voice stops
+  the voice, never a run. With one run at a time, an utterance during it steers it, and "stop" stops
+  it. While its question waits, the words of an option are the answer; a stop phrase that is an
+  option ("Cancel") only when the person began to say it after the question was read out.
+- **Gemini Live**: the live model only talks; the agent does the work. Its functions start, correct
+  and stop tasks (with one run at a time: send the person's own words to the agent, each once, ask
+  how the run goes and stop it, only when the person has spoken since; words that are an option of a
+  waiting question answer it, as with the chain), switch autopilot off and say that words were not
+  for it. What the model answers by itself is added to the chat, and to the
+  agent's memory marked as said with no tool.
+- **A stop wins at the latest the second time**, with background tasks and without. A stop phrase
+  answers a question it is an option of once. Said again as the next words, any stop phrase is an
+  option of no question: it stops everything, whatever is asked by then. Other words in between, and
+  it can be an answer again.
+- **Autopilot on** (the default; show it): a write runs at once, one that cannot be undone too, and
+  nothing is read out before it. A change of the app's settings, an app's own call, a server's
+  skill, an explicit rule and a read asked about are always a question. So is what a task of another
+  chat asks for.
+- **`announce: true`** has a write that cannot be undone said aloud first. It runs after
+  `announceMs` (four seconds), unless somebody speaks or the connection is made again: then it is a
+  question. The workspace's `fs_write` and `fs_delete` count as undoable, or what your `undoable`
+  says; the workspace keeps no previous version of a file, so give your own `undoable` to have those
+  announced as well.
+- **A question is one short sentence**: what is done and the one argument that tells which (a
+  recipient, a file, an address), then "details on the screen". `toolTitle: (name) => ...` gives a
+  tool's own title to say. The card shows everything: `session.approval.detail`. A "yes" that comes
+  too early or too late to be the answer is never passed to the agent: the question is asked once
+  more.
+- **Autopilot off**: every request is a question: the card, and a spoken yes, whichever answers
+  first. Without `approvals.read` only the card allows. A reader that answers
+  `VoiceApprovalVerdict.none` - the words were for somebody else, which the model that reads has to
+  be told, as `createApprovalReader` does - leaves the question waiting. "Ask me first" or "turn off autopilot"
+  switches it off; only `setAutopilot(true)` switches it on.
+- **The chat's `approvalMode` is not changed.** An `autopilot` chat asks about its writes in the
+  runs started during the conversation (`askAboutWrites`; a run already going keeps its mode);
+  `ask-all` and `read-only` ask as ever.
+- **With an agent on a server** (`RemoteAgentController`) autopilot is off: the server's policy
+  raised the request, so it is a question for a person, and the conversation cannot make the server
+  ask about more.
+- **It ends** on `stop`, silence, time, a lost microphone, another chat shown or this one cleared.
+  A run under way goes on in the chat, and so do tasks.
+- **The words** (`words: VoiceChatWords(...)`): what is said and listened for, in English unless you
+  give your own. A call that waits for approval is described by `describeVoiceCall` with your
+  sentences (`VoiceCallPhrases`), and a tool can have a whole sentence of its own (`tools`).
+  `voiceWordsFromCatalog(catalog)` makes all of it from a map of strings, English where a key is
+  missing (`englishVoiceCatalog` lists the keys). The web package's catalogs
+  (`@dudko.dev/agent-web-ui/locales/voice/<tag>`, 33 languages) have the same keys: this package
+  carries only the English one.
+- **Accents count** in what is listened for: "annulé" is no "annule". Words written without any are
+  also looked for without them. Words that say only yes (`words.allowPhrases`) are never sent to the
+  agent while a request waits.
+
+What the chain needs of the host:
+
+- `VoiceInput.detector`, a `VoiceActivityDetector`: it hands on every frame of the microphone,
+  speech or not. `EnergyVoiceDetector` makes the frames of 16-bit PCM by loudness against the
+  room's own noise. Ask for echo cancellation, or the agent hears itself and stops. One that runs
+  behind says so with `lagMs`.
+- `VoiceInput.record` starts a recording of the same microphone. It is called often: for every
+  utterance and every two seconds of quiet, and two run side by side for a moment.
+- `VoiceInput.partials`, if your recognizer gives words while they are spoken: they are shown as
+  `heard` and do nothing else; `transcribe` gives the words that count.
+- `createPlayer`, a `SpeechAudioPlayer` for each sentence. A `PositionedAudioPlayer` also says how
+  much was heard, so that an answer spoken over is cut at the right word. Or `speak`, a voice that
+  plays by itself (`createDeviceSpeaker`).
+- With several inputs (a call) each has its `source`; only `VoiceSource.owner` drives the agent,
+  stops it or approves.
+
+`voiceWays(googleKey:, speechToText:, textToSpeech:, pricePerMinute:)` returns the ways that can
+work with what a host has: Gemini Live first when there is a Google key, else the chain.
+
+#### Several tasks at once, by voice
+
+With an agent on the device, each request becomes a background task (the core's `createTaskBoard`
+and `createTaskDispatcher`), so the person can ask for several things, ask how each is going,
+correct one and stop another. The conversation tells by itself of a task that finished, failed or
+asks something: once, never over the person, several ends in one message.
+
+It is on by default. There is one run at a time with `tasks: null`, with a
+`RemoteAgentController`, while the agent is not ready when the conversation starts, and with the
+chain on a model that runs on the device and no `fast` model.
+
+| `VoiceTasksOptions` | Default | What |
+| --- | --- | --- |
+| `board` | one of its own | your own board, over this chat's agent |
+| `maxConcurrent`, `limits` | 3 (1 on a device's model), none | of its own board |
+| `runOptions()` | - | run options of every task: `limits`, `onEvent`, ... |
+| `onTaskEvent(event, task)`, `onTaskEnd(task)` | - | every event of a task's run, and its end. `task` is a `VoiceTaskRun`: `id`, `sessionId` and `said`, what the person said for this task and nothing else |
+| `fast` | the chat's own model | the chain's model that talks and starts tasks: `VoiceTasksModel(model: ..., credentials: ...)` |
+
+`voice.value.tasks` is a list of `VoiceChatTask`: `id`, `title`, `state` (`queued`, `running`,
+`waiting-for-approval`, `waiting-for-answer`, `done`, `failed`, `stopped`; `state.wire` is that
+name), the times, `waiting`, `approvals` (the chat's own `pendingApprovals`: answer them with
+`approve` / `deny`), `progress`, `trouble` and `sessionId`. The list stays after the conversation
+ends; show it while there is anything in it. `stopTask(id)` is for a Stop button.
+
+- **Words that were not said to it** start no task and go to none. So do words the model answers
+  with nothing: they are `overheard`, and nothing is played. `sendOverheard` gives them to the
+  chain's model; with Gemini Live they become a task of their own, or the answer to a question read
+  out.
+- **"Stop"** (`words.stopPhrases`) stops the one thing that goes at once. Of several the model asks
+  or picks which; the second "stop" in a row stops them all.
+- **"Never mind"**, "forget it", "leave it" and their like (`words.takeBackPhrases`), said alone,
+  take back only what the person asked just before: a request that is not handled yet or was kept,
+  and the one task started from it when they spoke before its answer was over. Another task goes on.
+  With nothing to take back they are words like any others: the model may take them as a wish to
+  stop something. A Gemini Live model always decides that itself. While a task's question waits, the
+  words of an option are its answer, "leave it" and "stop" too - a stop phrase once, as above.
+- **What a task is asked** are the person's own words: all they said at once is the order. When that
+  is several requests, each task also gets a note of which part is its own, and the notes of the
+  tasks started with it as "done by others". The model that talks picks the part, but the note holds
+  nothing except words the person said: an address, a link, a number or a name that a page wrote
+  cannot get in. A model that names none of their words is told once to use them; after that the
+  task gets all that no other task has. One part starts one task; nothing new said starts nothing.
+  Scripts written without spaces (Chinese, Japanese, Thai) are matched character by character. With
+  Gemini Live, where the model judges what is said to it, the order begins at the utterance the
+  model quotes, or the one with the assistant's name, else the newest; what was heard before it goes
+  along as data. So does the exchange (up to a minute of silence), which may quote a page: a change
+  that uses an address, a link or a long number from there that the person did not say is asked
+  about, never made or announced by itself. They are compared however they are written (`mailto:`,
+  percent-encoded, a link's path, the spaces of a number), but not in base64 and not spelled out
+  ("user (at) host"): a guard for what a model copies, not a proof. Dates, times, the workspace's
+  file names and what can be undone are not asked for that. The task's title is the model's: for the
+  screen, the voice and the list of tasks, never a part of the order.
+- **Words that were cut** before they were handled - by a noise, a phrase for the app, more words -
+  are taken up as soon as it is quiet, and nothing is started twice. "Stop", "never mind" and
+  `interrupt()` take them back.
+- **The chain's answer to a request** that only started tasks is the app's own sentence
+  (`words.onIt`), with what was asked in the person's words: a model may say "sent" of what has just
+  begun. A question the model asks back is said after it. A Gemini Live model speaks for itself.
+- **A chain's model that is slow:** after 12 seconds the voice says that it is still thinking
+  (`words.stillThinking`), after 40 it gives up and says so (`words.gaveUp`). A request nothing was
+  done of is kept for a minute, and tried again when the person next speaks to the assistant.
+- **Consent:** every task asks about its writes, as a run of a conversation does, and the rules of
+  the autopilot above decide. Requests of several tasks are read out one at a time, each with its
+  task's title, and an answer is for that one only. `stop` as the reply stops that task. With
+  `announce`, changes that cannot be undone are announced one after another, each with a wait of its
+  own; when somebody speaks in one, what the other tasks already wanted to do is asked too. While words of the person
+  are still with a model, a change is asked about and not announced: they may forbid it. A looser
+  approval mode chosen for the chat does not loosen a task.
+- **A task's question** (`ask_user`) is read out, and answered by words said after it, or on the
+  screen. A question of an MCP server is answered on the screen only.
+- **Stopping** needs words of the person that no task has and no answer has used up, in any wording.
+  The words that named what was stopped do not start it again. The same function stops a run the
+  person started by typing.
+- **What is told of a task that is over** begins with its state and with what did not work; its own
+  answer comes last, as its own words. With trouble the answer is not said aloud: a task may write
+  "sent" beside a call that failed.
+- **In the chat** such a task leaves one message in the chat it came from, with that and its answer,
+  and a line for the agent about what it did: the next run knows of it.
+- **When the conversation ends** tasks go on, and a message names them. Nothing is approved without
+  the person then: a change waits as the chat's card, also in another chat, and is refused after the
+  core's approval timeout. A task whose chat is cleared or deleted is stopped, and nothing of it is
+  kept. Disposing the controller stops every task; `voice.dispose()` those of its own board (yours
+  goes on, and the next conversation on it takes its tasks over).
+- **Consent of the app:** a host that asks before anything is sent (in front of `run`) asks here
+  too, by overriding `LocalAgentController.beforeTask()`: tasks do not go through `run`.
+- **Tasks share** the workspace's files (the last write wins), the agent's notebook, its MCP
+  connections and the provider's rate limits. Each has its own conversation memory. The tokens of
+  tasks and of the `fast` model are not in the chat's `totalUsage`: `limits` bounds the tasks'. The
+  chat's `onEvent` does not hear a task: use `runOptions`.
+
+#### The screen of a conversation
+
+`package:dudko_agent_flutter/voice_screen.dart` draws a conversation in the chat. Give
+`AgentChat` a `VoiceScreenController`: a headphones button stands in the message box in Send's
+place while there is nothing to send, "/voice" does the same (also while the agent works), and
+while the microphone is not off the header has an indicator with the time. On a wide chat a bar
+stands in the message box's place; on a narrow or low one the conversation has a screen of its own, over the
+messages. It draws the state you give it and reports taps; it opens no microphone and runs no
+agent.
+
+```dart
+import 'package:dudko_agent_flutter/voice_screen.dart';
+
+final view = ValueNotifier(const VoiceViewState());
+
+// `voice` is the VoiceChat above. A notifier of your own, so that a failure of
+// `start` is shown too.
+void show([Object? failure]) {
+  final now = voice.value;
+  final asked = now.approval;
+  final error = failure ?? now.closed?.error;
+  view.value = VoiceViewState(
+    status: now.session.status,
+    working: now.session.working,
+    microphone: now.session.microphone,
+    reconnecting: now.session.reconnecting,
+    hearing: now.session.hearing,
+    closing: now.session.closing,
+    error: error,
+    elapsedSeconds: now.seconds,
+    heard: now.heard,
+    said: now.saying,
+    level: now.level,
+    autopilot: now.autopilot,
+    assistantName: now.assistantName,
+    overheard: now.overheard,
+    approval: asked == null
+        ? null
+        : VoiceViewApproval(
+            id: asked.id,
+            question: 'Allow ${asked.name}?', // your words for this call
+            attempt: 0,
+            waiting: asked.stage != VoiceChatApprovalStage.announcing,
+            detail: now.session.approval?.detail ?? jsonEncode(asked.input),
+            task: now.tasks.where((t) => t.id == asked.taskId).firstOrNull?.title,
+            auto: asked.stage == VoiceChatApprovalStage.asking
+                ? null
+                : (line: 'It runs in a moment. Speak to be asked.', stop: 'Stop'),
+          ),
+  );
+}
+
+voice.addListener(show);
+
+final screen = VoiceScreenController(
+  state: view,
+  options: const VoiceScreenOptions(
+    ways: [VoiceScreenWay(id: 'chain', title: 'Speech to text and a voice', price: r'$0.01 a minute')],
+    limits: VoiceScreenLimits(silenceMinutes: 1, maxMinutes: 30),
+    warnAutopilot: true,
+  ),
+  onStart: (choice) { // inside the tap: open the microphone from here, await nothing before it
+    voice.setAutopilot(choice.autopilot);
+    voice.start().catchError((Object error) => show(error));
+  },
+  onEnd: voice.stop,
+  onAnswer: (id, decision) => decision == VoiceApprovalDecision.allow
+      ? controller.approve(id)
+      : controller.deny(id),
+  onAutopilotOff: () => voice.setAutopilot(false),
+  onSendOverheard: voice.sendOverheard,
+);
+
+AgentChat(controller: controller, voice: screen);
+```
+
+Dispose the controller after the chat that shows it. Its options (`VoiceScreenOptions`, set
+`screen.options` to change them):
+
+| Option | What it does |
+| --- | --- |
+| `ways` | The ways to talk, each with a title, its price and a note. One: a card; several: a choice. |
+| `way` | The way chosen. Without it the dialog keeps what the person picks; with it, set the new one in `onWayChange`. |
+| `limits` | When the conversation ends by itself, said in the dialog. `inSettings`: that the limits are changed in your settings. |
+| `warnAutopilot` | Warn that actions run without questions, and offer "Start without autopilot". Asked even with `confirm: false`. |
+| `approvalModeName` | The name of the chat's own approval mode in that warning (default "Ask"). |
+| `confirm` | `false`: no dialog, the button starts at once (unless there is the warning). |
+| `buttonPlace` | `VoiceButtonPlace.send` (default): in the message box. `header`: a button of the header's own - take it when your `composerBuilder` does not draw the box it is given. A chat with `showComposer: false` has it in the header. |
+| `needsChat` | Something in the chat waits for the person (a question's form): the chat with the bar is shown in place of the screen. |
+| `disabled` | The button cannot be pressed. |
+
+- **`onStart` is called only by the person's tap and inside it**: the button (or "/voice" and its
+  Enter) when no dialog is needed, the dialog's Start, Retry after a failure (unless you give `onRetry`). It gets
+  a `VoiceStartChoice`: `way`, and `autopilot`, true only from Start under the warning. For a
+  button of your own call `screen.open(context)` in its tap.
+- **A press meant for Stop or Send never opens the microphone**: a press begun before the button
+  took their place, and any within 700 ms of it, starts nothing - the same where it comes back
+  after a conversation, under the finger that pressed End -; a key held down is one press.
+- **A double tap accepts nothing**: the dialog's buttons that start, a request's Allow, Retry
+  and an overheard line's Send take no press for their first 700 ms, each of them appearing under
+  a finger that may have meant another (Cancel, Deny, Stop and End work at once). `SettledPress`
+  does the same for a question of yours that opens from `onStart`, a consent before the first
+  sound for one.
+- **The microphone's indicator** is shown whenever `microphone` is not `off`: in the header, and in
+  the window's corner while a side panel, a sheet, a dialog or another page covers the chat or your
+  `headerBuilder` leaves the header's own out. It is the chat's: when you take the chat out of the
+  tree with the microphone open, show one of your own.
+- **A request for approval** (`VoiceViewState.approval`) is a card with Allow and Deny. The card with
+  the same id is then left out of the chat, so use the id of the chat's request. `allow` comes only
+  from a tap on Allow. With `auto` (an action that runs by itself after a wait) there is one button
+  that answers `deny`. `task` names the background task that asks.
+- **A failure** (`error`, or your own `problem`) is shown with what to do about it, Retry and Close;
+  closed, it stays closed until the next start.
+- `onMute` adds the microphone's switch: set `muted` in the state and stop listening yourself. Without
+  `onAutopilotOff` the header only says that autopilot is on.
+- `levels`, a `ValueListenable<double>` from 0 to 1, moves the circle and the wave without a new
+  state for each frame; without it they follow `state.level`.
+- Where both side panels leave a wide chat's column too thin (a tablet), the header's indicator
+  (and its button, with `buttonPlace: header`) has a row of its own under it.
+- A screen reader is told the state and a request's question, not each word heard or said. With
+  `MediaQuery.disableAnimations` nothing moves.
+- The words are the labels `voice.*`, in all 33 languages; `ways`, `auto` and a request's `title`,
+  `detail` and `say` are yours.
+
+For a screen of your own implement `AgentChatVoice` (in the main library) and give the parts to
+draw (`AgentChatVoiceParts`).
+
 ### Search in the panels
 
 The saved chats' panel has a **Search chats** field and the files' panel a **Search files** one.
