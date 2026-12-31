@@ -425,6 +425,9 @@ type Menu = 'commands' | 'model' | 'mode' | 'agents' | undefined
 /** ArrowDown / ArrowUp on a closed chip opens its menu (the menu button's keys). */
 const opensMenu = (key: string): boolean => key === 'ArrowDown' || key === 'ArrowUp'
 
+/** How long a press on the conversation's button starts nothing, after Stop or Send was there. */
+const VOICE_SETTLE_MS = 700
+
 let attachSeq = 0
 
 // useLayoutEffect warns during SSR; menus only exist in the browser anyway.
@@ -2024,6 +2027,32 @@ export const AgentComposer = ({
   const voiceOff = voiceEntry?.disabled || disabled
   const sendRef = useRef<HTMLButtonElement>(null)
   const voiceButtonRef = useRef<HTMLButtonElement>(null)
+  // The spot changes under a person's finger (a run that ends by itself takes Stop away), and a
+  // tap meant for Stop or Send must never open the microphone. `meant`: something a press may be
+  // meant for was there since it was last the conversation's; `since`: when it became that again;
+  // `pressedAt`: when the press now under way began.
+  const spot = useRef({ meant: false, since: -Infinity })
+  const pressedAt = useRef<number | undefined>(undefined)
+  useIsoLayoutEffect(() => {
+    // `busy` and `canSend` too: a conversation under way offers no button, but Stop is there.
+    if (!talks) spot.current.meant ||= voiceInSend || busy || canSend
+    else if (spot.current.meant) spot.current = { meant: false, since: performance.now() }
+  })
+  /** When the press behind this click began: now, for a click with none (a screen reader's). */
+  const pressStart = (): number => {
+    const at = pressedAt.current ?? performance.now()
+    pressedAt.current = undefined
+    return at
+  }
+  const pressDown = () => {
+    pressedAt.current = performance.now()
+  }
+  const keyDown = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    if (!e.repeat) pressDown()
+    // A key held down presses over and over: none of that is a new press of the person's.
+    else if (talks) e.preventDefault()
+  }
   useLayoutEffect(() => {
     const ref = voiceEntry?.buttonRef
     if (!ref) return
@@ -2725,7 +2754,12 @@ export const AgentComposer = ({
           <button
             type="button"
             className="awr-sendbtn awr-sendbtn--stop"
-            onClick={stopIt}
+            onClick={() => {
+              pressStart()
+              stopIt()
+            }}
+            onPointerDown={pressDown}
+            onKeyDown={keyDown}
             aria-label={L.stop}
           >
             <StopIcon size={16} />
@@ -2736,7 +2770,14 @@ export const AgentComposer = ({
             type="button"
             ref={sendRef}
             className={talks ? 'awr-sendbtn awr-voiceentry' : 'awr-sendbtn'}
-            onClick={talks ? (e) => voiceEntry!.onStart(e.currentTarget) : submit}
+            onClick={(e) => {
+              const began = pressStart()
+              if (!talks) submit()
+              else if (began - spot.current.since >= VOICE_SETTLE_MS)
+                voiceEntry!.onStart(e.currentTarget)
+            }}
+            onPointerDown={pressDown}
+            onKeyDown={keyDown}
             // While files are read it stays on (a press sends once they are chips, as Enter
             // does): a button that was the conversation's must not lose the focus by going off.
             disabled={talks ? voiceOff : !canSend && !(voiceInSend && reading > 0)}

@@ -65,6 +65,9 @@ export interface VoicePageApi {
   calls: () => string[]
   /** The level, past React (`levels`). */
   level: (level: number) => void
+  /** From now on the model says nothing: a run goes on until `release`. */
+  hold: () => void
+  release: () => void
 }
 
 const IDLE: VoiceViewState = {
@@ -127,14 +130,23 @@ const recognizer = () => ({
   },
 })
 
-const model = () =>
-  scriptedModel(({ system }) => {
+let held: Promise<void> | undefined
+let release = () => {}
+
+const model = () => {
+  const scripted = scriptedModel(({ system }) => {
     if (system.includes('You are the Planner'))
       return { text: JSON.stringify({ thought: 'ok', steps: [{ description: 'Answer' }] }) }
     if (system.includes('You are the Replanner'))
       return { text: JSON.stringify({ decision: 'finish', reason: 'done' }) }
     return { text: 'Понял, беру только декабрь.' }
   }).model
+  const generate = scripted.doGenerate.bind(scripted)
+  const stream = scripted.doStream.bind(scripted)
+  scripted.doGenerate = async (options) => (await held, generate(options))
+  scripted.doStream = async (options) => (await held, stream(options))
+  return scripted
+}
 
 type State = VoiceViewState & {
   needsChat?: boolean
@@ -269,6 +281,10 @@ const api: VoicePageApi = {
   set: (patch) => dispatch(patch),
   calls: () => [...calls],
   level: (level) => listener?.(level),
+  hold: () => {
+    held = new Promise((done) => (release = done))
+  },
+  release: () => release(),
 }
 
 declare global {

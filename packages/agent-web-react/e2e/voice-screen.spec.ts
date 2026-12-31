@@ -445,6 +445,98 @@ test('the button at the end of an empty box starts a conversation, and is Send o
   }
 })
 
+test('a press meant for Stop or Send never starts a conversation', async ({ page }) => {
+  await page.clock.install()
+  await page.goto(server.url)
+  await page.waitForFunction(() => Boolean(window.voice))
+  // The page's time stands still from here: it passes only as the test says.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  // The host leaves the state alone, so that each start is one more line of `calls`.
+  await page.evaluate(() => window.voice.mount({ manual: true, options: { confirm: false } }))
+  const button = talkSend(page)
+  const starts = async () => (await calls(page)).length
+  const hold = () => page.evaluate(() => window.voice.hold())
+  const release = () => page.evaluate(() => window.voice.release())
+  const run = async () => {
+    await hold()
+    await box(page).fill('take December only')
+    await box(page).press('Enter')
+    await expect(button).toHaveAccessibleName(defaultLabels.stop)
+  }
+  // The run needs the page's timers to end: they go on in small steps, so that the pause after the
+  // change has barely begun when this returns.
+  const ended = () =>
+    expect
+      .poll(async () => (await page.clock.runFor(10), button.getAttribute('aria-label')))
+      .toBe(L.title)
+  const over = async () => {
+    await release()
+    await ended()
+  }
+
+  // An empty box at page load: at once.
+  await button.click()
+  expect(await starts()).toBe(1)
+
+  // Stop, pressed just as the run ended by itself: nothing, and the button is as ever.
+  await run()
+  await over()
+  await button.click()
+  await button.focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press(' ')
+  expect(await starts()).toBe(1)
+  await expect(button).toBeEnabled()
+  await expect(button).toBeFocused()
+  await page.clock.runFor(600)
+  await button.click()
+  expect(await starts()).toBe(1)
+  await page.clock.runFor(100)
+  await button.click()
+  expect(await starts()).toBe(2)
+  await button.press('Enter')
+  expect(await starts()).toBe(3)
+
+  // Send pressed twice, the run over at once.
+  await box(page).fill('take December only')
+  await button.click()
+  await ended()
+  await button.click()
+  expect(await starts()).toBe(3)
+
+  // A press begun on Stop never counts, however late it is let go: a pointer's, then a key's.
+  for (const [down, up] of [
+    [() => page.mouse.down(), () => page.mouse.up()],
+    [() => page.keyboard.down(' '), () => page.keyboard.up(' ')],
+  ]) {
+    await run()
+    await button.hover()
+    await button.focus()
+    await down!()
+    await over()
+    await page.clock.runFor(1000)
+    await up!()
+    expect(await starts()).toBe(3)
+  }
+
+  // Enter held down on Stop repeats on the button it turned into: nothing.
+  await run()
+  await button.focus()
+  await page.keyboard.down('Enter')
+  await over()
+  await page.clock.runFor(1000)
+  await page.keyboard.down('Enter')
+  await page.keyboard.up('Enter')
+  expect(await starts()).toBe(3)
+
+  // "/voice" is a command of its own, not a press on the button: at once.
+  await run()
+  await over()
+  await box(page).fill('/voice')
+  await box(page).press('Enter')
+  expect(await starts()).toBe(4)
+})
+
 test('"toolbar": a button of its own beside the voice message button; Send stays Send', async ({
   page,
 }) => {
