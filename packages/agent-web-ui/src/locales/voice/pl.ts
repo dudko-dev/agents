@@ -60,6 +60,10 @@ export const catalog: VoiceWordsCatalog = {
   startedOnly:
     'Praca rozpoczęta: {titles}. Potem coś poszło nie tak z moją odpowiedzią. Jeśli chodziło o coś jeszcze, powiedz to ponownie.',
   tasksGoOn: 'W tle trwa praca: {titles}. Zmiana, która wymaga zgody, czeka na nią na ekranie.',
+  budgetUsedUp:
+    'Budżet tokenów zadań w tle się wyczerpał, więc zakończyły się wcześniej. Kontynuować z nowym?',
+  budgetMore: 'Tak',
+  budgetEnough: 'Nie',
 }
 
 export const words = voiceWordsFromCatalog(catalog)

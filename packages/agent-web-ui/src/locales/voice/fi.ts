@@ -61,6 +61,10 @@ export const catalog: VoiceWordsCatalog = {
   startedOnly:
     'Työ on alkanut: {titles}. Sitten vastauksessani meni jokin pieleen. Jos pyysit muutakin, sano se uudelleen.',
   tasksGoOn: 'Työ jatkuu taustalla: {titles}. Lupaasi tarvitseva muutos odottaa sitä näytöllä.',
+  budgetUsedUp:
+    'Taustatehtävien tokenibudjetti on käytetty, joten ne päättyivät ennen aikojaan. Jatketaanko uudella?',
+  budgetMore: 'Kyllä',
+  budgetEnough: 'Ei',
 }
 
 export const words = voiceWordsFromCatalog(catalog)

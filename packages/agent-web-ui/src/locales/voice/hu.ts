@@ -61,6 +61,10 @@ export const catalog: VoiceWordsCatalog = {
     'A munka elkezdődött: {titles}. Aztán valami hiba történt a válaszommal. Ha mást is kért, mondja el újra.',
   tasksGoOn:
     'A háttérben folytatódik a munka: {titles}. Az engedélyre váró módosítás a képernyőn várja a döntését.',
+  budgetUsedUp:
+    'A háttérfeladatok tokenkerete elfogyott, ezért korábban befejeződtek. Folytassam egy újjal?',
+  budgetMore: 'Igen',
+  budgetEnough: 'Nem',
 }
 
 export const words = voiceWordsFromCatalog(catalog)

@@ -61,6 +61,10 @@ export const catalog: VoiceWordsCatalog = {
     'Mwen kòmanse: {titles}. Apre sa, te gen yon pwoblèm ak repons mwen. Si ou te mande lòt bagay, di l ankò.',
   tasksGoOn:
     'Travay la ap kontinye an background: {titles}. Yon chanjman ki bezwen pèmisyon ou ap tann li sou ekran an.',
+  budgetUsedUp:
+    'Bidjè token travay nan background yo fini, kidonk yo te fini pi bonè. Èske m kontinye ak yon nouvo?',
+  budgetMore: 'Wi',
+  budgetEnough: 'Non',
 }
 
 export const words = voiceWordsFromCatalog(catalog)

@@ -107,6 +107,9 @@ export const voiceWordsFromCatalog = (catalog: VoiceWordsCatalog): VoiceChatWord
       kept ? say('gaveUpKept', { back: quoted(takeBackPhrases[0]) }) : say('gaveUp'),
     startedOnly: (titles) => say('startedOnly', all(titles)),
     tasksGoOn: (titles) => say('tasksGoOn', all(titles)),
+    budgetUsedUp: say('budgetUsedUp'),
+    budgetMore: say('budgetMore'),
+    budgetEnough: say('budgetEnough'),
     // English too: the words most people say to a machine in any language.
     stopPhrases: phrases('stopPhrases', 'stop'),
     takeBackPhrases,

@@ -61,6 +61,10 @@ export const catalog: VoiceWordsCatalog = {
     'E nisa: {titles}. Pastaj diçka shkoi keq me përgjigjen time. Nëse kërkuat diçka tjetër, thojeni përsëri.',
   tasksGoOn:
     'Puna vazhdon në sfond: {titles}. Një ndryshim që kërkon lejen tuaj po e pret në ekran.',
+  budgetUsedUp:
+    'Buxheti i tokenëve të detyrave në sfond mbaroi, prandaj ato përfunduan më herët. Të vazhdoj me një të ri?',
+  budgetMore: 'Po',
+  budgetEnough: 'Jo',
 }
 
 export const words = voiceWordsFromCatalog(catalog)

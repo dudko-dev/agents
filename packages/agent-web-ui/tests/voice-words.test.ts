@@ -112,6 +112,8 @@ describe('the words of a voice conversation in 33 languages', () => {
     for (const key of ['actionOfTask', 'questionOfTask'] as const)
       assert.equal(english[key]('a', 'b'), defaults[key]('a', 'b'))
     for (const kept of [true, false]) assert.equal(english.gaveUp(kept), defaults.gaveUp(kept))
+    for (const key of ['budgetUsedUp', 'budgetMore', 'budgetEnough'] as const)
+      assert.equal(english[key], defaults[key])
     for (const key of ['stopPhrases', 'takeBackPhrases', 'autopilotOffPhrases'] as const)
       for (const phrase of defaults[key])
         assert.ok(isVoicePhrase(phrase, english[key]), `${key}: ${phrase}`)

@@ -61,6 +61,10 @@ export const catalog: VoiceWordsCatalog = {
     'Qallarirqani: {titles}. Chaymanta kutichiyniy pantarqan. Hukta mañakurqanki chayqa, huk kutita niy.',
   tasksGoOn:
     'Llamkay qhipapi puririchkanraqmi: {titles}. Saqillasqaykita munaq tikrayqa pantallapi suyachkan.',
+  budgetUsedUp:
+    'Qhipapi ruwaykunapa token qullqin tukurqunña, chayrayku ñawpaqraq tukurqanku. Musuqwanchu qatisaq?',
+  budgetMore: 'Arí',
+  budgetEnough: 'Manam',
 }
 
 export const words = voiceWordsFromCatalog(catalog)

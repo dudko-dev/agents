@@ -62,6 +62,10 @@ export const catalog: VoiceWordsCatalog = {
     'Ξεκίνησα: {titles}. Μετά κάτι πήγε στραβά με την απάντησή μου. Αν ζητήσατε κάτι ακόμη, πείτε το ξανά.',
   tasksGoOn:
     'Η δουλειά συνεχίζεται στο παρασκήνιο: {titles}. Μια αλλαγή που χρειάζεται την άδειά σας την περιμένει στην οθόνη.',
+  budgetUsedUp:
+    'Το όριο tokens των εργασιών παρασκηνίου εξαντλήθηκε και τελείωσαν νωρίτερα. Να συνεχίσω με νέο όριο;',
+  budgetMore: 'Ναι',
+  budgetEnough: 'Όχι',
 }
 
 export const words = voiceWordsFromCatalog(catalog)

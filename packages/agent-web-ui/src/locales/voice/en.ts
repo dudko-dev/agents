@@ -62,6 +62,10 @@ export const catalog = {
     'I have started: {titles}. Then something went wrong with my answer; if you asked for more, say it again.',
   tasksGoOn:
     'Still working in the background: {titles}. A change that needs your approval waits for it on the screen.',
+  budgetUsedUp:
+    'The token budget for the background tasks of this conversation is used up, so they ended early. Do you want to go on with a new one?',
+  budgetMore: 'Yes',
+  budgetEnough: 'No',
 }
 
 export const words = voiceWordsFromCatalog(catalog)
