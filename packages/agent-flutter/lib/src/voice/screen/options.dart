@@ -49,10 +49,22 @@ class VoiceStartChoice {
   String toString() => 'VoiceStartChoice(way: $way, autopilot: $autopilot)';
 }
 
+/// Where the button into a conversation stands (the web's `VoiceButtonPlace`, without its
+/// 'toolbar').
+enum VoiceButtonPlace {
+  /// In the message box, in Send's place while there is nothing to send. A host whose
+  /// `composerBuilder` does not draw the box it is given takes [header] instead.
+  send,
+
+  /// In the chat's header. A chat without the message box has it there.
+  header,
+}
+
 /// How the screen behaves; a new one is set as `VoiceScreenController.options`.
 @immutable
 class VoiceScreenOptions {
   const VoiceScreenOptions({
+    this.buttonPlace = VoiceButtonPlace.send,
     this.ways = const [],
     this.way,
     this.limits,
@@ -62,6 +74,9 @@ class VoiceScreenOptions {
     this.needsChat = false,
     this.disabled = false,
   });
+
+  /// Where the button into a conversation stands (default: in the message box, in Send's place).
+  final VoiceButtonPlace buttonPlace;
 
   /// The ways to talk; with more than one the dialog lets the person choose.
   final List<VoiceScreenWay> ways;
@@ -90,6 +105,7 @@ class VoiceScreenOptions {
   final bool disabled;
 
   VoiceScreenOptions copyWith({
+    VoiceButtonPlace? buttonPlace,
     List<VoiceScreenWay>? ways,
     String? way,
     VoiceScreenLimits? limits,
@@ -99,6 +115,7 @@ class VoiceScreenOptions {
     bool? needsChat,
     bool? disabled,
   }) => VoiceScreenOptions(
+    buttonPlace: buttonPlace ?? this.buttonPlace,
     ways: ways ?? this.ways,
     way: way ?? this.way,
     limits: limits ?? this.limits,

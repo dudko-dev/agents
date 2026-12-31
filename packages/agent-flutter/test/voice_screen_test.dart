@@ -637,7 +637,10 @@ void main() {
         expect(find.text(voiceStatusText(voiceFailed, l)), findsOneWidget);
         expect(find.text(voiceHintText(voiceFailed, l)), findsOneWidget);
         expect(voiceKey('retry'), findsOneWidget);
-        expect(voiceKey('entry'), findsOneWidget, reason: 'the microphone is off');
+        // The failure's screen or bar stands where the message box is: Retry is the way on, and
+        // the message box's button is back once the failure is put away.
+        expect(voiceKey('entry'), findsNothing);
+        expect(voiceKey('dismiss'), findsOneWidget);
       }
     });
 
@@ -647,6 +650,7 @@ void main() {
         await r.pump(size: size);
         await r.tap(voiceKey('dismiss'));
         expect(r.calls, ['dismiss']);
+        expect(voiceKey('entry'), findsOneWidget, reason: 'the way in is back');
         Finder shown() => find.byWidgetPredicate(
           (w) => w.key == const ValueKey('voice-screen') || w.key == const ValueKey('voice-dock'),
         );

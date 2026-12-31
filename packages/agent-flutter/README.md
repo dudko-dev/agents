@@ -940,9 +940,10 @@ ends; show it while there is anything in it. `stopTask(id)` is for a Stop button
 #### The screen of a conversation
 
 `package:dudko_agent_flutter/voice_screen.dart` draws a conversation in the chat. Give
-`AgentChat` a `VoiceScreenController`: it adds a headphones button to the header, and while the
-microphone is not off an indicator with the time instead of it. On a wide chat a bar stands in the
-message box's place; on a narrow or low one the conversation has a screen of its own, over the
+`AgentChat` a `VoiceScreenController`: a headphones button stands in the message box in Send's
+place while there is nothing to send, "/voice" does the same (also while the agent works), and
+while the microphone is not off the header has an indicator with the time. On a wide chat a bar
+stands in the message box's place; on a narrow or low one the conversation has a screen of its own, over the
 messages. It draws the state you give it and reports taps; it opens no microphone and runs no
 agent.
 
@@ -1022,14 +1023,17 @@ Dispose the controller after the chat that shows it. Its options (`VoiceScreenOp
 | `limits` | When the conversation ends by itself, said in the dialog. `inSettings`: that the limits are changed in your settings. |
 | `warnAutopilot` | Warn that actions run without questions, and offer "Start without autopilot". Asked even with `confirm: false`. |
 | `approvalModeName` | The name of the chat's own approval mode in that warning (default "Ask"). |
-| `confirm` | `false`: no dialog, the header's button starts at once (unless there is the warning). |
+| `confirm` | `false`: no dialog, the button starts at once (unless there is the warning). |
+| `buttonPlace` | `VoiceButtonPlace.send` (default): in the message box. `header`: a button of the header's own - take it when your `composerBuilder` does not draw the box it is given. A chat with `showComposer: false` has it in the header. |
 | `needsChat` | Something in the chat waits for the person (a question's form): the chat with the bar is shown in place of the screen. |
 | `disabled` | The button cannot be pressed. |
 
-- **`onStart` is called only by the person's tap and inside it**: the header's button when no
-  dialog is needed, the dialog's Start, Retry after a failure (unless you give `onRetry`). It gets
+- **`onStart` is called only by the person's tap and inside it**: the button (or "/voice" and its
+  Enter) when no dialog is needed, the dialog's Start, Retry after a failure (unless you give `onRetry`). It gets
   a `VoiceStartChoice`: `way`, and `autopilot`, true only from Start under the warning. For a
   button of your own call `screen.open(context)` in its tap.
+- **A press meant for Stop or Send never opens the microphone**: a press begun before the button
+  took their place, and any within 700 ms of it, starts nothing; a key held down is one press.
 - **The microphone's indicator** is shown whenever `microphone` is not `off`: in the header, and in
   the window's corner while a side panel, a sheet, a dialog or another page covers the chat or your
   `headerBuilder` leaves the header's own out. It is the chat's: when you take the chat out of the
@@ -1044,8 +1048,8 @@ Dispose the controller after the chat that shows it. Its options (`VoiceScreenOp
   `onAutopilotOff` the header only says that autopilot is on.
 - `levels`, a `ValueListenable<double>` from 0 to 1, moves the circle and the wave without a new
   state for each frame; without it they follow `state.level`.
-- Where both side panels leave a wide chat's column too thin (a tablet), the header's button and
-  indicator have a row of their own under it.
+- Where both side panels leave a wide chat's column too thin (a tablet), the header's indicator
+  (and its button, with `buttonPlace: header`) has a row of its own under it.
 - A screen reader is told the state and a request's question, not each word heard or said. With
   `MediaQuery.disableAnimations` nothing moves.
 - The words are the labels `voice.*`, in all 33 languages; `ways`, `auto` and a request's `title`,

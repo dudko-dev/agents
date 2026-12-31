@@ -1812,7 +1812,11 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
         _historyShown = historyOpen;
         _historyBuilt = history && _historyChoice != false && (historyOpen || _historyBuilt);
         final low = box.maxHeight <= lowChat;
-        final talk = widget.voice?.parts(context, compact: narrow || low);
+        final talk = widget.voice?.parts(
+          context,
+          compact: narrow || low,
+          composer: widget.showComposer,
+        );
         final main = _main(
           context,
           t,
@@ -2216,10 +2220,15 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
           // Saved chats: "/new" is the list's "New chat", whether the list is shown or not.
           onNewChat: widget.history == null ? null : _newChat,
           newChatDisabled: several ? false : null,
+          onVoice: switch (talk?.entry) {
+            final entry? when !entry.disabled => entry.onStart,
+            _ => null,
+          },
         ),
         ...widget.commands,
       ],
       showCommands: widget.showCommands,
+      voiceEntry: talk?.entry,
       model: widget.model,
       thinking: thinkingChip,
       longText: widget.longText,
@@ -2529,11 +2538,12 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
             ?notHere,
             // A header of the host's own or none, or one with no room: the conversation's indicator
             // has a row.
-            if ((header == null || below) && talk != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-                child: Align(alignment: AlignmentDirectional.centerEnd, child: talk.header),
-              ),
+            if (header == null || below)
+              if (talk?.header case final own?)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+                  child: Align(alignment: AlignmentDirectional.centerEnd, child: own),
+                ),
             Expanded(
               child: Stack(
                 fit: StackFit.expand,

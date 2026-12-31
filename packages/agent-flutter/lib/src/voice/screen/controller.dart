@@ -115,6 +115,8 @@ class VoiceScreenController extends ChangeNotifier implements AgentChatVoice {
   final _barFocus = FocusNode(debugLabel: 'voice bar', skipTraversal: true);
   final _headFocus = FocusNode(debugLabel: 'voice header', canRequestFocus: false);
   final _entryFocus = FocusNode(debugLabel: 'voice entry');
+  // The conversation was asked for from the message box's button, which the keyboard was on.
+  var _fromEntry = false;
   FocusNode? _held;
 
   /// The one rule of the indicator: whatever else is shown, it is there while this is true.
@@ -137,6 +139,10 @@ class VoiceScreenController extends ChangeNotifier implements AgentChatVoice {
     if (_on) {
       _wasOn = true;
       _putAway = false;
+      if (_fromEntry) {
+        _fromEntry = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _takeFocus());
+      }
       // Begun, by these buttons or by other means: the dialog does not come back after it.
       _closeDialog();
     } else if (_phase == VoicePhase.off) {
@@ -185,7 +191,9 @@ class VoiceScreenController extends ChangeNotifier implements AgentChatVoice {
         if (shown()) _start(choice);
       },
       onCancel: () {
-        if (shown()) _closeDialog();
+        if (!shown()) return;
+        _fromEntry = false;
+        _closeDialog();
       },
       onWayChange: onWayChange,
     );
@@ -262,6 +270,17 @@ class VoiceScreenController extends ChangeNotifier implements AgentChatVoice {
     }
   }
 
+  /// The conversation began from the message box, where the button is gone now (or is Send): the
+  /// focus goes to what took over, unless the person has put it elsewhere.
+  void _takeFocus() {
+    if (_disposed || _screenFocus.hasFocus || _barFocus.hasFocus || _headFocus.hasFocus) return;
+    final at = FocusManager.instance.primaryFocus;
+    if (at != null && at is! FocusScopeNode && at != _entryFocus) return;
+    for (final node in [_screenFocus, _barFocus]) {
+      if (node.parent != null && node.canRequestFocus) return node.requestFocus();
+    }
+  }
+
   // ── the parts ──
 
   VoiceActions get _actions => VoiceActions(
@@ -273,7 +292,7 @@ class VoiceScreenController extends ChangeNotifier implements AgentChatVoice {
   );
 
   @override
-  AgentChatVoiceParts parts(BuildContext context, {required bool compact}) {
+  AgentChatVoiceParts parts(BuildContext context, {required bool compact, bool composer = true}) {
     // The layout may change with this drawing, and a view with it.
     _noteFocus();
     final screen = !_text && compact && !_chat && !_options.needsChat;
@@ -291,11 +310,28 @@ class VoiceScreenController extends ChangeNotifier implements AgentChatVoice {
     } else {
       (toggle, action) = (null, null);
     }
+    final place = composer ? _options.buttonPlace : VoiceButtonPlace.header;
+    final inBox = place == VoiceButtonPlace.send;
     return AgentChatVoiceParts(
       active: _on,
       // What this view asks about is not asked a second time by the transcript.
       approvalId: active ? asked?.id : null,
-      header: _VoiceHead(controller: this, compact: compact, onPressed: toggle, action: action),
+      entry: _on || !inBox
+          ? null
+          : AgentChatVoiceEntry(
+              onStart: () {
+                final chat = _host;
+                _fromEntry = _entryFocus.hasFocus;
+                open(chat != null && chat.mounted ? chat : context);
+              },
+              label: AgentLabels.of(context).t('voice.title'),
+              icon: VoiceIcons.headphones,
+              disabled: _options.disabled,
+              focusNode: _entryFocus,
+            ),
+      header: !_on && inBox
+          ? null
+          : _VoiceHead(controller: this, compact: compact, onPressed: toggle, action: action),
       screen: active && screen
           ? Focus(
               key: const ValueKey('voice-screen'),
