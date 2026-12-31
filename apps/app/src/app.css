@@ -175,8 +175,13 @@ h1 {
   font-size: 15px;
 }
 
+/* The message box stands on the home indicator, and keeps off the window's edge where there is
+   none (a browser tab, a computer). */
 .app .awr-chat__footer {
-  padding-bottom: env(safe-area-inset-bottom, 0);
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px);
+}
+.app .awr-chat--short .awr-chat__footer {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 4px);
 }
 
 /* A phone on its side: the side panels (they lie over the chat, at its edges) keep clear of the
