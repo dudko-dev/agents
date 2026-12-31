@@ -941,6 +941,69 @@ void main() {
     expect((h.config.media!.imageModel! as ImageModel).modelId, 'gemini-3-pro-image');
   });
 
+  testWidgets('a picture a provider refused is said under the answer, in the app\'s words', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final gemini = ScriptedGemini();
+    var asked = false;
+    var pictures = 0;
+    final client = MockClient((r) async {
+      if (r.url.path.contains('-image')) {
+        pictures++;
+        return http.Response('{"error":{"message":"words of the provider"}}', 429);
+      }
+      if (!asked && r.body.contains('You are the EXECUTOR') && r.body.contains('generate_image')) {
+        asked = true;
+        final chunk = jsonEncode({
+          'candidates': [
+            {
+              'content': {
+                'role': 'model',
+                'parts': [
+                  {
+                    'functionCall': {
+                      'name': 'generate_image',
+                      'args': {'prompt': 'a bicycle'},
+                    },
+                  },
+                ],
+              },
+              'finishReason': 'STOP',
+            },
+          ],
+        });
+        return r.url.path.contains('stream')
+            ? http.Response('data: $chunk\n\n', 200, headers: {'content-type': 'text/event-stream'})
+            : http.Response(chunk, 200, headers: {'content-type': 'application/json'});
+      }
+      final copy = http.Request(r.method, r.url)
+        ..headers.addAll(r.headers)
+        ..bodyBytes = r.bodyBytes;
+      return http.Response.fromStream(await gemini.client.send(copy));
+    });
+    await pumpApp(tester, h, modelClient: client);
+    // The picture without being asked about each.
+    chatOf(tester).controller.setApprovalMode('autopilot');
+    await runTo(tester, chatOf(tester).controller, 'Draw a bicycle');
+    await settle(tester);
+    expect(pictures, 1);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('image-refused')),
+        matching: find.text(
+          'The picture was not made. The provider refused for now (429): too many requests, '
+          'or the quota is used up.',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('words of the provider'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+    await tester.pump(const Duration(minutes: 3));
+  });
+
   testWidgets('Voice: voice messages through OpenAI\'s speech-to-text, with its bound key', (
     tester,
   ) async {

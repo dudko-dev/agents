@@ -88,6 +88,7 @@ import 'decisions/decision_ui.dart';
 import 'ondevice/device_option_picker.dart';
 import 'pictures/device_image_line.dart';
 import 'pictures/pictures.dart';
+import 'pictures/refused.dart';
 import 'pictures/pictures_ui.dart';
 import 'search/tools.dart';
 import 'self_settings.dart';
@@ -482,6 +483,9 @@ class DemoAppState extends State<DemoApp> {
 
   /// The searches that did not run, per run: said under its answer.
   final Map<String, List<SearchFailure>> _searchFailures = {};
+
+  /// By run: why its pictures were not made.
+  final Map<String, Set<String>> _imageRefusals = {};
 
   /// The models the key could not use, per run (`useUnavailableRun`).
   final Map<String, List<UnavailableModel>> _unavailable = {};
@@ -1959,6 +1963,13 @@ class DemoAppState extends State<DemoApp> {
     setState(() => (_searchFailures[run] ??= []).add(failure));
   }
 
+  /// A picture a provider did not make: under the answer of the run that asked for it.
+  void _imageRefused(String reason) {
+    final run = _runs.current?.id;
+    if (!mounted || run == null) return;
+    setState(() => (_imageRefusals[run] ??= {}).add(reason));
+  }
+
   /// The connected provider a model call goes to, by the origin of its endpoint (its region's).
   String? _providerOfUrl(Uri url) {
     for (final p in _cloudConnected) {
@@ -2154,6 +2165,14 @@ class DemoAppState extends State<DemoApp> {
       }
     }
     if (model == null) image = null;
+    // A provider's refusal is said under the answer; this device's model says its own.
+    if (model is ImageModel && !onDevice) {
+      model = WatchedImageModel(
+        model,
+        ownServer: isServerProvider(image!.provider),
+        onRefused: _imageRefused,
+      );
+    }
     // Voice messages: an audio attachment transcribed by the speech-to-text model first
     // (`media.transcriptionModel`), its key read from the vault bound to its provider at each call.
     final stt = _settings.voiceMessages ? _sttChoice : null;
@@ -4264,6 +4283,7 @@ class DemoAppState extends State<DemoApp> {
       _stack = [];
       _tab = 'providers';
       _searchFailures.clear();
+      _imageRefusals.clear();
       _unavailable.clear();
     });
     await _store.save(_settings);
@@ -5826,13 +5846,14 @@ class DemoAppState extends State<DemoApp> {
               : (unavailable ?? _runError(context, c, m));
           final above = m.error ? null : unavailable;
           final failed = _searchFailures[run];
+          final refused = _imageRefusals[run];
           // It says it saved a file this answer never wrote (`app/unwritten_claim.dart`).
           final claimed =
               !m.isUser &&
               !m.pending &&
               !m.error &&
               unwrittenClaims(m.content, writtenPaths(m)).isNotEmpty;
-          if ((failed == null || failed.isEmpty) && above == null && !claimed) return content;
+          if (failed == null && refused == null && above == null && !claimed) return content;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -5843,7 +5864,20 @@ class DemoAppState extends State<DemoApp> {
                 const SizedBox(height: 8),
                 Note(tr('chat.noFileWritten'), key: const ValueKey('no-file-written')),
               ],
-              if (failed != null && failed.isNotEmpty) ...[
+              if (refused != null) ...[
+                const SizedBox(height: 8),
+                Semantics(
+                  key: const ValueKey('image-refused'),
+                  liveRegion: true,
+                  child: Gapped(
+                    gap: 8,
+                    children: [
+                      for (final reason in refused) AppNote(tr('img.refused', {'reason': reason})),
+                    ],
+                  ),
+                ),
+              ],
+              if (failed != null) ...[
                 const SizedBox(height: 8),
                 SearchFailedNotice(
                   failures: failed,
