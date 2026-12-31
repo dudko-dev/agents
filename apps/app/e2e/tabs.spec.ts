@@ -575,7 +575,8 @@ test('the tab that runs the chat closes mid-run: the other tab notices and says 
     'The tab where the assistant was working on this chat closed before it finished.',
   )
   await expect(stopButton(b)).toHaveCount(0)
-  await expect(b.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
+  // The button at the end of the message box is back (a conversation's while the box is empty).
+  await expect(b.locator('.awr-toolbar > .awr-sendbtn')).toBeVisible()
   never.open()
 })
 

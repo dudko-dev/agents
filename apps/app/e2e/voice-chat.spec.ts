@@ -303,6 +303,42 @@ test('on from the start: consent, the dialog, talk; the words are ordinary messa
   await consent(page).getByRole('button', { name: 'Cancel' }).click()
 })
 
+test('the way in is the message box’s, not the header’s; "/voice" opens the same dialog', async ({
+  page,
+}) => {
+  await mockGemini(page, script(), { transcribe: () => '' })
+  await open(page)
+  await turnOn(page)
+  await expect(page.locator('.awr-chat__header .awr-voiceentry')).toHaveCount(0)
+  await expect(page.locator('.awr-composer2 .awr-voiceentry')).toHaveCount(1)
+
+  const command = page.getByRole('option', { name: /^\/voice/ })
+  await box(page).fill('/voi')
+  await expect(command).toContainText('Start a voice conversation')
+  await box(page).press('Enter')
+  await startDialog(page).getByRole('button', { name: 'Start', exact: true }).click()
+  await consent(page).getByRole('button', { name: 'Allow and start' }).click()
+  await expect.poll(() => live(page)).toBe(1)
+  await expect(page.locator('.awr-msg--user')).toHaveCount(0)
+
+  // Not offered while it goes.
+  await page.getByRole('button', { name: 'Text', exact: true }).click()
+  await box(page).fill('/')
+  await expect(page.getByRole('option', { name: /^\/new/ })).toBeVisible()
+  await expect(command).toHaveCount(0)
+  await box(page).fill('')
+  await end(page).click()
+  await expect.poll(() => live(page)).toBe(0)
+
+  // Picked from the list, agreed to before: the dialog's Start is the only tap left.
+  await box(page).fill('/voi')
+  await command.click()
+  await startDialog(page).getByRole('button', { name: 'Start', exact: true }).click()
+  await expect.poll(() => live(page)).toBe(1)
+  await end(page).click()
+  await expect.poll(() => live(page)).toBe(0)
+})
+
 test('words not said to the assistant are shown, not sent, until the person sends them', async ({
   page,
 }) => {
