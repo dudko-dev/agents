@@ -6,7 +6,8 @@ import { test } from 'node:test'
 import { createVoiceChat } from '../dist/voice-session.js'
 import { fakeRealtime } from './helpers/openai-realtime.ts'
 import { fakeClock, settled } from './helpers/voice.ts'
-import { ANSWER, chatOf, turn } from './helpers/voice-chat.ts'
+import { ANSWER, chatOf, turn, until } from './helpers/voice-chat.ts'
+import { taskChat } from './helpers/voice-tasks.ts'
 
 const liveChat = async (c: Awaited<ReturnType<typeof chatOf>>, over: object = {}) => {
   const clock = fakeClock()
@@ -49,8 +50,8 @@ const liveChat = async (c: Awaited<ReturnType<typeof chatOf>>, over: object = {}
       socket().end(text)
       await flush(800)
     },
-    async call(id: string, name: string) {
-      socket().call(id, name)
+    async call(id: string, name: string, args: object = {}) {
+      socket().call(id, name, args)
       socket().done()
       await flush()
     },
@@ -158,4 +159,41 @@ test('each live model gets a microphone of its own rate', async () => {
     code.map((text) => /sampleRate \/ (\d+)/.exec(text)?.[1]),
     ['24000', '16000', '16000'],
   )
+})
+
+test('background tasks run over it, with the functions as JSON Schema', async () => {
+  const c = await taskChat()
+  const h = await liveChat(c as never, { tasks: {} })
+  const tools = h.socket().setup.tools as any[]
+  assert.deepEqual(
+    tools.map((f) => f.name),
+    [
+      'task_start',
+      'task_status',
+      'task_steer',
+      'task_stop',
+      'task_result',
+      'answer_question',
+      'autopilot_off',
+      'not_for_me',
+    ],
+  )
+  // OpenAI takes JSON Schema, not Google's spelling of it.
+  assert.equal(tools[0].parameters.type, 'object')
+  assert.equal(tools[0].parameters.properties.title.type, 'string')
+  assert.equal(tools[3].parameters.properties.all.type, 'boolean')
+  await h.ask('write notes')
+  await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
+  assert.equal(JSON.parse(h.outputs()[0].output).ok, true)
+  await until(
+    () => {
+      void h.clock.advance(0)
+      return h.voice.getSnapshot().tasks[0]?.state === 'done'
+    },
+    'the task done',
+    5000,
+  )
+  assert.deepEqual(c.ran, ['fs_write notes'])
+  h.voice.dispose()
+  c.chat.dispose()
 })
