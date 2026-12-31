@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `McpServersPanel` asks before a server is removed, with its headers and sign-in;
+  `confirmRemove` asks in the host's own way instead.
 - `McpServersPanel`: "Always allow" on a tool that may delete or change data is warned first and
   kept only on the second press.
 - `pickerRows`, `PickerModel`, `togglePin`, `withRecent`, `pinnedMax` and `recentMax` are exported:

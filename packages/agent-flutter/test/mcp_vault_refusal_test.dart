@@ -107,14 +107,20 @@ void main() {
         home: Scaffold(body: McpServersPanel(servers: m)),
       ),
     );
+    // Asked first, each time.
+    Future<void> remove() async {
+      await tester.tap(find.text('Remove this server'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('mcp-remove-yes')));
+      await tester.pumpAndSettle();
+    }
+
     vault.refuseDelete = true;
-    await tester.tap(find.text('Remove this server'));
-    await tester.pumpAndSettle();
+    await remove();
     expect(tester.takeException(), isNull);
     expect(find.textContaining('the keychain is locked'), findsOneWidget);
     vault.refuseDelete = false;
-    await tester.tap(find.text('Remove this server'));
-    await tester.pumpAndSettle();
+    await remove();
     expect(find.text('docs'), findsNothing);
   });
 }

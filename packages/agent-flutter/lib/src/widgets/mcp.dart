@@ -671,6 +671,7 @@ class McpServersPanel extends StatefulWidget {
     this.prefill,
     this.onPrefillUsed,
     this.scrolls = true,
+    this.confirmRemove,
   });
   final McpServers servers;
   final bool showAdd;
@@ -700,6 +701,10 @@ class McpServersPanel extends StatefulWidget {
   /// focused, ready for a key. Taken once: [onPrefillUsed] says so, and the host forgets it.
   final McpPrefill? prefill;
   final VoidCallback? onPrefillUsed;
+
+  /// Asks before a server is removed, with its headers and sign-in; true removes it. The panel
+  /// asks by itself: a host gives this to ask in its own way (to stop what is answering first).
+  final Future<bool> Function(BuildContext context, McpServerSpec server)? confirmRemove;
 
   @override
   State<McpServersPanel> createState() => _McpServersPanelState();
@@ -796,7 +801,12 @@ class _McpServersPanelState extends State<McpServersPanel> {
                 // Keyed: a server added or removed moves the others, and each keeps what is open.
                 key: ValueKey('mcp-card-${s.spec.name}'),
                 padding: const EdgeInsets.only(bottom: 10),
-                child: _ServerCard(servers: widget.servers, view: s, offerApps: widget.offerApps),
+                child: _ServerCard(
+                  servers: widget.servers,
+                  view: s,
+                  offerApps: widget.offerApps,
+                  confirmRemove: widget.confirmRemove,
+                ),
               ),
             if (formOpen && _prefill == null)
               _form()
@@ -821,7 +831,29 @@ class _McpServersPanelState extends State<McpServersPanel> {
 }
 
 class _ServerCard extends StatelessWidget {
-  const _ServerCard({required this.servers, required this.view, required this.offerApps});
+  const _ServerCard({
+    required this.servers,
+    required this.view,
+    required this.offerApps,
+    this.confirmRemove,
+  });
+  final Future<bool> Function(BuildContext context, McpServerSpec server)? confirmRemove;
+
+  Future<void> _remove(BuildContext context) async {
+    final spec = view.spec;
+    final l = AgentLabels.of(context);
+    final sure = confirmRemove != null
+        ? await confirmRemove!(context, spec)
+        : await chatConfirm(
+            context,
+            key: const ValueKey('mcp-remove'),
+            words: l.t('mcpRemoveConfirm', {'name': spec.name}),
+            confirm: l.t('mcpRemove'),
+            confirmKey: const ValueKey('mcp-remove-yes'),
+          );
+    if (sure) await servers.remove(spec.name).catchError((Object _) {});
+  }
+
   final McpServers servers;
   final McpServerView view;
   final bool offerApps;
@@ -978,7 +1010,7 @@ class _ServerCard extends StatelessWidget {
                 danger: true,
                 minHeight: 36,
                 fontSize: 14,
-                onPressed: () => unawaited(servers.remove(s.name).catchError((Object _) {})),
+                onPressed: () => unawaited(_remove(context)),
               ),
             ],
           ),
