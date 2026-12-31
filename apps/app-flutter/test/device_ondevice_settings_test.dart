@@ -25,6 +25,7 @@ import 'package:dudko_agent_app/search/device/download.dart';
 import 'package:dudko_agent_app/search/device/model.dart' show DeviceFilesController;
 import 'package:dudko_agent_app/settings/controls.dart' show SelectBox;
 import 'package:dudko_agent_app/settings/demo_settings.dart';
+import 'package:dudko_agent_app/storage/records.dart';
 import 'package:dudko_agent_app/speech/asr.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -132,6 +133,13 @@ void main() {
       runtimeOf: (_, _) => runtime,
     );
     addTearDown(device.dispose);
+    // The decision model is off until turned on.
+    await tester.runAsync(
+      () => SembastRecords.main(h.db).put('settings', {
+        'v': settingsVersion,
+        'set': {'decision': true},
+      }),
+    );
     final app = await pumpApp(tester, h, decisionModel: device);
     expect(app.settings.decisionBy, 'google');
     expect(h.config.decisionModel, isA<DecisionModelSpec>());

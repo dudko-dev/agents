@@ -120,6 +120,8 @@ void main() {
     expect(raw, {
       'v': settingsVersion,
       'set': {'maxIterations': 9},
+      // Saved since the decision model is off by default: no record of before is read into it.
+      'decisionDefault': 'off',
     });
   });
 
