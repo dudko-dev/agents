@@ -2089,6 +2089,11 @@ void main() {
     await tap(tester, find.byKey(const ValueKey('look-glass')));
     expect(app.settings.skin, 'glass');
     await tap(tester, find.byKey(const ValueKey('look-paper')));
+    // What Glass does by itself, said under the looks (on a device: more contrast only).
+    expect(
+      find.text('Glas wird von selbst deckend, wenn dein Gerät mehr Kontrast verlangt.'),
+      findsOneWidget,
+    );
     await tap(tester, find.byKey(const ValueKey('screen-close')));
     chat = chatOf(tester);
     expect(chat.transcript.showThoughts, isFalse);

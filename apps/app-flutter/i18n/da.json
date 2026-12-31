@@ -297,5 +297,6 @@
   "fl.leave.title": "Forlad appen?",
   "fl.drop.title": "Kassér det skrevne?",
   "fl.drop.text": "Det, der er skrevet i andre chats, går tabt.",
-  "fl.keyRefusedName": "{name} kan ikke angives."
+  "fl.keyRefusedName": "{name} kan ikke angives.",
+  "fl.appearanceNote": "Glas bliver selv massivt, når din enhed beder om mere kontrast."
 }

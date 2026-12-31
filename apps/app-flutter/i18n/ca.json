@@ -302,5 +302,6 @@
   "fl.leave.title": "Vols sortir de l’aplicació?",
   "fl.drop.title": "Vols descartar el que has escrit?",
   "fl.drop.text": "El que has escrit en altres xats es perd.",
-  "fl.keyRefusedName": "No es pot definir {name}."
+  "fl.keyRefusedName": "No es pot definir {name}.",
+  "fl.appearanceNote": "El vidre es torna opac tot sol quan el dispositiu demana més contrast."
 }

@@ -302,5 +302,6 @@
   "fl.leave.title": "¿Salir de la aplicación?",
   "fl.drop.title": "¿Descartar lo escrito?",
   "fl.drop.text": "Lo escrito en otros chats se pierde.",
-  "fl.keyRefusedName": "No se puede definir {name}."
+  "fl.keyRefusedName": "No se puede definir {name}.",
+  "fl.appearanceNote": "El cristal se vuelve opaco por sí solo cuando tu dispositivo pide más contraste."
 }
