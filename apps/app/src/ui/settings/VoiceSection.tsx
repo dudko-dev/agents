@@ -71,8 +71,8 @@ const ModelSelect = ({
 }
 
 /**
- * Settings → Voice: dictation (the composer's mic) and voice messages through the person's own
- * provider that transcribes - or, for dictation only and only when chosen, the browser's own
+ * Settings → Voice: dictation (the composer's mic) through the person's own provider that
+ * transcribes - or, for dictation only and only when chosen, the browser's own
  * speech service, which the sentence says goes to the browser's maker -, and read aloud with the
  * device's voices (the default: free, on the device) or a provider's (its key, its cost). Each
  * feature on / off; what each sends where, and what it costs.
@@ -136,7 +136,6 @@ export default function VoiceSection({
   const hears = sttHears(voice.deviceSttModel, locale)
   const chosenName = DEVICE_MODELS[voice.deviceSttModel].label
   const whisper = (DEVICE_MODELS[voice.deviceSttModel].arch ?? 'whisper') === 'whisper'
-  const sttName = onDevice ? t('od.title') : providerName
   const hasStt = onDevice || Boolean(stt.provider)
   const sttNote = (
     <p className="note" data-testid="stt-sends" data-engine="device">
@@ -306,21 +305,6 @@ export default function VoiceSection({
               </p>
             )}
           </fieldset>
-        )}
-        {hasStt && (
-          <>
-            <div className="across__row">
-              <span className="across__name">{t('voice.messages')}</span>
-              <Switch
-                checked={voice.voiceMessages}
-                label={t('voice.messages')}
-                onChange={voice.onVoiceMessages}
-              />
-            </div>
-            <p className="muted small">
-              {onDevice ? t('od.messagesNote') : t('voice.messagesNote', { provider: sttName })}
-            </p>
-          </>
         )}
       </div>
 

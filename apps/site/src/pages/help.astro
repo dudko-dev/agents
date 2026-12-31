@@ -261,7 +261,17 @@ const SECTIONS: [id: string, title: string][] = [
           <strong> Read by</strong>.
         </li>
         <li>
-          <strong>Conversation</strong> (the web app). It is on by default: where your setup can do
+          <strong>Turn by turn</strong> (the web app). The waveform button under the message box
+          makes the chat hands-free. You speak, and after a pause your words are sent as your
+          message, two seconds during which you can tap <strong>Cancel</strong>. The assistant works
+          as in the chat, with the microphone closed, and its answer is read aloud. Speak to stop the
+          reading, then say "finish reading" or tap <strong>Finish reading</strong> to hear the rest.
+          A request for your approval can be answered "yes" or "no" aloud. It needs speech to text;
+          your device's voices can read. The same button switches it off.
+        </li>
+        <li>
+          <strong>Conversation</strong> (the web app). Unlike turn by turn, a voice of its own
+          answers you at once and you can talk over it. It is on by default: where your setup can do
           it, the message box has a <strong>Voice conversation</strong> button with headphones, in
           Send's place while the box is empty, and the command <code>/voice</code>. It starts only
           when you tap the button or send the command and then <strong>Start</strong>, and before

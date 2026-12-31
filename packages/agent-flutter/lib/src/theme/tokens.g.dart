@@ -16,6 +16,8 @@ const Map<String, String> defaultLightTokens = {
   '--awr-danger-fg': '#ffffff',
   '--awr-warn': '#b45309',
   '--awr-ok': '#16a34a',
+  '--awr-turn': 'color-mix(in srgb, var(--awr-fg) 82%, var(--awr-bg))',
+  '--awr-turn-answer': '#1d6f60',
   '--awr-radius': '12px',
   '--awr-font': 'system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif',
   '--awr-mono': 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
@@ -57,6 +59,7 @@ const Map<String, String> defaultLightTokens = {
 
 /// What the dark scheme changes (`[data-awr-theme='dark']`).
 const Map<String, String> defaultDarkTokens = {
+  '--awr-turn-answer': '#5fd0bd',
   '--awr-bg': '#0f1115',
   '--awr-fg': '#e6e7ea',
   '--awr-muted': '#9aa1ab',

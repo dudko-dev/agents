@@ -457,6 +457,8 @@ const ro: Catalog = {
   'voice.sttModel': 'Model vorbire în text',
   'voice.sttSends':
     'O înregistrare merge la {provider} cu cheia dvs., doar când folosiți microfonul. Nu rămâne pe acest dispozitiv decât dacă o trimiteți ca mesaj vocal.',
+  'voice.sttSound':
+    'Sunetul ajunge la {provider} cu cheia dvs., doar când folosiți microfonul sau atașați o înregistrare. Ce aude microfonul nu este păstrat pe acest dispozitiv.',
   'voice.sttCostOpenai': 'OpenAI taxează pe minut de audio: circa $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google taxează audioul ca tokeni de intrare ai modelului (circa 25 pe secundă); o cheie gratuită are o limită zilnică.',
@@ -497,6 +499,8 @@ const ro: Catalog = {
     'Textul răspunsului trece prin Cloudflare AI Gateway al dvs. de fiecare dată când apăsați Ascultă.',
   'voice.sttSendsGateway':
     'O înregistrare trece prin Cloudflare AI Gateway al dvs., doar când folosiți microfonul. Nu este păstrată pe acest dispozitiv decât dacă o trimiteți ca mesaj vocal.',
+  'voice.sttSoundGateway':
+    'Sunetul trece prin Cloudflare AI Gateway al dvs., doar când folosiți microfonul sau atașați o înregistrare. Ce aude microfonul nu este păstrat pe acest dispozitiv.',
   'voice.sttCostCloudflare':
     'Workers AI taxează la minutul de audio: circa $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -524,7 +528,7 @@ const ro: Catalog = {
   'voice.unreadable': 'Acest browser nu a putut citi înregistrarea.',
   'voice.tooLong': 'Înregistrarea depășește 5 minute.',
   'voice.pendingStt':
-    'Transcrierea vocii folosește {model}, care nu este încă pe acest dispozitiv: dictarea și mesajele vocale sunt oprite până când îl descărcați.',
+    'Transcrierea vocii folosește {model}, care nu este încă pe acest dispozitiv: dictarea și modul „Pe rând” sunt oprite până când îl descărcați.',
   'voice.pendingRead':
     'Citirea cu voce tare folosește {model}, care nu este încă pe acest dispozitiv: până când îl descărcați, citesc vocile dispozitivului.',
   'voice.pendingSetup':
@@ -583,6 +587,9 @@ const ro: Catalog = {
   'talk.errorKey': 'Cheia {provider} lipsește sau a fost refuzată. Verificați-o la „Furnizori”.',
   'talk.errorOffline': 'Sunteți offline. O conversație are nevoie de conexiune.',
   'talk.errorStart': 'Conversația nu a putut începe.',
+  'talk.modes':
+    'Fiecare mod vocal se pornește cu butonul lui de sub câmpul de mesaj. Aici se vede pe ce rulează fiecare.',
+  'talk.change': 'Modificați',
   'set.title': 'Setări',
   'set.back': 'Înapoi la conversație',
   'set.closeConfirm': 'Închideți fără a salva? Ce ați scris în formular se va pierde.',
@@ -827,8 +834,7 @@ const ro: Catalog = {
   'own.nameHint': 'Litere, cifre, spații, puncte, cratime sau liniuțe de subliniere; până la 40.',
   'own.errTaken': 'Ai deja o voce cu acest nume.',
   'own.consent': 'Folosește doar propria voce sau a cuiva care ți-a permis să o copiezi.',
-  'own.chatHint':
-    'Sau în chat: înregistrează un mesaj vocal sau atașează un fișier audio și cere „fă-mi vocea din asta”.',
+  'own.chatHint': 'Sau în chat: atașează un fișier audio și cere „fă-mi vocea din asta”.',
   'own.madeRecord': 'Vocea {name} făcută din înregistrarea ta pe {server}.',
   'own.record': 'Înregistrează',
   'own.stop': 'Oprește',

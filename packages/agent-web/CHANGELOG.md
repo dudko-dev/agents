@@ -1,3 +1,8 @@
+# Unreleased
+
+### :tada: Enhancements
+- A run can be told that its request was spoken (`byVoice`: the words may be misheard) and how far the person heard the last answer read aloud (`readAloudUpTo`)
+
 # 1.13.0 / 2026-12-31
 
 ### :tada: Enhancements

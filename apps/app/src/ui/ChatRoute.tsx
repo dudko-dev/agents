@@ -105,12 +105,12 @@ export default function ChatRoute(props: {
   search: SearchChoice | undefined
   /** The Decisions role (Settings → Models), or undefined: off. */
   decision?: DecisionChoice | undefined
-  /** Dictation, voice messages and read aloud as Settings: Voice has them. */
+  /** Dictation, speech to text and read aloud as Settings: Voice has them. */
   voice: ChatVoice
   /** A voice backend Settings chose that cannot run yet (the registry's state): the chat offers it. */
   voicePending: readonly Pending[]
   /** What Settings → Voice switched on (whatever can run now: the registry says that). */
-  voiceOn: { speechToText: boolean; readAloud: boolean }
+  voiceOn: { readAloud: boolean }
   /** Settings, on Voice (where a model not downloaded yet is downloaded). */
   onVoiceSettings: () => void
   /** The skills switched off in Settings, by name. */
@@ -262,7 +262,7 @@ export default function ChatRoute(props: {
     listings: props.listings,
     repick: props.repick,
     image: props.image,
-    transcription: props.voice.voiceMessages,
+    transcription: props.voice.transcription,
     search: props.search,
     decision: props.decision,
     skills,

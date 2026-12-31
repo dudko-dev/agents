@@ -194,18 +194,7 @@ void main() {
 
   test('the same by Gemini Live', () async {
     final c = await taskChat();
-    late final LiveTasks h;
-    final said = <String>[];
-    h = await liveTasks(
-      c,
-      synthesize: (text) async {
-        said.add(text);
-        if (text.contains('One')) {
-          c.release('two');
-          await until(() => h.task('Two')!.state.wire == 'done', 'the second end');
-        }
-      },
-    );
+    final h = await liveTasks(c);
     c.hold('one');
     c.hold('two');
     for (final (i, title) in ['One', 'Two'].indexed) {
@@ -218,8 +207,12 @@ void main() {
     }
     await h.until(() => c.ran.length == 2, 'both');
     c.release('one');
-    await h.until(() => said.length == 2, 'the second is told of');
-    expect(said[1], matches(RegExp(r'"Two" is finished')));
+    await h.until(() => h.news.isNotEmpty, 'the first is told of');
+    c.release('two');
+    await h.until(() => h.task('Two')!.state.wire == 'done', 'the second end');
+    expect(h.news, hasLength(1), reason: 'not while the first is being told');
+    await h.tells('One is done.');
+    expect(await h.tells('Two is done.'), matches(RegExp(r'\| \S+: Two \(done\)')));
     end(c, h);
   });
 
@@ -429,7 +422,7 @@ void main() {
     cut = gate.hold;
     await h.say('look prices up and write notes');
     // The first task ends while the model is still at the answer.
-    await until(() => c.said().any((m) => RegExp(r'"Prices": finished').hasMatch(m)), 'its end');
+    await until(() => h.now.tasks.any((t) => t.title == 'Prices' && t.isOver), 'its end');
     expect(c.said()[0], 'user: look prices up and write notes');
     await h.say('soon please');
     gate.open();

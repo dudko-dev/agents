@@ -446,6 +446,8 @@ const nb: Catalog = {
   'voice.sttModel': 'Tale-til-tekst-modell',
   'voice.sttSends':
     'Et opptak går til {provider} med nøkkelen din, bare når du bruker mikrofonen. Det lagres ikke på enheten med mindre du sender det som en talemelding.',
+  'voice.sttSound':
+    'Lyden går til {provider} med nøkkelen din, bare når du bruker mikrofonen eller legger ved et opptak. Det mikrofonen hører, lagres ikke på enheten.',
   'voice.sttCostOpenai': 'OpenAI tar betalt per minutt lyd: omtrent $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google tar betalt for lyden som inndata-tokens til modellen (omtrent 25 i sekundet); en gratisnøkkel har en daglig grense.',
@@ -485,6 +487,8 @@ const nb: Catalog = {
     'Svarteksten går gjennom din Cloudflare AI Gateway hver gang du trykker Lytt.',
   'voice.sttSendsGateway':
     'Et opptak går gjennom din Cloudflare AI Gateway, bare når du bruker mikrofonen. Det lagres ikke på denne enheten med mindre du sender det som talemelding.',
+  'voice.sttSoundGateway':
+    'Lyden går gjennom din Cloudflare AI Gateway, bare når du bruker mikrofonen eller legger ved et opptak. Det mikrofonen hører, lagres ikke på enheten.',
   'voice.sttCostCloudflare':
     'Workers AI tar betalt per minutt lyd: omtrent $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -512,7 +516,7 @@ const nb: Catalog = {
   'voice.unreadable': 'Denne nettleseren kunne ikke lese opptaket.',
   'voice.tooLong': 'Opptaket er lengre enn 5 minutter.',
   'voice.pendingStt':
-    'Tale til tekst er satt til {model}, som ennå ikke er på denne enheten: diktering og talemeldinger er av til den er lastet ned.',
+    'Tale til tekst er satt til {model}, som ennå ikke er på denne enheten: diktering og modusen «Etter tur» er av til den er lastet ned.',
   'voice.pendingRead':
     'Opplesning er satt til {model}, som ennå ikke er på denne enheten: til den er lastet ned, leser enhetens stemmer.',
   'voice.pendingSetup':
@@ -568,6 +572,9 @@ const nb: Catalog = {
     'Nøkkelen til {provider} mangler eller ble avvist. Sjekk den under «Leverandører».',
   'talk.errorOffline': 'Du er frakoblet. En samtale trenger tilkobling.',
   'talk.errorStart': 'Samtalen kunne ikke starte.',
+  'talk.modes':
+    'Hver stemmemodus slås på med sin egen knapp under meldingsfeltet. Her ser du hva hver av dem kjører på.',
+  'talk.change': 'Endre',
   'set.title': 'Innstillinger',
   'set.back': 'Tilbake til chatten',
   'set.closeConfirm': 'Lukke uten å lagre? Det du har skrevet i skjemaet, går tapt.',
@@ -811,8 +818,7 @@ const nb: Catalog = {
   'own.nameHint': 'Bokstaver, tall, mellomrom, punktum, bindestrek eller understrek; opptil 40.',
   'own.errTaken': 'Du har allerede en stemme med dette navnet.',
   'own.consent': 'Bruk bare din egen stemme, eller en som eieren har gitt deg lov til å kopiere.',
-  'own.chatHint':
-    'Eller i chatten: ta opp en talemelding eller legg ved en lydfil, og be om «lag stemmen min av dette».',
+  'own.chatHint': 'Eller i chatten: legg ved en lydfil og be om «lag stemmen min av dette».',
   'own.madeRecord': 'Stemmen {name} laget av opptaket ditt på {server}.',
   'own.record': 'Ta opp',
   'own.stop': 'Stopp',

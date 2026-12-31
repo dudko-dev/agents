@@ -31,6 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   autopilotOffPhrases: 'питай ме, изключи автопилота, автопилот изключен',
   allowPhrases:
     'да, добре, разбира се, давай, направи го, изпрати, изпрати го, пращай, разрешавам, потвърждавам, може',
+  denyPhrases: 'не, недей, не го прави, не изпращай, откажи, отхвърли, не сега',
   quote: '„{text}“',
   please: 'моля, моля те, моля ви',
   stopPhrases:
@@ -51,6 +52,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Фонова задача {title}: {how}.',
   howDone: 'завършена',
   howTrouble: 'завършена, но не всичко в нея е успяло',
+  howUnfinished: 'не е изпълнена или не изцяло',
   howFailed: 'неуспешна',
   howStopped: 'спряна',
   howStoppedTrouble: 'спряна; не всичко е успяло или това не е известно',

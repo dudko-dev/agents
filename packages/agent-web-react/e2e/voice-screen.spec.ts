@@ -10,12 +10,9 @@ import { expect, test } from './test.ts'
 // (fixtures/voice-page.ts); no provider and no audio of it.
 
 const PREINSTALLED_CHROMIUM = '/opt/pw-browsers/chromium'
-// The fake microphone is for the message box's recording alone.
 test.use({
-  permissions: ['microphone'],
   launchOptions: {
     ...(existsSync(PREINSTALLED_CHROMIUM) ? { executablePath: PREINSTALLED_CHROMIUM } : {}),
-    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
   },
 })
 
@@ -587,23 +584,17 @@ test('a press meant for Stop or Send never starts a conversation', async ({ page
   expect(await starts()).toBe(4)
 })
 
-test('"toolbar": a button of its own beside the voice message button; Send stays Send', async ({
+test('"toolbar": a button of its own beside the turn by turn button; Send stays Send', async ({
   page,
 }) => {
-  await open(page, {
-    options: { buttonPlace: 'toolbar' },
-    chat: { composer: { voiceMessage: true } },
-  })
+  await open(page, { options: { buttonPlace: 'toolbar' }, turns: true })
   const own = page.locator('.awr-toolbar > .awr-voiceentry')
   await expect(own).toHaveAccessibleName(L.title)
   await expect(talkSend(page)).toHaveAccessibleName(defaultLabels.send)
   await expect(talkSend(page)).toBeDisabled()
-  // The hidden file input lies between.
-  expect(
-    await own.evaluate((el) =>
-      el.previousElementSibling?.previousElementSibling?.getAttribute('aria-label'),
-    ),
-  ).toBe(defaultLabels.recordVoiceMessage)
+  expect(await own.evaluate((el) => el.previousElementSibling?.getAttribute('aria-label'))).toBe(
+    defaultLabels.turns.title,
+  )
   await box(page).fill('hello')
   await expect(own).toBeVisible()
   await own.click()
@@ -641,8 +632,9 @@ test('the button cuts no name on the toolbar: narrow, large text, long model nam
         await open(page, {
           dictation: true,
           options: { buttonPlace },
+          turns: true,
           chat: {
-            composer: { voiceMessage: true, model },
+            composer: { model },
             ...(font ? { style: { '--awr-font-size': font } as never } : {}),
           },
         })
@@ -908,30 +900,9 @@ test('the indicator stays in view over a side panel and with a header of the hos
   }
 })
 
-test('the message box’s own microphones stop when a conversation starts', async ({
-  page,
-  context,
-}) => {
-  await context.addInitScript(() => {
-    const tracks: MediaStreamTrack[] = []
-    const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
-    navigator.mediaDevices.getUserMedia = async (c) => {
-      const stream = await real(c)
-      tracks.push(...stream.getTracks())
-      return stream
-    }
-    Object.defineProperty(window, 'e2eTracks', { value: tracks })
-  })
-  const live = () =>
-    page.evaluate(
-      () =>
-        (window as unknown as { e2eTracks: MediaStreamTrack[] }).e2eTracks.filter(
-          (t) => t.readyState === 'live',
-        ).length,
-    )
+test('the message box’s own dictation stops when a conversation starts', async ({ page }) => {
   await open(page, {
     dictation: true,
-    chat: { composer: { voiceMessage: true } },
     // Over the box's own microphone the button in Send's place is Send: its own button here.
     options: { confirm: false, buttonPlace: 'toolbar' },
   })
@@ -939,12 +910,6 @@ test('the message box’s own microphones stop when a conversation starts', asyn
   await expect.poll(() => calls(page)).toEqual(['dictation on'])
   await entry(page).click()
   await expect.poll(() => calls(page)).toContain('dictation off')
-  await page.getByRole('button', { name: L.end, exact: true }).click()
-
-  await page.getByRole('button', { name: defaultLabels.recordVoiceMessage }).click()
-  await expect.poll(live).toBe(1)
-  await entry(page).click()
-  await expect.poll(live).toBe(0)
 })
 
 for (const theme of ['dark', 'light'] as const) {

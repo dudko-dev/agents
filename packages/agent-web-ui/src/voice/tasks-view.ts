@@ -16,13 +16,15 @@ export type VoiceTaskPhase =
   | 'done'
   /** It ended, and something in it did not work. */
   | 'trouble'
+  /** It ended, and not all of what was asked was done. */
+  | 'unfinished'
   | 'failed'
   | 'stopped'
 
 const NONE: ReadonlySet<string> = new Set()
 
 export const isVoiceTaskOver = ({ state }: Pick<VoiceChatTask, 'state'>): boolean =>
-  state === 'done' || state === 'failed' || state === 'stopped'
+  state === 'done' || state === 'failed' || state === 'stopped' || state === 'unfinished'
 
 /** `stopping`: the ids of the tasks the person has stopped. */
 export const voiceTaskPhaseOf = (
@@ -41,6 +43,7 @@ export const voiceTaskPhaseOf = (
       return 'answer'
     case 'done':
       return task.trouble ? 'trouble' : 'done'
+    case 'unfinished':
     case 'failed':
     case 'stopped':
       return task.state
@@ -65,6 +68,8 @@ export const voiceTaskStateText = (phase: VoiceTaskPhase, labels: AgentLabels): 
       return L.taskDone
     case 'trouble':
       return L.taskTrouble
+    case 'unfinished':
+      return L.taskUnfinished
     case 'failed':
       return L.taskFailed
     case 'stopped':
@@ -103,6 +108,7 @@ const RANK: Record<VoiceTaskPhase, number> = {
   queued: 2,
   done: 3,
   trouble: 3,
+  unfinished: 3,
   failed: 3,
   stopped: 3,
 }
@@ -119,7 +125,11 @@ export const voiceTasksViewOf = (tasks: readonly VoiceChatTask[]): VoiceTasksVie
   const folded: VoiceChatTask[] = []
   let over = 0
   for (const task of sorted) {
-    const keep = !isVoiceTaskOver(task) || ++over <= VOICE_TASKS_ENDED || task.trouble
+    const keep =
+      !isVoiceTaskOver(task) ||
+      ++over <= VOICE_TASKS_ENDED ||
+      task.trouble ||
+      task.state === 'unfinished'
     ;(keep || task.state === 'failed' ? shown : folded).push(task)
   }
   return { shown, folded }
@@ -143,7 +153,8 @@ export const voiceTasksSummary = (tasks: readonly VoiceChatTask[], labels: Agent
     ...some((count.approval ?? 0) + (count.answer ?? 0), L.tasksNeedYou),
     ...some(count.queued, L.tasksQueued),
     ...some(count.failed, L.tasksFailed),
-    ...some(count.trouble, L.tasksTrouble),
+    // (In one line a task that was not all done counts with those that had problems.)
+    ...some((count.trouble ?? 0) + (count.unfinished ?? 0), L.tasksTrouble),
     ...(quiet ? some(count.done, L.tasksDone) : []),
     ...(quiet ? some(count.stopped, L.tasksStopped) : []),
   ].join(', ')

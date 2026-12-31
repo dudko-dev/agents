@@ -460,6 +460,8 @@ const ca: Catalog = {
   'voice.sttModel': 'Model de veu a text',
   'voice.sttSends':
     'Una gravació va a {provider} amb la vostra clau, només quan feu servir el micròfon. No es desa en aquest dispositiu tret que l’envieu com a missatge de veu.',
+  'voice.sttSound':
+    'El so va a {provider} amb la vostra clau, només quan feu servir el micròfon o adjunteu una gravació. El que sent el micròfon no es desa en aquest dispositiu.',
   'voice.sttCostOpenai': 'OpenAI cobra per minut d’àudio: uns $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google factura l’àudio com a tokens d’entrada del model (uns 25 per segon); una clau gratuïta té un límit diari.',
@@ -500,6 +502,8 @@ const ca: Catalog = {
     'El text de la resposta passa pel vostre Cloudflare AI Gateway cada vegada que premeu Escolta.',
   'voice.sttSendsGateway':
     'L’enregistrament passa pel vostre Cloudflare AI Gateway, només quan feu servir el micròfon. No es desa en aquest dispositiu tret que l’envieu com a missatge de veu.',
+  'voice.sttSoundGateway':
+    'El so passa pel vostre Cloudflare AI Gateway, només quan feu servir el micròfon o adjunteu una gravació. El que sent el micròfon no es desa en aquest dispositiu.',
   'voice.sttCostCloudflare':
     'Workers AI factura per minut d’àudio: uns $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -527,7 +531,7 @@ const ca: Catalog = {
   'voice.unreadable': 'Aquest navegador no ha pogut llegir la gravació.',
   'voice.tooLong': 'La gravació dura més de 5 minuts.',
   'voice.pendingStt':
-    'La conversió de veu a text és {model}, que encara no és en aquest dispositiu: el dictat i els missatges de veu estan desactivats fins que es baixi.',
+    'La conversió de veu a text és {model}, que encara no és en aquest dispositiu: el dictat i el mode «Per torns» estan desactivats fins que es baixi.',
   'voice.pendingRead':
     'La lectura en veu alta és {model}, que encara no és en aquest dispositiu: fins que es baixi, llegeixen les veus del dispositiu.',
   'voice.pendingSetup':
@@ -581,6 +585,9 @@ const ca: Catalog = {
   'talk.errorKey': 'Falta la clau de {provider} o s’ha rebutjat. Comproveu-la a «Proveïdors».',
   'talk.errorOffline': 'No teniu connexió. Una conversa necessita xarxa.',
   'talk.errorStart': 'No s’ha pogut iniciar la conversa.',
+  'talk.modes':
+    'Cada mode de veu s’activa amb el seu botó sota el camp del missatge. Aquí es veu amb què funciona cadascun.',
+  'talk.change': 'Canvia',
   'set.title': 'Configuració',
   'set.back': 'Torna al xat',
   'set.closeConfirm': 'Vols tancar sense desar? El que has escrit al formulari es perdrà.',
@@ -824,8 +831,7 @@ const ca: Catalog = {
   'own.nameHint': 'Lletres, xifres, espais, punts, guions o guions baixos; fins a 40.',
   'own.errTaken': 'Ja tens una veu amb aquest nom.',
   'own.consent': 'Fes servir només la teva veu, o la d’algú que t’hagi permès copiar-la.',
-  'own.chatHint':
-    'O al xat: enregistra un missatge de veu o adjunta un fitxer d’àudio i demana «fes la meva veu a partir d’això».',
+  'own.chatHint': 'O al xat: adjunta un fitxer d’àudio i demana «fes la meva veu a partir d’això».',
   'own.madeRecord': 'Veu {name} creada a partir del teu enregistrament a {server}.',
   'own.record': 'Enregistra',
   'own.stop': 'Atura',

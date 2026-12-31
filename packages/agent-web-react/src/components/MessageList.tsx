@@ -11,7 +11,12 @@ import type {
   ToolCallView,
   WrittenFileView,
 } from '@dudko.dev/agent-web-ui'
-import { enteringMessageIds, formatDuration, formatTokens } from '@dudko.dev/agent-web-ui'
+import {
+  enteringMessageIds,
+  formatDuration,
+  formatTokens,
+  splitAtHeard,
+} from '@dudko.dev/agent-web-ui'
 import {
   BookIcon,
   BotIcon,
@@ -49,6 +54,28 @@ export interface ReadAloudOptions {
   lang?: string
   /** What is read of an answer. Default: its Markdown as words (`speakableText`, code left out). */
   textOf?: (message: ChatMessage) => string
+}
+
+/**
+ * What voice turn by turn gives the transcript (`<AgentChat voiceTurns>` passes it): while the
+ * mode is on Listen reads through it, and the answer it reads is marked.
+ */
+export interface ChatTurnsReading {
+  /** The mode is on. */
+  on: boolean
+  /** The answer being read, and the offset it was begun at (above 0: read on from the mark). */
+  current?: { messageId: string; from: number }
+  /** Read an answer from its start. */
+  read: (messageId: string) => void
+  stop: () => void
+  /** Read on from where the reading stopped. */
+  finish: (messageId: string) => void
+  /** "read up to here" (default true). */
+  showReadMark?: boolean
+  /** "Finish reading" (default true). */
+  showFinishReading?: boolean
+  /** The mark on the answer being read (default true). */
+  showPlayingMark?: boolean
 }
 
 export interface MessageListProps {
@@ -139,6 +166,13 @@ export interface MessageListProps {
    * (default: none).
    */
   readAloud?: ReadAloudOptions
+  /** Voice turn by turn: its reading of the answers. */
+  turns?: ChatTurnsReading
+  /**
+   * The controller's `markHeard`: "Finish reading" outside the mode reads the rest with `readAloud`
+   * and takes the mark away (`ChatMessage.heardUpTo`). Without it the mark is only shown.
+   */
+  onHeard?: (messageId: string, offset: number | undefined) => void
   /** Tool calls inside the activity. */
   renderToolCall?: RenderToolCall
   /**
@@ -471,6 +505,15 @@ type MessageColumnProps = Required<Pick<MessageListProps, RowSwitch>> &
     mine: boolean
     readingState?: ReadAloudState
     readingFailed?: UseReadAloudReturn['failed']
+    /** Where the answer is cut: its reading stopped there, or went on from there. */
+    mark?: number
+    /** Read on from the mark now. */
+    resumed?: boolean
+    /** This answer is the one the mode reads. */
+    playing?: boolean
+    onFinish?: (message: ChatMessage) => void
+    /** The mode reads: there is no pause, only stop (and on from there). */
+    noPause?: boolean
   }
 
 /**
@@ -488,6 +531,11 @@ const MessageColumn = memo(
     mine,
     readingState,
     readingFailed,
+    mark,
+    resumed,
+    playing,
+    onFinish,
+    noPause,
     files,
     htmlPreview,
     labels,
@@ -530,6 +578,11 @@ const MessageColumn = memo(
         (m.pending && !!liveExtra) ||
         (showDecisions && (m.decisions?.length ?? 0) > 0))
     const usage = showUsage ? usageLine(m.usage, m.durationMs, L) : ''
+    const body = (content: string) =>
+      renderContent ? renderContent(content === m.content ? m : { ...m, content }) : content
+    // Where the reading stopped. The text is whole: only the voice stopped.
+    const [read, unread] =
+      mark !== undefined && m.content ? splitAtHeard(m.content, mark) : ['', '']
     return (
       <div className="awr-msg__col">
         {m.role === 'assistant' && m.graph && showGraph && onOpenGraph && (
@@ -643,12 +696,18 @@ const MessageColumn = memo(
           </div>
         ) : null}
         {(m.content || m.pending || !m.attachments?.length) && (
-          <div className="awr-msg__bubble" dir="auto">
+          <div className={`awr-msg__bubble${playing ? ' is-reading' : ''}`} dir="auto">
             {m.content ? (
-              renderContent ? (
-                renderContent(m)
+              read && unread ? (
+                <>
+                  {body(read)}
+                  <div className="awr-readmark">
+                    {resumed ? L.turns.continuingFromHere : L.turns.readUpToHere}
+                  </div>
+                  <div className={resumed ? undefined : 'awr-unread'}>{body(unread)}</div>
+                </>
               ) : (
-                m.content
+                body(m.content)
               )
             ) : m.stopped && !m.pending ? (
               <span className="awr-msg__stopped">{L.answerStopped}</span>
@@ -670,6 +729,8 @@ const MessageColumn = memo(
             failed={readingFailed}
             reader={listen}
             labels={L}
+            noPause={noPause}
+            {...(onFinish ? { onFinish: () => onFinish(m) } : {})}
           />
         )}
         {showMedia && m.media?.length ? (
@@ -827,6 +888,8 @@ export const MessageList = ({
   imageViewer = true,
   renderImageViewer,
   readAloud,
+  turns,
+  onHeard,
   labels,
   className,
 }: MessageListProps) => {
@@ -854,6 +917,27 @@ export const MessageList = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [reader.start, reader.stop],
   )
+  // While voice turn by turn is on, the answers are read by it: it listens meanwhile, and knows
+  // how far it got.
+  const inMode = turns?.on === true
+  const readInMode = useHandler(turns?.read)
+  const stopInMode = useHandler(turns?.stop)
+  const listenInMode = useMemo<Listen>(
+    () => ({
+      start: (id) => readInMode?.(id),
+      stop: () => stopInMode?.(),
+      pause: () => {},
+      resume: () => {},
+      textOf: () => '',
+    }),
+    [readInMode, stopInMode],
+  )
+  const finish = useHandler((m: ChatMessage) => {
+    if (turns?.on) return turns.finish(m.id)
+    if (!readAloud || m.heardUpTo === undefined) return
+    reader.start(m.id, speakableText(m.content.slice(m.heardUpTo), { code: L.readAloudCode }))
+    onHeard?.(m.id, undefined)
+  })
   if (messages.length === 0) {
     return empty ? <div className="awr-messages__empty">{empty}</div> : null
   }
@@ -871,8 +955,20 @@ export const MessageList = ({
         {messages.map((m) => {
           const assistant = m.role === 'assistant'
           const calls = (m.steps ?? []).some((step) => step.toolCalls.length > 0)
-          const readable = Boolean(readAloud && assistant && m.content && !m.pending && !m.error)
-          const mine = readable && reader.current === m.id
+          const readable = Boolean(
+            (readAloud || inMode) && assistant && m.content && !m.pending && !m.error,
+          )
+          const playing = inMode && turns.current?.messageId === m.id
+          const mine = readable && (inMode ? playing : reader.current === m.id)
+          // The mark: where the reading stopped, or - read on now - where it went on from.
+          const from = playing && turns.current!.from > 0 ? turns.current!.from : undefined
+          const mark = turns?.showReadMark === false ? undefined : (from ?? m.heardUpTo)
+          const canFinish =
+            readable &&
+            !mine &&
+            m.heardUpTo !== undefined &&
+            turns?.showFinishReading !== false &&
+            (inMode || Boolean(onHeard))
           const column = (
             <MessageColumn
               message={m}
@@ -900,10 +996,17 @@ export const MessageList = ({
               onOpenGraph={m.graph ? openGraph : undefined}
               onStopSubagent={m.pending ? stopSubagent : undefined}
               liveExtra={m.pending ? liveExtra : undefined}
-              listen={readable ? listen : undefined}
+              listen={readable ? (inMode ? listenInMode : listen) : undefined}
               mine={mine}
-              readingState={mine ? reader.state : undefined}
-              readingFailed={readable && reader.failed?.id === m.id ? reader.failed : undefined}
+              readingState={mine ? (inMode ? 'playing' : reader.state) : undefined}
+              readingFailed={
+                readable && !inMode && reader.failed?.id === m.id ? reader.failed : undefined
+              }
+              mark={mark}
+              resumed={from !== undefined}
+              playing={playing && turns.showPlayingMark !== false}
+              onFinish={canFinish ? finish : undefined}
+              noPause={inMode}
               showGraph={showGraph}
               showActivity={showActivity}
               showToolCalls={showToolCalls}
@@ -979,6 +1082,8 @@ const ReadAloudControl = ({
   failed,
   reader,
   labels: L,
+  onFinish,
+  noPause,
 }: {
   id: string
   /** Read at the click, not at every render. */
@@ -989,9 +1094,17 @@ const ReadAloudControl = ({
   failed: UseReadAloudReturn['failed']
   reader: Listen
   labels: AgentLabels
+  /** "Finish reading", beside Listen. */
+  onFinish?: () => void
+  noPause?: boolean
 }) => {
   return (
     <div className="awr-readaloud" data-state={mine ? state : 'idle'}>
+      {!mine && onFinish && (
+        <button type="button" className="awr-linkbtn awr-readaloud__btn" onClick={onFinish}>
+          <PlayIcon size={14} /> {L.turns.finishReading}
+        </button>
+      )}
       {!mine ? (
         <button
           type="button"
@@ -1003,7 +1116,7 @@ const ReadAloudControl = ({
         </button>
       ) : (
         <>
-          {state === 'loading' ? (
+          {noPause ? null : state === 'loading' ? (
             <span className="awr-readaloud__status" role="status">
               <SpinnerIcon size={14} /> {L.readAloudLoading}
             </span>

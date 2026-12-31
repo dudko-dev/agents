@@ -31,6 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   autopilotOffPhrases: 'pregunteu-m’ho, pregunta-m’ho, desactiva el pilot automàtic',
   allowPhrases:
     'sí, d’acord, és clar, endavant, fes-ho, envia, envia-ho, envia’l, envieu-ho, ho permeto, confirmo, val',
+  denyPhrases: 'no, no ho facis, no ho enviïs, denega, rebutja, ara no',
   quote: '«{text}»',
   please: 'si us plau, sisplau',
   stopPhrases:
@@ -50,6 +51,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Tasca en segon pla {title}: {how}.',
   howDone: 'acabada',
   howTrouble: 'acabada, però no tot ha funcionat',
+  howUnfinished: 'sense fer, o feta només en part',
   howFailed: 'fallida',
   howStopped: 'aturada',
   howStoppedTrouble: 'aturada; no tot ha funcionat, o no se sap',

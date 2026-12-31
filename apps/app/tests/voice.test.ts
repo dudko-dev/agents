@@ -192,18 +192,19 @@ describe('who can: transcription and speech where the AI SDK has the model and a
 })
 
 describe('the settings', () => {
-  test('dictation, voice messages and read aloud are on; the browser and a provider voice only when chosen', () => {
+  test('dictation and read aloud are on; the browser and a provider voice only when chosen', () => {
     assert.equal(DEFAULT_SETTINGS.dictation, true)
     assert.equal(DEFAULT_SETTINGS.dictationEngine, 'provider')
-    assert.equal(DEFAULT_SETTINGS.voiceMessages, true)
     assert.equal(DEFAULT_SETTINGS.readAloud, true)
     assert.equal(DEFAULT_SETTINGS.readAloudEngine, 'device')
     const off = parseSettings(
       JSON.stringify({ dictation: false, voiceMessages: false, readAloud: false }),
     )
     assert.equal(off.dictation, false)
-    assert.equal(off.voiceMessages, false)
     assert.equal(off.readAloud, false)
+    // The switch of the voice messages the composer recorded is read past: a stored record or a
+    // backup that has it still restores, and it is gone from what is kept.
+    assert.equal('voiceMessages' in off, false)
     // Anything but the exact word is the default: the third party is never picked by accident.
     assert.equal(parseSettings('{"dictationEngine":"Browser"}').dictationEngine, 'provider')
     assert.equal(parseSettings('{"dictationEngine":"browser"}').dictationEngine, 'browser')

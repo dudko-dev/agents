@@ -446,6 +446,8 @@ const gn: Catalog = {
   'voice.sttModel': "Ñe'ẽ jehai modelo",
   'voice.sttSends':
     "Ñe'ẽ ñongatupy oho {provider}-pe ne clave reheve, emoporu jave micrófono añoite. Ndopytái ko dispositivo-pe nde remondóiramo ñe'ẽ marandúramo.",
+  'voice.sttSound':
+    "Ñe'ẽ oho {provider}-pe ne clave reheve, emoporu jave micrófono térã embojoaju jave peteĩ grabación añoite. Umi mba'e micrófono ohendúva ndopytái ko dispositivo-pe.",
   'voice.sttCostOpenai': "OpenAI ohepyme'ẽka audio minuto rehe: $0.0045 rupi (gpt-transcribe).",
   'voice.sttCostGoogle':
     "Google ohepyme'ẽka audio modelo token jeikeháicha (25 rupi peteĩ segundo-pe); clave gratuita oguereko límite ára ha ára.",
@@ -484,6 +486,8 @@ const gn: Catalog = {
     'Mbohovái jehai ohasa nde Cloudflare AI Gateway rupi opa jey rejopy jave Ehendu.',
   'voice.sttSendsGateway':
     'Grabación ohasa nde Cloudflare AI Gateway rupi, reipuru jave añoite micrófono. Noñeñongatúi ko mba’e’okápe, nderemondóiramo ñe’ẽ marandu ramo.',
+  'voice.sttSoundGateway':
+    "Ñe'ẽ ohasa nde Cloudflare AI Gateway rupi, reipuru jave micrófono térã embojoaju jave peteĩ grabación añoite. Umi mba'e micrófono ohendúva ndopytái ko mba'e'okápe.",
   'voice.sttCostCloudflare':
     'Workers AI ombohepyme’ẽ audio aravo’i rehe: amo $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -511,7 +515,7 @@ const gn: Catalog = {
   'voice.unreadable': "Ko kundaharaha ndaikatúi omoñe'ẽ pe grabación.",
   'voice.tooLong': "Pe grabación ipukuve 5 aravo'ívagui.",
   'voice.pendingStt':
-    "Ñe'ẽ jehai {model} rupi oñemboheko, ha ndaipóri gueteri ko mba'e'ápe: dictado ha ñe'ẽ marandu oñemboguejy peve ndojapói.",
+    "Ñe'ẽ jehai {model} rupi oñemboheko, ha ndaipóri gueteri ko mba'e'ápe: dictado ha modo «Peteĩteĩ» oñemboguejy peve ndojapói.",
   'voice.pendingRead':
     "Moñe'ẽ hatã {model} rupi oñemboheko, ha ndaipóri gueteri ko mba'e'ápe: oñemboguejy peve, mba'e'apo ñe'ẽ omoñe'ẽ.",
   'voice.pendingSetup':
@@ -564,6 +568,9 @@ const gn: Catalog = {
   'talk.errorKey': '{provider} clave ndaipóri térã oñembotove. Ehecha “Me’ẽhára”-pe.',
   'talk.errorOffline': 'Nereimeihína línea-pe. Ñemongeta oikotevẽ ñanduti.',
   'talk.errorStart': 'Ndaikatúi oñepyrũ ñemongeta.',
+  'talk.modes':
+    "Peteĩteĩ modo ñe'ẽ rehegua ojepe'a ibotón teéva rupive marandu koty guýpe. Ko'ápe ojehecha mba'épa oiporu peteĩteĩ.",
+  'talk.change': 'Emoambue',
   'set.title': 'Ñemboheko',
   'set.back': 'Eho jey chat-pe',
   'set.closeConfirm': '¿Emboty eñongatu’ỹre? Pe ehaíva formulario-pe okañýta.',
@@ -806,7 +813,7 @@ const gn: Catalog = {
   'own.consent':
     'Eipuru ne ñe’ẽ tee añoite, térã peteĩ ñe’ẽ ijára ome’ẽva ndéve tenda ekopia hag̃ua.',
   'own.chatHint':
-    'Térã chat-pe: egrava peteĩ ñe’ẽ marandu térã emoirũ peteĩ marandurenda ñe’ẽ, ha ejerure “ejapo che ñe’ẽ kóvagui”.',
+    'Térã chat-pe: emoirũ peteĩ marandurenda ñe’ẽ ha ejerure “ejapo che ñe’ẽ kóvagui”.',
   'own.madeRecord': 'Ñe’ẽ {name} ojejapo ne ñe’ẽryrúgui {server}-pe.',
   'own.record': 'Egrava',
   'own.stop': 'Epyta',

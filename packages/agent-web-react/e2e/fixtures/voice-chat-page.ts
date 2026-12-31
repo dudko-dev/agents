@@ -94,6 +94,9 @@ let letGo = () => {}
 
 const route = (info: CallInfo): Reply => {
   if (info.system.includes('task_start')) return talk(info)
+  // The news of tasks that are over, in the assistant's own words.
+  if (info.system.includes("as the voice of an app's assistant"))
+    return { text: 'The notes and the prices are finished.' }
   // Whether the words were for the assistant: they were.
   if (info.system.startsWith('You answer one closed question')) return { text: 'addressed' }
   switch (stageOf(info)) {

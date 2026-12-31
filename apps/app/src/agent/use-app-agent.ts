@@ -120,9 +120,9 @@ export const SANDBOX_LIMITS = {
 } as const
 
 /**
- * Media calls one run may make (`media.maxCalls`): images made and voice messages transcribed
+ * Media calls one run may make (`media.maxCalls`): images made and recordings transcribed
  * together - each is paid for with the person's key. A run makes at most four images, fewer when
- * it had voice messages to transcribe.
+ * it had recordings to transcribe.
  */
 export const MAX_IMAGES_PER_RUN = 4
 
@@ -169,7 +169,7 @@ interface Built {
   medium: LanguageModel
   cheap: LanguageModel
   image?: MediaImageModel
-  /** The speech-to-text model voice messages are transcribed with, before planning. */
+  /** The speech-to-text model attached audio is transcribed with, before planning. */
   transcription?: MediaTranscriptionModel
   /** The helpers' models, by profile name (with more than one provider connected). */
   helpers: { profile: HelperProfile; model: LanguageModel }[]
@@ -214,8 +214,8 @@ export const useAppAgent = (options: {
   /** The model `generate_image` uses; undefined: the tool is not mounted. */
   image: ImageChoice | undefined
   /**
-   * The speech-to-text model voice messages (and attached audio) are transcribed with before
-   * planning (Settings: Voice, voice messages on); undefined: audio goes as a file, as before.
+   * The speech-to-text model attached audio is transcribed with before planning (Settings: Voice);
+   * undefined: audio goes as a file.
    */
   transcription: SttChoice | undefined
   /** Who searches the web, with which model (Settings: Web search); undefined: no `web_search`. */
@@ -254,7 +254,7 @@ export const useAppAgent = (options: {
    */
   ownServer?: ServerProviderId
   /** What Settings → Voice has on (the STATE says what voice can do now, from the registry). */
-  voiceOn?: { speechToText: boolean; readAloud: boolean }
+  voiceOn?: { readAloud: boolean }
   /**
    * The fine settings (`agent/tuning.ts`): each model's thinking and output cap (its window and
    * tool way are in `picks` already) and the agent's compaction, summariser and limits. Absent or
@@ -487,7 +487,7 @@ export const useAppAgent = (options: {
               )
             })().catch(() => undefined)
           : undefined
-      // The speech-to-text model, likewise with its own provider's credential (voice messages).
+      // The speech-to-text model, likewise with its own provider's credential (attached audio).
       const transcriptionModel = isDeviceStt(transcription)
         ? deviceTranscriptionModel(transcription.device, options.locale)
         : transcription
@@ -814,8 +814,8 @@ export const useAppAgent = (options: {
     [ready, asks],
   )
   // `transcribe_audio` likewise over every speech-to-text model that can run now
-  // (`transcribe-tool.ts`): mounted with a speech-to-text model of Settings (voice messages on), the
-  // core's own tool of that name replaced by it; the core still transcribes voice messages with
+  // (`transcribe-tool.ts`): mounted with a speech-to-text model of Settings, the core's own tool
+  // of that name replaced by it; the core still transcribes attached audio with
   // the Settings model (the registry's ready default).
   const transcribeRouter = useMemo(
     () =>
@@ -879,7 +879,6 @@ export const useAppAgent = (options: {
           imageRouter ? imageModelsNow(registrySnapshot()) : '',
           // Voice, search by meaning and chat on this device as they are NOW (the registry).
           voiceAndSearchNow(registrySnapshot(), {
-            speechToText: Boolean(switches.current.voiceOn?.speechToText),
             readAloud: Boolean(switches.current.voiceOn?.readAloud),
             meaning: switches.current.localSearch && typeof semanticChoice() === 'object',
           }),

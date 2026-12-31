@@ -31,6 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   autopilotOffPhrases: 'kérdezz meg, robotpilóta ki, kapcsold ki a robotpilótát',
   allowPhrases:
     'igen, jó, rendben, persze, mehet, csináld, küldd, küldd el, engedélyezem, megerősítem, oké',
+  denyPhrases: 'nem, ne tedd, ne küldd el, utasítsd el, elutasítom, most nem',
   quote: '„{text}”',
   please: 'kérlek, légy szíves, kérem',
   stopPhrases:
@@ -50,6 +51,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Háttérfeladat {title}: {how}.',
   howDone: 'befejeződött',
   howTrouble: 'befejeződött, de nem minden sikerült benne',
+  howUnfinished: 'nincs elvégezve, vagy csak részben',
   howFailed: 'nem sikerült',
   howStopped: 'leállítva',
   howStoppedTrouble: 'leállítva; nem minden sikerült, vagy ez nem ismert',

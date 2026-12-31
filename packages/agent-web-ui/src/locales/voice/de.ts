@@ -31,6 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   autopilotOffPhrases: 'frag mich, autopilot aus, autopilot ausschalten',
   allowPhrases:
     'ja, okay, ok, klar, natürlich, gerne, los, mach, mach das, mach es, sende, sende es, schick, schick es, schick ab, abschicken, senden, erlaubt, ich erlaube es, bestätigt, einverstanden',
+  denyPhrases: 'nein, nee, mach das nicht, nicht senden, ablehnen, verweigern, jetzt nicht',
   quote: '„{text}“',
   please: 'bitte',
   stopPhrases:
@@ -51,6 +52,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Hintergrundaufgabe {title}: {how}.',
   howDone: 'fertig',
   howTrouble: 'beendet, aber nicht alles darin hat geklappt',
+  howUnfinished: 'nicht oder nicht vollständig erledigt',
   howFailed: 'fehlgeschlagen',
   howStopped: 'gestoppt',
   howStoppedTrouble: 'gestoppt; nicht alles hat geklappt, oder es ist nicht bekannt',

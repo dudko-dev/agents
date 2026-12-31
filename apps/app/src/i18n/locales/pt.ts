@@ -459,6 +459,8 @@ const pt: Catalog = {
   'voice.sttModel': 'Modelo de fala para texto',
   'voice.sttSends':
     'Uma gravação vai para {provider} com a sua chave, só quando usa o microfone. Não fica neste dispositivo, a menos que a envie como mensagem de voz.',
+  'voice.sttSound':
+    'O som vai para {provider} com a sua chave, só quando usa o microfone ou anexa uma gravação. O que o microfone ouve não fica neste dispositivo.',
   'voice.sttCostOpenai': 'A OpenAI cobra ao minuto de áudio: cerca de $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'A Google cobra o áudio como tokens de entrada do modelo (cerca de 25 por segundo); uma chave gratuita tem um limite diário.',
@@ -499,6 +501,8 @@ const pt: Catalog = {
     'O texto da resposta passa pelo seu Cloudflare AI Gateway sempre que carrega em Ouvir.',
   'voice.sttSendsGateway':
     'A gravação passa pelo seu Cloudflare AI Gateway, só quando usa o microfone. Não fica neste dispositivo, a não ser que a envie como mensagem de voz.',
+  'voice.sttSoundGateway':
+    'O som passa pelo seu Cloudflare AI Gateway, só quando usa o microfone ou anexa uma gravação. O que o microfone ouve não fica neste dispositivo.',
   'voice.sttCostCloudflare':
     'O Workers AI cobra por minuto de áudio: cerca de $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -526,7 +530,7 @@ const pt: Catalog = {
   'voice.unreadable': 'Este navegador não conseguiu ler a gravação.',
   'voice.tooLong': 'A gravação tem mais de 5 minutos.',
   'voice.pendingStt':
-    'A conversão de voz em texto usa {model}, que ainda não está neste dispositivo: o ditado e as mensagens de voz ficam desligados até ser transferido.',
+    'A conversão de voz em texto usa {model}, que ainda não está neste dispositivo: o ditado e o modo «À vez» ficam desligados até ser transferido.',
   'voice.pendingRead':
     'A leitura em voz alta usa {model}, que ainda não está neste dispositivo: até ser transferido, leem as vozes do dispositivo.',
   'voice.pendingSetup':
@@ -584,6 +588,9 @@ const pt: Catalog = {
     'A chave de {provider} está em falta ou foi recusada. Verifique-a em «Fornecedores».',
   'talk.errorOffline': 'Está offline. Uma conversa precisa de ligação.',
   'talk.errorStart': 'Não foi possível iniciar a conversa.',
+  'talk.modes':
+    'Cada modo de voz é ligado pelo seu próprio botão por baixo da caixa de mensagem. Aqui vê-se com que funciona cada um.',
+  'talk.change': 'Alterar',
   'set.title': 'Definições',
   'set.back': 'Voltar à conversa',
   'set.closeConfirm': 'Fechar sem guardar? O que escreveu no formulário será perdido.',
@@ -829,8 +836,7 @@ const pt: Catalog = {
   'own.nameHint': 'Letras, algarismos, espaços, pontos, hífenes ou sublinhados; até 40.',
   'own.errTaken': 'Já tem uma voz com este nome.',
   'own.consent': 'Use apenas a sua própria voz, ou a de quem lhe deu autorização para a copiar.',
-  'own.chatHint':
-    'Ou no chat: grave uma mensagem de voz ou anexe um ficheiro de áudio e peça «faz a minha voz a partir disto».',
+  'own.chatHint': 'Ou no chat: anexe um ficheiro de áudio e peça «faz a minha voz a partir disto».',
   'own.madeRecord': 'Voz {name} criada a partir da sua gravação em {server}.',
   'own.record': 'Gravar',
   'own.stop': 'Parar',

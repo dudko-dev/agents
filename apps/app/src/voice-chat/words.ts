@@ -5,7 +5,7 @@ import { voiceWordsIn } from '../i18n/catalogs.ts'
 import { localeOf, type Translate } from '../i18n/format.ts'
 import { PROVIDERS } from '../providers/registry.ts'
 import { isGatewayProvider, isServerProvider } from '../providers/types.ts'
-import type { ChainRoute, MinutePrice, VoiceWay } from './logic.ts'
+import { priceOf, type ChainRoute, type MinutePrice, type VoiceWay } from './logic.ts'
 
 /** The words of a conversation, in the language `t` translates into. */
 export const voiceWordsOf = (t: Translate): VoiceChatWords => voiceWordsIn(localeOf(t))
@@ -30,6 +30,36 @@ export const readSentence = (t: Translate, way: VoiceWay, chain: ChainRoute): st
   if (chain.tts.engine === 'provider')
     return t('talk.readBy', { provider: PROVIDERS[chain.tts.choice.provider].label })
   return t(chain.tts.engine === 'device' ? 'talk.readBrowser' : 'talk.readHere')
+}
+
+/** What writes the words down and what reads the answers, as voice turn by turn names them, and
+ * what it costs and where the sound goes. */
+export const turnEngines = (
+  t: Translate,
+  chain: ChainRoute,
+): { recognition: string; voice: string; note: string } => {
+  const { stt, tts } = chain
+  const price = priceOf('chain', chain)
+  return {
+    recognition: !stt ? '' : 'device' in stt ? t('od.title') : PROVIDERS[stt.provider].label,
+    voice:
+      tts?.engine === 'provider'
+        ? PROVIDERS[tts.choice.provider].label
+        : t(
+            tts?.engine === 'clone'
+              ? 'voice.readClone'
+              : tts?.engine === 'model'
+                ? 'voice.readModel'
+                : 'voice.readDevice',
+          ),
+    note: [
+      price ? `${priceText(t, price)}.` : '',
+      soundSentence(t, 'chain', chain),
+      readSentence(t, 'chain', chain),
+    ]
+      .filter(Boolean)
+      .join(' '),
+  }
 }
 
 /** The name a way is chosen by. */

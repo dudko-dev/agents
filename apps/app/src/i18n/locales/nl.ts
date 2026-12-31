@@ -451,6 +451,8 @@ const nl: Catalog = {
   'voice.sttModel': 'Spraak-naar-tekstmodel',
   'voice.sttSends':
     'Een opname gaat met uw sleutel naar {provider}, alleen als u de microfoon gebruikt. Hij blijft niet op dit apparaat, tenzij u hem als spraakbericht verstuurt.',
+  'voice.sttSound':
+    'Het geluid gaat met uw sleutel naar {provider}, alleen als u de microfoon gebruikt of een opname bijvoegt. Wat de microfoon hoort, blijft niet op dit apparaat.',
   'voice.sttCostOpenai': 'OpenAI rekent per minuut audio: ongeveer $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google rekent de audio als invoertokens van het model (ongeveer 25 per seconde); een gratis sleutel heeft een daglimiet.',
@@ -491,6 +493,8 @@ const nl: Catalog = {
     'De tekst van het antwoord gaat via uw Cloudflare AI Gateway, elke keer dat u op Luisteren drukt.',
   'voice.sttSendsGateway':
     'Een opname gaat via uw Cloudflare AI Gateway, alleen wanneer u de microfoon gebruikt. Ze wordt niet op dit apparaat bewaard, tenzij u ze als spraakbericht verstuurt.',
+  'voice.sttSoundGateway':
+    'Het geluid gaat via uw Cloudflare AI Gateway, alleen wanneer u de microfoon gebruikt of een opname bijvoegt. Wat de microfoon hoort, blijft niet op dit apparaat.',
   'voice.sttCostCloudflare':
     'Workers AI rekent per minuut audio: ongeveer $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -518,7 +522,7 @@ const nl: Catalog = {
   'voice.unreadable': 'Deze browser kon de opname niet lezen.',
   'voice.tooLong': 'De opname duurt langer dan 5 minuten.',
   'voice.pendingStt':
-    'Spraak naar tekst staat op {model}, dat nog niet op dit apparaat staat: dicteren en spraakberichten staan uit tot het is gedownload.',
+    'Spraak naar tekst staat op {model}, dat nog niet op dit apparaat staat: dicteren en de modus ‘Om de beurt’ staan uit tot het is gedownload.',
   'voice.pendingRead':
     'Voorlezen staat op {model}, dat nog niet op dit apparaat staat: tot het is gedownload, lezen de stemmen van het apparaat voor.',
   'voice.pendingSetup':
@@ -577,6 +581,9 @@ const nl: Catalog = {
     'De sleutel van {provider} ontbreekt of is geweigerd. Controleer hem bij „Aanbieders”.',
   'talk.errorOffline': 'U bent offline. Voor een gesprek is verbinding nodig.',
   'talk.errorStart': 'Het gesprek kon niet beginnen.',
+  'talk.modes':
+    'Elke spraakmodus heeft een eigen knop onder het berichtveld. Hier ziet u waarop elke modus draait.',
+  'talk.change': 'Wijzigen',
   'set.title': 'Instellingen',
   'set.back': 'Terug naar de chat',
   'set.closeConfirm':
@@ -823,8 +830,7 @@ const nl: Catalog = {
   'own.errTaken': 'Je hebt al een stem met deze naam.',
   'own.consent':
     'Gebruik alleen je eigen stem, of een stem waarvan de spreker je toestemming gaf om hem te kopiëren.',
-  'own.chatHint':
-    'Of in de chat: neem een spraakbericht op of voeg een audiobestand toe, en vraag „maak mijn stem hiervan”.',
+  'own.chatHint': 'Of in de chat: voeg een audiobestand toe en vraag „maak mijn stem hiervan”.',
   'own.madeRecord': 'Stem {name} gemaakt van je opname op {server}.',
   'own.record': 'Opnemen',
   'own.stop': 'Stoppen',

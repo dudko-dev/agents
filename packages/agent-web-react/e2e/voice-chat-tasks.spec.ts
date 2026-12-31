@@ -92,10 +92,10 @@ test('two tasks at once, how they are by voice, and what became of them', async 
   await expect
     .poll(() => page.evaluate(() => window.voiceChat.tasks()))
     .toEqual(['Notes: done', 'Prices: done'])
-  // Said by itself, both together.
+  // Said by itself, both together, in the assistant's own words.
   await expect
     .poll(async () => (await spoken()).slice(2).join(' '), { timeout: 30_000 })
-    .toMatch(/^Finished: "(Notes|Prices)", "(Notes|Prices)"\.$/)
+    .toBe('The notes and the prices are finished.')
   const { messages } = await page.evaluate(() => window.voiceChat.chat())
   expect(messages.slice(0, 4)).toEqual([
     'user: write the notes and look up the prices',
@@ -103,7 +103,8 @@ test('two tasks at once, how they are by voice, and what became of them', async 
     'user: how is it going',
     'assistant: Both are still going.',
   ])
-  expect(messages.slice(4)).toHaveLength(2)
+  // The chat keeps the assistant's words, not the app's record of each task.
+  expect(messages.slice(4)).toEqual(['assistant: The notes and the prices are finished.'])
 
   await page.evaluate(() => window.voiceChat.stopChat())
   await expect.poll(() => page.evaluate(() => window.voiceChat.chat().live)).toBe(0)

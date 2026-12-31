@@ -91,23 +91,16 @@ test('typed text and attachments hold the window, an idle one is free', async ({
 })
 
 /** From now on what `name` reads waits until the returned function is called. */
-const slow = async (page: Page, name: 'text' | 'dataURL') => {
-  await page.evaluate((what) => {
+const slow = async (page: Page) => {
+  await page.evaluate(() => {
     const w = window as unknown as { read: () => void }
     const held = new Promise<void>((resolve) => (w.read = resolve))
-    if (what === 'text') {
-      const text = Blob.prototype.text
-      Blob.prototype.text = async function () {
-        await held
-        return text.call(this)
-      }
-    } else {
-      const read = FileReader.prototype.readAsDataURL
-      FileReader.prototype.readAsDataURL = function (blob) {
-        void held.then(() => read.call(this, blob))
-      }
+    const text = Blob.prototype.text
+    Blob.prototype.text = async function () {
+      await held
+      return text.call(this)
     }
-  }, name)
+  })
   return () => page.evaluate(() => (window as unknown as { read: () => void }).read())
 }
 
@@ -132,7 +125,7 @@ test('a file still being read holds the window before its chip shows', async ({
   context,
 }) => {
   await open(page)
-  const read = await slow(page, 'text')
+  const read = await slow(page)
   await page.locator('.awr-composer2 input[type="file"]').first().setInputFiles(note)
   await expect(chips(page)).toHaveCount(0)
   expect(await ask(context)).toEqual(held)
@@ -143,24 +136,22 @@ test('a file still being read holds the window before its chip shows', async ({
   expect(await ask(context)).toEqual(free)
 })
 
-test('a voice message being listened to, and one being made into a chip, hold it', async ({
+test('voice turn by turn switched on holds it, and switched off lets it go', async ({
   page,
   context,
 }) => {
   await microphone(page)
   await open(page)
-  await page.getByRole('button', { name: 'Record a voice message' }).click()
-  await expect(page.getByRole('button', { name: 'Attach the recording' })).toBeEnabled()
+  const mode = page.getByRole('button', { name: 'Turn by turn', exact: true })
+  await mode.click()
+  // A button that has just appeared takes no press.
+  await page.waitForTimeout(800)
+  await page.getByRole('dialog').getByRole('button', { name: 'Start', exact: true }).click()
+  await expect(page.locator('.awr-composer2--turns')).toBeVisible()
   expect(await ask(context)).toEqual(held)
-  await page.waitForTimeout(1200)
-  const read = await slow(page, 'dataURL')
-  await page.getByRole('button', { name: 'Attach the recording' }).click()
-  await expect(page.locator('.awr-recording')).toHaveCount(0)
-  await expect(chips(page)).toHaveCount(0)
-  expect(await ask(context)).toEqual(held)
-  await read()
-  await expect(chips(page)).toBeVisible()
-  expect(await ask(context)).toEqual(held)
+  await mode.click()
+  await expect(page.locator('.awr-composer2--turns')).toHaveCount(0)
+  await expect.poll(() => ask(context)).toEqual(free)
 })
 
 test('dictation being heard or written down holds it', async ({ page, context }) => {
@@ -190,7 +181,7 @@ test('a file still being added to Files holds it', async ({ page, context }) => 
   const upload = page.getByTestId('workspace-upload')
   await expect(upload).toHaveCount(1)
   expect(await ask(context)).toEqual(free)
-  const read = await slow(page, 'text')
+  const read = await slow(page)
   await upload.setInputFiles(note)
   expect(await ask(context)).toEqual(held)
   await read()

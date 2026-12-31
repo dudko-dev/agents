@@ -205,7 +205,14 @@ test('useAgent: every method of the controller is handed out', async () => {
     // refusals through `agentController`.
     .filter(
       (name) =>
-        !['askAboutWrites', 'record', 'showSpoken', 'decide', 'followRefusals'].includes(name),
+        ![
+          'askAboutWrites',
+          'record',
+          'showSpoken',
+          'markHeard',
+          'decide',
+          'followRefusals',
+        ].includes(name),
     )
   controller.dispose()
   assert.ok(methods.includes('stopAll') && methods.includes('followHiddenChats'), `${methods}`)

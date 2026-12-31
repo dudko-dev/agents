@@ -113,8 +113,6 @@ export interface AgentLabels {
   micUnsupported: string
   /** A dictation that failed without words of its own. */
   dictationFailed: string
-  /** The composer's voice-message button (`voiceMessage` of the composer). */
-  recordVoiceMessage: string
   /**
    * A recording, in words: the title of a chat a voice message starts (until its transcript is
    * there), the name a screen reader gives a message that is only a recording.
@@ -122,14 +120,6 @@ export interface AgentLabels {
   voiceMessage: string
   /** The length shown beside a voice message's player (`formatClock`: "0:07"). */
   audioDuration: (clock: string) => string
-  /** The strip while a voice message is recorded: "Recording 0:07". */
-  recording: (elapsed: string) => string
-  /** Its button that keeps the recording as an attachment. */
-  recordingDone: string
-  /** Its button that throws the recording away. */
-  recordingCancel: string
-  /** A voice message that reached the longest recording and was stopped by itself. */
-  recordingLimit: string
   model: string
   thinking: string
   toolConsent: string
@@ -878,6 +868,78 @@ export interface AgentLabels {
   // ── a conversation by voice (`voice` of the chat) ──────────────────────────
   /** The words of a hands-free conversation: its dialog, bar, screen and approval card. */
   voice: VoiceLabels
+
+  // ── voice turn by turn (`voiceTurns` of the chat) ──────────────────────────
+  /** The words of the turn-by-turn mode: its dialog, the face of the message box, the answer. */
+  turns: TurnsLabels
+}
+
+/**
+ * The words of voice turn by turn: the person speaks, the words go to the chat as a message, the
+ * answer is read aloud. The conversation's words (`voice`) are used where they are the same.
+ */
+export interface TurnsLabels {
+  /** The mode's name: the button, the header's indicator, the dialog's heading. */
+  title: string
+  /** The dialog: what the mode does. */
+  lead: string
+  /** The dialog: what recognises speech and what voice reads. */
+  engines: (recognition: string, voice: string) => string
+  /** The dialog's link to where they are chosen. */
+  settings: string
+  /** The dialog, when switching the mode on turns the autopilot on. */
+  autopilotWarning: string
+  autopilotWarningNote: (mode: string) => string
+  /** The countdown before what was said is sent. */
+  sendingIn: (seconds: number) => string
+  /** The agent works; the microphone is closed. */
+  working: string
+  /** The answer is read aloud. */
+  reading: string
+  /** The answer is read on from where it was stopped. */
+  readingOn: string
+  hintListening: string
+  /** Listening, after a reading that was stopped. */
+  hintUnfinished: string
+  hintWorking: string
+  /** The agent waits for an approval of a kind a voice cannot answer. */
+  hintCard: string
+  /** The agent waits for an answer to its question. */
+  hintQuestion: string
+  /** An approval can be answered by voice - or in its card. */
+  hintAsking: string
+  hintReading: string
+  /** The reading goes on because the person asked for it by voice. */
+  hintResumed: string
+  /** What was said could not be transcribed. */
+  problemTranscribe: string
+  /** The answer could not be read aloud. */
+  problemSpeech: string
+  /** Send's place during the countdown. */
+  sendNow: string
+  /** Typing pauses the mode. */
+  paused: string
+  pausedHint: string
+  /** The pause's button. */
+  resume: string
+  /** An answer whose reading was stopped: read the rest. */
+  finishReading: string
+  /** The mark in the answer where the reading stopped. */
+  readUpToHere: string
+  /** The same mark once the reading goes on from it. */
+  continuingFromHere: string
+  /** The mode switched itself off: nothing was said for long. */
+  closedSilence: string
+  /** The mode switched itself off: its longest time passed. */
+  closedTime: string
+  closedError: string
+  /** Said to a screen reader when the mode is switched off. */
+  ended: string
+  /** No speech recognition here: what is missing, and what can be done. */
+  needsRecognition: string
+  needsRecognitionHint: string
+  /** The button that leads to the settings. */
+  setUp: string
 }
 
 /**
@@ -967,6 +1029,8 @@ export interface VoiceLabels {
   taskDone: string
   /** It ended, and something in it did not work. */
   taskTrouble: string
+  /** It ended, and not all of what was asked was done. */
+  taskUnfinished: string
   taskFailed: string
   taskStopped: string
   taskStopping: string
@@ -1203,13 +1267,8 @@ export const defaultLabels: AgentLabels = {
   micBusy: 'The microphone is in use by another app.',
   micUnsupported: 'This browser cannot record audio on this page.',
   dictationFailed: 'Dictation did not work.',
-  recordVoiceMessage: 'Record a voice message',
   voiceMessage: 'Voice message',
   audioDuration: (clock) => clock,
-  recording: (elapsed) => `Recording ${elapsed}`,
-  recordingDone: 'Attach the recording',
-  recordingCancel: 'Discard the recording',
-  recordingLimit: 'The recording reached its longest and was stopped; it is attached.',
   model: 'Model',
   thinking: 'Thinking',
   toolConsent: 'Tool consent',
@@ -1871,6 +1930,7 @@ export const defaultLabels: AgentLabels = {
     taskAnswer: 'Needs an answer',
     taskDone: 'Done',
     taskTrouble: 'Done with problems',
+    taskUnfinished: 'Not done',
     taskFailed: 'Failed',
     taskStopped: 'Stopped',
     taskStopping: 'Stopping…',
@@ -1886,6 +1946,45 @@ export const defaultLabels: AgentLabels = {
     tasksFailed: (count) => `${count} failed`,
     tasksStopped: (count) => `${count} stopped`,
     tasksMore: (count) => `${count} more finished`,
+  },
+  turns: {
+    title: 'Turn by turn',
+    lead: 'Hands-free: after a pause, what you said goes to the chat as a message, and the answer is read aloud. Speak to interrupt the reading, then say “finish reading” to hear the rest. While the assistant works, the microphone is closed.',
+    engines: (recognition, voice) => `Recognition: ${recognition} · Voice: ${voice}`,
+    settings: 'Change in settings',
+    autopilotWarning: 'Autopilot will be on for this mode',
+    autopilotWarningNote: (mode) =>
+      `The chat is set to “${mode}” now. While this mode is on, actions run without questions, also ones that cannot be undone. To switch it off, press the shield at the top.`,
+    sendingIn: (seconds) => `Sending in ${seconds} s`,
+    working: 'The agent is working',
+    reading: 'Reading the answer',
+    readingOn: 'Reading on',
+    hintListening: 'Speak. I send it after a pause',
+    hintUnfinished: 'Say “finish reading” to hear the rest',
+    hintWorking: 'The microphone is closed until the answer',
+    hintCard: 'Answer in the card above',
+    hintQuestion: 'Answer the question above',
+    hintAsking: 'Or press in the card',
+    hintReading: 'Speak to interrupt',
+    hintResumed: 'Heard “finish reading”',
+    problemTranscribe: 'I did not make that out. Say it again',
+    problemSpeech: 'The answer could not be read aloud',
+    sendNow: 'Send now',
+    paused: 'Voice paused.',
+    pausedHint: 'Send, and I listen again',
+    resume: 'Continue',
+    finishReading: 'Finish reading',
+    readUpToHere: 'read up to here',
+    continuingFromHere: 'continuing from here',
+    closedSilence: 'Turn by turn switched off: nothing was said',
+    closedTime: 'Turn by turn switched off: time is up',
+    closedError: 'Turn by turn stopped',
+    ended: 'Turn by turn is off',
+    needsRecognition:
+      'Talking needs speech recognition. None of the connected providers has it, and neither does this device.',
+    needsRecognitionHint:
+      'Recognition can be downloaded to the device: free, and no sound is sent anywhere. Or connect a provider.',
+    setUp: 'Set up recognition',
   },
 }
 
@@ -1915,6 +2014,7 @@ export type AgentLabelsOverride = Partial<
     | 'chatCopySpeakers'
     | 'chatSaveReasons'
     | 'voice'
+    | 'turns'
   >
 > & {
   status?: Partial<AgentLabels['status']>
@@ -1939,6 +2039,7 @@ export type AgentLabelsOverride = Partial<
   chatCopySpeakers?: Partial<AgentLabels['chatCopySpeakers']>
   chatSaveReasons?: Partial<AgentLabels['chatSaveReasons']>
   voice?: Partial<AgentLabels['voice']>
+  turns?: Partial<AgentLabels['turns']>
 }
 
 const NESTED = [
@@ -1964,6 +2065,7 @@ const NESTED = [
   'chatSaveReasons',
   'deviceModels',
   'voice',
+  'turns',
 ] as const
 
 /** `base` with `over` applied (nested groups merged, not replaced). */

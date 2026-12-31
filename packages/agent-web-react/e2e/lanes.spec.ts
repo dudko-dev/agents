@@ -478,23 +478,6 @@ test('a file still being read goes to the chat it was picked in', async ({ page 
   await expect(chips(page)).toHaveText([/slow\.txt/])
 })
 
-test('a voice recording ends as its chat is left, and stays in it', async ({ page }) => {
-  await mount(page, { props: { composer: { voiceMessage: true } } })
-  await begin(page, 'alpha')
-  await newChat(page)
-  await begin(page, 'beta')
-  await chat(page).getByRole('button', { name: 'Record a voice message' }).click()
-  const done = chat(page).getByRole('button', { name: 'Attach the recording' })
-  await expect(done).toBeVisible()
-  await page.waitForTimeout(500)
-  await pick(page, '[alpha]')
-  await expect(done).toHaveCount(0)
-  await page.waitForTimeout(300)
-  await expect(chips(page)).toHaveCount(0)
-  await pick(page, '[beta]')
-  await expect(chips(page)).toHaveText([/voice/i])
-})
-
 test('a message still being saved is not sent into the chat opened meanwhile', async ({ page }) => {
   await mount(page, { files: true })
   await begin(page, 'alpha')

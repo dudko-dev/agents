@@ -6,8 +6,10 @@
 
 export interface VoiceTaskNews {
   title: string
-  state: 'done' | 'failed'
-  /** The beginning of its answer, in plain words; '' when it has none, failed or had trouble. */
+  /** `unfinished`: it ended, and not all of what was asked was done. */
+  state: 'done' | 'failed' | 'stopped' | 'unfinished'
+  /** The beginning of its answer, in plain words; '' when it has none, failed, was stopped or had
+   * trouble. For a host's own words: the default ones leave the answer on the screen. */
   answer: string
   /** Not everything in it worked, though it finished. */
   trouble: boolean
@@ -25,7 +27,7 @@ export interface VoiceTaskWords {
   /** The message that a task which is over leaves in the chat; `text`: its answer or its error. */
   taskMessage: (task: {
     title: string
-    state: 'done' | 'failed' | 'stopped'
+    state: 'done' | 'failed' | 'stopped' | 'unfinished'
     text: string
     trouble: boolean
   }) => string
@@ -58,28 +60,43 @@ export interface VoiceTaskWords {
 const quoted = (titles: readonly string[]) => titles.map((t) => `"${t}"`).join(', ')
 
 export const DEFAULT_VOICE_TASK_WORDS: VoiceTaskWords = {
+  // The app's own words, for when no model can tell it: the state, and not the answer (that is on
+  // the screen).
   tasksOver: (tasks) => {
+    const sentence = ({ title, state, trouble }: VoiceTaskNews) =>
+      `Background task "${title}": ${
+        state === 'unfinished'
+          ? 'not done, or not all of it'
+          : trouble
+            ? 'stopped, and not everything in it worked or is known'
+            : 'stopped'
+      }.`
     if (tasks.length === 1) {
-      const [{ title, state, answer, trouble }] = tasks
+      const [{ title, state, trouble }] = tasks
       if (state === 'failed') return `The task "${title}" failed. The details are in the chat.`
-      const how = trouble ? 'has finished, but not everything in it worked' : 'is finished'
-      return `The task "${title}" ${how}.${trouble ? ' The details are in the chat.' : answer ? ` It answers: ${answer}` : ''}`
+      if (state !== 'done') return sentence(tasks[0])
+      return trouble
+        ? `The task "${title}" has finished, but not everything in it worked. The details are in the chat.`
+        : `The task "${title}" is finished.`
     }
-    const of = (some: readonly VoiceTaskNews[], end: string) =>
+    const of = (some: typeof tasks, end: string) =>
       some.length ? [`${end}: ${quoted(some.map((t) => t.title))}.`] : []
+    const done = tasks.filter((t) => t.state === 'done')
     return [
       ...of(
-        tasks.filter((t) => t.state === 'done' && !t.trouble),
+        done.filter((t) => !t.trouble),
         'Finished',
       ),
       ...of(
-        tasks.filter((t) => t.state === 'done' && t.trouble),
+        done.filter((t) => t.trouble),
         'Finished, but not everything worked',
       ),
+      ...tasks.filter((t) => t.state === 'unfinished').map(sentence),
       ...of(
         tasks.filter((t) => t.state === 'failed'),
         'Failed',
       ),
+      ...tasks.filter((t) => t.state === 'stopped').map(sentence),
     ].join(' ')
   },
   tasksOnScreen: (titles) => `Please answer on the screen, for: ${quoted(titles)}.`,
@@ -91,11 +108,13 @@ export const DEFAULT_VOICE_TASK_WORDS: VoiceTaskWords = {
         ? trouble
           ? 'finished, but not everything in it worked'
           : 'finished'
-        : state === 'failed'
-          ? 'failed'
-          : trouble
-            ? 'stopped, and not everything in it worked or is known'
-            : 'stopped'
+        : state === 'unfinished'
+          ? 'not done, or not all of it'
+          : state === 'failed'
+            ? 'failed'
+            : trouble
+              ? 'stopped, and not everything in it worked or is known'
+              : 'stopped'
     const own =
       state === 'failed'
         ? ''

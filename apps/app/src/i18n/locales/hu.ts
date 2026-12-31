@@ -451,6 +451,8 @@ const hu: Catalog = {
   'voice.sttModel': 'Beszédfelismerő modell',
   'voice.sttSends':
     'A felvétel az Ön kulcsával a(z) {provider} felé megy, csak amikor a mikrofont használja. Az eszközön nem marad meg, hacsak nem hangüzenetként küldi el.',
+  'voice.sttSound':
+    'A hang az Ön kulcsával a(z) {provider} felé megy, csak amikor a mikrofont használja, vagy felvételt csatol. Amit a mikrofon hall, nem marad meg ezen az eszközön.',
   'voice.sttCostOpenai': 'Az OpenAI a hang perce szerint számláz: kb. $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'A Google a hangot a modell bemeneti tokenjeiként számlázza (kb. 25 másodpercenként); az ingyenes kulcsnak napi korlátja van.',
@@ -491,6 +493,8 @@ const hu: Catalog = {
     'A válasz szövege az Ön Cloudflare AI Gatewayén megy át minden alkalommal, amikor a Meghallgatásra nyom.',
   'voice.sttSendsGateway':
     'A felvétel az Ön Cloudflare AI Gatewayén megy át, csak amikor a mikrofont használja. Nem marad meg ezen az eszközön, hacsak nem küldi el hangüzenetként.',
+  'voice.sttSoundGateway':
+    'A hang az Ön Cloudflare AI Gatewayén megy át, csak amikor a mikrofont használja, vagy felvételt csatol. Amit a mikrofon hall, nem marad meg ezen az eszközön.',
   'voice.sttCostCloudflare':
     'A Workers AI a hanganyag percei után számláz: körülbelül $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -518,7 +522,7 @@ const hu: Catalog = {
   'voice.unreadable': 'Ez a böngésző nem tudta beolvasni a felvételt.',
   'voice.tooLong': 'A felvétel hosszabb 5 percnél.',
   'voice.pendingStt':
-    'A beszédfelismerés {model} modellre van állítva, amely még nincs ezen az eszközön: a diktálás és a hangüzenetek ki vannak kapcsolva, amíg le nem tölti.',
+    'A beszédfelismerés {model} modellre van állítva, amely még nincs ezen az eszközön: a diktálás és a „Felváltva” mód ki van kapcsolva, amíg le nem tölti.',
   'voice.pendingRead':
     'A felolvasás {model} modellre van állítva, amely még nincs ezen az eszközön: amíg le nem tölti, az eszköz hangjai olvasnak fel.',
   'voice.pendingSetup':
@@ -577,6 +581,9 @@ const hu: Catalog = {
     'A(z) {provider} kulcsa hiányzik vagy elutasították. Ellenőrizze a „Szolgáltatók” között.',
   'talk.errorOffline': 'Nincs kapcsolat. A beszélgetéshez hálózat kell.',
   'talk.errorStart': 'A beszélgetést nem sikerült elindítani.',
+  'talk.modes':
+    'Mindkét hangmódot a saját gombja kapcsolja be az üzenetmező alatt. Itt látható, melyik min fut.',
+  'talk.change': 'Módosítás',
   'set.title': 'Beállítások',
   'set.back': 'Vissza a csevegéshez',
   'set.closeConfirm': 'Bezárja mentés nélkül? Az űrlapba beírt adatok elvesznek.',
@@ -825,7 +832,7 @@ const hu: Catalog = {
   'own.errTaken': 'Már van ilyen nevű hangod.',
   'own.consent': 'Csak a saját hangodat használd, vagy olyanét, aki engedte, hogy lemásold.',
   'own.chatHint':
-    'Vagy a csevegésben: vegyél fel egy hangüzenetet, vagy csatolj egy hangfájlt, és kérd: „készítsd el ebből a hangomat”.',
+    'Vagy a csevegésben: csatolj egy hangfájlt, és kérd: „készítsd el ebből a hangomat”.',
   'own.madeRecord': 'A(z) {name} hang elkészült a felvételedből ezen: {server}.',
   'own.record': 'Felvétel',
   'own.stop': 'Leállítás',

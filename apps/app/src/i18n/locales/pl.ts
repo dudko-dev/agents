@@ -457,6 +457,8 @@ const pl: Catalog = {
   'voice.sttModel': 'Model mowy na tekst',
   'voice.sttSends':
     'Nagranie trafia do {provider} z Twoim kluczem, tylko gdy używasz mikrofonu. Nie zostaje na tym urządzeniu, chyba że wyślesz je jako wiadomość głosową.',
+  'voice.sttSound':
+    'Dźwięk trafia do {provider} z Twoim kluczem, tylko gdy używasz mikrofonu lub załączasz nagranie. To, co słyszy mikrofon, nie zostaje na tym urządzeniu.',
   'voice.sttCostOpenai': 'OpenAI pobiera opłatę za minutę dźwięku: ok. $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google rozlicza dźwięk jako tokeny wejściowe modelu (ok. 25 na sekundę); darmowy klucz ma dzienny limit.',
@@ -497,6 +499,8 @@ const pl: Catalog = {
     'Tekst odpowiedzi przechodzi przez Twój Cloudflare AI Gateway za każdym razem, gdy naciśniesz Posłuchaj.',
   'voice.sttSendsGateway':
     'Nagranie przechodzi przez Twój Cloudflare AI Gateway tylko wtedy, gdy używasz mikrofonu. Nie jest przechowywane na tym urządzeniu, chyba że wyślesz je jako wiadomość głosową.',
+  'voice.sttSoundGateway':
+    'Dźwięk przechodzi przez Twój Cloudflare AI Gateway, tylko gdy używasz mikrofonu lub załączasz nagranie. To, co słyszy mikrofon, nie zostaje na tym urządzeniu.',
   'voice.sttCostCloudflare':
     'Workers AI rozlicza za minutę dźwięku: około $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -524,7 +528,7 @@ const pl: Catalog = {
   'voice.unreadable': 'Ta przeglądarka nie mogła odczytać nagrania.',
   'voice.tooLong': 'Nagranie jest dłuższe niż 5 minut.',
   'voice.pendingStt':
-    'Zamiana mowy na tekst jest ustawiona na {model}, którego jeszcze nie ma na tym urządzeniu: dyktowanie i wiadomości głosowe są wyłączone, dopóki go nie pobierzesz.',
+    'Zamiana mowy na tekst jest ustawiona na {model}, którego jeszcze nie ma na tym urządzeniu: dyktowanie i tryb „Na zmianę” są wyłączone, dopóki go nie pobierzesz.',
   'voice.pendingRead':
     'Czytanie na głos jest ustawione na {model}, którego jeszcze nie ma na tym urządzeniu: dopóki go nie pobierzesz, czytają głosy urządzenia.',
   'voice.pendingSetup':
@@ -584,6 +588,9 @@ const pl: Catalog = {
   'talk.errorKey': 'Brak klucza {provider} albo został odrzucony. Sprawdź go w sekcji „Dostawcy”.',
   'talk.errorOffline': 'Jesteś offline. Rozmowa wymaga połączenia.',
   'talk.errorStart': 'Nie udało się rozpocząć rozmowy.',
+  'talk.modes':
+    'Każdy tryb głosowy włącza się własnym przyciskiem pod polem wiadomości. Tu widać, na czym działa każdy z nich.',
+  'talk.change': 'Zmień',
   'set.title': 'Ustawienia',
   'set.back': 'Wróć do czatu',
   'set.closeConfirm': 'Zamknąć bez zapisywania? To, co wpisano w formularzu, zostanie utracone.',
@@ -822,8 +829,7 @@ const pl: Catalog = {
   'own.nameHint': 'Litery, cyfry, spacje, kropki, myślniki lub podkreślenia; do 40.',
   'own.errTaken': 'Masz już głos o tej nazwie.',
   'own.consent': 'Używaj tylko własnego głosu albo głosu osoby, która pozwoliła ci go skopiować.',
-  'own.chatHint':
-    'Albo w czacie: nagraj wiadomość głosową lub dołącz plik audio i poproś „zrób z tego mój głos”.',
+  'own.chatHint': 'Albo w czacie: dołącz plik audio i poproś „zrób z tego mój głos”.',
   'own.madeRecord': 'Utworzono głos {name} z twojego nagrania na {server}.',
   'own.record': 'Nagraj',
   'own.stop': 'Zatrzymaj',

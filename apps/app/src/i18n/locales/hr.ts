@@ -455,6 +455,8 @@ const hr: Catalog = {
   'voice.sttModel': 'Model govora u tekst',
   'voice.sttSends':
     'Snimka ide na {provider} s vašim ključem, samo kad koristite mikrofon. Ne čuva se na ovom uređaju osim ako je ne pošaljete kao glasovnu poruku.',
+  'voice.sttSound':
+    'Zvuk ide na {provider} s vašim ključem, samo kad koristite mikrofon ili priložite snimku. Ono što mikrofon čuje ne čuva se na ovom uređaju.',
   'voice.sttCostOpenai': 'OpenAI naplaćuje po minuti zvuka: oko $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google naplaćuje zvuk kao ulazne tokene modela (oko 25 u sekundi); besplatni ključ ima dnevno ograničenje.',
@@ -495,6 +497,8 @@ const hr: Catalog = {
     'Tekst odgovora prolazi kroz vaš Cloudflare AI Gateway svaki put kad pritisnete Poslušaj.',
   'voice.sttSendsGateway':
     'Snimka prolazi kroz vaš Cloudflare AI Gateway, samo kada koristite mikrofon. Ne čuva se na ovom uređaju, osim ako je pošaljete kao glasovnu poruku.',
+  'voice.sttSoundGateway':
+    'Zvuk prolazi kroz vaš Cloudflare AI Gateway, samo kad koristite mikrofon ili priložite snimku. Ono što mikrofon čuje ne čuva se na ovom uređaju.',
   'voice.sttCostCloudflare':
     'Workers AI naplaćuje po minuti zvuka: oko $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -522,7 +526,7 @@ const hr: Catalog = {
   'voice.unreadable': 'Ovaj preglednik nije mogao pročitati snimku.',
   'voice.tooLong': 'Snimka je dulja od 5 minuta.',
   'voice.pendingStt':
-    'Pretvaranje govora u tekst postavljeno je na {model}, kojeg još nema na ovom uređaju: diktiranje i glasovne poruke isključeni su dok se ne preuzme.',
+    'Pretvaranje govora u tekst postavljeno je na {model}, kojeg još nema na ovom uređaju: diktiranje i način „Naizmjence” isključeni su dok se ne preuzme.',
   'voice.pendingRead':
     'Čitanje naglas postavljeno je na {model}, kojeg još nema na ovom uređaju: dok se ne preuzme, čitaju glasovi uređaja.',
   'voice.pendingSetup':
@@ -576,6 +580,9 @@ const hr: Catalog = {
     'Ključ za {provider} nedostaje ili je odbijen. Provjerite ga u odjeljku „Pružatelji”.',
   'talk.errorOffline': 'Izvan mreže ste. Za razgovor treba veza.',
   'talk.errorStart': 'Razgovor nije mogao započeti.',
+  'talk.modes':
+    'Svaki glasovni način uključuje se vlastitim gumbom ispod polja za poruku. Ovdje se vidi na čemu koji radi.',
+  'talk.change': 'Promijeni',
   'set.title': 'Postavke',
   'set.back': 'Natrag na razgovor',
   'set.closeConfirm': 'Zatvoriti bez spremanja? Ono što ste upisali u obrazac bit će izgubljeno.',
@@ -820,7 +827,7 @@ const hr: Catalog = {
   'own.consent':
     'Koristite samo vlastiti glas ili glas osobe koja vam je dopustila da ga kopirate.',
   'own.chatHint':
-    'Ili u razgovoru: snimite glasovnu poruku ili priložite zvučnu datoteku i zatražite „napravi moj glas od ovoga”.',
+    'Ili u razgovoru: priložite zvučnu datoteku i zatražite „napravi moj glas od ovoga”.',
   'own.madeRecord': 'Glas {name} izrađen iz vaše snimke na {server}.',
   'own.record': 'Snimi',
   'own.stop': 'Zaustavi',

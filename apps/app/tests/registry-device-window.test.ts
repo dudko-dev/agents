@@ -115,7 +115,7 @@ describe("the registry's window of a chat model on this device is the one it run
       { window: 16384, source: 'device' },
     )
     // The state of every request names it (describeState's "Chat models on this device").
-    const now = voiceAndSearchNow(reg, { speechToText: true, readAloud: true, meaning: false })
+    const now = voiceAndSearchNow(reg, { readAloud: true, meaning: false })
     assert.match(now, /in use: webllm\/Qwen3-4B-q4f16_1-MLC[^|]*a window of 16384 tokens/)
     assert.doesNotMatch(now, /a window of 4096 tokens/)
   })

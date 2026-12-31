@@ -22,6 +22,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.errorLost': 'Se perdió el micrófono',
   'voice.errorUnknown': 'La conversación se interrumpió',
   siteAlwaysNote: '«Siempre» agrega el sitio a la lista en la configuración.',
+  'turns.hintAsking': 'O toque en la tarjeta',
   'voice.taskFailed': 'Falló',
   'voice.tasksGoOn': 'La conversación terminó, las tareas continúan',
   mcpGroupsNote:

@@ -79,7 +79,7 @@ export const createPlan = async (
       toolCatalog: ctx.toolCatalog,
       mode,
       history: ctx.history,
-      ...(ctx.attachmentsNote ? { attachments: ctx.attachmentsNote } : {}),
+      ...(ctx.messageNote ? { attachments: ctx.messageNote } : {}),
       ...(ctx.pageContext?.() ? { pageContext: ctx.pageContext() } : {}),
       skills: skillIndex,
       searchMode: ctx.strategy === 'search',

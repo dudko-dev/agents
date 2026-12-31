@@ -31,6 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   autopilotOffPhrases: 'fråga mig, stäng av autopiloten, autopilot av',
   allowPhrases:
     'ja, okej, ok, visst, självklart, kör, gör det, skicka, skicka det, tillåt, jag tillåter, bekräfta',
+  denyPhrases: 'nej, gör det inte, skicka inte, neka, avvisa, inte nu',
   quote: '”{text}”',
   please: 'tack, snälla',
   stopPhrases:
@@ -50,6 +51,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Bakgrundsuppgift {title}: {how}.',
   howDone: 'klar',
   howTrouble: 'klar, men allt i den lyckades inte',
+  howUnfinished: 'inte gjord, eller bara delvis',
   howFailed: 'misslyckades',
   howStopped: 'stoppad',
   howStoppedTrouble: 'stoppad; allt lyckades inte, eller så är det inte känt',

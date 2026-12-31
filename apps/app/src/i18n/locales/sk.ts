@@ -456,6 +456,8 @@ const sk: Catalog = {
   'voice.sttModel': 'Model reči na text',
   'voice.sttSends':
     'Nahrávka ide do {provider} s vaším kľúčom, len keď použijete mikrofón. V zariadení sa neuchová, ak ju neodošlete ako hlasovú správu.',
+  'voice.sttSound':
+    'Zvuk ide do {provider} s vaším kľúčom, len keď použijete mikrofón alebo priložíte nahrávku. To, čo počuje mikrofón, sa v zariadení neuchováva.',
   'voice.sttCostOpenai': 'OpenAI účtuje za minútu zvuku: asi $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google účtuje zvuk ako vstupné tokeny modelu (asi 25 za sekundu); bezplatný kľúč má denný limit.',
@@ -496,6 +498,8 @@ const sk: Catalog = {
     'Text odpovede ide cez váš Cloudflare AI Gateway zakaždým, keď stlačíte Vypočuť.',
   'voice.sttSendsGateway':
     'Nahrávka ide cez váš Cloudflare AI Gateway, len keď použijete mikrofón. Na tomto zariadení sa neukladá, ak ju nepošlete ako hlasovú správu.',
+  'voice.sttSoundGateway':
+    'Zvuk ide cez váš Cloudflare AI Gateway, len keď použijete mikrofón alebo priložíte nahrávku. To, čo počuje mikrofón, sa v zariadení neuchováva.',
   'voice.sttCostCloudflare':
     'Workers AI účtuje za minútu zvuku: asi $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -523,7 +527,7 @@ const sk: Catalog = {
   'voice.unreadable': 'Tento prehliadač nahrávku nedokázal prečítať.',
   'voice.tooLong': 'Nahrávka je dlhšia ako 5 minút.',
   'voice.pendingStt':
-    'Prevod reči na text je nastavený na {model}, ktorý v tomto zariadení ešte nie je: diktovanie a hlasové správy sú vypnuté, kým sa nestiahne.',
+    'Prevod reči na text je nastavený na {model}, ktorý v tomto zariadení ešte nie je: diktovanie a režim „Na striedačku“ sú vypnuté, kým sa nestiahne.',
   'voice.pendingRead':
     'Čítanie nahlas je nastavené na {model}, ktorý v tomto zariadení ešte nie je: kým sa nestiahne, čítajú hlasy zariadenia.',
   'voice.pendingSetup':
@@ -576,6 +580,9 @@ const sk: Catalog = {
     'Kľúč {provider} chýba alebo bol odmietnutý. Skontrolujte ho v časti „Poskytovatelia“.',
   'talk.errorOffline': 'Ste offline. Rozhovor potrebuje pripojenie.',
   'talk.errorStart': 'Rozhovor sa nepodarilo začať.',
+  'talk.modes':
+    'Každý hlasový režim sa zapína vlastným tlačidlom pod poľom správy. Tu vidíte, na čom ktorý beží.',
+  'talk.change': 'Zmeniť',
   'set.title': 'Nastavenia',
   'set.back': 'Späť do chatu',
   'set.closeConfirm': 'Zavrieť bez uloženia? To, čo ste zadali do formulára, sa stratí.',
@@ -815,8 +822,7 @@ const sk: Catalog = {
   'own.errTaken': 'Hlas s týmto názvom už máte.',
   'own.consent':
     'Používajte len svoj vlastný hlas, alebo hlas toho, kto vám jeho kopírovanie dovolil.',
-  'own.chatHint':
-    'Alebo v chate: nahrajte hlasovú správu alebo pripojte zvukový súbor a požiadajte „sprav z toho môj hlas“.',
+  'own.chatHint': 'Alebo v chate: pripojte zvukový súbor a požiadajte „sprav z toho môj hlas“.',
   'own.madeRecord': 'Hlas {name} vytvorený z vašej nahrávky na {server}.',
   'own.record': 'Nahrať',
   'own.stop': 'Zastaviť',

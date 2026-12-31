@@ -176,7 +176,7 @@ export const STRICTER: { [K in keyof AppSettings]-?: Tighten<AppSettings[K]> | n
     return more.length === 0 ? stored : [...stored, ...more]
   },
 
-  // The person acts each time (the mic, a voice message, Listen), or it is no permission at all.
+  // The person acts each time (the mic, a voice mode, Listen), or it is no permission at all.
   askUser: null,
   v: null,
   language: null,
@@ -189,7 +189,6 @@ export const STRICTER: { [K in keyof AppSettings]-?: Tighten<AppSettings[K]> | n
   modelUse: null,
   searchModel: null,
   dictation: null,
-  voiceMessages: null,
   transcriptionModel: null,
   deviceSttModel: null,
   readAloud: null,

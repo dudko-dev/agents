@@ -173,11 +173,11 @@ export interface AgentContext {
   /** Images / PDFs / files the user sent with this run's goal. */
   images?: RunFile[]
   /**
-   * Set when this message carries no file but an earlier one of the session did: the sentence
-   * the planner and the direct answer are given, so that a model does not take an earlier
-   * message's picture for one it can see now.
+   * What the stages are told of this message, beside its text: that it carries no file while an
+   * earlier one of the session did (so that a model does not take an earlier picture for one it
+   * can see now), that it was spoken, how far the last answer was read aloud.
    */
-  attachmentsNote?: string
+  messageNote?: string
   /** Everything the user said while the run was going (`RunControl.send`), oldest first. */
   userUpdates?: () => string[]
   /** A node of a graph: its `userUpdates` went to the other nodes at work and the editor too. */

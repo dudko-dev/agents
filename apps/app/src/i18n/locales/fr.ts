@@ -463,6 +463,8 @@ const fr: Catalog = {
   'voice.sttModel': 'Modèle parole en texte',
   'voice.sttSends':
     'Un enregistrement part chez {provider} avec votre clé, seulement quand vous utilisez le micro. Il n’est pas gardé sur cet appareil, sauf si vous l’envoyez comme message vocal.',
+  'voice.sttSound':
+    'Le son part chez {provider} avec votre clé, seulement quand vous utilisez le micro ou joignez un enregistrement. Ce que le micro entend n’est pas gardé sur cet appareil.',
   'voice.sttCostOpenai': 'OpenAI facture à la minute d’audio : environ $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google facture l’audio en jetons d’entrée du modèle (environ 25 par seconde) ; une clé gratuite a une limite quotidienne.',
@@ -503,6 +505,8 @@ const fr: Catalog = {
     'Le texte de la réponse passe par votre Cloudflare AI Gateway chaque fois que vous appuyez sur Écouter.',
   'voice.sttSendsGateway':
     'Un enregistrement passe par votre Cloudflare AI Gateway, seulement quand vous utilisez le micro. Il n’est pas conservé sur cet appareil, sauf si vous l’envoyez comme message vocal.',
+  'voice.sttSoundGateway':
+    'Le son passe par votre Cloudflare AI Gateway, seulement quand vous utilisez le micro ou joignez un enregistrement. Ce que le micro entend n’est pas conservé sur cet appareil.',
   'voice.sttCostCloudflare':
     'Workers AI facture à la minute d’audio : environ $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -530,7 +534,7 @@ const fr: Catalog = {
   'voice.unreadable': 'Ce navigateur n’a pas pu lire l’enregistrement.',
   'voice.tooLong': 'L’enregistrement dure plus de 5 minutes.',
   'voice.pendingStt':
-    'La transcription de la voix utilise {model}, qui n’est pas encore sur cet appareil : la dictée et les messages vocaux sont désactivés jusqu’à son téléchargement.',
+    'La transcription de la voix utilise {model}, qui n’est pas encore sur cet appareil : la dictée et le mode « Chacun son tour » sont désactivés jusqu’à son téléchargement.',
   'voice.pendingRead':
     'La lecture à voix haute utilise {model}, qui n’est pas encore sur cet appareil : jusqu’à son téléchargement, les voix de l’appareil lisent.',
   'voice.pendingSetup':
@@ -589,6 +593,9 @@ const fr: Catalog = {
   'talk.errorKey': 'La clé {provider} est absente ou refusée. Vérifiez-la dans « Fournisseurs ».',
   'talk.errorOffline': 'Vous êtes hors ligne. Une conversation a besoin d’une connexion.',
   'talk.errorStart': 'La conversation n’a pas pu démarrer.',
+  'talk.modes':
+    'Chaque mode vocal s’active avec son propre bouton sous le champ de message. Voici sur quoi chacun fonctionne.',
+  'talk.change': 'Modifier',
   'set.title': 'Réglages',
   'set.back': 'Retour à la discussion',
   'set.closeConfirm':
@@ -841,7 +848,7 @@ const fr: Catalog = {
   'own.consent':
     'N’utilisez que votre propre voix, ou celle d’une personne qui vous a permis de la copier.',
   'own.chatHint':
-    'Ou dans le chat : enregistrez un message vocal ou joignez un fichier audio, et demandez « fais ma voix à partir de ceci ».',
+    'Ou dans le chat : joignez un fichier audio et demandez « fais ma voix à partir de ceci ».',
   'own.madeRecord': 'Voix {name} créée à partir de votre enregistrement sur {server}.',
   'own.record': 'Enregistrer',
   'own.stop': 'Arrêter',

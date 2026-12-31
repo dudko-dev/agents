@@ -458,6 +458,8 @@ const qu: Catalog = {
   'voice.sttModel': 'Rimay qillqaman modelo',
   'voice.sttSends':
     'Huñusqa rimayqa {provider}-man llavekiwan rin, micrófonota llamk’achiptiyki chayllam. Kay dispositivopi mana waqaychakunchu, kunka willakuy hina mana kachaptiykiqa.',
+  'voice.sttSound':
+    'Kunkaqa {provider}-man llavekiwan rin, micrófonota llamk’achiptiyki utaq grabacionta k’askachiptiyki chayllam. Micrófono uyarisqanqa kay dispositivopi mana waqaychakunchu.',
   'voice.sttCostOpenai': 'OpenAI sapa minuto audiomanta cobran: yaqa $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google audiota modelopa yaykuq tokenninkunahina cobran (yaqa 25 sapa segundo); mana qullqiyuq llaveqa sapa p’unchaw limiteyuq.',
@@ -498,6 +500,8 @@ const qu: Catalog = {
     'Kutichiypa qillqanqa Cloudflare AI Gatewayniykinta rin, Uyariyta ñit’iptiyki sapa kuti.',
   'voice.sttSendsGateway':
     'Grabasqaqa Cloudflare AI Gatewayniykinta rin, micrófonota llamk’achiptiykilla. Manam kay dispositivopi waqaychasqachu, mana kunkamanta willakuy hina kachaptiykiqa.',
+  'voice.sttSoundGateway':
+    'Kunkaqa Cloudflare AI Gatewayniykinta rin, micrófonota llamk’achiptiyki utaq grabacionta k’askachiptiyki chayllam. Micrófono uyarisqanqa kay dispositivopi mana waqaychakunchu.',
   'voice.sttCostCloudflare':
     'Workers AI nisqaqa audiopa sapa minutonmanta cobran: yaqa $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -525,7 +529,7 @@ const qu: Catalog = {
   'voice.unreadable': 'Kay navegadorqa manam grabacionta ñawinchayta atirqanchu.',
   'voice.tooLong': 'Grabacionqa 5 minutomanta aswan unaymi.',
   'voice.pendingStt':
-    "Rimaymanta qillqaman {model} nisqawan churasqa, kay antachapitaq manaraq kanchu: dictado, rimay willakuykunapas wisq'asqa kanku uraykachinaykikama.",
+    'Rimaymanta qillqaman {model} nisqawan churasqa, kay antachapitaq manaraq kanchu: dictado, «Kuti kutimanta» nisqapas wisq’asqa kanku uraykachinaykikama.',
   'voice.pendingRead':
     'Kunkawan ñawinchayqa {model} nisqawan churasqa, kay antachapitaq manaraq kanchu: uraykachinaykikama antachaq kunkankuna ñawinchanqa.',
   'voice.pendingSetup':
@@ -579,6 +583,9 @@ const qu: Catalog = {
     '{provider} llaveqa mana kanchu utaq mana chaskisqachu. “Quqkuna” nisqapi qhaway.',
   'talk.errorOffline': 'Manam internetniyki kanchu. Rimanakuyqa tinkiyta munan.',
   'talk.errorStart': 'Rimanakuyqa manam qallariyta atirqanchu.',
+  'talk.modes':
+    'Sapa kunka modoqa willakuy cajap uranpi kaq kikin botonwan kicharikun. Kaypin rikukun imawan llamk’asqanta.',
+  'talk.change': 'Tikray',
   'set.title': 'Kamachinakuna',
   'set.back': 'Chatman kutiy',
   'set.closeConfirm': '¿Mana waqaychaspa wichqankichu? Formulariopi qillqasqayki chinkanqa.',
@@ -828,7 +835,7 @@ const qu: Catalog = {
   'own.errTaken': 'Kay sutiyuq kunkayki kapunña.',
   'own.consent': 'Kikiykiq kunkaykillata llamk’achiy, utaq copianaykipaq saqisuqniykiq kunkanta.',
   'own.chatHint':
-    'Utaq chatpi: huk kunka willayta grabay utaq audio willañiqita yapay, hinaspa mañakuy “kaymanta kunkayta ruway”.',
+    'Utaq chatpi: audio willañiqita yapay, hinaspa mañakuy “kaymanta kunkayta ruway”.',
   'own.madeRecord': '{name} kunka grabacionniykimanta {server}-pi ruwasqa.',
   'own.record': 'Grabay',
   'own.stop': 'Sayachiy',

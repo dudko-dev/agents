@@ -30,6 +30,7 @@ export const catalog: VoiceWordsCatalog = {
   off: 'av',
   autopilotOffPhrases: 'spør meg, slå av autopiloten, autopilot av',
   allowPhrases: 'ja, ok, greit, selvfølgelig, kjør, gjør det, send, send det, tillat, bekreft',
+  denyPhrases: 'nei, ikke gjør det, ikke send det, avslå, avvis, ikke nå',
   quote: '«{text}»',
   please: 'takk, vær så snill',
   stopPhrases:
@@ -49,6 +50,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Bakgrunnsoppgave {title}: {how}.',
   howDone: 'ferdig',
   howTrouble: 'ferdig, men ikke alt lyktes',
+  howUnfinished: 'ikke utført, eller bare delvis',
   howFailed: 'mislyktes',
   howStopped: 'stoppet',
   howStoppedTrouble: 'stoppet; ikke alt lyktes, eller det er ikke kjent',

@@ -31,6 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   autopilotOffPhrases: 'ptej se mě, vypni autopilota',
   allowPhrases:
     'ano, jo, dobře, jasně, do toho, udělej to, pošli, pošli to, odešli, odešli to, povoluji, potvrzuji, klidně',
+  denyPhrases: 'ne, nedělej to, neposílej to, zamítni, odmítni, teď ne',
   quote: '„{text}“',
   please: 'prosím',
   stopPhrases:
@@ -51,6 +52,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Úloha na pozadí {title}: {how}.',
   howDone: 'dokončená',
   howTrouble: 'dokončená, ale ne všechno se v ní podařilo',
+  howUnfinished: 'nesplněn nebo splněn jen zčásti',
   howFailed: 'nepodařila se',
   howStopped: 'zastavená',
   howStoppedTrouble: 'zastavená; ne všechno se podařilo nebo to není známo',

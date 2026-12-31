@@ -458,6 +458,8 @@ const de: Catalog = {
   'voice.sttModel': 'Sprache-zu-Text-Modell',
   'voice.sttSends':
     'Eine Aufnahme geht mit Ihrem Schlüssel an {provider}, nur wenn Sie das Mikrofon benutzen. Auf diesem Gerät bleibt sie nur, wenn Sie sie als Sprachnachricht senden.',
+  'voice.sttSound':
+    'Der Ton geht mit Ihrem Schlüssel an {provider}, nur wenn Sie das Mikrofon benutzen oder eine Aufnahme anhängen. Was das Mikrofon hört, bleibt nicht auf diesem Gerät.',
   'voice.sttCostOpenai': 'OpenAI rechnet pro Minute Audio ab: etwa $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google berechnet das Audio als Eingabe-Tokens des Modells (etwa 25 pro Sekunde); ein kostenloser Schlüssel hat ein Tageslimit.',
@@ -499,6 +501,8 @@ const de: Catalog = {
     'Der Text der Antwort geht über Ihr Cloudflare AI Gateway, jedes Mal, wenn Sie Anhören drücken.',
   'voice.sttSendsGateway':
     'Eine Aufnahme geht über Ihr Cloudflare AI Gateway, nur wenn Sie das Mikrofon benutzen. Sie wird nicht auf diesem Gerät gespeichert, außer Sie senden sie als Sprachnachricht.',
+  'voice.sttSoundGateway':
+    'Der Ton geht über Ihr Cloudflare AI Gateway, nur wenn Sie das Mikrofon benutzen oder eine Aufnahme anhängen. Was das Mikrofon hört, bleibt nicht auf diesem Gerät.',
   'voice.sttCostCloudflare':
     'Workers AI rechnet nach Audiominuten ab: etwa $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -526,7 +530,7 @@ const de: Catalog = {
   'voice.unreadable': 'Dieser Browser konnte die Aufnahme nicht lesen.',
   'voice.tooLong': 'Die Aufnahme ist länger als 5 Minuten.',
   'voice.pendingStt':
-    'Die Spracherkennung ist auf {model} gestellt, das noch nicht auf diesem Gerät ist: Diktat und Sprachnachrichten sind aus, bis es heruntergeladen ist.',
+    'Die Spracherkennung ist auf {model} gestellt, das noch nicht auf diesem Gerät ist: Diktat und der Modus „Abwechselnd“ sind aus, bis es heruntergeladen ist.',
   'voice.pendingRead':
     'Das Vorlesen ist auf {model} gestellt, das noch nicht auf diesem Gerät ist: Bis es heruntergeladen ist, lesen die Stimmen des Geräts vor.',
   'voice.pendingSetup':
@@ -588,6 +592,9 @@ const de: Catalog = {
     'Der Schlüssel für {provider} fehlt oder wurde abgelehnt. Prüfen Sie ihn unter „Anbieter“.',
   'talk.errorOffline': 'Sie sind offline. Ein Gespräch braucht eine Verbindung.',
   'talk.errorStart': 'Das Gespräch konnte nicht beginnen.',
+  'talk.modes':
+    'Jeder Sprachmodus wird mit seiner eigenen Taste unter dem Nachrichtenfeld eingeschaltet. Hier sehen Sie, womit jeder läuft.',
+  'talk.change': 'Ändern',
   'set.title': 'Einstellungen',
   'set.back': 'Zurück zum Chat',
   'set.closeConfirm': 'Ohne Speichern schließen? Ihre Eingaben im Formular gehen verloren.',
@@ -840,7 +847,7 @@ const de: Catalog = {
   'own.consent':
     'Verwenden Sie nur Ihre eigene Stimme oder eine, deren Sprecher Ihnen das Kopieren erlaubt hat.',
   'own.chatHint':
-    'Oder im Chat: Nehmen Sie eine Sprachnachricht auf oder hängen Sie eine Audiodatei an und bitten Sie: „Mach daraus meine Stimme“.',
+    'Oder im Chat: Hängen Sie eine Audiodatei an und bitten Sie: „Mach daraus meine Stimme“.',
   'own.madeRecord': 'Stimme {name} aus Ihrer Aufnahme auf {server} erstellt.',
   'own.record': 'Aufnehmen',
   'own.stop': 'Stopp',

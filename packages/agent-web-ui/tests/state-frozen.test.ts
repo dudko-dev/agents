@@ -233,13 +233,14 @@ const actionsOf = (random: (n: number) => number) => {
         ...(random(6) === 0 ? { remote: true } : {}),
         ...(flag() ? { goal: 'waits' } : {}),
         ...(flag() ? { attachments: [{ name: 'a.txt', mediaType: 'text/plain' }] } : {}),
+        ...(flag() ? { byVoice: true } : {}),
         maxEvents: 5,
       }
     } else if (kind === 13) {
       // A run begins often enough for the others to have a message to change.
       action = { type: 'event', event: { type: 'run.start', goal: 'again' }, at }
     } else if (kind === 14) {
-      action = { type: 'submitted', goal: 'sent' }
+      action = { type: 'submitted', goal: 'sent', ...(flag() ? { byVoice: true } : {}) }
     } else if (kind === 15) {
       action = pick<Loose>(
         { type: 'status', status: 'ready' },
@@ -263,7 +264,7 @@ const actionsOf = (random: (n: number) => number) => {
         { type: 'undelivered', texts: flag() ? ['t'] : [] },
       )
     } else {
-      // The voice's two: words no run made, and an answer the voice was cut on.
+      // The voice's: words no run made, an answer the voice was cut on, a reading stopped.
       const answer = state.messages.findLast((m) => m.role === 'assistant' && !m.pending)
       action = pick<Loose>(
         { type: 'notebook', lessons: [] },
@@ -273,6 +274,7 @@ const actionsOf = (random: (n: number) => number) => {
           id: answer?.id ?? 'none',
           spoken: answer?.content.slice(0, 1) ?? '',
         },
+        { type: 'heard', id: answer?.id ?? 'none', offset: flag() ? 1 : undefined },
       )
     }
     return action as AgentAction

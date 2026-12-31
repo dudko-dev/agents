@@ -663,7 +663,7 @@ test('vue: backgroundRuns - a chat goes on, is marked and followed; runRefusal, 
 
 // ── the controller ───────────────────────────────────────────────────────
 
-test('vue: the controller is exposed - a voice conversation drives it: record, showSpoken, askAboutWrites, decide', async () => {
+test('vue: the controller is exposed - a voice conversation drives it: record, showSpoken, markHeard, askAboutWrites, decide', async () => {
   let inSetup: unknown = 'not asked'
   const { agent: a, unmount } = mountAgent(
     // The model's every answer outside the stages is one word: `decide`'s.
@@ -686,6 +686,7 @@ test('vue: the controller is exposed - a voice conversation drives it: record, s
       'dispose',
       'followRefusals',
       'getSnapshot',
+      'markHeard',
       'record',
       'showSpoken',
       'subscribe',
@@ -696,6 +697,9 @@ test('vue: the controller is exposed - a voice conversation drives it: record, s
   assert.equal(controller.record({ user: 'what is said', assistant: 'what is answered' }), true)
   await until(() => a.messages.value.length === 2, 'the exchange in the transcript')
   controller.showSpoken(a.messages.value[1].id, 'what is')
+  assert.equal(a.messages.value[1].content, 'what is')
+  controller.markHeard(a.messages.value[1].id, 4)
+  assert.equal(a.messages.value[1].heardUpTo, 4)
   assert.equal(a.messages.value[1].content, 'what is')
   const release = controller.askAboutWrites()
   assert.equal(typeof release, 'function')

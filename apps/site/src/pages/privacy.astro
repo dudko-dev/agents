@@ -202,6 +202,17 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
           key, or a model on your device (nothing sent).
         </li>
         <li>
+          <strong>Voice turn by turn</strong> (the web app; it starts only when you switch it on).
+          While it is on, what the microphone hears goes to the speech to text you chose: a provider
+          with your key, your own server, or a model on your device, which sends nothing. The words
+          become your message of the chat, and the answers are read by your read aloud choice, where
+          a provider or your server receives their text. Before it starts in a chat the app names
+          what recognises speech and what reads, and it stores no sound. Whether a short phrase such
+          as "finish reading", or "yes" to a request for your approval, is an answer or a message is
+          told by a quick model of your provider (or your decision model), which receives that
+          phrase.
+        </li>
+        <li>
           <strong>A conversation by voice</strong> (the web app and the mobile app; it starts only
           when you start it, and Settings → Voice → Conversation turns it off). While one runs, the
           sound of your microphone goes to what turns it into words. With streaming that is Google,

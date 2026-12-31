@@ -460,6 +460,8 @@ const es: Catalog = {
   'voice.sttModel': 'Modelo de voz a texto',
   'voice.sttSends':
     'Una grabación va a {provider} con su clave, solo cuando usa el micrófono. No se guarda en este dispositivo salvo que la envíe como mensaje de voz.',
+  'voice.sttSound':
+    'El sonido va a {provider} con su clave, solo cuando usa el micrófono o adjunta una grabación. Lo que oye el micrófono no se guarda en este dispositivo.',
   'voice.sttCostOpenai': 'OpenAI cobra por minuto de audio: unos $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google cobra el audio como tokens de entrada del modelo (unos 25 por segundo); una clave gratuita tiene un límite diario.',
@@ -500,6 +502,8 @@ const es: Catalog = {
     'El texto de la respuesta pasa por tu Cloudflare AI Gateway cada vez que pulsas Escuchar.',
   'voice.sttSendsGateway':
     'La grabación pasa por tu Cloudflare AI Gateway, solo cuando usas el micrófono. No se guarda en este dispositivo, salvo que la envíes como mensaje de voz.',
+  'voice.sttSoundGateway':
+    'El sonido pasa por tu Cloudflare AI Gateway, solo cuando usas el micrófono o adjuntas una grabación. Lo que oye el micrófono no se guarda en este dispositivo.',
   'voice.sttCostCloudflare':
     'Workers AI cobra por minuto de audio: unos $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -527,7 +531,7 @@ const es: Catalog = {
   'voice.unreadable': 'Este navegador no pudo leer la grabación.',
   'voice.tooLong': 'La grabación dura más de 5 minutos.',
   'voice.pendingStt':
-    'La conversión de voz a texto usa {model}, que aún no está en este dispositivo: el dictado y los mensajes de voz están desactivados hasta que lo descargues.',
+    'La conversión de voz a texto usa {model}, que aún no está en este dispositivo: el dictado y el modo «Por turnos» están desactivados hasta que lo descargues.',
   'voice.pendingRead':
     'La lectura en voz alta usa {model}, que aún no está en este dispositivo: hasta que lo descargues, leen las voces del dispositivo.',
   'voice.pendingSetup':
@@ -582,6 +586,9 @@ const es: Catalog = {
   'talk.errorKey': 'Falta la clave de {provider} o fue rechazada. Revísela en «Proveedores».',
   'talk.errorOffline': 'No hay conexión. Una conversación necesita red.',
   'talk.errorStart': 'No se pudo iniciar la conversación.',
+  'talk.modes':
+    'Cada modo de voz se activa con su propio botón bajo el campo del mensaje. Aquí se ve con qué funciona cada uno.',
+  'talk.change': 'Cambiar',
   'set.title': 'Ajustes',
   'set.back': 'Volver al chat',
   'set.closeConfirm': '¿Cerrar sin guardar? Lo que has escrito en el formulario se perderá.',
@@ -829,8 +836,7 @@ const es: Catalog = {
   'own.nameHint': 'Letras, cifras, espacios, puntos, guiones o guiones bajos; hasta 40.',
   'own.errTaken': 'Ya tienes una voz con este nombre.',
   'own.consent': 'Usa solo tu propia voz, o una cuya dueña o dueño te haya permitido copiarla.',
-  'own.chatHint':
-    'O en el chat: graba un mensaje de voz o adjunta un archivo de audio y pide «haz mi voz con esto».',
+  'own.chatHint': 'O en el chat: adjunta un archivo de audio y pide «haz mi voz con esto».',
   'own.madeRecord': 'Voz {name} creada a partir de tu grabación en {server}.',
   'own.record': 'Grabar',
   'own.stop': 'Detener',

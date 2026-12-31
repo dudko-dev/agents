@@ -59,7 +59,6 @@ const COUNT_KEYS = [
 ]
 
 const TEXT_KEYS = [
-  'recording',
   'audioAttachment',
   'transcriptOf',
   'chatUnsavedElsewhere',
@@ -190,6 +189,9 @@ export const SAMPLES: Record<string, Args[]> = {
   'deviceModels.total': text,
   'deviceModels.overLimit': [['5.1 GB', S]],
   'deviceModels.overLimitAfter': [['5.1 GB', S]],
+  'turns.engines': [[S, 'x']],
+  'turns.autopilotWarningNote': text,
+  'turns.sendingIn': counts,
   'voice.endsBoth': [[S, 'x']],
   'voice.endsOne': text,
   'voice.afterSilence': counts,

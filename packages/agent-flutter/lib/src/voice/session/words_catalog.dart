@@ -40,6 +40,7 @@ const Map<String, String> englishVoiceCatalog = {
   'allowPhrases':
       'yes, yeah, yep, sure, ok, okay, of course, go ahead, go on, do it, send it, send, send that, '
       'allow, allow it, confirm, approved, fine',
+  'denyPhrases': 'no, nope, no thanks, don’t, do not, don’t do it, decline, deny, reject, not now',
   'quote': '"{text}"',
   'please': 'please',
   'stopPhrases':
@@ -62,6 +63,7 @@ const Map<String, String> englishVoiceCatalog = {
   'taskMessage': 'Background task {title}: {how}.',
   'howDone': 'finished',
   'howTrouble': 'finished, but not everything in it worked',
+  'howUnfinished': 'not done, or not all of it',
   'howFailed': 'failed',
   'howStopped': 'stopped',
   'howStoppedTrouble': 'stopped, and not everything in it worked or is known',
@@ -119,25 +121,37 @@ VoiceChatWords voiceWordsFromCatalog(Map<String, String> catalog) {
     return path.isEmpty ? null : say(key, {'path': path});
   };
 
+  // The app's own words, for when no model can tell it: the state, and not the answer (that is on
+  // the screen).
   String tasksOver(List<VoiceTaskNews> tasks) {
+    String sentence(VoiceTaskNews task) => say('taskMessage', {
+      'title': quoted(task.title),
+      'how': say(
+        task.state == VoiceTaskEnd.unfinished
+            ? 'howUnfinished'
+            : task.trouble
+            ? 'howStoppedTrouble'
+            : 'howStopped',
+      ),
+    });
     if (tasks case [final VoiceTaskNews task]) {
       final title = quoted(task.title);
       if (task.failed) return say('taskFailed', {'title': title});
-      if (task.trouble) return say('taskTrouble', {'title': title});
-      final answer = task.answer;
-      return '${say('taskDone', {'title': title})}'
-          '${answer.isEmpty ? '' : ' ${say('taskAnswer', {'answer': answer})}'}';
+      if (task.state != VoiceTaskEnd.done) return sentence(task);
+      return say(task.trouble ? 'taskTrouble' : 'taskDone', {'title': title});
     }
-    String? some(String key, bool Function(VoiceTaskNews t) which) {
+    List<String> some(String key, bool Function(VoiceTaskNews t) which) {
       final titles = [for (final t in tasks.where(which)) t.title];
-      return titles.isEmpty ? null : say(key, all(titles));
+      return titles.isEmpty ? const [] : [say(key, all(titles))];
     }
 
     return [
-      some('tasksDone', (t) => !t.failed && !t.trouble),
-      some('tasksTrouble', (t) => !t.failed && t.trouble),
-      some('tasksFailed', (t) => t.failed),
-    ].nonNulls.join(' ');
+      ...some('tasksDone', (t) => t.state == VoiceTaskEnd.done && !t.trouble),
+      ...some('tasksTrouble', (t) => t.state == VoiceTaskEnd.done && t.trouble),
+      ...tasks.where((t) => t.state == VoiceTaskEnd.unfinished).map(sentence),
+      ...some('tasksFailed', (t) => t.failed),
+      ...tasks.where((t) => t.state == VoiceTaskEnd.stopped).map(sentence),
+    ].join(' ');
   }
 
   String taskMessage({
@@ -150,6 +164,7 @@ VoiceChatWords voiceWordsFromCatalog(Map<String, String> catalog) {
       VoiceTaskEnd.done => trouble ? 'howTrouble' : 'howDone',
       VoiceTaskEnd.failed => 'howFailed',
       VoiceTaskEnd.stopped => trouble ? 'howStoppedTrouble' : 'howStopped',
+      VoiceTaskEnd.unfinished => 'howUnfinished',
     });
     final own = end == VoiceTaskEnd.failed
         ? ''
@@ -213,5 +228,6 @@ VoiceChatWords voiceWordsFromCatalog(Map<String, String> catalog) {
     takeBackPhrases: takeBack,
     autopilotOffPhrases: phrases('autopilotOffPhrases', 'autopilot off'),
     allowPhrases: phrases('allowPhrases'),
+    denyPhrases: phrases('denyPhrases'),
   );
 }

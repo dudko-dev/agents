@@ -31,6 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   autopilotOffPhrases: 'bana sor, otopilotu kapat',
   allowPhrases:
     'evet, tamam, olur, tabii, devam, yap, yapın, gönder, gönderin, izin veriyorum, onaylıyorum',
+  denyPhrases: 'hayır, yapma, gönderme, reddet, şimdi değil, olmaz',
   quote: '“{text}”',
   please: 'lütfen',
   stopPhrases:
@@ -50,6 +51,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Arka plan görevi {title}: {how}.',
   howDone: 'bitti',
   howTrouble: 'bitti, ama içindeki her şey başarılı olmadı',
+  howUnfinished: 'yapılmadı ya da yalnızca bir kısmı yapıldı',
   howFailed: 'başarısız oldu',
   howStopped: 'durduruldu',
   howStoppedTrouble: 'durduruldu; her şey başarılı olmadı ya da bu bilinmiyor',

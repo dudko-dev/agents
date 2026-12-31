@@ -8,6 +8,7 @@ import { catalog as es } from './es.js'
  */
 export const catalog: VoiceWordsCatalog = {
   ...es,
+  denyPhrases: 'no, no lo hagas, no lo envíes, no lo mandes, rechaza, deniega, ahora no',
   taskDone: 'La tarea {title} terminó.',
   taskTrouble: 'La tarea {title} terminó, pero no todo funcionó. Los detalles están en el chat.',
   taskFailed: 'La tarea {title} falló. Los detalles están en el chat.',

@@ -443,6 +443,8 @@ const tr: Catalog = {
   'voice.sttModel': 'Konuşmadan metne modeli',
   'voice.sttSends':
     'Kayıt, yalnızca mikrofonu kullandığınızda anahtarınızla {provider} sağlayıcısına gider. Sesli mesaj olarak göndermediğiniz sürece bu cihazda saklanmaz.',
+  'voice.sttSound':
+    'Ses, yalnızca mikrofonu kullandığınızda veya bir kayıt eklediğinizde anahtarınızla {provider} sağlayıcısına gider. Mikrofonun duyduğu bu cihazda saklanmaz.',
   'voice.sttCostOpenai':
     'OpenAI ses dakikası başına ücret alır: yaklaşık $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
@@ -482,6 +484,8 @@ const tr: Catalog = {
     'Dinle’ye her bastığınızda yanıtın metni Cloudflare AI Gateway’inizden geçer.',
   'voice.sttSendsGateway':
     'Kayıt, yalnızca mikrofonu kullandığınızda Cloudflare AI Gateway’inizden geçer. Sesli mesaj olarak göndermediğiniz sürece bu cihazda saklanmaz.',
+  'voice.sttSoundGateway':
+    'Ses, yalnızca mikrofonu kullandığınızda veya bir kayıt eklediğinizde Cloudflare AI Gateway’inizden geçer. Mikrofonun duyduğu bu cihazda saklanmaz.',
   'voice.sttCostCloudflare':
     'Workers AI ses dakikası başına ücretlendirir: yaklaşık $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -507,7 +511,7 @@ const tr: Catalog = {
   'voice.unreadable': 'Bu tarayıcı kaydı okuyamadı.',
   'voice.tooLong': 'Kayıt 5 dakikadan uzun.',
   'voice.pendingStt':
-    'Konuşmayı metne çevirme {model} olarak ayarlı ve bu model henüz bu cihazda yok: indirilene kadar dikte ve sesli mesajlar kapalı.',
+    'Konuşmayı metne çevirme {model} olarak ayarlı ve bu model henüz bu cihazda yok: indirilene kadar dikte ve “Sırayla” modu kapalı.',
   'voice.pendingRead':
     'Sesli okuma {model} olarak ayarlı ve bu model henüz bu cihazda yok: indirilene kadar cihazın sesleri okur.',
   'voice.pendingSetup':
@@ -561,6 +565,9 @@ const tr: Catalog = {
     '{provider} anahtarı yok ya da reddedildi. “Sağlayıcılar” bölümünden denetleyin.',
   'talk.errorOffline': 'Çevrimdışısınız. Konuşma için bağlantı gerekir.',
   'talk.errorStart': 'Konuşma başlatılamadı.',
+  'talk.modes':
+    'Her ses modu, mesaj kutusunun altındaki kendi düğmesiyle açılır. Her birinin neyle çalıştığı burada görünür.',
+  'talk.change': 'Değiştir',
   'set.title': 'Ayarlar',
   'set.back': 'Sohbete dön',
   'set.closeConfirm': 'Kaydetmeden kapatılsın mı? Forma yazdıklarınız kaybolacak.',
@@ -805,8 +812,7 @@ const tr: Catalog = {
   'own.errTaken': 'Bu adda bir sesiniz zaten var.',
   'own.consent':
     'Yalnızca kendi sesinizi ya da sahibinin kopyalamanıza izin verdiği bir sesi kullanın.',
-  'own.chatHint':
-    'Ya da sohbette: bir sesli mesaj kaydedin veya bir ses dosyası ekleyin ve “bundan sesimi yap” deyin.',
+  'own.chatHint': 'Ya da sohbette: bir ses dosyası ekleyin ve “bundan sesimi yap” deyin.',
   'own.madeRecord': '{name} sesi, kaydınızdan {server} üzerinde yapıldı.',
   'own.record': 'Kaydet',
   'own.stop': 'Durdur',

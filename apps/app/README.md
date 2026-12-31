@@ -53,10 +53,12 @@ a model of your own - and ask.
   nothing new. A search sends the query only, never the conversation; the results show under the
   step and the answer cites them (see "Web search").
 - **Voice** (Settings → Voice): dictation - the mic in the message box: speak, the words land in
-  the box to edit -, voice messages (recorded, sent as audio, turned into text before the
-  assistant reads them) and a **Listen** button on each answer (this device's voices by default,
+  the box to edit -, a **Listen** button on each answer (this device's voices by default,
   or a provider's - or [a voice of your own](#a-voice-of-your-own-your-server-your-consent) on your
-  own server). Speech to text through a provider you connected that has it (Google, OpenAI,
+  own server) and two hands-free modes, each with its own button under the message box:
+  [turn by turn](#voice-turn-by-turn) (the chat, spoken: what you say is sent as your message and
+  the answer is read to you) and [a conversation](#a-conversation-by-voice) (you talk, and may
+  talk over it). Speech to text through a provider you connected that has it (Google, OpenAI,
   OpenRouter, Cloudflare AI Gateway), with its key, or [on this device](#models-on-this-device) - Whisper, up to large v3
   turbo on the graphics chip (WebGPU); see "Voice". A model you chose that is not on this device
   yet is never replaced by another: the chat says what is off until it is downloaded and leads to
@@ -84,7 +86,8 @@ a model of your own - and ask.
   without authorization, with headers, or with a sign-in (OAuth) - see "MCP servers".
 - **Installable** (PWA): opens offline (answers need the network), in 33 languages - also on a
   connection that is up but does not answer. A new version is taken by itself; while something
-  would be lost by it (an answer being written, a draft, a typed field, a recording, a download) it
+  would be lost by it (an answer being written, a draft, a typed field, a recording, a voice mode
+  switched on, a download) it
   says "A new version of the app is ready" and waits, or goes on **Reload**.
 - **Terms and support**: the start screen and Settings → App and data say what the app is (free,
   open source, provided as is, with no warranty) and link the site's
@@ -690,7 +693,8 @@ Not offered: Anthropic, DeepSeek and Kimi have no embedding API.
 
 ## Models on this device
 
-Search by meaning and speech to text (dictation, voice messages) can run **on this device**
+Search by meaning and speech to text (dictation, voice turn by turn, audio files you attach) can
+run **on this device**
 instead of at a provider (a chat model on the device is another provider: [Chat on this
 device](#chat-on-this-device)): Settings → Memory, "Provider" → **On this device**, and Settings →
 Voice, "Recognised by" → **On this device**. Your recordings and the text of your files and chats
@@ -993,21 +997,19 @@ declaration is `src/agent/self-settings.ts`.
 
 ## Voice
 
-Settings → Voice: three switches and a conversation by voice, each on by default; what each sends
-where.
+Settings → Voice: speech to text, dictation, read aloud and the two voice modes; what each sends
+where. The top of the conversation's block says what each mode runs on.
 
 - **Dictation** - the mic in the message box. Tap it (the browser asks for the microphone the
   first time), speak, tap again: the recording goes to the provider that turns speech into text,
   with your key, and the words land in the box to edit before you send. Nothing is recorded
   before the tap, and the microphone is let go the moment you stop (the browser's red dot goes
   away). The recording is not kept anywhere.
-- **Voice messages** - the waveform button beside "+": record, then **Attach** (or discard). The
-  recording is sent as an audio file; the same provider turns it into text before the assistant
-  reads it (the audio never reaches the chat model), the chat plays it and shows its transcript,
-  and the file is kept in your files (`/attachments/`) like any attachment. A message and its
-  pictures share the run's four media calls. The message shows the recording alone - a player with its length,
-  no text - and the chat is named by what you said once it is transcribed ("Voice message" until
-  then).
+- **Audio files** - attach one like any file: the same provider turns it into text before the
+  assistant reads it (the audio never reaches the chat model), the chat plays it and shows its
+  transcript, and the file is kept in your files (`/attachments/`) like any attachment. A message
+  and its pictures share the run's four media calls. A message of audio alone shows its player,
+  no text, and names the chat by what is said in it once that is written down.
 - **Read aloud** - a **Listen** button under each answer, with Pause / Resume / Stop; one answer
   at a time. The answer is read as words: no Markdown marks, a link as its text, and a code block
   is not spelled out (it is said that there is one). By default with **this device's voices**:
@@ -1046,6 +1048,30 @@ setting says so; it is never the default.
 
 On an iPhone Safari records AAC in MP4 (`audio/mp4`), and the app sends it as such.
 
+### Voice turn by turn
+
+The waveform button under the message box, in the ordinary chat. It needs speech to text (any of
+the above, or on this device) and a reader (the device's voices count); without speech to text it
+says what is missing and leads to the setting. It asks once per chat, naming what recognises speech
+and what reads.
+
+- You speak; a pause ends the phrase. After 2 seconds (**Cancel**, or **Send now**) it goes to the
+  chat as your message, marked for the assistant as said aloud. The assistant works as in the chat,
+  with the microphone closed.
+- The answer is read aloud, whether or not the **Listen** button is switched on. Speaking stops the
+  reading: the answer stays whole, a mark says where you stopped listening, and **Finish reading**
+  (or saying so) reads on from there. The next message tells the assistant how far you heard.
+- A request for approval can be answered "yes" or "no" aloud, or in its card; a spoken word never
+  allows anything "always". With **Strict spoken approval** it takes a press.
+- Typing pauses the mode; sending, or **Continue**, goes on. The button switches it off; so do a
+  chat change, another screen, and the conversation's silence and length limits. Autopilot and the
+  limits are those set for conversations.
+- The screen is kept awake while it is on, where the browser can.
+
+It differs from a conversation by voice: here nothing talks but the chat's own answer, one side at
+a time, and every word you say is a message of the chat. A conversation has a voice of its own that
+answers at once, can be talked over, and tells what was said to it from other talk.
+
 ### Your voice on this device
 
 Settings → Voice → **Your voice on this device** (only where the browser gives WebGPU a graphics
@@ -1079,7 +1105,7 @@ that can):
 
 The rules, each in the code and tested:
 
-- **In the chat.** Record a voice message (or attach an audio file) and ask in so many words -
+- **In the chat.** Attach an audio file of yourself and ask in so many words -
   "make my voice from this". The assistant's `make_voice` takes ONLY a recording or audio file you
   attached or recorded in that chat, unchanged since you sent it: audio a tool made, a web page,
   an MCP server, a file the assistant fetched or wrote, a recording of another chat - all refused,
@@ -1174,7 +1200,7 @@ one WebSocket origin is Google's, for a streamed conversation; `https:` does not
 The audio worklets of a conversation are files of the app (`src/voice-chat/worklets/`), so
 `script-src` needs no `blob:`. Everything else is strict (`script-src
 'self' 'wasm-unsafe-eval'`, `form-action 'none'`, …). `media-src blob:`: audio the app holds (a
-recording, a voice message, a provider's reading) is played from an object URL; no host, no
+recording, an audio file, a provider's reading) is played from an object URL; no host, no
 `data:`. `frame-src` has ONE source: `https://agent-demo-apps.dudko.workers.dev`, the sandbox page
 a server's app runs behind - another site, so an app never runs on agent.dudko.dev. Nothing else
 can be framed, and an HTML preview keeps its own `frame-src 'none'`.

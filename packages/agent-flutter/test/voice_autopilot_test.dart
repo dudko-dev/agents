@@ -7,6 +7,9 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show ApprovalView;
 import 'package:dudko_agent_flutter/voice_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers/voice_clock.dart' show settled;
+import 'helpers/voice_sound.dart';
+
 ApprovalView _call([Map<String, Object?> over = const {}]) => ApprovalView({
   'id': 'a',
   'name': 'mail__send',
@@ -33,6 +36,53 @@ String _step({
 ).name;
 
 /// Feed [ms] of a level in frames of 20 ms; what was judged of the last.
+/// The same noise at every run.
+double Function() _noise() {
+  var seed = 7;
+  return () => (seed = (seed * 48271) % 2147483647) / 2147483647 * 2 - 1;
+}
+
+/// A breath on the microphone: noise, the higher the less of it (`cut` Hz, `order` times).
+double Function(double) _breath(int cut, int order) {
+  final next = _noise();
+  final by = 1 - math.exp(-2 * math.pi * cut / 16000);
+  final state = List<double>.filled(order, 0);
+  final gain = 0.6 * math.sqrt(16000 / cut);
+  return (_) {
+    var v = next() * 0.2;
+    for (var k = 0; k < order; k++) {
+      v = state[k] += by * (v - state[k]);
+    }
+    return gain * v;
+  };
+}
+
+/// A vowel: a tone and its harmonics.
+double Function(double) _vowel(int pitch, {double hiss = 0}) {
+  final next = _noise();
+  return (t) {
+    var v = hiss * next();
+    for (var h = 1; h * pitch < 3000; h++) {
+      v += 0.2 * math.sin(2 * math.pi * h * pitch * t) / h;
+    }
+    return v;
+  };
+}
+
+/// The detector's frames for a second of a signal.
+List<VoiceFrame> _heard(double Function(double t) sample) =>
+    EnergyVoiceDetector(sampleRate: 16000).push(
+      Int16List.fromList([
+        for (var i = 0; i < 16000; i++) (sample(i / 16000) * 0x7fff).round().clamp(-0x8000, 0x7fff),
+      ]),
+    );
+
+/// The share of its frames with the tone of a voice.
+double _voiced(double Function(double t) sample) {
+  final frames = _heard(sample).sublist(3);
+  return frames.where((f) => f.voiced!).length / frames.length;
+}
+
 bool _feed(EnergyVad vad, double db, int ms) {
   var speech = false;
   for (var t = 0; t < ms; t += 20) {
@@ -481,6 +531,35 @@ void main() {
       _feed(vad, -60, 1000);
       expect(_feed(vad, -41, 40), isFalse);
       expect(_feed(vad, -39, 40), isTrue);
+    });
+
+    test('it hears a voice’s tone, and none in a breath, a hiss or a knock', () {
+      for (final pitch in [80, 120, 220, 350]) {
+        expect(_voiced(_vowel(pitch)), greaterThan(0.95), reason: '$pitch Hz');
+      }
+      expect(_voiced(_vowel(130, hiss: 0.07)), greaterThan(0.95), reason: 'in a noisy room');
+      final hiss = _noise();
+      expect(_voiced((_) => 0.2 * hiss()), lessThan(0.1));
+      for (final (cut, order) in [(100, 2), (300, 1), (300, 2), (800, 2), (2000, 1)]) {
+        expect(_voiced(_breath(cut, order)), lessThan(0.1), reason: 'breath under $cut Hz');
+      }
+      final knock = _noise();
+      expect(_voiced((t) => (t % 0.23 < 0.004 ? 0.8 : 0.002) * knock()), lessThan(0.1));
+    });
+
+    test('a breath is as loud as speech, and only its lack of a voice tells them apart', () async {
+      for (final (sample, voice) in [(_breath(300, 1), false), (_vowel(120), true)]) {
+        final frames = _heard(sample);
+        expect(frames.where((f) => f.speech).length, greaterThan(45), reason: 'counts as speech');
+        final queue = SpeechQueue(
+          synthesize: (text, {lang, required signal}) async => soundOf(text),
+          createPlayer: FakeSound().create,
+        );
+        addTearDown(queue.dispose);
+        queue.enqueue('A long sentence.');
+        await settled();
+        expect([for (final f in frames) queue.hear(f)].contains(true), voice);
+      }
     });
 
     test('PCM in pieces of any size becomes frames of 20 ms, each with its age and level', () {

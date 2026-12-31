@@ -444,6 +444,8 @@ const da: Catalog = {
   'voice.sttModel': 'Tale-til-tekst-model',
   'voice.sttSends':
     'En optagelse sendes til {provider} med din nøgle, kun når du bruger mikrofonen. Den gemmes ikke på enheden, medmindre du sender den som en talebesked.',
+  'voice.sttSound':
+    'Lyden sendes til {provider} med din nøgle, kun når du bruger mikrofonen eller vedhæfter en optagelse. Det, mikrofonen hører, gemmes ikke på enheden.',
   'voice.sttCostOpenai': 'OpenAI tager betaling pr. minut lyd: ca. $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google afregner lyden som input-tokens til modellen (ca. 25 i sekundet); en gratis nøgle har en daglig grænse.',
@@ -483,6 +485,8 @@ const da: Catalog = {
     'Svarets tekst sendes gennem din Cloudflare AI Gateway, hver gang du trykker Lyt.',
   'voice.sttSendsGateway':
     'En optagelse sendes gennem din Cloudflare AI Gateway, kun når du bruger mikrofonen. Den gemmes ikke på denne enhed, medmindre du sender den som talebesked.',
+  'voice.sttSoundGateway':
+    'Lyden sendes gennem din Cloudflare AI Gateway, kun når du bruger mikrofonen eller vedhæfter en optagelse. Det, mikrofonen hører, gemmes ikke på enheden.',
   'voice.sttCostCloudflare':
     'Workers AI afregner pr. minut lyd: cirka $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -508,7 +512,7 @@ const da: Catalog = {
   'voice.unreadable': 'Denne browser kunne ikke læse optagelsen.',
   'voice.tooLong': 'Optagelsen er længere end 5 minutter.',
   'voice.pendingStt':
-    'Tale til tekst er sat til {model}, som endnu ikke er på denne enhed: diktering og talebeskeder er slået fra, indtil den er hentet.',
+    'Tale til tekst er sat til {model}, som endnu ikke er på denne enhed: diktering og tilstanden »På skift« er slået fra, indtil den er hentet.',
   'voice.pendingRead':
     'Oplæsning er sat til {model}, som endnu ikke er på denne enhed: indtil den er hentet, læser enhedens stemmer op.',
   'voice.pendingSetup':
@@ -565,6 +569,9 @@ const da: Catalog = {
   'talk.errorKey': 'Nøglen til {provider} mangler eller blev afvist. Tjek den under „Udbydere“.',
   'talk.errorOffline': 'Du er offline. En samtale kræver forbindelse.',
   'talk.errorStart': 'Samtalen kunne ikke starte.',
+  'talk.modes':
+    'Hver stemmetilstand tændes med sin egen knap under beskedfeltet. Her kan du se, hvad hver af dem kører på.',
+  'talk.change': 'Skift',
   'set.title': 'Indstillinger',
   'set.back': 'Tilbage til chatten',
   'set.closeConfirm': 'Luk uden at gemme? Det, du har skrevet i formularen, går tabt.',
@@ -808,8 +815,7 @@ const da: Catalog = {
   'own.errTaken': 'Du har allerede en stemme med det navn.',
   'own.consent':
     'Brug kun din egen stemme eller en, hvis ejer har givet dig lov til at kopiere den.',
-  'own.chatHint':
-    'Eller i chatten: optag en talebesked eller vedhæft en lydfil, og bed om »lav min stemme ud fra dette«.',
+  'own.chatHint': 'Eller i chatten: vedhæft en lydfil, og bed om »lav min stemme ud fra dette«.',
   'own.madeRecord': 'Stemmen {name} lavet ud fra din optagelse på {server}.',
   'own.record': 'Optag',
   'own.stop': 'Stop',

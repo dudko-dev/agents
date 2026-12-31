@@ -77,7 +77,6 @@ const registryOf = (
 const switches = (over: Partial<VoiceSwitches> = {}): VoiceSwitches => ({
   dictation: true,
   browserDictation: false,
-  voiceMessages: true,
   readAloud: true,
   ownServer: undefined,
   versions: { openai: 7 },
@@ -112,13 +111,13 @@ describe('routeOf: the registry decides what runs', () => {
 })
 
 describe('the chat voice from the registry', () => {
-  test('a downloaded device model: dictation and voice messages on the device, nothing pending', () => {
+  test('a downloaded device model: dictation and speech to text on the device, nothing pending', () => {
     const { voice, pending } = routeChatVoice(
       registryOf(['whisper-base'], { transcription: WHISPER, speech: BROWSER_VOICES_ID }),
       switches(),
     )
     assert.deepEqual(voice.dictation, { engine: 'device', model: 'whisper-base' })
-    assert.deepEqual(voice.voiceMessages, { device: 'whisper-base' })
+    assert.deepEqual(voice.transcription, { device: 'whisper-base' })
     assert.deepEqual(voice.readAloud, { engine: 'device', voice: 'Samantha' })
     assert.deepEqual(pending, [])
   })
@@ -130,7 +129,7 @@ describe('the chat voice from the registry', () => {
     )
     // Mutation: route without the ready check → the device model would be returned here.
     assert.equal(voice.dictation, undefined)
-    assert.equal(voice.voiceMessages, undefined)
+    assert.equal(voice.transcription, undefined)
     assert.equal(pending.length, 1)
     assert.equal(pending[0]!.capability, 'transcription')
     assert.equal(pending[0]!.need, 'download')
@@ -143,10 +142,10 @@ describe('the chat voice from the registry', () => {
       registryOf([], { transcription: OPENAI_STT, speech: OPENAI_TTS }),
       switches(),
     )
-    assert.deepEqual(voice.voiceMessages, {
+    assert.deepEqual(voice.transcription, {
       provider: 'openai',
       modelId: 'gpt-4o-transcribe',
-      label: voice.voiceMessages && 'label' in voice.voiceMessages ? voice.voiceMessages.label : '',
+      label: voice.transcription && 'label' in voice.transcription ? voice.transcription.label : '',
       credentialVersion: 7,
     })
     assert.equal(voice.readAloud?.engine, 'provider')
@@ -169,20 +168,24 @@ describe('the chat voice from the registry', () => {
     )
     const a = routeChatVoice(withIt, switches({ browserDictation: true }))
     assert.deepEqual(a.voice.dictation, { engine: 'browser' })
-    // Voice messages stay with the model.
-    assert.deepEqual(a.voice.voiceMessages, { device: 'whisper-base' })
+    // Voice turn by turn and attached audio stay with the model.
+    assert.deepEqual(a.voice.transcription, { device: 'whisper-base' })
     const without = routeChatVoice(
       registryOf(['whisper-base'], { transcription: WHISPER }),
       switches({ browserDictation: true }),
     )
     // Mutation: the registry's entry not required → the browser's dictation offered anyway.
     assert.equal(without.voice.dictation, undefined)
-    // Only the browser's dictation on: no model is needed, nothing is pending for it.
+    // Only the browser's dictation on: the chosen model is still offered for download, as voice
+    // turn by turn and attached audio need it.
     const only = routeChatVoice(
       registryOf([], { transcription: WHISPER }, { browserRecognition: true }),
-      switches({ browserDictation: true, voiceMessages: false }),
+      switches({ browserDictation: true }),
     )
-    assert.deepEqual(only.pending, [])
+    assert.deepEqual(
+      only.pending.map((p) => p.capability),
+      ['transcription'],
+    )
   })
 
   test('read aloud: a downloaded voice model in its voice; not downloaded: the device voices and the offer', () => {
@@ -194,7 +197,7 @@ describe('the chat voice from the registry', () => {
     )
     const missing = routeChatVoice(
       registryOf([], { speech: KOKORO }),
-      switches({ dictation: false, voiceMessages: false }),
+      switches({ dictation: false }),
     )
     // Mutation: the not-ready model passed on → `model` here.
     assert.deepEqual(missing.voice.readAloud, { engine: 'device', voice: 'Samantha' })
@@ -202,13 +205,13 @@ describe('the chat voice from the registry', () => {
     assert.equal(missing.pending[0]?.capability, 'speech')
   })
 
-  test('switched off is off, whatever the registry has', () => {
+  test('switched off is off, whatever the registry has; speech to text stays for the voice modes', () => {
     const { voice, pending } = routeChatVoice(
       registryOf(['whisper-base'], { transcription: WHISPER }),
-      switches({ dictation: false, voiceMessages: false, readAloud: false }),
+      switches({ dictation: false, readAloud: false }),
     )
     assert.equal(voice.dictation, undefined)
-    assert.equal(voice.voiceMessages, undefined)
+    assert.deepEqual(voice.transcription, { device: 'whisper-base' })
     assert.equal(voice.readAloud, undefined)
     assert.deepEqual(pending, [])
   })
@@ -450,7 +453,7 @@ describe('the state of every request: voice and search now', () => {
       speech: BROWSER_VOICES_ID,
       embeddings: OPENAI_EMBED,
     })
-    const text = voiceAndSearchNow(reg, { speechToText: true, readAloud: true, meaning: false })
+    const text = voiceAndSearchNow(reg, { readAloud: true, meaning: false })
     assert.match(text, /Speech to text[^\n]*in use: device:whisper-base/)
     assert.match(text, /Speech to text[^\n]*also ready: [^\n]*openai\/gpt-4o-transcribe/)
     assert.match(text, /Speech to text[^\n]*can be downloaded: [^\n]*device:/)
@@ -462,14 +465,11 @@ describe('the state of every request: voice and search now', () => {
 
   test('chat models on this device are named, before setup too', () => {
     const reg = registryOf([], {}, { deviceChat: shortlistEntries({ webgpu: true }) })
-    const text = voiceAndSearchNow(reg, { speechToText: false, readAloud: false, meaning: false })
+    const text = voiceAndSearchNow(reg, { readAloud: false, meaning: false })
     assert.match(text, /Chat models on this device:[^\n]*webllm\/Qwen3-4B-q4f16_1-MLC/)
   })
 
   test('the registry before the page computed one: nothing said', () => {
-    assert.equal(
-      voiceAndSearchNow(EMPTY_REGISTRY, { speechToText: true, readAloud: true, meaning: true }),
-      '',
-    )
+    assert.equal(voiceAndSearchNow(EMPTY_REGISTRY, { readAloud: true, meaning: true }), '')
   })
 })

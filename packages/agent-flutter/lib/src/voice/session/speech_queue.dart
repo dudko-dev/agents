@@ -46,6 +46,7 @@ abstract class PositionedAudioPlayer extends SpeechAudioPlayer {
 }
 
 const bargeInAfterMs = 300;
+const bargeInAfterVoicedMs = 100;
 
 final _blank = RegExp(r'\s');
 final _ideograph = RegExp(r'[\u3040-\u30ff\u3400-\u9fff]');
@@ -99,7 +100,8 @@ class SpeechQueue {
   /// [synthesize] makes the audio of a sentence (a provider's text-to-speech model), played by a
   /// player of [createPlayer], a new one for each; or [speak] reads with an engine that plays by
   /// itself (`createDeviceSpeaker`). [bargeInMs]: the person speaking this long over the agent
-  /// stops it. [canStart] is asked before an item starts; call [kick] when the answer may have
+  /// stops it, and of that [bargeInVoicedMs] must sound like a voice where the detector tells
+  /// (`VoiceFrame.voiced`), so that a breath does not; 0: loudness alone. [canStart] is asked before an item starts; call [kick] when the answer may have
   /// changed. [onBargeIn] comes after everything that may be stopped was; [onFailed] before the
   /// next item starts.
   SpeechQueue({
@@ -107,6 +109,7 @@ class SpeechQueue {
     this.createPlayer,
     this.speak,
     this.bargeInMs = bargeInAfterMs,
+    this.bargeInVoicedMs = bargeInAfterVoicedMs,
     this.canStart,
     this.onSpeaking,
     this.onBargeIn,
@@ -121,6 +124,7 @@ class SpeechQueue {
   final SpeechAudioPlayer Function()? createPlayer;
   final SpeakText? speak;
   final num bargeInMs;
+  final num bargeInVoicedMs;
   final bool Function({required bool urgent})? canStart;
   final void Function(bool speaking)? onSpeaking;
   final void Function()? onBargeIn;
@@ -135,6 +139,8 @@ class SpeechQueue {
   SpeechAudioPlayer? _unlocked;
   var _speaking = false;
   num _over = 0;
+  num _voiced = 0;
+  var _doubted = false;
   var _disposed = false;
   var _pumping = false;
 
@@ -162,13 +168,34 @@ class SpeechQueue {
 
   /// The next frame of the person's microphone. True: it stopped the agent.
   bool hear(VoiceFrame frame) {
+    _doubted = false;
     if (!interruptible || !(frame.ms > 0)) return false;
-    // A frame of silence inside a word takes back its own length only.
-    _over = frame.speech ? _over + frame.ms : (_over - frame.ms).clamp(0, double.infinity);
+    // A frame of silence inside a word takes back its own length only. Never more than it takes
+    // is kept: a long noise is not speech that waits for a voice.
+    _over = frame.speech
+        ? (_over + frame.ms).clamp(0, bargeInMs)
+        : (_over - frame.ms).clamp(0, double.infinity);
+    // What has no voice takes back: now and then a noise sounds like it for a moment.
+    _voiced = frame.speech && (frame.voiced ?? false)
+        ? _voiced + frame.ms
+        : (_voiced - frame.ms).clamp(0, double.infinity);
     if (_over < bargeInMs) return false;
+    if (frame.voiced != null && _voiced < bargeInVoicedMs) {
+      _doubted = true;
+      return false;
+    }
+    bargeIn();
+    return true;
+  }
+
+  /// Sound long enough to stop the agent, but not of a voice: words alone could tell.
+  bool get doubted => _doubted;
+
+  /// Stop it as [hear] does: what was heard turned out to be words.
+  void bargeIn() {
+    if (!interruptible) return;
     interrupt();
     onBargeIn?.call();
-    return true;
   }
 
   /// Stop the sentence playing and drop those that wait - all but the uninterruptible.
@@ -180,6 +207,8 @@ class SpeechQueue {
       item.settle(SpeechItemStatus.dropped, '');
     }
     _over = 0;
+    _voiced = 0;
+    _doubted = false;
     kick();
   }
 

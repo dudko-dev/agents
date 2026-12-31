@@ -106,7 +106,8 @@ export interface AgentStore extends Readable<AgentControllerSnapshot>, AgentCont
   readonly agent: Agent | undefined
   /**
    * The live controller underneath (`undefined` without one). For what the store and its methods
-   * do not cover: a voice conversation's `askAboutWrites`, `record`, `showSpoken` and `decide`.
+   * do not cover: a voice conversation's `askAboutWrites`, `record`, `showSpoken`, `markHeard`
+   * and `decide`.
    * Read it where it is used: a new one is made after the last subscriber left. `dispose` is the
    * store's to call.
    */

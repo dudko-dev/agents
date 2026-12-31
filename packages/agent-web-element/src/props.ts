@@ -228,7 +228,6 @@ export const COMPOSER_OPTION_KEYS = [
   'convert',
   'dropZone',
   'speech',
-  'voiceMessage',
   'showTimer',
   'showAgents',
   'showApprovalMode',

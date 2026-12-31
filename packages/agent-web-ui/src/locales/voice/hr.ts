@@ -31,6 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   autopilotOffPhrases: 'pitaj me, isključi autopilot',
   allowPhrases:
     'da, može, dobro, naravno, samo daj, napravi to, pošalji, pošalji to, dopuštam, potvrđujem, ok',
+  denyPhrases: 'ne, nemoj, nemoj to napraviti, nemoj poslati, odbij, ne sada',
   quote: '„{text}”',
   please: 'molim, molim te, molim vas',
   stopPhrases:
@@ -51,6 +52,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Pozadinski zadatak {title}: {how}.',
   howDone: 'završen',
   howTrouble: 'završen, ali nije sve u njemu uspjelo',
+  howUnfinished: 'nije obavljen ili nije u cijelosti',
   howFailed: 'nije uspio',
   howStopped: 'zaustavljen',
   howStoppedTrouble: 'zaustavljen; nije sve uspjelo ili to nije poznato',

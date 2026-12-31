@@ -430,6 +430,10 @@ attribute are this controller.
 
 ## Voice session
 
+Two ways to talk, apart from each other, each switched on and off by the person: a
+**conversation** (this section: both may speak at once, the model is a partner in a talk) and
+[voice turn by turn](#voice-turn-by-turn) (the ordinary chat by voice, one turn at a time).
+
 `@dudko.dev/agent-web-ui/voice-session` is the logic of a hands-free conversation: the person
 speaks, the agent answers aloud, the person may speak over it (except over
 [its first sentence](#the-first-sentence)), and it listens again. It draws nothing and imports
@@ -542,6 +546,7 @@ rest is still being written.
 | `synthesize` or `speak` | - | text-to-speech (the function `createAudioSpeaker` takes), or a voice that plays by itself: `createBrowserSpeaker()` |
 | `lang` | - | a hint for recognition, and the voice's language for text in its script |
 | `bargeInMs` | 300 | speech this long over the agent stops it. Shorter speech over it ("uh-huh") is ignored, also across the end of a sentence |
+| `bargeInVoicedMs` | 100 | of that, this much must have the tone of a voice (`VoiceFrame.voiced`, from the built-in detector), so that a breath does not stop it; loud sound without it stops the agent only when the recognizer finds words in it. 0, or a detector that does not tell: loudness alone |
 | `endpointer` | below | when an utterance ends |
 | `createAudio`, `objectUrl`, `now` | the page's | the audio element and the clock, for tests |
 
@@ -1229,8 +1234,11 @@ With them and without:
 
 With an agent in the page, each request becomes a background task (the core's `createTaskBoard` and
 `createTaskDispatcher`), so the person can ask for several things, ask how each is going, correct
-one and stop another. The conversation tells by itself of a task that finished, failed or asks
-something: once, never over the person, several ends in one message.
+one and stop another. The conversation tells by itself of a task that finished, failed, was
+stopped on the screen or asks something: once, at the first pause, never over the person or its own
+words, several ends in one message. The talking model says it in its own words. A task that ended
+without doing all that was asked (only a draft where sending was asked, a question back) is told of
+and shown as not done (`unfinished`), and goes on with the person's answer.
 
 It is on by default. There is one run at a time with `tasks: false`, with
 `createRemoteAgentController`, with a core that has no board, while the agent is not ready when the
@@ -1250,8 +1258,8 @@ voice.getSnapshot().tasks
 // [{ id, title, state, createdAt, startedAt?, finishedAt?, waiting, approvals, progress, trouble, sessionId? }]
 ```
 
-`state` is `queued`, `running`, `waiting-for-approval`, `waiting-for-answer`, `done`, `failed` or
-`stopped`. `approvals` are the chat's own `pendingApprovals`: answer them with `chat.approve(id)` /
+`state` is `queued`, `running`, `waiting-for-approval`, `waiting-for-answer`, `done`, `unfinished`
+(it ended without doing all that was asked), `failed` or `stopped`. `approvals` are the chat's own `pendingApprovals`: answer them with `chat.approve(id)` /
 `chat.deny(id)`. The list stays after the conversation ends; show it while there is anything in it
 (`<VoiceTasks>` of `@dudko.dev/agent-web-react/voice`, or [its logic](#what-a-screen-draws)).
 
@@ -1307,11 +1315,14 @@ voice.getSnapshot().tasks
 - **Stopping** needs words of the person that no task has and no answer has used up, in any
   wording. The words that named what was stopped do not start it again. The same function stops a
   run the person started by typing.
-- **What is told of a task that is over** begins with its state and with what did not work; its own
-  answer comes last, as its own words. With trouble the answer is not said aloud: a task may write
-  "sent" beside a call that failed.
-- **In the chat** such a task leaves one message in the chat it came from, with that and its answer,
-  and a line for the agent about what it did: the next run knows of it.
+- **Whether it was done** is asked of a model after the run, with the person's words, the calls made
+  and the answer; a task that only reads is not asked about.
+- **What is told of a task that is over:** the talking model is given its state, what did not work
+  and its answer, as data, and says it in a sentence or two. When no model can, the app's own words
+  (`words.tasksOver`) are said: they name the state, and leave the answer on the screen.
+- **In the chat** the assistant's short reply is shown. The task's whole result is on its card
+  (`VoiceChatTask.result`) and in the agent's memory, with a line about what it did: the next run
+  knows of it. A result nobody was told of is put into the chat when the conversation ends.
 - **When the conversation ends** tasks go on, and a message names them. Nothing is approved
   without the person then: a change waits as the chat's card, also in another chat, and is refused
   after the core's approval timeout. A task whose chat is cleared or deleted is stopped, and
@@ -1338,6 +1349,46 @@ voice.getSnapshot().tasks
   connections and the provider's rate limits. Each has its own conversation memory. The tokens of
   a task and of the `fast` model are added to `totalUsage` of the chat the task is from, not to a
   run's `usage`. The chat's `onEvent` and `onRunEvent` do not hear a task: use `onTaskEvent`.
+
+### Voice turn by turn
+
+`createVoiceTurns` is the ordinary chat, hands-free. The microphone listens; a pause ends the
+phrase; after a countdown the words go as the person's text message (`byVoice`: the agent is told
+they were spoken and may be misheard). While the agent works the microphone is closed. Its answer
+is read aloud with the microphone open: speaking stops the voice at once, the answer's text stays
+whole, `ChatMessage.heardUpTo` says where the reading stopped, "finish reading" goes on from
+there, and the next run is told how far the person heard.
+
+```ts
+import { createBrowserVoiceDetector, createVoiceTurns } from '@dudko.dev/agent-web-ui/voice-session'
+
+const detector = createBrowserVoiceDetector()
+const turns = createVoiceTurns({
+  chat, // createAgentController(...)
+  input: { detector, record: detector.record },
+  transcribe: (audio, options) => myStt(audio.blob, options),
+  synthesize: (text, options) => myTts(text, options), // or `speak`, a browser voice
+})
+
+button.onclick = () => turns.start() // from the tap
+```
+
+| Option | Default | What |
+| --- | --- | --- |
+| `countdownMs` | 2000 | between the end of a phrase and sending it (`cancel`, `sendNow`) |
+| `autopilot` | `false` | the calls the agent asks about run without a question while it is on (`autopilotOff`) |
+| `approvals` | `'voice'` | a spoken yes allows once, a spoken no declines; `'card'`: a press only |
+| `words` | English | `allowPhrases`, `denyPhrases`, `stopPhrases` of the person's language (`loadVoiceWords`) |
+| `silenceTimeoutMs`, `maxDurationMs` | none | switched off after this long with nothing said, or in all |
+| `send` | `chat.run` | send the words another way; `false` (also later) when they did not go |
+
+The snapshot's `status` is `off`, `opening`, `listening`, `countdown`, `working`, `asking`,
+`reading` or `paused` (`pause` and `resume`: the person types). `read(id)` and
+`finishReading(id?)` read an answer aloud. What a phrase means after or over a reading ("finish
+reading", only "stop", a new request) and whether it is a yes or a no are asked of the chat's
+decision model (`chat.decide`, a closed question); without one the phrases above decide. A spoken
+word never allows "always", a skill, an app or a change of the app. The screen is kept on while it
+runs where the browser can. `@dudko.dev/agent-web-react` draws it (`useVoiceTurns`).
 
 ### The speech detector
 

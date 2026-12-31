@@ -31,6 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   autopilotOffPhrases: 'kysy minulta, autopilotti pois',
   allowPhrases:
     'kyllä, joo, selvä, toki, anna mennä, tee se, lähetä, lähetä se, sallin, vahvistan, ok',
+  denyPhrases: 'ei, älä, älä tee sitä, älä lähetä, hylkää, ei nyt',
   quote: '”{text}”',
   please: 'kiitos, ole hyvä',
   stopPhrases:
@@ -51,6 +52,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Taustatehtävä {title}: {how}.',
   howDone: 'valmis',
   howTrouble: 'päättynyt, mutta kaikki siinä ei onnistunut',
+  howUnfinished: 'ei tehty tai vain osittain',
   howFailed: 'epäonnistui',
   howStopped: 'pysäytetty',
   howStoppedTrouble: 'pysäytetty; kaikki ei onnistunut tai sitä ei tiedetä',

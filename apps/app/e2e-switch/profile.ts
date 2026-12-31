@@ -238,14 +238,26 @@ const ADDED_SINCE = {
  * - more notes and lessons may be kept (100 and 50 then), which their counts say;
  * - the turn left waiting. Its saved answer holds the call's row, which those releases counted;
  *   since #698 a call still waiting to be allowed has no row. The record itself is kept: the
- *   backups are equal.
+ *   backups are equal;
+ * - Settings → Voice. A voice message is no longer recorded (voice turn by turn is in its place):
+ *   its group is gone, and what is said of where sound goes no longer names it.
  */
 export const asReadNow = (shown: Record<string, unknown>) => {
-  const now = JSON.parse(
-    JSON.stringify(shown)
-      .replace(/(?<n>Notes: \d+ of )100\b/g, '$<n>300')
-      .replace(/(?<n>Lessons: \d+ of )50\b/g, '$<n>150'),
-  ) as Record<string, unknown>
+  const text = JSON.stringify(shown)
+    .replace(/(?<n>Notes: \d+ of )100\b/g, '$<n>300')
+    .replace(/(?<n>Lessons: \d+ of )50\b/g, '$<n>150')
+    .replace(
+      'A recording goes to Google AI with your key, only when you use the microphone. It is not kept on this device unless you send it as a voice message.',
+      'Sound goes to Google AI with your key, only when you use the microphone or attach a recording. What the microphone hears is not kept on this device.',
+    )
+    .replace(
+      '\\n\\nVoice messages\\n\\nGoogle AI turns a voice message into text before the assistant reads it; the recording is kept with your files.',
+      '',
+    )
+  // Each reading above is of something this profile has: one that no longer matches is said.
+  for (const gone of ['unless you send it as a voice message', 'Voice messages'])
+    if (text.includes(gone)) throw new Error(`the screens still say "${gone}"`)
+  const now = JSON.parse(text) as Record<string, unknown>
   const key = `chat ${WAITING}`
   const chat = now[key] as { messages: string[] }
   const messages = chat.messages.map((m) =>
@@ -256,29 +268,33 @@ export const asReadNow = (shown: Record<string, unknown>) => {
 
 /**
  * A backup by a release before the switch, as this build writes one from the same records: the
- * settings added since are in it with their defaults.
+ * settings added since are in it with their defaults, and the one of voice messages, which are no
+ * longer recorded, is not.
  */
-export const asBackedUpNow = (entries: Record<string, unknown>) => ({
-  ...entries,
-  'settings.json': {
-    ...(entries['settings.json'] as object),
-    selfSettings: true,
-    selfSettingsOff: [],
-    egress: true,
-    egressAllow: 'en.wikipedia.org, api.github.com',
-    askUser: true,
-    voiceChat: true,
-    voiceChatName: '',
-    voiceChatSilenceMinutes: 3,
-    voiceChatMaxMinutes: 30,
-    voiceChatStrict: false,
-    voiceChatAutopilot: true,
-    voiceChatAutopilotSeenVersion: 0,
-    voiceChatConsent: [],
-    voiceChatTasks: true,
-    voiceChatTaskTokens: 1_000_000,
-  },
-})
+export const asBackedUpNow = (entries: Record<string, unknown>) => {
+  const { voiceMessages: _gone, ...settings } = entries['settings.json'] as Record<string, unknown>
+  return {
+    ...entries,
+    'settings.json': {
+      ...settings,
+      selfSettings: true,
+      selfSettingsOff: [],
+      egress: true,
+      egressAllow: 'en.wikipedia.org, api.github.com',
+      askUser: true,
+      voiceChat: true,
+      voiceChatName: '',
+      voiceChatSilenceMinutes: 3,
+      voiceChatMaxMinutes: 30,
+      voiceChatStrict: false,
+      voiceChatAutopilot: true,
+      voiceChatAutopilotSeenVersion: 0,
+      voiceChatConsent: [],
+      voiceChatTasks: true,
+      voiceChatTaskTokens: 1_000_000,
+    },
+  }
+}
 
 /** The chat of the list with `title`, opened; the open chat's own row is disabled. */
 export const openChat = async (page: Page, title: string) => {

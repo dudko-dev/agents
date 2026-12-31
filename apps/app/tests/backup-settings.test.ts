@@ -54,6 +54,23 @@ describe('every setting of this app in a backup', () => {
     assert.deepStrictEqual(parseSettings(JSON.stringify(EVERY_SETTING)), EVERY_SETTING)
   })
 
+  // The composer recorded voice messages once, with a switch of its own.
+  test('a backup that carries the voice messages switch still restores; it is ignored', async () => {
+    const world = fullWorld()
+    world.settings = structuredClone(EVERY_SETTING)
+    const backup = await makeBackup(world.source(), { includeFiles: false, appVersion: 'test' })
+    const older = await alter(await bytesOf(backup.parts), (entries) => {
+      const settings = asJson(entries.get('settings.json')) as object
+      entries.set('settings.json', jsonBytes({ ...settings, voiceMessages: false }))
+    })
+    const opened = await open(older)
+    assert.equal(opened.settings?.ok, true)
+    assert.deepStrictEqual(opened.settings.value, EVERY_SETTING)
+    const target = new World()
+    await restoreBackup(opened, ALL, target.target())
+    assert.deepStrictEqual(target.settings, EVERY_SETTING)
+  })
+
   test("this app's own backup brings every one back", async () => {
     const world = fullWorld()
     world.settings = structuredClone(EVERY_SETTING)
@@ -238,7 +255,6 @@ const CARRIED: Record<string, Check> = {
   sttEngine: is('sttEngine', 'device'),
   deviceSttModel: is('deviceSttModel', 'whisper-small'),
   deviceImageModel: is('deviceImageModel', 'sana-sprint-0.6b'),
-  voiceMessages: is('voiceMessages', false),
   dictation: is('dictation', false),
   dictationEngine: is('dictationEngine', 'browser'),
   readAloud: is('readAloud', false),
@@ -291,6 +307,7 @@ const NOT_CARRIED: Record<string, string> = {
   semanticOff: 'why Search by meaning turned itself off is about the device that made it',
   customSkills: 'skills of an earlier version: in the skills store, carried as skills',
   deviceVoice: "a voice of that device's speech engine",
+  voiceMessages: 'the composer records no voice messages here (voice turn by turn instead)',
 }
 
 const restored = async (archive: Uint8Array): Promise<AppSettings> => {

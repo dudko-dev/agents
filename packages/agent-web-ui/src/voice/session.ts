@@ -146,6 +146,10 @@ export interface VoiceSession {
   interrupt: () => void
   /** Say a text of the host's ("The report is ready") in the next pause. */
   say: (text: string) => Promise<SpokenText>
+  /** `VoiceTransport.announce`; `null` with a transport that has none. */
+  announce: (note: string) => { id: string } | undefined | null
+  /** `VoiceTransport.note`. */
+  note: (text: string) => void
   /** The agent or a subagent has begun, or all have finished, working in the background. */
   setWorking: (working: boolean) => void
   /**
@@ -479,6 +483,13 @@ export const createVoiceSession = (options: VoiceSessionOptions): VoiceSession =
     },
     interrupt() {
       if (running()) transport.interrupt()
+    },
+    announce(note) {
+      if (!running()) return undefined
+      return transport.announce ? transport.announce(note) : null
+    },
+    note(text) {
+      if (running()) transport.note?.(text)
     },
     async say(text) {
       return running() ? transport.say(text) : { completed: false, spoken: '' }

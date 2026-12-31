@@ -40,7 +40,7 @@ export interface DeviceSttChoice {
   device: DeviceModelId
 }
 
-/** Who transcribes a voice message: a provider's model, or the on-device one. */
+/** Who turns speech into text: a provider's model, or the on-device one. */
 export type SttChoice = TranscriptionChoice | DeviceSttChoice
 
 export const isDeviceStt = (c: SttChoice | undefined): c is DeviceSttChoice => !!c && 'device' in c
@@ -53,8 +53,8 @@ export interface ChatVoice {
     | { engine: 'device'; model: DeviceModelId }
     | { engine: 'browser' }
     | undefined
-  /** Voice messages: the model the core transcribes them with; undefined: no record button. */
-  voiceMessages: SttChoice | undefined
+  /** What writes down attached audio, and hears voice turn by turn; undefined: nothing can. */
+  transcription: SttChoice | undefined
   /** The Listen button: the device's voices, a provider's, or none. */
   readAloud:
     | { engine: 'device'; voice: string | undefined }
@@ -97,8 +97,6 @@ export interface VoiceSettings {
   onDictation: (on: boolean) => void
   dictationEngine: DictationEngine
   onDictationEngine: (engine: DictationEngine) => void
-  voiceMessages: boolean
-  onVoiceMessages: (on: boolean) => void
   /** Speech to text by a provider or by the model on this device (and which one). */
   sttEngine: ModelEngine
   onSttEngine: (engine: ModelEngine) => void
@@ -324,12 +322,12 @@ export const useVoice = (input: {
   const chat = useMemo<ChatVoice>(
     () => ({
       dictation,
-      voiceMessages: settings.voiceMessages ? sttOf : undefined,
+      transcription: sttOf,
       readAloud,
       ownServer,
       ...(voiceless ? { voiceless } : {}),
     }),
-    [dictation, settings.voiceMessages, sttOf, readAloud, ownServer, voiceless],
+    [dictation, sttOf, readAloud, ownServer, voiceless],
   )
 
   // What Settings chose, ready or not: the registry's `selected`. Routing reads the registry.
@@ -360,7 +358,6 @@ export const useVoice = (input: {
     () => ({
       dictation: dictationOn,
       browserDictation: engine === 'browser',
-      voiceMessages: settings.voiceMessages,
       readAloud: readOn,
       ownServer,
       voiceless,
@@ -375,7 +372,6 @@ export const useVoice = (input: {
     [
       dictationOn,
       engine,
-      settings.voiceMessages,
       readOn,
       ownServer,
       voiceless,
@@ -397,8 +393,6 @@ export const useVoice = (input: {
       onDictation: (dictation) => set({ dictation }),
       dictationEngine: settings.dictationEngine,
       onDictationEngine: (dictationEngine) => set({ dictationEngine }),
-      voiceMessages: settings.voiceMessages,
-      onVoiceMessages: (voiceMessages) => set({ voiceMessages }),
       sttEngine: settings.sttEngine,
       onSttEngine: (sttEngine) => set({ sttEngine }),
       deviceSttModel: settings.deviceSttModel,

@@ -448,6 +448,8 @@ const fi: Catalog = {
   'voice.sttModel': 'Puhe tekstiksi -malli',
   'voice.sttSends':
     'Äänitys menee palveluun {provider} avaimellasi vain, kun käytät mikrofonia. Sitä ei säilytetä laitteella, ellet lähetä sitä ääniviestinä.',
+  'voice.sttSound':
+    'Ääni menee palveluun {provider} avaimellasi vain, kun käytät mikrofonia tai liität äänitteen. Mikrofonin kuulemaa ei säilytetä tällä laitteella.',
   'voice.sttCostOpenai': 'OpenAI laskuttaa äänen minuuttien mukaan: noin $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google laskuttaa äänen mallin syötetokeneina (noin 25 sekunnissa); ilmaisella avaimella on päiväraja.',
@@ -487,6 +489,8 @@ const fi: Catalog = {
     'Vastauksen teksti kulkee Cloudflare AI Gatewaysi kautta aina, kun painat Kuuntele.',
   'voice.sttSendsGateway':
     'Äänite kulkee Cloudflare AI Gatewaysi kautta vain, kun käytät mikrofonia. Sitä ei säilytetä tällä laitteella, ellet lähetä sitä ääniviestinä.',
+  'voice.sttSoundGateway':
+    'Ääni kulkee Cloudflare AI Gatewaysi kautta vain, kun käytät mikrofonia tai liität äänitteen. Mikrofonin kuulemaa ei säilytetä tällä laitteella.',
   'voice.sttCostCloudflare':
     'Workers AI laskuttaa äänen keston mukaan: noin $0.0005 minuutilta (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -514,7 +518,7 @@ const fi: Catalog = {
   'voice.unreadable': 'Tämä selain ei pystynyt lukemaan tallennetta.',
   'voice.tooLong': 'Tallenne on yli 5 minuutin pituinen.',
   'voice.pendingStt':
-    'Puheentunnistukseksi on valittu {model}, jota ei vielä ole tällä laitteella: sanelu ja ääniviestit ovat pois päältä, kunnes se on ladattu.',
+    'Puheentunnistukseksi on valittu {model}, jota ei vielä ole tällä laitteella: sanelu ja ”Vuorotellen”-tila ovat pois päältä, kunnes se on ladattu.',
   'voice.pendingRead':
     'Ääneen lukemiseksi on valittu {model}, jota ei vielä ole tällä laitteella: kunnes se on ladattu, laitteen äänet lukevat.',
   'voice.pendingSetup':
@@ -569,6 +573,9 @@ const fi: Catalog = {
     'Palvelun {provider} avain puuttuu tai hylättiin. Tarkista se kohdassa ”Palveluntarjoajat”.',
   'talk.errorOffline': 'Olet offline-tilassa. Keskustelu vaatii yhteyden.',
   'talk.errorStart': 'Keskustelua ei voitu aloittaa.',
+  'talk.modes':
+    'Kumpikin äänitila kytketään omalla painikkeellaan viestikentän alta. Tässä näkyy, millä kumpikin toimii.',
+  'talk.change': 'Vaihda',
   'set.title': 'Asetukset',
   'set.back': 'Takaisin keskusteluun',
   'set.closeConfirm': 'Suljetaanko tallentamatta? Lomakkeeseen kirjoittamasi häviää.',
@@ -811,8 +818,7 @@ const fi: Catalog = {
     'Kirjaimia, numeroita, välilyöntejä, pisteitä, väliviivoja tai alaviivoja; enintään 40.',
   'own.errTaken': 'Sinulla on jo tämänniminen ääni.',
   'own.consent': 'Käytä vain omaa ääntäsi tai ääntä, jonka omistaja on antanut luvan kopioida.',
-  'own.chatHint':
-    'Tai chatissa: äänitä ääniviesti tai liitä äänitiedosto ja pyydä ”tee tästä minun ääneni”.',
+  'own.chatHint': 'Tai chatissa: liitä äänitiedosto ja pyydä ”tee tästä minun ääneni”.',
   'own.madeRecord': 'Ääni {name} tehty äänitteestäsi palvelimella {server}.',
   'own.record': 'Äänitä',
   'own.stop': 'Lopeta',

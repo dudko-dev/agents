@@ -1096,7 +1096,20 @@ class LocalAgentController extends AgentController {
   }
 
   @override
-  bool record({String? user, String? assistant, String? note, String? sessionId}) {
+  bool record({String? user, String? assistant, String? note, String? sessionId}) =>
+      _record(user, assistant, note, sessionId, unseen: false);
+
+  @override
+  bool recordUnseen({String? user, String? assistant, String? note, String? sessionId}) =>
+      _record(user, assistant, note, sessionId, unseen: true);
+
+  bool _record(
+    String? user,
+    String? assistant,
+    String? note,
+    String? sessionId, {
+    required bool unseen,
+  }) {
     final of = sessionId ?? _shown.sessionId;
     final said = user?.trim() ?? '';
     final answered = assistant?.trim() ?? '';
@@ -1115,7 +1128,7 @@ class LocalAgentController extends AgentController {
         await Future.wait(busy);
       }
       if (_cleared[of] != cleared) return;
-      _landIn(of, exchange);
+      if (!unseen) _landIn(of, exchange);
       final memory = _config.memory;
       if (memory == null) return;
       // Only the runner writes a "[done: ...]": a model's look-alike is made harmless.

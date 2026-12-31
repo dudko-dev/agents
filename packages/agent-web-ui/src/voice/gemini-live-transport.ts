@@ -475,6 +475,7 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
     let answers: 'kept' | 'result' | 'free' = 'free'
     /** A result was sent that the model has not spoken of. */
     let owed = false
+    let owedAt = 0
     /** The model heard a reply to a question for approval, and nothing was said to it since. */
     let overheard = false
     /**
@@ -1239,6 +1240,28 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
         }
         pump()
       },
+      announce(text: string) {
+        if (closed || !live) return undefined
+        // Never over the person, nor into an answer that goes or is still to come.
+        if (utterance || current || held || playing || turns.length) return undefined
+        if (sayings.length || questions.length || (owed && now() - owedAt < ANSWER_MS))
+          return undefined
+        answers = 'free'
+        overheard = false
+        send({ realtimeInput: { text } })
+        const asked = newTurn()
+        // It tells: whatever the note quotes, it starts and stops nothing.
+        asked.noCalls = true
+        tell(asked)
+        asked.stopWaiting = timer(() => {
+          endTurn(asked, true, new Error('Gemini Live gave no answer'))
+          sendNotes()
+          pump()
+        }, ANSWER_MS)
+        pump()
+        return { id: asked.id }
+      },
+      note,
       say: (text: string) => sayText(text, { question: false }),
       ask: (text: string, context: { signal: AbortSignal; onStart: () => void }) =>
         sayText(text, { question: true, ...context }),
@@ -1274,6 +1297,7 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
           (typeof scheduling === 'function' ? scheduling(output) : scheduling) ?? 'WHEN_IDLE'
         if (how !== 'SILENT') {
           owed = true
+          owedAt = now()
           if (answers === 'kept') answers = overheard ? 'result' : 'free'
         }
         resultInterrupts = how === 'INTERRUPT' && !!current
@@ -1305,6 +1329,8 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       old?.close()
     },
     respond: (utterance) => running().respond(utterance),
+    announce: (text) => session?.announce(text),
+    note: (text) => session?.note(text),
     say: (text) => running().say(text),
     ask: (text, context) => running().ask(text, context),
     hold: (on) => session?.hold(on),

@@ -301,8 +301,9 @@ it); what needs an agent or a run answers as with none (`run` resolves `undefine
 `undefined` without one. What a voice conversation of your own needs is on it: `askAboutWrites()`
 (while held, the run asks before every change; it returns the release),
 `record({ user, assistant })` (an exchange no run made, into the transcript and the memory),
-`showSpoken(messageId, spoken)` (an answer cut at what was said aloud) and `decide(question)` (a
-closed question to a quick model of the agent's). For a message box of your own,
+`showSpoken(messageId, spoken)` (an answer cut at what was said aloud),
+`markHeard(messageId, offset)` (where a reading aloud stopped, the text left whole) and
+`decide(question)` (a closed question to a quick model of the agent's). For a message box of your own,
 `followRefusals((refusal, words) => …)` tells of a run that was refused. Read it where you use it (a new one is made after
 the last subscriber left); the store disposes it, so do not call `dispose` yourself.
 

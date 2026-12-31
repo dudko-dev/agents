@@ -275,7 +275,8 @@ test('on from the start: consent, the dialog, talk; the words are ordinary messa
   await expect(box(page)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Listen' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Record a voice message' })).toHaveCount(0)
+  // One voice mode at a time: the waveform button is not offered.
+  await expect(page.getByRole('button', { name: 'Turn by turn', exact: true })).toHaveCount(0)
   expect(await asksBeforeLeaving(page)).toBe(true)
   await end(page).click()
   await expect.poll(() => live(page)).toBe(0)
@@ -540,6 +541,9 @@ test('several things at once: two from one sentence, asked after, one stopped, t
         ][done.length]
         return of ? { call: { name: 'task_start', args: of } } : { text: 'I have started both.' }
       }
+      // The news of a task that is over, in the assistant's own words.
+      if (/as the voice of an app's assistant/.test(c.system))
+        return { text: 'Hotels: one was found.' }
       if (c.stage === 'executor') return { text: 'Looked it up.', waitFor: held }
       if (c.stage === 'synthesizer') return { text: found }
       return task(c)

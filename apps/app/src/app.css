@@ -1538,6 +1538,21 @@ button.inuse__head {
   border-color: var(--c-focus);
   box-shadow: 0 0 0 1px var(--c-focus);
 }
+/* Voice turn by turn: the border says whose turn it is, also with the focus on a button inside.
+   The text field's own keyboard focus keeps its ring. */
+.app .awr-composer2.awr-composer2--turns:focus-within {
+  border-color: var(--awr-turn);
+  box-shadow: none;
+}
+.app .awr-composer2.awr-composer2--turns.is-turns-reading:focus-within {
+  border-color: var(--awr-turn-answer);
+}
+.app .awr-composer2.awr-composer2--turns.is-turns-working:focus-within {
+  border-color: color-mix(in srgb, var(--awr-muted) 55%, transparent);
+}
+.app .awr-composer2.awr-composer2--turns:has(.awr-composer2__input:focus-visible) {
+  box-shadow: 0 0 0 1px var(--c-focus);
+}
 
 /* ── files: the workspace panel, attachments, what an answer wrote ───────── */
 .field__label {
@@ -1877,6 +1892,46 @@ button.inuse__head {
 }
 .talk__price {
   font-size: 0.875em;
+}
+/* What each voice mode runs on: its button's icon, the words, and the way to change it. */
+.talk__modes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.talk__mode {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: 12px;
+}
+.talk__modeicon {
+  flex: none;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  border-radius: 50%;
+  background: var(--c-surface-2);
+}
+.talk__modetext {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.talk__mode .talk__waytitle {
+  font-weight: 650;
+}
+.talk__mode .linkbtn {
+  flex: none;
+  min-height: 44px;
 }
 /* The sites `web_fetch` reads (Settings → Tools): a row each, then the field that adds one. */
 .sites {

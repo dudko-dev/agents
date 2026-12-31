@@ -159,7 +159,7 @@ export const executeStep = async (
   const active = ctx.activeSkills?.() ?? []
   const parts = ctx.prompts.executor({
     goal,
-    ...(ctx.attachmentsNote ? { attachments: ctx.attachmentsNote } : {}),
+    ...(ctx.messageNote ? { attachments: ctx.messageNote } : {}),
     state,
     step: step.description,
     // A run without a planner: the step is the goal, shown with the conversation (which the

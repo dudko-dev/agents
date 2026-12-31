@@ -31,6 +31,7 @@ export const catalog: VoiceWordsCatalog = {
   autopilotOffPhrases: 'пытайся ў мяне, выключы аўтапілот, адключы аўтапілот',
   allowPhrases:
     'так, ага, добра, вядома, давай, рабі, зрабі, адпраўляй, адпраў, дасылай, дашлі, дазваляю, пацвярджаю, можна',
+  denyPhrases: 'не, ні, не трэба, не рабі, не адпраўляй, адмовіць, адхіліць, не зараз',
   quote: '«{text}»',
   please: 'калі ласка',
   stopPhrases:
@@ -50,6 +51,7 @@ export const catalog: VoiceWordsCatalog = {
   taskMessage: 'Фонавая задача {title}: {how}.',
   howDone: 'завершана',
   howTrouble: 'завершана, але ў ёй атрымалася не ўсё',
+  howUnfinished: 'не выканана або выканана не цалкам',
   howFailed: 'не ўдалася',
   howStopped: 'спынена',
   howStoppedTrouble: 'спынена; атрымалася не ўсё, або гэта невядома',
