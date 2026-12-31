@@ -49,6 +49,8 @@ const faults = (page: Page) =>
     // The items that take room: a wrapper without a box stands for its children.
     const items: { name: string; box: DOMRect }[] = []
     const walk = (el: Element) => {
+      // What is said to a screen reader only takes no room and is not seen.
+      if (el.classList.contains('awr-find__sr')) return
       if (getComputedStyle(el).display === 'contents') return [...el.children].forEach(walk)
       const box = el.getBoundingClientRect()
       if (box.width > 0) items.push({ name: el.className || el.tagName, box })
