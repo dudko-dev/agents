@@ -159,6 +159,7 @@ export const liveTasks = async (
       lang: 'en-US',
       WebSocket: live.WebSocket,
       createAudio: live.createAudio,
+      openingGuardMs: 0,
       synthesize: async (text) => {
         if (mute-- > 0) throw new Error('no voice')
         synthesized.push(text)

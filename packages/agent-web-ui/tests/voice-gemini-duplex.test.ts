@@ -42,6 +42,8 @@ const setup = (
       createAudio: google.createAudio,
       now: clock.now,
       setTimer: clock.setTimer,
+      // Barge-in from the first word; the guard of the opening has its own test.
+      openingGuardMs: 0,
       ...options,
     }),
     now: clock.now,
@@ -236,6 +238,21 @@ test('the person asks, the model answers: words, sound and turns', async () => {
     'agent: It is noon.',
   ])
   assert.equal(t.session.getSnapshot().status, 'listening')
+  t.session.dispose()
+})
+
+test('the first sound of a conversation cannot be spoken over', async () => {
+  const t = setup({ openingGuardMs: undefined })
+  await t.start()
+  await t.ask('Tell me about tea')
+  t.socket().speak('Tea is drunk in the morning, with water just off the boil.', 6000)
+  const before = t.socket().heard.loudMs
+  await t.google.speech(2400)
+  assert.equal(t.socket().heard.loudMs - before, 0, 'what the echo canceller let through')
+  assert.equal(t.session.getSnapshot().hearing, false, 'nobody is taken to speak')
+  await t.google.speech(600)
+  assert.equal(t.socket().heard.loudMs - before, 480, 'after 2.5 s of it, everything')
+  assert.equal(t.session.getSnapshot().hearing, true)
   t.session.dispose()
 })
 
@@ -1329,6 +1346,7 @@ const bare = async (options: Partial<GeminiDuplexTransportOptions> = {}) => {
     createAudio: google.createAudio,
     now: clock.now,
     setTimer: clock.setTimer,
+    openingGuardMs: 0,
     ...options,
   })
   const nothing = () => {}

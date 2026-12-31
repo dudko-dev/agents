@@ -44,6 +44,7 @@
 - The model's chip never lies over the chip beside it
 - Each message and paragraph reads in its own text's direction (Arabic and Hebrew beside English)
 - On a touch screen the icon buttons take 44 px
+- A voice conversation: the assistant's first sentence no longer breaks off. Its own sound cannot interrupt it for the first 2.5 s it is heard (`openingGuardMs` of every transport), and a streamed voice starts 0.2 s ahead, up to 0.4 s while the sound keeps running out
 
 # 1.15.1 / 2026-12-29
 

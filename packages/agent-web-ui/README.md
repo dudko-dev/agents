@@ -429,8 +429,9 @@ attribute are this controller.
 ## Voice session
 
 `@dudko.dev/agent-web-ui/voice-session` is the logic of a hands-free conversation: the person
-speaks, the agent answers aloud, the person may speak over it, and it listens again. It draws
-nothing and imports nothing. How it hears and speaks is a transport: `createChainedTransport`, with
+speaks, the agent answers aloud, the person may speak over it (except over
+[its first sentence](#the-first-sentence)), and it listens again. It draws nothing and imports
+nothing. How it hears and speaks is a transport: `createChainedTransport`, with
 your own speech-to-text, answer, text-to-speech and voice activity detector,
 [`createGeminiLiveTransport`](#the-gemini-live-transport), with a realtime model of Google's, or
 [`createOpenAIRealtimeTransport`](#the-openai-realtime-transport), with one of OpenAI's.
@@ -494,6 +495,18 @@ of it) and `interrupted`. Show `spoken`: the person did not hear the rest. The s
 is given up to the word its audio had reached, estimated from the player's position; a browser voice
 (`speak`) does not tell its position, so there the cut sentence is left out. Code blocks are not
 read aloud, and count once the voice has passed them.
+
+### The first sentence
+
+One cannot talk over the very first sentence of a conversation. The browser's echo canceller needs
+a moment to learn the loudspeaker, so the assistant's own words come back through the microphone and
+would stop it. For the first `openingGuardMs` of sound it makes (2500; every transport takes it, 0
+turns it off) the chained transport takes what the owner's microphone hears for silence, and the
+others send silence to their provider. Stopping by a button works at once, and what is said as soon
+as the sound is over is heard.
+
+A streamed voice starts 0.2 s after its first piece comes, and up to 0.4 s later while the pieces
+keep coming too late for the sound to go on.
 
 ### What a screen draws
 

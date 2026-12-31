@@ -162,6 +162,13 @@ export const fakeRealtime = (clock: ReturnType<typeof fakeClock>) => {
     get setup() {
       return this.sent[0].session
     }
+    /** How much of the sound it was sent was not silence, in ms. */
+    get loudMs() {
+      return this.of('input_audio_buffer.append')
+        .map((m) => Buffer.from(m.audio, 'base64'))
+        .filter((bytes) => bytes.some((b) => b !== 0))
+        .reduce((ms, bytes) => ms + bytes.length / 2 / 24, 0)
+    }
     /** What was sent besides the setup and the microphone's sound. */
     get messages() {
       return this.sent.slice(1).filter((m) => m.type !== 'input_audio_buffer.append')

@@ -1,4 +1,5 @@
 import { keepRunning } from './audio-context.js'
+import { createLead } from './opening.js'
 
 /**
  * The microphone and the loudspeaker of a realtime transport, as a seam: raw PCM both ways. Every
@@ -83,9 +84,6 @@ export const captureWorklet = (
 })
 `
 
-/** Sound given now starts this much later, so that the next piece arrives in time. */
-const LEAD_S = 0.05
-
 export const createRealtimeAudio = (
   worklet: { name: string; code: string },
   options: RealtimeAudioOptions = {},
@@ -98,6 +96,7 @@ export const createRealtimeAudio = (
   /** What has played out and is no longer in `nodes`. */
   let past = 0
   let next = 0
+  const startOf = createLead()
 
   const microphone = () =>
     navigator.mediaDevices.getUserMedia({
@@ -176,7 +175,7 @@ export const createRealtimeAudio = (
       node.buffer = buffer
       node.connect(output.destination)
       const { currentTime } = output
-      if (next < currentTime) next = currentTime + LEAD_S
+      next = startOf(next, currentTime)
       node.start(next)
       nodes.push({ node, at: next, duration: buffer.duration })
       next += buffer.duration

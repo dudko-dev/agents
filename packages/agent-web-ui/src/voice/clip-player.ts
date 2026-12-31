@@ -68,6 +68,8 @@ const pauseAfter = (clip: Clip, from: number): number => {
 export interface ClipPlayer {
   /** The clip being played. */
   readonly clip: Clip | undefined
+  /** Something of it comes out of the loudspeaker now. */
+  readonly sounding: boolean
   /** Samples of it that were heard. */
   heardOf(clip: Clip): number
   push(clip: Clip, pcm: Int16Array): void
@@ -165,6 +167,9 @@ export const createClipPlayer = (deps: {
   return {
     get clip() {
       return playing?.clip
+    },
+    get sounding() {
+      return !!playing && heardOf(playing.clip) < playing.clip.samples
     },
     heardOf,
     push(clip, pcm) {

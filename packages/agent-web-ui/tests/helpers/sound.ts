@@ -55,10 +55,10 @@ export const fakeSound = (clock: ReturnType<typeof fakeClock>, pieceSamples: num
     audio,
     createAudio,
     /** The microphone hears `ms` of something, while the clock runs. */
-    async hear(ms: number) {
+    async hear(ms: number, level = 0) {
       for (let t = 0; t < ms; t += 40) {
         await clock.advance(40)
-        onAudio?.(new Int16Array(pieceSamples))
+        onAudio?.(new Int16Array(pieceSamples).fill(level))
       }
       await settled()
     },

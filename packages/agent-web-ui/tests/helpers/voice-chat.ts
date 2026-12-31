@@ -252,6 +252,8 @@ export const chained = (chat: VoiceChatOptions['chat'], { call, ...over }: Over 
     },
     createAudio: () => audio.element,
     objectUrl: { create: () => 'blob:x', revoke: () => {} },
+    // Barge-in from the first word; the guard of the opening has its own tests.
+    openingGuardMs: 0,
   }
   const voice = createVoiceChat({
     chat,

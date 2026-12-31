@@ -24,6 +24,7 @@ import type {
 import { readWithGeminiLive } from './gemini-live-reader.js'
 import { createGeminiLiveTransport, GEMINI_LIVE_MODEL } from './gemini-live-transport.js'
 import { createHostSpeech } from './host-speech.js'
+import { createOpeningGuard } from './opening.js'
 import { decodePcm, encodePcm } from './realtime-audio.js'
 import type { SynthesizeSpeech } from './speak.js'
 import type { SpokenText, VoiceTransport, VoiceTransportHandlers } from './transport.js'
@@ -83,6 +84,12 @@ export interface GeminiDuplexTransportOptions extends GeminiLiveAudioOptions {
   source?: VoiceSource
   /** Make the audio of `say` and of questions for approval with a text-to-speech model of yours. */
   synthesize?: SynthesizeSpeech
+  /**
+   * The first this many ms the assistant is heard in a conversation, its own sound cannot
+   * interrupt it: the browser's echo canceller has not settled yet. Silence is sent in place of
+   * the microphone's sound meanwhile (default 2500; 0: none).
+   */
+  openingGuardMs?: number
   /** What Google has counted so far, about every 15 seconds: every second is paid for. */
   onUsage?: (usage: { audioSeconds: number }) => void
   /** The microphone and the loudspeaker (default `createGeminiLiveAudio(options)`). */
@@ -339,6 +346,7 @@ export const createGeminiDuplexTransport = (
       },
     })
     const { pump } = player
+    const openingGuard = createOpeningGuard(options.openingGuardMs)
 
     /** The host's own words go through a connection of their own. */
     const voice = options.questions?.voice ?? options.voice
@@ -733,6 +741,8 @@ export const createGeminiDuplexTransport = (
 
     const hearMicrophone = (pcm: Int16Array) => {
       if (closed) return
+      // The first words come back before the echo canceller has settled: silence is heard instead.
+      if (openingGuard.covers(pcm.length / IN, player.sounding)) pcm = new Int16Array(pcm.length)
       let sum = 0
       for (const sample of pcm) sum += (sample / 32768) ** 2
       const ms = pcm.length / IN
@@ -790,6 +800,8 @@ export const createGeminiDuplexTransport = (
         source,
         synthesize: options.synthesize,
         WebSocket: LiveSocket,
+        // What is left of the conversation's, for a question said at its very beginning.
+        openingGuardMs: openingGuard.left,
         now,
         setTimer,
         // The microphone and the loudspeaker stay open: it only borrows them.

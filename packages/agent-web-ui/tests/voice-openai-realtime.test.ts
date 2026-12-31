@@ -351,6 +351,21 @@ test('spoken over, it stops at once, and the model knows what was heard', async 
   assert.deepEqual(t.live.errors, [])
 })
 
+test('the first sound of a conversation cannot be spoken over: OpenAI is sent silence', async () => {
+  const t = setup()
+  await t.start()
+  await t.ask('Расскажи про чай')
+  t.socket().speak('Чай пьют утром. ', 3000)
+  t.socket().speak('Его заваривают кипятком.', 3000)
+  const before = t.socket().loudMs
+  await t.live.hear(2400, 3000)
+  assert.equal(t.socket().loudMs - before, 0, 'what the echo canceller let through')
+  assert.equal(t.live.audio.sounding(), true)
+  await t.live.hear(600, 3000)
+  assert.equal(t.socket().loudMs - before, 480, 'after 2.5 s of it, everything')
+  t.session.dispose()
+})
+
 test('spoken over once all of it has come: nothing is cancelled, the rest is forgotten', async () => {
   const t = setup()
   await t.start()

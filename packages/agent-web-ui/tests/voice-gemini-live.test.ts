@@ -1802,6 +1802,45 @@ test('guard: the credential is in no event, error, snapshot or log', async () =>
   assert.doesNotMatch(all, /AIza|secret|auth_tokens/)
 })
 
+// ── the beginning of the conversation ──
+
+test('the first sound of a conversation cannot be spoken over: Google is sent silence', async () => {
+  const t = setup()
+  await t.start()
+  await t.ask('Почему небо голубое?')
+  t.socket().speak('Из-за рассеяния света.', 6000)
+  const before = t.socket().loudMs
+  await t.live.hear(2400, 3000)
+  assert.equal(t.socket().loudMs - before, 0, 'what the echo canceller let through')
+  await t.live.hear(600, 3000)
+  assert.equal(t.socket().loudMs - before, 480, 'after 2.5 s of it, everything')
+  t.session.dispose()
+})
+
+test('quiet does not use it up, and it can be off', async () => {
+  const t = setup()
+  await t.start()
+  await t.live.hear(5000, 3000)
+  assert.equal(t.socket().loudMs, 5000, 'nothing is played: nothing is held back')
+  await t.ask('Почему небо голубое?')
+  t.socket().speak('Свет.', 400)
+  t.socket().done()
+  await t.clock.advance(1000)
+  const before = t.socket().loudMs
+  await t.live.hear(1000, 3000)
+  assert.equal(t.socket().loudMs - before, 1000, 'heard as soon as it is silent')
+  t.session.dispose()
+
+  const off = setup({ openingGuardMs: 0 })
+  await off.start()
+  await off.ask('Почему небо голубое?')
+  off.socket().speak('Из-за рассеяния света.', 6000)
+  const told = off.socket().loudMs
+  await off.live.hear(400, 3000)
+  assert.equal(off.socket().loudMs - told, 400)
+  off.session.dispose()
+})
+
 // ── the browser's sound ──
 
 test('sound the system stops is started again, or ends the session: never a deaf open microphone', async (ctx) => {
