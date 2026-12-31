@@ -4,7 +4,7 @@ import https from 'node:https'
 import { isIP } from 'node:net'
 import { Readable, Transform } from 'node:stream'
 import zlib from 'node:zlib'
-import type { EgressSite } from './site-consent.ts'
+import type { EgressSite, SiteRunSource } from './site-consent.ts'
 import {
   createSiteMasker,
   resolveSiteKeys,
@@ -127,8 +127,8 @@ export interface IEgressPolicy {
   // with `site` in the request; `web_fetch` alone asks.
   ask?: boolean
   // With `ask`: the person answered "Always" for this host. It is allowed for the agent's life;
-  // keep it here to have it on the `allow` list next time.
-  onAllowHost?: (host: string) => void | Promise<void>
+  // keep it here to have it on the `allow` list next time. `from.runId`: the run that asked.
+  onAllowHost?: (host: string, from?: SiteRunSource) => void | Promise<void>
   // Access set up for single sites: headers (an API key, a token) sent with every https request
   // to that exact host on port 443, and never seen by the model. The host is allowed by this
   // alone (`deny` still wins, and an empty `allow` list stays "any site"); `write: true` permits

@@ -684,6 +684,7 @@ test('vue: the controller is exposed - a voice conversation drives it: record, s
       'askAboutWrites',
       'decide',
       'dispose',
+      'followRefusals',
       'getSnapshot',
       'record',
       'showSpoken',

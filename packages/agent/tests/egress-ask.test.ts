@@ -165,10 +165,12 @@ test('ask: the request names the site; a yes reaches it, and "once" is once', as
 test('guard: "Always" is for that host alone, for the agent’s life, and is no tool grant', async (t) => {
   const sites = await publicSites(t)
   const kept: string[] = []
+  const from: unknown[] = []
   const h = harness(
     policyOf(sites, {
-      onAllowHost: (host) => {
+      onAllowHost: (host, run) => {
         kept.push(host)
+        from.push(run)
         throw new Error('the store is down')
       },
     }),
@@ -179,6 +181,7 @@ test('guard: "Always" is for that host alone, for the agent’s life, and is no 
   await h.newRun()('https://a.example/3')
   assert.equal(h.asked.length, 1)
   assert.deepEqual(kept, ['a.example'])
+  assert.deepEqual(from, [{ runId: 'r' }], 'the run that asked')
   assert.equal(h.controller.remembered.size, 0, 'never "always allow web_fetch"')
   await h.fetch('https://b.example/1')
   assert.deepEqual(sitesAsked(h.asked), ['https://a.example/1', 'https://b.example/1'])

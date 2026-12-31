@@ -188,6 +188,7 @@ export const CHAT_OPTION_KEYS = [
   'resizableFiles',
   'historyWidth',
   'filesWidth',
+  'onHiddenDrafts',
   'onHistoryWidthChange',
   'onFilesWidthChange',
   'readAloud',

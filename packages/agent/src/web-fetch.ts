@@ -19,6 +19,7 @@ import {
   withSiteConsent,
   type EgressSite,
   type SiteConsent,
+  type SiteRunSource,
   type SiteVerdict,
 } from './site-consent.ts'
 import {
@@ -280,11 +281,11 @@ export const createWebFetchTool = (options: IWebFetchOptions = {}): Tool => {
   const asking = policy.ask === true && !options.fetch
   // "Always": the hosts a person allowed for the life of this tool (the agent's). Never stored.
   const allowed = new Set<string>()
-  const allow = (host: string): void => {
+  const allow = (host: string, from?: SiteRunSource): void => {
     allowed.add(host)
     // The app's to keep; a failure of its store takes nothing back.
     try {
-      void Promise.resolve(options.policy?.onAllowHost?.(host)).catch(() => {})
+      void Promise.resolve(options.policy?.onAllowHost?.(host, from)).catch(() => {})
     } catch {
       /* as above */
     }

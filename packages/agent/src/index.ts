@@ -199,7 +199,7 @@ export {
   resolveEgressPolicy,
 } from './safe-fetch.ts'
 export type { EgressErrorCode, IEgressPolicy, IResolvedAddress, SafeFetch } from './safe-fetch.ts'
-export type { EgressSite } from './site-consent.ts'
+export type { EgressSite, SiteRunSource } from './site-consent.ts'
 // A site's own headers (`egress.siteHeaders`): access the library sends and the model never sees.
 export type { EgressSiteWrite, IEgressSiteHeaders, SiteHeadersSource } from './site-keys.ts'
 // Its rules, judged without throwing: for a settings form.
