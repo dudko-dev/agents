@@ -29,6 +29,24 @@ const _tokenBudgets = [0, 20000, 50000, 100000, 250000];
 const _toolCallCaps = [0, 5, 10, 25, 50];
 const _windows = [4096, 8000, 32000, 128000, 1000000];
 
+/// What "Reset all to Auto" of the Advanced group puts back.
+const _loopKeys = [
+  'thinking',
+  'maxTotalTokens',
+  'maxToolCalls',
+  'maxIterations',
+  'maxStepsPerTask',
+  'maxPlanSteps',
+  'maxRevisions',
+  'helpersPerRun',
+  'stepTimeoutSec',
+  'contextWindowTokens',
+  'autoCompact',
+  'compactionThreshold',
+  'summariser',
+  'fastAnswers',
+];
+
 /// 4096 -> 4k, 32768 -> 32k, 128000 -> 128k (the web panel's rule), 1048576 -> 1M.
 String shortTokens(int n) {
   if (n >= 1000000) {
@@ -380,10 +398,12 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
         onChanged: (v) => _set('thinking', v),
       ),
     );
+    // What a field is left at: "Auto: 8".
+    String auto(Object value) => tr('adv.auto', {'value': value});
     Widget number(String key, String label, int value, int max, {int min = 1, String? note}) =>
         Field(
           label: label,
-          below: note == null ? null : Note(note),
+          below: Note(note ?? auto(defaultSettings[key]!)),
           child: _NumberBox(
             boxKey: ValueKey('input-$key'),
             label: label,
@@ -396,39 +416,41 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
     return Gapped(
       gap: 12,
       children: [
-        if (widget.remote) Lead(tr('fl.loop.remote')),
+        if (widget.remote) Lead(tr('fl.loop.remote')) else Note(tr('adv.loopNote')),
         FieldGrid(
           columns: columns,
           children: [
             thinking,
             if (!widget.remote) ...[
               Field(
-                label: tr('fl.loop.tokens'),
+                label: tr('adv.maxTotalTokens'),
+                below: Note(auto(tr('adv.noLimit'))),
                 child: SelectBox<int>(
                   key: const ValueKey('select-maxTotalTokens'),
-                  semanticLabel: tr('fl.loop.tokens'),
+                  semanticLabel: tr('adv.maxTotalTokens'),
                   value: s.maxTotalTokens,
                   options: [
                     for (final n in {..._tokenBudgets, s.maxTotalTokens})
-                      SelectOption(n, n > 0 ? shortTokens(n) : tr('fl.loop.unlimited')),
+                      SelectOption(n, n > 0 ? shortTokens(n) : tr('adv.noLimit')),
                   ],
                   onChanged: (v) => _set('maxTotalTokens', v),
                 ),
               ),
               Field(
-                label: tr('fl.loop.toolCalls'),
+                label: tr('adv.maxToolCalls'),
+                below: Note(auto(tr('adv.noLimit'))),
                 child: SelectBox<int>(
                   key: const ValueKey('select-maxToolCalls'),
-                  semanticLabel: tr('fl.loop.toolCalls'),
+                  semanticLabel: tr('adv.maxToolCalls'),
                   value: s.maxToolCalls,
                   options: [
                     for (final n in {..._toolCallCaps, s.maxToolCalls})
-                      SelectOption(n, n > 0 ? '$n' : tr('fl.loop.unlimited')),
+                      SelectOption(n, n > 0 ? '$n' : tr('adv.noLimit')),
                   ],
                   onChanged: (v) => _set('maxToolCalls', v),
                 ),
               ),
-              number('maxIterations', tr('fl.loop.steps'), s.maxIterations, 50),
+              number('maxIterations', tr('adv.maxIterations'), s.maxIterations, 50),
               number('maxStepsPerTask', tr('fl.loop.rounds'), s.maxStepsPerTask, 12),
               number('maxPlanSteps', tr('adv.maxPlanSteps'), s.maxPlanSteps, 30),
               number('maxRevisions', tr('adv.maxRevisions'), s.maxRevisions, 10, min: 0),
@@ -465,9 +487,9 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
         if (!widget.remote) ...[
           _switch(
             'autoCompact',
-            tr('fl.loop.compact'),
+            tr('adv.compaction'),
             s.autoCompact,
-            lead: tr('fl.loop.compactLead'),
+            lead: tr('adv.compactionNote'),
           ),
           if (s.autoCompact)
             FieldGrid(
@@ -490,6 +512,15 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
             s.fastAnswers,
             lead: tr('fl.loop.fastLead', {'none': labels.t('thinking.none')}),
           ),
+          if (_loopKeys.any((k) => (s.overrides[k] ?? defaultSettings[k]) != defaultSettings[k]))
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppButton(
+                key: const ValueKey('loop-reset-all'),
+                label: tr('tune.resetAll'),
+                onPressed: () => widget.update({for (final k in _loopKeys) k: defaultSettings[k]}),
+              ),
+            ),
         ],
       ],
     );
