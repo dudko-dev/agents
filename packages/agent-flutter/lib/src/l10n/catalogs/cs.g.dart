@@ -855,6 +855,14 @@ const Map<String, Object> catalogCs = {
   'mcpFilter': 'Najít nástroj podle názvu',
   'mcpFilterNote':
       'Filtr jen zužuje seznam: oprávnění skupiny i „Všechny nástroje“ se dál nastaví každému nástroji skupiny nebo serveru, ať je zobrazen, nebo ne.',
+  'mcpHasApp': 'má rozhraní',
+  'mcpAppOff': 'Jeho rozhraní se nezobrazuje: aplikace tohoto serveru jsou vypnuté.',
+  'mcpNowAssistant': 'Nyní pro asistenta: {what}',
+  'mcpNowApp': 'Nyní pro jeho aplikaci: {what}',
+  'mcpEffect.runs': 'spustí se bez ptaní',
+  'mcpEffect.asks': 'nejdřív se vás zeptá',
+  'mcpEffect.blocked': 'zablokovaný',
+  'mcpGroupEffectCount': '{what} ({count})',
   'thinkingFallback': 'Výchozí ({level} není pro tyto modely k dispozici)',
 };
 

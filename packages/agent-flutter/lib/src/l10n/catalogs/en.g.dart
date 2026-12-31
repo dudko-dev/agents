@@ -796,6 +796,14 @@ const Map<String, Object> catalogEn = {
   'mcpFilter': 'Find a tool by name',
   'mcpFilterNote':
       'The filter only narrows the list: a group’s permission, and “All tools”, are still set on every tool of the group or of the server, shown or not.',
+  'mcpHasApp': 'has an interface',
+  'mcpAppOff': 'Its interface is not shown: apps are off for this server.',
+  'mcpNowAssistant': 'Now, for the assistant: {what}',
+  'mcpNowApp': 'Now, for its app: {what}',
+  'mcpEffect.runs': 'runs without asking',
+  'mcpEffect.asks': 'asks you first',
+  'mcpEffect.blocked': 'blocked',
+  'mcpGroupEffectCount': '{what} ({count})',
   'thinkingFallback': 'Default ({level} not available for these models)',
 };
 

@@ -928,5 +928,13 @@ export const catalog: AgentLabelCatalog = {
   mcpFilter: 'Знайти інструмент за назвою',
   mcpFilterNote:
     'Фільтр лише звужує список: дозвіл групи і «Усі інструменти» й далі ставляться кожному інструменту групи чи сервера, показаний він чи ні.',
+  mcpHasApp: 'має інтерфейс',
+  mcpAppOff: 'Його інтерфейс не показується: застосунки цього сервера вимкнено.',
+  mcpNowAssistant: 'Зараз для асистента: {what}',
+  mcpNowApp: 'Зараз для його застосунку: {what}',
+  'mcpEffect.runs': 'запускається без питання',
+  'mcpEffect.asks': 'спершу питає вас',
+  'mcpEffect.blocked': 'заблоковано',
+  mcpGroupEffectCount: '{what} ({count})',
   thinkingFallback: 'За замовчуванням ({level} недоступно для цих моделей)',
 }

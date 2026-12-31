@@ -777,6 +777,14 @@ const Map<String, Object> catalogTr = {
   'mcpFilter': 'Adına göre araç bul',
   'mcpFilterNote':
       'Filtre yalnızca listeyi daraltır: bir grubun izni ve “Tüm araçlar”, gösterilsin ya da gösterilmesin, yine grubun ya da sunucunun her aracına verilir.',
+  'mcpHasApp': 'arayüzü var',
+  'mcpAppOff': 'Arayüzü gösterilmiyor: bu sunucu için uygulamalar kapalı.',
+  'mcpNowAssistant': 'Şu an, asistan için: {what}',
+  'mcpNowApp': 'Şu an, uygulaması için: {what}',
+  'mcpEffect.runs': 'sormadan çalışır',
+  'mcpEffect.asks': 'önce size sorar',
+  'mcpEffect.blocked': 'engelli',
+  'mcpGroupEffectCount': '{what} ({count})',
   'thinkingFallback': 'Varsayılan ({level} bu modeller için kullanılamıyor)',
 };
 

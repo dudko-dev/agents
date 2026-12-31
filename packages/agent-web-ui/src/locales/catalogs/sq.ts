@@ -809,5 +809,13 @@ export const catalog: AgentLabelCatalog = {
   mcpFilter: 'Gjeni një mjet sipas emrit',
   mcpFilterNote:
     'Filtri vetëm e ngushton listën: leja e një grupi, dhe «Të gjitha mjetet», vendosen ende te çdo mjet i grupit ose i serverit, i shfaqur apo jo.',
+  mcpHasApp: 'ka një ndërfaqe',
+  mcpAppOff: 'Ndërfaqja e tij nuk shfaqet: aplikacionet janë të fikura për këtë server.',
+  mcpNowAssistant: 'Tani, për asistentin: {what}',
+  mcpNowApp: 'Tani, për aplikacionin e tij: {what}',
+  'mcpEffect.runs': 'ekzekutohet pa pyetur',
+  'mcpEffect.asks': 'ju pyet më parë',
+  'mcpEffect.blocked': 'i bllokuar',
+  mcpGroupEffectCount: '{what} ({count})',
   thinkingFallback: 'E parazgjedhur ({level} nuk ofrohet për këto modele)',
 }

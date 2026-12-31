@@ -794,5 +794,13 @@ export const catalog: AgentLabelCatalog = {
   mcpFilter: 'Chèche yon zouti pa non',
   mcpFilterNote:
     'Filt la sèlman fè lis la pi kout: pèmisyon yon gwoup, ak “Tout zouti yo”, toujou mete sou chak zouti nan gwoup la oswa sèvè a, kit li parèt kit li pa parèt.',
+  mcpHasApp: 'gen yon entèfas',
+  mcpAppOff: 'Yo pa montre entèfas li: aplikasyon yo etenn pou sèvè sa a.',
+  mcpNowAssistant: 'Kounye a, pou asistan an: {what}',
+  mcpNowApp: 'Kounye a, pou aplikasyon li: {what}',
+  'mcpEffect.runs': 'mache san mande',
+  'mcpEffect.asks': 'mande ou anvan',
+  'mcpEffect.blocked': 'bloke',
+  mcpGroupEffectCount: '{what} ({count})',
   thinkingFallback: 'Pa defo ({level} pa disponib pou modèl sa yo)',
 }

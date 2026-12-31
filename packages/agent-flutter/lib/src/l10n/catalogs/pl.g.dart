@@ -869,6 +869,14 @@ const Map<String, Object> catalogPl = {
   'mcpFilter': 'Znajdź narzędzie po nazwie',
   'mcpFilterNote':
       'Filtr tylko zawęża listę: uprawnienie grupy i „Wszystkie narzędzia” nadal ustawiają się każdemu narzędziu grupy lub serwera, widocznemu czy nie.',
+  'mcpHasApp': 'ma interfejs',
+  'mcpAppOff': 'Jego interfejs nie jest pokazywany: aplikacje są wyłączone dla tego serwera.',
+  'mcpNowAssistant': 'Teraz, dla asystenta: {what}',
+  'mcpNowApp': 'Teraz, dla jego aplikacji: {what}',
+  'mcpEffect.runs': 'działa bez pytania',
+  'mcpEffect.asks': 'najpierw pyta ciebie',
+  'mcpEffect.blocked': 'zablokowane',
+  'mcpGroupEffectCount': '{what} ({count})',
   'thinkingFallback': 'Domyślnie ({level} niedostępne dla tych modeli)',
 };
 

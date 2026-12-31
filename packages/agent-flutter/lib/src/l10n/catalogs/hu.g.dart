@@ -792,6 +792,15 @@ const Map<String, Object> catalogHu = {
   'mcpFilter': 'Eszköz keresése név szerint',
   'mcpFilterNote':
       'A szűrő csak szűkíti a listát: a csoport engedélye és a „Minden eszköz” továbbra is a csoport vagy a kiszolgáló minden eszközére vonatkozik, akár látszik, akár nem.',
+  'mcpHasApp': 'van felülete',
+  'mcpAppOff':
+      'A felülete nem jelenik meg: az alkalmazások ki vannak kapcsolva ennél a szervernél.',
+  'mcpNowAssistant': 'Most, az asszisztensnek: {what}',
+  'mcpNowApp': 'Most, az alkalmazásának: {what}',
+  'mcpEffect.runs': 'kérdés nélkül fut',
+  'mcpEffect.asks': 'először megkérdezi',
+  'mcpEffect.blocked': 'letiltva',
+  'mcpGroupEffectCount': '{what} ({count})',
   'thinkingFallback': 'Alapértelmezett ({level} nem érhető el ezekhez a modellekhez)',
 };
 

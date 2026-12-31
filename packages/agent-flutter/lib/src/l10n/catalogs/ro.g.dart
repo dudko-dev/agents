@@ -835,6 +835,14 @@ const Map<String, Object> catalogRo = {
   'mcpFilter': 'Găsiți un instrument după nume',
   'mcpFilterNote':
       'Filtrul doar scurtează lista: permisiunea unui grup, și „Toate instrumentele”, se pun în continuare pe fiecare instrument al grupului sau al serverului, afișat sau nu.',
+  'mcpHasApp': 'are o interfață',
+  'mcpAppOff': 'Interfața sa nu este afișată: aplicațiile sunt oprite pentru acest server.',
+  'mcpNowAssistant': 'Acum, pentru asistent: {what}',
+  'mcpNowApp': 'Acum, pentru aplicația sa: {what}',
+  'mcpEffect.runs': 'rulează fără să întrebe',
+  'mcpEffect.asks': 'vă întreabă întâi',
+  'mcpEffect.blocked': 'blocat',
+  'mcpGroupEffectCount': '{what} ({count})',
   'thinkingFallback': 'Implicit ({level} nu este disponibil pentru aceste modele)',
 };
 

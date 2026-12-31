@@ -843,6 +843,14 @@ const Map<String, Object> catalogIt = {
   'mcpFilter': 'Trova uno strumento per nome',
   'mcpFilterNote':
       'Il filtro restringe solo l’elenco: l’autorizzazione di un gruppo, e «Tutti gli strumenti», si impostano comunque su ogni strumento del gruppo o del server, mostrato o no.',
+  'mcpHasApp': 'ha un’interfaccia',
+  'mcpAppOff': 'La sua interfaccia non viene mostrata: le app sono disattivate per questo server.',
+  'mcpNowAssistant': 'Ora, per l’assistente: {what}',
+  'mcpNowApp': 'Ora, per la sua app: {what}',
+  'mcpEffect.runs': 'viene eseguito senza chiedere',
+  'mcpEffect.asks': 'prima ti chiede',
+  'mcpEffect.blocked': 'bloccato',
+  'mcpGroupEffectCount': '{what} ({count})',
   'thinkingFallback': 'Predefinito ({level} non disponibile per questi modelli)',
 };
 

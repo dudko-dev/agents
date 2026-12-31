@@ -783,6 +783,14 @@ const Map<String, Object> catalogFi = {
   'mcpFilter': 'Etsi työkalu nimellä',
   'mcpFilterNote':
       'Suodatin vain lyhentää luetteloa: ryhmän lupa ja ”Kaikki työkalut” asetetaan edelleen jokaiselle ryhmän tai palvelimen työkalulle, näkyi se tai ei.',
+  'mcpHasApp': 'on käyttöliittymä',
+  'mcpAppOff': 'Sen käyttöliittymää ei näytetä: sovellukset ovat pois päältä tällä palvelimella.',
+  'mcpNowAssistant': 'Nyt avustajalle: {what}',
+  'mcpNowApp': 'Nyt sen sovellukselle: {what}',
+  'mcpEffect.runs': 'suoritetaan kysymättä',
+  'mcpEffect.asks': 'kysyy ensin sinulta',
+  'mcpEffect.blocked': 'estetty',
+  'mcpGroupEffectCount': '{what} ({count})',
   'thinkingFallback': 'Oletus ({level} ei käytettävissä näille malleille)',
 };
 

@@ -818,5 +818,13 @@ export const catalog: AgentLabelCatalog = {
   mcpFilter: 'Zoek een tool op naam',
   mcpFilterNote:
     'Het filter maakt alleen de lijst korter: de toestemming van een groep, en ‘Alle tools’, gelden nog steeds voor elke tool van de groep of de server, getoond of niet.',
+  mcpHasApp: 'heeft een interface',
+  mcpAppOff: 'De interface wordt niet getoond: apps staan uit voor deze server.',
+  mcpNowAssistant: 'Nu, voor de assistent: {what}',
+  mcpNowApp: 'Nu, voor zijn app: {what}',
+  'mcpEffect.runs': 'draait zonder te vragen',
+  'mcpEffect.asks': 'vraagt het je eerst',
+  'mcpEffect.blocked': 'geblokkeerd',
+  mcpGroupEffectCount: '{what} ({count})',
   thinkingFallback: 'Standaard ({level} niet beschikbaar voor deze modellen)',
 }

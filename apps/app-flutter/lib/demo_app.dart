@@ -5139,6 +5139,8 @@ class DemoAppState extends State<DemoApp> {
       // The whole Settings screen scrolls, not a list under fixed tabs and switches.
       scrolls: false,
       confirmRemove: _askRemoveMcp,
+      // Each tool says what happens to a call now, under the chat's mode.
+      approvalMode: ToolApprovalMode.parse(s.approvalMode),
       // A server's apps switch (off until the person turns it on), where this build draws them.
       offerApps: s.mcp && s.mcpApps && _deps.distribution.mcpApps,
       lead: [

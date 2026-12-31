@@ -854,5 +854,13 @@ export const catalog: AgentLabelCatalog = {
   mcpFilter: 'Пронађи алат по називу',
   mcpFilterNote:
     'Филтер само сужава списак: дозвола групе и „Сви алати” и даље се постављају сваком алату групе или сервера, приказан или не.',
+  mcpHasApp: 'има интерфејс',
+  mcpAppOff: 'Његов интерфејс се не приказује: апликације су искључене за овај сервер.',
+  mcpNowAssistant: 'Сада, за асистента: {what}',
+  mcpNowApp: 'Сада, за његову апликацију: {what}',
+  'mcpEffect.runs': 'ради без питања',
+  'mcpEffect.asks': 'прво вас пита',
+  'mcpEffect.blocked': 'блокиран',
+  mcpGroupEffectCount: '{what} ({count})',
   thinkingFallback: 'Подразумевано ({level} није доступно за ове моделе)',
 }

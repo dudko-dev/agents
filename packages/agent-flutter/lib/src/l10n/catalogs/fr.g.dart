@@ -847,6 +847,14 @@ const Map<String, Object> catalogFr = {
   'mcpFilter': 'Trouver un outil par son nom',
   'mcpFilterNote':
       'Le filtre ne fait que raccourcir la liste : l’autorisation d’un groupe, et « Tous les outils », s’appliquent toujours à chaque outil du groupe ou du serveur, affiché ou non.',
+  'mcpHasApp': 'a une interface',
+  'mcpAppOff': 'Son interface n’est pas affichée : les apps sont désactivées pour ce serveur.',
+  'mcpNowAssistant': 'Actuellement, pour l’assistant : {what}',
+  'mcpNowApp': 'Actuellement, pour son app : {what}',
+  'mcpEffect.runs': 's’exécute sans demander',
+  'mcpEffect.asks': 'vous demande d’abord',
+  'mcpEffect.blocked': 'bloqué',
+  'mcpGroupEffectCount': '{what} ({count})',
   'thinkingFallback': 'Par défaut ({level} non disponible pour ces modèles)',
 };
 

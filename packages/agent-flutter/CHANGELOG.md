@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `McpServersPanel(approvalMode:)`: each tool and group says what happens to a call now under the
+  chat's mode and the person's permission. A tool with an interface is marked, and its row says
+  when apps are off for the server.
 - `McpServers.add` and `load` take a permission filed under a tool's own name (`docs__read.all`)
   as the one for the key the tool is mounted by (`docs__read_all`).
 - `McpServers`: a tool a server no longer lists loses its "Always allow"; "Ask" and "Never" are

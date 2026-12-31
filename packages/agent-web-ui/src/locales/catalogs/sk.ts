@@ -928,5 +928,13 @@ export const catalog: AgentLabelCatalog = {
   mcpFilter: 'Nájsť nástroj podľa názvu',
   mcpFilterNote:
     'Filter len zužuje zoznam: povolenie skupiny aj „Všetky nástroje“ sa naďalej nastavia každému nástroju skupiny alebo servera, či je zobrazený, alebo nie.',
+  mcpHasApp: 'má rozhranie',
+  mcpAppOff: 'Jeho rozhranie sa nezobrazuje: aplikácie tohto servera sú vypnuté.',
+  mcpNowAssistant: 'Teraz pre asistenta: {what}',
+  mcpNowApp: 'Teraz pre jeho aplikáciu: {what}',
+  'mcpEffect.runs': 'spustí sa bez pýtania',
+  'mcpEffect.asks': 'najprv sa vás opýta',
+  'mcpEffect.blocked': 'zablokovaný',
+  mcpGroupEffectCount: '{what} ({count})',
   thinkingFallback: 'Predvolené ({level} nie je pre tieto modely k dispozícii)',
 }

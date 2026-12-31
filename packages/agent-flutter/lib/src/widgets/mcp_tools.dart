@@ -40,13 +40,68 @@ ToolPermission? _permissionOf(String choice) => switch (choice) {
   _ => null,
 };
 
+/// What a call can come to, in the order it is counted.
+const _effects = ['runs', 'asks', 'blocked'];
+
+/// What happens now to a call of [tool] - the assistant's and its app's alike - as the agent's
+/// gate decides it: the person's rule for its key, else [mode].
+String _effectOf(McpServers servers, McpListedTool tool, ToolApprovalMode mode) =>
+    switch (decideToolPermission(
+      toolName: tool.key,
+      readOnly: tool.readOnly,
+      mode: mode,
+      rules: servers.toolRules,
+    )) {
+      ToolPermission.allow => 'runs',
+      ToolPermission.ask => 'asks',
+      ToolPermission.deny => 'blocked',
+    };
+
+/// The line of one tool or of several under [mode]: for the assistant (the tools it is offered)
+/// and for their app (the tools it may call), with how many of each when they differ. Empty
+/// without a mode, and for a tool neither of them can call.
+String _effectsLine(
+  AgentLabels l,
+  McpServers servers,
+  List<McpListedTool> tools,
+  ToolApprovalMode? mode,
+) {
+  if (mode == null) return '';
+  String what(List<McpListedTool> of) {
+    final counts = <String, int>{};
+    for (final tool in of) {
+      counts.update(_effectOf(servers, tool, mode), (n) => n + 1, ifAbsent: () => 1);
+    }
+    if (counts.length == 1) return l.t('mcpEffect.${counts.keys.single}');
+    return [
+      for (final effect in _effects)
+        if (counts[effect] case final count?)
+          l.t('mcpGroupEffectCount', {'what': l.t('mcpEffect.$effect'), 'count': count}),
+    ].join(', ');
+  }
+
+  final model = [
+    for (final tool in tools)
+      if (tool.mounted) tool,
+  ];
+  final app = [
+    for (final tool in tools)
+      if (tool.appCallable) tool,
+  ];
+  return [
+    if (model.isNotEmpty) l.t('mcpNowAssistant', {'what': what(model)}),
+    if (app.isNotEmpty) l.t('mcpNowApp', {'what': what(app)}),
+  ].join(' · ');
+}
+
 /// "All tools", then each group with its picker and its tools. The filter narrows the rows and
 /// nothing else: a picker still sets every tool of its group, or of the server.
 class _ToolsPanel extends StatefulWidget {
-  const _ToolsPanel({required this.servers, required this.spec, required this.tools});
+  const _ToolsPanel({required this.servers, required this.spec, required this.tools, this.mode});
   final McpServers servers;
   final McpServerSpec spec;
   final List<McpListedTool> tools;
+  final ToolApprovalMode? mode;
 
   @override
   State<_ToolsPanel> createState() => _ToolsPanelState();
@@ -104,6 +159,7 @@ class _ToolsPanelState extends State<_ToolsPanel> {
             heading: l.t('mcpGroupHead', {'group': l.t('mcpGroup.all'), 'count': tools.length}),
             label: l.t('mcpPermissionForAll', {'name': widget.spec.name}),
             tools: tools,
+            mode: widget.mode,
           ),
         if (tools.length > _filterFrom) ...[
           SizedBox(height: t.gap(14)),
@@ -170,6 +226,7 @@ class _ToolsPanelState extends State<_ToolsPanel> {
           heading: l.t('mcpGroupHead', {'group': name, 'count': members.length}),
           label: l.t('mcpPermissionForGroup', {'group': name}),
           tools: members,
+          mode: widget.mode,
         ),
         const SizedBox(height: 4),
         ChatDisclosure(
@@ -191,6 +248,7 @@ class _ToolsPanelState extends State<_ToolsPanel> {
                   servers: widget.servers,
                   spec: widget.spec,
                   tool: tool,
+                  mode: widget.mode,
                 ),
             ],
           ),
@@ -211,6 +269,7 @@ class _PermissionPicker extends StatefulWidget {
     required this.heading,
     required this.label,
     required this.tools,
+    this.mode,
   });
   final McpServers servers;
   final McpServerSpec spec;
@@ -218,6 +277,7 @@ class _PermissionPicker extends StatefulWidget {
   final String heading;
   final String label;
   final List<McpListedTool> tools;
+  final ToolApprovalMode? mode;
 
   @override
   State<_PermissionPicker> createState() => _PermissionPickerState();
@@ -304,6 +364,14 @@ class _PermissionPickerState extends State<_PermissionPicker> {
               ].join(' · '),
               style: t.text(size: t.fontSize * 0.86, color: t.muted),
             ),
+          ] else if (_effectsLine(l, widget.servers, widget.tools, widget.mode) case final now
+              when now.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              now,
+              key: ValueKey('mcp-now-group-${widget.kind}'),
+              style: t.text(size: t.fontSize * 0.86, color: t.muted),
+            ),
           ],
           _Unfold(
             open: _warning > 0,
@@ -324,10 +392,17 @@ class _PermissionPickerState extends State<_PermissionPicker> {
 /// One listed tool and the person's permission for it. "Always allow" on a tool that may destroy
 /// data is said first and kept only on the second press.
 class _ToolRow extends StatefulWidget {
-  const _ToolRow({super.key, required this.servers, required this.spec, required this.tool});
+  const _ToolRow({
+    super.key,
+    required this.servers,
+    required this.spec,
+    required this.tool,
+    this.mode,
+  });
   final McpServers servers;
   final McpServerSpec spec;
   final McpListedTool tool;
+  final ToolApprovalMode? mode;
 
   @override
   State<_ToolRow> createState() => _ToolRowState();
@@ -397,6 +472,7 @@ class _ToolRowState extends State<_ToolRow> {
               if (!tool.mounted) _Pill(l.t('mcpAppOnly')),
               if (tool.readOnly) _Pill(l.t('mcpReadOnly')),
               if (tool.destructive) _Pill(l.t('mcpDestructive'), color: t.danger),
+              if (tool.app != null) _Pill(l.t('mcpHasApp')),
             ],
           ),
           if (tool.title != null && tool.title != tool.name)
@@ -408,6 +484,13 @@ class _ToolRowState extends State<_ToolRow> {
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
+          if (tool.app != null && !widget.spec.apps) ...[
+            const SizedBox(height: 4),
+            Text(
+              l.t('mcpAppOff'),
+              style: t.text(size: small, color: t.muted),
+            ),
+          ],
           SizedBox(height: t.gap(6)),
           ChatSelect<String>(
             key: ValueKey('mcp-permission-${tool.key}'),
@@ -419,6 +502,15 @@ class _ToolRowState extends State<_ToolRow> {
             ],
             onChanged: _choose,
           ),
+          if (_effectsLine(l, widget.servers, [tool], widget.mode) case final now
+              when now.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              now,
+              key: ValueKey('mcp-now-${tool.key}'),
+              style: t.text(size: small, color: t.muted),
+            ),
+          ],
           _Unfold(
             open: _confirming,
             child: _Warning(
