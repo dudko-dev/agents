@@ -1,6 +1,12 @@
 // The lock around the migration: callers of one isolate take turns (a caller that gives up does not
 // let the one behind it in), isolates of one process exclude each other (the OS's lock cannot: it
 // belongs to the process), another process's lock is respected and a left-behind one is taken over.
+//
+// The first test that needs another process compiles its script (`helpers/compiled.dart`): a minute
+// on a busy machine.
+
+@Timeout(Duration(minutes: 5))
+library;
 
 import 'dart:async';
 import 'dart:convert';
@@ -9,6 +15,8 @@ import 'dart:isolate';
 
 import 'package:dudko_agent_flutter/migration.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/compiled.dart';
 
 const _beat = Duration(milliseconds: 30);
 const _stale = Duration(milliseconds: 400);
@@ -60,6 +68,7 @@ Future<void> _holdForever(List<Object> a) async {
 }
 
 void main() {
+  tearDownAll(deleteCompiled);
   late Directory dir;
   late String path;
 
@@ -133,10 +142,16 @@ void main() {
       final holder = await _beside(path).acquire();
       expect(await _giveUpInIsolate(path, const Duration(milliseconds: 300)), isTrue);
       // Asked as another process would.
-      final probe = await Process.run('dart', ['run', 'test/support/try_lock.dart', path]);
+      final probe = await Process.run(dartExecutable, [
+        await compiled('test/support/try_lock.dart'),
+        path,
+      ]);
       expect('${probe.stdout}'.trim(), 'busy', reason: '${probe.stderr}');
       await holder.release();
-      final after = await Process.run('dart', ['run', 'test/support/try_lock.dart', path]);
+      final after = await Process.run(dartExecutable, [
+        await compiled('test/support/try_lock.dart'),
+        path,
+      ]);
       expect('${after.stdout}'.trim(), 'free', reason: '${after.stderr}');
     });
 
@@ -183,9 +198,8 @@ void main() {
 
     test('the owner file of a live process is not taken from it, whatever its time says', () async {
       final stop = '${dir.path}/stop';
-      final holder = await Process.start('dart', [
-        'run',
-        'test/support/hold_lock.dart',
+      final holder = await Process.start(dartExecutable, [
+        await compiled('test/support/hold_lock.dart'),
         path,
         stop,
         '30000',
@@ -255,9 +269,8 @@ void main() {
     test('a live owner whose file has gone stale is not taken from: its OS lock is held', () async {
       final stop = '${dir.path}/stop';
       // It beats every 30 s: its file is stale after 400 ms, and the owner is alive.
-      final holder = await Process.start('dart', [
-        'run',
-        'test/support/hold_lock.dart',
+      final holder = await Process.start(dartExecutable, [
+        await compiled('test/support/hold_lock.dart'),
         path,
         stop,
         '30000',

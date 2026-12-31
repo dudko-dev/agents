@@ -1,6 +1,12 @@
 // One migration at a time, whoever starts it: two instances of a desktop app (two processes) on one
 // old database and one new store take turns, a process that dies holding the lock gives it up by
 // dying, and the other goes on from the place that was saved.
+//
+// Each process is a `dart run`, which compiles first: most of a minute on a busy machine, and a
+// test starts two.
+
+@Timeout(Duration(minutes: 5))
+library;
 
 import 'dart:async';
 import 'dart:convert';
