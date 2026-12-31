@@ -45,7 +45,7 @@ interface IRepl {
   exited: Promise<number | null>
 }
 
-const startRepl = (llm: ILocalOpenAI): IRepl => {
+const startRepl = (llm: ILocalOpenAI, env: Record<string, string> = {}): IRepl => {
   const child = spawn(process.execPath, ['--experimental-strip-types', 'src/cli/start.ts'], {
     cwd: process.cwd(),
     env: {
@@ -56,6 +56,7 @@ const startRepl = (llm: ILocalOpenAI): IRepl => {
       AGENT_MODEL: 'scripted',
       AGENT_LOG_LEVEL: 'none',
       AGENT_LLM_MAX_RETRIES: '0',
+      ...env,
     },
     stdio: ['pipe', 'pipe', 'pipe'],
   })
@@ -304,6 +305,19 @@ test('REPL: /usage is what the session has spent so far; each answer shows the r
     await repl.until(/\[usage\]\s+720 tokens \(in=600 out=120\) this session/)
     repl.say('/status')
     await repl.until(/compaction=auto window=128000 at=108800/)
+  } finally {
+    await finish(repl).catch(() => repl.child.kill())
+    await llm.close()
+  }
+})
+
+test('REPL: /status shows the threshold the runs use, lower where thinking needs the room', async () => {
+  const llm = await startLocalOpenAI(() => ({ text: 'x' }))
+  const repl = startRepl(llm, { AGENT_THINKING: 'max' })
+  try {
+    await repl.until(/you> /)
+    repl.say('/status')
+    await repl.until(/compaction=auto window=128000 at=87232 /)
   } finally {
     await finish(repl).catch(() => repl.child.kill())
     await llm.close()

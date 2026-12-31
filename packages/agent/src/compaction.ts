@@ -1,7 +1,16 @@
 import { asSchema, generateText, type LanguageModel, type Tool, type ToolSet } from 'ai'
 import { carriedActionRecords, neutralizeActionRecords } from './action-record.ts'
+import { fallbackSummary, writeSummary } from './compaction-shared.ts'
+import { reasonsByDefault, resolveThinking } from './thinking.ts'
 import type { ICompactionConfig, IConversationTurn, IStepResult, IUsage } from './types.ts'
-import { clipText, normalizeUsage, withTimeout } from './utils.ts'
+import {
+  accumulateUsage,
+  clipText,
+  emptyUsage,
+  isModelCallRefused,
+  normalizeUsage,
+  withTimeout,
+} from './utils.ts'
 
 export const DEFAULT_CONTEXT_WINDOW_TOKENS = 128_000
 export const DEFAULT_MAX_TOOL_OUTPUT_CHARS = 20_000
@@ -188,8 +197,86 @@ const TRACE_SUMMARY_SYSTEM = `You compress the execution trace of an AI agent.
 
 Summarize the executed steps below into a compact, factual record the agent can rely on for the remaining steps. Keep every concrete result: identifiers, names, numbers, URLs, file paths, errors and what failed, and conclusions. Drop narration. Write plain text, no preamble.`
 
-export interface ICompactHistoryOptions {
-  // Compact only when the estimate - plus overheadTokens - exceeds this (default 80% of the
+// What both summaries (history, the run's trace) are told about the call and what to do when
+// the model writes nothing.
+export interface ISummaryOptions {
+  // Output cap of the summary call, never lifted (0 = none; default 1024).
+  summaryMaxTokens?: number
+  // The cap when `summaryMaxTokens` sets none: lifted to try an empty answer once more.
+  defaultMaxTokens?: number
+  // The cap for a model that reasons (default none: its thoughts count against it).
+  thinkingMaxTokens?: number
+  // The model is known to reason although its id does not say so.
+  reasons?: boolean
+  // A summary call showed that the model reasons.
+  onReasoned?: () => void
+  // Do not ask the model (it wrote no summary a moment ago): the fallback alone.
+  skipModel?: boolean
+  // The model wrote no summary (not called for a stop).
+  onSummaryFailed?: () => void
+  signal?: AbortSignal
+  timeoutMs?: number
+  // Usage of each summary call (it is NOT added to any run by itself).
+  onUsage?: (usage: IUsage) => void
+}
+
+const DEFAULT_SUMMARY_TOKENS = 1024
+
+// The summary of `prompt`, at most two calls of the model (writeSummary). No text and no
+// `stopped`: the model wrote none. Never throws.
+const summarise = async (
+  model: LanguageModel,
+  instructions: string,
+  prompt: string,
+  opts: ISummaryOptions,
+): Promise<{ text?: string; stopped?: true; usage?: IUsage }> => {
+  const stopped = (): boolean => opts.signal?.aborted === true
+  if (opts.skipModel) {
+    return stopped() ? { stopped: true } : {}
+  }
+  let usage: IUsage | undefined
+  let deadline: AbortSignal | undefined
+  const written = await writeSummary({
+    model,
+    reasons: opts.reasons === true || reasonsByDefault(model),
+    summaryMaxTokens: opts.summaryMaxTokens,
+    defaultMaxTokens:
+      opts.defaultMaxTokens ?? (opts.summaryMaxTokens === undefined ? DEFAULT_SUMMARY_TOKENS : 0),
+    thinkingMaxTokens: opts.thinkingMaxTokens,
+    call: async ({ maxTokens, noThinking }) => {
+      deadline = withTimeout(opts.signal, opts.timeoutMs ?? 0)
+      const r = await generateText({
+        model,
+        instructions,
+        prompt,
+        ...(noThinking ? { reasoning: resolveThinking('none').reasoning } : {}),
+        ...(maxTokens !== undefined ? { maxOutputTokens: maxTokens } : {}),
+        abortSignal: deadline,
+        maxRetries: 0,
+      })
+      const spent = normalizeUsage(r.usage)
+      usage ??= emptyUsage()
+      accumulateUsage(usage, spent)
+      opts.onUsage?.(spent)
+      return {
+        text: r.text,
+        cut: r.finishReason === 'length',
+        reasoned: (spent.reasoningTokens ?? 0) > 0 || Boolean(r.reasoningText),
+      }
+    },
+    stopped,
+    // A refused call is not made again, and one out of time would take as long once more.
+    final: (err) => isModelCallRefused(err) || deadline?.aborted === true,
+    onReasoned: opts.onReasoned,
+  })
+  if (!written.text && !written.stopped) {
+    opts.onSummaryFailed?.()
+  }
+  return { ...written, ...(usage ? { usage } : {}) }
+}
+
+export interface ICompactHistoryOptions extends ISummaryOptions {
+  // Compact only when the estimate - plus overheadTokens - exceeds this (default 85% of the
   // default 128_000 window).
   thresholdTokens?: number
   // What the call carries besides this history (system prompt, tool definitions, skills): it
@@ -197,17 +284,11 @@ export interface ICompactHistoryOptions {
   overheadTokens?: number
   // Turns kept verbatim (default 4).
   keepRecentTurns?: number
-  // Output cap of the summary call (default 1024).
-  summaryMaxTokens?: number
   // The most the summariser is shown, in estimated tokens (the newest part is kept). Default:
   // everything older than the kept turns.
   maxInputTokens?: number
   // Compact regardless of the threshold.
   force?: boolean
-  signal?: AbortSignal
-  timeoutMs?: number
-  // Usage of the summary call (it is NOT added to any run by itself).
-  onUsage?: (usage: IUsage) => void
 }
 
 export interface ICompactHistoryResult {
@@ -217,14 +298,19 @@ export interface ICompactHistoryResult {
   afterTokens: number
   compacted: boolean
   usage?: IUsage
+  // No summary could be written: `summary` is the older turns shortened without one. Such a
+  // history is for sending, not for storing: the next attempt wants the whole of it.
+  fallback?: true
 }
 
 /**
  * Summarise all but the last `keepRecentTurns` turns into ONE assistant turn
  * prefixed "[Summary of earlier conversation]" (an earlier summary turn is
- * folded into the new one). Never throws: on failure, or below the
- * threshold without `force`, the input comes back unchanged. The input array
- * is never mutated.
+ * folded into the new one). When the model writes no summary and the history
+ * is over the threshold, the older turns are shortened without one
+ * (`fallback`); a forced call or a stop leaves them as they are. Never throws;
+ * below the threshold without `force` the input comes back unchanged. The
+ * input array is never mutated.
  */
 export const compactHistory = async (
   turns: IConversationTurn[],
@@ -253,51 +339,58 @@ export const compactHistory = async (
   if (older.length === 1 && isSummaryTurn(older[0])) {
     return unchanged
   }
-  try {
-    const r = await generateText({
-      model,
-      instructions: HISTORY_SUMMARY_SYSTEM,
-      prompt: `Conversation to summarize:\n${
-        opts.maxInputTokens
-          ? tailWithinTokens(renderTurns(older), opts.maxInputTokens)
-          : renderTurns(older)
-      }`,
-      maxOutputTokens: opts.summaryMaxTokens ?? 1024,
-      abortSignal: withTimeout(opts.signal, opts.timeoutMs ?? 0),
-      maxRetries: 0,
-    })
-    const usage = normalizeUsage(r.usage)
-    opts.onUsage?.(usage)
-    const summary = r.text.trim()
-    if (!summary) {
-      return { ...unchanged, usage }
+  const written = await summarise(
+    model,
+    HISTORY_SUMMARY_SYSTEM,
+    `Conversation to summarize:\n${
+      opts.maxInputTokens
+        ? tailWithinTokens(renderTurns(older), opts.maxInputTokens)
+        : renderTurns(older)
+    }`,
+    opts,
+  )
+  const spent = written.usage ? { usage: written.usage } : {}
+  let summary = written.text
+  if (!summary) {
+    if (written.stopped || opts.force) {
+      return { ...unchanged, ...spent }
     }
-    // The model's summary may drop or bend the runner's records of the turns it folds in: the
-    // newest of them are kept after it as they are (and a look-alike it wrote is made harmless).
-    const history: IConversationTurn[] = [
+    const earlier = isSummaryTurn(older[0]) ? older[0] : undefined
+    const rest = earlier ? older.slice(1) : older
+    summary = fallbackSummary(
+      rest.map((t) => `${t.role}: ${t.content}`),
       {
-        role: 'assistant',
-        content: `${SUMMARY_PREFIX}\n${neutralizeActionRecords(summary)}${carriedActionRecords(older.map((t) => t.content))}`,
+        first: rest.find((t) => t.role === 'user')?.content,
+        earlier: earlier?.content.slice(SUMMARY_PREFIX.length),
+        roomTokens: threshold - (opts.overheadTokens ?? 0),
       },
-      ...turns.slice(cut),
-    ]
-    return {
-      history,
-      summary,
-      beforeTokens,
-      afterTokens: estimateTokens(renderTurns(history)),
-      compacted: true,
-      usage,
-    }
-  } catch {
-    return unchanged
+    )
+  }
+  // The model's summary may drop or bend the runner's records of the turns it folds in: the
+  // newest of them are kept after it as they are (and a look-alike it wrote is made harmless).
+  const history: IConversationTurn[] = [
+    {
+      role: 'assistant',
+      content: `${SUMMARY_PREFIX}\n${neutralizeActionRecords(summary)}${carriedActionRecords(older.map((t) => t.content))}`,
+    },
+    ...turns.slice(cut),
+  ]
+  const afterTokens = estimateTokens(renderTurns(history))
+  if (!written.text && afterTokens >= beforeTokens) {
+    return { ...unchanged, ...spent }
+  }
+  return {
+    history,
+    summary,
+    beforeTokens,
+    afterTokens,
+    compacted: true,
+    ...spent,
+    ...(written.text ? {} : { fallback: true as const }),
   }
 }
 
-export interface ISummarizeTraceOptions {
-  summaryMaxTokens?: number
-  signal?: AbortSignal
-  timeoutMs?: number
+export interface ISummarizeTraceOptions extends ISummaryOptions {
   // The most the summariser is shown, in estimated tokens (the newest part is kept).
   maxInputTokens?: number
   // Renders the steps (the prompt module's renderer, injected to avoid a
@@ -305,41 +398,48 @@ export interface ISummarizeTraceOptions {
   render: (steps: IStepResult[], offset: number) => string
   // Index of steps[0] in the full trace.
   offset: number
+  // Shorten the steps without a summary when the model writes none: the trace is over the
+  // threshold. The tokens it may take.
+  fallbackRoomTokens?: number
 }
 
 /**
  * Fold `steps` (and an earlier running summary) into a new running summary.
- * Never throws: undefined on failure.
+ * Never throws: undefined when there is none (the model wrote none and no
+ * `fallbackRoomTokens` was given, or the run was stopped).
  */
 export const summarizeTrace = async (
   steps: IStepResult[],
   previousSummary: string | undefined,
   model: LanguageModel,
   opts: ISummarizeTraceOptions,
-): Promise<{ summary: string; usage: IUsage } | undefined> => {
-  try {
-    const r = await generateText({
-      model,
-      instructions: TRACE_SUMMARY_SYSTEM,
-      prompt: [
-        previousSummary ? `Summary of the steps before these:\n${previousSummary}\n` : '',
-        `Steps to summarize:\n${
-          opts.maxInputTokens
-            ? tailWithinTokens(opts.render(steps, opts.offset), opts.maxInputTokens)
-            : opts.render(steps, opts.offset)
-        }`,
-      ]
-        .filter(Boolean)
-        .join('\n'),
-      maxOutputTokens: opts.summaryMaxTokens ?? 1024,
-      abortSignal: withTimeout(opts.signal, opts.timeoutMs ?? 0),
-      maxRetries: 0,
-    })
-    const summary = r.text.trim()
-    return summary ? { summary, usage: normalizeUsage(r.usage) } : undefined
-  } catch {
+): Promise<{ summary: string; usage?: IUsage; fallback?: true } | undefined> => {
+  const rendered = opts.render(steps, opts.offset)
+  const written = await summarise(
+    model,
+    TRACE_SUMMARY_SYSTEM,
+    [
+      previousSummary ? `Summary of the steps before these:\n${previousSummary}\n` : '',
+      `Steps to summarize:\n${
+        opts.maxInputTokens ? tailWithinTokens(rendered, opts.maxInputTokens) : rendered
+      }`,
+    ]
+      .filter(Boolean)
+      .join('\n'),
+    opts,
+  )
+  const spent = written.usage ? { usage: written.usage } : {}
+  if (written.text) {
+    return { summary: written.text, ...spent }
+  }
+  if (written.stopped || opts.fallbackRoomTokens === undefined) {
     return undefined
   }
+  const summary = fallbackSummary(
+    steps.map((step, i) => opts.render([step], opts.offset + i)),
+    { earlier: previousSummary, roomTokens: opts.fallbackRoomTokens },
+  )
+  return { summary, ...spent, fallback: true }
 }
 
 // ── model-visible tool output cap ────────────────────────────────────────

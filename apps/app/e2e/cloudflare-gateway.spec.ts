@@ -358,7 +358,9 @@ test('a retired model Automatic picked is left for the next one: the run goes on
   const first = await roleModel(page, 'medium').innerText()
   expect(first).not.toBe(await roleModel(page, 'smart').innerText())
   // The ids without the `@` are in no list: the route has no such model.
-  const offered = await page.locator('.tier[data-tier="smart"] select option').allTextContents()
+  const offered = await page
+    .locator('.tier[data-tier="smart"] .tier__pick option')
+    .allTextContents()
   expect(offered.join('\n')).toContain('workers-ai/@cf/')
   expect(offered.join('\n')).not.toMatch(/workers-ai\/(?!@)/)
   await toChat(page)
@@ -389,7 +391,9 @@ test('a retired model Automatic picked is left for the next one: the run goes on
 
   // Picked by hand it is the person's model: asked as chosen, and its refusal is said.
   await openRoles(page)
-  await page.locator('.tier[data-tier="medium"] select').selectOption(`cloudflare-gateway|${first}`)
+  await page
+    .locator('.tier[data-tier="medium"] .tier__pick')
+    .selectOption(`cloudflare-gateway|${first}`)
   await toChat(page)
   const chosen = askedModels(g).length
   await send(page, 'And once more')
@@ -435,7 +439,9 @@ test('a model behind a licence: Automatic goes on without it, never agreeing for
   await expect(roleModel(page, 'medium')).not.toHaveText(first)
 
   // Picked by hand it is the person's model: refused in the gateway's words, and not replaced.
-  await page.locator('.tier[data-tier="smart"] select').selectOption(`cloudflare-gateway|${first}`)
+  await page
+    .locator('.tier[data-tier="smart"] .tier__pick')
+    .selectOption(`cloudflare-gateway|${first}`)
   await toChat(page)
   await send(page, 'And once more')
   await expect(answer(page)).toContainText('Model Agreement')

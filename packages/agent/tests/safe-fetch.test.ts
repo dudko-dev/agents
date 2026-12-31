@@ -13,6 +13,7 @@ import {
   resolveEgressPolicy,
   type IEgressPolicy,
 } from '../src/index.ts'
+import { offListHopOf, siteToAsk } from '../src/safe-fetch.ts'
 
 // The egress guard is a security boundary, so it is tested like one: a table of addresses that
 // must NEVER be reached, the checks in isolation, and then real requests over loopback sockets
@@ -144,6 +145,115 @@ test('hostMatches: exact, subdomain wildcard, IP and CIDR - case and trailing do
   assert.equal(hostMatches('example.com', '198.51.100.0/24'), false, 'a name is not an address')
   assert.equal(hostMatches('::1', '::1'), true)
   assert.equal(hostMatches('[::1]', '::1'), true)
+})
+
+// ── egress.ask ───────────────────────────────────────────────────────────────
+
+const askPolicy = (extra: IEgressPolicy = {}) =>
+  resolveEgressPolicy({ allow: ['listed.example'], ask: true, ...extra })
+
+test('egress.ask: off unless asked for, and only with an allow list', () => {
+  assert.equal(resolveEgressPolicy({ allow: ['a.example'] }).ask, undefined)
+  assert.equal(resolveEgressPolicy({ ask: true }).ask, undefined)
+  assert.equal(resolveEgressPolicy({ ask: true, allow: [' '] }).ask, undefined)
+  assert.equal(askPolicy().ask, true)
+  assert.equal(siteToAsk('https://other.example/', resolveEgressPolicy({})), undefined)
+})
+
+test('guard: siteToAsk - a public https site off the list, and nothing the policy refuses anyway', () => {
+  assert.deepEqual(siteToAsk('https://Other.Example./a?b=1#c', askPolicy()), {
+    host: 'other.example',
+    url: 'https://other.example./a?b=1',
+  })
+  // A name in other scripts is shown as it is connected to.
+  assert.equal(siteToAsk('https://exämple.com/', askPolicy())?.host, 'xn--exmple-cua.com')
+  assert.equal(siteToAsk('https://93.184.216.34/', askPolicy())?.host, '93.184.216.34')
+  assert.equal(
+    siteToAsk('https://[2606:4700:4700::1111]/', askPolicy())?.host,
+    '2606:4700:4700::1111',
+  )
+  for (const url of [
+    'https://listed.example/',
+    'http://other.example/',
+    'ftp://other.example/',
+    'https://user@other.example/',
+    'https://other.example:8443/',
+    'https://denied.example/',
+    'https://127.0.0.1/',
+    'https://2130706433/',
+    'https://[::1]/',
+    'https://10.1.2.3/',
+    'https://192.168.0.1/',
+    'https://169.254.169.254/',
+    'https://localhost/',
+    'https://app.localhost/',
+    'https://intranet/',
+    'https://printer.local/',
+    'https://db.internal/',
+    'https://wiki.corp/',
+    'https://nas.lan/',
+    'https://box.home.arpa/',
+    "https://o'ther.example/",
+    // The URL parser accepts it, and "Always" would turn it into a pattern.
+    'https://*.example/',
+    'nonsense',
+  ]) {
+    for (const extra of [{}, { allowPrivateNetwork: true }]) {
+      assert.equal(
+        siteToAsk(url, askPolicy({ deny: ['denied.example'], ...extra })),
+        undefined,
+        url,
+      )
+    }
+  }
+  assert.equal(siteToAsk(undefined, askPolicy()), undefined)
+  // Https only, also where the policy lets the model read plain http.
+  const plain = askPolicy({ protocols: ['https', 'http'] })
+  assert.equal(siteToAsk('http://other.example/', plain), undefined)
+  assert.equal(siteToAsk('https://other.example/', plain)?.host, 'other.example')
+  assert.equal(siteToAsk('https://other.example/', askPolicy({ methods: ['POST'] })), undefined)
+  // A port the policy allows is a question like any other.
+  assert.equal(
+    siteToAsk('https://other.example:8443/', askPolicy({ ports: [8443] }))?.url,
+    'https://other.example:8443/',
+  )
+})
+
+test('guard: a redirect off the list carries where it led, for web_fetch alone', async () => {
+  const srv = await serve((_q, res) =>
+    res.writeHead(302, { location: 'http://elsewhere.example:1/x?k=v' }).end(),
+  )
+  try {
+    const policy: IEgressPolicy = {
+      allow: ['127.0.0.1'],
+      allowPrivateNetwork: true,
+      protocols: ['http'],
+      ports: [srv.port, 1],
+    }
+    const failureOf = async (p: IEgressPolicy): Promise<unknown> => {
+      try {
+        await createSafeFetch(p)(`http://127.0.0.1:${srv.port}/`)
+      } catch (err) {
+        return err
+      }
+      assert.fail('followed')
+    }
+    const asking = await failureOf({ ...policy, ask: true })
+    assert.ok(asking instanceof EgressError && asking.code === 'not-allowed-host')
+    assert.deepEqual(offListHopOf(asking), { url: 'http://elsewhere.example:1/x?k=v', hops: 1 })
+    assert.ok(!JSON.stringify(asking).includes('k=v'))
+    // Without ask the same refusal, and nothing with it.
+    const plain = await failureOf(policy)
+    assert.equal((plain as EgressError).message, (asking as EgressError).message)
+    assert.equal(offListHopOf(plain), undefined)
+    // The first address is no hop.
+    await assert.rejects(
+      createSafeFetch({ ...policy, ask: true })('http://elsewhere.example:1/'),
+      (err: unknown) => offListHopOf(err) === undefined,
+    )
+  } finally {
+    await srv.close()
+  }
 })
 
 // ── the URL checks ───────────────────────────────────────────────────────────

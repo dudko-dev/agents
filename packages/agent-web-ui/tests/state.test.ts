@@ -650,6 +650,15 @@ test('skills, discovered tools, compactions and budget stops are recorded per ru
   assert.deepEqual(s.skills, ['tone', 'docs/pdf-processing'])
   assert.deepEqual(s.discoveredTools, ['a__b', 'a__c', 'a__d'])
   assert.deepEqual(s.compactions, [{ scope: 'trace', beforeTokens: 900, afterTokens: 200 }])
+  // A compaction that could write no summary says so.
+  const shortened = event(s, {
+    type: 'context.compacted',
+    scope: 'history',
+    beforeTokens: 900,
+    afterTokens: 200,
+    fallback: true,
+  })
+  assert.equal(shortened.compactions[1].fallback, true)
   assert.deepEqual(s.budget, { kind: 'total', tokens: 1200, cap: 1000 })
   // A new run starts clean.
   s = event(s, { type: 'run.start', goal: 'y' })

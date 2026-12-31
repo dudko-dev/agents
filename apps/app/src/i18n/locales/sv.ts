@@ -221,6 +221,8 @@ const sv: Catalog = {
   'tiers.single':
     'Chatten använder {model} till allt. De här tre gäller igen när du väljer ”Automatiskt” i chatten.',
   'tiers.cheapHint': 'Enkla steg till lägsta pris.',
+  'tiers.thinkingHint': 'Valet i själva chatten går före.',
+  'tiers.thinkingDevice': 'På den här enheten: bestäms av modellen, inte här.',
   'tiers.acrossHint':
     'Varje roll väljs bland alla dina leverantörer: den starkaste för ”Smart”, det bästa värdet för ”Balanserad”, den billigaste för ”Snabb”. Varje anrop går till sin egen leverantör, med dess egen nyckel.',
   'tiers.fallback':

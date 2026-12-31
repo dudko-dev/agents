@@ -7,6 +7,22 @@
   not on the `allow` list to the person instead of refusing it - Once, Always (that host for the
   agent's life; the library stores nothing) or No. The approval request and its event carry `site`
   (`EgressSite`: `host`, `url`, from the validated URL).
+- **Compaction works with a model that thinks**, as in the browser core. The summary call had a
+  small output cap that the reasoning counts against (OpenAI, Gemini), so the summary came back
+  empty, the transcript was left as it was with nothing said, and the same paid call was made again
+  before every step and every run. The call now asks for no thinking where the provider takes that,
+  a model that reasons gets no default cap, and an empty or failed summary is asked for once more.
+  Without a summary what the run sends is shortened without a model, the text says so and
+  `ContextCompactedEvent.fallback` is true; the stored transcript stays whole and the next run tries
+  the summary again. A run asks a failing summary model once. `agent.compact()` without a summary
+  returns `compacted: false`. `PerCallLimits(compaction: 0)` now means no cap (the call was sent a
+  cap of 0, which no model accepts, so nothing was ever compacted).
+- **Compaction leaves room for the answer.** The automatic threshold counted the prompt alone, so a
+  long answer or deep thinking could overflow a small window it called fine. The threshold is now
+  lower where the next answer (the stages' output cap, plus thinking when on) would not fit, keeping
+  at most half the window, and is acted on only where folding can get under it; an explicit
+  `thresholdTokens` is unchanged. `Agent.compactionThresholdTokens` and
+  `compactionThresholdTokens(config, contextWindowTokens)` give the number.
 - **Background tasks**, as in the browser core: `createTaskBoard(agent: () => agent)` runs goals as
   background tasks (`TaskBoard.start`, `list`, `get`, `send`, `stop`, `stopSubagent`, `wait`,
   `outcome`, `actions`: the calls a task made, kept after a stop), at most `maxConcurrent` (3) at once, under one budget they share (`limits`:
@@ -22,6 +38,9 @@
   (`TaskAction.failure`, `TaskProgress.dropped`). The prompt tells the model to act only when it is
   addressed (`agentName`), a task's text comes marked as data, and
   no tool can approve anything.
+- **Task board**: a site the person kept `web_fetch` from (`EgressPolicy.ask`) counts as refused by the
+  person, with the run's later calls for it, not as a failed lookup. An answer belongs to the call
+  with its id and its name, and arguments with a key that is no text are never taken for the same.
 - **A message can reach the graph's nodes at work**: `OrchestratorConfig(steerNodes: true)` (off by
   default) lets the running nodes of the Orchestrator mode read `RunControl.send` at their next
   tool-calling round, not only at the end of the wave. A node is told to change only its own task

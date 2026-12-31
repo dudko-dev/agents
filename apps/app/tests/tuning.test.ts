@@ -11,6 +11,7 @@ import {
   parseAgentPrefs,
   parseModelTuning,
   parseModelTunings,
+  parseRoleTuning,
   thresholdRatioOf,
   tuneConfig,
   tuneModel,
@@ -18,10 +19,16 @@ import {
   tuningKey,
   windowSourceOf,
   withPrefs,
+  withRoleThinking,
   withTuning,
   withoutTuning,
 } from '../src/agent/tuning.ts'
-import { THRESHOLD_RATIO, historyFits, pickSummariser } from '../src/agent/fit-history.ts'
+import {
+  THRESHOLD_RATIO,
+  historyFits,
+  pickSummariser,
+  thresholdShare,
+} from '../src/agent/fit-history.ts'
 import { SETTINGS_VERSION, parseSettings } from '../src/state/settings.ts'
 import { HELPER_DESCRIPTION, HELPER_LIMITS, helperDescription } from '../src/agent/helpers.ts'
 import type { RolePicks } from '../src/models/rank.ts'
@@ -107,11 +114,12 @@ describe('per model', () => {
       prefs: undefined,
       window: 200_000,
     })
+    // The replanner runs on the planner's model (both cores): Smart's.
     assert.deepEqual(config.stageThinking, {
       planner: 'high',
+      replanner: 'high',
       synthesizer: 'high',
       executor: 'none',
-      replanner: 'none',
     })
   })
   test('a budget: the level with the exact budget', () => {
@@ -132,7 +140,11 @@ describe('per model', () => {
       prefs: undefined,
       window: 200_000,
     })
-    assert.deepEqual(config.limits?.perCall, { planner: 200_000, synthesizer: 200_000 })
+    assert.deepEqual(config.limits?.perCall, {
+      planner: 200_000,
+      replanner: 200_000,
+      synthesizer: 200_000,
+    })
     assert.deepEqual(notes, [
       { kind: 'cap', provider: 'anthropic', id: SMART.id, asked: 300_000, used: 200_000 },
     ])
@@ -198,6 +210,116 @@ describe('per model', () => {
     assert.equal(withoutTuning(t, 'anthropic', 'x'), undefined)
     // A value out of bounds is not stored.
     assert.equal(withTuning(undefined, 'anthropic', 'x', { window: 12 }), undefined)
+  })
+})
+
+describe('a role’s thinking', () => {
+  const tune = (input: Partial<Parameters<typeof tuneConfig>[1]>) =>
+    tuneConfig(base(), {
+      picks: picks(SMART, MEDIUM),
+      tunings: undefined,
+      prefs: undefined,
+      window: 200_000,
+      ...input,
+    })
+  const own = {
+    [tuningKey('anthropic', SMART.id)]: { thinking: 'low' as const },
+    [tuningKey('anthropic', MEDIUM.id)]: { thinking: 'medium' as const },
+  }
+
+  test('each role’s level goes to the stages of that role only', () => {
+    const smart = tune({ roleTuning: { smart: { thinking: 'high' } } }).config
+    assert.deepEqual(smart.stageThinking, {
+      planner: 'high',
+      replanner: 'high',
+      synthesizer: 'high',
+    })
+    const medium = tune({ roleTuning: { medium: { thinking: 'off' } } }).config
+    assert.deepEqual(medium.stageThinking, { executor: 'none' })
+    // Nothing else of the config moves: the prompts and the models are the same objects.
+    assert.deepEqual(
+      { ...medium, stageThinking: undefined },
+      { ...base(), stageThinking: undefined },
+    )
+  })
+  test('the role’s level over the model’s own, a role without one keeps the model’s', () => {
+    const { config } = tune({ tunings: own, roleTuning: { smart: { thinking: 'high' } } })
+    assert.deepEqual(config.stageThinking, {
+      planner: 'high',
+      replanner: 'high',
+      synthesizer: 'high',
+      executor: 'medium',
+    })
+  })
+  test('the chat’s chip over both', () => {
+    const roleTuning = {
+      smart: { thinking: 'high' as const },
+      medium: { thinking: 'off' as const },
+    }
+    const cfg = base()
+    const input = { picks: picks(SMART, MEDIUM), prefs: undefined, window: 200_000 }
+    const chip = tuneConfig(cfg, { ...input, tunings: own, roleTuning, chatThinking: true })
+    assert.equal(chip.config, cfg)
+  })
+  test('nothing set for a role: the very config', () => {
+    const cfg = base()
+    const input = { picks: picks(SMART, MEDIUM), tunings: undefined, prefs: undefined }
+    assert.equal(tuneConfig(cfg, { ...input, window: 200_000, roleTuning: {} }).config, cfg)
+    assert.equal(tuneConfig(cfg, { ...input, window: 200_000 }).config, cfg)
+  })
+  test('a level the model does not take is High; on another model of the role it is as stored', () => {
+    const roleTuning = { smart: { thinking: 'max' as const } }
+    const none = tune({ roleTuning, levelsAbove: () => [] }).config
+    assert.equal(none.stageThinking?.planner, 'high')
+    const takes = tune({ roleTuning, levelsAbove: () => ['xhigh', 'max'] }).config
+    assert.equal(takes.stageThinking?.planner, 'max')
+  })
+  test('a model that cannot think takes none', () => {
+    const device = model('Qwen3-4B', { contextWindow: 4096, tools: false })
+    const { config } = tune({
+      picks: picks(device, device, 'webllm'),
+      roleTuning: { smart: { thinking: 'high' }, medium: { thinking: 'low' } },
+      window: 4096,
+    })
+    assert.equal(config.stageThinking, undefined)
+  })
+  test('over a model’s budget: the level, and nothing said of the budget', () => {
+    const { config, notes } = tune({
+      tunings: {
+        [tuningKey('anthropic', SMART.id)]: { outputCap: 4000, thinking: { budget: 8000 } },
+      },
+      roleTuning: { smart: { thinking: 'low' } },
+    })
+    assert.equal(config.stageThinking?.planner, 'low')
+    assert.deepEqual(notes, [])
+  })
+  test('stored: levels only, the two roles only', () => {
+    assert.deepEqual(
+      parseRoleTuning({
+        smart: { thinking: 'xhigh', budget: 9 },
+        medium: { thinking: { budget: 4000 } },
+        cheap: { thinking: 'low' },
+      }),
+      { smart: { thinking: 'xhigh' } },
+    )
+    for (const bad of [undefined, null, [], 'high', {}, { smart: 'high' }, { smart: {} }])
+      assert.equal(parseRoleTuning(bad), undefined, JSON.stringify(bad))
+    assert.equal(parseRoleTuning({ smart: { thinking: 'auto' } }), undefined)
+  })
+  test('changes: a level for one role, back to Auto, none left', () => {
+    const one = withRoleThinking(undefined, 'smart', 'high')
+    assert.deepEqual(one, { smart: { thinking: 'high' } })
+    const two = withRoleThinking(one, 'medium', 'off')
+    assert.deepEqual(two, { smart: { thinking: 'high' }, medium: { thinking: 'off' } })
+    assert.deepEqual(withRoleThinking(two, 'smart', undefined), { medium: { thinking: 'off' } })
+    assert.equal(withRoleThinking(one, 'smart', ''), undefined)
+  })
+  test('round-trips through the stored text; a record from before has none', () => {
+    const roleTuning = { smart: { thinking: 'high' }, medium: { thinking: 'off' } }
+    const read = parseSettings(JSON.stringify({ v: 5, roles: {}, roleTuning }))
+    assert.deepEqual(read.roleTuning, roleTuning)
+    assert.deepEqual(parseSettings(JSON.stringify(read)).roleTuning, roleTuning)
+    assert.equal(parseSettings(JSON.stringify({ v: 5, roles: {} })).roleTuning, undefined)
   })
 })
 
@@ -333,4 +455,18 @@ describe('migration (added fields, no version)', () => {
     assert.equal(adoptServerWindow(undefined, 'local:main', '12', ['a']), undefined)
     assert.equal(adoptServerWindow(undefined, 'local:main', undefined, ['a']), undefined)
   })
+})
+
+test('fitting follows the threshold of the core: less where the next answer needs the room', () => {
+  const config = { compaction: { auto: true } } as Parameters<typeof thresholdShare>[0]
+  assert.equal(thresholdShare(config, 128_000, 'auto'), THRESHOLD_RATIO)
+  assert.equal(thresholdShare(config, 8_192, 'high'), 0.5)
+  assert.equal(thresholdShare(config, 128_000, 'max', 0.95), 92_232 / 128_000)
+  assert.equal(thresholdShare(config, undefined, 'high', 0.7), 0.7)
+  // The chip's 'off' is the core's 'none': no room is kept for thoughts.
+  const thinks = { ...config, thinking: 'high' } as Parameters<typeof thresholdShare>[0]
+  assert.equal(thresholdShare(thinks, 8_192, 'off'), 6_963 / 8_192)
+  // Instructions that leave no room under the reserve: the person's share decides, as before.
+  assert.equal(thresholdShare(config, 8_192, 'high', 0.85, 3_696), 0.5)
+  assert.equal(thresholdShare(config, 8_192, 'high', 0.85, 3_697), 0.85)
 })

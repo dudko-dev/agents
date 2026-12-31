@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import type { EgressSite, EgressSiteWrite } from '@dudko.dev/agent-web'
 import type { ToolChangeView } from '@dudko.dev/agent-web/host-settings'
 import {
   matchRoute,
@@ -111,6 +112,80 @@ test("an approval request's `change` is in the events schema, field for field, a
   assert.notDeepEqual(frame({ ...CHANGE, kind: 'other' }), [])
   assert.notDeepEqual(frame({ ...CHANGE, label: undefined }), [])
   assert.notDeepEqual(frame({ ...CHANGE, to: { text: 'Dark' } }), [])
+})
+
+// `web_fetch` under `egress.ask` puts a site off the allow list to the person: the request
+// carries `site`, the core's `EgressSite`.
+const SITE: Required<EgressSite> = { host: 'example.com', url: 'https://example.com/a?b=1' }
+
+test("an approval request's `site` is in the events schema, field for field, and optional", () => {
+  const contract = createContract(spec)
+  const view = (spec.events as { $defs: Record<string, { properties: Record<string, unknown> }> })
+    .$defs.EgressSite!
+  assert.deepEqual(Object.keys(view.properties).sort(), Object.keys(SITE).sort())
+  const frame = (site?: unknown): string[] =>
+    contract.frame({
+      cursor: '1:1:4',
+      turn: 1,
+      event: {
+        type: 'tool.approval-requested',
+        id: 'a1',
+        name: 'web_fetch',
+        input: { url: SITE.url },
+        readOnly: true,
+        runId: 'r',
+        seq: 4,
+        attempt: 1,
+        ...(site === undefined ? {} : { site }),
+      },
+    })
+  assert.deepEqual(frame(), [])
+  assert.deepEqual(frame(SITE), [])
+  assert.notDeepEqual(frame({ host: 'example.com' }), [])
+  assert.notDeepEqual(frame({ url: SITE.url }), [])
+  assert.notDeepEqual(frame('example.com'), [])
+})
+
+// `egress.siteHeaders`: the request about a write carries `siteWrite`, the core's
+// `EgressSiteWrite` - header names, never a value.
+const WRITE: Required<EgressSiteWrite> = {
+  method: 'POST',
+  url: 'https://api.example.com/v1/items',
+  host: 'api.example.com',
+  body: '{"a":1}',
+  contentType: 'application/json',
+  headers: ['Authorization'],
+}
+
+test("an approval request's `siteWrite` is in the events schema, field for field, and optional", () => {
+  const contract = createContract(spec)
+  const view = (spec.events as { $defs: Record<string, { properties: Record<string, unknown> }> })
+    .$defs.EgressSiteWrite!
+  assert.deepEqual(Object.keys(view.properties).sort(), Object.keys(WRITE).sort())
+  const frame = (siteWrite?: unknown): string[] =>
+    contract.frame({
+      cursor: '1:1:4',
+      turn: 1,
+      event: {
+        type: 'tool.approval-requested',
+        id: 'a1',
+        name: 'web_fetch',
+        input: { url: WRITE.url, method: 'POST' },
+        readOnly: false,
+        runId: 'r',
+        seq: 4,
+        attempt: 1,
+        ...(siteWrite === undefined ? {} : { siteWrite }),
+      },
+    })
+  assert.deepEqual(frame(), [])
+  assert.deepEqual(frame(WRITE), [])
+  const { body: _body, contentType: _type, ...empty } = WRITE
+  assert.deepEqual(frame(empty), [])
+  for (const field of ['method', 'url', 'host', 'headers'] as const) {
+    assert.notDeepEqual(frame({ ...WRITE, [field]: undefined }), [], field)
+  }
+  assert.notDeepEqual(frame({ ...WRITE, headers: 'Authorization' }), [])
 })
 
 test('both documents compile (every $ref resolves, the events schema is valid 2020-12)', () => {

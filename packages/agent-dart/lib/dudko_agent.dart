@@ -32,7 +32,8 @@ export 'src/agent/triage.dart'
         orchestratorTriageOption,
         triageWordOf,
         TriageOutcome;
-export 'src/config.dart' hide withRunThinking;
+export 'src/config.dart'
+    hide withRunThinking, automaticThreshold, summaryCallOptions, summaryTokens;
 export 'src/context_window.dart';
 export 'src/decision.dart';
 export 'src/decision_logprobs.dart';
@@ -159,7 +160,7 @@ export 'src/tiers.dart' hide beginWrite, failedStepNote;
 export 'src/tools/approval.dart';
 export 'src/tools/consent_mark.dart' show ToolChangeValue, ToolChangeView, ToolChangeLine;
 export 'src/tools/ask_user.dart';
-export 'src/tools/egress.dart' hide siteToAsk, egressFollowsRedirects;
+export 'src/tools/egress.dart' hide siteToAsk, egressFollowsRedirects, isDeclinedSite;
 export 'src/tools/site_consent.dart' show EgressSite;
 export 'src/tools/mode.dart';
 export 'src/tools/schema.dart';

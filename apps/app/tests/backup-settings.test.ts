@@ -37,6 +37,9 @@ const fixture = (path: string) => new Uint8Array(readFileSync(new URL(path, impo
 const rawPart = async (archive: Uint8Array, entry: string) =>
   asJson((await readZip(archive)).find((f) => f.name === entry)!.bytes)
 
+/** A Flutter backup with EVERY setting changed, written by the Flutter app's own writer. */
+const FLUTTER = './fixtures/flutter-backup/v1_all.zip'
+
 /** Every setting there is: `STRICTER` is typed to name each one. */
 const KEYS = Object.keys(STRICTER).sort() as (keyof AppSettings)[]
 
@@ -104,10 +107,47 @@ describe('every setting of this app in a backup', () => {
   })
 })
 
-// ── a backup of the Flutter app ───────────────────────────────────────────────────────────────
+describe("restoring over this device's fine settings (as the Flutter app does)", () => {
+  /** One model no backup below names, and one `EVERY_SETTING` names too. */
+  const HERE: AppSettings['modelTuning'] = {
+    'google|only-here': { window: 32_768 },
+    'anthropic|claude-opus-fake-1': { thinking: 'low', tools: 'prompted' },
+  }
+  const restoredOver = async (opened: OpenedBackup) => {
+    const target = new World()
+    target.settings = { ...DEFAULT_SETTINGS, modelTuning: structuredClone(HERE) }
+    const result = await restoreBackup(opened, ALL, target.target())
+    assert.equal(result.settings?.ok, true)
+    return target.settings.modelTuning
+  }
+  const own = async (settings: AppSettings) => {
+    const world = fullWorld()
+    world.settings = settings
+    const backup = await makeBackup(world.source(), { includeFiles: false, appVersion: 'test' })
+    return open(await bytesOf(backup.parts))
+  }
 
-/** A Flutter backup with EVERY setting changed, written by the Flutter app's own writer. */
-const FLUTTER = './fixtures/flutter-backup/v1_all.zip'
+  test("guard: a model the backup names takes the backup's, whole; another keeps its own", async () => {
+    assert.deepStrictEqual(await restoredOver(await own(structuredClone(EVERY_SETTING))), {
+      'google|only-here': { window: 32_768 },
+      ...EVERY_SETTING.modelTuning,
+    })
+  })
+
+  test('guard: a backup with no fine settings leaves them as they are', async () => {
+    assert.deepStrictEqual(await restoredOver(await own(structuredClone(DEFAULT_SETTINGS))), HERE)
+  })
+
+  test("guard: a Flutter backup's lie over them too", async () => {
+    assert.deepStrictEqual(await restoredOver(await open(fixture(FLUTTER))), {
+      ...HERE,
+      'google|gemini-pro-fake-1': { window: 200000, thinking: 'high', outputCap: 8000 },
+      'local:gw1|llama-fake-8b': { thinking: { budget: 2048 }, tools: 'prompted' },
+    })
+  })
+})
+
+// ── a backup of the Flutter app ───────────────────────────────────────────────────────────────
 
 type Check = (s: AppSettings) => void
 const is =
@@ -128,6 +168,7 @@ const CARRIED: Record<string, Check> = {
   approvalMode: is('approvalMode', 'ask-all'),
   thinking: is('thinking', 'low'),
   maxTotalTokens: pref('maxTotalTokens', 500000),
+  roleTuning: is('roleTuning', { smart: { thinking: 'high' }, medium: { thinking: 'off' } }),
   maxToolCalls: pref('maxToolCalls', 40),
   maxIterations: pref('maxIterations', 9),
   autoCompact: pref('compaction', false),

@@ -1,14 +1,28 @@
 import { NoObjectGeneratedError, type JSONValue, type SystemModelMessage } from 'ai'
 import { buildInstructions, cacheProviderOptions, resolvePromptCaching } from './caching.ts'
-import { resolveCompaction } from './compaction.ts'
+import { reachableThreshold, thinkingTokens, thresholdWithReserve } from './compaction-shared.ts'
+import {
+  estimateTokens,
+  renderTurns,
+  resolveCompaction,
+  type ISummaryOptions,
+} from './compaction.ts'
 import { resolveLimits } from './limits.ts'
 import {
   mergeProviderOptions,
+  normalizeThinking,
   reasonsByDefault,
   resolveThinking,
   stageThinkingSetting,
 } from './thinking.ts'
-import type { AgentStage, IAgentConfig, IUsage, ThinkingLevel, ThinkingSetting } from './types.ts'
+import type {
+  AgentStage,
+  IAgentConfig,
+  IConversationTurn,
+  IUsage,
+  ThinkingLevel,
+  ThinkingSetting,
+} from './types.ts'
 import { normalizeUsage, usageOfError, type ISdkUsageLike } from './utils.ts'
 
 type CallProviderOptions = Record<string, Record<string, JSONValue>>
@@ -139,6 +153,15 @@ export const observeReasoning = (
   return finishReason === 'length' && cap.derived && cap.tokens !== undefined
 }
 
+// A stage's default cap: its share of the window, between the floor and the ceiling.
+const defaultShare = (stage: AgentStage, window: number): number => {
+  const share = OUTPUT_CAP_SHARES[stage]
+  return Math.min(
+    Math.max(share.min, Math.min(share.max, Math.floor((window * share.num) / share.den))),
+    Math.floor(window / 2),
+  )
+}
+
 /**
  * The output cap of one call of `stage`. What the host set (`limits.perCall`) wins, and `0` is an
  * explicit "no cap". Otherwise a share of the context window - except for a stage that thinks:
@@ -167,11 +190,7 @@ export const stageOutputCap = (config: IAgentConfig, stage: AgentStage): IOutput
     const known = positive(config.compaction?.contextWindowTokens) ?? UNKNOWN_SERVER_WINDOW_TOKENS
     return { tokens: Math.min(share.max, Math.floor(known / 2)), derived: false, thinking: true }
   }
-  const tokens = Math.min(
-    Math.max(share.min, Math.min(share.max, Math.floor((window * share.num) / share.den))),
-    Math.floor(window / 2),
-  )
-  return { tokens, derived: true }
+  return { tokens: defaultShare(stage, window), derived: true }
 }
 
 // The notice for a call the output cap cut off ('length'), else undefined. A truncated answer is
@@ -290,8 +309,107 @@ export const stageCallOptions = (
   }
 }
 
-// The output cap of a compaction summary call.
-export const compactionMaxTokens = (config: IAgentConfig, summaryMaxTokens: number): number => {
-  const perCall = positive(resolveLimits(config).perCall?.compaction)
-  return perCall ? Math.min(perCall, summaryMaxTokens) : summaryMaxTokens
+const STAGES: readonly AgentStage[] = ['planner', 'executor', 'replanner', 'synthesizer']
+
+// What the next call of a run may produce: a stage's cap (its default share where it has none) plus
+// the thoughts of one that thinks - a cap for a stage that thinks (limits.whenThinking) holds them.
+const replyReserve = (config: IAgentConfig, window: number): number =>
+  Math.max(
+    ...STAGES.map((stage) => {
+      const cap = stageOutputCap(config, stage)
+      const setting = stageThinkingSetting(config, stage)
+      const level = resolveThinking(setting).reasoning
+      const thinks = level !== undefined ? level !== 'none' : stageReasons(config, stage)
+      return (
+        (cap.tokens ?? defaultShare(stage, window)) +
+        (thinks && !cap.thinking
+          ? thinkingTokens(level, normalizeThinking(setting)?.budgetTokens)
+          : 0)
+      )
+    }),
+  )
+
+/**
+ * The estimated size of a prompt past which a run of this config compacts it, in tokens:
+ * `compaction.thresholdTokens` as the host set it, else `thresholdRatio` of the window, lower
+ * where the next answer would not fit after it (at most half the window is kept for it).
+ */
+export const compactionThresholdTokens = (config: IAgentConfig): number => {
+  const compaction = resolveCompaction(config.compaction)
+  return config.compaction?.thresholdTokens
+    ? compaction.thresholdTokens
+    : thresholdWithReserve(
+        compaction.thresholdTokens,
+        compaction.contextWindowTokens,
+        replyReserve(config, compaction.contextWindowTokens),
+      )
+}
+
+// Agents whose summary calls were seen to reason (their ids did not say so).
+const summaryReasoners = new WeakSet<object>()
+
+// What a summary call of this agent is capped by and knows about its model: the host's cap
+// (limits.perCall.compaction, compaction.summaryMaxTokens), else the default - and none for a
+// model that thinks (under limits.whenThinking: 'ceiling', the largest default one).
+export const summaryCallOptions = (
+  config: IAgentConfig,
+): Pick<
+  ISummaryOptions,
+  'summaryMaxTokens' | 'defaultMaxTokens' | 'thinkingMaxTokens' | 'reasons' | 'onReasoned'
+> => {
+  const limits = resolveLimits(config)
+  const perCall = limits.perCall?.compaction
+  const own = positive(config.compaction?.summaryMaxTokens)
+  const host =
+    perCall === 0
+      ? 0
+      : positive(perCall) !== undefined
+        ? Math.min(positive(perCall) as number, own ?? Infinity)
+        : own
+  const known = positive(config.compaction?.contextWindowTokens) ?? UNKNOWN_SERVER_WINDOW_TOKENS
+  return {
+    ...(host !== undefined ? { summaryMaxTokens: host } : {}),
+    // A `perCall` above the default leaves a model that does not reason at the default.
+    defaultMaxTokens:
+      own === undefined && perCall !== 0
+        ? resolveCompaction(config.compaction).summaryMaxTokens
+        : 0,
+    thinkingMaxTokens:
+      limits.whenThinking === 'ceiling'
+        ? Math.min(OUTPUT_CAP_SHARES.synthesizer.max, Math.floor(known / 2))
+        : 0,
+    // The summaries are the synthesizer's model unless the host names another.
+    reasons:
+      summaryReasoners.has(stagesKey(config)) ||
+      (!config.compaction?.model && stageReasons(config, 'synthesizer')),
+    onReasoned: () => void summaryReasoners.add(stagesKey(config)),
+  }
+}
+
+/**
+ * The threshold for a compaction of the history (`reachableThreshold`): the recent turns stay as
+ * they are, the rest is folded into one summary. Internal.
+ */
+export const historyThreshold = (
+  config: IAgentConfig,
+  turns: IConversationTurn[],
+  overheadTokens: number,
+): number => {
+  const compaction = resolveCompaction(config.compaction)
+  const kept = estimateTokens(
+    renderTurns(turns.slice(Math.max(0, turns.length - compaction.keepRecentTurns))),
+  )
+  return reachableThreshold(
+    compactionThresholdTokens(config),
+    compaction.thresholdTokens,
+    overheadTokens + kept,
+    estimateTokens(renderTurns(turns)) - kept,
+    summaryTokens(config),
+  )
+}
+
+/** What a summary may take: its cap, else (none, or 0) the default one. Internal. */
+export const summaryTokens = (config: IAgentConfig): number => {
+  const { summaryMaxTokens, defaultMaxTokens } = summaryCallOptions(config)
+  return summaryMaxTokens || defaultMaxTokens || resolveCompaction(undefined).summaryMaxTokens
 }

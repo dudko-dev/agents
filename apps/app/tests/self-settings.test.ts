@@ -265,6 +265,7 @@ describe('what is declared', () => {
       'egressAllow',
       'agentPrefs',
       'modelTuning',
+      'roleTuning',
       'thinking',
       'selfSettings',
       'selfSettingsOff',

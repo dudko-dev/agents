@@ -635,6 +635,8 @@ export const flutterSettings = (
         ? { engine: 'device' }
         : { engine: 'provider', model: { provider: 'google', id: DECISION_MODELS.google!.model } }
   }
+  // The roles' thinking levels: the same name and shape (`parseSettings` checks them).
+  if (isRecord(s.roleTuning)) out.roleTuning = s.roleTuning
   // The models' fine settings (`modelTunings`): the same shape, under the providers as here.
   if (isRecord(s.modelTunings)) {
     const tunings: Record<string, unknown> = {}

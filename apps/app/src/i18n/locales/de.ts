@@ -225,6 +225,8 @@ const de: Catalog = {
   'tiers.single':
     'Im Chat ist {model} für alles eingestellt. Diese drei gelten wieder, sobald Sie im Chat „Auto“ wählen.',
   'tiers.cheapHint': 'Einfache Schritte zum niedrigsten Preis.',
+  'tiers.thinkingHint': 'Die Wahl im Chat hat Vorrang.',
+  'tiers.thinkingDevice': 'Auf diesem Gerät: vom Modell festgelegt, nicht hier.',
   'tiers.acrossHint':
     'Jede Rolle wird aus all Ihren Anbietern gewählt: das stärkste Modell für „Klug“, das mit dem besten Preis-Leistungs-Verhältnis für „Ausgewogen“, das günstigste für „Schnell“. Jeder Aufruf geht an seinen eigenen Anbieter, mit dessen eigenem Schlüssel.',
   'tiers.fallback':

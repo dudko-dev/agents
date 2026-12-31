@@ -178,6 +178,10 @@ pub enum AgentEvent {
         scope: String,
         before_tokens: u64,
         after_tokens: u64,
+        /// No summary could be written: the older part was shortened without one, for what this
+        /// run sends (the store keeps it whole).
+        #[serde(default, skip_serializing_if = "is_false")]
+        fallback: bool,
     },
     /// A media tool wrote a file (`config.media`): its path, what its bytes are, its size, the
     /// model; for `generate_image` with `images`, what became of them (paths and a count only).

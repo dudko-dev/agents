@@ -39,16 +39,6 @@ class TuneFields extends StatelessWidget {
   final void Function(Map<String, Object?> patch) onTune;
   final VoidCallback onReset;
 
-  static Map<String, String> get _thinkingWords => {
-    'off': tr('img.off'),
-    'low': tr('tune.optLow'),
-    'medium': tr('tune.optMedium'),
-    'high': tr('tune.optHigh'),
-    'xhigh': tr('fl.tune.xhigh'),
-    'max': tr('fl.tune.max'),
-    'budget': tr('tune.optBudget'),
-  };
-
   @override
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
@@ -107,10 +97,10 @@ class TuneFields extends StatelessWidget {
           auto: reasonsByDefault(model.id) ? tr('tune.thinkAutoOn') : tr('tune.thinkAutoOff'),
           value: t.thinking ?? '',
           options: [
-            for (final l in ['off', 'low', 'medium', 'high']) (l, _thinkingWords[l]!),
+            for (final l in ['off', 'low', 'medium', 'high']) (l, thinkingWords[l]!),
             for (final l in ['xhigh', 'max'])
-              if (above.contains(l) || t.thinking == l) (l, _thinkingWords[l]!),
-            ('budget', _thinkingWords['budget']!),
+              if (above.contains(l) || t.thinking == l) (l, thinkingWords[l]!),
+            ('budget', thinkingWords['budget']!),
           ],
           onChanged: (v) => onTune(
             v == 'budget'

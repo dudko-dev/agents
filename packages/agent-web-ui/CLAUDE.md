@@ -280,12 +280,53 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   socket; the credential, below), `gemini-live-audio.ts` (`createGeminiLiveAudio`: the microphone
   through a worklet at 16 kHz, the voice at 24 kHz; a seam), `gemini-live-reader.ts` (a text read
   on a connection of its own, its transcript held to the text), `gemini-live-transport.ts` (what is
-  PLAYED, turns kept until `respond`, resumption). `tests/voice-gemini-live.test.ts` plays Google's
-  messages in the order the API was seen to send them (`tests/helpers/gemini-live.ts`); no test
-  needs a key. Of the browser's audio only the worklet and a suspended context are tested, on
-  stand-ins: try it in Chromium after a change (`--use-fake-device-for-media-stream`).
+  PLAYED, turns kept until `respond`, resumption). The OpenAI Realtime transport:
+  `openai-realtime-connection.ts` (one socket; the credential, below; `credential.ts` checks its
+  shape), `openai-realtime-audio.ts` (24 kHz both ways) over `realtime-audio.ts` (the microphone,
+  the worklet, the loudspeaker), `clip-player.ts` (one clip at a time, how much of it was HEARD),
+  `host-speech.ts` (`say` / `ask`), `read-aloud.ts` (a reading held to its text) - these four know
+  nothing of OpenAI and are written so that the Gemini transport, which has the same logic inside
+  its own files, can move onto them - and `openai-realtime-transport.ts` (utterances by OpenAI's
+  item, one response at a time and only when asked, truncation at what was heard, a new session told
+  the history). `tests/voice-openai-realtime.test.ts` runs it against
+  `tests/helpers/openai-realtime.ts`, a server that keeps the conversation and refuses what OpenAI
+  refuses, written from the docs: NOBODY HAS RUN IT WITH OPENAI YET.
+  `tests/voice-gemini-live.test.ts` plays Google's messages in the order the API was seen to send
+  them (`tests/helpers/gemini-live.ts`); no test needs a key. Of the browser's audio only the
+  worklet and a suspended context are tested, on stand-ins: try it in Chromium after a change
+  (`--use-fake-device-for-media-stream`).
+  ElevenLabs for the chain: `elevenlabs-connection.ts` (every call; the credential, below) and
+  `elevenlabs-speech.ts` (`createElevenLabsSpeech`: `input` wraps the host's detector and cuts
+  recordings out of ONE open microphone - Gemini's, 16 kHz -, a recording is sent from 200 ms of
+  speech on, once it is the only one; the words are taken only when as many segments came back as
+  were ended, so segments are ended before ElevenLabs does it at 36 s, and anything else uploads
+  the whole recording). `tests/voice-elevenlabs.test.ts` on a server that recognizes the very
+  samples it got (`tests/helpers/elevenlabs.ts`), and the React package's
+  `e2e/voice-elevenlabs.spec.ts`. Never tried with the service itself.
   No words of its own: what is said is the host's. `tests/voice-*.test.ts`, on a clock moved by
   hand (`tests/helpers/voice.ts`).
+- `src/voice/tasks.ts` (`createVoiceTasks`) — the background tasks of `createVoiceChat` over the core's
+  board and dispatcher; `task-talk.ts` the chain's small agent that calls them; `own-words.ts` whose
+  words a task gets; `task-words.ts` what is said. The core is reached only through
+  `controller.taskHost` (this entry imports nothing; the remote controller has no `taskHost`, so it
+  has one run). `taskHost.hold` puts a task's request beside the chat's: no end, Stop or switch of
+  the chat's run answers it. A security boundary: a task's order is the person's words; the model's
+  text only picks which part is that task's, held synchronously (`take`) so one part never goes to
+  two, and the note is made of the person's words (`claim`), never of the model's; the exchange may
+  quote a page, so a change with an address from it is asked (`fromOthers`;
+  `addresses.ts` compares them however written, base64 and spelled-out ones not); "never mind"
+  (`takeBackPhrases`) stops only the task just started from the words before it (`begun`), an
+  option's own words are matched before it and "stop"; what the app says by
+  itself opens no talk (`talkedAt`); `interrupt()` takes a request back; `task_stop` needs words of theirs, and what it stopped is not started from them; words
+  while a question waits are judged like any other; a request cut before it was handled is taken up
+  again (`carried`), never doubled; a change is asked about, not announced, while words are with a
+  model (`handling`); every task runs with `ask-writes` or the chat's
+  stricter mode, and a looser one chosen for the chat never reaches it; words that were not said
+  to the agent (`not_for_me`) are dropped, their turn silenced; speech in one announcement turns
+  every waiting change into a question; a question is answered only by words said after it was read. `guard:` tests in
+  `tests/voice-own-words.test.ts`, `tests/voice-chat-tasks.test.ts`,
+  `tests/voice-tasks-words.test.ts`, `tests/controller-tasks.test.ts`,
+  a mutation check each.
 - `src/html-preview.ts` — the sandboxed frame's security core (below), and the frame's height
   bounds (`clampFrameHeight`).
 - `src/mcp-app.ts`, `src/mcp-app-policy.ts`, `src/mcp-app-sandbox.ts` — MCP Apps (below).
@@ -445,7 +486,8 @@ test must fail with its guard taken out. Never weaken one to make a test pass.
   decides whether it counts. An allow only from an owner's utterance that BEGAN after the question
   (and any later sound of the agent) ended plus `echoGuardMs`, still pending and in time after the
   reader answered, with no other utterance of the owner under way or ended since, and `strict` met;
-  a deny of the owner always; anything else is unclear or a deny. The transport's half: an utterance
+  a deny of the owner always; `none` (said to somebody else) goes on waiting to the same deadline;
+  anything else is unclear or a deny. The transport's half: an utterance
   that begins after the echo window (`forget`, the session's `echoGuardMs`) or after a discarded
   noise gets a recording ASKED FOR after it, or none (`clean`, `takeFor`), so a reply is never
   transcribed together with older sound; quiet before an utterance is bounded (`RENEW_MS`); a
@@ -469,11 +511,31 @@ test must fail with its guard taken out. Never weaken one to make a test pass.
   utterance whose words may be missing is `incomplete`. Speech
   is dated back by 300 ms at least. A question is said only while its transcript is the text's,
   one with a number not before all of it is.
+  The OpenAI Realtime transport's half (`voice-openai-realtime.test.ts`): `create_response` is off,
+  a session that says otherwise is not used, and an answer nobody asked for is cancelled. Words the
+  session did not take with `respond` inside `onTranscript` are deleted from the conversation;
+  nothing is asked while an utterance is open or unsettled (`goOn`), and an answer that began with
+  such words (`committed` before `response.created`) is thrown away and asked for again. A call
+  made while the person speaks waits for their words. Speech is dated back by 300 ms, by the piece
+  of sound it is in and the fastest delivery since (`heardAt`: a busy page), an unannounced one to
+  the end of the last. After a reconnection it is dated as it was said, and is `incomplete` when
+  its beginning was not kept, or when it is in sound that is sent again from a cut (a connection
+  that hangs tells of no speech, and 10 s are kept: what was said before them is lost, so none of
+  it is a yes). A call that waited for words waits for them there too.
+- **The credential of the OpenAI Realtime transport** (`src/voice/openai-realtime-connection.ts`):
+  a subprotocol, so the constructor's error and the socket never leave that file, and every text of
+  OpenAI's goes through `scrub` (from its first 8 characters on, and anything like `sk-` / `ek_`).
 - **The credential of the Gemini Live transport** (`src/voice/gemini-live-connection.ts`): it is in
   the socket's address, so the socket, its events and the constructor's error never leave that
   file, and a close reason goes through `scrub` (whole, encoded, cut short, `key=` / `token=`).
   Asked for at each connection, never kept, no connection after `close`. One guard test over every
   event, error, snapshot and console line, a mutation check per rule.
+- **The credential for ElevenLabs** (`src/voice/elevenlabs-connection.ts`): only to the hosts of
+  `HOSTS` (`region` is a key of it, checked at run time), `redirect: 'error'` (a header of our own
+  would follow one), a key never in an address (a socket gets a single-use token, the voice's the
+  key in its first message). An error carries the service's CODE when it looks like one, never its
+  text, an address or a failed `fetch`'s message. Tests: `guard: the key goes to ElevenLabs only`,
+  `guard: the credential is in no event...`, a mutation check per rule.
 - **The model's questions and a server's questions** are consent boundaries too:
   `withoutOwnWords` and the elicitation queue each have tests and a mutation check
   (`tests/questions.test.ts`, `tests/elicitation.test.ts`).

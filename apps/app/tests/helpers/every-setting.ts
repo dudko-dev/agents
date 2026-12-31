@@ -104,4 +104,5 @@ export const EVERY_SETTING: Required<AppSettings> = {
   voiceChatAutopilot: false,
   voiceChatAutopilotSeen: true,
   voiceChatConsent: ['google', 'local:srv00001'],
+  roleTuning: { smart: { thinking: 'high' }, medium: { thinking: 'off' } },
 }

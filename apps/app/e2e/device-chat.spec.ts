@@ -597,6 +597,30 @@ test('Settings → Memory beside it: search’s own "On this device", not the ch
   }
 })
 
+test('the roles on this device: their thinking cannot be set, and it says why', async ({
+  page,
+}) => {
+  await fakeGpu(page)
+  await scriptedWorker(page)
+  await openLocal(page)
+  const qwen = page.locator('[data-device-model="Qwen3-4B-q4f16_1-MLC"]')
+  await qwen.getByRole('button', { name: 'Download', exact: true }).click()
+  await page.getByTestId('device-consent-ok').click()
+  await expect(qwen).toContainText('is ready')
+  await qwen.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('tab', { name: 'Models' }).click()
+  await page.locator('[data-roles]').getByRole('button', { name: 'Models' }).click()
+  for (const name of ['Smart Thinking', 'Balanced Thinking']) {
+    const level = page.getByRole('combobox', { name })
+    await expect(level).toBeDisabled()
+    await expect(level).toHaveAccessibleDescription('On this device: set by the model, not here.')
+  }
+  await renders(page, 'roles-on-device')
+  await noSideways(page, 'roles on this device')
+})
+
 test('a GPU without 16-bit floats: the 32-bit builds', async ({ page }) => {
   await fakeGpu(page, { f16: false })
   await openLocal(page)

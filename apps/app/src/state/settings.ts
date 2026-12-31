@@ -40,10 +40,12 @@ import {
   parseAgentPrefs,
   parseChatThinking,
   parseModelTunings,
+  parseRoleTuning,
   tuningOf,
   type AgentPrefs,
   type ModelTuning,
   type ModelTunings,
+  type RoleTuning,
 } from '../agent/tuning.ts'
 import { DEFAULT_EGRESS_ALLOW, isEgressAllow, parseChatSites } from '../agent/egress.ts'
 import { isFrozen } from './other-tabs.ts'
@@ -376,6 +378,11 @@ export interface AppSettings {
    */
   agentPrefs?: AgentPrefs
   /**
+   * A thinking level for the Smart and the Balanced role (Settings → Models, the role's card): over
+   * the model's fine setting, under the chat's chip. Added without a version: absent = Auto.
+   */
+  roleTuning?: RoleTuning
+  /**
    * The chat's thinking level (the composer's chip, `agent/thinking-levels.ts`): for every role of
    * the next run, over each model's fine setting. Added without a version: absent = 'auto' - each
    * model's fine setting or its provider's default, exactly what the app did before. A level the
@@ -649,6 +656,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
   const speechModel = parseRoleModel(value.speechModel)
   const modelTuning = parseModelTunings(value.modelTuning)
   const agentPrefs = parseAgentPrefs(value.agentPrefs)
+  const roleTuning = parseRoleTuning(value.roleTuning)
   const shortText = (v: unknown): string | undefined =>
     typeof v === 'string' && v.length > 0 && v.length <= 300 ? v : undefined
   const speechVoice = shortText(value.speechVoice)
@@ -760,6 +768,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
       : {}),
     ...(modelTuning ? { modelTuning } : {}),
     ...(agentPrefs ? { agentPrefs } : {}),
+    ...(roleTuning ? { roleTuning } : {}),
     ...(parseChatThinking(value.thinking) ? { thinking: parseChatThinking(value.thinking) } : {}),
     skillsOff: Array.isArray(value.skillsOff)
       ? [...new Set(value.skillsOff.filter((n): n is string => typeof n === 'string'))].slice(

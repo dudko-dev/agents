@@ -218,6 +218,8 @@ const pl: Catalog = {
   'tiers.single':
     'Czat używa do wszystkiego modelu {model}. Te trzy obowiązują ponownie, gdy wybierzesz w czacie „Auto”.',
   'tiers.cheapHint': 'Proste kroki po najniższej cenie.',
+  'tiers.thinkingHint': 'Wybór w samym czacie ma pierwszeństwo.',
+  'tiers.thinkingDevice': 'Na tym urządzeniu: ustala to model, nie tutaj.',
   'tiers.acrossHint':
     'Każda rola jest wybierana spośród wszystkich Twoich dostawców: najmocniejszy model dla „Inteligentnego”, najkorzystniejszy dla „Zrównoważonego”, najtańszy dla „Szybkiego”. Każde wywołanie trafia do własnego dostawcy, z jego własnym kluczem.',
   'tiers.fallback':

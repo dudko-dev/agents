@@ -218,6 +218,8 @@ const sq: Catalog = {
   'tiers.single':
     'Biseda përdor {model} për gjithçka. Këto tre vlejnë sërish kur zgjidhni “Automatik” në bisedë.',
   'tiers.cheapHint': 'Hapa të thjeshtë, me koston më të ulët.',
+  'tiers.thinkingHint': 'Zgjedhja në vetë bisedën ka përparësi.',
+  'tiers.thinkingDevice': 'Në këtë pajisje: e cakton modeli, jo këtu.',
   'tiers.acrossHint':
     'Çdo rol zgjidhet nga të gjithë ofruesit tuaj: modeli më i fortë për “I zgjuar”, vlera më e mirë për “I balancuar”, më i liri për “I shpejtë”. Çdo thirrje shkon te ofruesi i vet, me çelësin e vet.',
   'tiers.fallback':

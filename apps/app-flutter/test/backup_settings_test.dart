@@ -173,6 +173,10 @@ final Map<String, void Function(_Here here)> _carried = {
   // Field by field below.
   'agentPrefs': (h) {},
   'thinking': (h) => expect(h.set['thinking'], 'low'),
+  'roleTuning': (h) => expect(h.set['roleTuning'], {
+    'smart': {'thinking': 'high'},
+    'medium': {'thinking': 'off'},
+  }),
 };
 
 /// The web app's settings that have nothing to mean here, and why.

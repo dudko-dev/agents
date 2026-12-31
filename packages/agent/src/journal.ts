@@ -1605,6 +1605,8 @@ export const journalQuestion = (what: {
   toolName: string
   input: unknown
   skill?: unknown
+  // The question about a site (`egress.ask`).
+  site?: unknown
 }): IJournalQuestion | { refusal: string } => {
   const scope = runContext.getStore()?.journal
   if (!scope) {
@@ -1623,6 +1625,7 @@ export const journalQuestion = (what: {
     tool: what.toolName,
     input: what.input,
     ...(what.skill !== undefined ? { skill: what.skill } : {}),
+    ...(what.site !== undefined ? { site: what.site } : {}),
   })
   const id = itemIdOf(s, position, ref.parent, hash)
   const mine = (s.byPosition.get(position) ?? []).filter(

@@ -14,6 +14,7 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
 
 import '../app/i18n.dart' show deviceLanguage;
 import '../app/images.dart' show imageProviderIds, pictureChoices;
+import '../app/tuning.dart' show parseRoleTuning, storedRoleTuning;
 import '../app/voice.dart' show sttProviderIds, ttsProviderIds;
 import '../search/embed.dart' show embeddingProviderIds;
 import '../distribution.dart';
@@ -95,6 +96,9 @@ class DemoSettings {
 
   String get approvalMode => _v('approvalMode');
   String get thinking => _v('thinking');
+
+  /// A thinking level per role: role → level; a role that is not there is Auto.
+  Map<String, String> get roleTuning => parseRoleTuning(_v<Object>('roleTuning'));
   bool get showThoughts => _v('showThoughts');
 
   /// Run budget (input + output tokens); 0 = unlimited.
@@ -349,6 +353,8 @@ final Map<String, Object?> defaultSettings = Map.unmodifiable(
 final Map<String, Object?> baseSettings = Map.unmodifiable({
   'approvalMode': 'ask-writes',
   'thinking': 'off',
+  // A thinking level for the Smart and the Balanced role (Settings → Models); none: Auto.
+  'roleTuning': const <String, Object?>{},
   'showThoughts': true,
   'maxTotalTokens': 0,
   'maxToolCalls': 0,
@@ -498,6 +504,7 @@ bool _intIn(Object? v, int min, int max) => v is int && v >= min && v <= max;
 bool _valid(String key, Object? value) => switch (key) {
   'approvalMode' => _oneOf(value, approvalModes),
   'thinking' => _oneOf(value, settingsThinkingChoices),
+  'roleTuning' => value is Map,
   'maxTotalTokens' => _intIn(value, 0, 100000000),
   'maxToolCalls' => _intIn(value, 0, 10000),
   'maxIterations' => _intIn(value, 1, 20),
@@ -568,6 +575,9 @@ Map<String, Object?> _knownOnly(Map<Object?, Object?> value) => {
 /// Nothing else can ride along: an unknown field (a key someone put into the map) is dropped.
 Map<String, Object?> storableSettings(Map<String, Object?> set) {
   final known = _knownOnly(set);
+  if (known['roleTuning'] case final roles?) {
+    known['roleTuning'] = storedRoleTuning(parseRoleTuning(roles));
+  }
   final skills = known['customSkills'];
   if (skills is List) {
     known['customSkills'] = [

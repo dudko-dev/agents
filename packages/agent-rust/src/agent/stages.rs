@@ -437,6 +437,7 @@ impl ToolLoopObserver for StepObserver<'_> {
             scope: "tool-results".into(),
             before_tokens: info.before_tokens,
             after_tokens: info.after_tokens,
+            fallback: false,
         });
     }
     fn tool_result(&mut self, name: &str, output: &Value, ok: bool) {

@@ -224,6 +224,8 @@ const fr: Catalog = {
   'tiers.single':
     'Le chat utilise {model} pour tout. Ces trois modèles s’appliquent de nouveau quand vous choisissez « Auto » dans le chat.',
   'tiers.cheapHint': 'Les étapes simples, au plus bas coût.',
+  'tiers.thinkingHint': 'Le choix fait dans le chat l’emporte.',
+  'tiers.thinkingDevice': 'Sur cet appareil : fixée par le modèle, pas ici.',
   'tiers.acrossHint':
     'Chaque rôle est choisi parmi tous vos fournisseurs : le plus puissant pour « Intelligent », le meilleur rapport qualité-prix pour « Équilibré », le moins cher pour « Rapide ». Chaque appel va à son propre fournisseur, avec sa propre clé.',
   'tiers.fallback':

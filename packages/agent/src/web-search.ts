@@ -7,6 +7,7 @@ import {
   createSafeFetch,
   EgressError,
   resolveEgressPolicy,
+  siteToAsk,
   type IEgressPolicy,
   type SafeFetch,
 } from './safe-fetch.ts'
@@ -159,7 +160,11 @@ export const createWebSearchTool = (options: IWebSearchOptions): Tool => {
         try {
           checkEgressUrl(url, modelPolicy, 'GET')
         } catch {
-          return false
+          // With `egress.ask` a site off the allow list can still be read, after a yes. Not a
+          // grounded result's redirect link: a yes for its host would not reach the site.
+          if (provider || !siteToAsk(url.href, modelPolicy)) {
+            return false
+          }
         }
         // The site a grounded result names: a host on the deny list is dropped by name too.
         const site = provider ? searchSiteUrl(title) : undefined

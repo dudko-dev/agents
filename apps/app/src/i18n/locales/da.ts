@@ -217,6 +217,8 @@ const da: Catalog = {
   'tiers.single':
     'Chatten bruger {model} til alt. Disse tre gælder igen, når du vælger “Automatisk” i chatten.',
   'tiers.cheapHint': 'Enkle trin til den laveste pris.',
+  'tiers.thinkingHint': 'Valget i selve chatten går forud.',
+  'tiers.thinkingDevice': 'På denne enhed: bestemt af modellen, ikke her.',
   'tiers.acrossHint':
     'Hver rolle vælges blandt alle dine udbydere: den stærkeste til “Klog”, den bedste pris for kvaliteten til “Afbalanceret”, den billigste til “Hurtig”. Hvert kald går til sin egen udbyder med dens egen nøgle.',
   'tiers.fallback':

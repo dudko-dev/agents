@@ -471,8 +471,7 @@ test('a second provider: the roles across both, each with its provider; the chat
   await expect(page.locator('.tier[data-tier="smart"] .tier__model')).toHaveText('Gemini 4 Carbon')
   // A role of the other provider, from its group of the list.
   await page
-    .locator('.tier[data-tier="smart"]')
-    .getByRole('combobox')
+    .locator('.tier[data-tier="smart"] .tier__pick')
     .selectOption('anthropic|claude-opus-5-5')
   await expect(page.locator('.tier[data-tier="smart"] .tier__model')).toHaveText('Claude Opus 5.5')
   await expect(page.locator('.tier[data-tier="smart"] .tier__provider')).toHaveText('Anthropic')

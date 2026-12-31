@@ -196,7 +196,7 @@ const agent = await createAgent({
 - **Every** language-model call goes through it: the four stages, the compaction summaries (and `agent.compact()`), a pipeline's route call, escalated tiers, the helpers the model starts, and subagents - an in-process one under its own config's `sharedLimits` or else the calling run's, a worker one through the calling run's (asked over the worker protocol: functions cannot cross). A remote subagent's calls are the host's business.
 - **Not** through it: the [media models](#media-images-speech-and-transcription), the [Google search grounding call](#the-google-provider-google-search-through-gemini-grounding) and [decision models](#decision-models) - none is a language-model call of a stage, and each has its own `usage` phase. When the decision model is not confident, the ordinary replanner / route call that follows is a language-model call and is asked about.
 - **A wait** counts against the call's own timeout (`llmTimeoutMs`, the step's limit) like a slow answer: it is not a person waiting, so the run's clock is not stopped. A call given up while `beforeModelCall` still decides is not sent; if the hook lets it through later, `afterModelCall` is told it ended (`ok: false`, zero usage), so a host counting slots gets every one back.
-- **A refusal** fails that call with `ModelCallRefusedError` (exported; `isModelCallRefused(err)` reads it anywhere down a `cause` chain), which is **never retried** - not by the package's retry, not by the AI SDK's, not on a stronger tier - even when its cause looks retryable (a 429). The stage then fails as it fails on any error: a refused **planner** call falls back to the one-step "answer directly" plan; a refused **executor** call fails the step and with it the run (`error` of phase `'execute'`, the snapshot `failed`), without escalation; a refused **replanner** call degrades to `continue` (`replan.decision.failed`, see [When the replanner fails](#when-the-replanner-fails)); a refused **synthesizer** call fails the run; a refused **compaction** call leaves the history / trace as it was (the next call carries the full context); a refused **route** call is no route. Inside a helper or a subagent the same rules apply to its run, and its failure is the tool call's.
+- **A refusal** fails that call with `ModelCallRefusedError` (exported; `isModelCallRefused(err)` reads it anywhere down a `cause` chain), which is **never retried** - not by the package's retry, not by the AI SDK's, not on a stronger tier - even when its cause looks retryable (a 429). The stage then fails as it fails on any error: a refused **planner** call falls back to the one-step "answer directly" plan; a refused **executor** call fails the step and with it the run (`error` of phase `'execute'`, the snapshot `failed`), without escalation; a refused **replanner** call degrades to `continue` (`replan.decision.failed`, see [When the replanner fails](#when-the-replanner-fails)); a refused **synthesizer** call fails the run; a refused **compaction** call is not made again in the run: over the threshold, what the run sends of the history / trace is shortened without a summary (see [Compaction](#compaction)); a refused **route** call is no route. Inside a helper or a subagent the same rules apply to its run, and its failure is the tool call's.
 - `afterModelCall(call, usage, { ok })`: once per call `beforeModelCall` let through, when it ends - finished, failed or cancelled.
 
 **Remote subagents** (`createSubagentTool({ isolation: 'remote', dispatch })`) send a child to another worker: see [Remote subagents](#remote-subagents-isolation-remote).
@@ -384,7 +384,7 @@ resumed run keeps the session it started in (it is in the run's snapshot).
   that failed or was stopped adds a turn only when a tool ran; a [parked](#parking-a-run-a-persons-answer-or-a-result-from-outside)
   run adds its answer when it is resumed.
 - A session that no longer fits is [compacted](#compaction), before planning or after the answer,
-  and rewritten: the summary is one `system` message. `result.compactedHistory` is not set for it.
+  and rewritten once a summary is written: the summary is one `system` message. `result.compactedHistory` is not set for it.
 - `chooseMode` and `planGraph` read the session when given no `history`; they add nothing.
 
 `agent.compact({ sessionId? })` compacts a stored session now, whatever its size
@@ -577,7 +577,7 @@ const agent = await createAgent({
 
 **One run at another level**: `agent.run({ input, thinking: 'max' })` replaces the top-level `thinking` for that run only (`false` = the provider's default, whatever the config says). A stage with its own `stageThinking` entry keeps it; helpers (`ask_model`, dynamic subagents) inherit the run's level; the next run without it is back to the config's. The swarm's gateway passes a message's `thinking` this way.
 
-The executor streams thoughts as `step.reasoning-delta` and the synthesizer as `final.reasoning-delta`. The planner and replanner use structured output, which has no reasoning stream. Compaction calls never think. Usage reports `reasoningTokens` (part of `outputTokens`).
+The executor streams thoughts as `step.reasoning-delta` and the synthesizer as `final.reasoning-delta`. The planner and replanner use structured output, which has no reasoning stream. Compaction calls ask for no thinking where the provider takes that (see [Compaction](#compaction)). Usage reports `reasoningTokens` (part of `outputTokens`).
 
 > Some models refuse thinking together with forced structured output. If the planner fails with thinking on, disable it there: `stageThinking: { planner: false, replanner: false }`.
 
@@ -609,7 +609,7 @@ The run caps are **soft**: they are checked between steps *and* inside an execut
 | `replanner` | 1/128 | 256 – 2,000 | 1,000 |
 | `synthesizer` | 1/32 | 1,024 – 16,000 | 4,000 |
 
-(`compaction` keeps its own `summaryMaxTokens`, default 1,024.) A cap never takes more than half of a small window. The executor's share is the widest because a tool call's arguments — a file it writes — count as output.
+(`compaction` keeps its own `summaryMaxTokens`, default 1,024, and none for a model that reasons.) A cap never takes more than half of a small window. The executor's share is the widest because a tool call's arguments — a file it writes — count as output.
 
 - **Yours wins.** Any `limits.perCall.<stage>` replaces the default, and **`0` means no cap** (the provider's own maximum applies).
 - **A stage that thinks gets no default cap.** On OpenAI and Gemini the reasoning counts against `max_output_tokens`, so a default sized for the answer alone could leave a thinking model no room to write it. Set `perCall` yourself if you want a cap there (Anthropic adds the thinking budget on top of it).
@@ -637,7 +637,7 @@ compaction: {
   // thresholdTokens: 100_000, // ...or an absolute number; it wins over the ratio
   keepRecentTurns: 4, // history turns kept verbatim
   keepRecentSteps: 3, // trace steps kept verbatim
-  summaryMaxTokens: 1024,
+  summaryMaxTokens: 1024, // cap of a summary call; default 1024, none for a model that reasons
   maxToolOutputChars: 20_000, // per tool result the MODEL sees; 0 = unlimited
   clearToolResultsAfterTokens: 32_000, // default: 25% of the window; 0 = never
   keepToolResults: 3, // newest tool results kept verbatim when clearing
@@ -652,11 +652,19 @@ compaction: {
 
 **What "fits" means.** The threshold is a share of the window (85% by default) judged on the **whole context** of the next call: the fixed prompt (stage instructions, tool definitions, the skills index and active skills, your `systemPrompt`) **plus** the history **plus** the run's trace. Judging each part alone would let a long history and a long trace each stay under the line while together overflowing the window; the rest is room for the answer and for what one step adds before the next check. The fixed prompt is estimated (about 1 500 tokens + your `systemPrompt` + the tool definitions + the skills; under tool search only a few definitions are sent, so the tools count at most 3 000).
 
+**Room for the answer.** The threshold is `min(thresholdRatio × window, window − reserve)`: compaction starts earlier where the next answer would not fit after the prompt. The reserve is the largest output cap among the planner, executor, replanner and synthesizer (the default share for a stage with no cap), plus, for a stage that thinks and has no cap of its own, what the thoughts may take: minimal 1,024, low 2,048, medium 8,192, high 16,384, xhigh 24,576, max 32,768, or its `budgetTokens` (a model that reasons with no `thinking` set counts as medium). At least 1,024 tokens are kept and at most half the window, so a small window still works. At 85% the reserve only matters in a small window or with a large cap or deep thinking: with default settings and no thinking the threshold of a 128k window is 108,800 and that of an 8k window 6,144. An explicit `thresholdTokens` is used as it is. `agent.compactionThresholdTokens` (and `compactionThresholdTokens(config)`) is the number; `/status` in the CLI shows it.
+
+A summary is a paid call, so a threshold lowered for the answer is acted on only where folding can get under it: what stays (the fixed prompt, the recent turns or steps and, for the trace, the summary and as much again) fits under it, and more is folded than a summary may take. Elsewhere the share of the window decides. After a run the stored session is judged by the share of the window: nothing is sent then, and the next run judges what it sends at its start.
+
+**The summary call** asks for no thinking where the provider takes that (`reasoning: 'none'` on the Anthropic, OpenAI, Azure, Google, Vertex, Bedrock, xAI, DeepSeek and gateway adapters, which turn it into what their model accepts; an OpenAI-compatible server is not sent it). A model that reasons gets no default output cap, because its thoughts count against one; `limits.perCall.compaction` and `summaryMaxTokens` still apply as you set them (`perCall.compaction: 0` = no cap), and `limits.whenThinking: 'ceiling'` sends a cap. An answer that is empty or fails is asked for once more, without the default cap; a call refused by `sharedLimits` or out of time is not.
+
+**Without a summary** - the model wrote none - a context over the threshold is shortened without a model, for what the run sends and nothing else: the stored session keeps every turn, `result.compactedHistory` is not set, and the next run asks for a summary again. The older turns (or steps) become a text that says so, holding the first request (or the earlier summary), the names, paths and links, the latest lines and the records of what was done, in 800 to 4,000 characters; `context.compacted` carries `fallback: true`. A run asks a failing summary model once and shortens on its own after that. `agent.compact()`, forced or not, then returns `compacted: false`, and a stopped run folds nothing.
+
 **The estimate** (`estimateTokens`) counts by kind of character, because text is not one thing: letters ~2.5 to a token, digits and punctuation about one each, a space a quarter, a newline one, other scripts (Russian) two characters, CJK and emoji one. It was calibrated against Claude's tokenizer over prose, markdown, code, JSON, a table, Russian and a mix, and comes out **1.1-1.4x the real count and never below it** (a flat "4 characters a token" was 0.4-0.7x for everything but Russian: JSON and code run 1.6-2.4 characters a token, and tool definitions 2x what 4 would give). It leans high on purpose: compacting a little early is cheap, overflowing the window is a failed run. So at the default 85% a Claude model has roughly 70-75% of its window really used when compaction starts; a tokenizer that packs tighter (OpenAI, Gemini) starts a little earlier still - raise `thresholdRatio` (0.9, 0.95) to compact later. **What the summariser is shown** is the newest part of what is being folded that fits 60% of the window. CLI: `AGENT_COMPACTION_THRESHOLD=90` (percent) moves the line; `AGENT_CONTEXT_WINDOW_TOKENS` sets the window the share is taken of.
 
-Each compaction emits `context.compacted` (`scope: 'history' | 'trace' | 'tool-results'`, `beforeTokens`, `afterTokens`); the summary call's usage is reported as `usage` with `phase: 'compact'` and counts toward the run. The synthesizer model writes the summaries.
+Each compaction emits `context.compacted` (`scope: 'history' | 'trace' | 'tool-results'`, `beforeTokens`, `afterTokens`, and `fallback: true` when no summary could be written); the summary call's usage is reported as `usage` with `phase: 'compact'` and counts toward the run. The synthesizer model writes the summaries.
 
-Manual: `agent.compact({ history, force?, signal? })` returns `{ history, summary?, beforeTokens, afterTokens, compacted }`; the CLI's `/compact` does exactly that for the REPL history. Without a `history` it compacts the [stored session](#session-memory). `compactHistory(turns, model, opts)` is exported for use without an agent. Compaction never throws — on any failure the input comes back unchanged.
+Manual: `agent.compact({ history, force?, signal? })` returns `{ history, summary?, beforeTokens, afterTokens, compacted }`; the CLI's `/compact` does exactly that for the REPL history. Without a `history` it compacts the [stored session](#session-memory). `compactHistory(turns, model, opts)` is exported for use without an agent; a result it marks `fallback` is for sending, not for storing. Compaction never throws: below the threshold, when forced or when stopped, a failure leaves the input unchanged.
 
 ## Usage: what a session has spent
 
@@ -1676,6 +1684,92 @@ That registers one tool, `web_fetch({ url, maxChars? })`: a GET that returns the
 Approval: an open-internet `web_fetch` is a way to leak data through the URL, so it asks like a **write** (`ask-writes` prompts for it); with an `allow` list it is **read-only**. Each request emits `egress.request` (`url` is origin and path only — no query string — `allowed`, `status` / `reason`).
 
 What it is not: a sandbox for what a fetched *page says* — that stays data the model reads, which is why the result is flagged untrusted. And it does not govern the provider's own calls, or the MCP servers and tools you configure — those are your configuration, not the model's. A subagent has its own `egress` (none unless you set it). The browser sibling cannot pin DNS; see `@dudko.dev/agent-web`.
+
+### Asking about a site that is not on the list
+
+With `ask: true` a host that is not on the `allow` list is put to the person instead of refused. Off by default.
+
+```ts
+const agent = await createAgent({
+  // ...
+  egress: {
+    allow: ['docs.example.com'],
+    ask: true,
+    onAllowHost: (host) => saveToSettings(host), // "Always": yours to keep
+  },
+  toolApproval: {
+    onRequest: (req) => (req.site ? showSiteCard(req.site) : showCard(req)),
+  },
+})
+```
+
+`req.site` (also on `tool.approval-requested`) is `{ host, url }`, taken from the parsed URL: the host as it is connected to (a name in other scripts as punycode) and the full address that will be requested. Show these, not `input`, which is the model's words. `inputSanitizer` applies to `site.url` as to `input.url`.
+
+| Answer | Meaning |
+| --- | --- |
+| `true` | **Once**: this call, this address. |
+| `{ approved: true, remember: true }` | **Always**: exactly this host (no subdomain, no parent) for the agent's life; `onAllowHost` is told. The library stores nothing. |
+| `false` | **No**: the model is told not to retry, and the host is not asked about again in this run. |
+
+- **Only what a yes could fetch is asked about**: a public `https` host on a port the policy permits. A private, loopback, link-local or metadata address, an internal name (also with `allowPrivateNetwork`), credentials in the URL, a denied host, `http` and a host that is not a plain name are refused without a question, as without `ask`. A request a person allowed reaches public `https` only. Nothing is looked up before the yes: a name that turns out to resolve to a non-public address is refused at the connection.
+- **A redirect to another host off the list is asked about the same way**, hop by hop, before anything is sent to it. `maxRedirects` counts over the whole call.
+- **Asked in every approval mode**, `'autopilot'` included, and whatever a rule that allows `web_fetch` or its "always allow" say. A rule or a mode that refuses `web_fetch` refuses the call with no question. Where `web_fetch` itself needs consent, the one card covers both. "Always" is about the host, never "always allow `web_fetch`".
+- **With nobody to ask** (no `onRequest`; a worker subagent, which has none) the call is refused and says so. A `web_fetch` of yours that a worker is lent as a host tool is judged the same way: refused unless the host is already allowed.
+- **One question per host at a time.** Calls of the same address made at once share its answer; "Always" and "No" answer every waiting call of the host; after "Once" a waiting call of another address asks about its own. With `persistence.journal` every call asks its own question, so that a parked one gets its own answer back.
+- **A run stops asking after 3 "No"s.** Helpers and in-process subagents share the run's "No"s; a helper's question carries `subagent`.
+- **It can park** like any approval: `{ park: true }`, then `answers` on the resume. An answer is bound to the site it was asked about.
+- `toolApproval.timeoutMs` and a stop work as for any approval, and the time a person takes counts neither against `egress.timeoutMs` nor against the step's limit.
+- Without an `allow` list `ask` means nothing, and a `fetch` of your own passed to `createWebFetchTool` is asked nothing. `web_search` keeps the results a yes would open (not a grounded search's redirect links).
+- On a [task board](#background-tasks-a-board-of-runs) a site the person said no to counts as a call the person refused, not as a failed lookup.
+
+Without `ask` nothing changes: the same refusals, the same words.
+
+### A site's own headers (keys the model never sees)
+
+`egress.siteHeaders` sets up access to single sites: the library adds the headers to each request to the site, and the model never sees them. Off by default; without it the tool, its schema and its description are as described above.
+
+```ts
+const agent = await createAgent({
+  // ...
+  egress: {
+    allow: ['docs.example.com'],
+    siteHeaders: [
+      {
+        host: 'api.github.com',
+        headers: async () => ({ Authorization: `Bearer ${await readToken()}` }),
+        write: true,
+      },
+      { host: 'api.example.com', headers: { 'X-Api-Key': process.env.EXAMPLE_KEY! } },
+    ],
+  },
+  toolApproval: {
+    mode: 'ask-writes',
+    onRequest: (req) => (req.siteWrite ? showWriteCard(req.siteWrite) : showCard(req)),
+  },
+})
+```
+
+| Field | Meaning |
+| --- | --- |
+| `host` | One exact public host name: https, port 443. A wildcard, an IP or CIDR, an internal name, a URL, a port, a non-ASCII name (write it as `xn--…`) or a host listed twice is refused when the agent is created. |
+| `headers` | `{ name: value }`, or a function that returns it (also async), called for every request, so a key can stay in your vault. 1 to 20 headers, values of printable ASCII. `Authorization` is fine. Headers that change what the request is, or that say who a browser is, are refused: `Cookie`, `Host`, `Origin`, `Referer`, `User-Agent`, `Content-Length`, `Content-Type`, `Transfer-Encoding`, `Connection`, `Sec-*`, `Proxy-*`, `Access-Control-*`, `X-Forwarded-*`, method overrides and the like. |
+| `write` | `true` permits POST, PUT, PATCH and DELETE to this host (default: reading only). |
+
+- **The site is allowed by this alone**: it needs no `allow` entry, and the permission goes when the entry does. An empty `allow` list stays "any site". `deny` still wins, and `ask` never asks about such a host. Only `https://<host>/` on port 443 counts: `http`, another port or a subdomain is an ordinary address, with no headers. The policy's `protocols` and `ports` have to leave https on 443 open.
+- **The address is judged first.** The headers go onto a request after every check of the URL, and the name is resolved and judged by the same rules as any other (a private or metadata address is refused) before a byte of them is written, over a connection whose certificate is verified.
+- **A redirect is never followed**, whatever `maxRedirects` says: the headers would travel with it. The model reads an error that says so.
+- **An answer that repeats a value is masked** (`[hidden]`) before anything reads it: the body, title, text, headers, status text and errors. Looked for are the value, the value without its `Bearer ` / `Basic ` / `Token ` word, a Basic pair decoded, and their URL-encoded, JSON-escaped, HTML-entity, base64 and UTF-16 forms, also across chunks and at the length cut. A value shorter than 8 characters is sent but not looked for (it would shred the page). An answer compressed with something other than gzip, deflate or br cannot be searched and is refused, and an error of the connection carries its code alone.
+- **A header that is public by its meaning is not looked for**: `Accept`, `Accept-Language`, `Cache-Control`, `Pragma`, `Prefer`, `Range`, `If-*` and names ending in `-version` (`X-GitHub-Api-Version`, `Anthropic-Version`). Every other name is taken to hold a key, so put no key under one of these.
+
+**Writes.** With at least one `write: true` site the tool is `web_fetch({ url, maxChars?, method?, body?, contentType? })`: `body` up to 100 000 bytes, `contentType` one of `json` (default), `text`, `form`. A write to any other host is refused: the `methods` option opens no write on a set-up site, and `write` opens none anywhere else.
+
+- **A write is never read-only**, whatever the `allow` list says: `ask-writes` asks and `read-only` refuses. `autopilot` (the default) runs it without asking, and so does a rule that allows `web_fetch`.
+- `req.siteWrite` (also on `tool.approval-requested`) is `{ method, url, host, body?, contentType?, headers }`, where `headers` are the **names** of the headers that hold a key, never a value. `inputSanitizer` applies to its `url` and `body` as to the input. "Always" (`remember: true`) covers writes to that host and nothing else.
+- As with every tool that writes, a retry of a failed step does not make the write again. Where the answer is lost (a time limit, a network error, a redirect), the error says the request may have taken effect.
+
+**Subagents.** A helper the model starts writes through the same gate and grants; `web_fetch` is not read-only here, so a helper gets it when the model names it in `tools`. A `web_fetch` you lend a subagent in its `tools` is judged by that subagent's `toolApproval`, and each of its writes is put to the calling run's too: its mode, rules, handler and "Always" (such a question cannot be parked; `{ park: true }` refuses the write). Access set up in a subagent's own `config.egress` is judged by that subagent's `toolApproval` alone. A worker's `config` cannot carry `siteHeaders`: lend it the tool, and the request is made on your side. `createWebFetchTool({ fetch })` cannot be combined with `siteHeaders`.
+
+The model can do with the access whatever the site lets the key do, and a page it reads can tell it to: give the key the least rights that will do, leave `write` off where reading is enough, and keep writes asked (`ask-writes` or stricter). Masking stops an answer that echoes a value, not a site that means to disguise it: the server you give a key to has it. A copy of the key that another of your tools can read (a file, an environment variable) is that tool's to guard.
 
 ## Search: finding the page to fetch
 

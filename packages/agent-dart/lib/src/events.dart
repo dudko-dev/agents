@@ -336,12 +336,16 @@ class ContextCompactedEvent extends AgentEvent {
     required this.scope,
     required this.beforeTokens,
     required this.afterTokens,
+    this.fallback = false,
   });
 
   /// 'history' | 'trace' | 'tool-results'
   final String scope;
   final int beforeTokens;
   final int afterTokens;
+
+  /// No summary could be written: the older part was shortened without one.
+  final bool fallback;
   @override
   String get type => 'context.compacted';
   @override
@@ -349,6 +353,7 @@ class ContextCompactedEvent extends AgentEvent {
     'scope': scope,
     'beforeTokens': beforeTokens,
     'afterTokens': afterTokens,
+    if (fallback) 'fallback': true,
   };
 }
 

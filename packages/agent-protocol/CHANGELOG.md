@@ -1,3 +1,8 @@
+# Unreleased
+
+### :tada: Enhancements
+- `context.compacted` describes `fallback: true`: no summary could be written, and the older part was shortened without one. An old client ignores it
+
 # 0.1.0 / 2026-12-29
 
 ### :tada: Enhancements

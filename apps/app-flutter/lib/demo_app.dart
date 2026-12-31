@@ -2265,6 +2265,7 @@ class DemoAppState extends State<DemoApp> {
       config,
       picks: roles,
       tunings: _listings.tunings,
+      roleTuning: _settings.roleTuning,
       window: window > 0 ? window : null,
       chatThinking: _settings.thinking != 'off',
     );
@@ -2552,7 +2553,11 @@ class DemoAppState extends State<DemoApp> {
     }
     if (patch.isNotEmpty) _update(patch, apply: false);
     _drawMenu();
-    if (_pending && !c.value.isRunning) scheduleMicrotask(_apply);
+    // A new level of the chip rebuilds too: the config carries the roles' and the models' own
+    // thinking only while the chip is at its default.
+    if (patch.containsKey('thinking') || (_pending && !c.value.isRunning)) {
+      scheduleMicrotask(_apply);
+    }
     // A run ended. A chat saved, a file written: search by meaning makes the vectors of what
     // changed. (What was the run's own is taken up in `_runEnded`.)
     if (_wasRunning && !c.value.isRunning) _searchIndex.kick();
@@ -4096,6 +4101,9 @@ class DemoAppState extends State<DemoApp> {
             listingLines: _listingLines(input),
             onContinue: done,
             onTune: _openTune,
+            roleTuning: _settings.roleTuning,
+            onThinking: (role, level) =>
+                _update({'roleTuning': withRoleThinking(_settings.roleTuning, role, level)}),
           )
         else
           ...providerModelsScreen(
@@ -4119,14 +4127,16 @@ class DemoAppState extends State<DemoApp> {
   void _openTune(String provider, ModelInfo model) =>
       _open2((name: 'tune', provider: '$provider|${model.id}'));
 
-  /// What of the fine settings is baked into the agent: the roles' models' overrides, and
-  /// whether the chat's thinking chip overrides theirs.
+  /// What of the fine settings is baked into the agent: the roles' thinking, their models'
+  /// overrides, and whether the chat's thinking chip overrides both.
   String _tuneKey() {
     final roles = _roles;
-    if (roles == null || _listings.tunings.isEmpty) return '';
+    final levels = _settings.roleTuning;
+    if (roles == null || (_listings.tunings.isEmpty && levels.isEmpty)) return '';
     return [
       for (final t in tiers)
         jsonEncode(_listings.tunings[tuningKey(roles[t].provider, roles[t].model.id)]?.toJson()),
+      jsonEncode(levels),
       _settings.thinking != 'off',
     ].join(',');
   }

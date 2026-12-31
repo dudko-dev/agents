@@ -1749,6 +1749,7 @@ Json _applyEvent(Json state, Json event, _Ctx ctx) {
             'scope': event['scope'],
             'beforeTokens': event['beforeTokens'],
             'afterTokens': event['afterTokens'],
+            if (event['fallback'] == true) 'fallback': true,
           },
         ],
       });

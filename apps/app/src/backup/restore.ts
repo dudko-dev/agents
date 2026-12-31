@@ -27,7 +27,9 @@ import { backupFiles, type BackupChat, type CheckedKeys, type OpenedBackup } fro
  * - a lesson of a name the assistant has here stays as it is here (it may be newer), and when the
  *   notebook is full the rest is left out (counted, and said);
  * - a provider connected here keeps its own key;
- * - the settings and the model choices are the backup's (the dialog says so first).
+ * - the settings and the model choices are the backup's (the dialog says so first);
+ * - the models' fine settings are laid over the ones here: a model the backup does not name keeps
+ *   its own.
  *
  * The keys go into the core's vault through the same call the key form's does (`save`).
  */
@@ -405,9 +407,12 @@ export const restoreBackup = async (
       }
       // The gateway's choice of models likewise: the one made here stays.
       const modelUse = { ...settings.modelUse, ...before.modelUse }
+      // The models' fine settings: the backup's laid over the ones here, a model's whole.
+      const modelTuning = { ...before.modelTuning, ...settings.modelTuning }
       target.settings.write({
         ...settings,
         ...(Object.keys(modelUse).length ? { modelUse } : {}),
+        ...(Object.keys(modelTuning).length ? { modelTuning } : {}),
         servers: [
           ...before.servers.map(restored),
           ...settings.servers.filter((s) => !before.servers.some((b) => b.id === s.id)),

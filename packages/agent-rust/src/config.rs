@@ -1,10 +1,14 @@
 //! The agent's config (`config.ts`): the same fields as the TypeScript cores, in snake_case, with
 //! the same defaults - and the per-call output caps derived from the context window.
 
+use crate::context_window::fit_compaction_to_window;
 use crate::error::{Error, Result};
 use crate::limits::{TokenLimits, WhenThinking};
 use crate::loop_types::StepResult;
-use crate::memory::compress::{CompactionConfig, ResolvedCompaction, resolve_compaction};
+use crate::memory::compaction_shared::{thinking_tokens, threshold_with_reserve};
+use crate::memory::compress::{
+    CompactionConfig, CompressOptions, ResolvedCompaction, resolve_compaction,
+};
 use crate::memory::store::ContextStore;
 use crate::prompts::Prompts;
 use crate::providers::http_util::HttpSettings;
@@ -446,7 +450,7 @@ pub struct ResolvedConfig {
     pub limits: TokenLimits,
     pub compress_after_chars: usize,
     pub compaction: ResolvedCompaction,
-    /// The output cap of a summary call.
+    /// What a summary may take (see `summary_tokens`).
     pub compaction_budget: u32,
 }
 
@@ -467,17 +471,109 @@ pub fn resolve_config(c: &AgentConfig) -> Result<ResolvedConfig> {
         chat_timeout_ms: c.chat_timeout_ms.unwrap_or(120_000),
         limits: c.limits.unwrap_or_default(),
         compress_after_chars: c.compress_after_chars.unwrap_or(12_000),
-        compaction_budget: c
-            .compaction
-            .and_then(|k| k.summary_max_tokens)
-            .unwrap_or_else(|| compaction_share(compaction.context_window_tokens)),
+        compaction_budget: summary_tokens(c, compaction.context_window_tokens),
         compaction,
     })
 }
 
+// The ceiling of a summary's default cap.
+const COMPACTION_MAX_TOKENS: u32 = 4096;
+
 /// The compaction summary's default budget: a share of the window.
 pub(crate) fn compaction_share(window: u64) -> u32 {
-    share(window, 1, 125, 256, 4096)
+    share(window, 1, 125, 256, COMPACTION_MAX_TOKENS)
+}
+
+/// What a summary may take: its cap, else (none, or 0) the window's default share.
+pub(crate) fn summary_tokens(c: &AgentConfig, window: u64) -> u32 {
+    c.compaction
+        .and_then(|k| k.summary_max_tokens)
+        .filter(|t| *t > 0)
+        .unwrap_or_else(|| compaction_share(window))
+}
+
+/// What a summary call is capped by and knows about its model: the host's cap, else the window's
+/// share - and none for a model that thinks (under [`WhenThinking::Ceiling`], the largest default
+/// one).
+pub(crate) fn summary_call_options(c: &AgentConfig, window: u64) -> CompressOptions {
+    let host = c.compaction.and_then(|k| k.summary_max_tokens);
+    let ceiling = c
+        .limits
+        .is_some_and(|l| l.when_thinking == WhenThinking::Ceiling);
+    CompressOptions {
+        summary_max_tokens: host,
+        default_max_tokens: Some(if host.is_none() {
+            compaction_share(window)
+        } else {
+            0
+        }),
+        thinking_max_tokens: ceiling
+            .then(|| (window / 2).min(u64::from(COMPACTION_MAX_TOKENS)) as u32),
+        ..Default::default()
+    }
+}
+
+// What the next call of a run may produce: a stage's cap (its default share where it has none)
+// plus the thoughts of one that thinks - a cap for a stage that thinks (`limits.when_thinking`)
+// holds them.
+fn reply_reserve(c: &AgentConfig, window: u64, reasoning: &HashSet<Stage>) -> u64 {
+    [
+        Stage::Planner,
+        Stage::Executor,
+        Stage::Replanner,
+        Stage::Synthesizer,
+    ]
+    .into_iter()
+    .map(|stage| {
+        let cap = stage_output_cap(c, stage, window, reasoning);
+        let setting = thinking_for(stage, c.thinking.as_ref(), &c.stage_thinking);
+        let level = resolve_thinking(setting).reasoning;
+        let thinks = level
+            .as_deref()
+            .map_or_else(|| reasoning.contains(&stage), |l| l != "none");
+        let budget = setting.and_then(|t| t.budget_tokens);
+        let thoughts = if thinks && !cap.thinking {
+            thinking_tokens(level.as_deref(), budget)
+        } else {
+            0
+        };
+        u64::from(cap.tokens.unwrap_or_else(|| stage_share(window, stage))) + u64::from(thoughts)
+    })
+    .max()
+    .unwrap_or(0)
+}
+
+/// The automatic threshold of resolved compaction settings: `threshold_tokens` as the host set
+/// it, else the share of the window, lower where the next answer would not fit after it (at most
+/// half the window is kept for it). `reasoning`: the stages seen to reason.
+pub(crate) fn automatic_threshold(
+    c: &AgentConfig,
+    r: &ResolvedCompaction,
+    reasoning: &HashSet<Stage>,
+) -> u64 {
+    if c.compaction
+        .and_then(|k| k.threshold_tokens)
+        .is_some_and(|t| t > 0)
+    {
+        return r.threshold_tokens;
+    }
+    threshold_with_reserve(
+        r.threshold_tokens,
+        r.context_window_tokens,
+        reply_reserve(c, r.context_window_tokens, reasoning),
+    )
+}
+
+/// The estimated size of a prompt past which a run of this config compacts it, in tokens.
+/// `context_window_tokens`: the model's own window, when the host knows it. An agent's own number
+/// is [`crate::Agent::compaction_threshold_tokens`].
+pub fn compaction_threshold_tokens(c: &AgentConfig, context_window_tokens: Option<u64>) -> u64 {
+    let resolved = fit_compaction_to_window(
+        resolve_compaction(c.compaction.as_ref()),
+        c.compaction.as_ref(),
+        context_window_tokens,
+    );
+    automatic_threshold(c, &resolved, &HashSet::new())
 }
 
 fn share(window: u64, num: u64, den: u64, min: u32, max: u32) -> u32 {

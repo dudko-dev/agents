@@ -718,6 +718,7 @@ const appWordKeys = <String>[
   'tiers.single',
   'tiers.smart',
   'tiers.smartHint',
+  'tiers.thinkingHint',
   'tiers.updated',
   'tiers.window',
   'tune.budget',

@@ -1,7 +1,12 @@
 import '../zod-config.ts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { entryOf, type TuneFocus } from '../nav.ts'
-import { thresholdRatioOf, type AgentPrefs, type ModelTunings } from '../agent/tuning.ts'
+import {
+  thresholdRatioOf,
+  type AgentPrefs,
+  type ModelTunings,
+  type RoleTuning,
+} from '../agent/tuning.ts'
 import { chatThinkingOf } from '../agent/thinking-levels.ts'
 import type { ThinkingChoice } from '@dudko.dev/agent-web-ui'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
@@ -10,6 +15,7 @@ import { useAppAgent, type ImageChoice } from '../agent/use-app-agent.ts'
 import type { SiteRefusal } from '../agent/egress.ts'
 import { useSelfSettings, type SelfSettings } from '../agent/use-self-settings.ts'
 import { useFitHistory } from '../agent/use-fit-history.ts'
+import { knownRunWindow, thresholdShare } from '../agent/fit-history.ts'
 import type { SearchChoice } from '../agent/search.ts'
 import type { DecisionChoice } from '../agent/decision.ts'
 import type { ChatVoice } from '../state/use-voice.ts'
@@ -123,8 +129,15 @@ export default function ChatRoute(props: {
   /** The chat's thinking level (`settings.thinking`; absent: 'auto'), and where a pick goes. */
   thinking: ThinkingChoice | undefined
   onThinking: (level: ThinkingChoice) => void
-  /** The fine settings: each model's (`settings.modelTuning`) and the agent's (`agentPrefs`). */
-  tuning: { models: ModelTunings | undefined; prefs: AgentPrefs | undefined }
+  /**
+   * The fine settings: each model's (`settings.modelTuning`), the roles' thinking (`roleTuning`)
+   * and the agent's (`agentPrefs`).
+   */
+  tuning: {
+    models: ModelTunings | undefined
+    roles: RoleTuning | undefined
+    prefs: AgentPrefs | undefined
+  }
   /** One model's fine settings, a field focused (a run error, the picker's row). */
   onTune: (provider: ProviderId, model: string, focus?: TuneFocus) => void
   onSettings: () => void
@@ -229,6 +242,7 @@ export default function ChatRoute(props: {
     helpers,
     siteNotSaved,
     dismissSiteNotSaved,
+    config: runConfig,
   } = useAppAgent({
     versions: props.versions,
     // With memory on, the agent is built once the facts were read: a first message sent at
@@ -471,6 +485,13 @@ export default function ChatRoute(props: {
   // another name than was asked (another message's file had it), the message that goes says so.
   // The composer's own attachments are named where they are already (`forComposer`).
   // The conversation fitted to a smaller window the chat moved to (`agent/fit-history.ts`).
+  const ratio = thresholdShare(
+    runConfig,
+    knownRunWindow(props.picks),
+    thinking.level,
+    thresholdRatioOf(props.tuning.prefs),
+    overhead,
+  )
   const fit = useFitHistory({
     store: memory,
     sessionId: agent.sessionId,
@@ -479,7 +500,7 @@ export default function ChatRoute(props: {
     overhead,
     running: agent.isRunning,
     build: buildOne,
-    ratio: thresholdRatioOf(props.tuning.prefs),
+    ratio,
     summariser: props.tuning.prefs?.summariser,
     off: props.tuning.prefs?.compaction === false,
   })
@@ -557,7 +578,7 @@ export default function ChatRoute(props: {
         onTune={props.onTune}
         thinking={thinking}
         onThinking={props.onThinking}
-        ratio={thresholdRatioOf(props.tuning.prefs)}
+        ratio={ratio}
         chatModel={props.chatModel}
         onChatModel={props.onChatModel}
         onAuto={props.onAuto}

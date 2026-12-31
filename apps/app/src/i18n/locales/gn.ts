@@ -220,6 +220,8 @@ const gn: Catalog = {
   'tiers.single':
     'Chat oipuru {model} opa mba’erã. Ko’ã mbohapy oiko jey reiporavo vove “Ijeheguiete” chat-pe.',
   'tiers.cheapHint': 'Tembiapo hasy’ỹva, hepy’ive’ỹme.',
+  'tiers.thinkingHint': 'Chat-pe ojeporavóva oiko raẽ.',
+  'tiers.thinkingDevice': 'Ko mba’e’okápe: modelo omoĩ, ndaha’éi ko’ápe.',
   'tiers.acrossHint':
     'Peteĩteĩ tembiaporã ojeporavo opaite ne me’ẽhára apytégui: imbaretevéva "Arandu"-pe guarã, iporãvéva hepýpe "Ojoja"-pe guarã, ihepy’ive’ỹva "Pya’e"-pe guarã. Peteĩteĩ jehenói oho ijehegua me’ẽhárape, ijehegua clave ndive.',
   'tiers.fallback':

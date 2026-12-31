@@ -20,11 +20,14 @@
 /** Whose voice it is: the owner's own microphone, or anybody else's channel (a call). */
 export type VoiceSource = 'owner' | 'other'
 
-export type VoiceApprovalVerdict = 'allow' | 'deny' | 'unclear'
+/** `'none'`: the words were no answer, they were said to somebody else: it goes on waiting. */
+export type VoiceApprovalVerdict = 'allow' | 'deny' | 'unclear' | 'none'
 
 /**
  * Read what a reply means: the host's call to a model. The reply is what a microphone heard -
- * hand it to the model as data. Give it no tool and no other question.
+ * hand it to the model as data. Give it no tool and no other question. It is anything somebody near
+ * the microphone said after the question, also to somebody else: tell the model so
+ * (`createApprovalReader` does).
  */
 export type ReadApprovalReply = (
   input: { question: string; reply: string },
@@ -311,6 +314,12 @@ export const createVoiceApprovals = (
     if (current !== c) return
     if (deps.now() >= c.deadline) return settle(c, 'deny', 'timeout')
     if (verdict === 'deny') return settle(c, 'deny', 'spoken', reply)
+    // Said to somebody else: read no more. Words that came after them are read by themselves.
+    if (verdict === 'none') {
+      if (counts && c.attempt === attempt && c.said.join(' ').startsWith(reply))
+        c.said = [c.said.join(' ').slice(reply.length).trim()].filter(Boolean)
+      return
+    }
     // The owner is saying something else, or has since, or was asked again: that decides.
     if (c.version !== version || c.attempt !== attempt || ownerIsSpeaking()) return
     if (!counts) {

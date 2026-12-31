@@ -12,7 +12,7 @@
 import { randomUUID } from 'node:crypto'
 import type { ToolSet } from 'ai'
 import { z } from 'zod'
-import { isReadOnlyTool } from './approval.ts'
+import { isReadOnlyCall, isReadOnlyTool } from './approval.ts'
 import { stageCallOptions, withReasoningRoom } from './call-options.ts'
 import { runContext, type IRunContext } from './context.ts'
 import type { QueuedMessage, RunControlPort } from './control.ts'
@@ -622,6 +622,8 @@ export const runOrchestratedGraph = async (
       tools: names,
     })
     const toolCalls: IStepResult['toolCalls'] = []
+    // The inputs of the calls in flight: whether one only reads may depend on them.
+    const inputs = new Map<string, unknown>()
     try {
       // The node's run is not journaled: a resume replays the graph by its visits.
       const result = await runContext.run({ ...(store as IRunContext), journal: undefined }, () =>
@@ -641,9 +643,11 @@ export const runOrchestratedGraph = async (
               // Its own call, or one of a helper it started.
               let e = event
               while (e.type === 'subagent.event') e = e.event
+              if (e.type === 'step.tool-call') inputs.set(e.callId ?? e.name, e.input)
               if (e.type === 'step.tool-result' && e.ok) {
                 const tool = ctx.tools[e.name]
-                if (tool && e.name !== SPAWN_SUBAGENT_TOOL && !isReadOnlyTool(tool)) {
+                const reads = tool && isReadOnlyCall(tool, inputs.get(e.callId ?? e.name))
+                if (tool && e.name !== SPAWN_SUBAGENT_TOOL && !reads) {
                   steer.acted(e.name)
                 }
               }

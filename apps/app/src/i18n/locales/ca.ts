@@ -224,6 +224,8 @@ const ca: Catalog = {
   'tiers.single':
     'El xat fa servir {model} per a tot. Aquests tres tornen a aplicar-se quan trieu «Auto» al xat.',
   'tiers.cheapHint': 'Passos senzills, al cost més baix.',
+  'tiers.thinkingHint': 'El que triïs al xat té preferència.',
+  'tiers.thinkingDevice': 'En aquest dispositiu: la fixa el model, no aquí.',
   'tiers.acrossHint':
     'Cada paper es tria entre tots els teus proveïdors: el més potent per a «Intel·ligent», el de millor relació qualitat-preu per a «Equilibrat», el més barat per a «Ràpid». Cada crida va al seu propi proveïdor, amb la seva pròpia clau.',
   'tiers.fallback':

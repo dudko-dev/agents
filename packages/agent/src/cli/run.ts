@@ -13,7 +13,7 @@ import type {
 } from '../index.ts'
 import { createAgent, createRunControl, loadSkillsFromDir } from '../index.ts'
 import { actionRecordOf, neutralizeActionRecords, withActionRecord } from '../action-record.ts'
-import { isSummaryTurn, resolveCompaction } from '../compaction.ts'
+import { isSummaryTurn } from '../compaction.ts'
 import { loadConfig, skillsDirFromEnv } from './config.ts'
 import { applyFitReference, describeFitReference, parseFitReferenceMode } from './fit-reference.ts'
 import { parseElicitationMode } from './elicit.ts'
@@ -408,7 +408,9 @@ export const runRepl = async (): Promise<void> => {
         break
       case 'context.compacted':
         endLine()
-        print(`[compact] ${event.scope}: ~${event.beforeTokens} -> ~${event.afterTokens} tokens`)
+        print(
+          `[compact] ${event.scope}: ~${event.beforeTokens} -> ~${event.afterTokens} tokens${event.fallback ? ' (no summary: older messages shortened)' : ''}`,
+        )
         break
       case 'final.text-delta':
         if (streaming !== 'final') {
@@ -635,7 +637,7 @@ export const runRepl = async (): Promise<void> => {
           `[status] thinking=${describeThinking(config.thinking)} approval=${agent.getToolApprovalMode()} limits=${caps.length ? caps.join(' ') : '(none)'}`,
         )
         print(
-          `[status] compaction=${config.compaction?.auto === false ? 'manual' : 'auto'} window=${config.compaction?.contextWindowTokens ?? 128_000} at=${resolveCompaction(config.compaction).thresholdTokens} skills=${
+          `[status] compaction=${config.compaction?.auto === false ? 'manual' : 'auto'} window=${config.compaction?.contextWindowTokens ?? 128_000} at=${agent.compactionThresholdTokens} skills=${
             agent
               .listSkills()
               .map((s) => s.name)

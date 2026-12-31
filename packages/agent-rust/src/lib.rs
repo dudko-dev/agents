@@ -64,7 +64,7 @@ pub use attachments::{AgentInputs, AttachmentKind, RunFile, RunFileData};
 pub use config::{
     AgentConfig, ExecutorTiersConfig, INPUT_SANITIZER_PLACEHOLDER, InputSanitizer, LoggerSink,
     OUTPUT_SANITIZER_PLACEHOLDER, OutputSanitizer, Planning, PromptCacheOptions, ReplanAfter,
-    Synthesize, ToolSelectionStrategy,
+    Synthesize, ToolSelectionStrategy, compaction_threshold_tokens,
 };
 pub use decision::{
     ApiDecisionOptions, DecisionAnswer, DecisionApiAnswer, DecisionApiCall, DecisionApiModel,
