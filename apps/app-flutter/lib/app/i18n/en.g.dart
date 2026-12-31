@@ -488,6 +488,7 @@ const appWordsEn =
     '{wildcard} covers subdomains. In a browser, only sites that allow it can be read.\u0001'
     'This looks like a password or a key.\u0001'
     'The key works.\u0001'
+    'Sites with keys\u0001'
     'Language\u0001'
     'Models\u0001'
     'Only allowed\u0001'

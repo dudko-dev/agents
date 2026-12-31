@@ -274,7 +274,7 @@ has (the app's Voice is not here yet):
   "Restart the app" reads every store again. Its own format (`agent.dudko.dev/flutter-demo-backup`),
   which the web app (agent.dudko.dev/app) restores too - its parts mapped and checked by the web
   app's own rules (its README's "Backup and restore").
-  A backup of the WEB app (agent.dudko.dev/app, `agent.dudko.dev/app-backup` versions 1 to 3) is
+  A backup of the WEB app (agent.dudko.dev/app, `agent.dudko.dev/app-backup` versions 1 to 4) is
   restored here too: its chats, settings (read through the web's own migrations), model choice
   and role choices, skills, MCP servers (a tool's rule under this app's `<server>__<tool>`), notes,
   lessons, files and - with its passphrase - its keys (the web's scheme, bound to the web format
@@ -284,8 +284,8 @@ has (the app's Voice is not here yet):
   the server's address). Each part is mapped, then checked whole by this app's own rules; a part
   that fails is left out whole. What this app does not have - MCP App views in chats, a skill
   named as a built-in one, role choices on the device, the web's "Chat on this device",
-  cloned voices, a search-by-meaning provider it does not embed with, the web's fine settings -
-  is left out and said in the restore's preview. A web backup from a newer version is refused in
+  cloned voices, sites with keys, a search-by-meaning provider it does not embed with, the web's
+  fine settings - is left out and said in the restore's preview. A web backup from a newer version is refused in
   words. The passphrase is NFC-normalised in both apps (one typed with accents composed
   differently opens the same keys). The key derivation runs off the UI thread while the dialog
   says "Working…": on a device on an isolate of its own, in Dart (600,000 rounds took about 9 s in
