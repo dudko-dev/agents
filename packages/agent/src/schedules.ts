@@ -565,14 +565,16 @@ export const createSchedules = (options: SchedulesOptions): Schedules => {
       await settle(record.id, undefined)
       return 'done'
     }
-    const has = catalog(record.chat)
-    const grant = claimed.tools.filter((t) => has.has(t))
-    const unavailable = claimed.tools.filter((t) => !has.has(t))
-    // The card called it only reading and it can write now: the yes is not to that.
-    const grown = (claimed.reads ?? []).some((t) => has.get(t) === false)
     const board = boardOf(record.chat)
     let task: ScheduleTask | undefined
+    let unavailable: string[] = []
     try {
+      // The host's answer: a throw here is a run that did not start, never one that is over.
+      const has = catalog(record.chat)
+      const grant = claimed.tools.filter((t) => has.has(t))
+      unavailable = claimed.tools.filter((t) => !has.has(t))
+      // The card called it only reading and it can write now: the yes is not to that.
+      const grown = (claimed.reads ?? []).some((t) => has.get(t) === false)
       task = board?.start(scheduleGoal(claimed), {
         ...options.runOptions?.(structuredClone(claimed)),
         title: claimed.title,
