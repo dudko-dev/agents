@@ -327,6 +327,7 @@ Future<void> _tapSettled(WidgetTester tester, String key) async {
 Future<({Harness h, DemoAppState app, Conversation talk, String task, _Hangs model})> _app(
   WidgetTester tester, {
   void Function()? Function(bool Function() losing)? askBeforeLeaving,
+  String? look,
 }) async {
   FakeLiveAudio.made.clear();
   final model = _Hangs();
@@ -349,6 +350,10 @@ Future<({Harness h, DemoAppState app, Conversation talk, String task, _Hangs mod
       clear: const {'executorTiers'},
     ),
   );
+  if (look != null) {
+    await openSettings(tester, 'app');
+    await tap(tester, _key('look-$look'));
+  }
   await openSettings(tester, 'voice');
   await tap(tester, _key('talk-way-chain'));
   await tap(tester, _key('screen-close'));
@@ -627,6 +632,15 @@ void main() {
     await settle(tester);
     expect(_listed(talk, task).state, TaskState.stopped);
     expect(model.stopped, 1);
+  });
+
+  testWidgets('a phone\'s header holds a conversation, in a light look too', (tester) async {
+    final (:h, :app, :talk, :task, :model) = await _app(tester, look: 'paper');
+    expect(_key('voice-timer'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    talk.stop();
+    talk.stopTasks();
+    await settle(tester);
   });
 
   testWidgets('switched off, what goes on is still listed, and then the list goes', (tester) async {

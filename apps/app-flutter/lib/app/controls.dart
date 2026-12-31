@@ -101,25 +101,28 @@ class AppBrand extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         AppMark(size: size),
-        const SizedBox(width: 10),
+        // The gap gives way with the name: a crowded bar (a conversation's) leaves them no room.
         Flexible(
-          child: Semantics(
-            header: true,
-            child: Text.rich(
-              key: const ValueKey('app-name'),
-              TextSpan(
-                children: [
-                  TextSpan(text: whole ? '${name.lead} ' : name.lead),
-                  if (whole)
-                    TextSpan(
-                      text: name.accent,
-                      style: TextStyle(color: look.accentStrong, fontWeight: FontWeight.w600),
-                    ),
-                ],
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 10),
+            child: Semantics(
+              header: true,
+              child: Text.rich(
+                key: const ValueKey('app-name'),
+                TextSpan(
+                  children: [
+                    TextSpan(text: whole ? '${name.lead} ' : name.lead),
+                    if (whole)
+                      TextSpan(
+                        text: name.accent,
+                        style: TextStyle(color: look.accentStrong, fontWeight: FontWeight.w600),
+                      ),
+                  ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: look.text(size: 17, weight: FontWeight.w500),
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: look.text(size: 17, weight: FontWeight.w500),
             ),
           ),
         ),
