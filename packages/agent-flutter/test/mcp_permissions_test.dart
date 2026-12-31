@@ -1,0 +1,132 @@
+// The permissions of a server's tools on the servers screen (`McpServersPanel`): what may destroy
+// data is warned before it is allowed for good.
+
+import 'dart:convert';
+
+import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:dudko_agent_flutter/src/widgets/select.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The least of a 2025 MCP server: the tools in [tools], listed on each connection.
+class FakeMcp {
+  FakeMcp(this.tools);
+  List<Map<String, Object?>> tools;
+
+  late final client = MockClient((req) async {
+    if (req.method == 'DELETE') return http.Response('', 200);
+    if (req.method != 'POST') return http.Response('', 405);
+    final message = jsonDecode(req.body) as Map;
+    if (message['id'] == null) return http.Response('', 202);
+    return http.Response(
+      jsonEncode({
+        'jsonrpc': '2.0',
+        'id': message['id'],
+        'result': message['method'] == 'initialize'
+            ? {
+                'protocolVersion': '2025-06-18',
+                'capabilities': {'tools': <String, Object?>{}},
+                'serverInfo': {'name': 'fake', 'version': '1'},
+              }
+            : {'tools': tools},
+      }),
+      200,
+      headers: {'content-type': 'application/json'},
+    );
+  });
+}
+
+/// A tool as a listing says it.
+Map<String, Object?> toolOf(String name, {bool? readOnly, bool? destructive}) => {
+  'name': name,
+  'inputSchema': {'type': 'object'},
+  'annotations': {'readOnlyHint': ?readOnly, 'destructiveHint': ?destructive},
+};
+
+/// A server `files` connected to [fake].
+Future<McpServers> connected(WidgetTester tester, FakeMcp fake) async {
+  final servers = McpServers(
+    vault: MemoryVaultForTests(),
+    redirectUrl: 'dudkoagent://oauth',
+    httpClient: fake.client,
+  );
+  addTearDown(servers.dispose);
+  await tester.runAsync(
+    () => servers.add(const McpServerSpec(name: 'files', url: 'https://mcp.example/mcp')),
+  );
+  expect(servers.server('files')!.status, McpServerStatus.connected);
+  return servers;
+}
+
+Future<void> pumpPanel(WidgetTester tester, McpServers servers, {double width = 400}) async {
+  tester.view.physicalSize = Size(width, 1200) * 2;
+  tester.view.devicePixelRatio = 2;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(body: McpServersPanel(servers: servers)),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> press(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+/// The tool's permission select: [words] chosen in it.
+Future<void> permit(WidgetTester tester, String key, String words) async {
+  await press(tester, find.byKey(ValueKey('mcp-permission-$key')));
+  await press(tester, find.text(words).last);
+}
+
+Map<String, ToolPermission> rules(McpServers servers) =>
+    servers.server('files')!.spec.toolPermissions;
+
+void main() {
+  testWidgets('guard: "Always allow" on a tool that may destroy data is warned, and kept only '
+      'on the second press', (tester) async {
+    final servers = await connected(
+      tester,
+      FakeMcp([toolOf('wipe'), toolOf('look', readOnly: true), toolOf('note', destructive: false)]),
+    );
+    await pumpPanel(tester, servers);
+    await press(tester, find.text('3 tools'));
+    const warning =
+        'This tool may delete or change data on the server. With “Always allow” it runs '
+        'without asking, in every mode.';
+
+    await permit(tester, 'files__wipe', 'Always allow');
+    expect(find.text(warning), findsOneWidget);
+    expect(rules(servers), isEmpty);
+    // The box shows what is being asked about.
+    final box = find.byKey(const ValueKey('mcp-permission-files__wipe'));
+    expect(tester.widget<ChatSelect<String>>(box).value, 'allow');
+    await press(tester, find.text('Cancel'));
+    expect(find.text(warning), findsNothing);
+    expect(rules(servers), isEmpty);
+
+    await permit(tester, 'files__wipe', 'Always allow');
+    await press(tester, find.text('Allow anyway'));
+    expect(find.text(warning), findsNothing);
+    expect(rules(servers), {'files__wipe': ToolPermission.allow});
+
+    // Asking and blocking need no warning, nor does allowing what destroys nothing.
+    await permit(tester, 'files__wipe', 'Always ask');
+    expect(rules(servers), {'files__wipe': ToolPermission.ask});
+    await permit(tester, 'files__look', 'Always allow');
+    await permit(tester, 'files__note', 'Always allow');
+    expect(find.text(warning), findsNothing);
+    expect(rules(servers), {
+      'files__wipe': ToolPermission.ask,
+      'files__look': ToolPermission.allow,
+      'files__note': ToolPermission.allow,
+    });
+  });
+}

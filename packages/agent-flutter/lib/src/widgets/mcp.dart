@@ -926,7 +926,14 @@ class _ServerCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final tool in view.tools) _ToolRow(servers: servers, spec: s, tool: tool),
+                  for (final tool in view.tools)
+                    _ToolRow(
+                      // Keyed: a warning open on a row stays with its tool.
+                      key: ValueKey('mcp-row-${tool.key}'),
+                      servers: servers,
+                      spec: s,
+                      tool: tool,
+                    ),
                 ],
               ),
             ),
@@ -981,20 +988,63 @@ class _ServerCard extends StatelessWidget {
   }
 }
 
-class _ToolRow extends StatelessWidget {
-  const _ToolRow({required this.servers, required this.spec, required this.tool});
+/// A tool that may destroy data: MCP's `destructiveHint`, which means something only for a tool
+/// that is not read-only.
+bool _destroys(McpListedTool tool) => tool.destructive && !tool.readOnly;
+
+/// One listed tool and the person's permission for it. "Always allow" on a tool that may destroy
+/// data is said first and kept only on the second press.
+class _ToolRow extends StatefulWidget {
+  const _ToolRow({super.key, required this.servers, required this.spec, required this.tool});
   final McpServers servers;
   final McpServerSpec spec;
   final McpListedTool tool;
 
   @override
+  State<_ToolRow> createState() => _ToolRowState();
+}
+
+class _ToolRowState extends State<_ToolRow> {
+  /// "Always allow" chosen on a tool that may destroy data, not kept yet.
+  bool _confirming = false;
+
+  @override
+  void didUpdateWidget(_ToolRow old) {
+    super.didUpdateWidget(old);
+    if (old.spec.toolPermissions[old.tool.key] != widget.spec.toolPermissions[widget.tool.key]) {
+      _confirming = false;
+    }
+  }
+
+  void _save(ToolPermission? permission) {
+    setState(() => _confirming = false);
+    unawaited(widget.servers.setToolPermission(widget.spec.name, widget.tool.key, permission));
+  }
+
+  void _choose(String value) {
+    final rule = widget.spec.toolPermissions[widget.tool.key];
+    if (value == 'allow' && _destroys(widget.tool) && rule != ToolPermission.allow) {
+      setState(() => _confirming = true);
+      return;
+    }
+    _save(switch (value) {
+      'allow' => ToolPermission.allow,
+      'ask' => ToolPermission.ask,
+      'deny' => ToolPermission.deny,
+      _ => null,
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
-    final rule = spec.toolPermissions[tool.key];
-    final value = rule == null
-        ? 'default'
+    final tool = widget.tool;
+    final rule = widget.spec.toolPermissions[tool.key];
+    final value = _confirming
+        ? 'allow'
         : switch (rule) {
+            null => 'default',
             ToolPermission.allow => 'allow',
             ToolPermission.ask => 'ask',
             ToolPermission.deny => 'deny',
@@ -1037,16 +1087,84 @@ class _ToolRow extends StatelessWidget {
                 for (final v in const ['default', 'allow', 'ask', 'deny'])
                   (v, l.t('mcpPermission.$v')),
               ],
-              onChanged: (v) => unawaited(
-                servers.setToolPermission(spec.name, tool.key, switch (v) {
-                  'allow' => ToolPermission.allow,
-                  'ask' => ToolPermission.ask,
-                  'deny' => ToolPermission.deny,
-                  _ => null,
-                }),
-              ),
+              onChanged: _choose,
             ),
           ],
+          _Unfold(
+            open: _confirming,
+            child: _Warning(
+              key: ValueKey('mcp-warn-${tool.key}'),
+              words: l.t('mcpPermissionWarn'),
+              confirm: l.t('mcpPermissionWarnConfirm'),
+              onConfirm: () => _save(ToolPermission.allow),
+              onCancel: () => setState(() => _confirming = false),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What opens under a row grows into its place, unless motion is reduced.
+class _Unfold extends StatelessWidget {
+  const _Unfold({required this.open, required this.child});
+  final bool open;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSize(
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 160),
+    curve: Curves.easeOut,
+    alignment: Alignment.topCenter,
+    child: open ? child : const SizedBox(width: double.infinity),
+  );
+}
+
+/// A warning with the one press that goes on, and Cancel (`.mcp-tool__warn`).
+class _Warning extends StatelessWidget {
+  const _Warning({
+    super.key,
+    required this.words,
+    required this.confirm,
+    required this.onConfirm,
+    required this.onCancel,
+  });
+  final String words;
+  final String confirm;
+  final VoidCallback onConfirm;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final l = AgentLabels.of(context);
+    return Padding(
+      padding: EdgeInsets.only(top: t.gap(6)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Text(words, style: t.text(color: t.danger)),
+          ),
+          SizedBox(height: t.gap(6)),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ChatButton(
+                label: confirm,
+                danger: true,
+                minHeight: 36,
+                fontSize: 14,
+                onPressed: onConfirm,
+              ),
+              ChatButton(label: l.t('cancel'), minHeight: 36, fontSize: 14, onPressed: onCancel),
+            ],
+          ),
         ],
       ),
     );
