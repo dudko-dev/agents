@@ -113,6 +113,8 @@ const everySetting = <String, Object?>{
   'voiceChatAutopilot': false,
   'voiceChatAutopilotSeenVersion': 2,
   'voiceChatConsent': ['provider:google'],
+  'voiceChatTasks': false,
+  'voiceChatTaskTokens': 250000,
 };
 
 /// The role choices and the fine settings of models, beside the settings.

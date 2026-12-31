@@ -58,6 +58,11 @@ const approvalModes = ['autopilot', 'ask-writes', 'ask-all', 'read-only'];
 const chatSkins = ['default', 'glass'];
 const chatThemes = ['auto', 'light', 'dark'];
 
+/// The budgets of a conversation's background tasks offered, in tokens (0: none), and the
+/// standard one.
+const voiceChatTaskTokenChoices = [250000, 500000, 1000000, 2000000, 5000000, 0];
+const voiceChatTaskTokensStandard = 1000000;
+
 /// The model's window when it is not known.
 const demoWindow = 128000;
 
@@ -228,10 +233,12 @@ class DemoSettings {
   /// platform does not run is kept (a backup from another device) and LCM-Dreamshaper used here.
   String get deviceImageModel => _v('deviceImageModel');
 
-  /// Settings → Voice → Conversation, as the app's: talking hands free. OFF until the person
-  /// turns it on; the way ('' : the first that works), the assistant's name, the two limits, and
-  /// what approvals do while talking. [voiceChatConsent]: whom the person agreed to send
-  /// the SOUND to (asked before the first sound, forgotten when the conversation is switched off).
+  /// Settings → Voice → Conversation, as the app's: talking hands free. Offered from the start;
+  /// the way ('' : the first that works), the assistant's name, the two limits, and what approvals
+  /// do while talking. [voiceChatConsent]: whom the person agreed to send the SOUND to (asked
+  /// before the first sound, forgotten when the conversation is switched off).
+  /// [voiceChatTasks]: several requests go on at once, as background tasks, with one budget of
+  /// [voiceChatTaskTokens] tokens for all of them (0: none).
   bool get voiceChat => _v('voiceChat');
   String get voiceChatWay => _v('voiceChatWay');
   String get voiceChatName => _v('voiceChatName');
@@ -241,6 +248,8 @@ class DemoSettings {
   bool get voiceChatAutopilot => _v('voiceChatAutopilot');
   int get voiceChatAutopilotSeenVersion => _v('voiceChatAutopilotSeenVersion');
   List<String> get voiceChatConsent => List<String>.from(_v<List<Object?>>('voiceChatConsent'));
+  bool get voiceChatTasks => _v('voiceChatTasks');
+  int get voiceChatTaskTokens => _v('voiceChatTaskTokens');
 
   /// Voice (Settings → Voice), as the app has it: the provider that turns speech into text and
   /// its model ('' : the app's pick); voice messages (an attached recording transcribed by that
@@ -492,6 +501,8 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'voiceChatAutopilot': true,
   'voiceChatAutopilotSeenVersion': 0,
   'voiceChatConsent': const <String>[],
+  'voiceChatTasks': true,
+  'voiceChatTaskTokens': voiceChatTaskTokensStandard,
   'lang': 'en',
   // Glass is the look of a first start (`Appearance.glass`: this skin, no preset, dark). Only what
   // the person changed is stored, so someone who never picked a look gets Glass too; a look picked
@@ -619,6 +630,7 @@ bool _valid(String key, Object? value) => switch (key) {
   'voiceChatSilenceMinutes' => _intIn(value, 1, 60),
   'voiceChatMaxMinutes' => _intIn(value, 1, 120),
   'voiceChatAutopilotSeenVersion' => _intIn(value, 0, 1000),
+  'voiceChatTaskTokens' => value == 0 || _intIn(value, 10000, 100000000),
   'voiceChatConsent' =>
     value is List &&
         value.length <= 16 &&

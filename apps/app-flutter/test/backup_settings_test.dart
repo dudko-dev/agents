@@ -119,6 +119,8 @@ final Map<String, void Function(_Here here)> _carried = {
   'voiceChatAutopilotSeenVersion': (h) => expect(h.set['voiceChatAutopilotSeenVersion'], 2),
   // GUARD: a server's permission is kept under its address here, which an id does not say.
   'voiceChatConsent': (h) => expect(h.set['voiceChatConsent'], ['provider:google']),
+  'voiceChatTasks': (h) => expect(h.set['voiceChatTasks'], false),
+  'voiceChatTaskTokens': (h) => expect(h.set['voiceChatTaskTokens'], 500000),
   'imageGeneration': (h) => expect(h.set['imageGeneration'], false),
   'imageEngine': (h) => expect(h.set['imageProvider'], 'device'),
   'deviceImageModel': (h) => expect(h.set['deviceImageModel'], 'sana-sprint-0.6b'),
@@ -215,8 +217,6 @@ const Map<String, String> _notCarried = {
   'cloneModel': 'the model that clones them',
   'deviceEmbeddingModel': 'this app embeds on the device with one model',
   'semanticOff': 'why Search by meaning turned itself off is about the device that made it',
-  'voiceChatTasks': 'whether one does several things at once',
-  'voiceChatTaskTokens': 'what those may spend',
 };
 
 /// The fields of the web app's `agentPrefs`.
@@ -328,6 +328,25 @@ void main() {
       expect((here.set['voiceChatSilenceMinutes'], here.set['voiceChatMaxMinutes']), (60, 1));
       // GUARD: nothing but a cloud provider of this app is agreed to by a file.
       expect(here.set['voiceChatConsent'], ['provider:google']);
+    });
+
+    test('a budget of the tasks that the web app would not take is left at this app\'s own', () {
+      for (final (tokens, kept) in [
+        (0, 0),
+        (10000, 10000),
+        (9999, null),
+        (100000001, null),
+        (250000.5, null),
+        (double.infinity, null),
+      ]) {
+        final part = webSettings(
+          {..._webSettings(), 'voiceChatTaskTokens': tokens},
+          null,
+          const [],
+          WebNotes(3),
+        );
+        expect(part.value!['voiceChatTaskTokens'], kept, reason: '$tokens');
+      }
     });
 
     test('a warning version that is no whole number says no warning was seen', () {

@@ -180,6 +180,8 @@ const CARRIED: Record<string, Check> = {
   voiceChatAutopilot: is('voiceChatAutopilot', false),
   voiceChatAutopilotSeenVersion: is('voiceChatAutopilotSeenVersion', 2),
   voiceChatConsent: is('voiceChatConsent', ['google']),
+  voiceChatTasks: is('voiceChatTasks', false),
+  voiceChatTaskTokens: is('voiceChatTaskTokens', 250000),
   roleTuning: is('roleTuning', { smart: { thinking: 'high' }, medium: { thinking: 'off' } }),
   maxToolCalls: pref('maxToolCalls', 40),
   maxIterations: pref('maxIterations', 9),
@@ -442,8 +444,6 @@ const FLUTTER_SAYS_NOTHING: readonly (keyof AppSettings)[] = [
   'cloneVoice',
   'cloneModel',
   'deviceEmbeddingModel',
-  'voiceChatTasks',
-  'voiceChatTaskTokens',
 ]
 
 /** A backup of this app of a device with nothing changed, its settings record edited. */
