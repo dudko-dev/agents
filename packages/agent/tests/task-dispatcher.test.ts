@@ -1842,3 +1842,69 @@ test('a conversation: a fast model runs two tasks through the tools', async () =
     },
   )
 })
+
+test('openTasks: the declarations, the same words as the Dart core', () => {
+  const wire = JSON.parse(
+    readFileSync(
+      new URL('../../agent-dart/test/fixtures/task_dispatcher_open.json', import.meta.url),
+      'utf8',
+    ),
+  )
+  const { dispatcher } = setUp({ openTasks: () => [] })
+  assert.deepEqual(
+    { prompt: dispatcher.prompt, note: TASK_DISPATCHER_NOTE, tools: dispatcher.tools },
+    wire,
+  )
+})
+
+test('guard: with openTasks nothing is started beside an open task without "separate"', async () => {
+  let open: { id: string; state?: 'unfinished'; asked?: string }[] = []
+  const { board, call, start, runs } = setUp({ openTasks: () => open, maxTasks: 2 })
+  const mail = await start('Mail Bob')
+  const again = { title: 'Send it', instructions: 'send the mail to Bob' }
+  assert.equal((await call('task_start', { title: 'Free', instructions: 'free' })).ok, true)
+
+  open = [
+    { id: mail, asked: 'mail Bob\nthe report' },
+    { id: 'gone', state: 'unfinished' },
+  ]
+  const refused = await call('task_start', again)
+  assert.deepEqual(refused, {
+    ok: false,
+    error: 'open-tasks',
+    message:
+      'Nothing was started: these tasks are not over with. If this is the rest of one of them, another try at it or a change to it, call task_steer with its id. Only if it is other work, call task_start again with "separate": true.',
+    note: TASK_DISPATCHER_NOTE,
+    open: [{ id: mail, title: '| Mail Bob', state: 'running', asked: '| mail Bob\n| the report' }],
+  })
+  assert.equal(board.list().length, 2, 'nothing was started')
+  assert.equal((await call('task_steer', { id: mail, message: 'send it now' })).ok, true)
+
+  const other = await call('task_start', { ...again, separate: true })
+  assert.deepEqual([other.ok, other.state], [true, 'running'])
+  await tick()
+  assert.equal(runs.length, 3)
+
+  runs[0].end()
+  await tick()
+  open = [{ id: mail, state: 'unfinished' }, { id: other.id! }, { id: board.list()[1].id }]
+  const over = await call('task_start', { ...again, separate: false })
+  assert.equal(over.error, 'open-tasks')
+  assert.deepEqual(
+    over.open!.map((t) => [t.id, t.state]),
+    [
+      [mail, 'unfinished'],
+      [other.id, 'running'],
+    ],
+  )
+  assert.equal(over.omitted, 1)
+})
+
+test('guard: without openTasks a task_start starts, and "separate" is no argument', async () => {
+  const { dispatcher, call, start } = setUp()
+  await start('Mail Bob')
+  assert.equal((await call('task_start', { title: 'a', instructions: 'a' })).ok, true)
+  const no = await call('task_start', { title: 'b', instructions: 'b', separate: true })
+  assert.equal(no.error, 'invalid-arguments')
+  assert.equal(dispatcher.prompt, TASK_DISPATCHER_PROMPT)
+})

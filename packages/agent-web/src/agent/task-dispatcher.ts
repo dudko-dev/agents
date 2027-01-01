@@ -4,10 +4,15 @@ import {
   TASK_DISPATCHER_NAME,
   TASK_DISPATCHER_NOTE,
   TASK_DISPATCHER_PROMPT,
+  TASK_OPEN_MESSAGE,
+  TASK_OPEN_PROMPT,
   TASK_RESULT_DESCRIPTION,
+  TASK_SEPARATE_DESCRIPTION,
   TASK_START_DESCRIPTION,
+  TASK_START_OPEN_DESCRIPTION,
   TASK_STATUS_DESCRIPTION,
   TASK_STEER_DESCRIPTION,
+  TASK_STEER_OPEN_DESCRIPTION,
   TASK_STOP_DESCRIPTION,
 } from '../prompts.js'
 import {
@@ -86,6 +91,15 @@ export interface TaskDispatcherOptions {
   /** Tasks described in one answer (default 10): those going first, then the newest finished. */
   maxTasks?: number
   /**
+   * The tasks that `task_start` must not do a second time, asked at each start: those going, and
+   * those the host holds unfinished. With this given, `task_start` takes `separate`, and without it
+   * nothing is started while one is listed: the answer names them (`open`), and the model either
+   * passes what was said on with `task_steer` or starts again with `separate: true`. A task listed
+   * must take a `task_steer`: a finished one only where the host goes on with it. None by default:
+   * every `task_start` starts.
+   */
+  openTasks?: () => readonly TaskDispatcherOpenTask[]
+  /**
    * How long `task_stop` waits for a run to wind down before it answers (ms, default 5000; no more
    * than a timer can hold, 2^31 - 1).
    */
@@ -95,6 +109,24 @@ export interface TaskDispatcherOptions {
    * are then neither declared nor carried out.
    */
   schedules?: TaskDispatcherSchedules
+}
+
+/** A task that `task_start` must not do a second time (`TaskDispatcherOptions.openTasks`). */
+export interface TaskDispatcherOpenTask {
+  /** Of a task of the board; another id is left out. */
+  id: string
+  /** What the model is told it is: `'unfinished'`, or as the board has it (the default). */
+  state?: TaskState | 'unfinished'
+  /** What was asked of it, in the person's words. */
+  asked?: string
+}
+
+/** Such a task as the model reads it: `title` and `asked` are quoted ("| "). */
+export interface TaskDispatcherOpenReport {
+  id: string
+  title: string
+  state: TaskState | 'unfinished'
+  asked?: string
 }
 
 export interface TaskDispatcherSchedules {
@@ -198,6 +230,7 @@ export type TaskDispatcherError =
   | 'too-long'
   | 'unknown-task'
   | 'busy'
+  | 'open-tasks'
   | 'budget'
   | 'not-started'
   | 'not-running'
@@ -221,8 +254,10 @@ export interface TaskDispatcherResult {
   waiting?: number
   task?: TaskReport
   tasks?: TaskReport[]
-  /** Tasks left out of `tasks`. */
+  /** Tasks left out of `tasks`, or of `open`. */
   omitted?: number
+  /** `open-tasks`: the tasks that are not over with, for the model to choose from. */
+  open?: TaskDispatcherOpenReport[]
   /** `task_result`: the answer, and the error of a run that failed; both quoted and capped. */
   result?: string
   truncated?: boolean
@@ -276,6 +311,8 @@ const DIGEST_TOOLS = 8
 const NAMED = 3
 /** The longest error text of a failed task the model is given. */
 const FAILURE_CHARS = 300
+/** The most of what was asked of an open task, its line marks included. */
+const ASKED_CHARS = 200
 /** The longest wait a timer can hold: a longer one would fire at once. */
 const MAX_TIMER_MS = 2 ** 31 - 1
 const ID_CHARS = 128
@@ -474,7 +511,9 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
   const tools: TaskDispatcherTool[] = [
     {
       name: 'task_start',
-      description: TASK_START_DESCRIPTION,
+      description: options.openTasks
+        ? `${TASK_START_DESCRIPTION} ${TASK_START_OPEN_DESCRIPTION}`
+        : TASK_START_DESCRIPTION,
       parameters: object(
         {
           title: string('A few words the person knows the work by.'),
@@ -482,6 +521,9 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
             'All the task needs to know: it does not hear the conversation.',
             maxInstructions,
           ),
+          ...(options.openTasks
+            ? { separate: { type: 'boolean', description: TASK_SEPARATE_DESCRIPTION } }
+            : {}),
         },
         ['title', 'instructions'],
       ),
@@ -493,7 +535,7 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     },
     {
       name: 'task_steer',
-      description: TASK_STEER_DESCRIPTION,
+      description: options.openTasks ? TASK_STEER_OPEN_DESCRIPTION : TASK_STEER_DESCRIPTION,
       parameters: object(
         { id: string(idOf), message: string('What the task is to take into account.', maxMessage) },
         ['id', 'message'],
@@ -647,10 +689,36 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
 
   const going = (): TaskInfo[] => board.list().filter((t) => !isOver(t.state))
 
+  /** The tasks the host says must not be started again, as the model reads them. */
+  const openNow = (): TaskDispatcherOpenReport[] =>
+    (options.openTasks?.() ?? []).flatMap(({ id, state, asked }) => {
+      const info = board.get(id)
+      if (!info) return []
+      const said = quote(asked ?? '', ASKED_CHARS).text
+      return [
+        {
+          id: info.id,
+          title: `| ${cleanActionText(info.title, maxTitle)}`,
+          state: state ?? info.state,
+          ...(said ? { asked: said } : {}),
+        },
+      ]
+    })
+
   const start = (args: Record<string, unknown>): TaskDispatcherResult => {
     const title = cleanActionText(args.title, maxTitle)
     if (title === '?') throw invalid('"title" is empty.')
     const instructions = textOf(args.instructions, 'instructions', maxInstructions)
+    // Asked for the rest of a task, or for it again: that one goes on, no second one begins.
+    const open = args.separate === true ? [] : openNow()
+    if (open.length) {
+      return {
+        ...refusal('open-tasks', TASK_OPEN_MESSAGE),
+        note: TASK_DISPATCHER_NOTE,
+        open: open.slice(0, maxTasks),
+        ...(open.length > maxTasks ? { omitted: open.length - maxTasks } : {}),
+      }
+    }
     // What the board says of a task that ended at once: this answer says it, not an event too.
     const heard: TaskInfo[] = []
     let info!: TaskInfo
@@ -886,6 +954,7 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     prompt: [
       ...(name === '?' ? [] : [TASK_DISPATCHER_NAME.replace('{name}', () => name)]),
       TASK_DISPATCHER_PROMPT,
+      ...(options.openTasks ? [TASK_OPEN_PROMPT] : []),
       ...(options.schedules ? [SCHEDULE_PROMPT] : []),
     ].join('\n'),
     tools,
