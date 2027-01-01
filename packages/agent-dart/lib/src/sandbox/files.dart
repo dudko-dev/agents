@@ -123,7 +123,6 @@ SandboxHostCall createFileHost(
       final asked = approve?.call(write, {'path': path, 'content': content}, false);
       final allowed = await (asked as Future<Object?>?);
       final info = await inFileTurn(
-        files.vfs,
         path,
         undo != null,
         () => changeFile(

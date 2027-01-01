@@ -4503,37 +4503,244 @@ void main() {
       expect((await one.read('/a.md'))?.content, 'v0');
     });
 
-    final memory = MemoryVfsStore();
-    final own = _OwnFiles();
-    for (final (which, one, two) in [
-      // A store of the host's own: two file systems over it may or may not be one workspace.
-      ("a store of the host's own", VirtualFileSystem(store: own), VirtualFileSystem(store: own)),
-      // The same of a class of the host's own over the store in memory.
-      ("file systems of the host's own", _Vfs(store: memory), _Vfs(store: memory)),
-    ]) {
-      test('guard: over $which, nothing is said to be as before that may not be', () async {
-        final t = await _setUp(
-          fileTools: false,
-          tools: {
-            ...createFileTools(one),
-            ...createFileTools(two, const FileToolsOptions(prefix: 'docs_')),
-          },
-        );
+    /// Two ways to one workspace that nothing tells to be one.
+    final twoWays = <String, (_Vfs, VirtualFileSystem) Function()>{
+      'two stores over one backend': () {
+        final backing = MemoryVfsStore();
+        return (_Vfs(store: _Over(backing)), VirtualFileSystem(store: _Over(backing)));
+      },
+      "file systems of a class of the host's own": () {
+        final store = MemoryVfsStore();
+        return (_Vfs(store: store), _Vfs(store: store));
+      },
+    };
+    ToolSet both(VirtualFileSystem one, VirtualFileSystem two) => {
+      ...createFileTools(one),
+      ...createFileTools(two, const FileToolsOptions(prefix: 'docs_')),
+    };
+    for (final MapEntry(key: how, value: ways) in twoWays.entries) {
+      Future<(_Vfs, _Bench)> setUpBoth([ToolSet more = const {}]) async {
+        final (one, two) = ways();
+        final t = await _setUp(fileTools: false, tools: {...both(one, two), ...more});
         await one.write('/a.md', 'v0');
+        await _pause(5);
+        return (one, t);
+      }
+
+      test('$how: the file goes back to what it was before the task', () async {
+        final (one, t) = await setUpBoth();
+        final report = await t.undone(await t.run([_write('/a.md', 'v1'), docs('v2')]));
+        expect((await one.read('/a.md'))?.content, 'v0');
+        expect(
+          [_names(report.undone), _names(report.partly), _names(report.changed)],
+          [
+            ['/a.md', '/a.md'],
+            <String>[],
+            <String>[],
+          ],
+        );
+      });
+
+      test("guard: $how: nothing is said to be put back where the person's text came", () async {
+        _Vfs? files;
+        final (one, t) = await setUpBoth({
+          'by_person': defineTool(
+            description: 'the person writes meanwhile',
+            inputSchema: const {'type': 'object'},
+            execute: (_, _) async {
+              await _pause(5);
+              await files!.write('/a.md', 'by the person');
+              return 'done';
+            },
+          ),
+        });
+        files = one;
+        final id = await t.run([_write('/a.md', 'v1'), ('by_person', const {}), docs('v2')]);
+        final report = await t.undone(id);
+        expect((await one.read('/a.md'))?.content, 'by the person');
+        expect([report.undone, report.already, report.changed].map(_names), everyElement(isEmpty));
+        expect(_names(report.partly), ['/a.md']);
+      });
+
+      test('guard: $how: nothing is said to be as before already where the file is not', () async {
+        final (one, t) = await setUpBoth();
+        final id = await t.run([_write('/a.md', 'v1'), docs('v2')]);
+        await _pause(5);
+        // The text between the task's two writes: as before the second, not before the task.
+        await one.write('/a.md', 'v1');
+        final report = await t.undone(id);
+        expect((await one.read('/a.md'))?.content, 'v1');
+        expect([report.undone, report.already, report.partly].map(_names), everyElement(isEmpty));
+        // One file, said once.
+        expect(_names(report.changed), ['/a.md']);
+        expect(renderTaskUndo(report), isNot(contains('As before the task')));
+        expect(renderTaskUndo(report), isNot(contains('Put back as before')));
+      });
+
+      test('guard: $how: a later task is undone first, then the earlier one goes back', () async {
+        final (one, t) = await setUpBoth();
         final third = await t.run([_write('/a.md', 'A'), _write('/b.md', 'made')]);
         final fourth = await t.run([
           docs('v0'),
           ('docs_delete', {'path': '/b.md'}),
         ]);
         final early = await t.undone(third);
-        expect([early.already, early.undone], everyElement(isEmpty));
+        expect([early.already, early.undone].map(_names), everyElement(isEmpty));
         expect(_names(early.changed), ['/b.md', '/a.md']);
         await t.undone(fourth);
-        final later = await t.undone(third);
-        expect([later.already, later.undone], everyElement(isEmpty));
-        expect((await one.read('/a.md'))?.content, 'A');
+        expect(_names((await t.undone(third)).undone), ['/b.md', '/a.md']);
+        expect((await one.read('/a.md'))?.content, 'v0');
+        expect(await one.read('/b.md'), isNull);
       });
     }
+
+    test(
+      'guard: one thing as before and another changed at one path: not said as before',
+      () async {
+        final (one, two) = twoWays['two stores over one backend']!();
+        final t = await _setUp(fileTools: false, tools: both(one, two));
+        final id = await t.run([
+          _write('/c.md', 'a'),
+          ('fs_delete', {'path': '/c.md'}),
+          ('docs_write', {'path': '/c.md', 'content': 'z'}),
+        ]);
+        await one.delete('/c.md');
+        final report = await t.undone(id);
+        expect([report.already, report.undone].map(_names), everyElement(isEmpty));
+        expect(_names(report.changed), ['/c.md']);
+      },
+    );
+
+    test('guard: two file systems are one workspace only where that is certain', () async {
+      Future<int> things(VirtualFileSystem one, VirtualFileSystem two) async {
+        final t = await _setUp(fileTools: false, tools: both(one, two));
+        final plan = t.tasks.undoable(await t.run([_write('/a.md', 'one'), docs('two')]))!;
+        return plan.items.length + plan.partly.length;
+      }
+
+      VirtualFileSystem over(VfsStore store, [String? namespace]) => namespace == null
+          ? VirtualFileSystem(store: store)
+          : VirtualFileSystem(store: store, namespace: namespace);
+
+      final memory = MemoryVfsStore();
+      final own = _OwnFiles();
+      final single = over(MemoryVfsStore());
+      expect(await things(over(memory), over(memory)), 1, reason: 'one store');
+      expect(await things(over(own), over(own)), 1, reason: "one store of the host's own");
+      expect(await things(single, single), 1, reason: 'one object');
+      expect(await things(over(MemoryVfsStore()), over(MemoryVfsStore())), 2, reason: 'two stores');
+      expect(await things(over(memory, 'a'), over(memory, 'b')), 2, reason: 'two namespaces');
+      expect(await things(over(memory), _Vfs(store: memory)), 2, reason: 'a class over it');
+      expect(
+        await things(_Vfs(store: memory), _Vfs(store: memory)),
+        2,
+        reason: 'two of the class',
+      );
+    });
+
+    for (final (how, make) in [
+      (
+        'two stores, each with a folder of its own over one backend',
+        () {
+          final backing = MemoryVfsStore();
+          return (
+            VirtualFileSystem(store: _Over(backing, 'a/')),
+            VirtualFileSystem(store: _Over(backing, 'b/')),
+          );
+        },
+      ),
+      (
+        'two views of one store, each inside a folder',
+        () {
+          final store = MemoryVfsStore();
+          return (_InFolder(store, '/a'), _InFolder(store, '/b'));
+        },
+      ),
+    ]) {
+      test('guard: $how: no text of one lands in the other', () async {
+        final (one, two) = make();
+        final t = await _setUp(fileTools: false, tools: both(one, two));
+        await one.write('/a.md', 'of the first');
+        final id = await t.run([
+          ('fs_delete', {'path': '/a.md'}),
+          docs('of the second'),
+        ]);
+        await t.undone(id);
+        expect((await one.read('/a.md'))?.content, 'of the first');
+        expect(await two.read('/a.md'), isNull);
+      });
+    }
+
+    test('guard: a change through another identity waits for the undo under way', () async {
+      final (one, two) = twoWays['two stores over one backend']!();
+      final t = await _setUp(fileTools: false, tools: createFileTools(one));
+      await one.write('/a.md', 'old');
+      final id = await t.run([_write('/a.md', 'new')]);
+      final other = createFileTools(two, const FileToolsOptions(prefix: 'own_'))['own_write']!;
+      final done = _holdFirstRead(
+        one,
+        () async => await other.execute!({
+          'path': '/a.md',
+          'content': 'theirs',
+        }, ToolCallOptions(toolCallId: 'own')),
+      );
+      expect(_names((await t.undone(id)).undone), ['/a.md']);
+      await done();
+      expect((await two.read('/a.md'))?.content, 'theirs');
+    });
+
+    test('guard: a thing that goes back only in part is asked about like any other', () async {
+      const rules = {'fs_delete': ToolPermission.deny};
+      final vfs = _Vfs();
+      final t = await _setUp(
+        vfs: vfs,
+        tools: {
+          'by_person': defineTool(
+            description: 'the person writes meanwhile',
+            inputSchema: const {'type': 'object'},
+            execute: (_, _) async {
+              await vfs.write('/n.md', 'by the person');
+              return 'done';
+            },
+          ),
+        },
+      );
+      // The task makes the file (a refused deletion puts that back), then writes over the person.
+      final id = await t.run([
+        _write('/n.md', 'one'),
+        ('by_person', const {}),
+        _write('/n.md', 'two'),
+      ]);
+      final no = _Dispatch(t.tasks, rules: rules, approve: (_, _) => false);
+      expect((await no.call(id))['ok'], isFalse);
+      expect(await t.text('/n.md'), 'two');
+      final yes = _Dispatch(t.tasks, rules: rules, said: _says('Undo it', 2));
+      await yes.call(id);
+      expect(
+        [for (final r in yes.asked) (_names(r.plan.items), _names(r.plan.partly))].toString(),
+        '[([], [/n.md])]',
+      );
+      expect(await t.text('/n.md'), 'by the person');
+    });
+
+    test('guard: the judge is told of a task whose one change goes back only in part', () async {
+      final (one, two) = twoWays['two stores over one backend']!();
+      final t = await _setUp(
+        fileTools: false,
+        tools: both(one, two),
+        undo: const TaskUndoOptions(maxTaskChars: 20),
+      );
+      // Under one identity a small version to keep, under the other one too long for it.
+      final first = await t.run([docs('x' * 30), _write('/a.md', 'y')]);
+      await one.write('/b.md', '');
+      final id = await t.run([_write('/b.md', 'b')]);
+      final plan = t.tasks.undoable(first)!;
+      expect([plan.items, plan.lost].map(_names), everyElement(isEmpty));
+      expect(_names(plan.partly), ['/a.md']);
+      final d = _Dispatch(t.tasks);
+      await d.call(id);
+      expect(d.judged.single.context, contains('newest first: ["The report"]\n'));
+    });
 
     test('guard: a change through the other set of tools waits for the undo under way', () async {
       final store = MemoryVfsStore();
@@ -4630,7 +4837,7 @@ void main() {
         expect(
           [_names(plan.items), _names(plan.partly), _names(plan.denied)],
           [
-            ['/n.md'],
+            <String>[],
             ['/n.md'],
             <String>[],
           ],
@@ -5182,6 +5389,40 @@ class _OwnFolder extends VfsSkillStore {
 
 /// A store of files of the host's own.
 class _OwnFiles extends MemoryVfsStore {}
+
+/// A store over another one, its keys under [folder].
+class _Over implements VfsStore {
+  _Over(this._under, [this.folder = '']);
+  final VfsStore _under;
+  final String folder;
+
+  @override
+  Future<VirtualFile?> get(String key) => _under.get('$folder$key');
+  @override
+  Future<void> put(String key, VirtualFile file) => _under.put('$folder$key', file);
+  @override
+  Future<void> delete(String key) => _under.delete('$folder$key');
+  @override
+  Future<List<VirtualFile>> all(String prefix) => _under.all('$folder$prefix');
+}
+
+/// A view of a file system whose paths are all inside [folder].
+class _InFolder extends VirtualFileSystem {
+  _InFolder(VfsStore store, this.folder) : super(store: store);
+  final String folder;
+
+  @override
+  Future<VirtualFile?> read(String path) => super.read('$folder$path');
+  @override
+  Future<VirtualFileInfo> write(
+    String path,
+    Object content, {
+    String? mimeType,
+    String? encoding,
+  }) => super.write('$folder$path', content, mimeType: mimeType, encoding: encoding);
+  @override
+  Future<bool> delete(String path) => super.delete('$folder$path');
+}
 
 /// A notebook of the host's own: nothing is known of what its `remove` takes.
 class _SilentStore implements SkillStore {

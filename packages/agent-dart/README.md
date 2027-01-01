@@ -878,12 +878,11 @@ nothing written in between - a long file written in parts - are kept as one way 
 before the first, compared with what the task left last.
 
 **Which file is which.** A file is its path in its workspace. Two `VirtualFileSystem` objects are
-one workspace only where that is certain: both `VirtualFileSystem` itself over the same
-`MemoryVfsStore` and namespace, neither class extended. Every other pair - a subclass, a store of
-your own or of another package, even the same one - is two: where the two hold one file all the same,
-a task's undo finds it changed by another and leaves it. Make one `VirtualFileSystem` per workspace
-and hand that one to every agent. Changes and undos of one path run one at a time across all file
-systems over the same store object and namespace.
+one workspace only where that is certain: both `VirtualFileSystem` itself, no class extending it,
+over one store object and namespace. Every other one is a workspace of its own, so no text of one
+lands in another. Where two of those hold one file all the same, a task's undo still puts it back
+where it holds what the task left, and a file of which not everything went back is reported as put
+back in part. Changes and undos of one path run one at a time, in whichever workspace.
 
 Lessons have no such turn: two tasks that save one lesson at the very same moment can each keep the
 version from before both, and undoing one then takes the other's words with it.
@@ -906,9 +905,9 @@ that is still going. Saved versions are in no event, log, checkpoint, model requ
 knows no rules either: a host with `deny` rules passes them to both, as `bool denies(String tool)` -
 `board.undoable(id, denies)` lists what they keep in `plan.denied`, and `board.undo(id, plan, denies)`
 leaves those as they are (the dispatcher does this itself). A rule keeps back the change that takes
-the refused tool and the earlier ones of the same thing; later ones go back. Such a thing is in
-`plan.items` and in `plan.partly` - say "only in part" of it on your card - and in the report's
-`partly`.
+the refused tool and the earlier ones of the same thing; later ones go back. Such a thing, like one
+with a lost version behind later changes, is in `plan.partly` and in no other list of the plan - say
+"only in part" of it on your card - and in the report's `partly`.
 
 ### `task_undo` for the dispatcher
 
@@ -1188,11 +1187,10 @@ Every feature of the browser core is here, or has an analogue below.
   time the board or its journal is used (a timer would keep a command-line program running for as
   long as a version is held), so it may stay in memory longer; it is never used past its age. A
   board that is thrown away takes its versions with it: there is nothing to dispose.
-- **Undo tells of a thing once**: one the rules keep back only in part is in the report's `partly`
-  (and in the plan's `partly`, which the browser core's plan has no field for), not in `denied` as
-  well; an error or a change since is told rather than the refusal. A file that does not hold what
-  the task left is never reported as "as before already", and whether two file systems are one is
-  decided as above ("Which file is which").
+- **Undo never calls a file "as before already" by its words**: one that does not hold what the
+  task left is `changed`, also where it reads as it did before the task (the browser core says
+  `already` there). And two file systems are one only where both are `VirtualFileSystem` itself (the
+  browser core also takes a subclass that changes none of `read`, `write`, `delete` and `key`).
 - **Undo keeps a digest of what a change left**, not its text, for a file and a lesson: only the
   version before takes room under `maxTaskChars` and `maxChars`.
 - **`plan.thought-delta`** is not emitted: the Node core streams the planner's `thought` from its

@@ -370,7 +370,9 @@ class TaskBoard {
   /// Whether the board was made with `undo`.
   bool get keepsUndo => _desk != null;
 
-  /// What [undo] would try, for a consent card. Null: no such task, or no `undo`.
+  /// What [undo] would try, for a consent card. Null: no such task, or no `undo`. [denies]: the
+  /// tools your rules refuse - what takes one of them is listed as `denied`, or as `partly` where
+  /// later changes of the same thing still go back.
   TaskUndoPlan? undoable(String id, [bool Function(String tool)? denies]) {
     final t = _tasks[id];
     return t == null ? null : _desk?.plan(id, (tool) => t.labels[tool], denies);

@@ -212,7 +212,7 @@ ToolSet createFileTools(VirtualFileSystem vfs, [FileToolsOptions opts = const Fi
       // Where a change of the file is recorded, no other one runs alongside it.
       final info = await serialised(
         path,
-        () => inFileTurn(vfs, path, undo != null, () async {
+        () => inFileTurn(path, undo != null, () async {
           var body = content;
           if (a['append'] == true) {
             final before = await vfs.read(path);
@@ -251,7 +251,6 @@ ToolSet createFileTools(VirtualFileSystem vfs, [FileToolsOptions opts = const Fi
       final path = '${_args(input)['path'] ?? ''}';
       final undo = toolUndoOf(options);
       final deleted = await inFileTurn(
-        vfs,
         path,
         undo != null,
         () =>

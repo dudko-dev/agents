@@ -1002,7 +1002,8 @@ class TaskDispatcher {
     // one with nothing that can be put back, or "undo that" meant for it would take an older one.
     bool changedSomething(String other) {
       final p = _board.undoable(other);
-      return p != null && (p.items.isNotEmpty || p.irreversible.isNotEmpty || p.lost.isNotEmpty);
+      return p != null &&
+          [p.items, p.partly, p.irreversible, p.lost].any((list) => list.isNotEmpty);
     }
 
     final others = [
@@ -1032,12 +1033,13 @@ class TaskDispatcher {
     bool denies(String tool) => permission([tool]) == ToolPermission.deny;
     final plan = _board.undoable(id, denies);
     if (plan == null) return _refusal('unknown-task', '$_noSuchTask$stopped');
-    if (plan.items.isEmpty && plan.denied.isNotEmpty) {
+    final back = [...plan.items, ...plan.partly];
+    if (back.isEmpty && plan.denied.isNotEmpty) {
       return _refusal('not-allowed', '$_notAllowed$stopped');
     }
     // With nothing to put back nobody is asked: the answer only says what there was.
-    if (plan.items.isNotEmpty) {
-      final needs = permission(['task_undo', ...plan.tools], plan.items);
+    if (back.isNotEmpty) {
+      final needs = permission(['task_undo', ...plan.tools], back);
       final allowed =
           needs == ToolPermission.allow ||
           needs == ToolPermission.ask &&

@@ -163,7 +163,7 @@ class TaskUndoPlan {
     required this.irreversible,
     required this.lost,
     required this.denied,
-    this.partly = const [],
+    required this.partly,
     required this.upTo,
   });
 
@@ -182,8 +182,9 @@ class TaskUndoPlan {
   /// Things the rules do not let it put back.
   final List<TaskUndoItem> denied;
 
-  /// Of [items]: those it can put back only in part, because the rules keep an earlier change of
-  /// them. A card says "only in part" of these.
+  /// What it would put back only in part: something of it stays, as the rules refuse what it takes
+  /// or its earlier version is not kept. In none of the other lists. A card says "only in part" of
+  /// these.
   final List<TaskUndoItem> partly;
 
   /// How far the journal had got: an undo given the plan takes back nothing newer.
@@ -191,11 +192,11 @@ class TaskUndoPlan {
 
   Map<String, Object?> toJson() => {
     'items': [for (final i in items) i.toJson()],
+    'partly': [for (final i in partly) i.toJson()],
     'tools': [...tools],
     'irreversible': [for (final i in irreversible) i.toJson()],
     'lost': [for (final i in lost) i.toJson()],
     'denied': [for (final i in denied) i.toJson()],
-    if (partly.isNotEmpty) 'partly': [for (final i in partly) i.toJson()],
     'upTo': upTo,
   };
 }
@@ -459,6 +460,23 @@ List<TaskUndoItem> _shown(Iterable<TaskUndoItem> items) => [
   for (final i in items) TaskUndoItem(kind: i.kind, name: i.name),
 ];
 
+/// Whether two are told of as one where something of them is put back and something is not. A file
+/// goes by its path here: one workspace can be known by two identities, and nothing may be said to
+/// be as before the task where part of it was left.
+bool _toldAsOne(TaskUndoItem a, TaskUndoItem b) =>
+    _keyOf(a) == _keyOf(b) || a.kind == 'file' && b.kind == 'file' && a.name == b.name;
+bool _among(Iterable<TaskUndoItem> items, TaskUndoItem item) =>
+    items.any((other) => _toldAsOne(other, item));
+
+/// Each once, by what is told as one.
+List<TaskUndoItem> _onceTold(Iterable<TaskUndoItem> items) {
+  final out = <TaskUndoItem>[];
+  for (final item in items) {
+    if (!_among(out, item)) out.add(item);
+  }
+  return out;
+}
+
 /// Each thing once.
 List<TaskUndoItem> _once(Iterable<TaskUndoItem> items) {
   final seen = <String>{};
@@ -700,27 +718,27 @@ class UndoDesk {
       _release(j, change);
     }
     // One thing changed several times is told of once: as put back in part where one step was put
-    // back and another was not, else by the worst that came of it.
+    // back and another was not, else by what came of it that says the most.
+    final worse = [...busy, ...failed, ...changed, ...unavailable, ...denied, ...j.lost];
+    final partly = _onceTold(undone.where((item) => _among(worse, item)));
     final told = <String>{};
     List<TaskUndoItem> pick(Iterable<TaskUndoItem> items) => [
       for (final item in _once(items))
-        if (told.add(_keyOf(item))) item,
+        if (!_among(partly, item) && told.add(_keyOf(item))) item,
     ];
-    final worse = {
-      for (final i in [...busy, ...failed, ...changed, ...unavailable, ...denied, ...j.lost])
-        _keyOf(i),
-    };
-    final partly = pick(undone.where((item) => worse.contains(_keyOf(item))));
-    final stillBusy = pick(busy);
-    // Before what the rules keep: an error or a change since is not hidden by a refusal.
-    final didFail = pick(failed);
-    final wasChanged = pick(changed);
-    final gone = pick(unavailable);
-    final notAllowed = pick(denied);
-    final lost = pick(j.lost);
+    // What was left is said of a path once. A retry may help what failed, and the rules are the
+    // same the next time: they come last.
+    List<TaskUndoItem> left(Iterable<TaskUndoItem> items) => pick(_onceTold(items));
+    final stillBusy = left(busy);
+    final didFail = left(failed);
+    final wasChanged = left(changed);
+    final gone = left(unavailable);
+    final notAllowed = left(denied);
+    final lost = left(j.lost);
     return TaskUndoReport(
       undone: _shown(pick(undone)),
-      already: _shown(pick(already)),
+      // Not "as before" where something else of the same path was left.
+      already: _shown(pick(already.where((item) => !_among(worse, item)))),
       partly: _shown(partly),
       changed: _shown(wasChanged),
       unavailable: _shown(gone),
@@ -755,7 +773,15 @@ class UndoDesk {
     _sweep();
     final j = _journals[id];
     if (j == null) {
-      return TaskUndoPlan(items: [], tools: [], irreversible: [], lost: [], denied: [], upTo: 0);
+      return TaskUndoPlan(
+        items: [],
+        partly: [],
+        tools: [],
+        irreversible: [],
+        lost: [],
+        denied: [],
+        upTo: 0,
+      );
     }
     // A thing with a change that did not fit, its outcome not yet known, is not offered.
     final waiting = {for (final r in j.awaiting) r.id};
@@ -765,17 +791,19 @@ class UndoDesk {
     ];
     final refused = _refusedIn(j, denies);
     final offered = newest.where((c) => !refused.contains(c)).toList();
-    final kept = newest.where(refused.contains).toList();
-    final reached = {for (final c in offered) c.id};
-    final held = {for (final c in kept) c.id};
+    final kept = newest.where(refused.contains).map((c) => c.item).toList();
+    final left = [...kept, ...j.lost];
+    final partly = _onceTold(offered.map((c) => c.item).where((item) => _among(left, item)));
+    // Each thing in one list.
+    List<TaskUndoItem> rest(Iterable<TaskUndoItem> items) =>
+        _shown(_once(items.where((item) => !_among(partly, item))));
     return TaskUndoPlan(
-      items: _shown(_once(offered.map((c) => c.item))),
+      items: rest(offered.map((c) => c.item)),
+      partly: _shown(partly),
       tools: {for (final c in offered) ...c.tools}.toList(),
       irreversible: _fixedOf(j, label),
-      lost: _shown(_once(j.lost)),
-      // A thing with changes on both sides is told of once: as put back only in part.
-      denied: _shown(_once(kept.where((c) => !reached.contains(c.id)).map((c) => c.item))),
-      partly: _shown(_once(offered.where((c) => held.contains(c.id)).map((c) => c.item))),
+      lost: rest(j.lost),
+      denied: rest(kept),
       upTo: j.recorded,
     );
   }

@@ -20,8 +20,8 @@
   changes of the thing went back (`TaskUndoPlan.partly` says it before). A new or a forgotten lesson
   of a `SkillStore` of your own is undoable only where the store says `RemovesOnlyWhatItSaved`. Two
   `VirtualFileSystem` objects are one workspace only where that is certain (the class itself over
-  one `MemoryVfsStore`). With the option off nothing changes: no journal, no tool, the same
-  prompts.
+  one store object and namespace). With the option off nothing changes: no journal, no tool, the
+  same prompts.
 - An answer to a spoken request is written for the ear: a run with `RunOptions.byVoice` is also told
   that its answer is read aloud - the answer itself first, in a few short sentences, without where
   the facts came from or how it worked unless that was asked or changes what the person should do,

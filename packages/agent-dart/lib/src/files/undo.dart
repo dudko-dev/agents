@@ -28,62 +28,47 @@ FileToolNames namesFor(FileToolNames made, Object? undo) {
   return (write: mounted?.write ?? made.write, delete: mounted?.delete ?? made.delete);
 }
 
-final _turns = Expando<RecordedTurns>('fileTurns');
+final _turns = RecordedTurns();
 
-/// Changes of one path of a workspace, one after the other where one of them is [recorded]: of
-/// every file system over the same store and namespace, whatever its class - one wait too many
-/// does no harm, a write under a restore does.
-Future<T> inFileTurn<T>(
-  VirtualFileSystem vfs,
-  String path,
-  bool recorded,
-  Future<T> Function() fn,
-) {
+/// Changes of one path, one after the other where one of them is [recorded]. By path, whichever the
+/// workspace: one known by two identities still has one change at a time.
+Future<T> inFileTurn<T>(String path, bool recorded, Future<T> Function() fn) {
   final String key;
   try {
     key = normalizePath(path);
   } catch (_) {
     return fn(); // the file system refuses the path itself
   }
-  return (_turns[fileStoreOf(vfs) ?? vfs] ??= RecordedTurns()).run(
-    '${vfs.namespace}\n$key',
-    recorded,
-    fn,
-  );
+  return _turns.run(key, recorded, fn);
 }
 
 int _lastId = 0;
 
-/// One workspace, as far as that is certain: what an undo keeps of its files is kept with it.
-class _Workspace {
-  final id = ++_lastId;
+final _own = Expando<int>('fileSystems');
+final _shared = Expando<Map<String, int>>('workspaces');
 
-  /// A version that was put back has a new time: the times it had before, by path.
-  final putBack = <String, ({int now, Set<int> was})>{};
-}
-
-final _own = Expando<_Workspace>('fileSystems');
-final _shared = Expando<Map<String, _Workspace>>('workspaces');
-
-/// Two file systems are one workspace only when that is certain: the built-in file system over the
-/// built-in store in memory, nothing of either replaced, the same store and namespace. Every other
-/// one is its own, and the same path in two of them is two things: where they hold one file all the
-/// same, it is told of as changed since, never as put back or as before.
-_Workspace _workspaceOf(VirtualFileSystem vfs) {
+/// Which files [vfs] is of, for the undo of a task, which must never put the text of one
+/// workspace's file into another's. Two share an answer only where it is certain that they are one:
+/// the package's own way to their files - [VirtualFileSystem] itself, no class over it - to one
+/// store object and namespace. Any other is a workspace of its own.
+int _workspaceOf(VirtualFileSystem vfs) {
   final store = fileStoreOf(vfs);
-  if (vfs.runtimeType == VirtualFileSystem && store.runtimeType == MemoryVfsStore) {
-    return (_shared[store!] ??= {})[vfs.namespace] ??= _Workspace();
+  if (vfs.runtimeType == VirtualFileSystem && store != null) {
+    return (_shared[store] ??= {})[vfs.namespace] ??= ++_lastId;
   }
-  return _own[vfs] ??= _Workspace();
+  return _own[vfs] ??= ++_lastId;
 }
 
-bool _wasWrittenAt(VirtualFileSystem vfs, VirtualFile file, int at) {
-  if (file.updatedAt == at) return true;
-  final known = _workspaceOf(vfs).putBack[file.path];
-  return known != null && known.now == file.updatedAt && known.was.contains(at);
-}
+/// A version that was put back has a new time: by that time and the path, the times it had before.
+/// By path, not by workspace: one workspace may be known by two identities, and the text is compared
+/// through the change's own file system whatever this says.
+final _putBack = <String, Set<int>>{};
+String _versionOf(VirtualFile file) => '${file.updatedAt}\n${file.path}';
 
-String _keyFor(VirtualFileSystem vfs, String path) => '${_workspaceOf(vfs).id}$path';
+bool _wasWrittenAt(VirtualFile file, int at) =>
+    file.updatedAt == at || (_putBack[_versionOf(file)]?.contains(at) ?? false);
+
+String _keyFor(VirtualFileSystem vfs, String path) => '${_workspaceOf(vfs)}$path';
 
 Digest _digest(String text) => sha256.convert(utf8.encode(text));
 
@@ -99,11 +84,8 @@ Future<void> _restore(VirtualFileSystem vfs, String path, VirtualFile file) asyn
   await vfs.write(path, file.content, mimeType: file.mimeType, encoding: file.encoding);
   final now = await _readOrNull(vfs, path);
   if (now == null) return;
-  final paths = _workspaceOf(vfs).putBack;
-  final known = paths[now.path];
-  final was = known != null && known.now == file.updatedAt ? known.was : <int>{};
-  was.add(file.updatedAt);
-  paths[now.path] = (now: now.updatedAt, was: was);
+  final key = _versionOf(now);
+  _putBack[key] = {...?_putBack[key], ...?_putBack[_versionOf(file)], file.updatedAt};
 }
 
 bool _sameFile(VirtualFile a, VirtualFile b) =>
@@ -130,7 +112,7 @@ Future<void> _failed(
   }
   final asItWas = before == null
       ? now == null
-      : now != null && _sameFile(now, before) && _wasWrittenAt(vfs, now, before.updatedAt);
+      : now != null && _sameFile(now, before) && _wasWrittenAt(now, before.updatedAt);
   if (asItWas) {
     left.failed = UndoOutcome.already;
     record.settle(UndoMade.notMade);
@@ -178,7 +160,7 @@ class _FileWay {
     final text = left.text;
     if (text == null) return now == null;
     final at = left.writtenAt;
-    return now != null && at != null && _digest(now.text) == text && _wasWrittenAt(vfs, now, at);
+    return now != null && at != null && _digest(now.text) == text && _wasWrittenAt(now, at);
   }
 
   UndoableChange? join(UndoableChange earlier) {
@@ -187,7 +169,7 @@ class _FileWay {
     return _FileWay(vfs, path, earlier.way.before, left, tools, under).change();
   }
 
-  Future<UndoOutcome> back() => inFileTurn(vfs, path, true, () async {
+  Future<UndoOutcome> back() => inFileTurn(path, true, () async {
     // A write that outlived its call, and failed after all.
     final failed = left.failed;
     if (failed != null) return failed;
