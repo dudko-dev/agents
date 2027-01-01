@@ -2671,6 +2671,34 @@ for (const [how, one, two] of strangers()) {
   })
 }
 
+/** A store of a host's own kind: every instance has the one backend behind it. */
+class Backed extends MemoryVfsStore {
+  backend = new MemoryVfsStore()
+  override get(key: string) {
+    return this.backend.get(key)
+  }
+  override put(key: string, file: VirtualFile) {
+    return this.backend.put(key, file)
+  }
+  override delete(key: string) {
+    return this.backend.delete(key)
+  }
+}
+
+test('guard: stores of a host’s own kind over one backend are not told apart', async () => {
+  const stores = [new Backed(), new Backed()]
+  stores[1].backend = stores[0].backend
+  const [one, two] = stores.map((store) => new VirtualFileSystem({ store }))
+  const tools = { ...createFileTools(one), ...createFileTools(two, { prefix: 'docs_' }) }
+  const t = await setUp({ tools })
+  await one.write('/a.md', 'v0')
+  await apartInTime()
+  const id = await t.run(write('/a.md', 'v1'), ['docs_write', { path: '/a.md', content: 'v2' }])
+  await apartInTime()
+  const report = await t.undone(id)
+  assert.deepEqual([names(report.partly), report.undone, report.changed], [['/a.md'], [], []])
+})
+
 test('guard: a file not readable before a write is told with the one it may be', async () => {
   const one = new VirtualFileSystem({ memory: true })
   const two = new VirtualFileSystem({ memory: true })
@@ -2865,6 +2893,39 @@ test('guard: two stores of one folder take turns on a lesson', async () => {
   await later
   await undoing
   assert.match((await store.list())[0].content, /v2/)
+})
+
+test('guard: a lesson the person forgets while an undo writes it back stays forgotten', async () => {
+  const inner = new MemorySkillStore()
+  let held: string | undefined
+  let release = (): void => {}
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  let entered = (): void => {}
+  const writing = new Promise<void>((resolve) => (entered = resolve))
+  const store: SkillStore = {
+    list: () => inner.list(),
+    save: async (skill) => {
+      if (skill.content === held) {
+        entered()
+        await gate
+      }
+      return inner.save(skill)
+    },
+    remove: (name) => inner.remove(name),
+  }
+  const t = await setUp({ learning: { store } })
+  await t.run(lesson('one'))
+  const before = (await inner.list())[0].content
+  const id = await t.run(lesson('one', 'v1'))
+  held = before
+  const undoing = t.undone(id)
+  await writing
+  const forgotten = t.agent.forgetSkill('one')
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  release()
+  assert.equal(await forgotten, true)
+  await undoing
+  assert.deepEqual(await inner.list(), [])
 })
 
 const ownStore = (removesOnlyWhatItSaved?: true): SkillStore => {

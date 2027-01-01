@@ -1250,6 +1250,45 @@ test('guard: a lesson saved while its undo is being written is not written over'
   )
 })
 
+test('guard: a lesson the person forgets while an undo writes it back stays forgotten', async () => {
+  const inner = new MemorySkillStore()
+  let held: string | undefined
+  let release = (): void => {}
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  let entered = (): void => {}
+  const writing = new Promise<void>((resolve) => (entered = resolve))
+  const store: ISkillStore = {
+    list: () => inner.list(),
+    save: async (skill) => {
+      if (skill.content === held) {
+        entered()
+        await gate
+      }
+      return inner.save(skill)
+    },
+    remove: (name) => inner.remove(name),
+  }
+  await inner.save(elsewhere(5))
+  await withLlm(
+    inTurn([['save_skill', { name: 'one', description: 'By the task', instructions: LESSON }]]),
+    async ({ llm, open }) => {
+      const agent = await open(config(llm.baseURL, { planning: false, learning: { store } }))
+      const board = createTaskBoard({ agent, undo: true })
+      const { id } = board.start('Do it', { title: 'Do it' })
+      await board.wait(id)
+      held = elsewhere(5).content
+      const undoing = board.undo(id)
+      await writing
+      const forgotten = agent.forgetSkill('one')
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      release()
+      assert.equal(await forgotten, true)
+      await undoing
+      assert.deepEqual(await inner.list(), [])
+    },
+  )
+})
+
 test('guard: two stores of one folder take turns on a lesson', async (c) => {
   const dir = await mkdtemp(path.join(tmpdir(), 'lessons-'))
   c.after(() => rm(dir, { recursive: true, force: true }))
