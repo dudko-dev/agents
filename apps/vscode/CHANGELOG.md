@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.0 / 2027-01-01
 
 - **Listen under an answer.** Each finished answer can be read aloud, with Pause, Resume and Stop:
   with this computer's voices, or with OpenAI's or Google's and your key (⚙ → Read aloud,
