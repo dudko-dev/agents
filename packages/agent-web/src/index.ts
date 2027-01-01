@@ -122,6 +122,7 @@ export type {
   UndoRecord,
   UndoRoom,
   UndoSubject,
+  UndoWorkspace,
 } from './agent/task-undo-shared.js'
 export { toolUndoOf } from './tools/wrap.js'
 export {

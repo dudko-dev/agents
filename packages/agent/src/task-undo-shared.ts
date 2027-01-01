@@ -33,6 +33,17 @@ export interface TaskUndoItem {
  */
 export type UndoOutcome = 'undone' | 'already' | 'changed' | 'unavailable'
 
+/**
+ * What is known of the workspace a file is in, for one that two `key`s may both stand for (a file
+ * reached through two objects). A part that cannot be known is left out.
+ */
+export interface UndoWorkspace {
+  /** The database or memory store that holds it. */
+  backend?: string
+  /** What is put before a path there. */
+  namespace?: string
+}
+
 /** A change a tool is about to make, with the way back. */
 export interface UndoableChange extends TaskUndoItem {
   /** Characters held to undo it (the version before and what it is compared with). */
@@ -49,6 +60,12 @@ export interface UndoableChange extends TaskUndoItem {
   inverse?: string
   /** Which thing this is, where the name does not tell (an action and its input). Never shown. */
   key?: string
+  /**
+   * Set by the file tools. Two things of one kind and name that have it, in workspaces that may be
+   * one, are told as one where something of them is put back and something is not. Without it a
+   * thing is told apart by its `key` alone. Never shown.
+   */
+  workspace?: UndoWorkspace
   /**
    * Compare what is there now with what this change left, and put the version before back. Only when
    * they are the same: anything else is `'changed'`.
@@ -95,7 +112,10 @@ export interface ToolUndo extends UndoRoom {
    * one that cannot be undone. `told`: a person allowed the change having been told that it can be
    * undone - then one that no longer fits throws, and nothing must be done.
    */
-  record(change: UndoableChange | (TaskUndoItem & { key?: string }), told?: boolean): UndoRecord
+  record(
+    change: UndoableChange | (TaskUndoItem & { key?: string; workspace?: UndoWorkspace }),
+    told?: boolean,
+  ): UndoRecord
 }
 
 /** Is a call with this input one that can be undone? Asked before it is made, and before consent. */
@@ -130,7 +150,10 @@ export interface TaskUndoOptions {
 
 /** What an undo of a task would do: for the host's consent card. */
 export interface TaskUndoPlan {
-  /** What it would try to put back, each once, the last changed first. */
+  /**
+   * What it would try to put back, the last changed first: each thing once, and a file reached under
+   * two identities once for each.
+   */
   items: TaskUndoItem[]
   /**
    * What it would put back only in part: something of it stays, as the rules refuse what it takes or
@@ -176,6 +199,8 @@ export interface TaskUndoReport {
   denied: TaskUndoItem[]
   /** A call that changes it has not ended yet: not touched; another undo tries again. */
   busy: TaskUndoItem[]
+  /** Something of a `partly` thing was still being written: another undo in a moment may do more. */
+  askAgain?: true
   lost: TaskUndoItem[]
   irreversible: TaskUndoIrreversible[]
   /** Changes an earlier undo of this task had put back: not touched again. */
@@ -246,6 +271,7 @@ interface OpenCall {
 /** A thing with its identity (`keyOf`). */
 interface Thing extends TaskUndoItem {
   id: string
+  workspace?: UndoWorkspace | undefined
 }
 
 /** A change as it was recorded, until it is let go. */
@@ -331,25 +357,60 @@ const same = (a: Thing, b: Thing): boolean => a.id === b.id
 const keyOf = ({ kind, name, key }: TaskUndoItem & { key?: string }): string =>
   `${kind}\n${key ?? name}`
 const itemOf = ({ kind, name }: TaskUndoItem): TaskUndoItem => ({ kind, name })
-const thingOf = (item: TaskUndoItem & { key?: string }): Thing => ({
+const thingOf = (item: TaskUndoItem & { key?: string; workspace?: UndoWorkspace }): Thing => ({
   ...itemOf(item),
   id: keyOf(item),
+  workspace: item.workspace,
 })
 const once = <T extends Thing>(things: readonly T[]): T[] =>
   things.filter((thing, i) => things.findIndex((x) => same(x, thing)) === i)
 const named = (things: readonly Thing[]): TaskUndoItem[] => once(things).map(itemOf)
+/** Two parts of a workspace are the same wherever one of them is not known. */
+const mayBe = (a: string | undefined, b: string | undefined): boolean =>
+  a === undefined || b === undefined || a === b
 /**
- * Whether two are told of as one where something of them is put back and something is not. A file
- * goes by its path here: one workspace can be known by two identities, and nothing may be said to be
- * as before the task where part of it was left.
+ * Whether two are told of as one where something of them is put back and something is not: one
+ * identity, or one kind and name in workspaces that may be one. Nothing may be said to be as before
+ * the task where part of it was left; two that cannot be one are each told of.
  */
 const toldAsOne = (a: Thing, b: Thing): boolean =>
-  same(a, b) || (a.kind === 'file' && b.kind === 'file' && a.name === b.name)
+  same(a, b) ||
+  (a.kind === b.kind &&
+    a.name === b.name &&
+    !!a.workspace &&
+    !!b.workspace &&
+    mayBe(a.workspace.backend, b.workspace.backend) &&
+    mayBe(a.workspace.namespace, b.workspace.namespace))
 const among = (things: readonly Thing[], thing: Thing): boolean =>
   things.some((x) => toldAsOne(x, thing))
-/** Each once, by what is told as one. */
+/** Each once, by what is told as one with one already taken. */
 const onceTold = <T extends Thing>(things: readonly T[]): T[] =>
-  things.filter((thing, i) => things.findIndex((x) => toldAsOne(x, thing)) === i)
+  things.reduce<T[]>((taken, thing) => (among(taken, thing) ? taken : [...taken, thing]), [])
+
+/**
+ * Changes of one thing (`key`), one after the other - where one of them is kept for a task's undo
+ * (`journaled`), the undo's own write included. With none in flight a change starts at once, as
+ * without the feature. Things of different keys never wait for each other.
+ */
+export const createTurns = () => {
+  const queues = new Map<string, { done: Promise<void>; journaled: boolean }>()
+  const nothing = (): void => {}
+  return <T>(key: string, fn: () => Promise<T>, journaled: boolean): Promise<T> => {
+    const prev = queues.get(key)
+    const waits = journaled || !!prev?.journaled
+    const next = prev && waits ? prev.done.then(fn) : fn()
+    const done = next.then(nothing, nothing)
+    const turn = {
+      done: prev ? Promise.all([prev.done, done]).then(nothing) : done,
+      journaled: waits,
+    }
+    queues.set(key, turn)
+    void turn.done.then(() => {
+      if (queues.get(key) === turn) queues.delete(key)
+    })
+    return next
+  }
+}
 
 export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
   const limit = (name: keyof typeof DEFAULTS): number => {
@@ -376,7 +437,8 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
     // Its other versions are no way back any more: let go, they count against the limits.
     for (const change of j.changes.filter((c) => same(c, thing))) release(j, change)
     if (!first) return
-    if (j.lost.length < LOST_NAMED) j.lost.push({ ...itemOf(thing), id: thing.id })
+    const { id, workspace } = thing
+    if (j.lost.length < LOST_NAMED) j.lost.push({ ...itemOf(thing), id, workspace })
     else j.lost[LOST_NAMED - 1] = thingOf({ kind: 'other', name: 'others' })
   }
   /** Let go of one saved version. */
@@ -445,16 +507,16 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
   }
 
   /**
-   * Whether a later change of another task still holds this thing: what looks as before now may be
-   * that change's doing, and undoing it brings this one back. A setting and an action tell of this
-   * themselves (their names here are labels).
+   * Whether a later change of another task still holds this thing, or one that may be it: what looks
+   * as before now may be that change's doing, and undoing it brings this one back. A setting and an
+   * action tell of this themselves (their names here are labels).
    */
   const changedLater = (j: Journal, change: Change): boolean =>
     change.kind !== 'setting' &&
     change.kind !== 'action' &&
     [...journals.values()].some(
       (other) =>
-        other !== j && other.changes.some((c) => c.order > change.order && same(c, change)),
+        other !== j && other.changes.some((c) => c.order > change.order && toldAsOne(c, change)),
     )
 
   const fixedOf = (j: Journal, label: (tool: string) => string | undefined) => {
@@ -584,6 +646,7 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
       unavailable,
       failed,
       busy,
+      ...(partly.some((thing) => among(found.busy, thing)) ? { askAgain: true as const } : {}),
       denied,
       lost,
       irreversible: fixedOf(j, label),
@@ -815,7 +878,7 @@ const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' 
 /** What an undo did, in words from a template: names are left to `TaskUndoReport`. */
 export const renderTaskUndo = (report: TaskUndoReport): string => {
   const { undone, already, partly, changed, unavailable, failed } = report
-  const { busy, denied, lost, irreversible, before } = report
+  const { busy, denied, lost, irreversible, before, askAgain } = report
   const calls = irreversible.reduce((n, t) => n + t.calls, 0)
   const unsure = irreversible.reduce((n, t) => n + t.unsure, 0)
   const names = irreversible.flatMap((t) => t.tool ?? [])
@@ -826,7 +889,7 @@ export const renderTaskUndo = (report: TaskUndoReport): string => {
     undone.length ? `Put back as before the task: ${plural(undone.length, 'thing')}.` : '',
     already.length ? `As before the task already: ${plural(already.length, 'thing')}.` : '',
     partly.length
-      ? `Put back only in part, so not as it was before the task (the rest had been changed since, is not allowed by the rules here, or could not be put back): ${plural(partly.length, 'thing')}.`
+      ? `Put back only in part, so not as it was before the task (the rest had been changed since, is not allowed by the rules here, or could not be put back): ${plural(partly.length, 'thing')}.${askAgain ? ' Part of it is still being written: ask again in a moment.' : ''}`
       : '',
     changed.length
       ? `Not put back, because it is not as the task left it (changed since, or its write failed): ${plural(changed.length, 'thing')}, left as it is now.`

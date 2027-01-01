@@ -218,21 +218,32 @@ const drop = (key: string, write: number | undefined): void => {
  */
 let journaled = false
 
+/**
+ * The actions being taken back. While a task keeps versions, an action is taken back by one at a
+ * time: a second Undo of it - the card's or a task's - waits, then reads how things are.
+ */
+const takingBack = new Map<string, Promise<unknown>>()
+
 /** What is done to one of them, one after the other: a slow write never lands over a later one. */
 const turns = new Map<string, Promise<unknown>>()
-const inTurn = <T>(key: string, fn: () => Promise<T>): Promise<T> => {
-  if (!journaled) return fn()
-  const next = (turns.get(key) ?? Promise.resolve()).then(fn, fn)
+const queued = <T>(
+  queues: Map<string, Promise<unknown>>,
+  key: string,
+  fn: () => Promise<T>,
+): Promise<T> => {
+  const next = (queues.get(key) ?? Promise.resolve()).then(fn, fn)
   const tail = next.then(
     () => undefined,
     () => undefined,
   )
-  turns.set(key, tail)
+  queues.set(key, tail)
   void tail.then(() => {
-    if (turns.get(key) === tail) turns.delete(key)
+    if (queues.get(key) === tail) queues.delete(key)
   })
   return next
 }
+const inTurn = <T>(key: string, fn: () => Promise<T>): Promise<T> =>
+  journaled ? queued(turns, key, fn) : fn()
 
 const ID = /^[a-z][a-z0-9_.-]{0,63}$/i
 const FIELD = /^[a-z][a-z0-9_]{0,31}$/i
@@ -809,9 +820,13 @@ export const createHostSettings = (
   }
 
   /** `wrote`: the app was asked to change something; 'undone' alone may mean it already was. */
-  const takeBack = async (
-    change: HostChange,
-  ): Promise<{ how: Awaited<ReturnType<HostSettings['undo']>>; wrote: boolean }> => {
+  type TakenBack = { how: Awaited<ReturnType<HostSettings['undo']>>; wrote: boolean }
+  // An app's `undo.run` is not to be run twice at once; the value of a setting may be written twice.
+  const takeBack = (change: HostChange): Promise<TakenBack> =>
+    journaled && change.kind === 'action'
+      ? queued(takingBack, keyOfChange(change), () => takeBackNow(change))
+      : takeBackNow(change)
+  const takeBackNow = async (change: HostChange): Promise<TakenBack> => {
     const not = (how: Awaited<ReturnType<HostSettings['undo']>>) => ({ how, wrote: false })
     const state = await changeState(change)
     if (state !== 'applied') return not(state)
@@ -829,7 +844,7 @@ export const createHostSettings = (
     return { how: 'undone', wrote: true }
   }
 
-  // Not in the queue: the person's Undo never waits for a write that does not answer.
+  // Not in the queue of the writes: the person's Undo never waits for one that does not answer.
   const undo: HostSettings['undo'] = async (change) => {
     const key = keyOfChange(change)
     // It writes over the newest write that had returned: one still on its way is not this one's.

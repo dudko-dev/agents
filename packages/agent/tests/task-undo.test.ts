@@ -40,6 +40,7 @@ import {
   type TaskUndoReport,
   type UndoableChange,
   type UndoOutcome,
+  type UndoWorkspace,
 } from '../src/task-undo-shared.ts'
 import { config, stageOf, withLlm } from './helpers/loop.ts'
 import { toolResults, userOf } from './helpers/openai-server.ts'
@@ -1103,8 +1104,8 @@ test('guard: the judge is told of a task whose one change goes back only in part
       if (goal === 'Report') return did(journal, 'a')
       const call = journal.begin('write', true)
       // One path under two identities: the second version does not fit.
-      call.record({ ...change('/a.md', 1), key: 'one' })
-      call.record({ ...change('/a.md', 50), key: 'two' })
+      call.record({ ...change('/a.md', 1), key: 'one', workspace: {} })
+      call.record({ ...change('/a.md', 50), key: 'two', workspace: {} })
       call.end('done')
     },
     { undo: { maxTaskChars: 10 } },
@@ -1203,6 +1204,124 @@ test('guard: a store that cannot be read leaves the change one that cannot be un
       const report = await board.undo(id)
       assert.deepEqual([names(report!.undone), names(report!.lost)], [[], ['one']])
       assert.equal((await store.list()).length, 1)
+    },
+  )
+})
+
+test('guard: a lesson saved while its undo is being written is not written over', async () => {
+  const inner = new MemorySkillStore()
+  let held: string | undefined
+  let release = (): void => {}
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  let entered = (): void => {}
+  const writing = new Promise<void>((resolve) => (entered = resolve))
+  const store: ISkillStore = {
+    list: () => inner.list(),
+    save: async (skill) => {
+      if (skill.content === held) {
+        entered()
+        await gate
+      }
+      return inner.save(skill)
+    },
+    remove: (name) => inner.remove(name),
+  }
+  const save = (instructions: string): Call[] => [
+    ['save_skill', { name: 'one', description: 'When it fails', instructions }],
+  ]
+  await inner.save(elsewhere(5))
+  await withLlm(
+    (req) => inTurn(save(userOf(req).includes('SECOND') ? `${LESSON} v2` : `${LESSON} v1`))(req),
+    async ({ llm, open }) => {
+      const agent = await open(config(llm.baseURL, { planning: false, learning: { store } }))
+      const board = createTaskBoard({ agent, undo: true })
+      const { id } = board.start('Do it', { title: 'Do it' })
+      await board.wait(id)
+      held = elsewhere(5).content
+      const undoing = board.undo(id)
+      await writing
+      const later = board.start('SECOND', { title: 'Second' })
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      release()
+      await board.wait(later.id)
+      assert.deepEqual(names((await undoing)?.undone ?? []), ['one'])
+      assert.match((await inner.list())[0].content, /v2$/)
+    },
+  )
+})
+
+test('guard: two stores of one folder take turns on a lesson', async (c) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'lessons-'))
+  c.after(() => rm(dir, { recursive: true, force: true }))
+  const store = new DirSkillStore(dir)
+  const write = store.save.bind(store)
+  let held: string | undefined
+  let release = (): void => {}
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  let entered = (): void => {}
+  const writing = new Promise<void>((resolve) => (entered = resolve))
+  store.save = async (skill) => {
+    if (skill.content.trim() === held) {
+      entered()
+      await gate
+    }
+    return write(skill)
+  }
+  const save = (instructions: string): Call[] => [
+    ['save_skill', { name: 'one', description: 'When it fails', instructions }],
+  ]
+  await write(elsewhere(5))
+  await withLlm(
+    (req) => inTurn(save(userOf(req).includes('SECOND') ? `${LESSON} v2` : `${LESSON} v1`))(req),
+    async ({ llm, open }) => {
+      const board = async (learnt: ISkillStore) => {
+        const agent = await open(
+          config(llm.baseURL, { planning: false, learning: { store: learnt } }),
+        )
+        return createTaskBoard({ agent, undo: true })
+      }
+      const first = await board(store)
+      const other = await board(new DirSkillStore(dir))
+      const { id } = first.start('Do it', { title: 'Do it' })
+      await first.wait(id)
+      held = elsewhere(5).content.trim()
+      const undoing = first.undo(id)
+      await writing
+      const later = other.start('SECOND', { title: 'Second' })
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      release()
+      await other.wait(later.id)
+      await undoing
+      assert.match((await store.list())[0].content, /v2$/)
+    },
+  )
+})
+
+test('guard: a lesson save that never ends holds up no other lesson and no other store', async () => {
+  const stuck = new MemorySkillStore()
+  const save = stuck.save.bind(stuck)
+  let hang = false
+  stuck.save = (skill) => (hang ? new Promise<void>(() => {}) : save(skill))
+  const calls = (name: string): Call[] => [
+    ['save_skill', { name, description: 'When it fails', instructions: LESSON }],
+  ]
+  await withLlm(
+    (req) => inTurn(calls(/lesson-(\w+)/.exec(userOf(req))?.[1] ?? 'one'))(req),
+    async ({ llm, open }) => {
+      const run = async (store: ISkillStore, goal: string) => {
+        const agent = await open(config(llm.baseURL, { planning: false, learning: { store } }))
+        const board = createTaskBoard({ agent, undo: true })
+        const { id } = board.start(goal, { title: goal })
+        return { board, id, done: board.wait(id) }
+      }
+      const late = () => new Promise((resolve) => setTimeout(resolve, 5000, 'waited'))
+      hang = true
+      void (await run(stuck, 'lesson-one')).done
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      hang = false
+      assert.notEqual(await Promise.race([(await run(stuck, 'lesson-two')).done, late()]), 'waited')
+      const other = (await run(new MemorySkillStore(), 'lesson-one')).done
+      assert.notEqual(await Promise.race([other, late()]), 'waited')
     },
   )
 })
@@ -2234,6 +2353,7 @@ test('guard: two files of one path are told as one only where not everything wen
   const at = (key: string, how: UndoOutcome = 'undone'): UndoableChange => ({
     ...change('/a.md', 1, how),
     key,
+    workspace: {},
   })
   const recorded = (...changes: UndoableChange[]) => {
     const desk = createUndoDesk()
@@ -2267,11 +2387,108 @@ test('guard: two files of one path are told as one only where not everything wen
   )
 })
 
+/** One file, `/a.md`, as `key` knows it, in what is known of its workspace. */
+const inWorkspace = (
+  key: string,
+  workspace?: UndoWorkspace,
+  how: UndoOutcome = 'undone',
+): UndoableChange => ({ ...change('/a.md', 1, how), key, ...(workspace ? { workspace } : {}) })
+const oneTask = (...changes: UndoableChange[]) => {
+  const desk = createUndoDesk()
+  const call = desk.open('t').begin('write', true)
+  for (const one of changes) call.record(one)
+  call.end('done')
+  return desk
+}
+const APART: [how: string, a?: UndoWorkspace, b?: UndoWorkspace][] = [
+  ['two of a host, told apart by `key`'],
+  ['two stores', { backend: 'x', namespace: 'n' }, { backend: 'y', namespace: 'n' }],
+  ['two namespaces', { backend: 'x', namespace: 'n' }, { backend: 'x', namespace: 'm' }],
+  ['one of a host and one of a workspace', undefined, {}],
+]
+for (const [how, a, b] of APART) {
+  test(`guard: ${how} of one name are two things`, async () => {
+    const mixed = await oneTask(inWorkspace('a', a, 'changed'), inWorkspace('b', b)).undo(
+      't',
+      label,
+    )
+    assert.deepEqual(
+      [names(mixed.undone), names(mixed.changed), mixed.partly],
+      [['/a.md'], ['/a.md'], []],
+    )
+    const left = await oneTask(inWorkspace('a', a, 'changed'), inWorkspace('b', b, 'already')).undo(
+      't',
+      label,
+    )
+    assert.deepEqual([names(left.already), names(left.changed)], [['/a.md'], ['/a.md']])
+  })
+}
+
+test('guard: files that may be one are told as one: part of a workspace not known', async () => {
+  for (const b of [{}, { namespace: 'n' }, { backend: 'x' }, { backend: 'x', namespace: 'n' }]) {
+    const desk = oneTask(
+      inWorkspace('a', { backend: 'x', namespace: 'n' }, 'changed'),
+      inWorkspace('b', b),
+    )
+    const report = await desk.undo('t', label)
+    assert.deepEqual([names(report.partly), report.undone, report.changed], [['/a.md'], [], []])
+  }
+})
+
+test('guard: two files that cannot be one are not made one by a third that may be either', async () => {
+  const x = { backend: 'x' }
+  const y = { backend: 'y' }
+  const report = await oneTask(
+    inWorkspace('c', y, 'changed'),
+    inWorkspace('c', y),
+    inWorkspace('b', {}),
+    inWorkspace('a', x, 'changed'),
+    inWorkspace('a', x),
+  ).undo('t', label)
+  assert.deepEqual([names(report.partly), report.changed], [['/a.md', '/a.md'], []])
+})
+
+test('guard: “as before” is not final where a later task may have done it to the same file', async () => {
+  const first = async (a?: UndoWorkspace, b: UndoWorkspace | undefined = a) => {
+    const desk = createUndoDesk()
+    for (const [task, one] of [
+      ['first', inWorkspace('one', a, 'already')],
+      ['second', inWorkspace('two', b)],
+    ] as const) {
+      const call = desk.open(task).begin('write', true)
+      call.record(one)
+      call.end('done')
+    }
+    const report = await desk.undo('first', label)
+    return [names(report.already), names(report.changed), desk.plan('first', label).items.length]
+  }
+  // Not final: the version stays.
+  assert.deepEqual(await first({}), [[], ['/a.md'], 1])
+  assert.deepEqual(await first({ backend: 'x' }, {}), [[], ['/a.md'], 1])
+  assert.deepEqual(await first({ backend: 'x' }, { backend: 'y' }), [['/a.md'], [], 0])
+  assert.deepEqual(await first(), [['/a.md'], [], 0])
+})
+
+test('guard: what is still being written of a file put back in part is asked for again', async () => {
+  const desk = createUndoDesk({ waitMs: 1 })
+  const journal = desk.open('t')
+  const ended = journal.begin('write', true)
+  ended.record(inWorkspace('one', {}))
+  ended.end('done')
+  journal.begin('write', true).record(inWorkspace('two', {}))
+  const report = await desk.undo('t', label)
+  assert.deepEqual([names(report.partly), report.busy, report.askAgain], [['/a.md'], [], true])
+  assert.match(renderTaskUndo(report), /ask again in a moment/i)
+  const rest = await oneTask(inWorkspace('a', {}, 'changed'), inWorkspace('b', {})).undo('t', label)
+  assert.equal(rest.askAgain, undefined)
+  assert.doesNotMatch(renderTaskUndo(rest), /ask again/i)
+})
+
 test('guard: a file not kept under one identity is not offered whole under another', () => {
   const desk = createUndoDesk({ maxTaskChars: 10 })
   const call = desk.open('t').begin('write', true)
-  call.record({ ...change('/a.md', 5), kind: 'file', key: 'one' })
-  call.record({ ...change('/a.md', 50), kind: 'file', key: 'two' })
+  call.record({ ...change('/a.md', 5), kind: 'file', key: 'one', workspace: {} })
+  call.record({ ...change('/a.md', 50), kind: 'file', key: 'two', workspace: {} })
   call.end('done')
   const plan = desk.plan('t', label)
   assert.deepEqual([plan.items, names(plan.partly), plan.lost], [[], ['/a.md'], []])

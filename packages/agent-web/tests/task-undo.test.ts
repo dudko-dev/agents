@@ -2504,17 +2504,20 @@ for (const [how] of twoWays()) {
     return { one, t: await setUp({ tools }) }
   }
 
-  test(`undo: ${how}: the file goes back to what it was before the task`, async () => {
+  // What one of them put back, the other does not know as its own: it is left, and it is said.
+  test(`guard: ${how}: a version the other put back is not taken for the task's`, async () => {
     const { one, t } = await setUpBoth()
     await one.write('/a.md', 'v0')
     await apartInTime()
     const id = await t.run(write('/a.md', 'v1'), ['docs_write', { path: '/a.md', content: 'v2' }])
+    await apartInTime()
     const report = await t.undone(id)
-    assert.equal((await one.read('/a.md'))?.content, 'v0')
+    assert.equal((await one.read('/a.md'))?.content, 'v1')
     assert.deepEqual(
-      [names(report.undone), report.partly, report.changed],
-      [['/a.md', '/a.md'], [], []],
+      [report.undone, report.already, names(report.partly), report.changed],
+      [[], [], ['/a.md'], []],
     )
+    assert.doesNotMatch(renderTaskUndo(report), /As before the task|Put back as before/)
   })
 
   test(`guard: ${how}: nothing is said to be put back where the person's text came between`, async () => {
@@ -2576,23 +2579,146 @@ test('undo: a subclass with a write of its own, given to two sets of tools, is o
   assert.equal(await thingsOf(own, own), 1)
 })
 
-test('guard: a change through another identity of the workspace waits for the undo under way', async () => {
-  const [, one, two] = twoWays()[0]
-  const t = await setUp({ tools: createFileTools(one) })
-  await one.write('/a.md', 'old')
-  const id = await t.run(write('/a.md', 'new'))
-  const { own_write } = createFileTools(two, { prefix: 'own_' })
-  const done = holdFirstRead(
-    one,
-    async () =>
-      await own_write.execute!(
-        { path: '/a.md', content: 'theirs' },
-        { toolCallId: 'own', messages: [], context: {} },
-      ),
+/** A store that takes a write and never answers, once told to. */
+class StuckStore extends MemoryVfsStore {
+  stuck = false
+  override put(key: string, file: VirtualFile) {
+    return this.stuck ? new Promise<void>(() => {}) : super.put(key, file)
+  }
+}
+
+test('guard: a write that never ends in one workspace holds up nothing in another', async () => {
+  const stuck = new StuckStore()
+  const two = new VirtualFileSystem({ memory: true })
+  const three = new VirtualFileSystem({ memory: true })
+  const t = await setUp({ tools: createFileTools(two, { prefix: 'two_' }) })
+  await two.write('/a.md', 'old')
+  const id = await t.run(['two_write', { path: '/a.md', content: 'new' }])
+  stuck.stuck = true
+  /** A write by an agent with no journal. */
+  const writeIn = (vfs: VirtualFileSystem) =>
+    createFileTools(vfs).fs_write.execute!(
+      { path: '/a.md', content: 'theirs' },
+      { toolCallId: 'own', messages: [], context: {} },
+    )
+  void writeIn(new VirtualFileSystem({ store: stuck }))
+  const late = () => new Promise((resolve) => setTimeout(resolve, 2000, 'waited'))
+  const undoing = t.undone(id)
+  await apartInTime()
+  assert.notEqual(await Promise.race([writeIn(three), late()]), 'waited')
+  const report = (await Promise.race([undoing, late()])) as TaskUndoReport | 'waited'
+  assert.notEqual(report, 'waited')
+  assert.deepEqual(names((report as TaskUndoReport).undone), ['/a.md'])
+})
+
+test('guard: a version put back in one workspace says nothing of the same path in another', async (c) => {
+  const real = Date.now
+  let now = 1000
+  Date.now = () => now
+  c.after(() => void (Date.now = real))
+  const one = new VirtualFileSystem({ memory: true })
+  const two = new VirtualFileSystem({ memory: true })
+  const tools = { ...createFileTools(one), ...createFileTools(two, { prefix: 'docs_' }) }
+  const t = await setUp({ tools })
+  await one.write('/a.md', 'v0')
+  await two.write('/a.md', 'of the second')
+  // Written in the same millisecond as the first workspace's earlier version.
+  const inSecond = await t.run(['docs_write', { path: '/a.md', content: 'same' }])
+  now = 2000
+  const inFirst = await t.run(write('/a.md', 'v1'))
+  now = 3000
+  assert.deepEqual(names((await t.undone(inFirst)).undone), ['/a.md'])
+  // The person writes the same words, as the first workspace's version is put back.
+  await two.write('/a.md', 'same')
+  assert.deepEqual(names((await t.undone(inSecond)).changed), ['/a.md'])
+  assert.equal((await two.read('/a.md'))?.content, 'same')
+})
+
+const strangers = (): [how: string, VirtualFileSystem, VirtualFileSystem][] => {
+  const shared = new MemoryVfsStore()
+  const idb = () => new IndexedDBVfsStore({ dbName: database() })
+  const wrapper = (): VfsStore => ({
+    get: (key) => shared.get(key),
+    put: (key, file) => shared.put(key, file),
+    delete: (key) => shared.delete(key),
+    all: (prefix) => shared.all(prefix),
+  })
+  const inMemory = () => new VirtualFileSystem({ memory: true })
+  const named = (namespace: string, store: VfsStore) => new VirtualFileSystem({ store, namespace })
+  return [
+    ['two memory stores', inMemory(), inMemory()],
+    ['two IndexedDB databases', named('n', idb()), named('n', idb())],
+    ['two namespaces of one store', named('one', shared), named('two', shared)],
+    ['two namespaces of stores of a host', named('one', wrapper()), named('two', wrapper())],
+    ['a memory store and a database', inMemory(), new VirtualFileSystem({ store: idb() })],
+  ]
+}
+for (const [how, one, two] of strangers()) {
+  test(`guard: ${how}: a file of one path in each is a file of its own`, async () => {
+    const tools = { ...createFileTools(one), ...createFileTools(two, { prefix: 'docs_' }) }
+    const t = await setUp({ tools })
+    await one.write('/a.md', 'v0')
+    await two.write('/a.md', 'v0')
+    const id = await t.run(write('/a.md', 'v1'), ['docs_write', { path: '/a.md', content: 'v1' }])
+    await apartInTime()
+    await one.write('/a.md', 'by the person')
+    const report = await t.undone(id)
+    assert.deepEqual(
+      [names(report.undone), names(report.changed), report.partly],
+      [['/a.md'], ['/a.md'], []],
+    )
+    assert.equal((await two.read('/a.md'))?.content, 'v0')
+  })
+}
+
+test('guard: a file not readable before a write is told with the one it may be', async () => {
+  const one = new VirtualFileSystem({ memory: true })
+  const two = new VirtualFileSystem({ memory: true })
+  let broken = false
+  const read = two.read.bind(two)
+  two.read = async (path) => {
+    if (broken) throw new Error('not now')
+    return read(path)
+  }
+  const tools = { ...createFileTools(one), ...createFileTools(two, { prefix: 'docs_' }) }
+  const breaking = defineTool({
+    description: 'The store stops reading.',
+    inputSchema: z.object({}),
+    execute: async () => ((broken = true), 'done'),
+  })
+  const t = await setUp({ tools: { ...tools, breaking } })
+  const id = await t.run(
+    write('/a.md', 'v1'),
+    ['breaking', {}],
+    ['docs_write', { path: '/a.md', content: 'v1' }],
   )
-  assert.deepEqual(names((await t.undone(id)).undone), ['/a.md'])
-  await done()
-  assert.equal((await two.read('/a.md'))?.content, 'theirs')
+  const plan = t.tasks.undoable(id)
+  // Through a second view of what may be the same file: not offered as whole.
+  assert.deepEqual([plan?.items, names(plan?.partly ?? []), plan?.lost], [[], ['/a.md'], []])
+})
+
+// A view made for each run, as a host that notes who wrote would make one.
+test('guard: “as before” is not final while another view of the file system may have done it', async () => {
+  const base = new VirtualFileSystem({ memory: true })
+  const view = () => {
+    const own = Object.create(base) as VirtualFileSystem
+    own.write = (...args) => base.write(...args)
+    return own
+  }
+  const tools = { ...createFileTools(view()), ...createFileTools(view(), { prefix: 'docs_' }) }
+  const t = await setUp({ tools })
+  await base.write('/a.md', 'v0')
+  await apartInTime()
+  const first = await t.run(write('/a.md', 'v1'))
+  await apartInTime()
+  const second = await t.run(['docs_write', { path: '/a.md', content: 'v0' }])
+  await apartInTime()
+  const early = await t.undone(first)
+  assert.deepEqual([early.already, names(early.changed)], [[], ['/a.md']])
+  assert.deepEqual(names((await t.undone(second)).undone), ['/a.md'])
+  assert.equal((await base.read('/a.md'))?.content, 'v1')
+  // Still held: it was not given up as done.
+  assert.deepEqual(names(t.tasks.undoable(first)?.items ?? []), ['/a.md'])
 })
 
 test('guard: a thing that goes back only in part is asked about like any other', async () => {
@@ -2676,6 +2802,71 @@ test('guard: the person’s edit comes back though an earlier change may not be 
 
 // ── a lesson store of the host's own ────────────────────────────────────────
 
+test('guard: a lesson saved while its undo is being written is not written over', async () => {
+  const inner = new MemorySkillStore()
+  let held: string | undefined
+  let release = (): void => {}
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  let entered = (): void => {}
+  const writing = new Promise<void>((resolve) => (entered = resolve))
+  const store: SkillStore = {
+    list: () => inner.list(),
+    save: async (skill) => {
+      if (skill.content === held) {
+        entered()
+        await gate
+      }
+      return inner.save(skill)
+    },
+    remove: (name) => inner.remove(name),
+  }
+  const t = await setUp({ learning: { store } })
+  await t.run(lesson('one'))
+  const before = (await inner.list())[0].content
+  const id = await t.run(lesson('one', 'v1'))
+  held = before
+  const undoing = t.undone(id)
+  await writing
+  const later = t.run(lesson('one', 'v2'))
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  release()
+  await later
+  assert.deepEqual(names((await undoing).undone), ['one'])
+  assert.match((await inner.list())[0].content, /v2/)
+})
+
+test('guard: two stores of one folder take turns on a lesson', async () => {
+  const vfs = new VirtualFileSystem({ memory: true })
+  const store = new VfsSkillStore(vfs)
+  const save = store.save.bind(store)
+  let held: string | undefined
+  let release = (): void => {}
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  let entered = (): void => {}
+  const writing = new Promise<void>((resolve) => (entered = resolve))
+  store.save = async (skill) => {
+    if (skill.content === held) {
+      entered()
+      await gate
+    }
+    return save(skill)
+  }
+  const t = await setUp({ learning: { store } })
+  await t.run(lesson('one'))
+  const before = (await store.list())[0].content
+  const id = await t.run(lesson('one', 'v1'))
+  held = before
+  const undoing = t.undone(id)
+  await writing
+  const other = await setUp({ learning: { store: new VfsSkillStore(vfs) } })
+  const later = other.run(lesson('one', 'v2'))
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  release()
+  await later
+  await undoing
+  assert.match((await store.list())[0].content, /v2/)
+})
+
 const ownStore = (removesOnlyWhatItSaved?: true): SkillStore => {
   const inner = new MemorySkillStore()
   return {
@@ -2757,6 +2948,71 @@ test('guard: the card’s own Undo of an action takes its write out', async () =
   assert.deepEqual(list, [])
 })
 
+/** `tags`, with an undo that takes its time: `running` is told, and it ends at `release`. */
+const slowTags = (list: string[]) => {
+  let release = (): void => {}
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  let began = (): void => {}
+  const running = new Promise<void>((resolve) => (began = resolve))
+  const runs = { count: 0 }
+  const settings = createHostSettings({
+    actions: [
+      {
+        id: 'add_tag',
+        label: 'Add a tag',
+        input: { tag: { type: 'string' } },
+        run: ({ tag }) => {
+          list.push(String(tag))
+          return { status: 'done' as const }
+        },
+        undo: {
+          state: ({ tag }) => (list.includes(String(tag)) ? 'applied' : 'undone'),
+          run: async ({ tag }) => {
+            runs.count += 1
+            began()
+            await gate
+            list.splice(list.lastIndexOf(String(tag)), 1)
+          },
+        },
+      },
+    ],
+  })
+  return { settings, release, running, runs }
+}
+
+test('guard: an action the card’s Undo is taking back is not taken back again', async () => {
+  const list: string[] = ['other']
+  const { settings, release, running, runs } = slowTags(list)
+  const t = await withSettings(settings)
+  const id = await t.run(addTag)
+  const card = settings.changeOf('run_app_action', outputs(t, 'run_app_action')[0])!
+  const first = settings.undo(card)
+  await running
+  const second = t.undone(id)
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  release()
+  assert.equal(await first, 'undone')
+  const report = await second
+  assert.deepEqual([runs.count, list], [1, ['other']])
+  assert.deepEqual([names(report.already), report.undone], [['Add a tag'], []])
+})
+
+test('guard: an action the task’s undo is taking back is not taken back by the card too', async () => {
+  const list: string[] = ['other']
+  const { settings, release, running, runs } = slowTags(list)
+  const t = await withSettings(settings)
+  const id = await t.run(addTag)
+  const card = settings.changeOf('run_app_action', outputs(t, 'run_app_action')[0])!
+  const first = t.undone(id)
+  await running
+  const second = settings.undo(card)
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  release()
+  assert.deepEqual(names((await first).undone), ['Add a tag'])
+  assert.equal(await second, 'undone')
+  assert.deepEqual([runs.count, list], [1, ['other']])
+})
+
 // ── what is held ────────────────────────────────────────────────────────────
 
 setFlagsFromString('--expose-gc')
@@ -2784,4 +3040,33 @@ test('guard: a file written again keeps no version between the first and the las
     between.flatMap((ref) => (ref.deref() as { content: string } | undefined)?.content ?? []),
     [],
   )
+})
+
+test('guard: what is remembered of a version put back is let go with the journal', async (c) => {
+  const seam = globalThis as unknown as Record<symbol, ((memory: object) => void) | undefined>
+  const WATCH = Symbol.for('@dudko.dev/agent-web:put-back-test-watch')
+  const memories: WeakRef<object>[] = []
+  seam[WATCH] = (memory) => void memories.push(new WeakRef(memory))
+  c.after(() => void delete seam[WATCH])
+  const held = () => memories.filter((memory) => memory.deref()).length
+  const t = await setUp()
+  await t.vfs.write('/a.md', 'v0')
+  const first = await t.run(write('/a.md', 'v1'))
+  await apartInTime()
+  const second = await t.run(write('/a.md', 'v2'))
+  await apartInTime()
+  await t.undone(second)
+  await collected()
+  // The first task's change still goes by it.
+  assert.equal(held(), 1)
+  assert.deepEqual(names((await t.undone(first)).undone), ['/a.md'])
+  assert.equal(await t.text('/a.md'), 'v0')
+  await collected()
+  assert.equal(held(), 0)
+  await t.run(write('/a.md', 'v3'))
+  await collected()
+  assert.equal(held(), 1)
+  t.tasks.forgetUndo()
+  await collected()
+  assert.equal(held(), 0)
 })

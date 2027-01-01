@@ -1,4 +1,5 @@
 import {
+  createTurns,
   type ToolUndo,
   type UndoableChange,
   type UndoMade,
@@ -116,11 +117,30 @@ const markdownOf = (skill: ISkill): string =>
  * fields of a skill show, and none of that may be lost.
  */
 interface IExactLessons {
+  // The folder it writes in.
+  place: () => string
   // SKILL.md word for word (undefined: none) and the names of whatever else is in the folder.
   look: (name: string) => Promise<{ text?: string; others: string[] }>
   // Take back only what `save` wrote; the folder goes only when that leaves it empty.
   unsave: (name: string) => Promise<void>
 }
+
+/**
+ * A lesson's changes and undos take turns (`createTurns`), so an undo writes over no save it did not
+ * see: by its name in the folder a shipped file store writes in, else in the store object. Lessons
+ * of two places never wait for each other.
+ */
+const inLessonTurn = createTurns()
+const plainStores = new WeakMap<ISkillStore, number>()
+let plainCount = 0
+const placeOf = (store: ISkillStore): string => {
+  const folder = exactStores.get(store)?.place()
+  if (folder !== undefined) return folder
+  let own = plainStores.get(store)
+  if (own === undefined) plainStores.set(store, (own = ++plainCount))
+  return String(own)
+}
+
 const exactStores = new WeakMap<ISkillStore, IExactLessons>()
 
 const missing = (err: unknown): undefined => {
@@ -136,6 +156,7 @@ export class DirSkillStore implements ISkillStore {
   constructor(dir: string) {
     this.dir = dir
     exactStores.set(this, {
+      place: () => path.resolve(this.dir),
       look: async (name) => {
         const folder = path.join(this.dir, name)
         const entries = (await readdir(folder).catch(missing)) ?? []
@@ -273,6 +294,8 @@ export const createLearning = async (
           a.origin?.runId === b.origin?.runId))
     )
   }
+  const inTurn = <T>(name: string, fn: () => Promise<T>, journaled: boolean): Promise<T> =>
+    inLessonTurn(`${placeOf(store)}\n${name}`, fn, journaled)
   const storedAs = async (name: string): Promise<ISkill | undefined> =>
     (await store.list()).find((s) => s.name === name)
   /** Is this what the task's change left? A store may keep a lesson's files through a save, or not. */
@@ -327,27 +350,32 @@ export const createLearning = async (
       size: content.length + (after && before ? before.content.length : 0),
       // A new lesson is forgotten again; another is saved as it was.
       inverse: before ? SAVE_SKILL_TOOL : FORGET_SKILL_TOOL,
-      undo: async () => {
-        const now = await storedAs(name)
-        if (!left(now, before, after)) return same(now, before) ? 'already' : 'changed'
-        const exact = exactStores.get(store)
-        if (exact) {
-          const folder = await exact.look(name)
-          if (folder.text !== (after ? markdownOf(after) : undefined)) return 'changed'
-          // A file put into a new lesson's folder since makes it the person's lesson too.
-          if (!before && folder.others.some((other) => !seen.others.includes(other))) {
-            return 'changed'
-          }
-        }
-        if (before) await store.save(before)
-        else if (exact) await exact.unsave(name)
-        else await store.remove(name)
-        // Looked up after the write: the list may have changed while the store worked.
-        const at = skills.findIndex((s) => s.name === name && s.origin?.kind === 'learned')
-        if (at >= 0) skills.splice(at, 1, ...(before ? [before] : []))
-        else if (before) skills.push(before)
-        return 'undone'
-      },
+      undo: () =>
+        inTurn(
+          name,
+          async () => {
+            const now = await storedAs(name)
+            if (!left(now, before, after)) return same(now, before) ? 'already' : 'changed'
+            const exact = exactStores.get(store)
+            if (exact) {
+              const folder = await exact.look(name)
+              if (folder.text !== (after ? markdownOf(after) : undefined)) return 'changed'
+              // A file put into a new lesson's folder since makes it the person's lesson too.
+              if (!before && folder.others.some((other) => !seen.others.includes(other))) {
+                return 'changed'
+              }
+            }
+            if (before) await store.save(before)
+            else if (exact) await exact.unsave(name)
+            else await store.remove(name)
+            // Looked up after the write: the list may have changed while the store worked.
+            const at = skills.findIndex((s) => s.name === name && s.origin?.kind === 'learned')
+            if (at >= 0) skills.splice(at, 1, ...(before ? [before] : []))
+            else if (before) skills.push(before)
+            return 'undone'
+          },
+          true,
+        ),
     }
   }
 
@@ -453,20 +481,24 @@ export const createLearning = async (
         ...(fetched.length ? { fetched } : {}),
       },
     })
-    const came = await tellUndo(undo, name, skill)
-    try {
-      await store.save(skill)
-    } catch (err) {
-      await came('failed')
-      throw err
+    // What was there before is read, and the lesson written, in its turn.
+    const write = async (): Promise<void> => {
+      const came = await tellUndo(undo, name, skill)
+      try {
+        await store.save(skill)
+      } catch (err) {
+        await came('failed')
+        throw err
+      }
+      await came('done')
+      const at = skills.findIndex((s) => s.name === name)
+      if (at >= 0) {
+        skills[at] = skill
+      } else {
+        skills.push(skill)
+      }
     }
-    await came('done')
-    const at = skills.findIndex((s) => s.name === name)
-    if (at >= 0) {
-      skills[at] = skill
-    } else {
-      skills.push(skill)
-    }
+    await inTurn(name, write, !!undo)
     ;(run?.emit ?? emit)({
       type: 'skill.learned',
       name,
@@ -485,19 +517,22 @@ export const createLearning = async (
     if (found < 0) {
       return false
     }
-    const came = await tellUndo(undo, rawName, undefined)
-    try {
-      // `false`: it was not there to remove - whoever removed it, that is not this change.
-      await came((await store.remove(rawName)) === false ? 'not-done' : 'done')
-    } catch (err) {
-      await came('failed')
-      throw err
+    const remove = async (): Promise<void> => {
+      const came = await tellUndo(undo, rawName, undefined)
+      try {
+        // `false`: it was not there to remove - whoever removed it, that is not this change.
+        await came((await store.remove(rawName)) === false ? 'not-done' : 'done')
+      } catch (err) {
+        await came('failed')
+        throw err
+      }
+      // Looked up again: the list may have changed while the store worked.
+      const at = find()
+      if (at >= 0) {
+        skills.splice(at, 1)
+      }
     }
-    // Looked up again: the list may have changed while the store worked.
-    const at = find()
-    if (at >= 0) {
-      skills.splice(at, 1)
-    }
+    await inTurn(rawName, remove, !!undo)
     ;(runContext.getStore()?.emit ?? emit)({ type: 'skill.forgotten', name: rawName })
     return true
   }

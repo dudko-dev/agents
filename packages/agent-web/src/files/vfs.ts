@@ -1,3 +1,4 @@
+import type { UndoWorkspace } from '../agent/task-undo-shared.js'
 import { postStorageChangeFrom } from '../sync/notices.js'
 import { currentTab, type Tab } from '../sync/tab.js'
 import { IndexedDBVfsStore, MemoryVfsStore, takeFromMemory, type VfsStore } from './store.js'
@@ -307,20 +308,45 @@ export class VirtualFileSystem {
 
 /**
  * Which files a file system is of, for the undo of a task, which must never put the text of one
- * workspace's file into another's. Two share an answer only where it is certain that they are one:
+ * workspace's file into another's. Two share an `id` only where it is certain that they are one:
  * file systems with the package's own way to their files, over one store object - or over the
  * shipped IndexedDB store as it is, by its database. A view, a subclass or a proxy that goes any
- * other way is a workspace of its own, and so is an object a host made itself.
+ * other way is a workspace of its own, and so is an object a host made itself. `at` is what is known
+ * of where the files are, to tell apart two that certainly are not one. Settled the first time it is
+ * asked: one object is one workspace for its life.
  */
-export const workspaceIdOf = (vfs: VirtualFileSystem): string => {
+export const workspaceOf = (vfs: VirtualFileSystem): WorkspaceOf => {
+  let known = workspaces.get(vfs)
+  if (!known) workspaces.set(vfs, (known = identify(vfs)))
+  return known
+}
+
+interface WorkspaceOf {
+  id: string
+  at: UndoWorkspace
+}
+
+const workspaces = new WeakMap<VirtualFileSystem, WorkspaceOf>()
+
+const identify = (vfs: VirtualFileSystem): WorkspaceOf => {
   if (!doesAs(vfs, VirtualFileSystem.prototype, ['read', 'write', 'delete', 'key'])) {
-    return JSON.stringify([ownId(vfs)])
+    return { id: JSON.stringify([ownId(vfs)]), at: {} }
   }
   const store = vfs[STORE]
   // What it puts before a path: the namespace it really uses.
-  const prefix = (vfs as unknown as { key(path: string): string }).key('')
+  const namespace = (vfs as unknown as { key(path: string): string }).key('')
   const shipped =
     Object.getPrototypeOf(store) === IndexedDBVfsStore.prototype &&
     doesAs(store, IndexedDBVfsStore.prototype, ['get', 'put', 'delete', 'use'])
-  return JSON.stringify([shipped ? `idb:${store.dbName}` : ownId(store), prefix])
+  // One database by its name, and a memory store as it is by itself: of any other store it is not
+  // known what is behind it.
+  const inMemory =
+    Object.getPrototypeOf(store) === MemoryVfsStore.prototype &&
+    doesAs(store, MemoryVfsStore.prototype, ['get', 'put', 'delete'])
+  const backend =
+    store instanceof IndexedDBVfsStore ? `idb:${store.dbName}` : inMemory ? ownId(store) : undefined
+  return {
+    id: JSON.stringify([shipped ? `idb:${store.dbName}` : ownId(store), namespace]),
+    at: backend === undefined ? { namespace } : { backend, namespace },
+  }
 }
