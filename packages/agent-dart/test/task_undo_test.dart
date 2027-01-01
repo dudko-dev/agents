@@ -4503,13 +4503,15 @@ void main() {
       expect((await one.read('/a.md'))?.content, 'v0');
     });
 
-    test(
-      'guard: where it is not certain that two are one, nothing is said to be as before',
-      () async {
-        // A store of the host's own: two file systems over it may or may not be one workspace.
-        final store = _OwnFiles();
-        final one = VirtualFileSystem(store: store);
-        final two = VirtualFileSystem(store: store);
+    final memory = MemoryVfsStore();
+    final own = _OwnFiles();
+    for (final (which, one, two) in [
+      // A store of the host's own: two file systems over it may or may not be one workspace.
+      ("a store of the host's own", VirtualFileSystem(store: own), VirtualFileSystem(store: own)),
+      // The same of a class of the host's own over the store in memory.
+      ("file systems of the host's own", _Vfs(store: memory), _Vfs(store: memory)),
+    ]) {
+      test('guard: over $which, nothing is said to be as before that may not be', () async {
         final t = await _setUp(
           fileTools: false,
           tools: {
@@ -4530,8 +4532,8 @@ void main() {
         final later = await t.undone(third);
         expect([later.already, later.undone], everyElement(isEmpty));
         expect((await one.read('/a.md'))?.content, 'A');
-      },
-    );
+      });
+    }
 
     test('guard: a change through the other set of tools waits for the undo under way', () async {
       final store = MemoryVfsStore();
@@ -4718,12 +4720,13 @@ void main() {
       });
     }
 
-    for (final says in [false, true]) {
-      final what = says
-          ? 'one that says its remove takes only what it saved'
-          : 'one that says nothing';
+    for (final (what, make, says) in [
+      ('one that says nothing', () => _SilentStore(), false),
+      ('one that says its remove takes only what it saved', () => _SayingStore(), true),
+      ('one that says its remove takes more', () => _SayingStore(false), false),
+    ]) {
       test("guard: a new or forgotten lesson of a host's store, $what", () async {
-        final store = says ? _SayingStore() : _SilentStore();
+        final store = make();
         store
           ..save(_kept('kept'))
           ..save(_kept('rewritten'));
@@ -5192,6 +5195,8 @@ class _SilentStore implements SkillStore {
 }
 
 class _SayingStore extends _SilentStore implements RemovesOnlyWhatItSaved {
+  _SayingStore([this.removesOnlyWhatItSaved = true]);
+
   @override
-  bool get removesOnlyWhatItSaved => true;
+  final bool removesOnlyWhatItSaved;
 }
