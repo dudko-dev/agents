@@ -345,18 +345,25 @@ pub fn create_file_tools(vfs: Arc<VirtualFileSystem>, opts: &FileToolsOptions) -
                             }
                             body = before.content + &body;
                         }
-                        let names = named(ctx.run.as_ref().and_then(|r| r.file_names(&fs)), &made);
-                        let write = fs.write(&path, body.as_str(), mime_type.as_deref(), None);
-                        let info = change_file(
-                            &fs,
-                            &path,
-                            Some(&body),
-                            undo.as_ref(),
-                            None,
-                            &names,
-                            write,
-                        )
-                        .await?;
+                        let mime = mime_type.as_deref();
+                        // Only what is kept for an undo needs the text after the write.
+                        let info = match &undo {
+                            None => fs.write(&path, body, mime, None).await?,
+                            Some(undo) => {
+                                let mounted = ctx.run.as_ref().and_then(|r| r.file_names(&fs));
+                                let write = fs.write(&path, body.as_str(), mime, None);
+                                change_file(
+                                    &fs,
+                                    &path,
+                                    Some(&body),
+                                    Some(undo),
+                                    None,
+                                    &named(mounted, &made),
+                                    write,
+                                )
+                                .await?
+                            }
+                        };
                         if let Some(run) = &ctx.run {
                             run.emit(AgentEvent::FileWritten {
                                 path: info.path.clone(),

@@ -1308,7 +1308,8 @@ from its record instead of asking for it again.
 
 A run given a journal keeps what it takes to put its changes back. It is off by default: without
 one nothing is kept, and what a model is sent is the same. An `UndoDesk` holds the journals, one
-per task of yours (the id is yours):
+per task of yours: the id is yours, and `open` gives the same journal for an id it already holds
+(`drop_task` first, to start a task over).
 
 ```rust,no_run
 # use dudko_agent::{Agent, RunOptions, TaskUndoOptions, create_undo_desk, render_task_undo};
@@ -1438,14 +1439,16 @@ as one version.
 the `tool.approval-requested` event) is `true` when it can be undone, and `false` (left out of the
 event) when it cannot - also when the earlier version does not fit the limits. A host that runs
 some writes without asking because they can be taken back decides by this field. A call that was
-allowed as undoable and no longer can be by the time it runs fails with nothing done. What the
+allowed as undoable and no longer can be by the time it runs fails with nothing done, on a run
+resumed later too: one resumed without a journal (after a restart, say) does not make it. What the
 way back takes counts too: where your rules refuse `fs_delete`, writing a new file is not
 undoable, and writing one that was there is.
 
 **What your rules refuse** is not put back behind their back: give `undoable` and `undo` an
 `UndoDenies` (`Arc::new(|tool| …)`, `true` for a tool you refuse). A change that takes such a tool
 is kept back, and so are the earlier changes of its thing, which are reached only through it; the
-later ones go back. The thing is listed as `denied`, and as `partly` when some of it went back.
+later ones go back. A report names a thing once: as `partly` when some of it went back, else by
+what came of it - `denied` only where nothing else did, so it hides no `changed` or `failed`.
 
 **An undo** stops the task's runs first and waits for them (`wait_ms`), then puts back its own
 changes, the last first. The task is closed: it changes nothing more, and a run given its journal
@@ -1459,12 +1462,21 @@ read: left alone, ask again), `denied`, `unavailable`, `failed` (another `undo` 
 again, so have yours look at what is there before it acts), `lost` (no earlier version kept: the
 thing is left as it is, and an older version of it is not put in its place), `irreversible`, and
 `before` (changes an earlier undo put back, not touched again).
+A call whose result comes later (`defer_result`, or a helper it started that waits for an answer)
+is settled when the answer is in. An undo before that lists what it changed as `busy`; the task is
+closed then, so no answer can reach the call, and the next undo puts it back as it finds it.
 `render_task_undo` says it in English. `desk.undone(id)` is set once an undo has put something
 back: how many changes went back and how many did not.
 
 **Limits.** In memory only: after a restart nothing can be undone. 8 000 000 characters of saved
-versions a task, 24 000 000 in all, 200 changes a task, 24 hours (`TaskUndoOptions`);
-`drop_task` lets go of a task you no longer have, and dropping the desk lets go of all. The journal is the host's: `undo` asks nobody, so
+versions a task, 24 000 000 in all, 200 changes a task, 24 hours (`TaskUndoOptions`; a computer's
+sleep counts). `drop_task` lets go of a task you no longer have, and dropping the desk lets go of
+all, what a journal or a run you still hold had kept too. **Drop the tasks you no longer offer to
+undo:** nothing else lets go of a finished one. Its versions take the room all tasks share until
+they expire, and while that room is full a new change is not undoable; its journal, with the names
+and calls it saw, stays until `drop_task`, however many there are.
+
+The journal is the host's: `undo` asks nobody, so
 ask the person first, and give it the plan you showed them, so that nothing written after that is
 taken back unseen. The undo goes straight to the file system and the skill store - it does not
 pass the consent gate, and it emits no event.
@@ -2120,10 +2132,16 @@ None of these is in the public API:
 - **Undoing a task is a desk of journals, not a task board.** This crate has no board, so the host
   names its tasks (`UndoDesk::open`) and hands a run the journal (`RunOptions.undo`), in place of
   the cores' `createTaskBoard({ undo })`; `undo`, `undoable`, `undone`, `forget_undo` and the limits
-  are the board's. There is no `task_undo` tool, so no model can ask for an undo. There are no
-  app settings (`createHostSettings`), so nothing of that kind is recorded. A write that a tool of
-  yours makes while a child runs on a worker is not recorded, and the call that started the child
-  is what is counted as one that cannot be undone.
+  are the board's. The desk has no `keepFinished`: the host drops its tasks. There is no
+  `task_undo` tool, so no model can ask for an undo. There are no app settings
+  (`createHostSettings`), so nothing of that kind is recorded, and a setting or action of your own
+  tool that looks as before because a later task changed it is held like a file. A write that a
+  tool of yours makes while a child runs on a worker is not recorded, and the call that started
+  the child is what is counted as one that cannot be undone.
+- **Undo across a parked run.** A call that waits for its result from outside the run is settled
+  by the answer (the cores count it as one that may or may not have taken effect), and a call
+  approved on a card that said `undoable` is not made on a resume that cannot keep it: the call
+  journal's answer entry carries `undoable`.
 
 - **The sandbox's guest runs on a thread, not in a worker that can be terminated.** The cores'
   hard stop is a terminated worker; a thread cannot be killed, so at `timeout_ms` + 1 s the

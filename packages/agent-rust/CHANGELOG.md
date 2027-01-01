@@ -15,8 +15,9 @@
   did").
 - `SkillStore::removes_only_what_it_saved` (default `false`, `true` for `MemorySkillStore`): a new
   or forgotten lesson is undoable only in a store that says so.
-- For code that builds or matches these public types field by field: `RunOptions` gains `undo`,
-  `ToolApprovalRequest` gains `undoable`, and `AgentEvent::ToolApprovalRequested` gains `undoable`.
+- **Breaking**, so the release that carries this is a minor: for code that builds or matches these
+  public types field by field, `RunOptions` gains `undo`, `ToolApprovalRequest` gains `undoable`,
+  `AgentEvent::ToolApprovalRequested` gains `undoable`, and `JournalApproval` gains `undoable`.
 
 ## 0.7.0
 

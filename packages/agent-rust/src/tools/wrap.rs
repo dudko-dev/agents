@@ -989,11 +989,11 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                             )
                             && !matches!(&answered, Ok(o) if crate::tiers::is_replayed_tool_output(o))
                         {
-                            let failed = match &answered {
-                                Ok(output) => output.as_str() == Some(PENDING_OUTPUT),
-                                Err(_) => true,
+                            let done = match &answered {
+                                Ok(output) if output.as_str() == Some(PENDING_OUTPUT) => None,
+                                answered => Some(answered.is_ok()),
                             };
-                            undo.replayed(&journal.item_id_of(at), &name, label.as_deref(), failed);
+                            undo.replayed(&journal.item_id_of(at), &name, label.as_deref(), done);
                         }
                         if !read_only
                             && let Ok(output) = &answered
@@ -1147,12 +1147,29 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                         }
                         shared.counter.count()?;
                     }
+                    // A card about this very call said it can be undone: that holds, asked
+                    // again or not ("always allow" lets a call through unasked).
+                    if !told && let Some(c) = &call {
+                        let cards = c.scope.told_undoable(&c.call);
+                        if !cards.is_empty() {
+                            let shown = shared.shown_input(&name, &input).await;
+                            let hash = crate::agent::journal::journal_hash(
+                                &serde_json::json!({"kind": "tool", "tool": name, "input": shown}),
+                            );
+                            told = cards.contains(&hash.as_str());
+                        }
+                    }
+                    // Allowed as one that can be undone, and nothing here keeps it: not made.
+                    if told && !read_only && (shared.undo.is_none() || undo_check.is_none()) {
+                        return Err(Error::msg(crate::undo::NOT_KEPT));
+                    }
                     let item_id = match (&journal, &at) {
                         (Some(j), Some(at)) => Some(j.item_id_of(at)),
                         _ => None,
                     };
                     // A call that may change something is on the undo journal from here: once
                     // the task was undone it is not made at all.
+                    let key = item_id.clone();
                     let open = match &shared.undo {
                         Some(undo) if !read_only => Some(undo.begin(
                             &name,
@@ -1190,7 +1207,20 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                     )
                     .await;
                     if let Some(open) = open {
-                        open.end(out.is_ok());
+                        // Its result comes later - from outside the run, or from a run parked
+                        // inside it: what it changed waits for that.
+                        // A call that cannot defer is refused: it failed.
+                        let waits = match &out {
+                            Err(Error::Deferred { .. }) => journaled,
+                            Err(Error::RunParked) => true,
+                            _ => at
+                                .as_ref()
+                                .is_some_and(|a| a.call.child_parked.load(Ordering::SeqCst)),
+                        };
+                        match &key {
+                            Some(key) if waits => open.park(key),
+                            _ => open.end(out.is_ok()),
+                        }
                     }
                     if let Some(begun) = &begun
                         && let Some(w) = shared.step_writes.lock().unwrap().as_mut()

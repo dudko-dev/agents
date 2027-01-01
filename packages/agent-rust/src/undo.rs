@@ -31,7 +31,7 @@ use std::future::Future;
 use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 use tokio::sync::watch;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
@@ -490,7 +490,10 @@ impl Desk {
     fn next_expiry(&self) -> Option<Instant> {
         self.all()
             .iter()
-            .filter_map(|j| j.state.lock().unwrap().changes.iter().map(|c| c.at).min())
+            .filter_map(|j| {
+                let st = j.state.lock().unwrap();
+                st.changes.iter().map(|c| c.at.mono).min()
+            })
             .min()
             .and_then(|at| at.checked_add(self.budget.limits.max_age))
     }
@@ -527,6 +530,16 @@ impl Desk {
     }
 }
 
+/// A journal or a run still held lets go of its versions with the desk: nothing could undo from
+/// them any more, and nothing would expire them.
+impl Drop for Desk {
+    fn drop(&mut self) {
+        for journal in self.all() {
+            journal.forget();
+        }
+    }
+}
+
 /// A thing with its identity: its name, or the key that tells two things of one name apart.
 #[derive(Debug, Clone)]
 struct Thing {
@@ -543,7 +556,7 @@ struct Change {
     /// The call that made it.
     call: Option<u64>,
     size: usize,
-    at: Instant,
+    at: Recorded,
     /// What was recorded, with its way back, for a later change of the thing to go on from.
     source: UndoableChange,
     undo: UndoFn,
@@ -553,6 +566,28 @@ struct Change {
     order: u64,
 }
 
+/// When a version was recorded, on both clocks: the monotonic one may not count the time a host
+/// was suspended, and the wall clock can be set back.
+#[derive(Clone, Copy)]
+struct Recorded {
+    mono: Instant,
+    wall: SystemTime,
+}
+
+impl Recorded {
+    fn now() -> Self {
+        Recorded {
+            mono: Instant::now(),
+            wall: SystemTime::now(),
+        }
+    }
+
+    /// By either clock.
+    fn held_for(&self, age: Duration) -> bool {
+        self.mono.elapsed() >= age || self.wall.elapsed().is_ok_and(|held| held >= age)
+    }
+}
+
 /// A change whose outcome has not been said.
 enum Unsettled {
     /// A kept one, with the earlier one it took the place of: that one holds again where this
@@ -560,6 +595,17 @@ enum Unsettled {
     Kept(Option<Box<Change>>),
     /// One with no version kept: its thing is lost once it is known to be made.
     Awaiting { thing: Thing, call: Option<u64> },
+}
+
+/// A call that waits for its result from outside the run: what of it is not settled yet.
+struct Parked {
+    tool: String,
+    label: Option<String>,
+    counted: bool,
+    doubted: bool,
+    /// The numbers of the changes it recorded, and the things they are of.
+    mine: Vec<u64>,
+    things: Vec<ThingId>,
 }
 
 struct Fixed {
@@ -587,6 +633,8 @@ struct State {
     next_run: u64,
     /// The calls (their places in the run's call journal) this journal saw made.
     seen: HashSet<String>,
+    /// Those of them that wait for their result.
+    parked: HashMap<String, Parked>,
     chars: usize,
     /// Changes recorded in all.
     recorded: u64,
@@ -606,6 +654,24 @@ struct State {
 }
 
 impl State {
+    /// `call` goes on from the one that waited: its changes are this call's now.
+    fn resume(&mut self, call: &mut CallState, parked: Parked) {
+        call.doubted = parked.doubted;
+        for c in &mut self.changes {
+            if parked.mine.contains(&c.n) {
+                c.call = call.open;
+            }
+        }
+        for (n, u) in &mut self.unsettled {
+            if parked.mine.contains(n)
+                && let Unsettled::Awaiting { call: of, .. } = u
+            {
+                *of = call.open;
+            }
+        }
+        call.mine = parked.mine;
+    }
+
     /// Whether a change of the thing with no version kept may still have been made.
     fn waiting(&self, id: &ThingId) -> bool {
         self.unsettled
@@ -687,7 +753,8 @@ impl Journal {
     /// `None`: it does not fit. Takes the journal's lock, and calls the change's `join`
     /// without it.
     fn place(&self, size: usize, of: Option<&UndoableChange>) -> Option<Place> {
-        // What is too old is let go first: the watch may be late where a computer slept.
+        // What is too old is let go first: the watch waits on the monotonic clock, which is
+        // late where a computer slept.
         self.sweep_all();
         let thing = of.map(UndoableChange::thing);
         let last = match (of, &thing) {
@@ -820,7 +887,7 @@ impl Journal {
     fn sweep(&self) {
         let max_age = self.budget.limits.max_age;
         let mut st = self.state.lock().unwrap();
-        while let Some(at) = st.changes.iter().position(|c| c.at.elapsed() >= max_age) {
+        while let Some(at) = st.changes.iter().position(|c| c.at.held_for(max_age)) {
             self.give_up(&mut st, at);
         }
     }
@@ -842,12 +909,9 @@ impl Journal {
     }
 
     /// Whether a later change of another task still holds this thing: what looks as before now
-    /// may be that change's doing, and undoing it brings this one back. A setting and an app
-    /// action tell of this themselves (their names here are labels).
+    /// may be that change's doing, and undoing it brings this one back. Of every kind: nothing
+    /// but the desk need know of the other task.
     fn changed_later(&self, order: u64, id: &ThingId) -> bool {
-        if matches!(id.0, TaskUndoKind::Setting | TaskUndoKind::Action) {
-            return false;
-        }
         let Some(desk) = self.desk.upgrade() else {
             return false;
         };
@@ -897,21 +961,27 @@ impl Journal {
         // What a call still going may yet write, or wrote after the plan was read, is not put
         // back, nor are its earlier versions.
         let (busy, refused, order) = {
-            let st = self.state.lock().unwrap();
+            let mut st = self.state.lock().unwrap();
             let going = |call: &Option<u64>| call.is_some_and(|id| st.open.contains(&id));
-            let awaited = st.unsettled.values().filter_map(|u| match u {
-                Unsettled::Awaiting { thing, call } if going(call) => Some(thing),
+            // A call that waits for its result may yet change, from outside, what it recorded.
+            let waits = |n: &u64| st.parked.values().any(|p| p.mine.contains(n));
+            let waited = |id: &ThingId| st.parked.values().any(|p| p.things.contains(id));
+            let awaited = st.unsettled.iter().filter_map(|(n, u)| match u {
+                Unsettled::Awaiting { thing, call } if going(call) || waits(n) => Some(thing),
                 _ => None,
             });
             let busy: Vec<Thing> = st
                 .changes
                 .iter()
-                .filter(|c| going(&c.call) || c.n > up_to)
+                .filter(|c| going(&c.call) || c.n > up_to || waited(&c.thing.id))
                 .map(|c| &c.thing)
                 .chain(awaited)
                 .cloned()
                 .collect();
             let order: Vec<u64> = st.changes.iter().rev().map(|c| c.n).collect();
+            // No run goes on under an undone task, so no answer reaches a call that waits: this
+            // undo leaves what it recorded, and the next one puts it back.
+            st.parked.clear();
             (busy, st.refused(denies.as_ref()), order)
         };
         let mut undone = vec![];
@@ -967,7 +1037,8 @@ impl Journal {
             }
         }
         // One thing changed several times is told of once: as put back in part where one step
-        // was put back and another was not, else by the worst that came of it.
+        // was put back and another was not, else by the worst that came of it. What the rules
+        // keep back comes after what went wrong: it hides no change and no failure.
         let st = self.state.lock().unwrap();
         let worse: HashSet<&ThingId> = busy
             .iter()
@@ -993,17 +1064,10 @@ impl Journal {
             .collect();
         let partly = pick(&in_part);
         let busy = pick(&busy);
-        // Named also where later changes of it went back: what the rules keep is told.
-        pick(&denied);
-        let mut seen = HashSet::new();
-        let denied: Vec<TaskUndoItem> = denied
-            .iter()
-            .filter(|thing| seen.insert(&thing.id))
-            .map(|thing| thing.item.clone())
-            .collect();
         let failed = pick(&failed);
         let changed = pick(&changed);
         let unavailable = pick(&unavailable);
+        let denied = pick(&denied);
         let lost = pick(&st.lost);
         TaskUndoReport {
             undone: pick(&undone),
@@ -1113,7 +1177,7 @@ impl CallUndo {
                     call: open,
                     size: place.size,
                     // The age of the oldest version it holds.
-                    at: replaced.as_ref().map_or_else(Instant::now, |c| c.at),
+                    at: replaced.as_ref().map_or_else(Recorded::now, |c| c.at),
                     source,
                     undo,
                     n,
@@ -1186,6 +1250,40 @@ impl CallUndo {
         }
     }
 
+    /// The call is not over: its result comes later, from outside the run. What it changed
+    /// waits for that, and no undo waits for the call.
+    fn park(&self, key: &str) {
+        let mut call = self.state.lock().unwrap();
+        if call.over {
+            return;
+        }
+        call.over = true;
+        let mine = std::mem::take(&mut call.mine);
+        let mut st = self.journal.state.lock().unwrap();
+        if let Some(open) = call.open {
+            st.open.remove(&open);
+        }
+        let things = st
+            .changes
+            .iter()
+            .filter(|c| mine.contains(&c.n))
+            .map(|c| c.thing.id.clone())
+            .collect();
+        st.parked.insert(
+            key.to_string(),
+            Parked {
+                tool: self.tool.clone(),
+                label: self.label.clone(),
+                counted: self.counted,
+                doubted: call.doubted,
+                mine,
+                things,
+            },
+        );
+        drop(st);
+        self.journal.bump();
+    }
+
     /// The call is over: `done`, or it failed or never answered and may have taken effect.
     fn end(&self, done: bool) {
         let mut call = self.state.lock().unwrap();
@@ -1231,6 +1329,11 @@ impl OpenUndo {
 
     pub(crate) fn end(self, done: bool) {
         self.0.end(done);
+    }
+
+    /// `key`: the call's place in the run's call journal, where its result will be answered.
+    pub(crate) fn park(self, key: &str) {
+        self.0.park(key);
     }
 }
 
@@ -1335,6 +1438,8 @@ impl TaskUndoJournal {
         if st.closed {
             return Err(Error::msg(UNDONE));
         }
+        // Made again by a resume, it is waited for no longer.
+        let parked = key.and_then(|k| st.parked.remove(k));
         // Run again by a resume of the run: it is one call.
         let again = key.is_some_and(|k| !st.seen.insert(k.to_string()));
         let counted = !declared && !again;
@@ -1345,8 +1450,14 @@ impl TaskUndoJournal {
             f.unsure += 1;
         }
         let mut call = CallState::default();
+        let mut counted = counted;
         if declared {
             CallUndo::going(&mut call, &mut st);
+        }
+        // The one that waited goes on: what it was counted as and recorded is this call's.
+        if let Some(parked) = parked {
+            counted = parked.counted;
+            st.resume(&mut call, parked);
         }
         drop(st);
         Ok(OpenUndo(Arc::new(CallUndo {
@@ -1359,14 +1470,34 @@ impl TaskUndoJournal {
         })))
     }
 
-    /// A call answered from the run's call journal on a resume. One this journal never saw made
-    /// (an earlier process made it) cannot be undone from here.
-    pub(crate) fn replayed(&self, key: &str, tool: &str, label: Option<&str>, failed: bool) {
+    /// A call answered from the run's call journal on a resume - `done`: well or not; `None`:
+    /// it waits for its result still. One that waited and is answered is settled. One this
+    /// journal never saw made (an earlier process made it) cannot be undone from here.
+    pub(crate) fn replayed(&self, key: &str, tool: &str, label: Option<&str>, done: Option<bool>) {
         let mut st = self.0.state.lock().unwrap();
+        if let Some(done) = done
+            && let Some(parked) = st.parked.remove(key)
+        {
+            let mut call = CallState::default();
+            let counted = parked.counted;
+            let (tool, label) = (parked.tool.clone(), parked.label.clone());
+            st.resume(&mut call, parked);
+            drop(st);
+            CallUndo {
+                journal: self.0.clone(),
+                tool,
+                label,
+                told: false,
+                counted,
+                state: Mutex::new(call),
+            }
+            .end(done);
+            return;
+        }
         if st.seen.insert(key.to_string()) {
             let f = st.fixed_mut(tool, label);
             f.calls += 1;
-            f.unsure += u64::from(failed);
+            f.unsure += u64::from(done != Some(true));
         }
     }
 }
@@ -1420,25 +1551,20 @@ pub fn create_undo_desk(options: TaskUndoOptions) -> Result<UndoDesk> {
 }
 
 impl UndoDesk {
-    /// The journal of a new task. An id opened again starts a new journal, and what the one
-    /// before kept is let go of.
+    /// The journal of a task: a new one for an id the desk does not hold, else the one it holds,
+    /// with what that kept - and undone or forgotten, if it was. [`UndoDesk::drop_task`] first,
+    /// to start a task over.
     pub fn open(&self, id: &str) -> TaskUndoJournal {
-        let journal = Arc::new(Journal {
-            budget: self.0.budget.clone(),
-            desk: Arc::downgrade(&self.0),
-            state: Mutex::default(),
-            ended: watch::channel(0).0,
+        let mut journals = self.0.journals.lock().unwrap();
+        let journal = journals.entry(id.to_string()).or_insert_with(|| {
+            Arc::new(Journal {
+                budget: self.0.budget.clone(),
+                desk: Arc::downgrade(&self.0),
+                state: Mutex::default(),
+                ended: watch::channel(0).0,
+            })
         });
-        let old = self
-            .0
-            .journals
-            .lock()
-            .unwrap()
-            .insert(id.to_string(), journal.clone());
-        if let Some(old) = old {
-            old.forget();
-        }
-        TaskUndoJournal(journal)
+        TaskUndoJournal(journal.clone())
     }
 
     /// What [`UndoDesk::undo`] would try, for a consent card (`undoable`). `denies`: the tools
@@ -1782,6 +1908,29 @@ mod tests {
         assert_eq!(Arc::strong_count(&version), 1);
     }
 
+    /// A host may keep a task's journal, and a run may still hold it, after the desk is gone:
+    /// nothing could undo from it, and nothing would expire it.
+    #[tokio::test]
+    async fn guard_a_desk_dropped_lets_go_of_what_a_held_journal_kept() {
+        let desk = desk(TaskUndoOptions::default());
+        let journal = desk.open("t");
+        let version = Arc::new(());
+        let held = version.clone();
+        let change = UndoableChange::new(TaskUndoKind::File, "/a", 1, move || {
+            let _held = &held;
+            async { Ok(UndoOutcome::Undone) }
+        });
+        call(&journal, change).unwrap();
+        tokio::task::yield_now().await;
+        drop(desk);
+        assert_eq!(Arc::strong_count(&version), 1);
+        // And nothing more is kept through the handle.
+        let taken = Arc::new(AtomicU32::new(0));
+        assert!(!room(&journal).fits(1, TaskUndoKind::File, "/b"));
+        call(&journal, back("/b", 1, &taken)).unwrap();
+        assert!(journal.0.state.lock().unwrap().changes.is_empty());
+    }
+
     #[test]
     fn guard_a_limit_of_zero_is_refused() {
         let zero = [
@@ -1853,6 +2002,23 @@ mod tests {
         assert_eq!(held(&desk), 0);
     }
 
+    /// A host that slept: the monotonic clock stood still, the day went on.
+    #[tokio::test(start_paused = true)]
+    async fn guard_the_day_counts_the_time_a_host_slept() {
+        let desk = desk(TaskUndoOptions {
+            max_age_ms: Some(50),
+            ..Default::default()
+        });
+        let taken = Arc::new(AtomicU32::new(0));
+        call(&desk.open("t"), back("/a", 10, &taken)).unwrap();
+        // Only the wall clock moves.
+        std::thread::sleep(Duration::from_millis(100));
+        let plan = desk.undoable("t", None).unwrap();
+        assert!(plan.items.is_empty(), "{plan:?}");
+        assert_eq!(names(&plan.lost), ["/a"]);
+        assert_eq!(held(&desk), 0);
+    }
+
     #[test]
     fn guard_the_room_of_the_tasks_is_shared_and_given_back() {
         let desk = desk(TaskUndoOptions {
@@ -1877,13 +2043,42 @@ mod tests {
         desk.drop_task("a");
         assert_eq!(held(&desk), 0);
         assert!(desk.undoable("a", None).is_none());
-        // Opened again, the old journal is let go of and keeps nothing more.
+        // Dropped and opened anew, the old handle keeps nothing more.
         let c = desk.open("c");
         call(&c, back("/c", 50, &taken)).unwrap();
+        desk.drop_task("c");
         desk.open("c");
-        assert_eq!(held(&desk), 0);
         call(&c, back("/c2", 5, &taken)).unwrap();
-        assert_eq!(held(&desk), 0, "the replaced journal takes nothing");
+        assert_eq!(held(&desk), 0, "a dropped journal takes nothing");
+    }
+
+    #[tokio::test]
+    async fn guard_an_id_opened_again_is_the_same_journal() {
+        let desk = desk(TaskUndoOptions::default());
+        let taken = Arc::new(AtomicU32::new(0));
+        let first = desk.open("t");
+        call(&first, back("/a", 10, &taken)).unwrap();
+        let run = first.running(CancellationToken::new());
+        let again = desk.open("t");
+        call(&again, back("/b", 5, &taken)).unwrap();
+        // What was kept is there still, and a run on the first handle is the task's.
+        let plan = desk.undoable("t", None).unwrap();
+        assert_eq!(names(&plan.items), ["/b", "/a"]);
+        assert!(plan.lost.is_empty());
+        assert_eq!(held(&desk), 15);
+        drop(run);
+        desk.undo("t", None, None).await.unwrap();
+        // An undone task stays undone, and a forgotten one forgotten.
+        assert!(
+            desk.open("t")
+                .begin("fs_write", Some("fs_write"), true, false, None)
+                .is_err()
+        );
+        desk.forget_undo(Some("u"));
+        desk.open("v");
+        desk.forget_undo(Some("v"));
+        call(&desk.open("v"), back("/c", 1, &taken)).unwrap();
+        assert_eq!(held(&desk), 0);
     }
 
     #[tokio::test]
@@ -2122,8 +2317,8 @@ mod tests {
             (File, "x", true, 2),
             (Lesson, "x", true, 2),
             (Other, "x", true, 2),
-            (Setting, "x", true, 1),
-            (Action, "x", true, 1),
+            (Setting, "x", true, 2),
+            (Action, "x", true, 2),
             (File, "y", true, 1),
             (File, "x", false, 1),
         ] {
@@ -2147,6 +2342,43 @@ mod tests {
                 "{kind:?} {later_name} {another}"
             );
         }
+    }
+
+    /// A host's setting, with no history of its own behind it: only the desk knows that a later
+    /// task changed it too.
+    #[tokio::test]
+    async fn guard_a_setting_a_later_task_changed_back_is_not_let_go_of() {
+        let value = Arc::new(Mutex::new("dark"));
+        let set = |to: &'static str| {
+            let before = std::mem::replace(&mut *value.lock().unwrap(), to);
+            let value = value.clone();
+            UndoableChange::new(TaskUndoKind::Setting, "theme", 1, move || {
+                let value = value.clone();
+                async move {
+                    let mut now = value.lock().unwrap();
+                    Ok(match *now {
+                        v if v == before => UndoOutcome::Already,
+                        v if v == to => {
+                            *now = before;
+                            UndoOutcome::Undone
+                        }
+                        _ => UndoOutcome::Changed,
+                    })
+                }
+            })
+        };
+        let desk = desk(Default::default());
+        let (a, b) = (desk.open("a"), desk.open("b"));
+        call(&a, set("light")).unwrap();
+        call(&b, set("dark")).unwrap();
+        // It looks as before the first task, which is the second's doing.
+        let report = desk.undo("a", None, None).await.unwrap();
+        assert_eq!(names(&report.changed), ["theme"], "{report:?}");
+        assert!(report.already.is_empty());
+        desk.undo("b", None, None).await.unwrap();
+        assert_eq!(*value.lock().unwrap(), "light");
+        desk.undo("a", None, None).await.unwrap();
+        assert_eq!(*value.lock().unwrap(), "dark");
     }
 
     #[tokio::test]
@@ -2227,9 +2459,9 @@ mod tests {
             .begin("send", None, false, false, Some("p_1"))
             .unwrap()
             .end(true);
-        journal.replayed("p_1", "send", None, false);
-        journal.replayed("p_2", "send", None, true);
-        journal.replayed("p_2", "send", None, true);
+        journal.replayed("p_1", "send", None, Some(true));
+        journal.replayed("p_2", "send", None, None);
+        journal.replayed("p_2", "send", None, Some(false));
         journal
             .begin("send", None, false, false, Some("p_2"))
             .unwrap()
@@ -2450,6 +2682,78 @@ mod tests {
         going.end(true);
         let report = desk.undo("t", None, None).await.unwrap();
         assert_eq!(names(&report.lost), ["/big"]);
+    }
+
+    /// Undo two changes of one thing, the earlier of which the rules refuse.
+    async fn refused_then(later: fn() -> Result<UndoOutcome>) -> TaskUndoReport {
+        let desk = desk(TaskUndoOptions::default());
+        let taken = Arc::new(AtomicU32::new(0));
+        let journal = desk.open("t");
+        call(&journal, back("/a", 1, &taken).with_inverse("danger")).unwrap();
+        let change =
+            UndoableChange::new(TaskUndoKind::File, "/a", 1, move || async move { later() });
+        call(&journal, change).unwrap();
+        let denies: UndoDenies = Arc::new(|tool| tool == "danger");
+        desk.undo("t", None, Some(&denies)).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn guard_a_partly_refused_thing_is_told_of_once() {
+        let report = refused_then(|| Ok(UndoOutcome::Undone)).await;
+        assert_eq!(names(&report.partly), ["/a"], "{report:?}");
+        assert!(
+            report.denied.is_empty() && report.undone.is_empty(),
+            "{report:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn guard_a_refusal_hides_no_change_and_no_failure() {
+        let report = refused_then(|| Ok(UndoOutcome::Changed)).await;
+        assert_eq!(names(&report.changed), ["/a"], "{report:?}");
+        assert!(report.denied.is_empty(), "{report:?}");
+        let report = refused_then(|| Ok(UndoOutcome::Unavailable)).await;
+        assert_eq!(names(&report.unavailable), ["/a"], "{report:?}");
+        assert!(report.denied.is_empty(), "{report:?}");
+        let report = refused_then(|| Err(Error::msg("gone"))).await;
+        assert_eq!(names(&report.failed), ["/a"], "{report:?}");
+        assert!(report.denied.is_empty(), "{report:?}");
+    }
+
+    /// A call that waits may have recorded what no way back is kept of.
+    #[tokio::test]
+    async fn guard_a_waiting_call_that_kept_nothing_is_still_busy() {
+        let desk = desk(TaskUndoOptions {
+            max_task_chars: Some(10),
+            ..Default::default()
+        });
+        let taken = Arc::new(AtomicU32::new(0));
+        let journal = desk.open("t");
+        let open = journal
+            .begin("send", None, true, false, Some("p_1"))
+            .unwrap();
+        open.handle().record(back("/big", 11, &taken)).unwrap();
+        open.park("p_1");
+        let report = desk.undo("t", None, None).await.unwrap();
+        assert_eq!(names(&report.busy), ["/big"], "{report:?}");
+    }
+
+    /// One call, doubted before it waited and failing after, is one that may have taken effect.
+    #[test]
+    fn guard_a_call_doubted_before_it_waited_is_counted_once() {
+        let desk = desk(TaskUndoOptions::default());
+        let taken = Arc::new(AtomicU32::new(0));
+        let journal = desk.open("t");
+        let open = journal
+            .begin("send", None, true, false, Some("p_1"))
+            .unwrap();
+        let record = open.handle().record(back("/a", 1, &taken)).unwrap();
+        open.handle().record(back("/b", 1, &taken)).unwrap();
+        record.settle(UndoMade::Unknown);
+        open.park("p_1");
+        journal.replayed("p_1", "send", None, Some(false));
+        let st = journal.0.state.lock().unwrap();
+        assert_eq!((st.fixed[0].calls, st.fixed[0].unsure), (1, 1));
     }
 
     #[test]

@@ -550,11 +550,13 @@ pub(crate) async fn gate_tool_call_in(
         Some(describe) => Some(describe(cancel.clone()).await?),
         None => None,
     };
-    // A question parked on says what its card said; else the call is asked now.
-    let undoable = match (
-        question.as_ref().and_then(|q| q.parked_undoable),
-        &own.can_undo,
-    ) {
+    // An answer on record and a question parked on say what their card said; else the call is
+    // asked now.
+    let said = question.as_ref().and_then(|q| match &q.recorded {
+        Some(answer) => Some(answer.undoable == Some(true)),
+        None => q.parked_undoable,
+    });
+    let undoable = match (said, &own.can_undo) {
         (Some(said), _) => said,
         (None, Some(check)) => check().await,
         (None, None) => false,
@@ -643,6 +645,7 @@ pub(crate) async fn gate_tool_call_in(
             approved: decision.approved,
             reason: decision.reason.clone(),
             remember: decision.remember.then_some(true),
+            undoable: undoable.then_some(true),
         })
         .await?;
     }
@@ -917,6 +920,7 @@ pub(crate) async fn ask_person(
             approved: decision.approved,
             reason: decision.reason.clone(),
             remember: decision.remember.then_some(true),
+            undoable: None,
         })
         .await?;
     }

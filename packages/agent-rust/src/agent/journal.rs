@@ -242,6 +242,9 @@ pub struct JournalApproval {
     pub reason: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remember: Option<bool>,
+    /// The question answered said the call can be undone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undoable: Option<bool>,
 }
 
 /// The answer to a question of the approval gate (from `on_request`, or from `answers`).
@@ -659,16 +662,19 @@ fn approval_of(answer: &Value) -> JournalApproval {
             approved: *b,
             reason: None,
             remember: None,
+            undoable: None,
         },
         Value::Object(o) => JournalApproval {
             approved: o.get("approved") == Some(&Value::Bool(true)),
             reason: o.get("reason").and_then(Value::as_str).map(str::to_string),
             remember: (o.get("remember") == Some(&Value::Bool(true))).then_some(true),
+            undoable: None,
         },
         _ => JournalApproval {
             approved: false,
             reason: Some("invalid approval decision".into()),
             remember: None,
+            undoable: None,
         },
     }
 }
@@ -960,6 +966,7 @@ impl JournalQuestion {
                 approved: answer.approved,
                 reason: answer.reason.clone(),
                 remember: answer.remember.filter(|r| *r),
+                undoable: answer.undoable.filter(|u| *u),
             },
         }))
         .await
@@ -1824,6 +1831,30 @@ impl JournalScope {
                 Value::String(crate::config::OUTPUT_SANITIZER_PLACEHOLDER.into())
             }),
         }
+    }
+
+    /// The hashes of the questions about `call` whose card said it can be undone, parked on
+    /// or answered: empty on a run that has no such record.
+    pub(crate) fn told_undoable(&self, call: &CallRef) -> Vec<&str> {
+        let asked = format!("{}.q", call.position);
+        self.session
+            .by_position
+            .iter()
+            .filter(|(position, _)| position.starts_with(&asked))
+            .flat_map(|(_, entries)| entries)
+            .filter_map(|e| match e {
+                JournalEntry::Answer(a) if a.parent == call.parent => {
+                    (a.answer.undoable == Some(true)).then_some(a.hash.as_str())
+                }
+                JournalEntry::Pending(p) if p.parent == call.parent => match &p.item {
+                    ParkedItem::Approval { request, .. } => (request.get("undoable")
+                        == Some(&Value::Bool(true)))
+                    .then_some(p.hash.as_str()),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect()
     }
 
     /// The journal's view of a question of the approval gate asked inside `call`.

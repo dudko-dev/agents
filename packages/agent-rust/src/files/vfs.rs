@@ -247,12 +247,33 @@ struct PutBack {
     was: HashSet<u64>,
 }
 
-/// A change's turn at a path ([`VirtualFileSystem::turn`]): held while it is made.
-pub(crate) enum Turn {
+/// A change's turn at a path ([`VirtualFileSystem::turn`]): held while it is made. The last one
+/// of a path forgets it, so that nothing is left of a write.
+pub(crate) struct Turn {
+    held: Option<Held>,
+    workspace: Arc<Workspace>,
+    path: String,
+}
+
+enum Held {
     /// With others of its kind: nothing of it is kept for an undo.
     Shared(#[allow(dead_code)] tokio::sync::OwnedRwLockReadGuard<()>),
     /// By itself.
     Alone(#[allow(dead_code)] tokio::sync::OwnedRwLockWriteGuard<()>),
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        self.held = None;
+        let mut turns = self.workspace.turns.lock().unwrap();
+        // Who else holds it or waits for it has a clone of its own.
+        if turns
+            .get(&self.path)
+            .is_some_and(|turn| Arc::strong_count(turn) == 1)
+        {
+            turns.remove(&self.path);
+        }
+    }
 }
 
 impl std::fmt::Debug for VirtualFileSystem {
@@ -374,7 +395,7 @@ impl VirtualFileSystem {
         Arc::as_ptr(&self.store).cast::<()>() as usize
     }
 
-    fn workspace(&self) -> &Workspace {
+    fn workspace(&self) -> &Arc<Workspace> {
         self.workspace.get_or_init(|| {
             let mut all = WORKSPACES.lock().unwrap();
             all.retain(|_, workspace| workspace.strong_count() > 0);
@@ -400,18 +421,23 @@ impl VirtualFileSystem {
     /// the file system refuses itself.
     pub(crate) async fn turn(&self, path: &str, kept: bool) -> Option<Turn> {
         let key = normalize_path(path).ok()?;
-        let turn = self
-            .workspace()
+        let workspace = self.workspace().clone();
+        let turn = workspace
             .turns
             .lock()
             .unwrap()
-            .entry(key)
+            .entry(key.clone())
             .or_default()
             .clone();
-        Some(if kept {
-            Turn::Alone(turn.write_owned().await)
+        let held = Some(if kept {
+            Held::Alone(turn.write_owned().await)
         } else {
-            Turn::Shared(turn.read_owned().await)
+            Held::Shared(turn.read_owned().await)
+        });
+        Some(Turn {
+            held,
+            workspace,
+            path: key,
         })
     }
 
@@ -474,5 +500,55 @@ impl VirtualFileSystem {
             self.delete(&f.path).await?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    fn held(vfs: &VirtualFileSystem) -> usize {
+        vfs.workspace().turns.lock().unwrap().len()
+    }
+
+    /// With undo off every write takes a turn too: nothing is left of it.
+    #[tokio::test]
+    async fn guard_no_path_is_remembered_once_nobody_changes_it() {
+        let vfs = VirtualFileSystem::new();
+        for kept in [false, true] {
+            let turn = vfs.turn("/a.txt", kept).await;
+            assert_eq!(held(&vfs), 1);
+            drop(turn);
+            assert_eq!(held(&vfs), 0);
+        }
+        let (one, two) = (
+            vfs.turn("/a.txt", false).await,
+            vfs.turn("/a.txt", false).await,
+        );
+        drop(one);
+        assert_eq!(held(&vfs), 1);
+        drop(two);
+        assert_eq!(held(&vfs), 0);
+    }
+
+    /// The path stays one and the same lock while a change of it waits its turn.
+    #[tokio::test]
+    async fn guard_a_path_someone_waits_for_is_not_forgotten() {
+        let vfs = Arc::new(VirtualFileSystem::new());
+        let first = vfs.turn("/a.txt", false).await;
+        let kept = tokio::spawn({
+            let vfs = vfs.clone();
+            async move { vfs.turn("/a.txt", true).await }
+        });
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        drop(first);
+        let kept = kept.await.unwrap();
+        // Alone: nobody else changes the file meanwhile.
+        let late = tokio::time::timeout(Duration::from_millis(50), vfs.turn("/a.txt", false)).await;
+        assert!(late.is_err());
+        drop(kept);
+        assert!(vfs.turn("/a.txt", false).await.is_some());
+        assert_eq!(held(&vfs), 0);
     }
 }

@@ -215,17 +215,23 @@ pub async fn serve_file_call(
             // alone.
             let undo = run.and_then(|r| r.undo.as_ref()).map(|u| u.under(write));
             let _turn = files.vfs.turn(&path, undo.is_some()).await;
-            let written = files.vfs.write(&path, content.clone(), None, None);
-            let info = change_file(
-                &files.vfs,
-                &path,
-                Some(content),
-                undo.as_ref(),
-                Some(told),
-                &names,
-                written,
-            )
-            .await?;
+            // Only what is kept for an undo needs the text after the write.
+            let info = match &undo {
+                None => files.vfs.write(&path, content.clone(), None, None).await?,
+                Some(undo) => {
+                    let written = files.vfs.write(&path, content.clone(), None, None);
+                    change_file(
+                        &files.vfs,
+                        &path,
+                        Some(content),
+                        Some(undo),
+                        Some(told),
+                        &names,
+                        written,
+                    )
+                    .await?
+                }
+            };
             if let Some(run) = run {
                 run.emit(AgentEvent::FileWritten {
                     path: info.path,

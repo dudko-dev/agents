@@ -13,12 +13,13 @@ use dudko_agent::tools::approval::{
     ToolApprovalConfig, ToolApprovalMode, ToolPermission, ToolRules,
 };
 use dudko_agent::{
-    AgentConfig, AgentMode, AgentTool, DynamicSubagentsConfig, Error, EventEnvelope,
-    LearningConfig, MemoryRunStore, MemorySkillStore, Planning, ProviderModelSpec, RunOptions,
-    RunResult, Skill, SkillStore, SubagentIsolation, SubagentToolOptions, Synthesize, TaskUndoItem,
-    TaskUndoJournal, TaskUndoKind, TaskUndoOptions, TaskUndoReport, ToolApprovalDecision, ToolMode,
-    UndoDenies, UndoDesk, UndoOutcome, UndoableChange, create_agent, create_subagent_tool,
-    create_undo_desk, define_tool, render_task_undo, tool_undo_of, with_undo,
+    AgentConfig, AgentMode, AgentTool, DynamicSubagentsConfig, Error, EventEnvelope, JournalEntry,
+    LearningConfig, MemoryRunStore, MemorySkillStore, Planning, ProviderModelSpec, RunJournal,
+    RunOptions, RunPersistence, RunResult, RunSnapshot, Skill, SkillStore, SubagentIsolation,
+    SubagentToolOptions, Synthesize, TaskUndoItem, TaskUndoJournal, TaskUndoKind, TaskUndoOptions,
+    TaskUndoReport, ToolApprovalDecision, ToolMode, UndoDenies, UndoDesk, UndoOutcome,
+    UndoableChange, create_agent, create_subagent_tool, create_undo_desk, defer_result,
+    define_tool, render_task_undo, tool_undo_of, with_undo,
 };
 use futures::FutureExt;
 use futures::future::BoxFuture;
@@ -30,6 +31,19 @@ use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
 // ── the scripted model ──
+
+fn two_calls(a: (&str, Value), b: (&str, Value)) -> Reply {
+    let call = |index: u32, (name, args): (&str, Value)| {
+        json!({"index": index, "id": format!("call_{index}"), "type": "function",
+            "function": {"name": name, "arguments": args.to_string()}})
+    };
+    Reply::openai_sse(&[
+        json!({"choices": [{"index": 0, "delta": {"role": "assistant",
+            "tool_calls": [call(0, a), call(1, b)]}}]}),
+        json!({"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}),
+        json!({"choices": [], "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}}),
+    ])
+}
 
 fn say(seen: &Seen, text: &str) -> Reply {
     if seen.body["stream"] == json!(true) {
@@ -1582,7 +1596,7 @@ async fn guard_a_refused_change_of_a_lesson_keeps_back_the_ones_before_it() {
     let no_forget = refusing("forget_skill");
     let report = desk.undo("t", None, Some(&no_forget)).await.unwrap();
     assert_eq!(names(&report.partly), ["one"]);
-    assert_eq!(names(&report.denied), ["one"]);
+    assert!(report.denied.is_empty(), "{report:?}");
     assert_eq!(
         lesson_text(&store, "one").await.unwrap(),
         "the steps of one, the ones that worked"
@@ -1961,8 +1975,427 @@ async fn guard_a_parked_card_that_said_undoable_keeps_its_word() {
         },
     )
     .await;
+    // The request is emitted again, saying what the card said.
+    assert_eq!(requested(&events), [true], "{events:?}");
     assert!(errors(&events).contains("Nothing was done"), "{events:?}");
     assert_eq!(text_of(&vfs, "/a.txt").await.unwrap(), "old");
+}
+
+// ── a card's word ──
+
+/// Every question of `config` parks the run.
+fn parks(config: &mut AgentConfig) {
+    config.tool_approval = Some(ToolApprovalConfig {
+        mode: ToolApprovalMode::AskWrites,
+        rules: ToolRules::new(),
+        on_request: Some(Arc::new(|_, _| {
+            async {
+                Ok(ToolApprovalDecision {
+                    approved: false,
+                    reason: None,
+                    remember: false,
+                    park: true,
+                })
+            }
+            .boxed()
+        })),
+        timeout_ms: None,
+    });
+}
+
+/// Run until it parks: the ids and the cards waiting, by the path each is about.
+async fn parked_on(config: AgentConfig, journal: TaskUndoJournal) -> Vec<(String, Value)> {
+    // Boxed, here and in `resumed_with`: a helper's run inside a run is deep for a test's
+    // thread in a debug build, and these frames come on top.
+    let (result, _) = Box::pin(run_with(
+        config,
+        RunOptions {
+            undo: Some(journal),
+            run_id: Some("run-U".into()),
+            ..Default::default()
+        },
+    ))
+    .await;
+    let mut out: Vec<(String, Value)> = result
+        .parked
+        .expect("the run waits")
+        .items
+        .iter()
+        .map(|item| serde_json::to_value(item).unwrap())
+        .map(|item| {
+            let id = item["id"].as_str().unwrap().to_string();
+            (id, item["request"].clone())
+        })
+        .collect();
+    out.sort_by_key(|(_, card)| card["input"]["path"].to_string());
+    out
+}
+
+async fn resumed_with(
+    config: AgentConfig,
+    journal: Option<TaskUndoJournal>,
+    answers: Vec<(String, Value)>,
+) -> Vec<Value> {
+    Box::pin(run_with(
+        config,
+        RunOptions {
+            undo: journal,
+            resume_from_run_id: Some("run-U".into()),
+            answers: (!answers.is_empty()).then(|| answers.into_iter().collect()),
+            ..Default::default()
+        },
+    ))
+    .await
+    .1
+}
+
+/// The journals live in memory: after a restart there may be none, and what a person approved
+/// as undoable is then not done at all.
+#[tokio::test]
+async fn guard_a_card_that_said_undoable_is_not_acted_on_without_a_journal() {
+    let (vfs, _) = workspace();
+    put(&vfs, "/a.txt", "old").await;
+    let (_server, mut config) = scripted(vec![write("/a.txt", "new")], Arc::default()).await;
+    mount(&mut config, &vfs);
+    config.persistence = Some(Arc::new(MemoryRunStore::with_journal()));
+    parks(&mut config);
+    let cards = parked_on(config.clone(), desk().open("t")).await;
+    assert_eq!(cards[0].1["undoable"], json!(true));
+    let events = resumed_with(config, None, vec![(cards[0].0.clone(), json!(true))]).await;
+    assert!(errors(&events).contains("Nothing was done"), "{events:?}");
+    assert_eq!(text_of(&vfs, "/a.txt").await.unwrap(), "old");
+}
+
+/// An "always allow" given with a resume lets the other parked call through unasked: what its
+/// own card said holds all the same.
+#[tokio::test]
+async fn guard_a_card_that_said_undoable_holds_for_a_call_let_through_unasked() {
+    let (vfs, _) = workspace();
+    put(&vfs, "/a.txt", "old").await;
+    put(&vfs, "/b.txt", "old").await;
+    let server = serve_with(move |_, seen| match tool_results(seen) {
+        0 => two_calls(write("/a.txt", "new"), write("/b.txt", "new")),
+        _ => say(seen, "done"),
+    })
+    .await;
+    let mut config = config_of(&server);
+    mount(&mut config, &vfs);
+    config.persistence = Some(Arc::new(MemoryRunStore::with_journal()));
+    parks(&mut config);
+    let cards = parked_on(config.clone(), desk().open("t")).await;
+    assert_eq!(cards.len(), 2);
+    let answers = vec![
+        (
+            cards[0].0.clone(),
+            json!({"approved": true, "remember": true}),
+        ),
+        (cards[1].0.clone(), json!(true)),
+    ];
+    resumed_with(config, None, answers).await;
+    assert_eq!(text_of(&vfs, "/a.txt").await.unwrap(), "old");
+    assert_eq!(text_of(&vfs, "/b.txt").await.unwrap(), "old");
+}
+
+/// A run store whose host stops right after an answer is on record.
+struct StopsAtTheAnswer {
+    store: Arc<MemoryRunStore>,
+    stop: Arc<AtomicBool>,
+}
+
+struct StoppingJournal {
+    journal: Arc<dyn RunJournal>,
+    stop: Arc<AtomicBool>,
+}
+
+#[async_trait::async_trait]
+impl RunJournal for StoppingJournal {
+    async fn append(&self, run_id: &str, entry: &JournalEntry) -> dudko_agent::Result<()> {
+        self.journal.append(run_id, entry).await?;
+        if matches!(entry, JournalEntry::Answer(_)) && self.stop.swap(false, Ordering::SeqCst) {
+            return Err(Error::msg("the host stopped here"));
+        }
+        Ok(())
+    }
+    async fn load(&self, run_id: &str) -> dudko_agent::Result<Vec<Value>> {
+        self.journal.load(run_id).await
+    }
+}
+
+#[async_trait::async_trait]
+impl RunPersistence for StopsAtTheAnswer {
+    async fn on_run_start(&self, snapshot: &RunSnapshot) -> dudko_agent::Result<()> {
+        self.store.on_run_start(snapshot).await
+    }
+    async fn on_step_complete(&self, snapshot: &RunSnapshot) -> dudko_agent::Result<()> {
+        self.store.on_step_complete(snapshot).await
+    }
+    async fn on_run_complete(&self, snapshot: &RunSnapshot) -> dudko_agent::Result<()> {
+        self.store.on_run_complete(snapshot).await
+    }
+    async fn load_run(&self, run_id: &str) -> dudko_agent::Result<Option<RunSnapshot>> {
+        self.store.load_run(run_id).await
+    }
+    fn journal(&self) -> Option<Arc<dyn RunJournal>> {
+        Some(Arc::new(StoppingJournal {
+            journal: self.store.journal()?,
+            stop: self.stop.clone(),
+        }))
+    }
+}
+
+/// The answer is on record and the write was not made yet: a resume holds to what the card of
+/// then said, whatever can be kept now.
+#[tokio::test]
+async fn guard_an_answer_on_record_keeps_the_word_of_its_card() {
+    // With no journal or one that keeps nothing more of the task; asked again about nothing,
+    // because the answer is on record or because the resumed run lets the call through.
+    for (forgotten, unasked) in [(false, false), (true, false), (false, true), (true, true)] {
+        let (vfs, _) = workspace();
+        put(&vfs, "/a.txt", "old").await;
+        let (_server, mut config) = scripted(vec![write("/a.txt", "new")], Arc::default()).await;
+        mount(&mut config, &vfs);
+        config.persistence = Some(Arc::new(StopsAtTheAnswer {
+            store: Arc::new(MemoryRunStore::with_journal()),
+            stop: Arc::new(AtomicBool::new(true)),
+        }));
+        let asked = asks(&mut config, true, |_| {});
+        let desk = desk();
+        run_with(
+            config.clone(),
+            RunOptions {
+                undo: Some(desk.open("t")),
+                run_id: Some("run-U".into()),
+                ..Default::default()
+            },
+        )
+        .await;
+        assert_eq!(*asked.lock().unwrap(), [("fs_write".to_string(), true)]);
+        assert_eq!(text_of(&vfs, "/a.txt").await.unwrap(), "old");
+        let journal = forgotten.then(|| {
+            let journal = desk.open("later");
+            desk.forget_undo(Some("later"));
+            journal
+        });
+        if unasked {
+            config.tool_approval = None;
+        }
+        let events = resumed_with(config, journal, vec![]).await;
+        assert_eq!(asked.lock().unwrap().len(), 1, "nobody is asked again");
+        if !unasked {
+            assert_eq!(requested(&events), [true], "{events:?}");
+        }
+        assert!(errors(&events).contains("Nothing was done"), "{events:?}");
+        assert_eq!(text_of(&vfs, "/a.txt").await.unwrap(), "old");
+    }
+}
+
+/// What each consent request of a run said of undoing its call.
+fn requested(events: &[Value]) -> Vec<bool> {
+    events
+        .iter()
+        .filter(|e| e["type"] == "tool.approval-requested")
+        .map(|e| e["undoable"] == json!(true))
+        .collect()
+}
+
+// ── a result that comes later ──
+
+/// A card's title, set by a marked tool that records how to put it back and then hands the
+/// work to someone outside the run.
+fn set_title_later(title: &Arc<Mutex<&'static str>>) -> AgentTool {
+    let title = title.clone();
+    let set = define_tool(
+        "Set the title.",
+        json!({"type": "object"}),
+        move |_, ctx| {
+            let title = title.clone();
+            async move {
+                let undo = tool_undo_of(&ctx).expect("under a journal");
+                let (of, before) = (title.clone(), *title.lock().unwrap());
+                let record = undo.record(UndoableChange::new(
+                    TaskUndoKind::Other,
+                    "title",
+                    1,
+                    move || {
+                        let of = of.clone();
+                        async move {
+                            *of.lock().unwrap() = before;
+                            Ok(UndoOutcome::Undone)
+                        }
+                    },
+                ))?;
+                *title.lock().unwrap() = "new";
+                drop(record);
+                Err::<Value, _>(defer_result(Some("the queue answers")))
+            }
+        },
+    );
+    with_undo(set, |_, _| async { true })
+}
+
+#[tokio::test]
+async fn guard_a_deferred_call_is_settled_when_its_answer_is_in() {
+    for (answer, unsure) in [(json!({"output": "sent"}), 0), (json!({"error": "no"}), 1)] {
+        let store = Arc::new(MemoryRunStore::with_journal());
+        let (_server, mut config) = scripted(vec![("send", json!({}))], Arc::default()).await;
+        config.tools.insert(
+            "send".into(),
+            define_tool("Send.", json!({"type": "object"}), |_, _| async {
+                Err::<Value, _>(defer_result(None))
+            }),
+        );
+        config.persistence = Some(store.clone());
+        let desk = desk();
+        let cards = parked_on(config.clone(), desk.open("t")).await;
+        // While it waits it may or may not have taken effect.
+        let waiting = desk.undoable("t", None).unwrap().irreversible;
+        assert_eq!((waiting[0].calls, waiting[0].unsure), (1, 1));
+        resumed_with(
+            config,
+            Some(desk.open("t")),
+            vec![(cards[0].0.clone(), answer)],
+        )
+        .await;
+        let after = desk.undoable("t", None).unwrap().irreversible;
+        assert_eq!((after[0].calls, after[0].unsure), (1, unsure));
+    }
+}
+
+#[tokio::test]
+async fn guard_the_way_back_of_a_deferred_call_waits_for_its_answer() {
+    let title = Arc::new(Mutex::new("old"));
+    let store = Arc::new(MemoryRunStore::with_journal());
+    let (_server, mut config) = scripted(vec![("title", json!({}))], Arc::default()).await;
+    config.tools.insert("title".into(), set_title_later(&title));
+    config.persistence = Some(store.clone());
+    let desk = desk();
+    let cards = parked_on(config.clone(), desk.open("t")).await;
+    assert_eq!(names(&desk.undoable("t", None).unwrap().items), ["title"]);
+    resumed_with(
+        config,
+        Some(desk.open("t")),
+        vec![(cards[0].0.clone(), json!({"output": "set"}))],
+    )
+    .await;
+    let report = undo(&desk, "t").await;
+    assert_eq!(names(&report.undone), ["title"], "{report:?}");
+    assert!(report.irreversible.is_empty());
+    assert_eq!(*title.lock().unwrap(), "old");
+}
+
+/// What the call has not answered may be changing still: that undo leaves it. No run goes on
+/// under an undone task, so no answer will come, and the next undo puts it back.
+#[tokio::test]
+async fn guard_a_change_of_a_call_still_waiting_is_not_put_back_yet() {
+    let title = Arc::new(Mutex::new("old"));
+    let store = Arc::new(MemoryRunStore::with_journal());
+    let (_server, mut config) = scripted(vec![("title", json!({}))], Arc::default()).await;
+    config.tools.insert("title".into(), set_title_later(&title));
+    config.persistence = Some(store.clone());
+    let desk = desk();
+    parked_on(config, desk.open("t")).await;
+    let report = undo(&desk, "t").await;
+    assert_eq!(names(&report.busy), ["title"], "{report:?}");
+    assert!(report.undone.is_empty());
+    assert_eq!(*title.lock().unwrap(), "new");
+    let report = undo(&desk, "t").await;
+    assert_eq!(names(&report.undone), ["title"], "{report:?}");
+    assert_eq!(*title.lock().unwrap(), "old");
+}
+
+/// An answer to one of two waiting calls leaves the other one waiting.
+#[tokio::test]
+async fn guard_a_call_a_resume_did_not_answer_waits_on() {
+    let title = Arc::new(Mutex::new("old"));
+    let server = serve_with(|_, seen| match tool_results(seen) {
+        0 => two_calls(("title", json!({})), ("send", json!({}))),
+        _ => say(seen, "done"),
+    })
+    .await;
+    let mut config = config_of(&server);
+    config.tools.insert("title".into(), set_title_later(&title));
+    config.tools.insert(
+        "send".into(),
+        define_tool("Send.", json!({"type": "object"}), |_, _| async {
+            Err::<Value, _>(defer_result(Some("the mail answers")))
+        }),
+    );
+    config.persistence = Some(Arc::new(MemoryRunStore::with_journal()));
+    let desk = desk();
+    let (result, _) = run_with(
+        config.clone(),
+        RunOptions {
+            undo: Some(desk.open("t")),
+            run_id: Some("run-U".into()),
+            ..Default::default()
+        },
+    )
+    .await;
+    let items: Vec<Value> = result
+        .parked
+        .expect("the run waits")
+        .items
+        .iter()
+        .map(|item| serde_json::to_value(item).unwrap())
+        .collect();
+    assert_eq!(items.len(), 2, "{items:?}");
+    let send = items
+        .iter()
+        .find(|item| item.to_string().contains("the mail answers"))
+        .expect("the send waits");
+    let id = send["id"].as_str().unwrap().to_string();
+    resumed_with(
+        config,
+        Some(desk.open("t")),
+        vec![(id, json!({"output": "sent"}))],
+    )
+    .await;
+    let report = undo(&desk, "t").await;
+    assert_eq!(names(&report.busy), ["title"], "{report:?}");
+    assert_eq!(*title.lock().unwrap(), "new");
+}
+
+/// A helper's question parks the run above it: the call that started it is made again on the
+/// resume and ends then.
+#[tokio::test]
+async fn guard_a_call_whose_helper_parked_is_settled_when_it_ends() {
+    let server = serve_with(|_, seen| {
+        let helper = seen.body.to_string().contains("HELPER");
+        match tool_results(seen) {
+            0 if helper => openai_tool_call("wait_for_bob", json!({})),
+            0 => openai_tool_call("worker", json!({"task": "HELPER: ask Bob"})),
+            _ => say(seen, "done"),
+        }
+    })
+    .await;
+    let mut child = config_of(&server);
+    child.tools.insert(
+        "wait_for_bob".into(),
+        define_tool("Ask Bob.", json!({"type": "object"}), |_, _| async {
+            Err::<Value, _>(defer_result(None))
+        })
+        .read_only(true),
+    );
+    let worker = create_subagent_tool(SubagentToolOptions::in_process(
+        "worker",
+        "Does work.",
+        child,
+    ))
+    .unwrap();
+    let mut config = config_of(&server);
+    config.tools.insert("worker".into(), worker);
+    config.persistence = Some(Arc::new(MemoryRunStore::with_journal()));
+    let desk = desk();
+    let cards = parked_on(config.clone(), desk.open("t")).await;
+    resumed_with(
+        config,
+        Some(desk.open("t")),
+        vec![(cards[0].0.clone(), json!({"output": "yes"}))],
+    )
+    .await;
+    let after = desk.undoable("t", None).unwrap().irreversible;
+    assert_eq!(after.len(), 1, "{after:?}");
+    assert_eq!((after[0].calls, after[0].unsure), (1, 0));
 }
 
 // ── run_js ──
@@ -2134,7 +2567,7 @@ async fn guard_a_change_the_rules_refuse_keeps_back_the_ones_before_it_not_those
     let report = desk.undo("t", None, Some(&no_delete)).await.unwrap();
     assert!(report.undone.is_empty(), "{report:?}");
     assert_eq!(names(&report.partly), ["/c.txt"]);
-    assert_eq!(names(&report.denied), ["/c.txt"]);
+    assert!(report.denied.is_empty(), "{report:?}");
     assert_eq!(
         text_of(&vfs, "/c.txt").await.as_deref(),
         Some("the person's")
