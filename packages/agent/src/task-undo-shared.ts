@@ -326,7 +326,8 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
     change.kind !== 'setting' &&
     change.kind !== 'action' &&
     [...journals.values()].some(
-      (other) => other !== j && other.changes.some((c) => c.order > change.order && same(c, change)),
+      (other) =>
+        other !== j && other.changes.some((c) => c.order > change.order && same(c, change)),
     )
 
   const fixedOf = (j: Journal, label: (tool: string) => string | undefined) => {
