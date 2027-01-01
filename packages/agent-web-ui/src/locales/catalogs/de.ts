@@ -724,6 +724,8 @@ export const catalog: AgentLabelCatalog = {
     'Freihändig: Nach einer Pause geht das Gesagte als Nachricht in den Chat, und die Antwort wird vorgelesen. Während des Vorlesens und während der Assistent arbeitet, ist das Mikrofon aus: Die Stopptaste beendet das Vorlesen, mit „Lies weiter“ hören Sie dann den Rest.',
   'turns.leadBargeIn':
     'Freihändig: Nach einer Pause geht das Gesagte als Nachricht in den Chat, und die Antwort wird vorgelesen. Sprechen unterbricht das Vorlesen, mit „Lies weiter“ hören Sie den Rest. Während der Assistent arbeitet, ist das Mikrofon aus.',
+  'turns.leadAutoBargeIn':
+    'Freihändig: Nach einer Pause geht das Gesagte als Nachricht in den Chat, und die Antwort wird vorgelesen. Sprechen unterbricht das Vorlesen, wo sich Ihre Stimme von der eigenen unterscheiden lässt; sonst beendet es die Stopp-Taste. Mit „Lies weiter“ hören Sie dann den Rest. Während der Assistent arbeitet, ist das Mikrofon aus.',
   'turns.engines': 'Erkennung: {recognition} · Stimme: {voice}',
   'turns.settings': 'In den Einstellungen ändern',
   'turns.autopilotWarning': 'Der Autopilot ist in diesem Modus eingeschaltet',
@@ -741,6 +743,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintAsking': 'Oder tippen Sie in der Karte',
   'turns.hintReading': 'Zum Unterbrechen Stopp drücken',
   'turns.hintReadingBargeIn': 'Sprechen Sie, um zu unterbrechen',
+  'turns.hintReadingFallback': 'Er hat sich selbst gehört. Zum Unterbrechen Stopp drücken',
   'turns.hintResumed': '„Lies weiter“ gehört',
   'turns.problemTranscribe': 'Das habe ich nicht verstanden. Noch einmal bitte',
   'turns.problemSpeech': 'Die Antwort konnte nicht vorgelesen werden',

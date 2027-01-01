@@ -768,6 +768,8 @@ export const catalog: AgentLabelCatalog = {
     'Bez rúk: po pauze sa to, čo poviete, odošle do chatu ako správa a odpoveď sa prečíta nahlas. Počas čítania a počas práce asistenta je mikrofón vypnutý: čítanie ukončí tlačidlo stop a potom poviete „dočítaj“.',
   'turns.leadBargeIn':
     'Bez rúk: po pauze sa to, čo poviete, odošle do chatu ako správa a odpoveď sa prečíta nahlas. Čítanie prerušíte hlasom a potom poviete „dočítaj“. Kým asistent pracuje, mikrofón je vypnutý.',
+  'turns.leadAutoBargeIn':
+    'Bez rúk: po pauze sa to, čo poviete, odošle do chatu ako správa a odpoveď sa prečíta nahlas. Čítanie prerušíte hlasom tam, kde sa dá váš hlas odlíšiť od hlasu čítania; inak ho ukončí tlačidlo stop. Potom povedzte „dočítaj“ a budete počuť zvyšok. Kým asistent pracuje, mikrofón je vypnutý.',
   'turns.engines': 'Rozpoznávanie: {recognition} · Hlas: {voice}',
   'turns.settings': 'Zmeniť v nastaveniach',
   'turns.autopilotWarning': 'V tomto režime bude zapnutý autopilot',
@@ -785,6 +787,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintAsking': 'Alebo klepnite v karte',
   'turns.hintReading': 'Prerušíte ma tlačidlom stop',
   'turns.hintReadingBargeIn': 'Prerušíte ma hlasom',
+  'turns.hintReadingFallback': 'Počul sám seba. Prerušíte ma tlačidlom stop',
   'turns.hintResumed': 'Počul som „dočítaj“',
   'turns.problemTranscribe': 'Nerozumel som. Zopakujte to',
   'turns.problemSpeech': 'Odpoveď sa nepodarilo prečítať',

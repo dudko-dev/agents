@@ -545,6 +545,8 @@ const read = {
     'Hands-free: after a pause, what you said goes to the chat as a message, and the answer is read aloud. While it is read and while the assistant works, the microphone is closed: the stop button ends the reading, then say “finish reading” to hear the rest.',
   'turns.leadBargeIn':
     'Hands-free: after a pause, what you said goes to the chat as a message, and the answer is read aloud. Speak to interrupt the reading, then say “finish reading” to hear the rest. While the assistant works, the microphone is closed.',
+  'turns.leadAutoBargeIn':
+    'Hands-free: after a pause, what you said goes to the chat as a message, and the answer is read aloud. Speak to interrupt the reading where your voice can be told from its own; elsewhere the stop button ends it. Then say “finish reading” to hear the rest. While the assistant works, the microphone is closed.',
   'turns.engines': 'Recognition: {recognition} · Voice: {voice}',
   'turns.settings': 'Change in settings',
   'turns.autopilotWarning': 'Autopilot will be on for this mode',
@@ -562,6 +564,7 @@ const read = {
   'turns.hintAsking': 'Or press in the card',
   'turns.hintReading': 'Press stop to interrupt',
   'turns.hintReadingBargeIn': 'Speak to interrupt',
+  'turns.hintReadingFallback': 'It heard itself. Press stop to interrupt',
   'turns.hintResumed': 'Heard “finish reading”',
   'turns.problemTranscribe': 'I did not make that out. Say it again',
   'turns.problemSpeech': 'The answer could not be read aloud',

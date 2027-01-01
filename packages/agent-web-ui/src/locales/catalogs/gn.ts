@@ -695,6 +695,8 @@ export const catalog: AgentLabelCatalog = {
     'Po’ỹre: peteĩ kirirĩ rire, ere vaekue oho chat-pe marandúramo ha ñembohovái oñemoñe’ẽ hatã. Oñemoñe’ẽ aja ha pytyvõhára omba’apo aja, micrófono oñemboty: botón “pyta” ombyta moñe’ẽ, upéi ere “emoñe’ẽmba”.',
   'turns.leadBargeIn':
     'Po’ỹre: peteĩ kirirĩ rire, ere vaekue oho chat-pe marandúramo ha ñembohovái oñemoñe’ẽ hatã. Eñe’ẽ ombyty hag̃ua moñe’ẽ, upéi ere “emoñe’ẽmba”. Pytyvõhára omba’apo aja, micrófono oñemboty.',
+  'turns.leadAutoBargeIn':
+    'Po’ỹre: peteĩ kirirĩ rire, ere vaekue oho chat-pe marandúramo ha ñembohovái oñemoñe’ẽ hatã. Eñe’ẽ ombyty hag̃ua moñe’ẽ ikatuhápe ojekuaa nde ñe’ẽ ha moñe’ẽha ñe’ẽ ojoavyha; ambue hendápe botõ “pyta” omombyta. Upéi ere “emoñe’ẽmba” ehendu hag̃ua hembýva. Pytyvõhára omba’apo aja, micrófono oñemboty.',
   'turns.engines': 'Ñe’ẽkuaa: {recognition} · Ñe’ẽ: {voice}',
   'turns.settings': 'Emoambue ñemboheko-pe',
   'turns.autopilotWarning': 'Piloto automático oikóta ko modo-pe',
@@ -712,6 +714,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintAsking': 'Térã epoko tarjéta-pe',
   'turns.hintReading': 'Ejopy “pyta” ombyty hag̃ua',
   'turns.hintReadingBargeIn': 'Eñe’ẽ ombyty hag̃ua',
+  'turns.hintReadingFallback': 'Ohendu ijehegui. Ejopy “pyta” ombyty hag̃ua',
   'turns.hintResumed': 'Ahendu “emoñe’ẽmba”',
   'turns.problemTranscribe': 'Nantendéi. Ere jey',
   'turns.problemSpeech': 'Ndaikatúi oñemoñe’ẽ ñembohovái',

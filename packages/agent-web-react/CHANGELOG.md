@@ -1,3 +1,9 @@
+# Unreleased
+
+### :tada: Enhancements
+- `useVoiceTurns({ bargeIn: 'auto' })`: the start dialog says where the person's voice interrupts a reading, and the face says when the mode gave that up for the session (`turns.leadAutoBargeIn`, `turns.hintReadingFallback`)
+
+
 # 1.16.0 / 2027-01-01
 
 ### :tada: Enhancements

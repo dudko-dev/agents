@@ -5,6 +5,7 @@
  */
 
 import { keepRunning } from './audio-context.js'
+import { ECHO_GATE_BANDS_HZ } from './echo-gate.js'
 import type { VoiceActivityDetector, VoiceFrame } from './endpointer.js'
 import { levelOfDb } from './level.js'
 import { MicError, micProblemOf, startRecording, type Recording } from './record.js'
@@ -98,6 +99,15 @@ export const VOICE_DETECTOR_WORKLET = `registerProcessor('dd-voice-detector', cl
     this.taken = 0
     this.before = 0
     this.next = 0
+    // The speech bands, for the echo gate: the filters of the library's createBandMeter.
+    this.filters = ${JSON.stringify(ECHO_GATE_BANDS_HZ)}.map(([low, high]) => {
+      const centre = Math.sqrt(low * high)
+      const angle = (2 * Math.PI * centre) / sampleRate
+      const alpha = (Math.sin(angle) * (high - low)) / (2 * centre)
+      const b = high < sampleRate / 2 ? alpha / (1 + alpha) : 0
+      const a1 = (-2 * Math.cos(angle)) / (1 + alpha)
+      return { b, a1, a2: (1 - alpha) / (1 + alpha), z1: 0, z2: 0, sum: 0 }
+    })
   }
   // Whether what was heard last has a tone of a voice: it repeats after 1/400 to 1/60 of a second.
   voiced() {
@@ -128,6 +138,12 @@ export const VOICE_DETECTOR_WORKLET = `registerProcessor('dd-voice-detector', cl
       const value = samples ? samples[i] : 0
       this.sum += value * value
       this.part += value
+      for (const f of this.filters) {
+        const out = f.b * value + f.z1
+        f.z1 = f.z2 - f.a1 * out
+        f.z2 = -f.b * value - f.a2 * out
+        f.sum += out * out
+      }
       if (++this.taken === this.step) {
         // The differences: a rumble or a hiss becomes noise with no tone, a voice keeps its own.
         const low = this.part / this.step
@@ -143,7 +159,9 @@ export const VOICE_DETECTOR_WORKLET = `registerProcessor('dd-voice-detector', cl
         ms: (this.at * 1000) / sampleRate,
         end: currentTime + (i + 1) / sampleRate,
         voiced: this.voiced(),
+        bands: this.filters.map((f) => f.sum / this.at),
       })
+      for (const f of this.filters) f.sum = 0
       this.sum = 0
       this.at = 0
     }
@@ -236,12 +254,13 @@ export const createBrowserVoiceDetector = (
         let capture = 0
         node.port.onmessage = ({ data }) => {
           if (run.closed) return
-          const { rms, ms, end, voiced } = data as {
+          const { rms, ms, end, voiced, bands } = data as {
             rms: number
             ms: number
             end: number
-            /** Absent from an older copy of the worklet that a page serves. */
+            /** Absent, as `bands`, from an older copy of the worklet that a page serves. */
             voiced?: boolean
+            bands?: number[]
           }
           const db = 20 * Math.log10(rms + 1e-10)
           // How long the frame waited to be handed over, and what the device held it.
@@ -252,6 +271,7 @@ export const createBrowserVoiceDetector = (
             lagMs,
             level: levelOfDb(db),
             ...(voiced === undefined ? {} : { voiced }),
+            ...(bands === undefined ? {} : { bands }),
           })
         }
         run.connect = (from) => {

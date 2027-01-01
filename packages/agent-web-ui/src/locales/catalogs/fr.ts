@@ -742,6 +742,8 @@ export const catalog: AgentLabelCatalog = {
     'Mains libres : après une pause, vos paroles partent dans la discussion sous forme de message et la réponse est lue à voix haute. Pendant la lecture et pendant que l’assistant travaille, le micro est fermé : le bouton d’arrêt interrompt la lecture, puis dites « finis de lire ».',
   'turns.leadBargeIn':
     'Mains libres : après une pause, vos paroles partent dans la discussion sous forme de message et la réponse est lue à voix haute. Parlez pour interrompre la lecture, puis dites « finis de lire ». Pendant que l’assistant travaille, le micro est fermé.',
+  'turns.leadAutoBargeIn':
+    'Mains libres : après une pause, vos paroles partent dans la discussion sous forme de message et la réponse est lue à voix haute. Parlez pour interrompre la lecture là où votre voix peut être distinguée de la sienne ; ailleurs, le bouton d’arrêt l’interrompt. Dites ensuite « finis de lire » pour entendre la suite. Pendant que l’assistant travaille, le micro est fermé.',
   'turns.engines': 'Reconnaissance : {recognition} · Voix : {voice}',
   'turns.settings': 'Modifier dans les paramètres',
   'turns.autopilotWarning': 'Le pilote automatique sera activé dans ce mode',
@@ -759,6 +761,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintAsking': 'Ou touchez la carte',
   'turns.hintReading': 'Appuyez sur arrêt pour interrompre',
   'turns.hintReadingBargeIn': 'Parlez pour interrompre',
+  'turns.hintReadingFallback': 'Il s’est entendu lui-même. Appuyez sur arrêt pour interrompre',
   'turns.hintResumed': 'J’ai entendu « finis de lire »',
   'turns.problemTranscribe': 'Je n’ai pas compris. Répétez',
   'turns.problemSpeech': 'La réponse n’a pas pu être lue',

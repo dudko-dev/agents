@@ -16,6 +16,7 @@ import {
   createSpeechQueue,
   type EnqueueOptions,
   type SpeechItem,
+  type SpeechQueue,
   type SpeechQueueOptions,
 } from './speech-queue.js'
 import type { SpokenText, VoiceTransport, VoiceTransportHandlers } from './transport.js'
@@ -75,6 +76,11 @@ export interface ChainedTransportOptions extends Pick<
    * makes nothing of stops nothing. For a host that reads texts (`say`).
    */
   stopOn?: 'sound' | 'words'
+  /**
+   * An utterance the host knows to be nobody's (the agent's own voice come back): asked as it
+   * ends; true, it is not written down and arrives with no words.
+   */
+  skip?: (utteranceId: string) => boolean
   /** When an utterance ends. */
   endpointer?: EndpointerOptions
   /**
@@ -103,6 +109,10 @@ export interface ChainedTransport extends VoiceTransport {
   mute(on: boolean): Promise<void>
   /** `fade`: what is being said dies away (`fadeOutMs`), as when somebody speaks over it. */
   interrupt(options?: { fade?: boolean }): void
+  /** `SpeechQueue.duck`: turn what is said down to this part of its volume (1: back up). */
+  duck(to: number): void
+  /** `SpeechQueue.sounding`: the audio heard now, how far into it, and at what volume. */
+  readonly sounding: SpeechQueue['sounding']
 }
 
 /** In quiet a new recording is started this often: how much of it an utterance can bring along. */
@@ -426,11 +436,12 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
         const confirm = over && !bargedIn && goesOn && doubted
         // By words, what may be spoken over is written down too: only a click or an "uh" is not.
         const ignored =
-          !confirm &&
-          over &&
-          !bargedIn &&
-          goesOn &&
-          ((queue.interruptible && !byWords) || durationMs < bargeInMs)
+          (options.skip?.(id) ?? false) ||
+          (!confirm &&
+            over &&
+            !bargedIn &&
+            goesOn &&
+            ((queue.interruptible && !byWords) || durationMs < bargeInMs))
         // The recording began after the words did, or too close to tell.
         const clipped = take?.from === undefined || take.from > at - ONSET_MS
         utterance = undefined
@@ -598,6 +609,10 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
         stopTurn()
         queue.interrupt(fade)
       },
+      duck: (to: number) => queue.duck(to),
+      get sounding() {
+        return queue.sounding
+      },
     }
   }
 
@@ -627,5 +642,9 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
     hold: (on) => session?.hold(on),
     mute: (on) => running().mute(on),
     interrupt: (how) => session?.interrupt(how?.fade),
+    duck: (to) => session?.duck(to),
+    get sounding() {
+      return session?.sounding
+    },
   }
 }

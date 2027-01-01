@@ -349,3 +349,54 @@ test('barge-in: fadeOutMs 0, and an element that keeps its volume, stop at once'
   await long.clock.advance(150)
   assert.equal(long.audio.element.paused, true)
 })
+
+test('duck: turned down over the fade, through the next sentence, and back once it is silent', async () => {
+  const { audio, queue, clock, volume } = fading()
+  queue.enqueue('One two three.')
+  queue.enqueue('Four five six.')
+  await settled()
+  await audio.element.play()
+  audio.element.currentTime = 1.5
+  assert.deepEqual(
+    { ...queue.sounding, audio: await queue.sounding!.audio.text() },
+    { audio: 'One two three.', ms: 1500, volume: 0.8 },
+  )
+  queue.duck(0.25)
+  await clock.advance(75)
+  assert.ok(volume() > 0.2 && volume() < 0.8, `half way down: ${volume()}`)
+  await clock.advance(100)
+  assert.equal(volume(), 0.2)
+  assert.equal(queue.sounding!.volume, 0.2)
+  await audio.end()
+  assert.equal(volume(), 0.2, 'the next sentence too')
+  await audio.end()
+  assert.equal(volume(), 0.8, 'its own again once the agent is silent')
+  assert.equal(queue.sounding, undefined)
+})
+
+test('duck: back up on request; a fade goes on from where it was turned down', async () => {
+  const { queue, clock, volume, volumes } = fading()
+  queue.enqueue('One two three.')
+  await settled()
+  queue.duck(0.25)
+  await clock.advance(200)
+  queue.duck(1)
+  await clock.advance(200)
+  assert.equal(volume(), 0.8)
+  queue.duck(0.25)
+  await clock.advance(200)
+  volumes.length = 0
+  queue.interrupt({ fade: true })
+  await clock.advance(200)
+  assert.ok(volumes[0]! <= 0.2, `never louder on the way out: ${volumes[0]}`)
+})
+
+test('duck: an element that keeps its volume is left alone', async () => {
+  const { audio, queue } = setup()
+  Object.defineProperty(audio.element, 'volume', { get: () => 1, set: () => {} })
+  queue.enqueue('One two three.')
+  await settled()
+  await audio.element.play()
+  queue.duck(0.25)
+  assert.equal(queue.sounding!.volume, 1)
+})

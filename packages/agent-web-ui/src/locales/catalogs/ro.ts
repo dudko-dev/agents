@@ -736,6 +736,8 @@ export const catalog: AgentLabelCatalog = {
     'Fără mâini: după o pauză, ce ați spus ajunge în chat ca mesaj, iar răspunsul este citit cu voce tare. Cât timp este citit și cât timp asistentul lucrează, microfonul este închis: butonul de oprire încheie citirea, apoi spuneți „citește până la capăt”.',
   'turns.leadBargeIn':
     'Fără mâini: după o pauză, ce ați spus ajunge în chat ca mesaj, iar răspunsul este citit cu voce tare. Vorbiți ca să întrerupeți citirea, apoi spuneți „citește până la capăt”. Cât timp asistentul lucrează, microfonul este închis.',
+  'turns.leadAutoBargeIn':
+    'Fără mâini: după o pauză, ce ați spus ajunge în chat ca mesaj, iar răspunsul este citit cu voce tare. Vorbiți ca să întrerupeți citirea acolo unde vocea dumneavoastră poate fi deosebită de a sa; în rest o oprește butonul de oprire. Apoi spuneți „citește până la capăt” ca să auziți restul. Cât timp asistentul lucrează, microfonul este închis.',
   'turns.engines': 'Recunoaștere: {recognition} · Voce: {voice}',
   'turns.settings': 'Modificați în setări',
   'turns.autopilotWarning': 'Pilotul automat va fi activ în acest mod',
@@ -753,6 +755,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintAsking': 'Sau apăsați în card',
   'turns.hintReading': 'Apăsați oprire ca să întrerupeți',
   'turns.hintReadingBargeIn': 'Vorbiți ca să întrerupeți',
+  'turns.hintReadingFallback': 'S-a auzit pe sine. Apăsați oprire ca să întrerupeți',
   'turns.hintResumed': 'Am auzit „citește până la capăt”',
   'turns.problemTranscribe': 'Nu am înțeles. Repetați',
   'turns.problemSpeech': 'Răspunsul nu a putut fi citit',

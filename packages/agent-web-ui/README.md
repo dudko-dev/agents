@@ -1440,12 +1440,29 @@ reading, and the microphone opens `echoTailMs` after the sound, so that it does 
 The answer's text stays whole, `ChatMessage.heardUpTo` says where the reading stopped, "finish
 reading" goes on from there, and the next run is told how far the person heard.
 
-`bargeIn` lets the person's voice stop a reading. With `'confirmed'`, for headphones, the
-microphone stays open: sound alone stops nothing, recognized words stop the reading, and words of
-the sentences being read are taken for its echo and dropped (at least half of them found there, in
-any form; "stop" only where that word is being read). An echo that the recognizer turns into other
-words cannot be told from the person's, so on a loudspeaker keep `'off'`. `'instant'` stops the
-voice as soon as the person speaks for `bargeInMs`.
+`bargeIn` lets the person's voice stop a reading:
+
+- `'auto'`, for a loudspeaker or headphones: the microphone stays open and what is played is the
+  reference. An echo gate compares what the microphone hears with the reading's audio in four
+  speech bands (300 Hz to 3.4 kHz), follows the delay between the two and how loud the echo comes
+  back, and takes sound for the person only when it stands well above the echo expected (or is
+  heard in the reading's own pauses), lasts, and has the tone of a voice. Then the reading is
+  turned down, not stopped: it stops when the recognizer finds words that are not the reading's
+  own. Otherwise the volume comes back, and what the gate did not take for the person is never
+  transcribed. When the gate has taken the reading for the person `strikes` times, the microphone
+  is closed over readings for the rest of the session and the snapshot says `bargeInFallback`.
+  It needs the samples of what is played: `synthesize` audio that can be decoded, and a detector
+  that tells the speech bands (`VoiceFrame.bands`, as the built-in one does). With `speak` (a
+  browser or system voice) or without them `'auto'` is exactly `'off'`. A voice much quieter than
+  the echo, or little louder than it, does not interrupt: the stop button does. Where an element's
+  volume cannot be set (iOS) the reading keeps its volume while the words are recognized. A volume
+  turned up sharply in the middle of a reading can be taken for a voice for a moment: the reading
+  turns down and comes back, and nothing is sent.
+- `'confirmed'`, for headphones: the microphone stays open, sound alone stops nothing, recognized
+  words stop the reading, and words of the sentences being read are taken for its echo and dropped
+  (at least half of them found there, in any form; "stop" only where that word is being read). An
+  echo that the recognizer turns into other words cannot be told from the person's.
+- `'instant'`: the voice stops as soon as the person speaks for `bargeInMs`.
 
 ```ts
 import { createBrowserVoiceDetector, createVoiceTurns } from '@dudko.dev/agent-web-ui/voice-session'
@@ -1464,7 +1481,8 @@ button.onclick = () => turns.start() // from the tap
 | Option | Default | What |
 | --- | --- | --- |
 | `countdownMs` | 2000 | between the end of a phrase and sending it (`cancel`, `sendNow`) |
-| `bargeIn` | `'off'` | what the person's voice does to a reading: nothing, `'confirmed'`, `'instant'` |
+| `bargeIn` | `'off'` | what the person's voice does to a reading: nothing, `'auto'`, `'confirmed'`, `'instant'` |
+| `echoGate` | | with `'auto'`: `strikes` (2), `duckVolume` (0.25; 1: never turned down), `decodeReference` (Web Audio) and the gate's thresholds (below) |
 | `echoTailMs` | 600 | how long a reading's tail may be heard after it (`VOICE_TURNS_ECHO_TAIL_MS`) |
 | `fadeOutMs` | 150 | a reading stopped by the person's voice [dies away](#spoken-over) over this long |
 | `autopilot` | `false` | the calls the agent asks about run without a question while it is on (`autopilotOff`) |
@@ -1480,6 +1498,24 @@ reading", only "stop", a new request) and whether it is a yes or a no are asked 
 decision model (`chat.decide`, a closed question); without one the phrases above decide. A spoken
 word never allows "always", a skill, an app or a change of the app. The screen is kept on while it
 runs where the browser can. `@dudko.dev/agent-web-react` draws it (`useVoiceTurns`).
+
+#### The echo gate
+
+`createEchoGate(options)` is the judge of `bargeIn: 'auto'`: no DOM and no clock, fed one frame at a
+time with the microphone's and the reference's mean square in `ECHO_GATE_BANDS_HZ`
+(`createBandMeter`, `bandFrames`), it answers `'echo'`, `'silence'` or `'voice'`. Every threshold is
+an exported constant (`ECHO_GATE_*`) and an option of `echoGate` with that default; the ones worth
+changing:
+
+| Option | Default | What |
+| --- | --- | --- |
+| `marginDb` | 6 | a voice is this far above the echo expected |
+| `louderBands` | 2 | in this many of the four bands at least |
+| `sustainMs`, `voicedMs` | 200, 60 | for this long, of which this much has the tone of a voice |
+| `holdMs` | 400 | once a voice, it stays one over pauses this long |
+| `minDb`, `noiseMarginDb` | -55, 9 | and never quieter than this, nor than this far above the room's noise |
+| `maxLagMs` | 600 | the latest the reading is looked for in the microphone |
+| `learnMs` | 400 | how much of the echo must be heard before anything louder may be a voice |
 
 ### The speech detector
 

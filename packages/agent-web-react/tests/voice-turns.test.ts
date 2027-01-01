@@ -15,7 +15,12 @@ import {
   type ChatTurnsReading,
   type ComposerVoiceTurns,
 } from '../dist/index.js'
-import { useVoiceTurns, type UseVoiceTurnsOptions } from '../dist/voice.js'
+import {
+  useVoiceTurns,
+  VoiceTurnsFace,
+  type UseVoiceTurnsOptions,
+  type VoiceTurnsFaceProps,
+} from '../dist/voice.js'
 
 const L = defaultLabels
 
@@ -253,4 +258,37 @@ test('hook: the dialog comes again in a chat when what is agreed to changes (con
   assert.equal(made.length, 1, 'asked again: nothing starts')
   assert.equal(start().props.open, true)
   await hook.unmount()
+})
+
+test('bargeIn: auto - the start dialog says where the voice interrupts, and the face when it gave up', async () => {
+  const { hook, made, parts, dialogs } = await mount({ bargeIn: 'auto' })
+  parts().composer!.onToggle()
+  await hook.flush()
+  const start = dialogs()[0]!.props as { lead?: string; headphones?: boolean }
+  assert.equal(start.lead, L.turns.leadAutoBargeIn)
+  assert.equal(start.headphones, true)
+  dialogs()[0]!.props.onStart!({ autopilot: false })
+  await hook.flush()
+  assert.equal(made[0]!.bargeIn, 'auto')
+  await hook.unmount()
+
+  const hint = (more: Partial<VoiceTurnsFaceProps['snapshot']>) =>
+    renderToStaticMarkup(
+      createElement(VoiceTurnsFace, {
+        snapshot: {
+          status: 'reading',
+          words: '',
+          hearing: false,
+          autopilot: false,
+          seconds: 0,
+          reading: { messageId: 'a', from: 0, byVoice: false },
+          ...more,
+        },
+        onCancel: () => {},
+        onResume: () => {},
+      }),
+    )
+  assert.ok(hint({ bargeIn: 'auto' }).includes(L.turns.hintReadingBargeIn))
+  assert.ok(hint({ bargeInFallback: true }).includes(L.turns.hintReadingFallback))
+  assert.ok(hint({}).includes(L.turns.hintReading))
 })

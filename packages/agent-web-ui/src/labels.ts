@@ -885,6 +885,8 @@ export interface TurnsLabels {
   lead: string
   /** The dialog, when the person's voice may stop a reading (`bargeIn`). */
   leadBargeIn: string
+  /** The dialog with `bargeIn: 'auto'`: the voice stops a reading where it can be told apart. */
+  leadAutoBargeIn: string
   /** The dialog: what recognises speech and what voice reads. */
   engines: (recognition: string, voice: string) => string
   /** The dialog's link to where they are chosen. */
@@ -914,6 +916,8 @@ export interface TurnsLabels {
   hintReading: string
   /** An answer is read aloud, and the person's voice may stop it (`bargeIn`). */
   hintReadingBargeIn: string
+  /** An answer is read aloud after `bargeIn: 'auto'` gave up: the microphone is closed. */
+  hintReadingFallback: string
   /** The reading goes on because the person asked for it by voice. */
   hintResumed: string
   /** What was said could not be transcribed. */
@@ -1957,6 +1961,8 @@ export const defaultLabels: AgentLabels = {
     lead: 'Hands-free: after a pause, what you said goes to the chat as a message, and the answer is read aloud. While it is read and while the assistant works, the microphone is closed: the stop button ends the reading, then say “finish reading” to hear the rest.',
     leadBargeIn:
       'Hands-free: after a pause, what you said goes to the chat as a message, and the answer is read aloud. Speak to interrupt the reading, then say “finish reading” to hear the rest. While the assistant works, the microphone is closed.',
+    leadAutoBargeIn:
+      'Hands-free: after a pause, what you said goes to the chat as a message, and the answer is read aloud. Speak to interrupt the reading where your voice can be told from its own; elsewhere the stop button ends it. Then say “finish reading” to hear the rest. While the assistant works, the microphone is closed.',
     engines: (recognition, voice) => `Recognition: ${recognition} · Voice: ${voice}`,
     settings: 'Change in settings',
     autopilotWarning: 'Autopilot will be on for this mode',
@@ -1974,6 +1980,7 @@ export const defaultLabels: AgentLabels = {
     hintAsking: 'Or press in the card',
     hintReading: 'Press stop to interrupt',
     hintReadingBargeIn: 'Speak to interrupt',
+    hintReadingFallback: 'It heard itself. Press stop to interrupt',
     hintResumed: 'Heard “finish reading”',
     problemTranscribe: 'I did not make that out. Say it again',
     problemSpeech: 'The answer could not be read aloud',

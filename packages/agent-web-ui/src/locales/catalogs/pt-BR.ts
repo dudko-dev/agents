@@ -740,6 +740,8 @@ export const catalog: AgentLabelCatalog = {
     'Sem as mãos: depois de uma pausa, o que você disse vai para o chat como mensagem e a resposta é lida em voz alta. Durante a leitura e enquanto o assistente trabalha, o microfone fica fechado: o botão de parar encerra a leitura e depois diga “termine de ler”.',
   'turns.leadBargeIn':
     'Sem as mãos: depois de uma pausa, o que você disse vai para o chat como mensagem e a resposta é lida em voz alta. Fale para interromper a leitura e depois diga “termine de ler”. Enquanto o assistente trabalha, o microfone fica fechado.',
+  'turns.leadAutoBargeIn':
+    'Sem as mãos: depois de uma pausa, o que você disse vai para o chat como mensagem e a resposta é lida em voz alta. Fale para interromper a leitura onde sua voz puder ser distinguida da dele; caso contrário, o botão parar a encerra. Depois diga “termine de ler” para ouvir o resto. Enquanto o assistente trabalha, o microfone fica fechado.',
   'turns.engines': 'Reconhecimento: {recognition} · Voz: {voice}',
   'turns.settings': 'Alterar nas configurações',
   'turns.autopilotWarning': 'O piloto automático fica ligado neste modo',
@@ -757,6 +759,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintAsking': 'Ou toque no cartão',
   'turns.hintReading': 'Toque em parar para interromper',
   'turns.hintReadingBargeIn': 'Fale para interromper',
+  'turns.hintReadingFallback': 'Ele ouviu a si mesmo. Toque em parar para interromper',
   'turns.hintResumed': 'Ouvi “termine de ler”',
   'turns.problemTranscribe': 'Não entendi. Repita',
   'turns.problemSpeech': 'Não foi possível ler a resposta',
