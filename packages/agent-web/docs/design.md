@@ -377,7 +377,10 @@ turns are two asks, and two calls in one turn are one.
 
 A file is compared by its text and by the time it was written, so another task that wrote the same
 words keeps its work; a version put back remembers the earlier times it stands for, so that an
-earlier task can be undone after a later one. Whether a call is undoable is answered before consent,
+earlier task can be undone after a later one. What looks as before only because a later task changed
+it is not final: it is reported as changed, and judged again once that task is undone. A setting's
+writes are remembered by the page, not by the object that made the tools, which a host makes anew
+when its words or lists change. Whether a call is undoable is answered before consent,
 for the hosts that run reversible writes without asking.
 
 ## Page context: in the user prompt, flat, off by default

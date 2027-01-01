@@ -1586,7 +1586,8 @@ holds:
 
 - **Only the person's words of this turn** start it: the host gives them (`said`, with which turn
   it is), and a closed question about them alone is judged. A task's answer, a page or a file can
-  make the model call `task_undo`, and the call is refused. The host's part matters: `said` must
+  make the model call `task_undo`, and the call is refused. A yes about words the person has gone
+  beyond while it was judged is dropped. The host's part matters: `said` must
   return nothing for words that are not the person's. The titles the judge is shown were written by the model: it is
   told that nothing in them is a word of the person.
 - **One turn, one task**: the words of one turn take back no second task, unless they ask for
@@ -1594,7 +1595,8 @@ holds:
 - **Only the task's own changes**, in reverse order. A thing changed since - by the person, or by
   another task, even with the same text - is left as it is and reported. So is a thing a call is
   still changing, one written after the card was read, and one with a version that could not be kept.
-  A thing put back only in part is said to be. A person's own save in the very instant a file is put
+  A thing put back only in part is said to be. Of an app action only the latest run is taken back, and
+  one whose effect was there before the task is not offered at all. A person's own save in the very instant a file is put
   back can be lost: the file system has no compare-and-swap.
 - **It is a change like another**: the chat's mode and rules apply, with a card where they ask. A
   setting or an action of the app always asks.
@@ -1602,8 +1604,8 @@ holds:
 - **Saved versions stay on the device, in memory**: in no event, log, checkpoint, model request or
   report, limited in size, number and time, and gone with `forgetUndo` - call it when a chat is
   deleted.
-- **Said before, not after**: a call is announced as undoable only when the earlier version fits;
-  if it no longer does when the call runs, the call does nothing.
+- **Said before, not after**: a call is announced as undoable only when the earlier version fits and
+  can be restored; if it no longer can when the call runs, the call does nothing.
 - **A tool's own word is trusted**: a host tool marked `withUndo` that does not record a change
   hides it from the report. MCP tools cannot carry the mark.
 

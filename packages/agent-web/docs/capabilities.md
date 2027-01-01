@@ -3026,22 +3026,29 @@ The mark is a promise: a change the tool makes and does not record is taken as n
 the `tool.approval-requested` event) is `true` when it can be undone, and absent when it cannot -
 also when the earlier version does not fit the limits. A host that runs some writes without asking
 because they can be taken back decides by this field. A call that was allowed as undoable and no
-longer can be by the time it runs fails with nothing done.
+longer can be by the time it runs fails with nothing done. In a task that keeps undo, a setting whose
+earlier value its own rules would refuse now is not said to be undoable, and neither is an app action
+whose `undo.state` already says `applied` (or cannot be read): what was there before the task is not
+the task's to take away. An action that turns out to be done by the time the person allows it is not
+run.
 
 **The answer** is built from what was found and done, by no model: `undone`, `already` (as before),
 `partly` (some of a thing's changes went back and others did not: it is neither as before the task
 nor as the task left it), `changed` (not as the task left it - changed since by the person or another
-task, or the task's write failed: left as it is), `busy` (a call of the task is still changing it,
+task, or the task's write failed: left as it is. Something that looks as before only because a later
+task changed it is `changed` too, and is judged again once that task is undone), `busy` (a call of the task is still changing it,
 because its tool does not heed the stop, or wrote to it after the plan was read: left alone, ask
-again), `unavailable`, `failed` (another `undo` tries again), `lost` (no earlier version kept: the
+again), `unavailable`, `failed` (another `undo` tries again), `lost` (there is no saved version to go back to: the
 thing is left as it is, and an older version of it is not put in its place), `irreversible`, and
 `before` (put back by an earlier undo, not touched again). `renderTaskUndo(report)` says it in
 English. The task's `summary` and `TaskInfo.undone` say it too. A setting or an action of the app
 that failed half way is in the report as well.
 
 A setting is told by its value and by the agent's own writes of it: one that a later task has set is
-not taken back by an earlier one, even to the same value. The person picking that same value again in
-the app looks no different, so it is taken back with the task.
+not taken back by an earlier one, even to the same value. An app action is the latest run's: only the
+last run of it with the same arguments is taken back. The page keeps that history, whichever instance
+of `createHostSettings` made the tools, and the card's own Undo (`settings.undo`) counts in it. The
+person picking that same value again in the app looks no different, so it is taken back with the task.
 
 **Limits.** In memory only: after a reload nothing can be undone. 8 000 000 characters of saved
 versions a task, 24 000 000 in all, 200 changes a task, 24 hours; a finished task the board drops
@@ -3069,6 +3076,7 @@ const dispatcher = createTaskDispatcher({
 The tool stops the task first. It refuses without the person's words of this turn, or when the
 judge does not say that they ask for this undo (the judge sees the words, the task's title and the
 titles of the other tasks that changed something, nothing a task's answer, a page or a file said).
+A yes is dropped when the person has said more, or a new turn has begun, while the judge was asked.
 The words of one turn take back one task, unless the judge says they ask for several: a second
 `task_undo` for another task is refused, and a task already taken back in the turn stays in front of
 the judge. `turn` is what tells one turn from the next: without it nothing is undone. Then the chat's mode and rules apply, as to any change: the strictest of
