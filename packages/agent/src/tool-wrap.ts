@@ -171,7 +171,15 @@ export const wrapTool = (
           ...(asked?.ask ? { everyTime: true } : {}),
           ...(approvedByPerson ? { approvedByPerson } : {}),
           ...(asked?.shown !== undefined ? { card: asked.shown } : {}),
-          ...(journal && undoCheck ? { canUndo: () => undoCheck(input, journal) } : {}),
+          // A way back that takes a tool the rules refuse is none.
+          ...(journal && undoCheck
+            ? {
+                canUndo: () =>
+                  undoCheck(input, {
+                    fits: (size, of) => journal.fits(size, of, deps.approval.denies),
+                  }),
+              }
+            : {}),
         }))
       }
       let asRun = options

@@ -2,7 +2,7 @@ import { jsonSchema, tool, type ToolSet } from 'ai'
 import { markReadOnly } from '../tools/approval.js'
 import { withUndo } from '../agent/task-undo-shared.js'
 import { toolRunContextOf, toolUndoOf } from '../tools/wrap.js'
-import { canUndoFile, changeFile, inFileTurn } from './undo.js'
+import { canUndoFile, changeFile, type FileToolNames, inFileTurn, mountedNames } from './undo.js'
 import { isTextMime, normalizePath, textContentOf, type VirtualFileSystem } from './vfs.js'
 
 export interface FileToolsOptions {
@@ -150,6 +150,12 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
       }),
     ),
   }
+  // What the rules know the tools by: as mounted in the run, else as made here.
+  const namesFor = (undo: unknown): FileToolNames => ({
+    write: `${p}write`,
+    delete: `${p}delete`,
+    ...mountedNames(undo),
+  })
   bind(tools[`${p}list`], { vfs, op: 'list' })
   bind(tools[`${p}read`], { vfs, op: 'read' })
   if (opts.readOnly) return tools
@@ -192,7 +198,8 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
           }
           if (before) body = before.content + content
         }
-        return changeFile(vfs, path, body, toolUndoOf(options), undefined, () =>
+        const undo = toolUndoOf(options)
+        return changeFile(vfs, path, body, undo, undefined, namesFor(undo), () =>
           vfs.write(path, body, mimeType ? { mimeType } : {}),
         )
       })
@@ -217,8 +224,9 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
       additionalProperties: false,
     }),
     execute: async ({ path }, options) => {
+      const undo = toolUndoOf(options)
       const deleted = await inFileTurn(vfs, path, () =>
-        changeFile(vfs, path, undefined, toolUndoOf(options), undefined, () => vfs.delete(path)),
+        changeFile(vfs, path, undefined, undo, undefined, namesFor(undo), () => vfs.delete(path)),
       )
       const run = toolRunContextOf(options)
       if (deleted) {
@@ -233,7 +241,11 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
   })
   bind(tools[`${p}write`], { vfs, op: 'write' })
   bind(tools[`${p}delete`], { vfs, op: 'delete' })
-  withUndo(tools[`${p}write`], (input, room) => canUndoFile(vfs, input, room, 'write'))
-  withUndo(tools[`${p}delete`], (input, room) => canUndoFile(vfs, input, room, 'delete'))
+  withUndo(tools[`${p}write`], (input, room) =>
+    canUndoFile(vfs, input, room, 'write', namesFor(room)),
+  )
+  withUndo(tools[`${p}delete`], (input, room) =>
+    canUndoFile(vfs, input, room, 'delete', namesFor(room)),
+  )
   return tools
 }

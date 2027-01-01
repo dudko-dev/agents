@@ -117,8 +117,11 @@ export type {
   ToolUndo,
   UndoableChange,
   UndoCheck,
+  UndoMade,
   UndoOutcome,
+  UndoRecord,
   UndoRoom,
+  UndoSubject,
 } from './agent/task-undo-shared.js'
 export { toolUndoOf } from './tools/wrap.js'
 export {

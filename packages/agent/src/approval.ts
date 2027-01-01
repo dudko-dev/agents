@@ -377,6 +377,8 @@ const mcpSkillsActing = (state: IRunState | undefined): string[] => {
 export interface IApprovalController {
   getMode: () => ToolApprovalMode
   setMode: (mode: ToolApprovalMode) => void
+  // Whether a writing tool of that name is refused by the mode or a rule as things are.
+  denies: (name: string) => boolean
   // Tools approved with remember: true (agent-instance lifetime).
   remembered: Set<string>
   // Resolves when the call may run; throws ToolDeniedError otherwise. `undoable`: the person was
@@ -1024,6 +1026,9 @@ export const createApprovalController = (
     askSkill,
     askSite,
     getMode: () => mode,
+    denies: (name) =>
+      decideToolPermission({ name, readOnly: false, mode, rules: config?.rules }).permission ===
+      'deny',
     setMode: (next) => {
       if (!isToolApprovalMode(next)) {
         throw new Error(

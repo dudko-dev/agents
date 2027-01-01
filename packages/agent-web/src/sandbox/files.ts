@@ -32,6 +32,8 @@ export interface SandboxFiles {
   read?: string
   write?: string
   list?: string
+  /** The delete tool's name: never the guest's, what taking back a file it made is judged by. */
+  remove?: string
 }
 
 /** The agent's consent gate, as a tool reaches it (`ToolRunContext.approve`). */
@@ -44,13 +46,20 @@ export type SandboxApprove = (
 /** Find the file tools among the mounted tools (the first file system that can be read wins). */
 export const sandboxFilesOf = (tools: ToolSet): SandboxFiles | undefined => {
   let files: SandboxFiles | undefined
+  const removes = new Map<VirtualFileSystem, string>()
   for (const [name, t] of Object.entries(tools)) {
     const binding = fileToolBindingOf(t)
-    if (!binding || binding.op === 'delete') continue
+    if (!binding) continue
+    if (binding.op === 'delete') {
+      if (!removes.has(binding.vfs)) removes.set(binding.vfs, name)
+      continue
+    }
     if (!files) files = { vfs: binding.vfs }
     if (files.vfs !== binding.vfs) continue
     files[binding.op] ??= name
   }
+  const remove = files && removes.get(files.vfs)
+  if (files && remove) files.remove = remove
   return files && (files.read || files.write || files.list) ? files : undefined
 }
 
@@ -121,11 +130,16 @@ export const createFileHost =
         // An undo of this write needs what the write tool needs, not the program's tool alone.
         const under = files.write
         const told: ToolUndo | undefined = undo && {
-          fits: (size) => undo.fits(size),
-          record: (change, known) => undo.record({ ...change, under } as typeof change, known),
+          fits: (size, of) => undo.fits(size, of),
+          record: (change, known) => {
+            // On the change itself: a later one of the file is told apart from it by identity.
+            ;(change as { under?: string }).under = under
+            return undo.record(change, known)
+          },
         }
+        const names = { write: under, delete: files.remove ?? 'fs_delete' }
         const info = await inFileTurn(files.vfs, path, () =>
-          changeFile(files.vfs, path, content, told, allowed?.undoable, () =>
+          changeFile(files.vfs, path, content, told, allowed?.undoable, names, () =>
             files.vfs.write(path, content),
           ),
         )

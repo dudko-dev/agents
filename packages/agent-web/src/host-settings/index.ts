@@ -12,7 +12,7 @@
  * and never from the model's words. Helpers, subagents and WebMCP do not get these tools. See
  * docs/host-settings.md for the threat model.
  */
-import type { UndoOutcome } from '../agent/task-undo-shared.js'
+import type { UndoMade, UndoOutcome, UndoRecord } from '../agent/task-undo-shared.js'
 import { jsonSchema } from 'ai'
 import { findSecret } from '../learning.js'
 import { cleanApprovalSummary, markReadOnly } from '../tools/approval.js'
@@ -195,10 +195,24 @@ const actionKey = (id: string, input: HostActionInput): string =>
   `action:${id}:${JSON.stringify(input)}`
 const keyOfChange = (c: HostChange): string =>
   c.kind === 'setting' ? settingKey(c.id) : actionKey(c.id, c.input)
+/** This write is not in force: it was not made. */
+const drop = (key: string, write: number | undefined): void => {
+  const held = inForce.get(key)
+  const at = held && write !== undefined ? held.indexOf(write) : -1
+  if (at >= 0) held!.splice(at, 1)
+}
+
+/**
+ * Set once a run that keeps an undo journal asked for a change on this page: from then on changes
+ * are noted and made one at a time, so that an undo can tell whose the one in force is. Until then
+ * nothing here differs from a page without undo.
+ */
+let journaled = false
 
 /** What is done to one of them, one after the other: a slow write never lands over a later one. */
 const turns = new Map<string, Promise<unknown>>()
 const inTurn = <T>(key: string, fn: () => Promise<T>): Promise<T> => {
+  if (!journaled) return fn()
   const next = (turns.get(key) ?? Promise.resolve()).then(fn, fn)
   const tail = next.then(
     () => undefined,
@@ -486,6 +500,7 @@ export const createHostSettings = (
   const backOf = (change: HostChange, mine: { write?: number }, offered: boolean) => ({
     kind: change.kind,
     name: change.label,
+    key: keyOfChange(change),
     size: JSON.stringify(change).length,
     ...(offered
       ? {
@@ -503,8 +518,9 @@ export const createHostSettings = (
               }
               // Done again since, perhaps with the same value: not this change's to take back.
               if (!latest) return 'changed'
-              const how = await takeBack(change)
-              if (how === 'undone') held.pop()
+              const { how, wrote } = await takeBack(change)
+              if (wrote) held.pop()
+              if (how === 'undone' && !wrote) return 'already'
               return how === 'refused' ? 'unavailable' : how
             }),
         }
@@ -521,7 +537,32 @@ export const createHostSettings = (
     }
   }
 
+  /**
+   * After a write that threw, by the value as it is now: not written where it is as it was, written
+   * where it holds the new one, else not known.
+   */
+  const writeFailed = async (
+    s: HostSetting,
+    before: HostSettingValue,
+    wanted: HostSettingValue,
+    mine: number | undefined,
+    record: UndoRecord | undefined,
+  ): Promise<void> => {
+    let came: UndoMade = 'unknown'
+    try {
+      const now = await s.read()
+      if (Object.is(now, before)) came = 'not-made'
+      else if (Object.is(now, wanted)) came = 'made'
+    } catch {
+      // Not known whether it was written: it may have been.
+    }
+    // Where nothing was written, the write before this one is still the one in force.
+    if (came === 'not-made') drop(settingKey(s.id), mine)
+    record?.settle(came)
+  }
+
   const prepareSetting = async (raw: unknown, records?: boolean): Promise<ConsentPrepared> => {
+    journaled ||= records === true
     const { setting, value: asked } = (raw ?? {}) as { setting?: unknown; value?: unknown }
     const s = settingOf(setting)
     if (!s) return nothing(`no such setting; there are: ${known()}`)
@@ -566,21 +607,15 @@ export const createHostSettings = (
           const again = await valueFor(s, wanted.value)
           if ('problem' in again || (await checked(s, wanted.value)))
             return unchanged('that value can no longer be set')
-          doing()
-          mine.write = ++writes
-          const held = heldAt(settingKey(s.id))
-          held.push(mine.write)
+          const record = doing()
+          if (journaled) heldAt(settingKey(s.id)).push((mine.write = ++writes))
           try {
             await write(s, wanted.value)
           } catch {
-            // Where nothing was written, the write before this one is still the one in force.
-            try {
-              if (Object.is(await s.read(), current)) held.splice(held.indexOf(mine.write), 1)
-            } catch {
-              // Not known whether it was written: it may have been.
-            }
+            if (journaled) await writeFailed(s, current, wanted.value, mine.write, record)
             return unchanged('the app could not change it')
           }
+          record?.settle('made')
           return made
         }),
       back: backOf(made, mine, offered),
@@ -644,6 +679,7 @@ export const createHostSettings = (
       }) as AgentTool,
       {
         prepare: async (raw, records) => {
+          journaled ||= records === true
           const { action: id, ...given } = (raw ?? {}) as Record<string, unknown>
           const action = onActions.find((a) => a.id === id)
           if (!action) return nothing(`no such action; there are: ${ids.join(', ')}`)
@@ -683,26 +719,43 @@ export const createHostSettings = (
               ...(note ? { note: line(note, 400) } : {}),
             },
             key: `action:${action.id}:${JSON.stringify(input)}`,
-            apply: async (doing: () => void) => {
+            apply: async (doing: () => UndoRecord | undefined) => {
               let outcome: HostActionOutcome
-              const held = heldAt(actionKey(action.id, input))
+              const key = actionKey(action.id, input)
               if (offered && records && (await stateNow()) === 'applied')
                 return unchanged('the app had done it by the time the user allowed it')
-              doing()
-              mine.write = ++writes
-              held.push(mine.write)
+              const record = doing()
+              if (journaled) heldAt(key).push((mine.write = ++writes))
               try {
                 outcome = await action.run(input)
               } catch {
+                // What the app says now: done, not done, else not known.
+                if (record && offered) {
+                  let state: HostUndoState | undefined
+                  try {
+                    state = await action.undo!.state(input)
+                  } catch {
+                    // It may have been done.
+                  }
+                  if (state === 'undone') drop(key, mine.write)
+                  record.settle(
+                    state === 'applied' ? 'made' : state === 'undone' ? 'not-made' : 'unknown',
+                  )
+                }
                 return unchanged('the app could not do it')
               }
               const message = outcome.message ? line(outcome.message, 400) : undefined
-              if (outcome.status !== 'done')
+              if (outcome.status !== 'done') {
+                // The person still has something to do: what they finish is theirs.
+                drop(key, mine.write)
+                record?.settle('not-made')
                 return {
                   changed: false,
                   status: 'not-finished',
                   ...(message ? { message } : {}),
                 }
+              }
+              record?.settle('made')
               return message ? { ...made, message } : made
             },
             back: backOf(made, mine, offered),
@@ -739,30 +792,34 @@ export const createHostSettings = (
     return Object.is(current, change.from.value) ? 'undone' : 'changed'
   }
 
-  const takeBack: HostSettings['undo'] = async (change) => {
+  /** `wrote`: the app was asked to change something; 'undone' alone may mean it already was. */
+  const takeBack = async (
+    change: HostChange,
+  ): Promise<{ how: Awaited<ReturnType<HostSettings['undo']>>; wrote: boolean }> => {
+    const not = (how: Awaited<ReturnType<HostSettings['undo']>>) => ({ how, wrote: false })
     const state = await changeState(change)
-    if (state !== 'applied') return state
+    if (state !== 'applied') return not(state)
     if (change.kind === 'action') {
       const action = actionOf(change.id)
-      if (!action?.undo) return 'unavailable'
+      if (!action?.undo) return not('unavailable')
       await action.undo.run(change.input)
-      return 'undone'
+      return { how: 'undone', wrote: true }
     }
     const s = settingOf(change.id)!
     // The result came from a transcript: the value to restore is checked as any other.
     const back = await valueFor(s, change.from.value)
-    if ('problem' in back || (await checked(s, back.value))) return 'refused'
+    if ('problem' in back || (await checked(s, back.value))) return not('refused')
     await write(s, back.value)
-    return 'undone'
+    return { how: 'undone', wrote: true }
   }
 
-  const undo: HostSettings['undo'] = (change) =>
-    inTurn(keyOfChange(change), async () => {
-      const how = await takeBack(change)
-      // The change in force is the one that was taken back: no longer in force for a task either.
-      if (how === 'undone') inForce.get(keyOfChange(change))?.pop()
-      return how
-    })
+  // Not in the queue: the person's Undo never waits for a write that does not answer.
+  const undo: HostSettings['undo'] = async (change) => {
+    const { how, wrote } = await takeBack(change)
+    // What was written back is no longer in force for a task either; nothing written, nothing is.
+    if (wrote) inForce.get(keyOfChange(change))?.pop()
+    return how
+  }
 
   return {
     tools,

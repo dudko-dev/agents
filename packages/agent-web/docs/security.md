@@ -1598,14 +1598,21 @@ holds:
   A thing put back only in part is said to be. Of an app action only the latest run is taken back, and
   one whose effect was there before the task is not offered at all. A person's own save in the very instant a file is put
   back can be lost: the file system has no compare-and-swap.
-- **It is a change like another**: the chat's mode and rules apply, with a card where they ask. A
-  setting or an action of the app always asks.
+- **A change that failed is not the task's.** What a write, a deletion or an app action did not do is
+  not put back; where that is not known, it is reported and nothing is touched - so the same thing
+  done afterwards by the person stays theirs. A card's own Undo counts as taking a write back only
+  when it wrote.
+- **It is a change like another**: the chat's mode and rules apply, with a card where they ask -
+  including the rules for the tool whose kind of change putting back makes (a file the task created
+  is deleted only where `fs_delete` may be). A setting or an action of the app always asks. A host
+  that calls `board.undo` itself passes its rules to it (`denies`).
 - **Once an undo began the task can change nothing more**, and a second undo does nothing twice.
 - **Saved versions stay on the device, in memory**: in no event, log, checkpoint, model request or
   report, limited in size, number and time, and gone with `forgetUndo` - call it when a chat is
-  deleted.
+  deleted, and without an id when the board is discarded.
 - **Said before, not after**: a call is announced as undoable only when the earlier version fits and
-  can be restored; if it no longer can when the call runs, the call does nothing.
+  can be restored - not for a thing an earlier version of which was let go, nor where the rules refuse
+  what putting it back takes; if it no longer can when the call runs, the call does nothing.
 - **A tool's own word is trusted**: a host tool marked `withUndo` that does not record a change
   hides it from the report. MCP tools cannot carry the mark.
 

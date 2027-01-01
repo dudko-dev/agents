@@ -509,8 +509,11 @@ export type {
   ToolUndo,
   UndoableChange,
   UndoCheck,
+  UndoMade,
   UndoOutcome,
+  UndoRecord,
   UndoRoom,
+  UndoSubject,
 } from './task-undo-shared.ts'
 export { toolUndoOf } from './tool-wrap.ts'
 export { TASK_DISPATCHER_NOTE, TASK_DISPATCHER_PROMPT } from './prompts.ts'

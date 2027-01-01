@@ -359,6 +359,10 @@ Only a tool knows what its change is and how to take it back, so it records a cl
 changes anything (`withUndo`, `ToolUndo.record`), and the board keeps the closures per task, in the
 order they were made. The wrapper adds what the tools cannot know: a call of any other tool that may
 change something is counted as irreversible at its start, so that a stopped call is not forgotten.
+
+The way back is recorded before the change, so that one that stops half way is still known about -
+and then the tool says what came of it. Without that word a change that failed would stay on record,
+and undo would take back the same change made later by someone else.
 The journal is one import-free file in both cores (`task-undo-shared.ts`). It is kept in memory on
 purpose: a saved version on disk would be a second copy of the person's data that outlives the
 deletion of the chat.
@@ -369,8 +373,10 @@ names what they have not finished instead of touching it. For the same reason an
 a person read takes back nothing recorded after it.
 
 A thing is taken back as a whole chain of versions. One version that could not be kept makes the
-others no way back, so the thing is left as it is; one whose chain broke half way is reported as put
-back in part, never as put back or as untouched.
+others no way back, so they are let go at once and no later change of the thing is called undoable;
+one whose chain broke half way is reported as put back in part, never as put back or as untouched.
+Changes of one file that follow one another with nothing in between are one version: otherwise a long
+file written in parts would take as much room as the square of its length.
 
 The words of the person are counted by turn, not by text or by a timer: two "undo that" said in two
 turns are two asks, and two calls in one turn are one.

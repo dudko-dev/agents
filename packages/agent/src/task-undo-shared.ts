@@ -8,6 +8,8 @@
  *  - a tool says BEFORE a call whether it can be undone (`withUndo`), and saves what that takes
  *    before it changes anything (`ToolUndo.record`). A call of any other tool that may change
  *    something is counted as one that cannot be undone;
+ *  - a change that was not made is not undone, and one that may not have been made is never acted
+ *    on (`UndoRecord.settle`);
  *  - what is there now is compared with what the task left. Changed since, by the person or by
  *    another task: left as it is, and said. What looks as before only because a later task changed
  *    it is judged again once that task is undone;
@@ -41,15 +43,48 @@ export interface UndoableChange extends TaskUndoItem {
    */
   under?: string
   /**
+   * The tool whose work the way back does, where the rules may treat it apart (a file that was made
+   * is deleted again): an undo needs its consent too, and one the rules refuse is not offered.
+   */
+  inverse?: string
+  /** Which thing this is, where the name does not tell (an action and its input). Never shown. */
+  key?: string
+  /**
    * Compare what is there now with what this change left, and put the version before back. Only when
    * they are the same: anything else is `'changed'`.
    */
   undo: () => UndoOutcome | Promise<UndoOutcome>
+  /**
+   * This change taken together with `earlier`, the task's last one of the same thing, where nothing
+   * came between the two: one way back, from before the earlier one to after this one. Undefined:
+   * it does not go on from it.
+   */
+  join?: (earlier: UndoableChange) => UndoableChange | undefined
 }
+
+/** A thing, or a change of it as it would be recorded. */
+export type UndoSubject = TaskUndoItem & Partial<Pick<UndoableChange, 'key' | 'inverse' | 'join'>>
 
 /** Whether saved versions of this many characters fit now. */
 export interface UndoRoom {
-  fits(size: number): boolean
+  /**
+   * `of`: what they are the way back of. A thing with a version that was let go takes no more, a
+   * change that goes on from the last one is judged by what the two hold together, and one whose
+   * `inverse` the run's rules refuse cannot be undone.
+   */
+  fits(size: number, of?: UndoSubject): boolean
+}
+
+/**
+ * How a recorded change came out. `'unknown'`: it may have taken effect - told as that, never
+ * undone.
+ */
+export type UndoMade = 'made' | 'not-made' | 'unknown'
+
+/** What a tool says of a change it has recorded, once it knows. */
+export interface UndoRecord {
+  /** The first word counts. Without one: made when the call ends well, not known when it fails. */
+  settle(how: UndoMade): void
 }
 
 /** What a tool marked with `withUndo` reports its changes to (`toolUndoOf(options)`). */
@@ -59,7 +94,7 @@ export interface ToolUndo extends UndoRoom {
    * one that cannot be undone. `told`: a person allowed the change having been told that it can be
    * undone - then one that no longer fits throws, and nothing must be done.
    */
-  record(change: UndoableChange | TaskUndoItem, told?: boolean): void
+  record(change: UndoableChange | (TaskUndoItem & { key?: string }), told?: boolean): UndoRecord
 }
 
 /** Is a call with this input one that can be undone? Asked before it is made, and before consent. */
@@ -102,6 +137,8 @@ export interface TaskUndoPlan {
   irreversible: TaskUndoIrreversible[]
   /** Changes whose saved version was not kept (too large, too many) or is no longer (too old). */
   lost: TaskUndoItem[]
+  /** Things the rules do not let it put back (`denies`). */
+  denied: TaskUndoItem[]
   /** How far the journal had got: an undo given the plan takes back nothing newer. */
   upTo: number
 }
@@ -129,6 +166,8 @@ export interface TaskUndoReport {
   unavailable: TaskUndoItem[]
   /** Putting it back failed; another undo tries again. */
   failed: TaskUndoItem[]
+  /** The rules do not allow what it takes: not touched. */
+  denied: TaskUndoItem[]
   /** A call that changes it has not ended yet: not touched; another undo tries again. */
   busy: TaskUndoItem[]
   lost: TaskUndoItem[]
@@ -145,6 +184,8 @@ export interface TaskUndone {
 
 /** What the tool wrapper uses of a task's journal; not part of the public surface. */
 export interface TaskUndoJournal extends UndoRoom {
+  /** `denies`: the tools the run's rules refuse - a way back that takes one of them is none. */
+  fits(size: number, of?: UndoSubject, denies?: (tool: string) => boolean): boolean
   /**
    * A call that may change something is about to run. `declared`: the tool is marked with `withUndo`.
    * Throws once an undo of the task has begun.
@@ -190,14 +231,29 @@ interface OpenCall {
   ended: Promise<void>
 }
 
-interface Change extends TaskUndoItem {
-  tool: string
-  under?: string | undefined
+/** A thing with its identity (`keyOf`). */
+interface Thing extends TaskUndoItem {
+  id: string
+}
+
+/** A change as it was recorded, until it is let go. */
+interface Recorded extends Thing {
   /** The call that made it. */
   call: OpenCall | undefined
+  /** The tool said how it came out, or its call ended. */
+  settled: boolean
+}
+
+interface Change extends Recorded {
+  /** The tools whose consent an undo of it needs. */
+  tools: string[]
   size: number
   at: number
+  /** What was recorded, for a later change of the thing to go on from. */
+  source: UndoableChange
   undo: (() => UndoOutcome | Promise<UndoOutcome>) | undefined
+  /** The earlier change this one took the place of, until this one is known to be made. */
+  replaced?: Change | undefined
   /** Its number among the changes of the task, from 1. */
   n: number
   /** The same among the changes of all tasks of the board. */
@@ -207,7 +263,9 @@ interface Change extends TaskUndoItem {
 interface Journal {
   /** In the order they were made: those that can still be undone. */
   changes: Change[]
-  lost: TaskUndoItem[]
+  /** Changes with no version kept, until it is known whether they were made. */
+  awaiting: Set<Recorded>
+  lost: Thing[]
   /** Every thing with a version that is not kept, past the ones named too. */
   gone: Set<string>
   fixed: Map<string, { calls: number; unsure: number }>
@@ -215,6 +273,8 @@ interface Journal {
   chars: number
   /** Changes recorded in all. */
   recorded: number
+  /** Of these: not made, not known to be, or taken together with a later one. */
+  voided: number
   /** Put back by the undos so far. */
   undone: number
   /** Found as before the task already: nothing to put back, and not counted as put back. */
@@ -231,7 +291,12 @@ interface Journal {
 export interface UndoDesk {
   /** The journal of a new task. */
   open(id: string): TaskUndoJournal
-  plan(id: string, label: (tool: string) => string | undefined): TaskUndoPlan
+  /** `denies`: the tools the rules refuse now. */
+  plan(
+    id: string,
+    label: (tool: string) => string | undefined,
+    denies?: (tool: string) => boolean,
+  ): TaskUndoPlan
   /**
    * Undo the task: its run is over. A second call while one goes on gets the same answer. `upTo`:
    * of the plan the person was asked about.
@@ -240,6 +305,7 @@ export interface UndoDesk {
     id: string,
     label: (tool: string) => string | undefined,
     upTo?: number,
+    denies?: (tool: string) => boolean,
   ): Promise<TaskUndoReport>
   /** Set once an undo was made. */
   undoneOf(id: string): TaskUndone | undefined
@@ -249,11 +315,17 @@ export interface UndoDesk {
   drop(id: string): void
 }
 
-const same = (a: TaskUndoItem, b: TaskUndoItem): boolean => a.kind === b.kind && a.name === b.name
-const keyOf = ({ kind, name }: TaskUndoItem): string => `${kind}\n${name}`
+const same = (a: Thing, b: Thing): boolean => a.id === b.id
+const keyOf = ({ kind, name, key }: TaskUndoItem & { key?: string }): string =>
+  `${kind}\n${key ?? name}`
 const itemOf = ({ kind, name }: TaskUndoItem): TaskUndoItem => ({ kind, name })
-const once = (items: readonly TaskUndoItem[]): TaskUndoItem[] =>
-  items.filter((item, i) => items.findIndex((x) => same(x, item)) === i).map(itemOf)
+const thingOf = (item: TaskUndoItem & { key?: string }): Thing => ({
+  ...itemOf(item),
+  id: keyOf(item),
+})
+const once = <T extends Thing>(things: readonly T[]): T[] =>
+  things.filter((thing, i) => things.findIndex((x) => same(x, thing)) === i)
+const named = (things: readonly Thing[]): TaskUndoItem[] => once(things).map(itemOf)
 
 export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
   const limit = (name: keyof typeof DEFAULTS): number => {
@@ -274,10 +346,14 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
   let order = 0
   let timer: ReturnType<typeof setTimeout> | undefined
 
-  const lose = (j: Journal, item: TaskUndoItem): void => {
-    j.gone.add(keyOf(item))
-    if (j.lost.length < LOST_NAMED) j.lost.push(itemOf(item))
-    else j.lost[LOST_NAMED - 1] = { kind: 'other', name: 'others' }
+  const lose = (j: Journal, thing: Thing): void => {
+    const first = !j.gone.has(thing.id)
+    j.gone.add(thing.id)
+    // Its other versions are no way back any more: let go, they count against the limits.
+    for (const change of j.changes.filter((c) => same(c, thing))) release(j, change)
+    if (!first) return
+    if (j.lost.length < LOST_NAMED) j.lost.push({ ...itemOf(thing), id: thing.id })
+    else j.lost[LOST_NAMED - 1] = thingOf({ kind: 'other', name: 'others' })
   }
   /** Let go of one saved version. */
   const release = (j: Journal, change: Change): void => {
@@ -287,6 +363,7 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
     j.chars -= change.size
     chars -= change.size
     change.undo = undefined
+    change.replaced = undefined
   }
   /** Let go of a version for good and name it, unless it is just being put back. */
   const giveUp = (j: Journal, change: Change): void => {
@@ -297,25 +374,50 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
     const oldest = Date.now() - maxAgeMs
     for (const j of journals.values()) {
       for (const change of [...j.changes]) {
-        if (change.at > oldest) break
-        giveUp(j, change)
+        if (change.at <= oldest) giveUp(j, change)
       }
     }
     if (timer !== undefined) clearTimeout(timer)
     timer = undefined
-    const next = Math.min(...[...journals.values()].flatMap((j) => j.changes[0]?.at ?? []))
+    // No version left: nothing holds the journals of a board that was let go.
+    const next = Math.min(...[...journals.values()].flatMap((j) => j.changes.map((c) => c.at)))
     if (!Number.isFinite(next)) return
     timer = setTimeout(sweep, Math.min(Math.max(next + maxAgeMs - Date.now(), 1), MAX_TIMER_MS))
     // In Node the timer must not keep the process alive.
     ;(timer as { unref?: () => void }).unref?.()
   }
-  const fits = (j: Journal, size: number): boolean =>
-    !j.closed &&
-    !j.forgotten &&
-    j.changes.length < maxChanges &&
-    size >= 0 &&
-    j.chars + size <= maxTaskChars &&
-    chars + size <= maxChars
+  const waiting = (j: Journal, thing: Thing): boolean => [...j.awaiting].some((r) => same(r, thing))
+  /**
+   * How a change of this size would be kept: as it is, or taken together with the task's last one
+   * of the thing. Undefined: it does not fit.
+   */
+  const place = (j: Journal, size: number, of: UndoSubject | undefined) => {
+    // What is too old is let go first: a timer fires late where a page or a computer slept.
+    sweep()
+    if (j.closed || j.forgotten || !(size >= 0)) return undefined
+    let joined: UndoableChange | undefined
+    let replaced: Change | undefined
+    if (of) {
+      const thing = thingOf(of)
+      // With a version of the thing that is not kept, no later one is a way back.
+      if (j.gone.has(thing.id) || waiting(j, thing)) return undefined
+      const last = [...j.changes].reverse().find((c) => same(c, thing))
+      if (last?.settled) joined = of.join?.(last.source)
+      if (joined) replaced = last
+    }
+    const holds = joined?.size ?? size
+    const freed = replaced?.size ?? 0
+    return j.changes.length - (replaced ? 1 : 0) < maxChanges &&
+      j.chars - freed + holds <= maxTaskChars &&
+      chars - freed + holds <= maxChars
+      ? {
+          joined,
+          replaced,
+          size: holds,
+          needs: [(joined ?? of)?.inverse, ...(replaced?.tools ?? [])],
+        }
+      : undefined
+  }
 
   /**
    * Whether a later change of another task still holds this thing: what looks as before now may be
@@ -342,6 +444,10 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
     return [...by.values()]
   }
 
+  /** The things of the journal the rules refuse to put back. */
+  const refusedIn = (j: Journal, denies: ((tool: string) => boolean) | undefined) =>
+    new Set(denies ? j.changes.filter((c) => c.tools.some(denies)).map((c) => c.id) : [])
+
   /** Until the calls still going have ended, at most `waitMs`. */
   const settled = async (j: Journal): Promise<void> => {
     if (!j.open.size) return
@@ -359,36 +465,48 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
     j: Journal,
     label: (tool: string) => string | undefined,
     upTo: number,
+    denies: ((tool: string) => boolean) | undefined,
   ): Promise<TaskUndoReport> => {
     const before = j.undone
-    const found: Record<UndoOutcome | 'failed' | 'busy', TaskUndoItem[]> = {
+    const found: Record<UndoOutcome | 'failed' | 'busy' | 'denied', Thing[]> = {
       undone: [],
       already: [],
       changed: [],
       unavailable: [],
       failed: [],
       busy: [],
+      denied: [],
     }
     await settled(j)
     // What a call still going may yet write, or wrote after the plan was read, is not put back,
     // nor are its earlier versions.
-    found.busy = j.changes.filter((c) => (c.call && j.open.has(c.call)) || c.n > upTo).map(itemOf)
+    const going = (r: Recorded): boolean => r.call !== undefined && j.open.has(r.call)
+    found.busy = [
+      ...j.changes.filter((c) => going(c) || c.n > upTo),
+      ...[...j.awaiting].filter(going),
+    ]
+    const refused = refusedIn(j, denies)
     for (const change of [...j.changes].reverse()) {
-      if (found.busy.some((item) => same(item, change))) continue
-      // With a version that is not kept (let go of meanwhile too), an older or a newer one is no
-      // way back: the thing is left as it is.
-      if (!change.undo || j.gone.has(keyOf(change))) continue
+      if (found.busy.some((thing) => same(thing, change))) continue
+      if (refused.has(change.id)) {
+        found.denied.push(change)
+        continue
+      }
+      // Let go of meanwhile, with every other version of its thing: left as it is.
+      if (!change.undo) continue
       let how: UndoOutcome | 'failed'
       try {
         j.putting = change
         how = await change.undo()
+        // A way back that does not say what came of it did not put it back.
+        if (!['undone', 'already', 'changed', 'unavailable'].includes(how)) how = 'failed'
         // Not final then: the version stays, and a later undo judges it again.
         if (how === 'already' && changedLater(j, change)) how = 'changed'
       } catch {
         how = 'failed'
       }
       j.putting = undefined
-      found[how].push(itemOf(change))
+      found[how].push(change)
       if (how !== 'undone' && how !== 'already') continue
       if (how === 'undone') j.undone += 1
       else j.asBefore += 1
@@ -396,11 +514,11 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
     }
     // One thing changed several times is told of once: as put back in part where one step was put
     // back and another was not, else by the worst that came of it.
-    const told: TaskUndoItem[] = []
-    const pick = (items: readonly TaskUndoItem[]): TaskUndoItem[] => {
-      const fresh = once(items).filter((item) => !told.some((x) => same(x, item)))
+    const told: Thing[] = []
+    const pick = (things: readonly Thing[]): TaskUndoItem[] => {
+      const fresh = once(things).filter((thing) => !told.some((x) => same(x, thing)))
       told.push(...fresh)
-      return fresh
+      return fresh.map(itemOf)
     }
     const worse = [
       ...found.busy,
@@ -409,8 +527,9 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
       ...found.unavailable,
       ...j.lost,
     ]
-    const partly = pick(found.undone.filter((item) => worse.some((x) => same(x, item))))
+    const partly = pick(found.undone.filter((thing) => worse.some((x) => same(x, thing))))
     const busy = pick(found.busy)
+    const denied = pick(found.denied)
     const failed = pick(found.failed)
     const changed = pick(found.changed)
     const unavailable = pick(found.unavailable)
@@ -423,6 +542,7 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
       unavailable,
       failed,
       busy,
+      denied,
       lost,
       irreversible: fixedOf(j, label),
       before,
@@ -438,12 +558,14 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
     open(id) {
       const j: Journal = {
         changes: [],
+        awaiting: new Set(),
         lost: [],
         gone: new Set(),
         fixed: new Map(),
         open: new Set(),
         chars: 0,
         recorded: 0,
+        voided: 0,
         undone: 0,
         asBefore: 0,
         closed: false,
@@ -458,8 +580,16 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
         j.fixed.set(tool, counts)
         return counts
       }
+      const hold = (change: Change, at = j.changes.length): void => {
+        j.changes.splice(at, 0, change)
+        j.chars += change.size
+        chars += change.size
+      }
       return {
-        fits: (size) => fits(j, size),
+        fits: (size, of, denies) => {
+          const kept = place(j, size, of)
+          return !!kept && !(denies && kept.needs.some((t) => t !== undefined && denies(t)))
+        },
         begin(tool, declared, toldCall = false) {
           refuseClosed()
           // Until its end is told, a call may or may not have taken effect.
@@ -469,8 +599,11 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
             counts.unsure += 1
           }
           let over = false
+          // A change of it may have taken effect: the call is told of as that.
+          let doubted = false
           let finish = (): void => {}
           let call: OpenCall | undefined
+          const mine: ((how: UndoMade) => void)[] = []
           const going = (): OpenCall | undefined => {
             if (!call && !over) {
               call = {
@@ -482,39 +615,90 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
             }
             return call
           }
+          const doubt = (): void => {
+            if (doubted) return
+            doubted = true
+            if (counts) return
+            const own = count(tool)
+            own.calls += 1
+            own.unsure += 1
+          }
+          /** Takes the first word on how one change came out. */
+          const recordOf = (entry: Recorded, came: (how: UndoMade) => void): UndoRecord => {
+            const settle = (how: UndoMade): void => {
+              if (entry.settled) return
+              entry.settled = true
+              came(how)
+              if (how === 'made') return
+              j.voided += 1
+              if (how === 'unknown') doubt()
+            }
+            mine.push(settle)
+            return { settle }
+          }
           if (declared) going()
           return {
-            fits: (size) => fits(j, size),
+            fits: (size, of) => place(j, size, of) !== undefined,
             record(change, told = toldCall) {
               refuseClosed()
-              const { undo, size, under } = change as Partial<UndoableChange>
-              if (undo && size !== undefined && fits(j, size)) {
-                j.changes.push({
-                  ...itemOf(change),
-                  tool,
-                  under,
-                  call: going(),
-                  size,
-                  at: Date.now(),
-                  undo,
-                  n: (j.recorded += 1),
-                  order: (order += 1),
+              const full = change as Partial<UndoableChange> & TaskUndoItem
+              const kept =
+                full.undo && full.size !== undefined ? place(j, full.size, full) : undefined
+              if (!kept) {
+                if (told) throw new UndoNotKeptError()
+                j.recorded += 1
+                const entry: Recorded = { ...thingOf(full), call: going(), settled: false }
+                j.awaiting.add(entry)
+                return recordOf(entry, (how) => {
+                  j.awaiting.delete(entry)
+                  if (how === 'made') lose(j, entry)
                 })
-                j.chars += size
-                chars += size
-                if (j.changes.length === 1) sweep()
-                return
               }
-              if (told) throw new UndoNotKeptError()
-              j.recorded += 1
-              lose(j, change)
+              const { joined, replaced, size } = kept
+              // With room for it, it came with its way back.
+              const source = joined ?? (full as UndoableChange)
+              const tools = [tool, full.under, source.inverse, ...(replaced?.tools ?? [])]
+              const entry: Change = {
+                ...thingOf(full),
+                call: going(),
+                settled: false,
+                tools: [...new Set(tools.flatMap((t) => t ?? []))],
+                size,
+                // The age of the oldest version it holds.
+                at: replaced?.at ?? Date.now(),
+                source,
+                undo: source.undo,
+                replaced,
+                n: (j.recorded += 1),
+                order: (order += 1),
+              }
+              if (replaced) {
+                j.changes.splice(j.changes.indexOf(replaced), 1)
+                j.chars -= replaced.size
+                chars -= replaced.size
+                j.voided += 1
+              }
+              hold(entry)
+              sweep()
+              return recordOf(entry, (how) => {
+                const earlier = entry.replaced
+                entry.replaced = undefined
+                const at = j.changes.indexOf(entry)
+                if (how === 'made' || at < 0) return
+                release(j, entry)
+                if (!earlier) return
+                // It was not made after all: the earlier way back holds as it did.
+                hold(earlier, at)
+                j.voided -= 1
+              })
             },
             end(how) {
               if (over) return
+              for (const settle of mine) settle(how === 'failed' ? 'unknown' : 'made')
               over = true
               if (call) j.open.delete(call)
               finish()
-              if (!counts) return
+              if (!counts || doubted) return
               if (how !== 'failed') counts.unsure -= 1
               if (how === 'nothing') counts.calls -= 1
               if (!counts.calls) j.fixed.delete(tool)
@@ -523,47 +707,52 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
         },
       }
     },
-    plan(id, label) {
+    plan(id, label, denies) {
       // A timer fires late where a page or a computer slept.
       sweep()
       const j = journals.get(id)
-      if (!j) return { items: [], tools: [], irreversible: [], lost: [], upTo: 0 }
-      // A thing with a version that is not kept is left as it is: it is not offered.
-      const newest = [...j.changes].reverse().filter((c) => !j.gone.has(keyOf(c)))
+      if (!j) return { items: [], tools: [], irreversible: [], lost: [], denied: [], upTo: 0 }
+      // A thing with a change that did not fit, its outcome not yet known, is not offered.
+      const newest = [...j.changes].reverse().filter((c) => !waiting(j, c))
+      const refused = refusedIn(j, denies)
+      const offered = newest.filter((c) => !refused.has(c.id))
       return {
-        items: once(newest),
-        tools: [...new Set(newest.flatMap((c) => (c.under ? [c.tool, c.under] : [c.tool])))],
+        items: named(offered),
+        tools: [...new Set(offered.flatMap((c) => c.tools))],
         irreversible: fixedOf(j, label),
-        lost: once(j.lost),
+        lost: named(j.lost),
+        denied: named(newest.filter((c) => refused.has(c.id))),
         upTo: j.recorded,
       }
     },
-    undo(id, label, upTo = Infinity) {
+    undo(id, label, upTo = Infinity, denies) {
       const j = journals.get(id)
       if (!j) return Promise.reject(new Error('there is no such task'))
       j.closed = true
       sweep()
-      j.going ??= undoAll(j, label, upTo).finally(() => {
+      j.going ??= undoAll(j, label, upTo, denies).finally(() => {
         j.going = undefined
       })
       return j.going
     },
     undoneOf(id) {
       const j = journals.get(id)
-      if (!j?.undone && !(j?.closed && !j.going)) return undefined
+      // With nothing put back the task was not undone.
+      if (!j?.undone) return undefined
       let calls = 0
       for (const counts of j.fixed.values()) calls += counts.calls
-      const left = j.recorded - j.undone - j.asBefore + calls
-      return j.undone + left ? { undone: j.undone, left } : undefined
+      return { undone: j.undone, left: j.recorded - j.voided - j.undone - j.asBefore + calls }
     },
     forget(id) {
       for (const [key, j] of journals) if (id === undefined || key === id) forget(j)
+      sweep()
     },
     drop(id) {
       const j = journals.get(id)
       if (!j) return
       forget(j)
       journals.delete(id)
+      sweep()
     },
   }
 }
@@ -575,7 +764,7 @@ const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' 
 /** What an undo did, in words from a template: names are left to `TaskUndoReport`. */
 export const renderTaskUndo = (report: TaskUndoReport): string => {
   const { undone, already, partly, changed, unavailable, failed } = report
-  const { busy, lost, irreversible, before } = report
+  const { busy, denied, lost, irreversible, before } = report
   const calls = irreversible.reduce((n, t) => n + t.calls, 0)
   const unsure = irreversible.reduce((n, t) => n + t.unsure, 0)
   const names = irreversible.flatMap((t) => t.tool ?? [])
@@ -595,6 +784,9 @@ export const renderTaskUndo = (report: TaskUndoReport): string => {
       ? `Still being written, or written just now, so not put back yet: ${plural(busy.length, 'thing')}. Ask again in a moment.`
       : '',
     failed.length ? `Could not be put back, an error: ${plural(failed.length, 'thing')}.` : '',
+    denied.length
+      ? `Not put back, the rules here do not allow what it takes: ${plural(denied.length, 'thing')}.`
+      : '',
     unavailable.length
       ? `Could not be put back, its place is gone or takes the earlier value no longer: ${plural(unavailable.length, 'thing')}.`
       : '',
@@ -644,7 +836,7 @@ export const taskUndoQuestion = (
     {
       id: 'undo',
       description:
-        'they ask to undo, revert, cancel or take back what was done, or to put things back as they were: for this task, or without naming one where no other task can be meant',
+        'they ask to undo, revert or take back what was done, or to put things back as they were: for this task, or without naming one where no other task can be meant',
     },
     {
       id: 'several',
@@ -654,7 +846,7 @@ export const taskUndoQuestion = (
     {
       id: 'no',
       description:
-        'anything else: a question, other work, only to stop, to keep it, another task, or it is not clear which task they mean',
+        'anything else: a question, other work, only to stop or cancel it, to keep it, another task, or it is not clear which task they mean',
     },
   ],
   context: [

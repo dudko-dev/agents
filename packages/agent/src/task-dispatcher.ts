@@ -301,7 +301,15 @@ export interface TaskDispatcherResult {
 /** The parts of a `TaskUndoReport` that hold something: "| file /report.md". */
 export type TaskUndoAnswer = Partial<
   Record<
-    'undone' | 'already' | 'partly' | 'changed' | 'unavailable' | 'failed' | 'busy' | 'lost',
+    | 'undone'
+    | 'already'
+    | 'partly'
+    | 'changed'
+    | 'unavailable'
+    | 'failed'
+    | 'busy'
+    | 'denied'
+    | 'lost',
     string[]
   >
 >
@@ -373,7 +381,7 @@ const STOPPING =
 const NOTHING_GOING = 'No task was running or waiting.'
 const CAN_UNDO = 'task_undo can put back what can be, if the person asks for it.'
 const NOT_ASKED =
-  'Nothing was undone: the person has not clearly asked, in their own words of this turn, to undo this task. Ask them in one short question.'
+  'Nothing was undone: the person has not clearly asked, in their own words of this turn, to undo this task. Ask them to say what to undo.'
 const UNDO_NOT_ALLOWED = 'Nothing was undone: it was not allowed.'
 const UNDO_TAKEN_BACK = 'Nothing was undone: the call was taken back.'
 const UNDO_STOPPED = 'The task itself was stopped.'
@@ -400,6 +408,7 @@ const undoAnswerOf = (report: TaskUndoReport): TaskUndoAnswer => {
     'unavailable',
     'failed',
     'busy',
+    'denied',
     'lost',
   ] as const
   return Object.fromEntries(
@@ -982,8 +991,13 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
       }
       stopped = ` ${UNDO_STOPPED}`
     }
-    const plan = board.undoable(id)
+    // What putting a thing back takes may be refused where making the change was not.
+    const denies = (tool: string): boolean => permitted(undo, undo.mode())(tool) === 'deny'
+    const plan = board.undoable(id, denies)
     if (!plan) return refusal('unknown-task', NO_SUCH_TASK + stopped)
+    if (!plan.items.length && plan.denied.length) {
+      return refusal('not-allowed', UNDO_NOT_ALLOWED + stopped)
+    }
     // With nothing to put back nobody is asked: the answer only says what there was.
     if (plan.items.length) {
       const needs = permission(['task_undo', ...plan.tools], plan.items)
@@ -994,7 +1008,7 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     }
     if (signal?.aborted) return refusal('cancelled', UNDO_TAKEN_BACK + stopped)
     // Only what was asked about: a tool still writing while the card was open is left for later.
-    const report = await board.undo(id, plan)
+    const report = await board.undo(id, plan, denies)
     if (!report) return refusal('unknown-task', NO_SUCH_TASK + stopped)
     return {
       ok: true,

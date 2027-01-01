@@ -166,3 +166,56 @@ test('off: a board and a dispatcher without undo send and say what they did befo
   assert.deepEqual(sent.stopped, golden.stopped)
   assert.doesNotMatch(JSON.stringify([sent.asked, sent.dispatcher]), /undoable|task_undo/)
 })
+
+test('off: with no journal a write that never ends holds up neither another nor the person’s Undo', async () => {
+  const app = { theme: 'light' }
+  let release = (): void => {}
+  const hung = new Promise<void>((resolve) => (release = resolve))
+  let writing = (): void => {}
+  const began = new Promise<void>((resolve) => (writing = resolve))
+  const settings = createHostSettings({
+    settings: [
+      {
+        id: 'theme',
+        label: 'Theme',
+        type: 'choice',
+        choices: ['light', 'dark', 'blue'].map((value) => ({ value, label: value })),
+        read: () => app.theme,
+        write: (value) => {
+          if (value !== 'blue') return void (app.theme = value as string)
+          writing()
+          return hung
+        },
+      },
+    ],
+  })
+  const outputs: unknown[] = []
+  const { model } = scriptedModel((info) => {
+    if (stageOf(info) !== 'executor' || info.toolResults) return { text: 'Done.' }
+    const value = /set (\w+)/.exec(info.user)?.[1]
+    return { toolCalls: [{ name: 'set_app_setting', args: { setting: 'theme', value } }] }
+  })
+  const agent = await createAgent({
+    model,
+    planning: false,
+    tools: settings.tools,
+    // The person says yes to every change of a setting.
+    toolApproval: { onRequest: async () => true },
+    logger: { debug() {}, info() {}, warn() {}, error() {} },
+  })
+  const run = (value: string) =>
+    agent.run(`set ${value}`, {
+      onEvent: (e) => void (e.type === 'step.tool-result' && outputs.push(e.output)),
+    })
+  const first = run('blue')
+  await began
+  const soon = <T>(work: Promise<T>) =>
+    Promise.race([work, new Promise((resolve) => setTimeout(resolve, 2000, 'waited'))])
+  assert.notEqual(await soon(run('dark')), 'waited')
+  assert.equal(app.theme, 'dark')
+  const card = settings.changeOf('set_app_setting', outputs[0])!
+  assert.equal(await soon(settings.undo(card)), 'undone')
+  assert.equal(app.theme, 'light')
+  release()
+  await first
+})

@@ -1,7 +1,7 @@
 # Unreleased
 
 ### :tada: Enhancements
-- **Undo what a background task did**: `createTaskBoard({ agent, undo: true })` and `board.undo(id)` put back workspace files (also what `run_js` writes), lessons, app settings (`host-settings`) and your tools marked `withUndo`, the last change first, and report what was changed since (left as it is), what was put back only in part and what cannot be undone. A tool approval request and the `tool.approval-requested` event carry `undoable: true` when the call can be undone. `createTaskDispatcher({ undo })` adds `task_undo`, which needs the person's own words of the turn (one turn takes back one task unless they ask for several) and obeys the chat's approval mode. Off by default. See [Undoing what a task did](docs/capabilities.md#undoing-what-a-task-did)
+- **Undo what a background task did**: `createTaskBoard({ agent, undo: true })` and `board.undo(id)` put back workspace files (also what `run_js` writes), lessons, app settings (`host-settings`) and your tools marked `withUndo`, the last change first, and report what was changed since (left as it is), what was put back only in part and what cannot be undone. Only what a task did is taken back: a change that failed is not, and what takes a tool that a rule refuses stays and is reported. A tool approval request and the `tool.approval-requested` event carry `undoable: true` when the call can be undone. `createTaskDispatcher({ undo })` adds `task_undo`, which needs the person's own words of the turn (one turn takes back one task unless they ask for several) and obeys the chat's approval mode. Off by default. See [Undoing what a task did](docs/capabilities.md#undoing-what-a-task-did)
 
 # 1.15.0 / 2027-01-01
 

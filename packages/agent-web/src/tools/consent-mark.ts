@@ -5,7 +5,7 @@
  * only need to leave such tools out do not pull in the agent.
  */
 
-import type { UndoOutcome } from '../agent/task-undo-shared.js'
+import type { UndoOutcome, UndoRecord } from '../agent/task-undo-shared.js'
 
 /** One value of a setting on a consent card: as stored, and in the person's words. */
 export interface ToolChangeValue {
@@ -54,10 +54,11 @@ export type ConsentPrepared =
       /** The identity of this change: a refusal of it is remembered for the run. */
       key: string
       /**
-       * Once a person allowed it. Calls `doing` right before it asks the app to change anything.
-       * Returns the call's result: `changed: true` when the change was made.
+       * Once a person allowed it. Calls `doing` right before it asks the app to change anything, and
+       * settles what that gives back once it knows how the change came out. Returns the call's
+       * result: `changed: true` when the change was made.
        */
-      apply: (doing: () => void) => unknown
+      apply: (doing: () => UndoRecord | undefined) => unknown
       /**
        * What changes, known before it is made: what a task's undo journal is told. Without `undo`
        * it cannot be undone.
@@ -65,6 +66,8 @@ export type ConsentPrepared =
       back: {
         kind: 'setting' | 'action'
         name: string
+        /** Which setting, or which action with which input. */
+        key: string
         size: number
         undo?: () => Promise<UndoOutcome>
       }

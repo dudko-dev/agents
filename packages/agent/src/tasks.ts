@@ -193,16 +193,23 @@ export interface TaskBoard {
   stopAll(): void
   /** Whether the board was made with `undo`. */
   readonly keepsUndo: boolean
-  /** What `undo(id)` would try, for a consent card. Undefined: no such task, or no `undo`. */
-  undoable(id: string): TaskUndoPlan | undefined
+  /**
+   * What `undo(id)` would try, for a consent card. Undefined: no such task, or no `undo`.
+   * `denies`: the tools your rules refuse - what takes one of them is listed as `denied`.
+   */
+  undoable(id: string, denies?: (tool: string) => boolean): TaskUndoPlan | undefined
   /**
    * Put back what the task changed, the last change first; one that still goes is stopped first and
    * waited for. Only its own changes: what the person or another task changed since is left as it
    * is and reported. A second undo does nothing twice. Nobody is asked here: ask the person first,
    * and give the plan you showed them (`undoable`): what was written since is then left, and said so.
-   * Undefined: no such task, or no `undo`.
+   * Undefined: no such task, or no `undo`. `denies` as in `undoable`: left alone and reported.
    */
-  undo(id: string, plan?: Pick<TaskUndoPlan, 'upTo'>): Promise<TaskUndoReport | undefined>
+  undo(
+    id: string,
+    plan?: Pick<TaskUndoPlan, 'upTo'>,
+    denies?: (tool: string) => boolean,
+  ): Promise<TaskUndoReport | undefined>
   /**
    * Let go of the versions kept to undo a task (every task's, without an id) and keep none for it
    * from now on: call it when the chat the task belongs to is deleted.
@@ -573,18 +580,18 @@ export const createTaskBoard = (options: TaskBoardOptions): TaskBoard => {
       for (const t of [...tasks.values()]) stop(t.id)
     },
     keepsUndo: desk !== undefined,
-    undoable: (id) => {
+    undoable: (id, denies) => {
       const t = tasks.get(id)
-      return t && desk?.plan(id, (tool) => t.labels.get(tool))
+      return t && desk?.plan(id, (tool) => t.labels.get(tool), denies)
     },
-    undo: async (id, plan) => {
+    undo: async (id, plan, denies) => {
       const t = tasks.get(id)
       if (!t || !desk) return undefined
       undoing.add(id)
       try {
         stop(id)
         await t.settled
-        const report = await desk.undo(id, (tool) => t.labels.get(tool), plan?.upTo)
+        const report = await desk.undo(id, (tool) => t.labels.get(tool), plan?.upTo, denies)
         changed(t)
         return report
       } finally {

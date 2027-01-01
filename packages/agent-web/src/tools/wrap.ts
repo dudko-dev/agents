@@ -1,7 +1,14 @@
 import { asSchema, type Tool, type ToolSet } from 'ai'
+import { fileToolBindingOf } from '../files/tools.js'
+import type { VirtualFileSystem } from '../files/vfs.js'
 import type { IPlanStep, IUsage } from '../agent/loop-types.js'
 import type { RunControlPort } from '../agent/control.js'
-import { type ToolUndo, undoCheckOf } from '../agent/task-undo-shared.js'
+import {
+  type ToolUndo,
+  undoCheckOf,
+  type UndoRecord,
+  type UndoSubject,
+} from '../agent/task-undo-shared.js'
 import type { AgentEvent, UsagePhase } from '../events.js'
 import type { ModelRunContext } from '../model-run.js'
 import { ToolBudgetError } from '../limits.js'
@@ -314,8 +321,8 @@ const consented =
       change: ToolChangeView | undefined,
       signal: AbortSignal | undefined,
       toolCallId: string | undefined,
-      /** Characters the way back holds; undefined: the change cannot be undone. */
-      size: number | undefined,
+      /** The way back and what it holds; undefined: the change cannot be undone. */
+      back: (UndoSubject & { size: number }) | undefined,
     ) => Promise<{ undoable?: true }>,
     refusals: Refusals,
   ) =>
@@ -339,9 +346,12 @@ const consented =
     if (earlier) return replayOutput(earlier.output)
     // Whether the person was told that the change can be undone.
     let told = false
-    const refused = async (change?: ToolChangeView, size?: number): Promise<unknown> => {
+    const refused = async (
+      change?: ToolChangeView,
+      way?: UndoSubject & { size: number },
+    ): Promise<unknown> => {
       try {
-        told = (await gate(input, change, abortSignal, toolCallId, size)).undoable === true
+        told = (await gate(input, change, abortSignal, toolCallId, way)).undoable === true
         return undefined
       } catch (err) {
         if (!(err instanceof ToolDeniedError) || (abortSignal ?? o.signal)?.aborted) throw err
@@ -362,7 +372,7 @@ const consented =
     const { back } = prepared
     let allowed = false
     try {
-      const answer = await refused(prepared.change, back.undo ? back.size : undefined)
+      const answer = await refused(prepared.change, back.undo ? back : undefined)
       if (answer !== undefined) {
         refusals.count += 1
         return answer
@@ -380,18 +390,23 @@ const consented =
     const kept = journal?.begin(name, false)
     const settle = writes ? beginWrite(writes, name, input) : undefined
     let begun = false
+    let record: UndoRecord | undefined
     try {
       const output = await prepared.apply(() => {
         // Recorded before the app changes anything: one that fails half way is still told of.
-        if (back.undo) kept?.record({ ...back, undo: back.undo }, told)
+        if (back.undo) record = kept?.record({ ...back, undo: back.undo }, told)
         begun = true
+        return record
       })
       settle?.({ output })
       // Without a way back: done, or begun and not known to have finished.
       const done = (output as { changed?: unknown } | null)?.changed === true
+      // What the tool did not settle itself.
+      record?.settle(done ? 'made' : 'unknown')
       kept?.end(!begun || back.undo ? 'nothing' : done ? 'done' : 'failed')
       return output
     } catch (err) {
+      record?.settle('unknown')
       kept?.end(!begun || back.undo ? 'nothing' : 'failed')
       settle?.(undefined)
       throw err
@@ -533,7 +548,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
     codeExecution?: boolean,
     toolCallId?: string,
     summarize?: ApprovalSummarizer,
-    every?: { change?: ToolChangeView; size?: number | undefined },
+    every?: { change?: ToolChangeView; back?: (UndoSubject & { size: number }) | undefined },
     call?: CallConsent,
     extra: {
       /** Called when a person was asked about this call and said yes. */
@@ -544,12 +559,25 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
   ) => {
     const journal = readOnly || !extra.records ? undefined : o.control?.undo
     const check = journal && undoCheckOf(tools[toolName])
-    const size = every?.size
+    const back = every?.back
+    // A way back that takes a tool the rules refuse is none.
+    const denies = (tool: string): boolean =>
+      decideToolPermission({
+        toolName: tool,
+        readOnly: false,
+        mode: approvalModeOf(o.approval, false),
+        rules: o.approval.config.rules,
+      }) === 'deny'
     const canUndo =
       journal &&
       (every
-        ? size !== undefined && (() => journal.fits(size))
-        : check && (() => check(input, journal)))
+        ? back && (() => journal.fits(back.size, back, denies))
+        : check &&
+          (() =>
+            check(input, {
+              fits: (size, of) => journal.fits(size, of, denies),
+              ...fileToolsOf(tools[toolName]),
+            })))
     return gateToolCall(
       o.approval,
       {
@@ -572,6 +600,20 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
       signal ?? o.signal,
     )
   }
+  // The names the file tools are mounted under, by file system: what a way back is judged by.
+  const fileNames = new Map<VirtualFileSystem, { write?: string; delete?: string }>()
+  for (const [name, t] of Object.entries(tools)) {
+    const binding = fileToolBindingOf(t)
+    if (binding?.op !== 'write' && binding?.op !== 'delete') continue
+    const names = fileNames.get(binding.vfs) ?? {}
+    names[binding.op] ??= name
+    fileNames.set(binding.vfs, names)
+  }
+  const fileToolsOf = (t: unknown): { fileTools?: { write?: string; delete?: string } } => {
+    const vfs = fileToolBindingOf(t)?.vfs
+    const names = vfs && fileNames.get(vfs)
+    return names ? { fileTools: names } : {}
+  }
   for (const [name, t] of Object.entries(tools)) {
     const execute = (t as { execute?: (input: unknown, options: unknown) => unknown }).execute
     const builtin = o.builtins.has(name)
@@ -591,7 +633,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         name,
         readOnly,
         consent,
-        (input, change, signal, toolCallId, size) =>
+        (input, change, signal, toolCallId, back) =>
           gate(
             name,
             input,
@@ -600,7 +642,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
             undefined,
             toolCallId,
             undefined,
-            { ...(change ? { change } : {}), size },
+            { ...(change ? { change } : {}), back },
             undefined,
             { records: true },
           ),
@@ -683,7 +725,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
             ...(o.sessionLocks ? { sessionLocks: o.sessionLocks } : {}),
             ...(o.askUser ? { askUser: o.askUser } : {}),
             ...(o.pictures ? { pictures: o.pictures } : {}),
-            ...(kept ? { undo: kept } : {}),
+            ...(kept ? { undo: { ...kept, ...fileToolsOf(t) } } : {}),
             turn: approvedCard === undefined ? turnNow() : { ...turnNow(), approved: approvedCard },
           }
           const execution = (): unknown =>

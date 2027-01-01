@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import test from 'node:test'
 import { tool } from 'ai'
 import { z } from 'zod'
@@ -8,6 +11,7 @@ import {
   createTaskDispatcher,
   deferResult,
   defineSkill,
+  DirSkillStore,
   markReadOnly,
   MemorySkillStore,
   type ISkillStore,
@@ -275,7 +279,8 @@ test('guard: calls that cannot be undone are counted, those without an end as pe
     { calls: 1, unsure: 0 },
     { tool: 'pay', calls: 1, unsure: 0 },
   ])
-  assert.deepEqual(desk.undoneOf('t'), { undone: 0, left: 5 })
+  // Nothing was put back: the task is not called undone.
+  assert.equal(desk.undoneOf('t'), undefined)
 })
 
 test('guard: a change whose call has not ended is left alone, with the earlier ones of the same thing', async (t) => {
@@ -442,6 +447,7 @@ test('the words of an undo come from its counts', () => {
     unavailable: [],
     failed: [],
     busy: [],
+    denied: [],
     lost: [],
     irreversible: [],
     before: 0,
@@ -811,6 +817,7 @@ test('guard: a built-in tool is no action that cannot be undone', async () => {
         tools: [],
         irreversible: [],
         lost: [],
+        denied: [],
         upTo: 0,
       })
     },
@@ -1486,5 +1493,509 @@ test('guard: a lesson forgotten while another is put back leaves the list right'
     await board.undo(id)
     assert.deepEqual(names(agent.listLearnedSkills()), ['third'])
     assert.deepEqual(names(memory.list()), ['third'])
+  })
+})
+
+// ── a change that was not made, or may not have been ────────────────────────
+
+test('guard: a change not made is dropped, one that may not have been is never acted on', async () => {
+  const desk = createUndoDesk()
+  const call = desk.open('t').begin('w', true)
+  const done: string[] = []
+  call.record(change('made', 1, 'undone', done)).settle('made')
+  const dropped = call.record(change('not made', 1, 'undone', done))
+  dropped.settle('not-made')
+  // The first word counts.
+  dropped.settle('made')
+  call.record(change('not known', 1, 'undone', done)).settle('unknown')
+  call.end('done')
+  const report = await desk.undo('t', label)
+  assert.deepEqual(done, ['made'])
+  assert.deepEqual(report.irreversible, [{ tool: 'w', calls: 1, unsure: 1 }])
+  assert.deepEqual(desk.undoneOf('t'), { undone: 1, left: 1 })
+})
+
+test('guard: what a call that failed never said the outcome of is not acted on', async () => {
+  const desk = createUndoDesk()
+  const call = desk.open('t').begin('w', true)
+  const done: string[] = []
+  call.record(change('a', 1, 'undone', done))
+  call.end('failed')
+  const report = await desk.undo('t', label)
+  assert.deepEqual(
+    [done, names(report.undone), report.irreversible],
+    [[], [], [{ tool: 'w', calls: 1, unsure: 1 }]],
+  )
+})
+
+// ── a thing undo has given up on ────────────────────────────────────────────
+
+test('guard: nothing more fits a thing with a version let go, and its room is given back', () => {
+  const journal = createUndoDesk({ maxTaskChars: 10 }).open('t')
+  const call = journal.begin('w', true)
+  call.record(change('a', 6))
+  call.record(change('b', 2))
+  assert.equal(journal.fits(1, { kind: 'file', name: 'a' }), true)
+  // It does not fit; once it is made, nothing of `a` is a way back any more.
+  call.record(change('a', 5)).settle('made')
+  assert.equal(journal.fits(1, { kind: 'file', name: 'a' }), false)
+  assert.equal(journal.fits(8, { kind: 'file', name: 'c' }), true)
+})
+
+// ── one thing, many changes ─────────────────────────────────────────────────
+
+/** A change that goes on from the one before it, and says which of them its way back is. */
+const step = (done: string[], tag: string, size = 1): UndoableChange => ({
+  kind: 'file',
+  name: 'a',
+  size,
+  undo: () => (done.push(tag), 'undone'),
+  join: (earlier) => step(done, `${earlier.size}>${tag}`, size),
+})
+
+test('guard: changes that go on from one another are kept as one', async () => {
+  const desk = createUndoDesk({ maxChanges: 1, maxTaskChars: 10 })
+  const call = desk.open('t').begin('w', true)
+  const done: string[] = []
+  for (const tag of ['x', 'y', 'z']) call.record(step(done, tag, 8)).settle('made')
+  call.end('done')
+  const report = await desk.undo('t', label)
+  assert.deepEqual([done, names(report.undone), report.lost], [['8>z'], ['a'], []])
+  assert.deepEqual(desk.undoneOf('t'), { undone: 1, left: 0 })
+})
+
+test('guard: a later change that was not made leaves the earlier way back as it was', async () => {
+  const desk = createUndoDesk()
+  const call = desk.open('t').begin('w', true)
+  const done: string[] = []
+  call.record(step(done, 'first')).settle('made')
+  call.record(step(done, 'second')).settle('not-made')
+  call.end('done')
+  await desk.undo('t', label)
+  assert.deepEqual(done, ['first'])
+  assert.deepEqual(desk.undoneOf('t'), { undone: 1, left: 0 })
+})
+
+// ── what putting back takes ─────────────────────────────────────────────────
+
+test('guard: what takes a refused tool to put back is neither offered nor touched', async () => {
+  const desk = createUndoDesk()
+  const journal = desk.open('t')
+  const call = journal.begin('write', true)
+  const done: string[] = []
+  call.record({ ...change('was made', 1, 'undone', done), inverse: 'delete' })
+  call.record({ ...change('was changed', 1, 'undone', done), inverse: 'write' })
+  call.end('done')
+  const denies = (tool: string): boolean => tool === 'delete'
+  assert.equal(journal.fits(1, { kind: 'file', name: 'x', inverse: 'delete' }, denies), false)
+  assert.equal(journal.fits(1, { kind: 'file', name: 'x', inverse: 'write' }, denies), true)
+  const plan = desk.plan('t', label, denies)
+  assert.deepEqual(
+    [names(plan.items), names(plan.denied), plan.tools],
+    [['was changed'], ['was made'], ['write']],
+  )
+  const report = await desk.undo('t', label, plan.upTo, denies)
+  assert.deepEqual(
+    [done, names(report.undone), names(report.denied)],
+    [['was changed'], ['was changed'], ['was made']],
+  )
+  assert.match(renderTaskUndo(report), /the rules here do not allow what it takes: 1 thing\./)
+})
+
+test('guard: a way back that says nothing of its outcome failed, and the others still run', async () => {
+  const desk = createUndoDesk()
+  const call = desk.open('t').begin('w', true)
+  const done: string[] = []
+  call.record(change('a', 1, 'undone', done))
+  call.record({ ...change('c', 1, 'undone', done), undo: () => undefined as never })
+  call.end('done')
+  const report = await desk.undo('t', label)
+  assert.deepEqual([names(report.undone), names(report.failed)], [['a'], ['c']])
+})
+
+test('guard: two things of one name are told apart by their key', async () => {
+  const desk = createUndoDesk({ maxTaskChars: 5 })
+  const call = desk.open('t').begin('w', true)
+  const done: string[] = []
+  const run = (key: string, size: number): UndoableChange => ({
+    kind: 'action',
+    name: 'Add',
+    key,
+    size,
+    undo: () => (done.push(key), 'undone'),
+  })
+  call.record(run('add x', 1))
+  call.record(run('add y', 100))
+  call.record(run('add z', 1))
+  call.end('done')
+  assert.deepEqual(names(desk.plan('t', label).items), ['Add', 'Add'])
+  const report = await desk.undo('t', label)
+  assert.deepEqual(done, ['add z', 'add x'])
+  assert.deepEqual([names(report.undone), names(report.lost)], [['Add', 'Add'], ['Add']])
+})
+
+test('guard: saved versions hold no process open, and forgetting them leaves no timer', (t) => {
+  const timers = (): number =>
+    process.getActiveResourcesInfo().filter((r) => r === 'Timeout').length
+  const before = timers()
+  const set = globalThis.setTimeout
+  const clear = globalThis.clearTimeout
+  const live = new Set<unknown>()
+  t.mock.method(globalThis, 'setTimeout', (fn: () => void, ms: number) => {
+    const timer = set(fn, ms)
+    live.add(timer)
+    return timer
+  })
+  t.mock.method(globalThis, 'clearTimeout', (timer: ReturnType<typeof set>) => {
+    live.delete(timer)
+    clear(timer)
+  })
+  const desk = createUndoDesk()
+  desk.open('t').begin('w', true).record(change('a'))
+  assert.deepEqual([live.size, timers()], [1, before])
+  desk.forget()
+  assert.equal(live.size, 0)
+})
+
+// ── lessons ─────────────────────────────────────────────────────────────────
+
+const SAVE: Call = ['save_skill', { name: 'one', description: 'By the task', instructions: LESSON }]
+const FORGET: Call = ['forget_skill', { name: 'one' }]
+const kept = () =>
+  defineSkill({
+    name: 'one',
+    description: 'Kept before',
+    content: `${LESSON} Before.`,
+    origin: { kind: 'learned', at: 1, revision: 1 },
+  })
+
+/** One task that makes one lesson call, over the given store. */
+const lessonTask = async (
+  call: Call,
+  store: ISkillStore,
+  fn: (t: {
+    board: ReturnType<typeof createTaskBoard>
+    id: string
+    agent: TaskAgent
+    asked: IToolApprovalRequest[]
+  }) => Promise<void>,
+  rules?: Record<string, 'deny'>,
+): Promise<void> =>
+  withLlm(inTurn([call]), async ({ llm, open }) => {
+    const asked: IToolApprovalRequest[] = []
+    const agent = await open(
+      config(llm.baseURL, {
+        planning: false,
+        learning: { store },
+        toolApproval: {
+          mode: 'ask-writes',
+          ...(rules ? { rules } : {}),
+          onRequest: async (r) => (asked.push(r), true),
+        },
+      }),
+    )
+    const board = createTaskBoard({ agent, undo: true })
+    const { id } = board.start('Do it', { title: 'Do it' })
+    await board.wait(id)
+    await fn({ board, id, agent: agent as never, asked })
+  })
+
+/** A folder of lessons, gone afterwards. */
+const inFolder = async (
+  fn: (t: { store: DirSkillStore; folder: string; skill: string }) => Promise<void>,
+): Promise<void> => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'undo-lessons-'))
+  try {
+    const folder = path.join(dir, 'one')
+    await fn({ store: new DirSkillStore(dir), folder, skill: path.join(folder, 'SKILL.md') })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+const addLine = async (skill: string): Promise<string> => {
+  const text = (await readFile(skill, 'utf8')).replace('\n---\n', '\ntags: mine\n---\n')
+  await writeFile(skill, text)
+  return text
+}
+const filesOf = async (folder: string): Promise<string[]> => (await readdir(folder)).sort()
+
+test('guard: a file the person put into a new lesson’s folder keeps it from being removed', () =>
+  inFolder(async ({ store, folder }) => {
+    await lessonTask(SAVE, store, async ({ board, id, asked }) => {
+      assert.equal(asked[0].undoable, true)
+      await writeFile(path.join(folder, 'notes.md'), 'mine')
+      assert.deepEqual(names((await board.undo(id))?.changed ?? []), ['one'])
+      assert.deepEqual(await filesOf(folder), ['.origin.json', 'SKILL.md', 'notes.md'])
+    })
+  }))
+
+test('guard: taking back a new lesson removes only what was written for it', () =>
+  inFolder(async ({ store, folder }) => {
+    await mkdir(folder)
+    await writeFile(path.join(folder, 'notes.md'), 'was here')
+    await lessonTask(SAVE, store, async ({ board, id }) => {
+      assert.deepEqual(names((await board.undo(id))?.undone ?? []), ['one'])
+      assert.deepEqual(await filesOf(folder), ['notes.md'])
+    })
+  }))
+
+test('guard: a lesson the person added their own lines to is left as it is', () =>
+  inFolder(async ({ store, skill }) => {
+    await lessonTask(SAVE, store, async ({ board, id }) => {
+      const mine = await addLine(skill)
+      assert.deepEqual(names((await board.undo(id))?.changed ?? []), ['one'])
+      assert.equal(await readFile(skill, 'utf8'), mine)
+    })
+  }))
+
+for (const [what, call, prepare] of [
+  [
+    'forgetting a lesson with the person’s own files',
+    FORGET,
+    (folder: string) => writeFile(path.join(folder, 'notes.md'), 'mine'),
+  ],
+  [
+    'rewriting a lesson with the person’s own lines',
+    SAVE,
+    (folder: string) => addLine(path.join(folder, 'SKILL.md')),
+  ],
+] as const) {
+  test(`guard: ${what} is not called undoable`, () =>
+    inFolder(async ({ store, folder }) => {
+      await store.save(kept())
+      await prepare(folder)
+      await lessonTask(call, store, async ({ board, id, asked }) => {
+        assert.equal(asked[0].undoable, undefined)
+        const report = await board.undo(id)
+        assert.deepEqual([names(report!.undone), names(report!.lost)], [[], ['one']])
+      })
+    }))
+}
+
+test('undo: a rewritten lesson with files of its own is as it was, its files where they were', () =>
+  inFolder(async ({ store, folder, skill }) => {
+    await store.save(kept())
+    await writeFile(path.join(folder, 'notes.md'), 'mine')
+    const before = await readFile(skill, 'utf8')
+    await lessonTask(SAVE, store, async ({ board, id, asked }) => {
+      assert.equal(asked[0].undoable, true)
+      assert.deepEqual(names((await board.undo(id))?.undone ?? []), ['one'])
+      assert.equal(await readFile(skill, 'utf8'), before)
+      assert.deepEqual(await filesOf(folder), ['.origin.json', 'SKILL.md', 'notes.md'])
+    })
+  }))
+
+test('guard: behind a store of the host’s own, a file put into a lesson’s folder is seen', () =>
+  inFolder(async ({ store, folder }) => {
+    const behind: ISkillStore = {
+      list: () => store.list(),
+      save: (skill) => store.save(skill),
+      remove: (name) => store.remove(name),
+    }
+    await lessonTask(SAVE, behind, async ({ board, id }) => {
+      await writeFile(path.join(folder, 'notes.md'), 'mine')
+      assert.deepEqual(names((await board.undo(id))?.changed ?? []), ['one'])
+      assert.equal((await filesOf(folder)).length, 3)
+    })
+  }))
+
+test('undo: a forgotten lesson of a folder comes back as it was', () =>
+  inFolder(async ({ store, skill }) => {
+    await store.save(kept())
+    const before = await readFile(skill, 'utf8')
+    await lessonTask(FORGET, store, async ({ board, id, asked }) => {
+      assert.equal(asked[0].undoable, true)
+      assert.deepEqual(names((await board.undo(id))?.undone ?? []), ['one'])
+      assert.equal(await readFile(skill, 'utf8'), before)
+    })
+  }))
+
+test('undo: a lesson of a store that keeps no origin is taken back', async () => {
+  const store = new MemorySkillStore()
+  const save = store.save.bind(store)
+  store.save = ({ origin: _, ...skill }) => save(skill)
+  await lessonTask(SAVE, store, async ({ board, id }) => {
+    assert.deepEqual(names((await board.undo(id))?.undone ?? []), ['one'])
+    assert.deepEqual(store.list(), [])
+  })
+})
+
+for (const [what, removes, unsure] of [
+  ['failed', false, []],
+  ['threw after the lesson was gone', true, [1]],
+] as const) {
+  test(`guard: a removal of a lesson that ${what} does not bring it back`, async () => {
+    const store = new MemorySkillStore()
+    store.save(kept())
+    const remove = store.remove.bind(store)
+    store.remove = (name) => {
+      if (removes) remove(name)
+      throw new Error('no')
+    }
+    await lessonTask(FORGET, store, async ({ board, id }) => {
+      remove('one')
+      const report = await board.undo(id)
+      assert.deepEqual(
+        [store.list(), names(report!.undone), report!.irreversible.map((x) => x.unsure)],
+        [[], [], unsure],
+      )
+    })
+  })
+}
+
+for (const [call, refused] of [
+  [SAVE, 'forget_skill'],
+  [FORGET, 'save_skill'],
+] as const) {
+  test(`guard: a lesson is not taken back with ${refused} refused, nor called undoable`, async () => {
+    const store = new MemorySkillStore()
+    if (call === FORGET) store.save(kept())
+    const rules = { [refused]: 'deny' } as const
+    await lessonTask(
+      call,
+      store,
+      async ({ board, id, agent, asked }) => {
+        assert.equal(asked[0].undoable, undefined)
+        const before = store.list()
+        const answer = await createTaskDispatcher({
+          board,
+          tools: () => agent.listTools(),
+          undo: {
+            said: says('Undo that'),
+            decide: async () => 'undo',
+            mode: () => 'autopilot',
+            rules,
+          },
+        }).execute('task_undo', { id })
+        assert.equal(answer.error, 'not-allowed')
+        assert.deepEqual(store.list(), before)
+      },
+      rules,
+    )
+  })
+}
+
+test('guard: a version past its time closes the thing to new changes, with no timer', (t) => {
+  t.mock.timers.enable({ apis: ['Date'] })
+  const journal = createUndoDesk().open('t')
+  const call = journal.begin('w', true)
+  call.record(change('a'))
+  assert.equal(journal.fits(1, { kind: 'file', name: 'a' }), true)
+  t.mock.timers.tick(25 * 60 * 60 * 1000)
+  assert.equal(journal.fits(1, { kind: 'file', name: 'a' }), false)
+})
+
+test('guard: to stop or cancel a task is no yes to its undo', () => {
+  const options = taskUndoQuestion('The report', 'cancel that task').options
+  assert.doesNotMatch(options.find((o) => o.id === 'undo')!.description, /cancel|stop/)
+  assert.match(options.find((o) => o.id === 'no')!.description, /to stop or cancel it/)
+})
+
+for (const [what, keeps] of [
+  ['drops', false],
+  ['keeps', true],
+] as const) {
+  test(`undo: a rewritten lesson of a store that ${what} its files through a save`, async () => {
+    const store = new MemorySkillStore()
+    const files = [{ path: 'notes.md', content: 'mine' }]
+    store.save({ ...kept(), files })
+    const save = store.save.bind(store)
+    store.save = (skill) => {
+      const has = store.list().find((s) => s.name === skill.name)?.files
+      save(keeps && has ? { ...skill, files: has } : skill)
+    }
+    await lessonTask(SAVE, store, async ({ board, id }) => {
+      assert.deepEqual(names((await board.undo(id))?.undone ?? []), ['one'])
+      assert.deepEqual([store.list()[0].content, store.list()[0].files], [kept().content, files])
+    })
+  })
+}
+
+test('guard: a change whose outcome is not yet known is not taken together with a later one', async () => {
+  const desk = createUndoDesk()
+  const call = desk.open('t').begin('w', true)
+  const done: string[] = []
+  const first = call.record(step(done, 'first'))
+  call.record(step(done, 'second')).settle('made')
+  first.settle('not-made')
+  call.end('done')
+  await desk.undo('t', label)
+  // The way back of the one that was made is its own.
+  assert.deepEqual(done, ['second'])
+})
+
+test('guard: changes kept as one still need every tool any of them was made with', () => {
+  const journal = createUndoDesk().open('t')
+  const done: string[] = []
+  const one = journal.begin('x', true)
+  one.record(step(done, 'first')).settle('made')
+  one.end('done')
+  const two = journal.begin('y', true)
+  two.record(step(done, 'second')).settle('made')
+  two.end('done')
+  const subject = { kind: 'file' as const, name: 'a', join: () => step(done, 'third') }
+  assert.equal(
+    journal.fits(1, subject, () => false),
+    true,
+  )
+  assert.equal(
+    journal.fits(1, subject, (tool) => tool === 'x'),
+    false,
+  )
+})
+
+test('guard: task_undo takes back what the rules allow and leaves what they do not', async () => {
+  const store = new MemorySkillStore()
+  store.save(kept())
+  const rules = { forget_skill: 'deny' } as const
+  const fresh: Call = [
+    'save_skill',
+    { name: 'two', description: 'By the task', instructions: LESSON },
+  ]
+  await withLlm(inTurn([SAVE, fresh]), async ({ llm, open }) => {
+    const agent = await open(
+      config(llm.baseURL, {
+        planning: false,
+        maxStepsPerTask: 10,
+        learning: { store },
+        toolApproval: { mode: 'autopilot', rules },
+      }),
+    )
+    const board = createTaskBoard({ agent, undo: true })
+    const { id } = board.start('Do it', { title: 'Do it' })
+    await board.wait(id)
+    assert.equal(store.list().length, 2)
+    const answer = await createTaskDispatcher({
+      board,
+      tools: () => agent.listTools(),
+      undo: {
+        said: says('Undo that'),
+        decide: async () => 'undo',
+        mode: () => 'autopilot',
+        rules,
+      },
+    }).execute('task_undo', { id })
+    assert.deepEqual(answer.undo, { undone: ['| lesson one'], denied: ['| lesson two'] })
+    assert.deepEqual(
+      store.list().map((s) => [s.name, s.content]),
+      [
+        ['one', kept().content],
+        ['two', LESSON],
+      ],
+    )
+  })
+})
+
+test('guard: a lesson whose write failed, from a store that cannot be read after, is only perhaps', async () => {
+  const store = new MemorySkillStore()
+  store.save = () => {
+    store.list = () => {
+      throw new Error('no store')
+    }
+    throw new Error('no')
+  }
+  await lessonTask(SAVE, store, async ({ board, id }) => {
+    const report = await board.undo(id)
+    assert.deepEqual([report!.undone, report!.irreversible.map((x) => x.unsure)], [[], [1]])
   })
 })
