@@ -25,8 +25,9 @@ import './browser.css'
 /**
  * The Chrome extension's host for the app (`apps/app/src/host/types.ts`): the app - its
  * providers, models per role, images, web search, voice (dictation, read aloud, the conversation
- * by voice and turn by turn), memory, skills, MCP servers, chats and files - runs as the side panel (`dist/app/index.html`, built by `scripts/build.mjs` with
- * `APP_HOST` naming this file), and this module adds the browser:
+ * by voice and turn by turn), memory, skills, MCP servers, chats and files - runs as the side panel
+ * (`dist/app/index.html`, built by `scripts/build.mjs` with `APP_HOST` naming this file), and this
+ * module adds the browser:
  *
  * - the tab / window tools and the page tools (`tools.ts`, `page-tools.ts`: each one message to
  *   the service worker) with their consent rules, which the app puts OVER its own
