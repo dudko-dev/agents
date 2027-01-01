@@ -207,6 +207,7 @@ const Page = () => {
       : undefined,
     engines: { recognition: 'Scripted', voice: 'Scripted' },
     ...(bargeIn ? { bargeIn } : {}),
+    onSettings: () => {},
   })
   return createElement(AgentChat, {
     controller: agent,

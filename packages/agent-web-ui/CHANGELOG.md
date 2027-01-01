@@ -12,6 +12,7 @@
 ### :bug: Fixes
 - Voice turn by turn: a spoken yes answers a request for approval only while it is the one card open. With several open, or when another comes while one is asked about, each waits for its buttons: a yes could not say which
 - **A voice task is gone on with, not started a second time.** Asked again for work that a task ended short of, or is still doing, the talking model was told to start a new task, and the tasks piled up, each from nothing. It is now told which tasks are not over with, before it calls (the chain) and in the answer to `task_start`, and goes on with one through `task_steer`; other work starts as before. Several tasks at once stay. With a core whose dispatcher has no `openTasks`, only the words of the instructions change
+- The dialog a voice mode starts with opens with nothing ringed: the focus is on the dialog, not on the first thing in it that takes a press. "Change in settings" of voice turn by turn is as wide as its words, so its focus ring is theirs, not the row's
 
 
 # 1.17.0 / 2026-12-31

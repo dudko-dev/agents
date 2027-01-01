@@ -130,6 +130,27 @@ test('over a reading the microphone is closed by default: the button stops it', 
   expect((await messages(page)).length, 'nothing said over the reading was sent').toBe(2)
 })
 
+test('the start dialog opens with nothing ringed, and its settings link is as wide as its words', async ({
+  page,
+}) => {
+  await open(page)
+  await button(page).click()
+  const dialog = page.getByRole('dialog')
+  // The dialog itself holds the focus: the first thing in it that takes a press is not marked
+  // before the person has moved.
+  await expect(dialog).toBeFocused()
+  const link = dialog.getByRole('button', { name: L.turns.settings, exact: true })
+  const card = (await dialog.locator('.awr-voiceway').boundingBox())!
+  const size = (await link.boundingBox())!
+  expect(size.width, 'the link, not the row').toBeLessThan(card.width / 2)
+  expect(size.height, 'still a target for a finger').toBeGreaterThanOrEqual(44)
+  await page.keyboard.press('Tab')
+  expect(await page.evaluate(() => Boolean(document.activeElement?.closest('dialog')))).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(button(page)).toBeFocused()
+})
+
 test('Cancel drops what was said; typing pauses the mode and sending goes on with it', async ({
   page,
 }) => {

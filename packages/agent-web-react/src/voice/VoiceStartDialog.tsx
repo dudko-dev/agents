@@ -87,8 +87,12 @@ export const VoiceStartDialog = ({
   useIsoLayoutEffect(() => {
     const dialog = ref.current
     if (!dialog) return
-    if (open && !dialog.open) dialog.showModal?.()
-    else if (!open && dialog.open) dialog.close()
+    if (open && !dialog.open) {
+      dialog.showModal?.()
+      // The dialog itself, not the first thing in it that takes a press: nothing is ringed before
+      // the person has moved, and a screen reader starts at the title.
+      dialog.focus()
+    } else if (!open && dialog.open) dialog.close()
   }, [open])
   // After every render (the words may have changed), and as the window changes.
   const textRef = useRef<HTMLDivElement>(null)
@@ -112,6 +116,7 @@ export const VoiceStartDialog = ({
     <dialog
       ref={ref}
       className={cx('awr-voicedialog', className)}
+      tabIndex={-1}
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-lead`}
       onKeyDown={(e) => {
