@@ -483,7 +483,9 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         recordings then stay on the device. Nothing goes to us. On a site set to Ask (the default)
         every action on the page is shown to you first and done only after you allow it; typing
         into a secret field is asked every time, and closing a tab or a window is always asked. The microphone is opened only after
-        you allow it on a page of the extension, and only while you dictate or a voice mode runs.
+        you allow it on a page of the extension, which opens it once to get Chrome's permission and
+        closes it at once; after that, only while you dictate or record a voice message, while a
+        voice mode runs, and while you record a sample of a voice in Settings → Voice.
       </p>
       <p>
         <strong>Limited use.</strong> The use of information received from Chrome APIs adheres to
@@ -515,8 +517,8 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         key. The Listen button under an answer reads it with your computer's voices (a voice your
         system marks as a network voice is the system vendor's service), and the extension sends
         nothing for it; if you pick OpenAI's or Google's voice instead (the "read aloud" setting),
-        the text of the answer you listen to goes to that provider's text-to-speech, with your key,
-        and the audio it returns is played and not stored. The extension has no voice input: it
+        the text of the answer you listen to goes to that provider's text-to-speech, with your key
+        (at the base URL your own user settings name for that provider, if any), and the audio it returns is played and not stored. The extension has no voice input: it
         never uses the microphone. A decision model (the "decision model" setting) is off by default: on, the agent's
         closed questions - with your request, the plan and the results so far - go to the provider
         you named (Google's or OpenAI's Decisions API, with that provider's key) or to the server
