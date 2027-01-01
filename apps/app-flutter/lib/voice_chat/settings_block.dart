@@ -265,7 +265,7 @@ class _ConversationBlockState extends State<ConversationBlock> {
                   SelectOption('auto', tr('talk.bargeInAuto')),
                   SelectOption('confirmed', tr('talk.bargeInAlways')),
                 ],
-                onChanged: (choice) => onChange({'voiceTurnsBargeIn': choice}),
+                onChanged: (choice) => onChange({'voiceTurnsBargeInMode': choice}),
               ),
               Text(switch (talk.turnsBargeIn) {
                 'auto' => tr('talk.bargeInAutoHint'),

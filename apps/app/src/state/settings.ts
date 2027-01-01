@@ -424,21 +424,29 @@ export interface AppSettings {
    * Voice turn by turn: what the person's voice does to the reading of an answer, the library's
    * `bargeIn`. `'off'` (the microphone is closed while it is read), `'auto'` ("Smart": the voice
    * stops it where it can be told from the reading) or `'confirmed'` ("Always", for headphones).
-   * Added without a version: absent = off. Stored as a boolean before there were three: on was
-   * `'confirmed'`.
+   * Added without a version: absent = what `voiceTurnsBargeIn` says.
    */
-  voiceTurnsBargeIn: VoiceTurnsBargeInSetting
+  voiceTurnsBargeInMode: VoiceTurnsBargeInSetting
+  /**
+   * Whether `voiceTurnsBargeInMode` is "Always": the switch that releases before there were three
+   * choices know, and all they can read. Written beside it, here and in a backup, so one of them
+   * keeps "Always" and takes "Smart" for off. Never read where the choice is there.
+   */
+  voiceTurnsBargeIn: boolean
 }
 
 export const VOICE_TURNS_BARGE_IN = ['off', 'auto', 'confirmed'] as const
 export type VoiceTurnsBargeInSetting = (typeof VOICE_TURNS_BARGE_IN)[number]
 
-/** A stored or restored choice, checked; anything else is off, the closed microphone. */
-export const voiceTurnsBargeInOf = (value: unknown): VoiceTurnsBargeInSetting =>
-  value === true
-    ? 'confirmed'
-    : VOICE_TURNS_BARGE_IN.includes(value as VoiceTurnsBargeInSetting)
-      ? (value as VoiceTurnsBargeInSetting)
+/**
+ * A stored or restored choice, checked: `mode`, or where it says nothing, the switch from before
+ * there were three choices (`was`). Anything else is off, the closed microphone.
+ */
+export const voiceTurnsBargeInOf = (mode: unknown, was: unknown): VoiceTurnsBargeInSetting =>
+  VOICE_TURNS_BARGE_IN.includes(mode as VoiceTurnsBargeInSetting)
+    ? (mode as VoiceTurnsBargeInSetting)
+    : was === true
+      ? 'confirmed'
       : 'off'
 
 /** What the two limits of a conversation may be chosen from, in minutes. */
@@ -532,7 +540,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   voiceChatConsent: [],
   voiceChatTasks: true,
   voiceChatTaskTokens: VOICE_CHAT_TASK_TOKENS_STANDARD,
-  voiceTurnsBargeIn: 'off',
+  voiceTurnsBargeInMode: 'off',
+  voiceTurnsBargeIn: false,
 }
 
 const KEY = storageKey(SHARED_KEYS.settings)
@@ -724,6 +733,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
   const modelUse = parseGatewayUse(value.modelUse)
   const egressFromChat = parseChatSites(value.egressFromChat)
   const siteKeys = parseSiteKeys(value.siteKeys)
+  const bargeIn = voiceTurnsBargeInOf(value.voiceTurnsBargeInMode, value.voiceTurnsBargeIn)
   return {
     v: SETTINGS_VERSION,
     language:
@@ -857,7 +867,8 @@ export const parseSettings = (raw: string | null): AppSettings => {
     voiceChatTasks: value.voiceChatTasks !== false,
     voiceChatTaskTokens: taskTokensOf(value.voiceChatTaskTokens),
     // Open only when it was chosen: on a loudspeaker the assistant can hear itself.
-    voiceTurnsBargeIn: voiceTurnsBargeInOf(value.voiceTurnsBargeIn),
+    voiceTurnsBargeInMode: bargeIn,
+    voiceTurnsBargeIn: bargeIn === 'confirmed',
   }
 }
 

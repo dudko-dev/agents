@@ -5430,7 +5430,7 @@ class DemoAppState extends State<DemoApp> {
     approvalMode: _settings.approvalMode,
     tasks: _settings.voiceChatTasks,
     taskTokens: _settings.voiceChatTaskTokens,
-    turnsBargeIn: _settings.voiceTurnsBargeIn,
+    turnsBargeIn: _settings.voiceTurnsBargeInMode,
   );
 
   /// The ways of a conversation that can work with what is connected now.
@@ -5579,7 +5579,7 @@ class DemoAppState extends State<DemoApp> {
     // "Smart" interruption compares the microphone with the reading's samples, which only WAV
     // gives here.
     final synthesize = _talkReading?.engine == 'provider'
-        ? _talkSynthesize(onProblem, wav: _settings.voiceTurnsBargeIn == 'auto')
+        ? _talkSynthesize(onProblem, wav: _settings.voiceTurnsBargeInMode == 'auto')
         : null;
     return (
       input: turnsInput(audio: _deps.liveAudio ?? platformLiveAudio, reading: reading),

@@ -172,7 +172,8 @@ export const STRICTER: { [K in keyof AppSettings]-?: Tighten<AppSettings[K]> | n
   voiceChatTaskTokens: budget,
   // A microphone that stays open over a reading hears more: `'auto'` only what it takes for the
   // person's.
-  voiceTurnsBargeIn: inOrder('confirmed', 'auto', 'off'),
+  voiceTurnsBargeInMode: inOrder('confirmed', 'auto', 'off'),
+  voiceTurnsBargeIn: off,
   // More switched off is stricter.
   skillsOff: (stored, chosen) => {
     const more = chosen.filter((name) => !stored.includes(name))

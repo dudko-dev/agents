@@ -115,7 +115,8 @@ final Map<String, void Function(_Here here)> _carried = {
   'voiceChatSilenceMinutes': (h) => expect(h.set['voiceChatSilenceMinutes'], 5),
   'voiceChatMaxMinutes': (h) => expect(h.set['voiceChatMaxMinutes'], 10),
   'voiceChatStrict': (h) => expect(h.set['voiceChatStrict'], true),
-  'voiceTurnsBargeIn': (h) => expect(h.set['voiceTurnsBargeIn'], 'auto'),
+  'voiceTurnsBargeIn': (h) => expect(h.set['voiceTurnsBargeIn'], true),
+  'voiceTurnsBargeInMode': (h) => expect(h.set['voiceTurnsBargeInMode'], 'confirmed'),
   'voiceChatAutopilot': (h) => expect(h.set['voiceChatAutopilot'], false),
   'voiceChatAutopilotSeenVersion': (h) => expect(h.set['voiceChatAutopilotSeenVersion'], 2),
   // GUARD: a server's permission is kept under its address here, which an id does not say.
@@ -368,9 +369,27 @@ void main() {
     });
 
     test('a web backup from before barge-in was a choice: on is Always', () async {
-      for (final (stored, choice) in [(true, 'confirmed'), (false, 'off'), ('auto', 'auto')]) {
-        final here = await _restoreWeb((set) => set['voiceTurnsBargeIn'] = stored);
-        expect(here.set['voiceTurnsBargeIn'] ?? 'off', choice, reason: '$stored');
+      for (final (stored, choice) in [(true, 'confirmed'), (false, 'off')]) {
+        final here = await _restoreWeb(
+          (set) => set
+            ..remove('voiceTurnsBargeInMode')
+            ..['voiceTurnsBargeIn'] = stored,
+        );
+        expect(here.set['voiceTurnsBargeInMode'] ?? 'off', choice, reason: '$stored');
+        expect(here.set['voiceTurnsBargeIn'] ?? false, stored, reason: '$stored');
+      }
+    });
+
+    test('a web backup’s barge-in choice wins over its switch', () async {
+      // "Smart" is written with the switch off, which alone would say "Off".
+      for (final (choice, stored) in [('auto', false), ('off', true)]) {
+        final here = await _restoreWeb(
+          (set) => set
+            ..['voiceTurnsBargeInMode'] = choice
+            ..['voiceTurnsBargeIn'] = stored,
+        );
+        expect(here.set['voiceTurnsBargeInMode'] ?? 'off', choice);
+        expect(here.set['voiceTurnsBargeIn'] ?? false, isFalse, reason: choice);
       }
     });
 

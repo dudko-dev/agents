@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
+import { z } from 'zod'
 import { McpSchema, ModelsSchema } from '../src/backup/format.ts'
 import { openBackup, type OpenedBackup } from '../src/backup/read.ts'
 import { restoreBackup, type RestoreChoice } from '../src/backup/restore.ts'
 import { makeBackup } from '../src/backup/write.ts'
 import { readZip } from '../src/files/unzip.ts'
-import { DEFAULT_SETTINGS, parseSettings, type AppSettings } from '../src/state/settings.ts'
+import {
+  DEFAULT_SETTINGS,
+  VOICE_TURNS_BARGE_IN,
+  parseSettings,
+  type AppSettings,
+} from '../src/state/settings.ts'
 import { STRICTER } from '../src/storage/stricter.ts'
 import { World, alter, asJson, bytesOf, fullWorld, jsonBytes } from './helpers/backup.ts'
 import { EVERY_SETTING } from './helpers/every-setting.ts'
@@ -198,7 +204,8 @@ const CARRIED: Record<string, Check> = {
   voiceChatAutopilotSeenVersion: is('voiceChatAutopilotSeenVersion', 2),
   voiceChatConsent: is('voiceChatConsent', ['google']),
   voiceChatTasks: is('voiceChatTasks', false),
-  voiceTurnsBargeIn: is('voiceTurnsBargeIn', 'auto'),
+  voiceTurnsBargeIn: is('voiceTurnsBargeIn', true),
+  voiceTurnsBargeInMode: is('voiceTurnsBargeInMode', 'confirmed'),
   voiceChatTaskTokens: is('voiceChatTaskTokens', 250000),
   roleTuning: is('roleTuning', { smart: { thinking: 'high' }, medium: { thinking: 'off' } }),
   maxToolCalls: pref('maxToolCalls', 40),
@@ -343,15 +350,16 @@ describe('a backup of the Flutter app: its settings', () => {
     const cases = [
       [true, 'confirmed'],
       [false, 'off'],
-      ['auto', 'auto'],
     ] as const
     for (const [stored, choice] of cases) {
       const settings = await restored(
         await withSettings((set) => {
           set.voiceTurnsBargeIn = stored
+          delete set.voiceTurnsBargeInMode
         }),
       )
-      assert.equal(settings.voiceTurnsBargeIn, choice, String(stored))
+      assert.equal(settings.voiceTurnsBargeInMode, choice, String(stored))
+      assert.equal(settings.voiceTurnsBargeIn, stored)
     }
   })
 
@@ -530,8 +538,15 @@ describe('a setting a backup says nothing of stays as it is on the device', () =
     const oldest = await ownRecord(() => ({ v: DEFAULT_SETTINGS.v }))
     assert.deepStrictEqual(await restoredOverEvery(oldest), EVERY_SETTING)
     // Each one alone left out of an otherwise full record. (Two go with another: why Search by
-    // meaning is off, and which of the sites a chat added.)
-    const goes = ['v', 'semanticOff', 'egressFromChat']
+    // meaning is off, and which of the sites a chat added. The barge-in choice and its old switch
+    // say one thing: either is enough.)
+    const goes = [
+      'v',
+      'semanticOff',
+      'egressFromChat',
+      'voiceTurnsBargeIn',
+      'voiceTurnsBargeInMode',
+    ]
     for (const key of KEYS.filter((k) => !goes.includes(k))) {
       const archive = await ownRecord((record) => {
         const rest = { ...record }
@@ -544,9 +559,46 @@ describe('a setting a backup says nothing of stays as it is on the device', () =
   })
 
   test("this app's backup from before barge-in was a choice: on is Always", async () => {
-    const archive = await ownRecord((record) => ({ ...record, voiceTurnsBargeIn: true }))
-    const settings = await restoredOverEvery(archive, DEFAULT_SETTINGS)
-    assert.equal(settings.voiceTurnsBargeIn, 'confirmed')
+    const archive = await ownRecord((record) => {
+      const rest: Record<string, unknown> = { ...record, voiceTurnsBargeIn: true }
+      delete rest.voiceTurnsBargeInMode
+      return rest
+    })
+    // Over a device that chose "Smart": what the file says wins, and the two stay one.
+    const settings = await restoredOverEvery(archive, {
+      ...EVERY_SETTING,
+      voiceTurnsBargeInMode: 'auto',
+      voiceTurnsBargeIn: false,
+    })
+    assert.equal(settings.voiceTurnsBargeInMode, 'confirmed')
+    assert.equal(settings.voiceTurnsBargeIn, true)
+  })
+
+  test('the release before the choice reads a backup of this one: its switch is a switch', async () => {
+    // What that release checks of the key it knows, in a record that keeps the ones it does not.
+    const before = z.looseObject({ voiceTurnsBargeIn: z.boolean().optional() })
+    for (const mode of VOICE_TURNS_BARGE_IN) {
+      const world = fullWorld()
+      world.settings = parseSettings(JSON.stringify({ voiceTurnsBargeInMode: mode }))
+      const backup = await makeBackup(world.source(), { includeFiles: false, appVersion: 'test' })
+      const record = (await rawPart(await bytesOf(backup.parts), 'settings.json')) as object
+      const read = before.safeParse(record)
+      assert.equal(read.success, true, mode)
+      assert.equal(read.data?.voiceTurnsBargeIn, mode === 'confirmed', mode)
+      assert.equal((record as Record<string, unknown>).voiceTurnsBargeInMode, mode)
+    }
+  })
+
+  test('a backup that says nothing of barge-in leaves the choice here as it is', async () => {
+    const archive = await ownRecord((record) => {
+      const rest: Record<string, unknown> = { ...record }
+      delete rest.voiceTurnsBargeIn
+      delete rest.voiceTurnsBargeInMode
+      return rest
+    })
+    const settings = await restoredOverEvery(archive)
+    assert.equal(settings.voiceTurnsBargeInMode, 'confirmed')
+    assert.equal(settings.voiceTurnsBargeIn, true)
   })
 
   test('a record of several choices keeps the ones the backup does not set', async () => {

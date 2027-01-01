@@ -259,9 +259,9 @@ bool _voiceChatKinds(Map<Object?, Object?> s) {
         'voiceChatStrict',
         'voiceChatAutopilot',
         'voiceChatTasks',
+        'voiceTurnsBargeIn',
       ].every((k) => opt(k, (v) => v is bool)) &&
-      // A switch before there were three choices.
-      opt('voiceTurnsBargeIn', (v) => v is bool || str(v, 16)) &&
+      opt('voiceTurnsBargeInMode', (v) => str(v, 16)) &&
       opt('voiceChatTaskTokens', (v) => v is num) &&
       opt('voiceChatAutopilotSeenVersion', (v) => v is num) &&
       opt('voiceChatWay', (v) => str(v, 16)) &&
@@ -487,7 +487,10 @@ Part<Map<String, Object?>> webSettings(
   ]) {
     if (flag(k) case final v?) out[k] = v;
   }
-  if (voiceTurnsBargeInOf(s['voiceTurnsBargeIn']) case final v?) out['voiceTurnsBargeIn'] = v;
+  if (voiceTurnsBargeInOf(s['voiceTurnsBargeInMode'], s['voiceTurnsBargeIn']) case final v?) {
+    out['voiceTurnsBargeInMode'] = v;
+    out['voiceTurnsBargeIn'] = v == 'confirmed';
+  }
   _voiceChat(s, out);
   if (text('egressAllow') case final v?) out['egressAllow'] = v;
   if (s['egressFromChat'] case final List<Object?> v) out['egressFromChat'] = v;

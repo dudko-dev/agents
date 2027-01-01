@@ -107,5 +107,6 @@ export const EVERY_SETTING: Required<AppSettings> = {
   roleTuning: { smart: { thinking: 'high' }, medium: { thinking: 'off' } },
   voiceChatTasks: false,
   voiceChatTaskTokens: 500_000,
-  voiceTurnsBargeIn: 'auto',
+  voiceTurnsBargeInMode: 'confirmed',
+  voiceTurnsBargeIn: true,
 }

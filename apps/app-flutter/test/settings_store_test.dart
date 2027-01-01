@@ -158,19 +158,36 @@ void main() {
     expect(again.maxIterations, 9);
   });
 
-  test('barge-in stored as a switch: on is "Always", and only its choices are kept', () {
+  // The version before the three choices reads `voiceTurnsBargeIn` as a boolean, and nothing else.
+  test('barge-in was a switch once: on is "Always"; the choice wins, and writes the switch', () {
     for (final (stored, choice) in [
-      (true, 'confirmed'),
-      (false, 'off'),
-      ('auto', 'auto'),
-      ('confirmed', 'confirmed'),
-      ('instant', 'off'),
-      (1, 'off'),
+      ({'voiceTurnsBargeIn': true}, 'confirmed'),
+      ({'voiceTurnsBargeIn': false}, 'off'),
+      ({'voiceTurnsBargeIn': 'auto'}, 'off'),
+      ({'voiceTurnsBargeIn': 1}, 'off'),
+      ({'voiceTurnsBargeInMode': 'auto', 'voiceTurnsBargeIn': false}, 'auto'),
+      ({'voiceTurnsBargeInMode': 'confirmed'}, 'confirmed'),
+      ({'voiceTurnsBargeInMode': 'off', 'voiceTurnsBargeIn': true}, 'off'),
+      ({'voiceTurnsBargeInMode': 'instant', 'voiceTurnsBargeIn': true}, 'confirmed'),
+      ({'voiceTurnsBargeInMode': 'instant'}, 'off'),
     ]) {
-      final settings = DemoSettings({'voiceTurnsBargeIn': stored});
-      expect(settings.voiceTurnsBargeIn, choice, reason: '$stored');
-      expect(storableSettings({'voiceTurnsBargeIn': stored})['voiceTurnsBargeIn'] ?? 'off', choice);
+      final settings = DemoSettings(stored);
+      expect(settings.voiceTurnsBargeInMode, choice, reason: '$stored');
+      expect(settings.voiceTurnsBargeIn, choice == 'confirmed', reason: '$stored');
+      final kept = storableSettings(stored);
+      expect(kept['voiceTurnsBargeInMode'] ?? 'off', choice, reason: '$stored');
+      expect(kept['voiceTurnsBargeIn'] ?? false, choice == 'confirmed', reason: '$stored');
     }
+  });
+
+  test('barge-in chosen over a stored choice is the later one, by either name', () {
+    final smart = DemoSettings().update({'voiceTurnsBargeInMode': 'auto'});
+    expect((smart.voiceTurnsBargeInMode, smart.voiceTurnsBargeIn), ('auto', false));
+    expect(smart.update({'voiceTurnsBargeIn': true}).voiceTurnsBargeInMode, 'confirmed');
+    final always = smart.update({'voiceTurnsBargeInMode': 'confirmed'});
+    expect((always.voiceTurnsBargeInMode, always.voiceTurnsBargeIn), ('confirmed', true));
+    // Something else changed: the choice stays.
+    expect(always.update({'maxIterations': 9}).voiceTurnsBargeInMode, 'confirmed');
   });
 
   test('a record of a newer version is not guessed at', () async {

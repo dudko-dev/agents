@@ -349,7 +349,13 @@ export const ConversationBlock = ({ talk }: { talk: TalkSettings }) => {
                     name="talk-bargein"
                     value={value}
                     checked={talk.turnsBargeIn === value}
-                    onChange={() => onChange({ voiceTurnsBargeIn: value })}
+                    // The old switch is written with it, for a release that knows only that.
+                    onChange={() =>
+                      onChange({
+                        voiceTurnsBargeInMode: value,
+                        voiceTurnsBargeIn: value === 'confirmed',
+                      })
+                    }
                   />
                   <span>{t(BARGE_IN_WORDS[value].name)}</span>
                 </label>
