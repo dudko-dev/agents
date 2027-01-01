@@ -539,6 +539,23 @@ for (const [kind, make] of [
   })
 }
 
+test('guard: a lesson forgotten while another is put back leaves the list right', async () => {
+  const store = new MemorySkillStore()
+  const t = await setUp({ learning: { store } })
+  await t.run(lesson('first'))
+  const id = await t.run(lesson('second'))
+  await t.run(lesson('third'))
+  // The undo's write to the store is going when the person forgets an earlier lesson.
+  const remove = store.remove.bind(store)
+  store.remove = async (name: string) => {
+    if (name === 'second') await t.agent.forgetSkill('first')
+    await remove(name)
+  }
+  await t.undone(id)
+  assert.deepEqual(names(t.agent.listLearnedSkills()), ['third'])
+  assert.deepEqual(names(await store.list()), ['third'])
+})
+
 // ── the app's settings ──────────────────────────────────────────────────────
 
 test('undo: a setting changed by a task goes back through the host settings; one changed since stays', async () => {
@@ -1585,7 +1602,10 @@ test('guard: a setting whose earlier value would be refused is not called undoab
   const { asked, toolApproval } = asking()
   const t = await setUp({ tools: settings.tools, toolApproval })
   const id = await t.run(['set_app_setting', { setting: 'web', value: 'off' }])
-  assert.deepEqual([app.web, asked[0].undoable, t.tasks.undoable(id)?.items], [false, undefined, []])
+  assert.deepEqual(
+    [app.web, asked[0].undoable, t.tasks.undoable(id)?.items],
+    [false, undefined, []],
+  )
   assert.deepEqual(
     t.tasks.undoable(id)?.irreversible.map((x) => x.calls),
     [1],

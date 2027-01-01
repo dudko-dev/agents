@@ -267,9 +267,10 @@ export const createLearning = async (
         const stored = (await store.list()).find((s) => s.name === name)
         const now = stored && lessonOf(stored)
         if (!same(now, after)) return same(now, before) ? 'already' : 'changed'
-        const at = skills.findIndex((s) => s.name === name)
         if (before) await store.save(before)
         else await store.remove(name)
+        // Looked up after the write: the list may have changed while the store worked.
+        const at = skills.findIndex((s) => s.name === name && s.origin?.kind === 'learned')
         if (at >= 0) skills.splice(at, 1, ...(before ? [before] : []))
         else if (before) skills.push(before)
         return 'undone'
