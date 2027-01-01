@@ -14,6 +14,8 @@ export interface VoiceStartDialogProps {
   way?: string
   onWayChange?: (id: string) => void
   limits?: VoiceLimits
+  /** The note that headphones help to interrupt (default true). */
+  headphones?: boolean
   /** The conversation turns autopilot on: say so, and offer to start without. */
   warnAutopilot?: boolean
   /** The approval mode's name now (default: the labels' "Ask"). */
@@ -30,7 +32,7 @@ export interface VoiceStartDialogProps {
 }
 
 /** The sentences about the conversation's end. */
-const notesOf = (limits: VoiceLimits | undefined, L: AgentLabels): string => {
+const notesOf = (limits: VoiceLimits | undefined, headphones: boolean, L: AgentLabels): string => {
   const silence = limits?.silenceMinutes ? L.voice.afterSilence(limits.silenceMinutes) : ''
   const time = limits?.maxMinutes ? L.voice.afterTime(limits.maxMinutes) : ''
   const both = Boolean(silence && time)
@@ -41,7 +43,7 @@ const notesOf = (limits: VoiceLimits | undefined, L: AgentLabels): string => {
       : ''
   const settings =
     ends && limits?.inSettings ? (both ? L.voice.bothInSettings : L.voice.oneInSettings) : ''
-  return [ends, settings, L.voice.headphones].filter(Boolean).join(' ')
+  return [ends, settings, headphones ? L.voice.headphones : ''].filter(Boolean).join(' ')
 }
 
 /** Whether there is more to read under what shows: said on the parent (`data-more`), and the
@@ -64,6 +66,7 @@ export const VoiceStartDialog = ({
   way,
   onWayChange,
   limits,
+  headphones = true,
   warnAutopilot,
   approvalModeName,
   title,
@@ -171,7 +174,7 @@ export const VoiceStartDialog = ({
                 ))}
               </fieldset>
             )}
-            <p className="awr-voicedialog__notes">{notesOf(limits, L)}</p>
+            <p className="awr-voicedialog__notes">{notesOf(limits, headphones, L)}</p>
             {warnAutopilot && (
               <div className="awr-voicedialog__warn">
                 <strong>{autopilotWarning ?? L.voice.autopilotWarning}</strong>

@@ -434,7 +434,7 @@ There are two ways to talk to an agent. A person switches each on by its own but
 
 | | Conversation | Turn by turn |
 | --- | --- | --- |
-| Who speaks | both: the person may speak while the agent speaks or works | one at a time: the microphone is closed while the agent works |
+| Who speaks | both: the person may speak while the agent speaks or works | one at a time: the microphone is closed while the agent works and while its answer is read ([`bargeIn`](#voice-turn-by-turn) opens it over a reading) |
 | What it does | acts on what is said to the assistant; other talk is no message | sends every phrase as the person's message in the chat |
 | Long work | runs in the background, and its end is told | the person waits, then hears the answer |
 | Needs | a chat model, and a realtime model or speech to text with a voice | a chat model, speech to text and a voice that reads |
@@ -565,6 +565,26 @@ as the sound is over is heard.
 A streamed voice starts 0.2 s after its first piece comes, and up to 0.4 s later while the pieces
 keep coming too late for the sound to go on.
 
+### Spoken over
+
+When the person speaks over the assistant, its voice dies away over `fadeOutMs` (150,
+`VOICE_FADE_OUT_MS`; 0: cut at once) instead of stopping mid-syllable; every transport takes it.
+The microphone hears the person from their first word meanwhile, and the sound dying away still
+counts as the assistant's own. A browser's own voice (`speechSynthesis`) and an `<audio>` element
+whose volume cannot be set (iOS) stop at once. A stop of yours (`interrupt`, `stop`) is a cut.
+
+What was not heard is not lost, and not said by itself: the chat shows what was said, and the model
+is told how far the person heard and that the rest was not said, so that "go on" goes on from
+there.
+
+- The chain: the chat's next run is told where the person stopped hearing; with background tasks
+  the model that talks is told too, with the rest.
+- Gemini Live: the model gets a note in the conversation with what was heard and what was not.
+- OpenAI Realtime: the answer on the server is cut to what was heard (`conversation.item.truncate`),
+  and the model gets the rest as a note.
+- Gemini duplex: a running interaction cannot be told; one begun anew gets the note with the
+  history.
+
 ### What a screen draws
 
 `VoiceViewState` is the session's snapshot and what its host knows besides (the elapsed seconds,
@@ -598,6 +618,8 @@ rest is still being written.
 | `lang` | - | a hint for recognition, and the voice's language for text in its script |
 | `bargeInMs` | 300 | speech this long over the agent stops it. Shorter speech over it ("uh-huh") is ignored, also across the end of a sentence |
 | `bargeInVoicedMs` | 100 | of that, this much must have the tone of a voice (`VoiceFrame.voiced`, from the built-in detector), so that a breath does not stop it; loud sound without it stops the agent only when the recognizer finds words in it. 0, or a detector that does not tell: loudness alone |
+| `fadeOutMs` | 150 | a sentence spoken over [dies away](#spoken-over) over this long |
+| `stopOn` | `'sound'` | `'words'`: sound alone stops nothing; every utterance over the agent is written down, and you call `interrupt({ fade: true })` when its words say so. For texts read with `say` |
 | `endpointer` | below | when an utterance ends |
 | `createAudio`, `objectUrl`, `now` | the page's | the audio element and the clock, for tests |
 
@@ -760,6 +782,7 @@ const voice = createVoiceSession({
 | `source` | `'owner'` | whose voice the microphone carries. `'other'` when several people speak in it: then nothing spoken approves |
 | `synthesize` | - | your text-to-speech for `say` and for the questions of approvals; without it Gemini reads them |
 | `getStream` | the device's microphone | the microphone. Its tracks are stopped at the end, so give a clone of a stream you keep; ask for `echoCancellation` |
+| `fadeOutMs` | 150 | the answer spoken over [dies away](#spoken-over) over this long |
 | `workletUrl` | a `blob:` URL | where your page serves `GEMINI_LIVE_CAPTURE_WORKLET` (below) |
 | `createAudio`, `WebSocket`, `now`, `setTimer` | the page's | the sound, the socket and the clock, for tests |
 
@@ -866,6 +889,7 @@ const voice = createVoiceSession({
 | `source` | `'owner'` | whose voice the microphone carries. `'other'` when several people speak in it: then nothing spoken approves |
 | `synthesize` | - | your text-to-speech for `say` and for the questions of approvals; without it the model reads them |
 | `getStream` | the device's microphone | the microphone. Its tracks are stopped at the end, so give a clone of a stream you keep; ask for `echoCancellation` |
+| `fadeOutMs` | 150 | the answer spoken over [dies away](#spoken-over) over this long |
 | `workletUrl` | a `blob:` URL | where your page serves `OPENAI_REALTIME_CAPTURE_WORKLET` (below) |
 | `createAudio`, `WebSocket`, `now`, `setTimer` | the page's | the sound, the socket and the clock, for tests |
 
@@ -951,6 +975,7 @@ const voice = createVoiceSession({
 | `source` | `'owner'` | whose voice the microphone carries. `'other'` when several people speak in it: then nothing spoken approves |
 | `synthesize` | - | your text-to-speech for `say` and for the questions of approvals; without it the model reads them |
 | `getStream` | the device's microphone | the microphone. Its tracks are stopped at the end, so give a clone of a stream you keep; ask for `echoCancellation` |
+| `fadeOutMs` | 150 | the answer spoken over [dies away](#spoken-over) over this long |
 | `workletUrl` | a `blob:` URL | where your page serves `OPENAI_REALTIME_CAPTURE_WORKLET` (below) |
 | `createAudio`, `WebSocket`, `now`, `setTimer` | the page's | the sound, the socket and the clock, for tests |
 
@@ -1041,6 +1066,7 @@ const voice = createVoiceSession({
 | `synthesize` | - | your text-to-speech for `say` and for the questions of approvals |
 | `onUsage` | - | `{ audioSeconds }`, what Google has counted so far, about every 15 seconds |
 | `getStream`, `workletUrl` | the device's microphone, a `blob:` URL | as in the Gemini Live transport |
+| `fadeOutMs` | 150 | the answer spoken over [dies away](#spoken-over) over this long |
 | `createAudio`, `WebSocket`, `fetch`, `now`, `setTimer` | the page's | for tests |
 
 **Your key** goes to Google only, and is in no event and no error. The conversation itself is opened
@@ -1409,9 +1435,17 @@ voice.getSnapshot().tasks
 `createVoiceTurns` is the ordinary chat, hands-free. The microphone listens; a pause ends the
 phrase; after a countdown the words go as the person's text message (`byVoice`: the agent is told
 they were spoken and may be misheard). While the agent works the microphone is closed. Its answer
-is read aloud with the microphone open: speaking stops the voice at once, the answer's text stays
-whole, `ChatMessage.heardUpTo` says where the reading stopped, "finish reading" goes on from
-there, and the next run is told how far the person heard.
+is read aloud, by default with the microphone closed too: `stopReading` (a button) ends the
+reading, and the microphone opens `echoTailMs` after the sound, so that it does not hear its tail.
+The answer's text stays whole, `ChatMessage.heardUpTo` says where the reading stopped, "finish
+reading" goes on from there, and the next run is told how far the person heard.
+
+`bargeIn` lets the person's voice stop a reading. With `'confirmed'`, for headphones, the
+microphone stays open: sound alone stops nothing, recognized words stop the reading, and words of
+the sentences being read are taken for its echo and dropped (at least half of them found there, in
+any form; "stop" only where that word is being read). An echo that the recognizer turns into other
+words cannot be told from the person's, so on a loudspeaker keep `'off'`. `'instant'` stops the
+voice as soon as the person speaks for `bargeInMs`.
 
 ```ts
 import { createBrowserVoiceDetector, createVoiceTurns } from '@dudko.dev/agent-web-ui/voice-session'
@@ -1430,6 +1464,9 @@ button.onclick = () => turns.start() // from the tap
 | Option | Default | What |
 | --- | --- | --- |
 | `countdownMs` | 2000 | between the end of a phrase and sending it (`cancel`, `sendNow`) |
+| `bargeIn` | `'off'` | what the person's voice does to a reading: nothing, `'confirmed'`, `'instant'` |
+| `echoTailMs` | 600 | how long a reading's tail may be heard after it (`VOICE_TURNS_ECHO_TAIL_MS`) |
+| `fadeOutMs` | 150 | a reading stopped by the person's voice [dies away](#spoken-over) over this long |
 | `autopilot` | `false` | the calls the agent asks about run without a question while it is on (`autopilotOff`) |
 | `approvals` | `'voice'` | a spoken yes allows once, a spoken no declines; `'card'`: a press only |
 | `words` | English | `allowPhrases`, `denyPhrases`, `stopPhrases` of the person's language (`loadVoiceWords`) |

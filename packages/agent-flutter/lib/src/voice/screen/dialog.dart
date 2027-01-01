@@ -127,8 +127,9 @@ class VoiceStartDialog extends StatefulWidget {
   State<VoiceStartDialog> createState() => _VoiceStartDialogState();
 }
 
-/// The sentences about the end of a conversation, or of another voice mode.
-String voiceLimitNotes(AgentLabels l, VoiceScreenLimits? limits) {
+/// The sentences about the end of a conversation, or of another voice mode. [headphones]: with the
+/// note that they help to interrupt.
+String voiceLimitNotes(AgentLabels l, VoiceScreenLimits? limits, {bool headphones = true}) {
   final silence = switch (limits?.silenceMinutes) {
     final n? when n > 0 => l.n('voice.afterSilence', n),
     _ => '',
@@ -146,7 +147,7 @@ String voiceLimitNotes(AgentLabels l, VoiceScreenLimits? limits) {
       l.t('voice.endsOne', {'when': one}),
     if (one.isNotEmpty && limits!.inSettings)
       l.t(both ? 'voice.bothInSettings' : 'voice.oneInSettings'),
-    l.t('voice.headphones'),
+    if (headphones) l.t('voice.headphones'),
   ].join(' ');
 }
 

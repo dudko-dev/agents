@@ -2388,3 +2388,36 @@ test('the chain: the end is put into the assistant’s words and said once', asy
   assert.equal(c.said().at(-1), 'assistant: Your notes are written.')
   end(c, h)
 })
+
+test('the chain: the one that talks is told what of its answer was not heard', async () => {
+  const seen: string[] = []
+  const c = await taskChat((info) => {
+    seen.push(info.user)
+    return { text: 'Tea is a drink. It is made of leaves. People like it hot.' }
+  })
+  const h = chained(c.chat, { tasks: {} })
+  h.audio.state.manual = true
+  await h.voice.start()
+  await h.say('tell me about tea')
+  await until(() => h.audio.state.playing, 'the first sentence')
+  h.audio.end()
+  await until(() => h.audio.state.playing, 'the second')
+  h.audio.element.currentTime = 6
+  await h.feed(true, 600)
+  await h.tick()
+  assert.doesNotMatch(seen.join('\n'), /stopped before it was all said/)
+  h.audio.state.manual = false
+  await h.say('go on')
+  await until(() => seen.length === 2, 'the next turn')
+  assert.match(seen[1], /The last words the person heard of it[^"]*"Tea is a drink\./)
+  assert.match(seen[1], /They did not hear the rest[^"]*"[^"]*People like it hot\./)
+  // Its memory has it too: what was said, then what was not.
+  const remembered = (await c.remembered()).join('\n')
+  assert.match(remembered, /assistant: Tea is a drink\.[^]*did not hear the rest/)
+  // Told once: the answer to "go on" was heard to its end.
+  await h.tick(2000)
+  await h.say('thanks')
+  await until(() => seen.length === 3, 'the turn after')
+  assert.doesNotMatch(seen[2], /stopped before it was all said/)
+  end(c, h)
+})

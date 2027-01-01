@@ -1708,6 +1708,44 @@ void main() {
     end(c, h);
   });
 
+  test('the chain: the one that talks is told what of its answer was not heard', () async {
+    final seen = <String>[];
+    final c = await taskChat(
+      talk: (info) {
+        seen.add(info.user);
+        return {'text': 'Tea is a drink. It is made of leaves. People like it hot.'};
+      },
+    );
+    final h = Chained(c.chat, tasks: const VoiceTasksOptions());
+    h.sound.auto = false;
+    await h.voice.start();
+    await h.say('tell me about tea');
+    await until(() => h.sound.playing, 'the first sentence');
+    await h.sound.end();
+    await until(() => h.sound.playing, 'the second');
+    h.sound.part = 0.6;
+    await h.feed(true, 600);
+    await h.tick();
+    expect(seen.join('\n'), isNot(contains('stopped before it was all said')));
+    h.sound.auto = true;
+    await h.say('go on');
+    await until(() => seen.length == 2, 'the next turn');
+    expect(
+      seen[1],
+      matches(RegExp(r'The last words the person heard of it[^"]*"Tea is a drink\.')),
+    );
+    expect(seen[1], matches(RegExp(r'They did not hear the rest[^"]*"[^"]*People like it hot\.')));
+    // Its memory has it too: what was said, then what was not.
+    final remembered = (await c.remembered()).join('\n');
+    expect(remembered, matches(RegExp(r'assistant: Tea is a drink\.[\s\S]*did not hear the rest')));
+    // Told once: the answer to "go on" was heard to its end.
+    await h.tick(2000);
+    await h.say('thanks');
+    await until(() => seen.length == 3, 'the turn after');
+    expect(seen[2], isNot(contains('stopped before it was all said')));
+    end(c, h);
+  });
+
   test('guard: the chain: people who talk to each other get no task and no answer', () async {
     var talked = 0;
     final c = await taskChat(

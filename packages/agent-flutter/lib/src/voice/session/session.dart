@@ -546,7 +546,7 @@ class _Handlers implements VoiceTransportHandlers {
   void _partial(VoicePartial partial) => s._safely(() => s.onPartial?.call(partial));
 
   @override
-  void onTranscript(String id, String text, {bool incomplete = false}) {
+  void onTranscript(String id, String text, {bool incomplete = false, String? over}) {
     if (!live) return;
     final utterance = r.talking.remove(id);
     if (utterance == null) return;
@@ -611,7 +611,7 @@ class _Handlers implements VoiceTransportHandlers {
   }
 
   @override
-  void onError(Object error, {required bool fatal}) {
+  void onError(Object error, {required bool fatal, String? utterance}) {
     if (!live) return;
     if (fatal) {
       s._end(r, VoiceCloseReason.error, error);

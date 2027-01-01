@@ -560,6 +560,8 @@ const de: Catalog = {
   'talk.strict': 'Ein gesprochenes Ja braucht auch eine Zahl',
   'talk.strictHint':
     'Um eine Aktion per Stimme zu erlauben, sagen Sie „ja“ und die Zahl, die Sie hören.',
+  'talk.bargeIn': 'Vorlesen per Stimme unterbrechen',
+  'talk.bargeInHint': 'Mit Kopfhörern. Über den Lautsprecher hört der Assistent sich selbst.',
   'talk.tasks': 'Mehreres gleichzeitig',
   'talk.tasksHint':
     'Bis zu 3 Aufgaben arbeiten im Hintergrund, während Sie sprechen. Jede fragt, bevor sie etwas ändert; Sie können nach dem Stand fragen oder sie stoppen. Aus: eines nach dem anderen.',

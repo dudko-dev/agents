@@ -4,7 +4,7 @@
 
 import 'dart:typed_data';
 
-import '../speak.dart' show SpeechAudio;
+import '../speak.dart' show FadingSound, SpeechAudio;
 
 /// What the Live API hears: 16-bit PCM, mono, at this rate.
 const geminiLiveInputRate = 16000;
@@ -12,7 +12,9 @@ const geminiLiveInputRate = 16000;
 /// What it speaks.
 const geminiLiveOutputRate = 24000;
 
-/// One object is one session's sound.
+/// One object is one session's sound. One that is a [FadingSound] too dies away when the person
+/// speaks over it, instead of stopping: like [silence], with what sounds turned down over the time,
+/// and what is played afterwards not touched by it. Without it the transport calls [silence].
 abstract class GeminiLiveAudio {
   /// Open the microphone and hand on what it hears, all of it, silence too, in pieces of some 40 ms
   /// at 16 kHz. Called inside the person's tap; may be closed while it is pending. Without echo

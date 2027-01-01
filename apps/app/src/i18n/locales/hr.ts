@@ -551,6 +551,8 @@ const hr: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Uz izgovoreno „da” treba i broj',
   'talk.strictHint': 'Da biste glasom dopustili radnju, recite „da” i broj koji čujete.',
+  'talk.bargeIn': 'Prekidanje čitanja glasom',
+  'talk.bargeInHint': 'Sa slušalicama. Na zvučniku asistent čuje sam sebe.',
   'talk.tasks': 'Više stvari odjednom',
   'talk.tasksHint':
     'Do 3 zadatka rade u pozadini dok razgovarate. Svaki pita prije nego što nešto promijeni, a možete pitati kako ide ili ga zaustaviti. Isključeno: jedna po jedna stvar.',

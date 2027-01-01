@@ -550,6 +550,8 @@ const cs: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'K vyslovenému „ano“ je třeba číslo',
   'talk.strictHint': 'Chcete-li akci povolit hlasem, řekněte „ano“ a číslo, které uslyšíte.',
+  'talk.bargeIn': 'Přerušovat čtení hlasem',
+  'talk.bargeInHint': 'Se sluchátky. Z reproduktoru asistent slyší sám sebe.',
   'talk.tasks': 'Více věcí najednou',
   'talk.tasksHint':
     'Během rozhovoru pracují na pozadí až 3 úlohy. Každá se zeptá, než něco změní; můžete se zeptat, jak to jde, nebo ji zastavit. Vypnuto: jedna věc po druhé.',

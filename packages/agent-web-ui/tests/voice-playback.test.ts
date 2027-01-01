@@ -35,6 +35,11 @@ for (const [name, create] of players)
         stop() {},
         start: (at: number) => void starts.push(Number(at.toFixed(3))),
       })
+      createGain = () => ({
+        connect() {},
+        disconnect() {},
+        gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {} },
+      })
     }
     const track = Object.assign(new EventTarget(), { stop() {} })
     const stream = { getTracks: () => [track], getAudioTracks: () => [track] }
@@ -83,6 +88,105 @@ for (const [name, create] of players)
       piece()
       assert.equal(starts.at(-1), 21.2)
       assert.equal(playedMs(), 0)
+      audio.close()
+    } finally {
+      Object.assign(globalThis, {
+        AudioContext: before.AudioContext,
+        AudioWorkletNode: before.Node,
+      })
+    }
+  })
+
+/** The output of a browser, as far as a fade looks at it. */
+const soundOutput = () => {
+  const log: string[] = []
+  const at = (t: number) => t.toFixed(3)
+  let gains = 0
+  const clock = { now: 20 }
+  class FakeContext extends EventTarget {
+    state = 'running'
+    destination = {}
+    audioWorklet = { addModule: async () => {} }
+    get currentTime() {
+      return clock.now
+    }
+    async resume() {}
+    async close() {}
+    createMediaStreamSource = () => ({ connect() {} })
+    createBuffer = (_channels: number, length: number) => ({
+      duration: length / 24_000,
+      copyToChannel() {},
+    })
+    createBufferSource = () => {
+      const node = {
+        buffer: undefined,
+        onended: null as (() => void) | null,
+        connect: (to: { id: number }) => void log.push(`piece through gain ${to.id}`),
+        disconnect() {},
+        stop: (when?: number) => void log.push(`stop ${when === undefined ? 'now' : at(when)}`),
+        start() {},
+      }
+      return node
+    }
+    createGain = () => ({
+      id: ++gains,
+      connect() {},
+      disconnect() {},
+      gain: {
+        value: 1,
+        setValueAtTime: (v: number, when: number) => void log.push(`gain ${v} at ${at(when)}`),
+        linearRampToValueAtTime: (v: number, when: number) =>
+          void log.push(`ramp to ${v} by ${at(when)}`),
+      },
+    })
+  }
+  return { log, clock, FakeContext }
+}
+
+for (const [name, create] of players)
+  test(`${name}: what is spoken over dies away, and what comes next is not turned down`, async () => {
+    const { log, clock, FakeContext } = soundOutput()
+    const track = Object.assign(new EventTarget(), { stop() {} })
+    const stream = { getTracks: () => [track], getAudioTracks: () => [track] }
+    const before = { AudioContext: globalThis.AudioContext, Node: globalThis.AudioWorkletNode }
+    Object.assign(globalThis, {
+      AudioContext: FakeContext,
+      AudioWorkletNode: class {
+        port = {}
+        connect() {}
+      },
+    })
+    try {
+      const audio = create({ getStream: async () => stream as never })
+      await audio.open({ onAudio() {}, onLost() {} })
+      audio.play(new Int16Array(12_000))
+      audio.play(new Int16Array(12_000))
+      clock.now = 20.4
+      log.length = 0
+      audio.fadeOut!(150)
+      assert.deepEqual(log, [
+        'gain 1 at 20.400',
+        'ramp to 0 by 20.550',
+        'stop 20.550',
+        'stop 20.550',
+      ])
+      assert.equal(audio.playedMs(), 0, 'what dies away is no longer counted')
+
+      log.length = 0
+      audio.play(new Int16Array(2400))
+      assert.deepEqual(log, ['piece through gain 2'], 'a gain of its own, at full volume')
+      log.length = 0
+      audio.silence()
+      assert.deepEqual(log, ['stop now'], 'only what came after the fade is left to stop')
+
+      // Nothing to turn down: nothing is scheduled.
+      log.length = 0
+      audio.fadeOut!(150)
+      assert.deepEqual(log, [])
+      audio.play(new Int16Array(2400))
+      log.length = 0
+      audio.fadeOut!(0)
+      assert.deepEqual(log, ['stop now'])
       audio.close()
     } finally {
       Object.assign(globalThis, {

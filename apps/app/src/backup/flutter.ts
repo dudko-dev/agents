@@ -308,6 +308,7 @@ const KINDS: Record<string, 'string' | 'boolean' | 'int' | 'strings' | 'hosts'> 
   voiceChatConsent: 'strings',
   voiceChatTasks: 'boolean',
   voiceChatTaskTokens: 'int',
+  voiceTurnsBargeIn: 'boolean',
 }
 
 /**
@@ -326,6 +327,7 @@ const flutterVoiceChat = (s: Record<string, unknown>, out: Record<string, unknow
     'voiceChatAutopilotSeenVersion',
     'voiceChatTasks',
     'voiceChatTaskTokens',
+    'voiceTurnsBargeIn',
   ])
     if (Object.hasOwn(s, k)) out[k] = s[k]
   // Empty there is its default: nothing was chosen.

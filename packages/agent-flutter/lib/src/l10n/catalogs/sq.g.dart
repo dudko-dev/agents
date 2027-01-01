@@ -706,6 +706,8 @@ const Map<String, Object> catalogSq = {
       'Skedarët janë së bashku më shumë se {mb} MB: është tepër për një arkiv të vetëm. Shkarkojini një nga një.',
   'turns.title': 'Me radhë',
   'turns.lead':
+      'Pa duar: pas një pauze, ajo që thoni shkon në bisedë si mesazh dhe përgjigjja lexohet me zë. Gjatë leximit dhe ndërsa asistenti punon, mikrofoni është i mbyllur: butoni i ndalimit e përfundon leximin, pastaj thoni „lexoje deri në fund“.',
+  'turns.leadBargeIn':
       'Pa duar: pas një pauze, ajo që thoni shkon në bisedë si mesazh dhe përgjigjja lexohet me zë. Flisni për ta ndërprerë leximin, pastaj thoni „lexoje deri në fund“. Ndërsa asistenti punon, mikrofoni është i mbyllur.',
   'turns.engines': 'Njohja: {recognition} · Zëri: {voice}',
   'turns.settings': 'Ndrysho te cilësimet',
@@ -722,7 +724,8 @@ const Map<String, Object> catalogSq = {
   'turns.hintCard': 'Përgjigjuni te karta sipër',
   'turns.hintQuestion': 'Përgjigjuni pyetjes sipër',
   'turns.hintAsking': 'Ose shtypni te karta',
-  'turns.hintReading': 'Flisni për ta ndërprerë',
+  'turns.hintReading': 'Shtypni ndal për ta ndërprerë',
+  'turns.hintReadingBargeIn': 'Flisni për ta ndërprerë',
   'turns.hintResumed': 'Dëgjova „lexoje deri në fund“',
   'turns.problemTranscribe': 'Nuk e kuptova. Thojeni përsëri',
   'turns.problemSpeech': 'Përgjigjja nuk mund të lexohej',

@@ -357,7 +357,7 @@ const lines = [
               <li>The agent works, with the microphone closed.</li>
               <li>The answer is read aloud: {readPart} {restPart}</li>
               <li>
-                You say “wait” while it reads. The reading stops, and the answer is marked “read up to
+                You press stop while it reads. The reading stops, and the answer is marked “read up to
                 here”.
               </li>
               <li>You say “finish reading”. It reads on from the mark, then listens again.</li>
@@ -367,8 +367,8 @@ const lines = [
 
         <ul class="voice__points" role="list">
           <li>Writing messages by voice, in the ordinary chat with its steps and cards.</li>
-          <li>Long answers read aloud: speak to stop, say “finish reading” for the rest.</li>
-          <li>One side at a time: the microphone is closed while the agent works.</li>
+          <li>Long answers read aloud: stop them, say “finish reading” for the rest.</li>
+          <li>One side at a time: the microphone is closed while the agent works and reads.</li>
         </ul>
       </div>
     </div>
@@ -1226,17 +1226,15 @@ const lines = [
     root.dataset.answer = 'reading'
     part('answer', true)
     status.textContent = 'reading'
-    face('reading', 'Reading the answer', 'Speak to interrupt')
+    face('reading', 'Reading the answer', 'Press stop to interrupt')
     await wait(2400)
 
-    // Spoken over: the voice stops, the text stays whole, and a mark says where.
+    // Stopped: the voice stops, the text stays whole, and a mark says where.
     root.dataset.answer = 'stopped'
     part('finish', true)
-    status.textContent = 'you spoke over it'
-    face('speaking', 'Listening', unfinished, 'Wait.')
-    await wait(900)
+    status.textContent = 'you stopped it'
     face('quiet', 'Listening', unfinished)
-    await wait(1900)
+    await wait(2800)
     face('speaking', 'Listening', unfinished, 'Finish reading.')
     await wait(1200)
 

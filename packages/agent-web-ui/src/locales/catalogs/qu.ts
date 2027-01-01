@@ -719,6 +719,8 @@ export const catalog: AgentLabelCatalog = {
     'Archivokunaqa huñusqa {mb} MB-manta aswan hatunmi: huk archivollapaq nishu achkam. Sapa sapallata uraykachiy.',
   'turns.title': 'Kuti kutimanta',
   'turns.lead':
+    'Mana makiwan: huk ch’inyay qhipaman, nisqayki chatman willay hina rin, kutichiytaq sinchita ñawinchakun. Ñawinchakuchkaptin, yanapaq llank’achkaptinpas, micrófono wisq’asqa: “sayachiy” ñit’inam ñawinchayta sayachin, chaymanta “ñawinchayta tukuy” niy.',
+  'turns.leadBargeIn':
     'Mana makiwan: huk ch’inyay qhipaman, nisqayki chatman willay hina rin, kutichiytaq sinchita ñawinchakun. Ñawinchayta sayachinaykipaq rimay, chaymanta “ñawinchayta tukuy” niy. Yanapaq llank’achkaptin, micrófono wisq’asqa.',
   'turns.engines': 'Riqsiy: {recognition} · Kunka: {voice}',
   'turns.settings': 'Allichaykunapi t’ikray',
@@ -735,7 +737,8 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintCard': 'Hanaqpi tarjetapi kutichiy',
   'turns.hintQuestion': 'Hanaqpi tapuyta kutichiy',
   'turns.hintAsking': 'Utaq tarjetapi ñit’iy',
-  'turns.hintReading': 'Sayachinaykipaq rimay',
+  'turns.hintReading': 'Sayachinaykipaq “sayachiy” ñit’iy',
+  'turns.hintReadingBargeIn': 'Sayachinaykipaq rimay',
   'turns.hintResumed': '“Ñawinchayta tukuy” nisqata uyarirqani',
   'turns.problemTranscribe': 'Mana hap’irqanichu. Kutichispa niy',
   'turns.problemSpeech': 'Kutichiyta mana ñawinchayta atikurqanchu',

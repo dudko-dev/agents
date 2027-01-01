@@ -1,3 +1,8 @@
+# Unreleased
+
+### :tada: Enhancements
+- `useVoiceTurns({ bargeIn })`: what the person's voice does to a reading, said by the start dialog and handed to `create` as `choice.bargeIn`. `<VoiceStartDialog headphones>`: whether the note about headphones is shown
+
 # 1.15.0 / 2026-12-31
 
 ### :tada: Enhancements

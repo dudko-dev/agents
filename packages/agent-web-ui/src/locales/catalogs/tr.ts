@@ -691,6 +691,8 @@ export const catalog: AgentLabelCatalog = {
     'Dosyalar toplamda {mb} MB’tan büyük: tek bir arşiv için fazla. Dosyaları tek tek indirin.',
   'turns.title': 'Sırayla',
   'turns.lead':
+    'Eller serbest: bir duraklamadan sonra söyledikleriniz sohbete ileti olarak gider ve yanıt sesli okunur. Yanıt okunurken ve asistan çalışırken mikrofon kapalıdır: durdur düğmesi okumayı bitirir, ardından gerisi için “okumayı bitir” deyin.',
+  'turns.leadBargeIn':
     'Eller serbest: bir duraklamadan sonra söyledikleriniz sohbete ileti olarak gider ve yanıt sesli okunur. Okumayı konuşarak kesin, sonra “okumayı bitir” deyin. Asistan çalışırken mikrofon kapalıdır.',
   'turns.engines': 'Tanıma: {recognition} · Ses: {voice}',
   'turns.settings': 'Ayarlardan değiştir',
@@ -707,7 +709,8 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintCard': 'Yukarıdaki kartta yanıtlayın',
   'turns.hintQuestion': 'Yukarıdaki soruyu yanıtlayın',
   'turns.hintAsking': 'Ya da karta basın',
-  'turns.hintReading': 'Kesmek için konuşun',
+  'turns.hintReading': 'Kesmek için durdur’a basın',
+  'turns.hintReadingBargeIn': 'Kesmek için konuşun',
   'turns.hintResumed': '“Okumayı bitir” duyuldu',
   'turns.problemTranscribe': 'Anlayamadım. Tekrar söyleyin',
   'turns.problemSpeech': 'Yanıt sesli okunamadı',

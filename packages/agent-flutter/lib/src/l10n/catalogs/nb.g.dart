@@ -690,6 +690,8 @@ const Map<String, Object> catalogNb = {
       'Filene er til sammen større enn {mb} MB: det er for mye for ett arkiv. Last dem ned én om gangen.',
   'turns.title': 'Etter tur',
   'turns.lead':
+      'Håndfritt: etter en pause går det du har sagt til chatten som en melding, og svaret leses høyt. Mens det leses opp, og mens assistenten jobber, er mikrofonen lukket: stoppknappen avslutter opplesningen, og si så «les ferdig».',
+  'turns.leadBargeIn':
       'Håndfritt: etter en pause går det du har sagt til chatten som en melding, og svaret leses høyt. Snakk for å avbryte opplesningen, og si så «les ferdig». Mens assistenten jobber, er mikrofonen lukket.',
   'turns.engines': 'Gjenkjenning: {recognition} · Stemme: {voice}',
   'turns.settings': 'Endre i innstillingene',
@@ -706,7 +708,8 @@ const Map<String, Object> catalogNb = {
   'turns.hintCard': 'Svar i kortet over',
   'turns.hintQuestion': 'Svar på spørsmålet over',
   'turns.hintAsking': 'Eller trykk i kortet',
-  'turns.hintReading': 'Snakk for å avbryte',
+  'turns.hintReading': 'Trykk på stopp for å avbryte',
+  'turns.hintReadingBargeIn': 'Snakk for å avbryte',
   'turns.hintResumed': 'Hørte «les ferdig»',
   'turns.problemTranscribe': 'Det fikk jeg ikke med meg. Si det igjen',
   'turns.problemSpeech': 'Svaret kunne ikke leses opp',

@@ -180,6 +180,8 @@ class _Setup {
     num? silenceTimeoutMs,
     num? maxDurationMs,
     FutureOr<bool> Function(String words)? send,
+    VoiceTurnsBargeIn bargeIn = VoiceTurnsBargeIn.off,
+    num echoTailMs = voiceTurnsEchoTailMs,
   }) {
     turns = VoiceTurns(
       chat: chat,
@@ -201,6 +203,8 @@ class _Setup {
       silenceTimeoutMs: silenceTimeoutMs,
       maxDurationMs: maxDurationMs,
       send: send,
+      bargeIn: bargeIn,
+      echoTailMs: echoTailMs,
       wakeLock: () async {
         taken++;
         return () => let++;
@@ -271,6 +275,8 @@ Future<_Setup> _on({
   num? silenceTimeoutMs,
   num? maxDurationMs,
   FutureOr<bool> Function(String words)? send,
+  VoiceTurnsBargeIn bargeIn = VoiceTurnsBargeIn.off,
+  num echoTailMs = voiceTurnsEchoTailMs,
 }) async {
   final h = _Setup(
     autopilot: autopilot,
@@ -278,6 +284,8 @@ Future<_Setup> _on({
     silenceTimeoutMs: silenceTimeoutMs,
     maxDurationMs: maxDurationMs,
     send: send,
+    bargeIn: bargeIn,
+    echoTailMs: echoTailMs,
   );
   await h.start();
   return h;
@@ -322,7 +330,7 @@ void main() {
     test(
       'the microphone is closed while the agent works, and open again over the answer',
       () async {
-        final h = await _on();
+        final h = await _on(bargeIn: VoiceTurnsBargeIn.instant);
         await h.say('Sum up November');
         await h.clock.advance(2100);
         expect(h.status, VoiceTurnsStatus.working);
@@ -433,7 +441,8 @@ void main() {
 
   group('reading, and speaking over it', () {
     test('speaking stops the reading at once and keeps where the sentence began', () async {
-      final h = await _on();
+      final h = await _on(bargeIn: VoiceTurnsBargeIn.instant);
+      expect(h.turns.value.bargeIn, VoiceTurnsBargeIn.instant);
       await h.toReading();
       await h.sound.end();
       // Into the second sentence.
@@ -495,7 +504,7 @@ void main() {
       await h.toReading();
       await h.sound.end();
       h.turns.stopReading();
-      await settled();
+      await h.clock.advance(voiceTurnsEchoTailMs);
       h.synthesized.clear();
       await h.say('go on with it');
       await h.feed(false, 200);
@@ -513,7 +522,7 @@ void main() {
       h.chat.judge = (_) => decide.future;
       await h.toReading();
       h.turns.stopReading();
-      await settled();
+      await h.clock.advance(voiceTurnsEchoTailMs);
       await h.say('and what about December');
       await h.clock.advance(5000);
       expect(h.chat.runs, hasLength(1), reason: 'held while undecided');
@@ -523,7 +532,7 @@ void main() {
     });
 
     test('a stop word is never a message', () async {
-      final h = await _on();
+      final h = await _on(bargeIn: VoiceTurnsBargeIn.instant);
       await h.toReading();
       await h.say('stop');
       expect(h.status, VoiceTurnsStatus.listening);
@@ -538,7 +547,7 @@ void main() {
     });
 
     test('its own voice come back through the microphone is not sent', () async {
-      final h = await _on();
+      final h = await _on(bargeIn: VoiceTurnsBargeIn.instant);
       await h.toReading();
       await h.say('north sold the most this month');
       expect(h.status, VoiceTurnsStatus.listening);
@@ -551,6 +560,236 @@ void main() {
       expect(isOwnReading('who came last in December of all', _answer), isFalse);
       expect(isOwnReading('came second', _answer), isFalse, reason: 'too short to tell');
     });
+  });
+
+  group('the reading and the person’s voice', () {
+    test(
+      'by default the microphone is closed over a reading: nothing stops it or is sent',
+      () async {
+        final h = await _on();
+        expect(h.turns.value.bargeIn, isNull);
+        // What the mode does when nothing says otherwise.
+        final unsaid = VoiceTurns(
+          chat: h.chat,
+          input: h.mic.input,
+          transcribe: (audio, {required lang, required signal}) async => '',
+        );
+        addTearDown(unsaid.dispose);
+        expect(unsaid.bargeIn, VoiceTurnsBargeIn.off);
+        await h.toReading();
+        expect(h.mic.paused, isTrue);
+        expect(h.mic.recording, 0, reason: 'no recording runs');
+        for (final words in [
+          'Да, последний.',
+          'Алло, я Сергей.',
+          'stop',
+          'and what about December',
+        ]) {
+          await h.say(words);
+        }
+        expect(h.status, VoiceTurnsStatus.reading);
+        expect(h.sound.playing, isTrue);
+        await h.listenOut();
+        expect(h.status, VoiceTurnsStatus.listening);
+        await h.clock.advance(5000);
+        expect(h.chat.runs, hasLength(1));
+        expect(h.turns.value.words, '');
+        expect(h.chat.last.heardUpTo, isNull);
+      },
+    );
+
+    test(
+      'the stop button ends the reading and it listens, after the tail of the reading',
+      () async {
+        final h = await _on();
+        await h.toReading();
+        h.turns.stopReading();
+        expect(h.status, VoiceTurnsStatus.listening);
+        expect(h.sound.playing, isFalse, reason: 'cut at once');
+        // The loudspeaker's tail, and what a recognizer would make of it.
+        await h.feed(true, voiceTurnsEchoTailMs - 100);
+        h.mic.say('last of all');
+        expect(h.mic.recording, 0, reason: 'the tail is recorded by nothing');
+        await h.feed(false, 1200);
+        expect(h.mic.paused, isFalse);
+        await h.clock.advance(3000);
+        expect(h.chat.runs, hasLength(1));
+        expect(h.turns.value.words, '');
+        await h.say('and what about December');
+        await h.clock.advance(2100);
+        expect(h.chat.runs.last.text, 'and what about December');
+      },
+    );
+
+    test('a reading read to its end is followed by the same wait, which echoTailMs sets', () async {
+      final h = await _on(echoTailMs: 1500);
+      await h.toReading();
+      await h.listenOut();
+      expect(h.status, VoiceTurnsStatus.listening);
+      await h.clock.advance(1400);
+      expect(h.mic.paused, isTrue);
+      await h.clock.advance(200);
+      expect(h.mic.paused, isFalse);
+      expect(h.mic.recording, greaterThan(0));
+      // Switched off while it waits: nothing is left behind.
+      final off = await _on();
+      await off.toReading();
+      off.turns.stopReading();
+      off.turns.stop();
+      await settled();
+      expect(off.clock.pending, 0);
+      expect(off.mic.recording, 0);
+    });
+
+    test('confirmed: sound alone stops nothing, and the reading’s own words are dropped', () async {
+      final h = await _on(bargeIn: VoiceTurnsBargeIn.confirmed);
+      expect(h.turns.value.bargeIn, VoiceTurnsBargeIn.confirmed);
+      await h.toReading();
+      expect(h.mic.paused, isFalse);
+      // Long, short, distorted: all of it is the sentence being read.
+      for (final words in [
+        'north sold the most this month',
+        'the most months',
+        'month',
+        'North sells',
+      ]) {
+        await h.say(words);
+      }
+      expect(h.status, VoiceTurnsStatus.reading);
+      expect(h.sound.playing, isTrue);
+      // Nothing recognized: nothing changes.
+      await h.say(nothing);
+      expect(h.status, VoiceTurnsStatus.reading);
+      await h.listenOut();
+      await h.clock.advance(5000);
+      expect(h.chat.runs, hasLength(1));
+      expect(h.turns.value.words, '');
+      expect(h.chat.last.heardUpTo, isNull);
+    });
+
+    test('confirmed: what a loudspeaker’s echo was recognized as is not sent', () async {
+      const letter = 'Да, последнее письмо в ящике я прочитал. Оно от Сергея Дудко.';
+      final h = await _on(bargeIn: VoiceTurnsBargeIn.confirmed);
+      await h.say('What came by post');
+      await h.clock.advance(2100);
+      h.chat.answer(letter);
+      await settled();
+      await h.feed(false, 200);
+      expect(h.status, VoiceTurnsStatus.reading);
+      await h.say('Да, последний.');
+      await h.sound.end();
+      await h.say('Алло, я Сергей.');
+      expect(h.status, VoiceTurnsStatus.reading);
+      expect(h.sound.playing, isTrue);
+      await h.clock.advance(5000);
+      expect(h.chat.runs, hasLength(1));
+    });
+
+    test('confirmed: words of the person’s own stop it once recognized, and are sent', () async {
+      final h = await _on(bargeIn: VoiceTurnsBargeIn.confirmed);
+      await h.toReading();
+      await h.sound.end();
+      // Into the second sentence.
+      await h.feed(false, 100);
+      await h.feed(true, 300);
+      expect(h.status, VoiceTurnsStatus.reading, reason: 'sound alone stops nothing');
+      expect(h.sound.playing, isTrue);
+      h.mic.say('and what about December');
+      await h.feed(true, 200);
+      await h.feed(false, 1100);
+      expect(h.status, VoiceTurnsStatus.countdown);
+      expect(h.sound.playing, isFalse);
+      expect(h.chat.last.heardUpTo, _answer.indexOf('South'));
+      expect(h.chat.last.content, _answer);
+      await h.clock.advance(2100);
+      expect(h.chat.runs.last.text, 'and what about December');
+      // The words that stopped it were judged, as after a reading that is stopped.
+      expect(h.chat.asked.last.context, contains('and what about December'));
+    });
+
+    test('confirmed: "stop" and "go on", said over it, are what they say', () async {
+      final h = await _on(bargeIn: VoiceTurnsBargeIn.confirmed);
+      await h.toReading();
+      await h.say('stop');
+      expect(h.status, VoiceTurnsStatus.listening);
+      expect(h.sound.playing, isFalse);
+      await h.clock.advance(5000);
+      expect(h.chat.runs, hasLength(1));
+
+      final on = await _on(bargeIn: VoiceTurnsBargeIn.confirmed);
+      on.chat.judge = (_) async => 'finish';
+      await on.toReading();
+      await on.sound.end();
+      await on.feed(false, 100);
+      on.synthesized.clear();
+      await on.say('carry on please');
+      await on.feed(false, 200);
+      expect(on.status, VoiceTurnsStatus.reading);
+      expect(on.turns.value.reading?.byVoice, isTrue);
+      expect(on.synthesized.first, 'South came second.');
+      await on.listenOut();
+      await on.clock.advance(5000);
+      expect(on.chat.runs, hasLength(1));
+    });
+
+    test('confirmed: the tail of a reading that ended is judged as the reading', () async {
+      final h = await _on(bargeIn: VoiceTurnsBargeIn.confirmed);
+      await h.toReading();
+      for (var i = 0; i < 3; i++) {
+        await h.sound.end();
+        await h.feed(false, 100);
+      }
+      expect(h.status, VoiceTurnsStatus.listening);
+      await h.say('came last of all');
+      await h.clock.advance(5000);
+      expect(h.chat.runs, hasLength(1));
+      expect(h.turns.value.words, '');
+      // Later, the same words are the person's.
+      await h.say('came last of all');
+      await h.clock.advance(2100);
+      expect(h.chat.runs.last.text, 'came last of all');
+    });
+
+    test(
+      'confirmed: a recognition that fails leaves the reading going; the button stops it',
+      () async {
+        final h = await _on(bargeIn: VoiceTurnsBargeIn.confirmed);
+        await h.toReading();
+        h.deaf = StateError('no recognition');
+        await h.say('broken');
+        expect(h.status, VoiceTurnsStatus.reading);
+        expect(h.sound.playing, isTrue);
+        expect(h.turns.value.problem, VoiceTurnsProblem.transcribe);
+        h.turns.stopReading();
+        expect(h.sound.playing, isFalse);
+        expect(h.status, VoiceTurnsStatus.listening);
+      },
+    );
+
+    test(
+      'isReadingEcho: half of the words there, in any form; a phrase with none of them is not',
+      () {
+        const letter = 'Да, последнее письмо в ящике я прочитал. Оно от Сергея Дудко.';
+        expect(isReadingEcho('Да, последний.', letter), isTrue);
+        expect(isReadingEcho('Алло, я Сергей.', letter), isTrue);
+        expect(isReadingEcho('письма', letter), isTrue);
+        expect(isReadingEcho('стоп', letter), isFalse);
+        expect(isReadingEcho('а что там про декабрь', letter), isFalse);
+        expect(
+          isReadingEcho('я не согласен', letter),
+          isFalse,
+          reason: 'little words do not count',
+        );
+        expect(isReadingEcho('', letter), isFalse);
+        const hotel = 'After that reserve the hotel next to the station.';
+        expect(
+          isReadingEcho('what was next', hotel),
+          isFalse,
+          reason: 'one telling word claims no phrase',
+        );
+        expect(isReadingEcho('the next station', hotel), isTrue);
+      },
+    );
   });
 
   group('requests for approval', () {

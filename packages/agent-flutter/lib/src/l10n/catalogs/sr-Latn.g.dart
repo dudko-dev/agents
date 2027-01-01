@@ -723,6 +723,8 @@ const Map<String, Object> catalogSrLatn = {
       'Datoteke zajedno imaju više od {mb} MB: to je previše za jednu arhivu. Preuzmite ih jednu po jednu.',
   'turns.title': 'Naizmenično',
   'turns.lead':
+      'Bez ruku: posle pauze ono što kažete ide u ćaskanje kao poruka, a odgovor se čita naglas. Dok se čita i dok pomoćnik radi, mikrofon je isključen: dugme za zaustavljanje prekida čitanje, a zatim recite „pročitaj do kraja“.',
+  'turns.leadBargeIn':
       'Bez ruku: posle pauze ono što kažete ide u ćaskanje kao poruka, a odgovor se čita naglas. Prekinite čitanje govorom, a zatim recite „pročitaj do kraja“. Dok pomoćnik radi, mikrofon je isključen.',
   'turns.engines': 'Prepoznavanje: {recognition} · Glas: {voice}',
   'turns.settings': 'Promeni u podešavanjima',
@@ -739,7 +741,8 @@ const Map<String, Object> catalogSrLatn = {
   'turns.hintCard': 'Odgovorite na kartici iznad',
   'turns.hintQuestion': 'Odgovorite na pitanje iznad',
   'turns.hintAsking': 'Ili pritisnite na kartici',
-  'turns.hintReading': 'Progovorite za prekid',
+  'turns.hintReading': 'Pritisnite zaustavi za prekid',
+  'turns.hintReadingBargeIn': 'Progovorite za prekid',
   'turns.hintResumed': 'Čuo sam „pročitaj do kraja“',
   'turns.problemTranscribe': 'Nisam razumeo. Ponovite',
   'turns.problemSpeech': 'Odgovor nije mogao da se pročita',

@@ -736,3 +736,23 @@ test('guard: with a question waiting, a stop phrase that is no option of it stop
   h.voice.dispose()
   c.chat.dispose()
 })
+
+test('the model’s voice spoken over in a chat dies away; memory keeps what was heard', async () => {
+  const c = await chatOf()
+  const h = await liveChat(c)
+  await h.ask('Tell me about tea')
+  h.socket().speak('Tea is drunk in the morning. ', 2000)
+  await h.live.hear(520)
+  h.socket().start(h.socket().audioMs)
+  assert.deepEqual(h.live.audio.fades, [150])
+  await h.flush(5000)
+  const [answer] = (await c.remembered()).filter((m) => m.startsWith('assistant'))
+  assert.match(answer ?? '', /^assistant: Tea/)
+  assert.match(answer!, /stopped before it was all said[^]*did not hear the rest/)
+  assert.deepEqual(
+    c.said().filter((m) => m.includes('stopped before')),
+    [],
+    'not on the screen',
+  )
+  await h.voice.stop()
+})

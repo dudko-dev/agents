@@ -710,6 +710,8 @@ const Map<String, Object> catalogHu = {
       'A fájlok együtt nagyobbak, mint {mb} MB: ez túl sok egyetlen archívumhoz. Töltse le őket egyenként.',
   'turns.title': 'Felváltva',
   'turns.lead':
+      'Kéz nélkül: szünet után az elmondottak üzenetként kerülnek a csevegésbe, a választ pedig felolvassa. Felolvasás közben és amíg az asszisztens dolgozik, a mikrofon ki van kapcsolva: a leállítás gomb fejezi be a felolvasást, utána mondja: „olvasd végig”.',
+  'turns.leadBargeIn':
       'Kéz nélkül: szünet után az elmondottak üzenetként kerülnek a csevegésbe, a választ pedig felolvassa. A felolvasást beszéddel megszakíthatja, majd mondja: „olvasd végig”. Amíg az asszisztens dolgozik, a mikrofon ki van kapcsolva.',
   'turns.engines': 'Felismerés: {recognition} · Hang: {voice}',
   'turns.settings': 'Módosítás a beállításokban',
@@ -726,7 +728,8 @@ const Map<String, Object> catalogHu = {
   'turns.hintCard': 'Válaszoljon a fenti kártyán',
   'turns.hintQuestion': 'Válaszoljon a fenti kérdésre',
   'turns.hintAsking': 'Vagy nyomjon a kártyán',
-  'turns.hintReading': 'Szóljon közbe a megszakításhoz',
+  'turns.hintReading': 'A megszakításhoz nyomja meg a leállítást',
+  'turns.hintReadingBargeIn': 'Szóljon közbe a megszakításhoz',
   'turns.hintResumed': 'Hallottam: „olvasd végig”',
   'turns.problemTranscribe': 'Nem értettem. Mondja újra',
   'turns.problemSpeech': 'A választ nem sikerült felolvasni',

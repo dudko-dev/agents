@@ -530,8 +530,10 @@ microphone and no agent of its own. See [docs/chat.md](docs/chat.md#a-conversati
 
 The same entry has voice turn by turn: `useVoiceTurns` for `<AgentChat voiceTurns>`, the second way
 to talk and apart from the first. It lives in the ordinary chat: you speak, a pause sends the words
-as your message, the agent works with the microphone closed, its answer is read aloud, and speaking
-stops the reading ("finish reading" goes on from there). The mode itself is `createVoiceTurns` of
+as your message, the agent works with the microphone closed, its answer is read aloud with the
+microphone closed too, and the stop button ends the reading ("finish reading" goes on from there);
+`useVoiceTurns({ bargeIn: 'confirmed' })`, for headphones, lets your words end it. The mode itself is
+`createVoiceTurns` of
 `@dudko.dev/agent-web-ui/voice-session`. See [docs/chat.md](docs/chat.md#voice-turn-by-turn).
 
 ## Pipelines: an editor on a canvas

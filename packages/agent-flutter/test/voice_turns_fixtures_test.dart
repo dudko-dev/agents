@@ -19,6 +19,7 @@ Object? run(String fn, List<Object?> a) => switch (fn) {
     _ => heardTail(a[0]! as String, a[1]! as int),
   },
   'isOwnReading' => isOwnReading(a[0]! as String, a[1]! as String),
+  'isReadingEcho' => isReadingEcho(a[0]! as String, a[1]! as String),
   'turnIntentQuestion' => () {
     final q = turnIntentQuestion(a[0]! as String);
     return {

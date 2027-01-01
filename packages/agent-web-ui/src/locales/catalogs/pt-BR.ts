@@ -737,6 +737,8 @@ export const catalog: AgentLabelCatalog = {
     'Os arquivos têm mais de {mb} MB no total: é demais para um único arquivo compactado. Baixe-os um por um.',
   'turns.title': 'Por vez',
   'turns.lead':
+    'Sem as mãos: depois de uma pausa, o que você disse vai para o chat como mensagem e a resposta é lida em voz alta. Durante a leitura e enquanto o assistente trabalha, o microfone fica fechado: o botão de parar encerra a leitura e depois diga “termine de ler”.',
+  'turns.leadBargeIn':
     'Sem as mãos: depois de uma pausa, o que você disse vai para o chat como mensagem e a resposta é lida em voz alta. Fale para interromper a leitura e depois diga “termine de ler”. Enquanto o assistente trabalha, o microfone fica fechado.',
   'turns.engines': 'Reconhecimento: {recognition} · Voz: {voice}',
   'turns.settings': 'Alterar nas configurações',
@@ -753,7 +755,8 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintCard': 'Responda no cartão acima',
   'turns.hintQuestion': 'Responda à pergunta acima',
   'turns.hintAsking': 'Ou toque no cartão',
-  'turns.hintReading': 'Fale para interromper',
+  'turns.hintReading': 'Toque em parar para interromper',
+  'turns.hintReadingBargeIn': 'Fale para interromper',
   'turns.hintResumed': 'Ouvi “termine de ler”',
   'turns.problemTranscribe': 'Não entendi. Repita',
   'turns.problemSpeech': 'Não foi possível ler a resposta',

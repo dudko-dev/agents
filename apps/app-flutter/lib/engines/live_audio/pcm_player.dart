@@ -28,6 +28,14 @@ abstract class PcmPlayer {
   void close();
 }
 
+/// A [PcmPlayer] whose sound can die away instead of stopping mid-syllable. Windows' and Linux's
+/// cannot: there it stops at once.
+abstract interface class FadingPcmPlayer {
+  /// Turn what is heard down over [ms], as far as this player can; [PcmPlayer.silence] after that
+  /// ends it. False: nothing was done.
+  bool fadeOut(double ms);
+}
+
 double msOf(int samples) => samples * 1000 / geminiLiveOutputRate;
 
 /// What was heard, told by a clock: for a player that does not tell its position. A piece begins

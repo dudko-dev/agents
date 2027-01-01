@@ -418,6 +418,45 @@ test('an answer spoken over shows what was said; the whole is kept', async () =>
   c.chat.dispose()
 })
 
+test('the agent is told how far an answer spoken over was heard', async () => {
+  const chat = async (heardMs: number) => {
+    const c = await chatOf({}, () => 'One thing. Two things. Three things.')
+    const h = chained(c.chat)
+    h.audio.state.manual = true
+    await h.voice.start()
+    await h.say('count')
+    await until(() => h.audio.state.playing, 'the first sentence')
+    await until(() => !c.chat.getSnapshot().isRunning, 'the run')
+    if (heardMs) {
+      h.audio.end()
+      await until(() => h.audio.state.playing, 'the second')
+      h.audio.element.currentTime = heardMs
+    }
+    await h.feed(true, 600)
+    await h.tick()
+    const answer = c.chat.getSnapshot().messages.at(-1)!
+    const from = c.calls.length
+    h.audio.state.manual = false
+    await h.say('go on')
+    await until(() => c.calls.length > from && !c.chat.getSnapshot().isRunning, 'the next run')
+    const told = c.calls
+      .slice(from)
+      .map((call) => call.user)
+      .join('\n')
+    h.voice.dispose()
+    c.chat.dispose()
+    return { told, answer }
+  }
+  const cut = await chat(6)
+  assert.match(cut.told, /last words they heard[^"]*"One thing\. Two"/)
+  assert.match(cut.told, /They have not heard what follows/)
+  // Spoken over before a word of it was heard: the message stays as it is.
+  const none = await chat(0)
+  assert.equal(none.answer.content, 'One thing. Two things. Three things.')
+  assert.equal(none.answer.unheard, true)
+  assert.match(none.told, /stopped it before they heard any of it/)
+})
+
 test('ending the conversation while an answer is said leaves it whole', async () => {
   const c = await chatOf({}, () => 'One thing. Two things. Three things.')
   const h = chained(c.chat)

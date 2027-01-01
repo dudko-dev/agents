@@ -1973,3 +1973,79 @@ test('the words of both are shown as they come', async () => {
   ])
   t.session.stop()
 })
+
+// ── dying away ──
+
+test('spoken over, the sound dies away; interrupt and fadeOutMs 0 stop at once', async () => {
+  for (const [options, press, fades, silences] of [
+    [{}, false, [150], 0],
+    [{ fadeOutMs: 300 }, false, [300], 0],
+    [{ fadeOutMs: 0 }, false, [], 1],
+    [{}, true, [], 1],
+  ] as const) {
+    const t = setup(options)
+    await t.start()
+    await t.ask('?')
+    t.socket().speak('Чай пьют утром. ', 1000)
+    await t.live.hear(520)
+    if (press) t.session.interrupt()
+    else t.socket().start(t.socket().audioMs)
+    assert.deepEqual([t.live.audio.fades, t.live.audio.silences], [fades, silences])
+    assert.equal(t.of('agent')[0].interrupted, true)
+    t.session.dispose()
+  }
+})
+
+test('Google’s own word that it was interrupted lets the sound die away too', async () => {
+  const t = setup()
+  await t.start()
+  await t.ask('?')
+  t.socket().speak('Чай пьют утром. ', 3000)
+  await t.live.hear(520)
+  t.socket().interrupted()
+  assert.deepEqual([t.live.audio.fades, t.live.audio.silences], [[150], 0])
+  assert.equal(t.of('barge-in').length, 1)
+  t.session.dispose()
+})
+
+// ── what was not heard ──
+
+const toldUnheard = (messages: readonly any[]) =>
+  messages
+    .map((m) => m.clientContent?.turns[0].parts[0].text as string | undefined)
+    .filter((text) => /stopped before it was all said/.test(text ?? ''))
+
+test('spoken over, the model is told what was not heard, without being asked to answer', async () => {
+  for (const by of ['words', 'Google', 'interrupt'] as const) {
+    const t = setup()
+    await t.start()
+    await t.ask('Расскажи про чай')
+    t.socket().speak('Чай пьют утром. ', 1000)
+    t.socket().speak('Его заваривают кипятком.', 1000)
+    await t.live.hear(1200)
+    if (by === 'words') t.socket().start(t.socket().audioMs)
+    else if (by === 'interrupt') t.session.interrupt()
+    t.socket().interrupted()
+    await t.clock.advance(100)
+    const [note, ...more] = toldUnheard(t.socket().messages)
+    assert.match(note ?? '', /heard of it[^"]*"Чай пьют утром\./, by)
+    assert.match(note ?? '', /did not hear the rest[^"]*"[^"]*кипятком\."/, by)
+    assert.deepEqual(more, [], by)
+    const sent = t.socket().messages.find((m) => m.clientContent)!
+    assert.equal(sent.clientContent.turnComplete, false)
+    t.session.dispose()
+  }
+})
+
+test('an answer heard to its end is told nothing of', async () => {
+  const t = setup()
+  await t.start()
+  await t.ask('?')
+  t.socket().speak('Готово.', 500)
+  t.socket().done()
+  await t.live.hear(900)
+  t.socket().start(t.socket().audioMs)
+  await t.live.hear(400)
+  assert.deepEqual(toldUnheard(t.socket().messages), [])
+  t.session.dispose()
+})

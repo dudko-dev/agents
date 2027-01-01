@@ -42,6 +42,9 @@ class TaskTalk {
 
   final _made = <String, ({Object of, String prompt, Future<Agent> agent})>{};
 
+  /// What the person did not hear of an answer, for the run being made.
+  String? _unheard;
+
   /// [kind] `tell`: with no functions.
   Future<Agent> _agentOf(String kind) {
     final config = host.current?.config;
@@ -63,7 +66,7 @@ class TaskTalk {
         planning: false,
         synthesize: false,
         systemPrompt: prompt,
-        memory: _Transcript(messages),
+        memory: _Transcript(messages, kind == 'talk' ? () => _unheard : () => null),
         tools: {
           if (kind == 'talk')
             for (final tool in tasks.tools)
@@ -116,8 +119,11 @@ class TaskTalk {
   }
 
   /// What to say to [text]; '' when the model said nothing. Throws when the model failed.
-  Future<String> reply(String text, AbortSignal signal) =>
-      _run('talk', [text, tasks.tasksNow()].where((t) => t.isNotEmpty).join('\n\n'), signal);
+  /// [unsaid]: what the person did not hear of the answer before.
+  Future<String> reply(String text, AbortSignal signal, [String? unsaid]) {
+    _unheard = unsaid;
+    return _run('talk', [text, tasks.tasksNow()].where((t) => t.isNotEmpty).join('\n\n'), signal);
+  }
 
   /// News of the app's ([note]) in the assistant's own words. It has no function to call.
   Future<String> tell(String note, AbortSignal signal) => _run('tell', note, signal);
@@ -129,8 +135,9 @@ String _tellerPrompt(String? name) =>
 
 /// The chat's transcript, to be read only.
 class _Transcript implements ContextStore {
-  _Transcript(this.messages);
+  _Transcript(this.messages, this.unheard);
   final List<ChatMessageView> Function() messages;
+  final String? Function() unheard;
 
   @override
   Future<List<StoredMessage>> load(String sessionId) async {
@@ -144,6 +151,7 @@ class _Transcript implements ContextStore {
           role: m.role,
           content: m.content.substring(0, math.min(m.content.length, _messageChars)),
         ),
+      if (unheard() case final note?) StoredMessage(role: 'user', content: note),
     ];
   }
 

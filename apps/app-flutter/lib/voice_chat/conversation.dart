@@ -40,6 +40,9 @@ typedef ConversationSettings = ({
   String approvalMode,
   bool tasks,
   int taskTokens,
+
+  /// Voice turn by turn: the person's words stop a reading.
+  bool turnsBargeIn,
 });
 
 /// What a conversation runs on now: the ways' providers and voices.

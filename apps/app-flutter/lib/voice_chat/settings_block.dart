@@ -250,6 +250,14 @@ class _ConversationBlockState extends State<ConversationBlock> {
             onChanged: (on) => onChange({'voiceChatStrict': on}),
           ),
         ],
+        if (turns != null)
+          SwitchRow(
+            key: const ValueKey('talk-bargein'),
+            label: tr('talk.bargeIn'),
+            lead: tr('talk.bargeInHint'),
+            value: talk.turnsBargeIn,
+            onChanged: (on) => onChange({'voiceTurnsBargeIn': on}),
+          ),
       ],
     );
   }

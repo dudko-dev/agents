@@ -24,7 +24,7 @@ bool liveAudioBargeIn(GeminiLiveAudio audio) => true;
 /// A context that does not run for this long hears and says nothing: the session must end.
 const _stuck = Duration(seconds: 5);
 
-class WebLiveAudio extends GeminiLiveAudio implements PausableLiveAudio {
+class WebLiveAudio extends GeminiLiveAudio implements PausableLiveAudio, FadingSound {
   bool _closed = false;
   web.MediaStream? _stream;
   web.AudioContext? _input;
@@ -42,6 +42,9 @@ class WebLiveAudio extends GeminiLiveAudio implements PausableLiveAudio {
   double _next = 0;
   // A streamed voice arrives unevenly: what begins anew starts a little later.
   final _lead = VoiceLead();
+
+  /// What every piece plays through; a fade turns it down and the next piece gets a new one.
+  web.GainNode? _gain;
 
   /// Keep a context running: a phone call or the system suspends it, and nothing would be heard
   /// while the page shows an open microphone. Completes when it runs, or with an error when it does
@@ -225,9 +228,10 @@ class WebLiveAudio extends GeminiLiveAudio implements PausableLiveAudio {
       samples[i] = pcm[i] / 0x8000;
     }
     buffer.copyToChannel(samples.toJS, 0);
+    final gain = _gain ??= output.createGain()..connect(output.destination);
     final node = output.createBufferSource()
       ..buffer = buffer
-      ..connect(output.destination);
+      ..connect(gain);
     final now = output.currentTime;
     _next = _lead.startOf(_next, now);
     node.start(_next);
@@ -260,9 +264,34 @@ class WebLiveAudio extends GeminiLiveAudio implements PausableLiveAudio {
         ..stop()
         ..disconnect();
     }
+    _forget();
+  }
+
+  /// Nothing of what was given is counted any more.
+  void _forget() {
     _nodes.clear();
     _past = 0;
     _next = 0;
+  }
+
+  @override
+  Future<void>? fadeOut(num ms) {
+    final output = _output;
+    final gain = _gain;
+    if (_closed || output == null || gain == null || _nodes.isEmpty || !(ms > 0)) return null;
+    final now = output.currentTime;
+    final end = now + ms / 1000;
+    gain.gain
+      ..setValueAtTime(gain.gain.value, now)
+      ..linearRampToValueAtTime(0, end);
+    // One that would begin after that is never heard.
+    for (final (:node, at: _, duration: _) in _nodes) {
+      node.stop(end);
+    }
+    _nodes.first.node.onended = ((web.Event _) => gain.disconnect()).toJS;
+    _gain = null;
+    _forget();
+    return Future.delayed(Duration(microseconds: (ms * 1000).round()));
   }
 
   @override

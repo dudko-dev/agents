@@ -557,6 +557,8 @@ const ca: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Un «sí» parlat també necessita un número',
   'talk.strictHint': 'Per permetre una acció amb la veu, digueu «sí» i el número que sentiu.',
+  'talk.bargeIn': 'Interrompre la lectura amb la veu',
+  'talk.bargeInHint': 'Amb auriculars. Per l’altaveu, l’assistent se sent a si mateix.',
   'talk.tasks': 'Diverses coses alhora',
   'talk.tasksHint':
     'Fins a 3 tasques treballen en segon pla mentre parleu. Cadascuna pregunta abans de canviar res, i podeu demanar com va o aturar-la. Desactivat: una cosa cada vegada.',

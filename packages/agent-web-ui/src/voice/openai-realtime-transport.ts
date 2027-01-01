@@ -1,6 +1,8 @@
 import type { VoiceSource } from './approvals.js'
 import { CHARACTER, createClipPlayer, newClip, OUT, wordsUpTo, type Clip } from './clip-player.js'
+import { cutNote } from './cut-note.js'
 import { createHostSpeech } from './host-speech.js'
+import { VOICE_FADE_OUT_MS } from './fade.js'
 import { createOpeningGuard } from './opening.js'
 import { createOpenAIRealtimeAudio } from './openai-realtime-audio.js'
 import {
@@ -99,6 +101,11 @@ export interface OpenAIRealtimeTransportOptions extends RealtimeAudioOptions {
    * the microphone's sound meanwhile (default 2500; 0: none).
    */
   openingGuardMs?: number
+  /**
+   * What the person speaks over dies away over this long instead of stopping mid-syllable (default
+   * `VOICE_FADE_OUT_MS`, 150; 0: at once). `interrupt()` stops at once.
+   */
+  fadeOutMs?: number
   /** The microphone and the loudspeaker (default `createOpenAIRealtimeAudio(options)`). */
   createAudio?: () => RealtimeAudio
   /** Default: the page's `WebSocket`. */
@@ -331,6 +338,7 @@ export const createOpenAIRealtimeTransport = (
     })
     const { heardOf, pump } = player
     const openingGuard = createOpeningGuard(options.openingGuardMs)
+    const fadeOutMs = options.fadeOutMs ?? VOICE_FADE_OUT_MS
     const host = createHostSpeech({
       player,
       audio,
@@ -441,6 +449,22 @@ export const createOpenAIRealtimeTransport = (
     }
 
     const textOf = (turn: Turn) => turn.said.map((s) => s.text).join('')
+    /** Of answers the person stopped: told to the model with what they say next. */
+    let unsaid: { spoken: string; rest: string } | undefined
+    const leftUnsaid = (stopped: readonly Turn[]) => {
+      // An answer that never began to sound was not stopped: the words take its place.
+      if (!stopped.some((turn) => heardOf(turn.clip) > 0)) return
+      let spoken = ''
+      const rest: string[] = []
+      for (const turn of stopped) {
+        if (!turn.told || turn.over) continue
+        const heard = spokenOf(turn)
+        spoken += heard
+        rest.push(textOf(turn).slice(heard.length))
+      }
+      const left = rest.join(' ').trim()
+      if (left) unsaid = { spoken, rest: left }
+    }
     const endTurn = (turn: Turn, interrupted: boolean) => {
       if (turn.over) return
       turn.over = true
@@ -543,6 +567,8 @@ export const createOpenAIRealtimeTransport = (
       if (!turn) {
         if (!owed || held || player.clip || turns.length || host.clips().length) return
         turn = newTurn(true)
+        // Asked again what they heard none of: there is nothing left to tell it about.
+        if (unsaid && !unsaid.spoken) unsaid = undefined
       }
       owed = false
       turn.asked = true
@@ -649,7 +675,7 @@ export const createOpenAIRealtimeTransport = (
       const agoMs = Math.max(0, now() - u.start)
       if (held) {
         // The answer waits; so does its sound, while they speak.
-        if (spokenOver) player.halt()
+        if (spokenOver) player.halt(fadeOutMs)
         if (!player.clip) player.setSpeaking(false)
         handlers.onUtteranceStart({ id: u.id, source, agoMs })
         return u
@@ -664,6 +690,8 @@ export const createOpenAIRealtimeTransport = (
         if (clip.complete) clip.onHeard()
         return u
       }
+      player.halt(fadeOutMs)
+      leftUnsaid(turns)
       drop()
       player.setSpeaking(false)
       if (!closed) handlers.onBargeIn()
@@ -1128,8 +1156,12 @@ export const createOpenAIRealtimeTransport = (
         remember(message('user', to.text), !!mine)
         if (mine?.unwanted) return
         takeBack()
+        leftUnsaid(turns)
         for (const turn of [...turns]) endTurn(turn, true)
         if (closed) return
+        const about = unsaid && cutNote(unsaid.spoken, unsaid.rest)
+        unsaid = undefined
+        if (about) remember(message('system', about))
         tell(newTurn(false))
         goOn()
         pump()
@@ -1146,6 +1178,7 @@ export const createOpenAIRealtimeTransport = (
       interrupt() {
         // They have finished, and only their words are waited for: that answer is not wanted.
         if (!held) for (const u of utterances) if (u.ended) u.unwanted = true
+        leftUnsaid(turns)
         drop()
         owed = false
         pump()

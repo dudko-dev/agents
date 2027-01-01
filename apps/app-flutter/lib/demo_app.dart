@@ -5419,6 +5419,7 @@ class DemoAppState extends State<DemoApp> {
     approvalMode: _settings.approvalMode,
     tasks: _settings.voiceChatTasks,
     taskTokens: _settings.voiceChatTaskTokens,
+    turnsBargeIn: _settings.voiceTurnsBargeIn,
   );
 
   /// The ways of a conversation that can work with what is connected now.

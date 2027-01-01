@@ -1152,7 +1152,9 @@ class LocalAgentController extends AgentController {
       if (said.isNotEmpty) await keep('user', neutralizeActionRecords(said));
       if (answered.isNotEmpty) {
         final kept = neutralizeActionRecords(answered);
-        await keep('assistant', note == null || note.isEmpty ? kept : '$kept\n$note');
+        // (A note may quote what the model wrote.)
+        final noted = note == null || note.isEmpty ? '' : '\n${neutralizeActionRecords(note)}';
+        await keep('assistant', '$kept$noted');
       }
     }
 
@@ -1181,12 +1183,17 @@ class LocalAgentController extends AgentController {
   void markHeard(String messageId, int? offset, {String? sessionId}) =>
       _landIn(sessionId ?? _shown.sessionId, HeardAction(messageId, offset));
 
-  /// What the last answer of a chat was read aloud up to, when the reading was stopped.
+  /// What the last answer of a chat was heard up to, when it was not heard to its end: its reading
+  /// was stopped, or the person spoke over it in a conversation (the message shows what was said,
+  /// the agent's memory has all of it).
   String? _heardOf(Json state) {
     for (final m in objs(state, 'messages').reversed) {
       if (m['role'] != 'assistant') continue;
+      final content = '${m['content'] ?? ''}';
       final at = numOf(m, 'heardUpTo')?.toInt();
-      return at == null ? null : heardTail('${m['content'] ?? ''}', at);
+      if (at != null) return heardTail(content, at);
+      if (m['written'] != null) return heardTail(content, content.length);
+      return isTruthy(m['unheard']) ? '' : null;
     }
     return null;
   }

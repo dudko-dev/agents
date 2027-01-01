@@ -2190,3 +2190,94 @@ test('the worklet gives 24 kHz', () => {
   assert.equal(posted[0], 960)
   assert.ok(posted.length >= 24 && posted.length <= 25)
 })
+
+// ── dying away ──
+
+test('spoken over, the sound dies away, and is guarded against until it has', async () => {
+  const t = setup()
+  await t.start()
+  await t.ask('Расскажи про чай')
+  t.socket().speak('Чай пьют утром. ', 1000)
+  t.socket().speak('Его заваривают кипятком.', 1000)
+  await t.live.hear(1200, 3000)
+  const before = t.socket().loudMs
+  t.socket().start()
+  assert.deepEqual(t.live.audio.fades, [150])
+  assert.equal(t.live.audio.silences, 0, 'not cut off')
+  // The first this long it is heard, its own sound is not sent - and it still sounds.
+  await t.live.hear(120, 3000)
+  assert.equal(t.socket().loudMs, before)
+  await t.live.hear(200, 3000)
+  assert.ok(t.socket().loudMs > before, 'after it, everything')
+  t.session.dispose()
+})
+
+test('how long it dies away is the host’s, and interrupt stops at once', async () => {
+  for (const [options, press, fades, silences] of [
+    [{ fadeOutMs: 300 }, false, [300], 0],
+    [{ fadeOutMs: 0 }, false, [], 1],
+    [{}, true, [], 1],
+  ] as const) {
+    const t = setup(options)
+    await t.start()
+    await t.ask('?')
+    t.socket().speak('Чай пьют утром. ', 1000)
+    await t.live.hear(520)
+    if (press) t.session.interrupt()
+    else t.socket().start()
+    assert.deepEqual([t.live.audio.fades, t.live.audio.silences], [fades, silences])
+    t.session.dispose()
+  }
+})
+
+// ── what was not heard ──
+
+const toldUnheard = (items: readonly (string | undefined)[]) =>
+  items.filter((text) => /stopped before it was all said/.test(text ?? ''))
+
+test('spoken over, the model is told what was not heard, before it answers the words', async () => {
+  const t = setup()
+  await t.start()
+  await t.ask('Расскажи про чай')
+  t.socket().speak('Чай пьют утром. ', 1000)
+  t.socket().speak('Его заваривают кипятком.', 1000)
+  await t.live.hear(1200)
+  t.socket().start()
+  await settled()
+  assert.deepEqual(toldUnheard(t.socket().memory), [], 'a sound may be a noise')
+  await t.live.hear(400)
+  t.socket().end('Продолжай')
+  await settled()
+  const [note, ...more] = toldUnheard(t.socket().memory)
+  assert.match(note!, /heard of it[^"]*"Чай пьют утром\."/)
+  assert.match(note!, /did not hear the rest[^"]*"Его заваривают кипятком\."/)
+  assert.deepEqual(more, [])
+  const asked = t.socket().answering!.context.map((i) => i.text)
+  assert.equal(toldUnheard(asked).length, 1, 'told when it is asked')
+  t.socket().speak('Его заваривают кипятком.', 400)
+  t.socket().done()
+  await t.clock.advance(500)
+  await t.ask('Спасибо')
+  assert.equal(toldUnheard(t.socket().memory).length, 1, 'once')
+  t.session.dispose()
+})
+
+test('stopped by interrupt the model is told too; said to its end, it is told nothing', async () => {
+  for (const press of [true, false]) {
+    const t = setup()
+    await t.start()
+    await t.ask('Расскажи про чай')
+    t.socket().speak('Чай пьют утром. ', 1000)
+    t.socket().speak('Его заваривают кипятком.', 1000)
+    if (press) {
+      await t.live.hear(1200)
+      t.session.interrupt()
+    } else {
+      t.socket().done()
+      await t.live.hear(2600)
+    }
+    await t.ask('Дальше')
+    assert.equal(toldUnheard(t.socket().memory).length, press ? 1 : 0)
+    t.session.dispose()
+  }
+})

@@ -699,6 +699,8 @@ const Map<String, Object> catalogFi = {
       'Tiedostot ovat yhteensä yli {mb} Mt: se on liikaa yhdelle arkistolle. Lataa ne yksi kerrallaan.',
   'turns.title': 'Vuorotellen',
   'turns.lead':
+      'Kädet vapaina: tauon jälkeen sanomasi lähtee keskusteluun viestinä, ja vastaus luetaan ääneen. Luennan ajan ja avustajan työskennellessä mikrofoni on kiinni: pysäytyspainike lopettaa luennan, ja sano sitten ”lue loppuun”.',
+  'turns.leadBargeIn':
       'Kädet vapaina: tauon jälkeen sanomasi lähtee keskusteluun viestinä, ja vastaus luetaan ääneen. Keskeytä luku puhumalla ja sano sitten ”lue loppuun”. Kun avustaja työskentelee, mikrofoni on kiinni.',
   'turns.engines': 'Tunnistus: {recognition} · Ääni: {voice}',
   'turns.settings': 'Muuta asetuksissa',
@@ -715,7 +717,8 @@ const Map<String, Object> catalogFi = {
   'turns.hintCard': 'Vastaa yllä olevassa kortissa',
   'turns.hintQuestion': 'Vastaa yllä olevaan kysymykseen',
   'turns.hintAsking': 'Tai paina kortissa',
-  'turns.hintReading': 'Keskeytä puhumalla',
+  'turns.hintReading': 'Keskeytä pysäytyspainikkeella',
+  'turns.hintReadingBargeIn': 'Keskeytä puhumalla',
   'turns.hintResumed': 'Kuulin ”lue loppuun”',
   'turns.problemTranscribe': 'En saanut selvää. Sano uudelleen',
   'turns.problemSpeech': 'Vastausta ei voitu lukea ääneen',

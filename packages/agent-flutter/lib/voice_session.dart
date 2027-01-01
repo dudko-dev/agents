@@ -38,9 +38,12 @@ export 'src/voice/recognizer.dart' show TranscribeAudio;
 export 'src/voice/record.dart' show MicError, MicProblem, RecordedAudio, Recording;
 export 'src/voice/speak.dart'
     show
+        FadingSound,
         ReadAloudState,
         SpeakText,
         SpeechAudio,
         SpeechAudioPlayer,
         SpeechPlayback,
-        SynthesizeSpeech;
+        SynthesizeSpeech,
+        rampVolume,
+        voiceFadeOutMs;

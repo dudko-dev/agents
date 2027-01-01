@@ -49,8 +49,23 @@ typedef VoiceRespond =
       required AbortSignal signal,
     });
 
+/// What stops what is being said when somebody speaks over it ([ChainedTransport.stopOn]).
+enum VoiceStopOn {
+  /// Their sound, once it is long enough.
+  sound,
+
+  /// Nothing by itself: every utterance over it is written down, and the host stops it
+  /// ([ChainedTransport.interrupt]) when the words say so - an echo that the recognizer makes
+  /// nothing of stops nothing. For a host that reads texts (`say`).
+  words,
+}
+
 /// After the microphone was opened again ([ChainedTransport.mute]) the echo canceller settles anew.
 const _reopenGuardMs = 800;
+
+/// With [VoiceStopOn.words]: a sentence that ended this long before an utterance began is "just
+/// before".
+const _justBeforeMs = 1500;
 
 /// In quiet a new recording is started this often: how much of it an utterance can bring along.
 const _renewMs = 2000;
@@ -104,6 +119,9 @@ class _Utterance {
 
   /// It was long enough to stop the agent, and had no voice in it.
   var doubted = false;
+
+  /// With [VoiceStopOn.words]: the sentences that sounded while it was heard, or just before.
+  final under = <String>{};
 }
 
 /// `createChainedTransport`. [transcribe] is the speech-to-text call, [lang] the person's language
@@ -119,6 +137,8 @@ class ChainedTransport extends VoiceTransport {
     this.speak,
     this.bargeInMs = bargeInAfterMs,
     this.bargeInVoicedMs = bargeInAfterVoicedMs,
+    this.fadeOutMs = voiceFadeOutMs,
+    this.stopOn = VoiceStopOn.sound,
     this.lang,
     this.endpointer = const EndpointerOptions(),
     this.openingGuardMs = voiceOpeningGuardMs,
@@ -139,6 +159,11 @@ class ChainedTransport extends VoiceTransport {
   final SpeakText? speak;
   final num bargeInMs;
   final num bargeInVoicedMs;
+
+  /// The sentence the person speaks over dies away over this long instead of stopping
+  /// mid-syllable (0: at once): see [SpeechQueue].
+  final num fadeOutMs;
+  final VoiceStopOn stopOn;
   final String? lang;
 
   /// When an utterance ends.
@@ -196,8 +221,9 @@ class ChainedTransport extends VoiceTransport {
   @override
   void hold(bool on) => _session?.hold(on);
 
+  /// [fade]: what is being said dies away ([fadeOutMs]), as when somebody speaks over it.
   @override
-  void interrupt() => _session?.interrupt();
+  void interrupt({bool fade = false}) => _session?.interrupt(fade);
 
   /// Close the microphone, or open it again: while closed nothing is heard, recorded or kept, and
   /// what was heard of an utterance that had not ended is dropped. Of an open session. A detector
@@ -226,6 +252,26 @@ class _Listening {
   /// Utterances of others waiting for their answer.
   final waiting = <({String text, VoiceSource source})>[];
 
+  bool get byWords => o.stopOn == VoiceStopOn.words;
+
+  /// With [byWords]: the last sentences that sounded, and when each was last heard.
+  var sounded = <({String text, num at})>[];
+
+  /// What the agent is heard to say now.
+  void noteSounding() {
+    final text = queue.speaking ? queue.current?.text : null;
+    if (text == null) return;
+    final last = sounded.lastOrNull;
+    sounded = [
+      ...(last?.text == text ? sounded.take(sounded.length - 1) : sounded),
+      (text: text, at: o.now()),
+    ];
+    if (sounded.length > 3) sounded = sounded.sublist(sounded.length - 3);
+    for (final channel in channels) {
+      channel.utterance?.under.add(text);
+    }
+  }
+
   late final channels = [for (final input in o.inputs) _Channel(this, input)];
   late final queue = SpeechQueue(
     synthesize: o.synthesize,
@@ -233,6 +279,7 @@ class _Listening {
     speak: o.speak,
     bargeInMs: o.bargeInMs,
     bargeInVoicedMs: o.bargeInVoicedMs,
+    fadeOutMs: o.fadeOutMs,
     canStart: ({required urgent}) => !closed && talking.isEmpty && (urgent || !held),
     onSpeaking: (speaking) {
       handlers.onAgentSpeech(speaking);
@@ -420,10 +467,10 @@ class _Listening {
     await Future.wait([for (final channel in channels) channel.unmute()], eagerError: true);
   }
 
-  void interrupt() {
+  void interrupt(bool fade) {
     waiting.clear();
     stopTurn();
-    queue.interrupt();
+    queue.interrupt(fade: fade);
   }
 }
 
@@ -502,6 +549,7 @@ class _Channel {
     Future<RecordedAudio>? audio, {
     required bool clipped,
     required bool confirm,
+    required String under,
   }) async {
     var text = '';
     var incomplete = clipped || audio == null;
@@ -515,13 +563,13 @@ class _Channel {
         )).trim();
       }
     } catch (error) {
-      if (!l.closed) l.handlers.onError(error, fatal: false);
+      if (!l.closed) l.handlers.onError(error, fatal: false, utterance: id);
       text = '';
       incomplete = true;
     }
     if (l.closed) return;
     if (confirm && _letters.hasMatch(text)) l.queue.bargeIn();
-    l.handlers.onTranscript(id, text, incomplete: incomplete);
+    l.handlers.onTranscript(id, text, incomplete: incomplete, over: under.isEmpty ? null : under);
   }
 
   void begin(num agoMs) {
@@ -536,6 +584,10 @@ class _Channel {
       over: source == VoiceSource.owner && l.queue.interruptible,
       turn: l.turn,
     );
+    u.under.addAll([
+      for (final s in l.sounded)
+        if (s.at >= at - _justBeforeMs) s.text,
+    ]);
     l.talking.add(u.id);
     l.handlers.onUtteranceStart(id: u.id, source: source, agoMs: now() - at);
   }
@@ -549,14 +601,16 @@ class _Channel {
     final goesOn = u.turn != null ? l.turn == u.turn : l.queue.pending;
     // Long enough, but no voice in it (a breath, or a whisper): the recognizer says which.
     final confirm = u.over && !u.bargedIn && goesOn && u.doubted;
+    // By words, what may be spoken over is written down too: only a click or an "uh" is not.
     final ignored =
         !confirm &&
         u.over &&
         !u.bargedIn &&
         goesOn &&
-        (l.queue.interruptible || durationMs < l.o.bargeInMs);
+        ((l.queue.interruptible && !l.byWords) || durationMs < l.o.bargeInMs);
     // The recording began after the words did, or too close to tell.
     final clipped = !(take?.has(u.at) ?? false);
+    final heardOver = u.under.join(' ');
     utterance = null;
     l.talking.remove(u.id);
     start();
@@ -579,7 +633,9 @@ class _Channel {
       l.handlers.onTranscript(u.id, '');
     } else {
       final sound = audio;
-      reading = reading.then((_) => read(u.id, sound, clipped: clipped, confirm: confirm));
+      reading = reading.then(
+        (_) => read(u.id, sound, clipped: clipped, confirm: confirm, under: heardOver),
+      );
     }
     l.queue.kick();
   }
@@ -596,7 +652,9 @@ class _Channel {
         voiced: frame.voiced,
       );
     }
-    if (source == VoiceSource.owner) {
+    if (l.byWords) {
+      l.noteSounding();
+    } else if (source == VoiceSource.owner) {
       l.queue.hear(frame);
       if (l.queue.doubted) utterance?.doubted = true;
     }

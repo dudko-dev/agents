@@ -1058,9 +1058,14 @@ and what reads.
 - You speak; a pause ends the phrase. After 2 seconds (**Cancel**, or **Send now**) it goes to the
   chat as your message, marked for the assistant as said aloud. The assistant works as in the chat,
   with the microphone closed.
-- The answer is read aloud, whether or not the **Listen** button is switched on. Speaking stops the
-  reading: the answer stays whole, a mark says where you stopped listening, and **Finish reading**
-  (or saying so) reads on from there. The next message tells the assistant how far you heard.
+- The answer is read aloud, whether or not the **Listen** button is switched on. While it is read
+  the microphone is closed, so that a loudspeaker is not taken for you: the stop button ends the
+  reading, and it listens. **Interrupt the reading by voice** (Settings → Voice, off by default) is
+  for headphones: your words then stop the reading, and the words being read are taken for their
+  echo and dropped.
+- A reading you stop keeps the whole answer: a mark says where you stopped listening, and **Finish
+  reading** (or saying so) reads on from there. The next message tells the assistant how far you
+  heard.
 - A request for approval can be answered "yes" or "no" aloud, or in its card; a spoken word never
   allows anything "always". With **Strict spoken approval** it takes a press.
 - Typing pauses the mode; sending, or **Continue**, goes on. The button switches it off; so do a

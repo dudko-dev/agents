@@ -8,6 +8,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dudko_agent/dudko_agent.dart' show pcmToWav;
+import 'package:audioplayers/audioplayers.dart';
+import 'package:dudko_agent_app/engines/audio_player.dart';
 import 'package:dudko_agent_app/engines/live_audio/capture_worklet.dart';
 import 'package:dudko_agent_app/engines/live_audio/device_audio.dart';
 import 'package:dudko_agent_app/engines/live_audio/lead_player.dart';
@@ -73,6 +75,42 @@ class FakePlayer implements PcmPlayer {
 
   @override
   void close() => log.add('close');
+}
+
+/// A player whose sound can be turned down.
+class FadingFakePlayer extends FakePlayer implements FadingPcmPlayer {
+  @override
+  bool fadeOut(double ms) {
+    log.add('fade ${ms.round()}');
+    return true;
+  }
+}
+
+/// `audioplayers`' player: what it was told of its volume.
+class VolumePlayer implements AudioPlayer {
+  final volumes = <double>[];
+  var stopped = 0;
+
+  // Its cancel is a future of the test's own zone: a pump finishes it.
+  @override
+  Stream<void> get onPlayerComplete => StreamController<void>(onCancel: () async {}).stream;
+  @override
+  Future<void> play(
+    Source source, {
+    double? volume,
+    double? balance,
+    AudioContext? ctx,
+    Duration? position,
+    PlayerMode? mode,
+  }) async {}
+  @override
+  Future<void> setVolume(double volume) async => volumes.add(volume);
+  @override
+  Future<void> stop() async => stopped++;
+  @override
+  Future<void> dispose() async {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class Rig {
@@ -280,6 +318,62 @@ void main() {
         ..hear(loud);
       expect(rig.heard.last.first, 900);
       rig.audio.close();
+    });
+
+    testWidgets('a sound cut short dies away: not counted, still kept out, then silenced', (
+      tester,
+    ) async {
+      var now = 0.0;
+      final microphone = FakeMicrophone(cancelsEcho: false);
+      final player = FadingFakePlayer();
+      final heard = <int>[];
+      final audio = DeviceLiveAudio(microphone: microphone, player: player, now: () => now);
+      await audio.open(onAudio: (pcm) => heard.add(pcm.first), onLost: (_) {});
+      void hear() =>
+          microphone.sound.add(Uint8List.sublistView(Int16List.fromList(List.filled(640, 900))));
+      audio.play(Int16List(24000));
+      player.heard = 10;
+      var over = false;
+      unawaited(audio.fadeOut(150)!.then((_) => over = true));
+      expect(player.log.last, 'fade 150');
+      expect(audio.playedMs(), 0, reason: 'none of it is counted any more');
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(over, isFalse);
+      now = 100;
+      hear();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(over, isTrue);
+      expect(player.log.last, 'silence');
+      // And the tail of the room after it.
+      now = 549;
+      hear();
+      now = 550;
+      hear();
+      expect(heard, [0, 0, 900]);
+
+      // What is played meanwhile cuts it short.
+      audio.play(Int16List(2400));
+      audio.fadeOut(150)?.ignore();
+      audio.play(Int16List(480));
+      expect(player.log.sublist(player.log.length - 3), ['fade 150', 'silence', 'play 480']);
+      audio.close();
+    });
+
+    testWidgets('a player that cannot turn down, and a held piece: at once', (tester) async {
+      final rig = Rig();
+      await rig.open();
+      rig.audio.play(Int16List(2400));
+      expect(rig.audio.fadeOut(150), isNull);
+      rig.audio.close();
+      // The lead holds what has not begun: it goes, and the player under it turns down.
+      final inner = FadingFakePlayer();
+      final lead = LeadPlayer(inner, now: () => 0);
+      lead.play(Int16List(2400));
+      expect(lead.fadeOut(150), isTrue);
+      await tester.pump(const Duration(seconds: 1));
+      expect(inner.log, ['fade 150'], reason: 'the held piece never sounds');
+      final plain = LeadPlayer(FakePlayer(), now: () => 0);
+      expect(plain.fadeOut(150), isFalse);
     });
 
     test('with it the person is heard over the agent', () async {
@@ -701,6 +795,26 @@ void main() {
     player.close();
     await after(1000);
     expect(played(), hasLength(8));
+  });
+
+  testWidgets('a provider’s voice cut short turns its volume down, then stops', (tester) async {
+    final inner = VolumePlayer();
+    final player = AudioPlayersSpeech(player: inner);
+    await player.play(SpeechAudio(Uint8List(4), 'audio/wav'), onEnded: () {}, onError: (_) {});
+    var over = false;
+    unawaited(player.fadeOut(150)!.then((_) => over = true));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(over, isFalse);
+    expect(inner.stopped, 0);
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(over, isTrue);
+    expect(inner.stopped, 1);
+    expect(inner.volumes.length, greaterThan(5));
+    for (var i = 1; i < inner.volumes.length; i++) {
+      expect(inner.volumes[i], lessThan(inner.volumes[i - 1]));
+    }
+    expect(inner.volumes.last, lessThan(0.2));
+    expect(player.fadeOut(150), isNull, reason: 'stopped');
   });
 
   group('WAV', () {

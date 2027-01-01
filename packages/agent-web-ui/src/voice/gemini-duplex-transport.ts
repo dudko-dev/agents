@@ -1,5 +1,6 @@
 import type { VoiceSource } from './approvals.js'
 import { CHARACTER, createClipPlayer, newClip, OUT, wordsUpTo, type Clip } from './clip-player.js'
+import { cutNote } from './cut-note.js'
 import { createEnergyVad } from './detector.js'
 import { createEndpointer, type EndpointerOptions } from './endpointer.js'
 import {
@@ -23,6 +24,7 @@ import type {
 } from './gemini-live-connection.js'
 import { readWithGeminiLive } from './gemini-live-reader.js'
 import { createGeminiLiveTransport, GEMINI_LIVE_MODEL } from './gemini-live-transport.js'
+import { VOICE_FADE_OUT_MS } from './fade.js'
 import { createHostSpeech } from './host-speech.js'
 import { createOpeningGuard } from './opening.js'
 import { decodePcm, encodePcm } from './realtime-audio.js'
@@ -90,6 +92,11 @@ export interface GeminiDuplexTransportOptions extends GeminiLiveAudioOptions {
    * the microphone's sound meanwhile (default 2500; 0: none).
    */
   openingGuardMs?: number
+  /**
+   * What the person speaks over dies away over this long instead of stopping mid-syllable (default
+   * `VOICE_FADE_OUT_MS`, 150; 0: at once). `interrupt()` stops at once.
+   */
+  fadeOutMs?: number
   /** What Google has counted so far, about every 15 seconds: every second is paid for. */
   onUsage?: (usage: { audioSeconds: number }) => void
   /** The microphone and the loudspeaker (default `createGeminiLiveAudio(options)`). */
@@ -347,6 +354,7 @@ export const createGeminiDuplexTransport = (
     })
     const { pump } = player
     const openingGuard = createOpeningGuard(options.openingGuardMs)
+    const fadeOutMs = options.fadeOutMs ?? VOICE_FADE_OUT_MS
 
     /** The host's own words go through a connection of their own. */
     const voice = options.questions?.voice ?? options.voice
@@ -473,12 +481,8 @@ export const createGeminiDuplexTransport = (
       handlers.onTurnStart(turn.id)
       if (text && !turn.over) handlers.onTurnText?.(turn.id, text)
     }
-    const endTurn = (turn: Turn, interrupted: boolean) => {
-      if (turn.over) return
-      turn.over = true
-      if (interrupted) turn.cutAt = now()
-      turn.stopWaiting?.()
-      turns = turns.filter((t) => t !== turn)
+    /** What was said of a turn as it ends now; `whole`: all of it. */
+    const spokenOf = (turn: Turn, interrupted: boolean) => {
       const text = textOf(turn)
       const { samples } = turn.clip
       const heard = player.heardOf(turn.clip)
@@ -487,6 +491,31 @@ export const createGeminiDuplexTransport = (
       const spoken = whole
         ? text
         : wordsUpTo(text, heard / Math.max(samples, text.length * CHARACTER, 1))
+      return { text, spoken, whole }
+    }
+    /**
+     * What of these the person does not hear. The server keeps all it generated and cannot be told
+     * in the middle of a conversation: one that is told anew is told this.
+     */
+    const unsaidOf = (stopped: readonly Turn[]): string | undefined => {
+      // An answer that never began to sound was not stopped: the words take its place.
+      if (!stopped.some((turn) => player.heardOf(turn.clip) > 0)) return
+      let spoken = ''
+      const rest: string[] = []
+      for (const turn of stopped) {
+        const said = spokenOf(turn, true)
+        spoken += said.spoken
+        rest.push(said.text.slice(said.spoken.length))
+      }
+      return cutNote(spoken, rest.join(' '))
+    }
+    const endTurn = (turn: Turn, interrupted: boolean) => {
+      if (turn.over) return
+      turn.over = true
+      if (interrupted) turn.cutAt = now()
+      turn.stopWaiting?.()
+      turns = turns.filter((t) => t !== turn)
+      const { text, spoken, whole } = spokenOf(turn, interrupted)
       if (player.clip === turn.clip) player.halt()
       // An hour of sound is a lot of memory.
       turn.clip.pcm = []
@@ -631,6 +660,7 @@ export const createGeminiDuplexTransport = (
       // The host's own words are never said over the person.
       const { clip } = player
       if (clip && !turns.some((turn) => turn.clip === clip)) {
+        player.halt(fadeOutMs)
         host.drop()
         player.setSpeaking(false)
         handlers.onBargeIn()
@@ -669,9 +699,14 @@ export const createGeminiDuplexTransport = (
       const text = u.over && isCue(heard, false) ? '' : heard
       if (u.guess) u.incomplete = true
       handedOn = now()
-      if (u.real)
-        for (const turn of [...turns])
-          if (turn.startedAt < u.spokeAt) endTurn(turn, unheard(turn.clip) > 0)
+      if (u.real) {
+        const before = turns.filter((turn) => turn.startedAt < u.spokeAt)
+        const cut = before.filter((turn) => unheard(turn.clip) > 0)
+        const about = unsaidOf(cut)
+        if (cut.some((turn) => turn.clip === player.clip)) player.halt(fadeOutMs)
+        for (const turn of before) endTurn(turn, cut.includes(turn))
+        if (about) remember('user', about)
+      }
       if (closed) return
       offered = u
       handlers.onTranscript(u.id, text, { incomplete: u.incomplete || !text })
@@ -729,11 +764,14 @@ export const createGeminiDuplexTransport = (
       if (!cut.length || apart()) return
       cutAt = now()
       const audible = cut.some((turn) => turn.clip === player.clip)
+      if (audible) player.halt(fadeOutMs)
+      const about = unsaidOf(cut)
       for (const turn of cut) {
         // Not told yet when only a sound was in its way.
         tell(turn)
         endTurn(turn, true)
       }
+      if (about) remember('user', about)
       if (closed || !audible) return
       player.setSpeaking(false)
       handlers.onBargeIn()
@@ -1178,7 +1216,9 @@ export const createGeminiDuplexTransport = (
         refusedSince = Math.max(refusedSince ?? 0, now())
         refuseWaiting()
         if (utterances.some((u) => !textOf(u))) doubtUntil = heardAt + LATE_WORDS_MS
+        const about = unsaidOf(turns)
         for (const turn of [...turns]) endTurn(turn, true)
+        if (about) remember('user', about)
         host.drop()
         question?.transport.interrupt()
         pump()

@@ -1159,7 +1159,8 @@ class _Noting extends VoiceTransportHandlers {
   @override
   void onPartialTranscript(String id, String text) {}
   @override
-  void onTranscript(String id, String text, {bool incomplete = false}) => log.add('heard $text');
+  void onTranscript(String id, String text, {bool incomplete = false, String? over}) =>
+      log.add('heard $text');
   @override
   void onAgentSpeech(bool speaking) {}
   @override
@@ -1175,5 +1176,5 @@ class _Noting extends VoiceTransportHandlers {
   @override
   void onReconnecting(bool reconnecting) {}
   @override
-  void onError(Object error, {required bool fatal}) => log.add('error $error');
+  void onError(Object error, {required bool fatal, String? utterance}) => log.add('error $error');
 }

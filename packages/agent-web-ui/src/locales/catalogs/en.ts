@@ -542,6 +542,8 @@ const read = {
   'decision.needsModel': 'the choice needs the model',
   'turns.title': 'Turn by turn',
   'turns.lead':
+    'Hands-free: after a pause, what you said goes to the chat as a message, and the answer is read aloud. While it is read and while the assistant works, the microphone is closed: the stop button ends the reading, then say “finish reading” to hear the rest.',
+  'turns.leadBargeIn':
     'Hands-free: after a pause, what you said goes to the chat as a message, and the answer is read aloud. Speak to interrupt the reading, then say “finish reading” to hear the rest. While the assistant works, the microphone is closed.',
   'turns.engines': 'Recognition: {recognition} · Voice: {voice}',
   'turns.settings': 'Change in settings',
@@ -558,7 +560,8 @@ const read = {
   'turns.hintCard': 'Answer in the card above',
   'turns.hintQuestion': 'Answer the question above',
   'turns.hintAsking': 'Or press in the card',
-  'turns.hintReading': 'Speak to interrupt',
+  'turns.hintReading': 'Press stop to interrupt',
+  'turns.hintReadingBargeIn': 'Speak to interrupt',
   'turns.hintResumed': 'Heard “finish reading”',
   'turns.problemTranscribe': 'I did not make that out. Say it again',
   'turns.problemSpeech': 'The answer could not be read aloud',

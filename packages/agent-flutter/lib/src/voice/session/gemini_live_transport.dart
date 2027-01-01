@@ -14,9 +14,10 @@ import 'dart:typed_data';
 
 import 'package:dudko_agent/dudko_agent.dart' show AbortController, AbortSignal;
 
-import '../speak.dart' show SynthesizeSpeech;
+import '../speak.dart' show FadingSound, SynthesizeSpeech, voiceFadeOutMs;
 import 'approvals.dart';
 import 'clock.dart';
+import 'cut_note.dart';
 import 'gemini_live_audio.dart';
 import 'gemini_live_connection.dart';
 import 'gemini_live_reader.dart';
@@ -327,6 +328,7 @@ class GeminiLiveTransport extends VoiceTransport implements VoiceAnnouncer {
     this.source = VoiceSource.owner,
     this.synthesize,
     this.openingGuardMs = voiceOpeningGuardMs,
+    this.fadeOutMs = voiceFadeOutMs,
     this.connect = openGeminiLiveSocket,
     this.now = voiceNow,
     this.setTimer = voiceTimer,
@@ -367,6 +369,10 @@ class GeminiLiveTransport extends VoiceTransport implements VoiceAnnouncer {
   /// it: the echo canceller has not settled yet. Silence is sent in place of the microphone's sound
   /// meanwhile. 0: none.
   final num openingGuardMs;
+
+  /// What the person speaks over dies away over this long instead of stopping mid-syllable, where
+  /// the audio can ([FadingSound]); 0: at once. [VoiceTransport.interrupt] stops at once.
+  final num fadeOutMs;
 
   /// Default: the platform's WebSocket.
   final GeminiLiveConnect connect;
@@ -580,14 +586,28 @@ class _Listening {
   bool get audible => sounding && !asking;
   late final openingGuard = OpeningGuard(o.openingGuardMs);
 
-  /// Stop what plays, to go on from there or not at all.
-  void halt() {
+  /// What was halted still dies away: this ends its count.
+  void Function()? fading;
+
+  /// Stop what plays, to go on from there or not at all. With [fadeMs] what sounds dies away over
+  /// that long, where the audio can do it.
+  void halt([num fadeMs = 0]) {
     final p = playing;
     if (p == null) return;
     stopTick?.call();
     p.clip.heard = heardOf(p.clip);
     playing = null;
-    audio.silence();
+    final Object sound = audio;
+    if (!(fadeMs > 0 && p.clip.heard < p.clip.samples && sound is FadingSound)) {
+      return audio.silence();
+    }
+    if (sound.fadeOut(fadeMs) == null) return audio.silence();
+    fading?.call();
+    final cancel = timer(() => fading = null, fadeMs);
+    fading = () {
+      cancel();
+      fading = null;
+    };
   }
 
   void start(_Clip clip) {
@@ -748,6 +768,21 @@ class _Listening {
     return '$spoken';
   }
 
+  /// What of these the person did not hear, as the model is told it when they stop them.
+  String? unsaidOf(Iterable<_Turn> stopped) {
+    // An answer that never began to sound was not stopped: the words take its place.
+    if (!stopped.any((turn) => heardOf(turn.clip) > 0)) return null;
+    final spoken = StringBuffer();
+    final rest = <String>[];
+    for (final turn in stopped) {
+      if (!turn.told || turn.over) continue;
+      final heard = spokenOf(turn);
+      spoken.write(heard);
+      rest.add(turn.words.map((w) => w.text).join().substring(heard.length));
+    }
+    return cutNote('$spoken', rest.join(' '));
+  }
+
   void endTurn(_Turn turn, bool interrupted, [Object? error]) {
     if (turn.over) return;
     turn.over = true;
@@ -865,9 +900,13 @@ class _Listening {
     resultInterrupts = false;
     final turn = current;
     final heard = !held && turn != null && playing?.clip == turn.clip && audible;
+    // A function's result stops it without anybody speaking: nothing to be gentle with.
+    if (heard && !byResult) halt(o.fadeOutMs);
+    final about = heard && !byResult ? unsaidOf([turn]) : null;
     // What has come of a held answer is still to be said.
     if (heard) endTurn(turn, true);
     finishSpeech(true);
+    if (about != null) note(about);
     pump();
     if (heard && !byResult && !closed) handlers.onBargeIn();
   }
@@ -987,7 +1026,7 @@ class _Listening {
         endTurn(turn, true);
       }
       // The answer waits; so does its sound, while they speak.
-      if (playing != null && !asking) halt();
+      if (playing != null && !asking) halt(o.fadeOutMs);
       if (playing == null) setSpeaking(false);
       // What the model says from here on answers this, whether Google tells of the end or not.
       if (bounded || !bounds) finishSpeech(true);
@@ -999,7 +1038,10 @@ class _Listening {
     if (late) return;
     if (closed) return;
     if (stopped) {
+      halt(o.fadeOutMs);
+      final about = unsaidOf(turns);
       drop();
+      if (about != null) note(about);
       pump();
       if (!closed) handlers.onBargeIn();
     } else {
@@ -1197,7 +1239,7 @@ class _Listening {
   void hearMicrophone(Int16List pcm) {
     if (closed) return;
     // The first words come back before the echo canceller has settled: silence goes instead.
-    if (openingGuard.covers(pcm.length * 1000 / geminiLiveInputRate, sounding)) {
+    if (openingGuard.covers(pcm.length * 1000 / geminiLiveInputRate, sounding || fading != null)) {
       pcm = Int16List(pcm.length);
     }
     if (live) return sendAudio(pcm, now());
@@ -1543,10 +1585,12 @@ class _Listening {
     final heard =
         mine && !(last.late && (answering.isEmpty || answering.any((turn) => turn.refused)));
     said = null;
+    final about = unsaidOf(turns);
     for (final turn in List.of(turns)) {
       endTurn(turn, true);
     }
     if (closed) return;
+    if (about != null) note(about);
     answers = noCalls ? _Answers.result : _Answers.free;
     overheard = noCalls;
     if (heard && answering.isNotEmpty) {
@@ -1628,7 +1672,9 @@ class _Listening {
     if (utterance case final u? when u.ended && u.text.trim().isNotEmpty && !held) {
       finishUtterance();
     }
+    final about = unsaidOf(turns);
     drop();
+    if (about != null) note(about);
     pump();
   }
 

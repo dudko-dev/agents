@@ -442,6 +442,10 @@ class ChatMessageView extends JsonView {
   /// said aloud, this is the whole answer as it was written (the agent's memory has it too).
   String? get written => s('written');
 
+  /// An answer of a voice conversation, spoken over before any of it was heard: the next run is
+  /// told so.
+  bool get unheard => b('unheard');
+
   /// Said to its run and never reached the model - yet, while the run goes (the composer shows it),
   /// or ever: a chat read again offers it as not delivered. Never drawn with the turn.
   List<QueuedMessageView> get queued => [

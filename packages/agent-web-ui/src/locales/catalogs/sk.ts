@@ -765,6 +765,8 @@ export const catalog: AgentLabelCatalog = {
     'Súbory majú spolu viac ako {mb} MB: to je na jeden archív priveľa. Stiahnite ich jednotlivo.',
   'turns.title': 'Na striedačku',
   'turns.lead':
+    'Bez rúk: po pauze sa to, čo poviete, odošle do chatu ako správa a odpoveď sa prečíta nahlas. Počas čítania a počas práce asistenta je mikrofón vypnutý: čítanie ukončí tlačidlo stop a potom poviete „dočítaj“.',
+  'turns.leadBargeIn':
     'Bez rúk: po pauze sa to, čo poviete, odošle do chatu ako správa a odpoveď sa prečíta nahlas. Čítanie prerušíte hlasom a potom poviete „dočítaj“. Kým asistent pracuje, mikrofón je vypnutý.',
   'turns.engines': 'Rozpoznávanie: {recognition} · Hlas: {voice}',
   'turns.settings': 'Zmeniť v nastaveniach',
@@ -781,7 +783,8 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintCard': 'Odpovedzte v karte vyššie',
   'turns.hintQuestion': 'Odpovedzte na otázku vyššie',
   'turns.hintAsking': 'Alebo klepnite v karte',
-  'turns.hintReading': 'Prerušíte ma hlasom',
+  'turns.hintReading': 'Prerušíte ma tlačidlom stop',
+  'turns.hintReadingBargeIn': 'Prerušíte ma hlasom',
   'turns.hintResumed': 'Počul som „dočítaj“',
   'turns.problemTranscribe': 'Nerozumel som. Zopakujte to',
   'turns.problemSpeech': 'Odpoveď sa nepodarilo prečítať',

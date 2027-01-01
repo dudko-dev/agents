@@ -414,6 +414,39 @@ void main() {
     expect(answer.written, _three);
   });
 
+  test('the agent is told how far an answer spoken over was heard', () async {
+    Future<String> next(TestChat c, Chained h) async {
+      final from = c.model.calls.length;
+      h.sound.auto = true;
+      await h.say('go on');
+      await until(() => c.model.calls.length > from && !c.chat.value.isRunning, 'the next run');
+      return [for (final call in c.model.calls.skip(from)) call.user].join('\n');
+    }
+
+    final (c, h) = await reading();
+    h.sound.part = 0.6;
+    await h.feed(true, 600);
+    await h.tick();
+    final told = await next(c, h);
+    expect(told, matches(RegExp(r'last words they heard[^"]*"One thing\. Two"')));
+    expect(told, contains('They have not heard what follows'));
+
+    // Spoken over before a word of it was heard: the message stays as it is.
+    final d = await TestChat.open(answer: (_) => _three);
+    final i = Chained(d.chat);
+    i.sound.auto = false;
+    i.sound.part = 0;
+    await i.voice.start();
+    await i.say('count');
+    await until(() => i.sound.playing, 'the first sentence');
+    await until(() => !d.chat.value.isRunning, 'the run');
+    await i.feed(true, 600);
+    await i.tick();
+    expect(d.chat.value.messages.last.content, _three);
+    expect(d.chat.value.messages.last.unheard, isTrue);
+    expect(await next(d, i), contains('stopped it before they heard any of it'));
+  });
+
   test('a conversation that ends while an answer is said leaves it whole', () async {
     final (c, h) = await reading();
     h.voice.stop();

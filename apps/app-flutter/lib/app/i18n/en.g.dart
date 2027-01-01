@@ -652,6 +652,8 @@ const appWordsEn =
     'Running on autopilot\u0001'
     'Autopilot in conversations\u0001'
     'Actions run without questions, also ones that cannot be undone. A warning is shown once.\u0001'
+    'Interrupt the reading by voice\u0001'
+    'With headphones. On a loudspeaker the assistant hears itself.\u0001'
     'Change\u0001'
     'Allow and start\u0001'
     'The sound is not stored. What was said becomes ordinary messages of the chat.\u0001'

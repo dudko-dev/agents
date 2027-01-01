@@ -33,8 +33,8 @@ const live = (page: Page) => page.evaluate(() => window.voiceTurns.live())
 const height = async (page: Page) =>
   Math.round((await page.locator('.awr-composer2').boundingBox())!.height)
 
-const open = async (page: Page) => {
-  await page.goto(server.url)
+const open = async (page: Page, query = '') => {
+  await page.goto(server.url + query)
   await page.waitForFunction(() => Boolean(window.voiceTurns))
   await expect(button(page)).toBeEnabled()
 }
@@ -52,10 +52,10 @@ const turnOn = async (page: Page) => {
   await page.waitForTimeout(700)
 }
 
-test('a phrase goes as a message after the countdown, the answer is read, speaking stops it, and it is finished from there', async ({
+test('a phrase goes as a message after the countdown, the answer is read, the person’s words stop it, and it is finished from there', async ({
   page,
 }) => {
-  await open(page)
+  await open(page, '?bargeIn=confirmed')
   await turnOn(page)
   const listening = await height(page)
   expect(await live(page)).toBeGreaterThan(0)
@@ -105,6 +105,29 @@ test('a phrase goes as a message after the countdown, the answer is read, speaki
   await button(page).click()
   await expect(page.locator('.awr-face')).toHaveCount(0)
   await expect.poll(() => live(page)).toBe(0)
+})
+
+test('over a reading the microphone is closed by default: the button stops it', async ({ page }) => {
+  await open(page)
+  await turnOn(page)
+  await say(page, 'plan my trip')
+  await expect(title(page)).toHaveText(L.turns.reading)
+  await expect(page.locator('.awr-face__hint')).toHaveText(L.turns.hintReading)
+  await expect.poll(() => live(page), 'no microphone').toBe(0)
+  await say(page, 'wait')
+  await page.waitForTimeout(2500)
+  await expect(title(page)).toHaveText(L.turns.reading)
+  await page.evaluate(() => window.voiceTurns.unheard())
+
+  await page
+    .locator('.awr-face__slot')
+    .getByRole('button', { name: L.readAloudStop })
+    .click()
+  await expect(title(page)).toHaveText(L.voice.listening)
+  await expect(page.locator('.awr-readmark')).toHaveText(L.turns.readUpToHere)
+  await expect.poll(() => live(page)).toBeGreaterThan(0)
+  await page.waitForTimeout(2600)
+  expect((await messages(page)).length, 'nothing said over the reading was sent').toBe(2)
 })
 
 test('Cancel drops what was said; typing pauses the mode and sending goes on with it', async ({

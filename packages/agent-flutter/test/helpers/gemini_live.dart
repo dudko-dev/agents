@@ -155,6 +155,10 @@ class FakeLive {
 
   /// Every sound that was given, in ms.
   final given = <num>[];
+
+  /// The times the sound was let die away, in ms each, and stopped at once.
+  final fades = <num>[];
+  var silences = 0;
   Future<void> Function() allowed = () async {};
   void Function(Int16List pcm)? _onAudio;
   late void Function(Object error) lose;
@@ -179,7 +183,7 @@ class FakeLive {
   }
 }
 
-class _FakeAudio extends GeminiLiveAudio {
+class _FakeAudio extends GeminiLiveAudio implements FadingSound {
   _FakeAudio(this._live);
   final FakeLive _live;
 
@@ -215,8 +219,17 @@ class _FakeAudio extends GeminiLiveAudio {
 
   @override
   void silence() {
+    _live.silences++;
     _live._played = [];
     _live._next = 0;
+  }
+
+  @override
+  Future<void>? fadeOut(num ms) {
+    _live.fades.add(ms);
+    _live._played = [];
+    _live._next = 0;
+    return Future.value();
   }
 
   @override

@@ -558,6 +558,8 @@ const ptBR: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Um “sim” falado também precisa de um número',
   'talk.strictHint': 'Para permitir uma ação por voz, diga “sim” e o número que ouvir.',
+  'talk.bargeIn': 'Interromper a leitura com a voz',
+  'talk.bargeInHint': 'Com fones de ouvido. No alto-falante, o assistente ouve a si mesmo.',
   'talk.tasks': 'Várias coisas ao mesmo tempo',
   'talk.tasksHint':
     'Até 3 tarefas trabalham em segundo plano enquanto você fala. Cada uma pergunta antes de mudar algo, e você pode perguntar como está indo ou interrompê-la. Desativado: uma coisa por vez.',

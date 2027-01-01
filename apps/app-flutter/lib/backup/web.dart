@@ -259,6 +259,7 @@ bool _voiceChatKinds(Map<Object?, Object?> s) {
         'voiceChatStrict',
         'voiceChatAutopilot',
         'voiceChatTasks',
+        'voiceTurnsBargeIn',
       ].every((k) => opt(k, (v) => v is bool)) &&
       opt('voiceChatTaskTokens', (v) => v is num) &&
       opt('voiceChatAutopilotSeenVersion', (v) => v is num) &&
@@ -481,7 +482,8 @@ Part<Map<String, Object?>> webSettings(
   for (final k in const [
     'imageGeneration', 'webSearch', 'dictation', 'readAloud', 'localSearch', //
     'runJs', 'runSql', 'workspace', 'egress', 'selfSettings', 'askUser', //
-    'voiceChat', 'voiceChatStrict', 'voiceChatAutopilot', 'voiceChatTasks',
+    'voiceChat', 'voiceChatStrict', 'voiceChatAutopilot', 'voiceChatTasks', //
+    'voiceTurnsBargeIn',
   ]) {
     if (flag(k) case final v?) out[k] = v;
   }

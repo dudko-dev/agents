@@ -253,6 +253,7 @@ Future<_Talk> _talk({
         silenceMinutes: 3,
         maxMinutes: 30,
         strict: false,
+        turnsBargeIn: false,
         autopilot: autopilot,
         autopilotSeenVersion: 0,
         consent: const [],

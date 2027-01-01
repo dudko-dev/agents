@@ -125,7 +125,10 @@ abstract class VoiceTransportHandlers {
   /// the connection was lost, words were still to come. A transport must say so: "don't send it"
   /// without its first word is a yes. An approval takes only a refusal from such a reply, and asks
   /// again for anything else.
-  void onTranscript(String id, String text, {bool incomplete = false});
+  ///
+  /// [over], where the transport knows it (the chain that stops on words): the sentences of the
+  /// agent that sounded while these words were heard, or just before.
+  void onTranscript(String id, String text, {bool incomplete = false, String? over});
 
   /// The agent began or stopped being HEARD.
   void onAgentSpeech(bool speaking);
@@ -147,5 +150,6 @@ abstract class VoiceTransportHandlers {
   void onReconnecting(bool reconnecting);
 
   /// [fatal]: the transport cannot go on (the microphone was lost); the session ends.
-  void onError(Object error, {required bool fatal});
+  /// [utterance]: it is the recognition of that utterance that failed.
+  void onError(Object error, {required bool fatal, String? utterance});
 }

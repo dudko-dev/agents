@@ -598,6 +598,8 @@ test('words over the answer stop it: what was heard is told, the rest never soun
   assert.equal(t.google.audio.sounding(), true, 'a sound does not stop it')
   t.socket().transcript('user', 'Another', 'interim')
   assert.equal(t.google.audio.sounding(), false)
+  // It dies away rather than stopping mid-syllable.
+  assert.deepEqual([t.google.audio.fades, t.google.audio.silences], [[150], 0])
   const [turn] = t.of('agent')
   assert.equal(turn.interrupted, true)
   assert.match(turn.spoken, /^Once upon a time/)
@@ -1531,6 +1533,28 @@ test('an interaction that is gone is begun anew, told what was said, its calls t
   assert.equal(t.socket().id, 'interaction-2')
   await t.ask('Hello again')
   assert.equal(t.of('user').at(-1)!.text, 'Hello again')
+  t.session.dispose()
+})
+
+test('an interaction begun anew is told what was not heard of an answer spoken over', async () => {
+  const t = setup()
+  await t.start()
+  await t.ask('Tell me a story')
+  t.socket().speak('Once upon a time there was a king who had three daughters', 4000)
+  await t.google.quiet(2000)
+  await t.google.speech(400)
+  t.socket().transcript('user', 'Another', 'interim')
+  await t.google.quiet(2000)
+  t.google.interactions.clear()
+  t.socket().drop(1006)
+  await t.google.quiet(1000)
+  const { body } = t.google.requests.at(-2)!
+  const told = body.input.map((s: any) => [s.type, s.content[0].text] as [string, string])
+  const at = told.findIndex(([, text]) => /stopped before it was all said/.test(text))
+  assert.equal(told[at]?.[0], 'user_input')
+  assert.match(told[at - 1][1], /^Once upon a time/)
+  assert.ok(!told[at - 1][1].includes('daughters'), 'what was heard')
+  assert.match(told[at][1], /did not hear the rest[^"]*"who had three daughters"/)
   t.session.dispose()
 })
 

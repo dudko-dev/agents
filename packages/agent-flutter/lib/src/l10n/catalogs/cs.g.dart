@@ -764,6 +764,8 @@ const Map<String, Object> catalogCs = {
       'Soubory mají dohromady více než {mb} MB: to je na jeden archiv příliš. Stáhněte je jednotlivě.',
   'turns.title': 'Na střídačku',
   'turns.lead':
+      'Bez rukou: po pauze se to, co řeknete, odešle do chatu jako zpráva a odpověď se přečte nahlas. Během čtení a během práce asistenta je mikrofon vypnutý: čtení ukončí tlačítko stop a pak řeknete „dočti“.',
+  'turns.leadBargeIn':
       'Bez rukou: po pauze se to, co řeknete, odešle do chatu jako zpráva a odpověď se přečte nahlas. Čtení přerušíte hlasem a pak řeknete „dočti“. Když asistent pracuje, mikrofon je vypnutý.',
   'turns.engines': 'Rozpoznávání: {recognition} · Hlas: {voice}',
   'turns.settings': 'Změnit v nastavení',
@@ -780,7 +782,8 @@ const Map<String, Object> catalogCs = {
   'turns.hintCard': 'Odpovězte v kartě výše',
   'turns.hintQuestion': 'Odpovězte na otázku výše',
   'turns.hintAsking': 'Nebo klepněte v kartě',
-  'turns.hintReading': 'Přerušíte mě hlasem',
+  'turns.hintReading': 'Přerušíte mě tlačítkem stop',
+  'turns.hintReadingBargeIn': 'Přerušíte mě hlasem',
   'turns.hintResumed': 'Slyšel jsem „dočti“',
   'turns.problemTranscribe': 'Nerozuměl jsem. Zopakujte to',
   'turns.problemSpeech': 'Odpověď se nepodařilo přečíst',

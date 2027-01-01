@@ -540,6 +540,8 @@ const gn: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Peteĩ “héẽ” ñe’ẽme oikotevẽ avei peteĩ papapy',
   'talk.strictHint': 'Emoneĩ hag̃ua tembiapo ne ñe’ẽme, ere “héẽ” ha papapy rehendúva.',
+  'talk.bargeIn': 'Ombyty moñe’ẽ ñe’ẽ rupive',
+  'talk.bargeInHint': 'Apysápe jeguareve. Parlante rupive pytyvõhára ohendu ijehe.',
   'talk.tasks': 'Heta mbaʼe oñondive',
   'talk.tasksHint':
     '3 peve tembiapo ombaʼapo tapykuépe reñeʼẽ aja. Peteĩteĩ oporandu omoambue mboyve mbaʼe, ha ikatu reporandu mbaʼéichapa oho térã rejoko. Mboguepyre: peteĩ mbaʼe peteĩ jey.',
