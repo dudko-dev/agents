@@ -10,7 +10,7 @@ use super::vfs::{VirtualFileSystem, is_text_mime, normalize_path};
 use crate::error::{Error, Result};
 use crate::events::AgentEvent;
 use crate::tools::tool::{AgentTool, ToolCallContext, ToolSet, define_tool};
-use crate::undo::{tool_undo_of, with_undo};
+use crate::undo::{FileToolNames, tool_undo_of, with_undo};
 use crate::util::{len16, take16};
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -150,13 +150,28 @@ fn text_arg(input: &Value, key: &str) -> String {
     }
 }
 
-/// A write or a deletion of a file can be undone when what it takes fits.
-fn undoable_file(tool: AgentTool, vfs: &Arc<VirtualFileSystem>, write: bool) -> AgentTool {
-    let vfs = vfs.clone();
+/// A write or a deletion of a file can be undone when what it takes fits. `made`: what the
+/// tools are called as made, where the run does not say what they are mounted under.
+fn undoable_file(
+    tool: AgentTool,
+    vfs: &Arc<VirtualFileSystem>,
+    write: bool,
+    made: &FileToolNames,
+) -> AgentTool {
+    let (vfs, made) = (vfs.clone(), made.clone());
     with_undo(tool, move |input, room| {
-        let vfs = vfs.clone();
-        async move { can_undo_file(&vfs, &input, &room, write).await }
+        let (vfs, names) = (vfs.clone(), named(room.files.clone(), &made));
+        async move { can_undo_file(&vfs, &input, &room, write, &names).await }
     })
+}
+
+/// The names the rules know the file tools by: as mounted in the run, else as made.
+fn named(mounted: Option<FileToolNames>, made: &FileToolNames) -> FileToolNames {
+    let mounted = mounted.unwrap_or_default();
+    FileToolNames {
+        write: mounted.write.or_else(|| made.write.clone()),
+        delete: mounted.delete.or_else(|| made.delete.clone()),
+    }
 }
 
 fn bound(mut tool: AgentTool, vfs: &Arc<VirtualFileSystem>, op: &'static str) -> AgentTool {
@@ -173,6 +188,10 @@ fn bound(mut tool: AgentTool, vfs: &Arc<VirtualFileSystem>, op: &'static str) ->
 pub fn create_file_tools(vfs: Arc<VirtualFileSystem>, opts: &FileToolsOptions) -> ToolSet {
     let p = opts.prefix.clone();
     let max_read = opts.max_read_chars;
+    let made = FileToolNames {
+        write: Some(format!("{p}write")),
+        delete: Some(format!("{p}delete")),
+    };
     let mut tools = ToolSet::new();
     let fs = vfs.clone();
     tools.insert(
@@ -273,7 +292,7 @@ pub fn create_file_tools(vfs: Arc<VirtualFileSystem>, opts: &FileToolsOptions) -
     if opts.read_only {
         return tools;
     }
-    let fs = vfs.clone();
+    let (fs, names_made) = (vfs.clone(), made.clone());
     tools.insert(
         format!("{p}write"),
         bound(
@@ -297,7 +316,7 @@ pub fn create_file_tools(vfs: Arc<VirtualFileSystem>, opts: &FileToolsOptions) -
                     "additionalProperties": false
                 }),
                 move |input: Value, ctx: ToolCallContext| {
-                    let fs = fs.clone();
+                    let (fs, made) = (fs.clone(), names_made.clone());
                     async move {
                         let path = text_arg(&input, "path");
                         let content = text_arg(&input, "content");
@@ -317,9 +336,18 @@ pub fn create_file_tools(vfs: Arc<VirtualFileSystem>, opts: &FileToolsOptions) -
                             body = before.content + &body;
                         }
                         let undo = tool_undo_of(&ctx);
+                        let names = named(ctx.run.as_ref().and_then(|r| r.file_names(&fs)), &made);
                         let write = fs.write(&path, body.as_str(), mime_type.as_deref(), None);
-                        let info =
-                            change_file(&fs, &path, Some(&body), undo.as_ref(), None, write).await?;
+                        let info = change_file(
+                            &fs,
+                            &path,
+                            Some(&body),
+                            undo.as_ref(),
+                            None,
+                            &names,
+                            write,
+                        )
+                        .await?;
                         if let Some(run) = &ctx.run {
                             run.emit(AgentEvent::FileWritten {
                                 path: info.path.clone(),
@@ -331,12 +359,12 @@ pub fn create_file_tools(vfs: Arc<VirtualFileSystem>, opts: &FileToolsOptions) -
                         Ok(json!({"written": info.path, "size": info.size}))
                     }
                 },
-            ), &vfs, true),
+            ), &vfs, true, &made),
             &vfs,
             "write",
         ),
     );
-    let fs = vfs.clone();
+    let (fs, names_made_too) = (vfs.clone(), made.clone());
     tools.insert(
         format!("{p}delete"),
         bound(
@@ -350,14 +378,17 @@ pub fn create_file_tools(vfs: Arc<VirtualFileSystem>, opts: &FileToolsOptions) -
                         "additionalProperties": false
                     }),
                     move |input: Value, ctx: ToolCallContext| {
-                        let fs = fs.clone();
+                        let (fs, made) = (fs.clone(), names_made_too.clone());
                         async move {
                             let path = text_arg(&input, "path");
                             let _turn = fs.turn(&path).await;
                             let undo = tool_undo_of(&ctx);
+                            let mounted = ctx.run.as_ref().and_then(|r| r.file_names(&fs));
+                            let names = named(mounted, &made);
                             let delete = fs.delete(&path);
                             let deleted =
-                                change_file(&fs, &path, None, undo.as_ref(), None, delete).await?;
+                                change_file(&fs, &path, None, undo.as_ref(), None, &names, delete)
+                                    .await?;
                             if deleted
                                 && let Some(run) = &ctx.run
                                 && let Ok(path) = normalize_path(&path)
@@ -373,6 +404,7 @@ pub fn create_file_tools(vfs: Arc<VirtualFileSystem>, opts: &FileToolsOptions) -
                 ),
                 &vfs,
                 false,
+                &made,
             ),
             &vfs,
             "delete",

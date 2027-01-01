@@ -5,6 +5,7 @@
 use crate::agent::journal::{CallState, JournalCall, PENDING_OUTPUT};
 use crate::error::{Error, Result};
 use crate::events::{AgentEvent, SubagentRef};
+use crate::files::VirtualFileSystem;
 use crate::limits::tool_budget_message;
 use crate::llm::model::{OutputKind, ToolResultOutput};
 use crate::loop_types::{PlanStep, Usage};
@@ -19,7 +20,7 @@ use crate::tools::tool::{
     AgentTool, ModelOutputArgs, ToolCallContext, ToolSet, default_model_output,
 };
 use crate::tools::wait_clock::WaitClock;
-use crate::undo::{OpenUndo, TaskUndoJournal, ToolUndo};
+use crate::undo::{FileToolNames, OpenUndo, TaskUndoJournal, ToolUndo, UndoDenies};
 use crate::util::{len16, take16};
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -284,6 +285,51 @@ pub struct ToolRun {
     /// Where this call records its changes: the run has an undo journal and the call may
     /// change something ([`crate::undo::tool_undo_of`]).
     pub(crate) undo: Option<ToolUndo>,
+    /// The names the file tools are mounted under, by file system: what a way back is judged
+    /// by.
+    pub(crate) files: Arc<FileTable>,
+}
+
+pub(crate) type FileTable = Vec<(Arc<VirtualFileSystem>, FileToolNames)>;
+
+/// The file tools among `tools`: the first of each operation on each file system.
+fn file_table(tools: &ToolSet) -> Arc<FileTable> {
+    let mut table: FileTable = vec![];
+    for (name, tool) in tools {
+        let Some(binding) = &tool.file_binding else {
+            continue;
+        };
+        if binding.op != "write" && binding.op != "delete" {
+            continue;
+        }
+        let at = match table.iter().position(|(v, _)| Arc::ptr_eq(v, &binding.vfs)) {
+            Some(at) => at,
+            None => {
+                table.push((binding.vfs.clone(), FileToolNames::default()));
+                table.len() - 1
+            }
+        };
+        let names = &mut table[at].1;
+        let slot = match binding.op {
+            "write" => &mut names.write,
+            _ => &mut names.delete,
+        };
+        slot.get_or_insert_with(|| name.clone());
+    }
+    Arc::new(table)
+}
+
+fn names_of(files: &FileTable, vfs: &Arc<VirtualFileSystem>) -> Option<FileToolNames> {
+    files
+        .iter()
+        .find(|(v, _)| Arc::ptr_eq(v, vfs))
+        .map(|(_, names)| names.clone())
+}
+
+/// What the run's rules refuse, as things are when it is asked.
+fn denies_of(shared: &RunShared) -> UndoDenies {
+    let approval = shared.approval.clone();
+    Arc::new(move |tool| approval.denies(tool))
 }
 
 /// What a call of a tool that asks about sites carries: the answer to the question about the
@@ -315,6 +361,7 @@ impl ToolRun {
             item_id: None,
             site: None,
             undo: None,
+            files: Arc::default(),
             shared: Arc::new(RunShared {
                 emit: Arc::new(emit),
                 step: Mutex::new(None),
@@ -362,7 +409,16 @@ impl ToolRun {
         input: serde_json::Value,
     ) -> Option<CanUndo> {
         self.undo.as_ref()?;
-        self.shared.undo.as_ref().map(|u| u.asking(check, input))
+        let denies = denies_of(&self.shared);
+        self.shared
+            .undo
+            .as_ref()
+            .map(|u| u.asking(check, input, Some(denies), None))
+    }
+
+    /// What the file tools of `vfs` are mounted under in this run.
+    pub(crate) fn file_names(&self, vfs: &Arc<VirtualFileSystem>) -> Option<FileToolNames> {
+        names_of(&self.files, vfs)
     }
 
     /// This call as a tool run on a subagent's behalf sees it: without the call's place on
@@ -377,6 +433,7 @@ impl ToolRun {
             item_id: self.item_id.clone(),
             site: None,
             undo: None,
+            files: self.files.clone(),
         })
     }
 
@@ -805,6 +862,7 @@ pub(crate) fn asking_caller(tools: &ToolSet, caller: Option<&ToolRun>) -> ToolSe
 
 /// `tools` wrapped for one run.
 pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
+    let files = file_table(tools);
     tools
         .iter()
         .map(|(name, t)| {
@@ -819,6 +877,11 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
             // report may say for it.
             let undo_check = t.undo_check.clone();
             let label = crate::undo::tool_label(name, t);
+            let files = files.clone();
+            let mounted = t
+                .file_binding
+                .as_ref()
+                .and_then(|b| names_of(&files, &b.vfs));
             // What the call is to the journal: a built-in runs again on a replay (its effects
             // are on the run's own state), and so does a tool that runs a run inside it (an
             // in-process subagent: that run replays); every other result is recorded and
@@ -865,6 +928,7 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                 let read_only = own.read_only.unwrap_or(marked);
                 let site_consent = site_consent.clone();
                 let (undo_check, label) = (undo_check.clone(), label.clone());
+                let (files, mounted) = (files.clone(), mounted.clone());
                 let fut: crate::tools::tool::ToolFuture = Box::pin(async move {
                     let step = shared.step.lock().unwrap().clone();
                     let (call_id, call_input) = (ctx.tool_call_id.clone(), input.clone());
@@ -1023,9 +1087,12 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                                     .clone()
                                     .map(|d| shown_write(&shared, &name, &input, d)),
                                 can_undo: match (&shared.undo, &undo_check) {
-                                    (Some(undo), Some(check)) if !read_only => {
-                                        Some(undo.asking(check.clone(), input.clone()))
-                                    }
+                                    (Some(undo), Some(check)) if !read_only => Some(undo.asking(
+                                        check.clone(),
+                                        input.clone(),
+                                        Some(denies_of(&shared)),
+                                        mounted.clone(),
+                                    )),
                                     _ => None,
                                 },
                                 ..own.clone()
@@ -1105,6 +1172,7 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                         journal: call.clone(),
                         site: site_call,
                         undo: open.as_ref().map(OpenUndo::handle),
+                        files: files.clone(),
                     });
                     // Listed while it runs: a step ended under it does not know what it did.
                     let begun = (!read_only).then(|| input.clone());

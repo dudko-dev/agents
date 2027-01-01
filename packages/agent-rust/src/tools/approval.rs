@@ -378,6 +378,11 @@ impl ApprovalState {
         self.permission_under(tool_name, tool_name, read_only)
     }
 
+    /// Whether a writing tool of that name is refused by the mode or a rule as things are.
+    pub(crate) fn denies(&self, tool_name: &str) -> bool {
+        self.permission(tool_name, false) == ToolPermission::Deny
+    }
+
     /// The permission of a call whose "always allow" is remembered under `grant`.
     pub(crate) fn permission_under(
         &self,

@@ -2316,6 +2316,7 @@ impl Agent {
                     item_id: None,
                     site: None,
                     undo: None,
+                    files: Arc::default(),
                 };
                 Some(media.attach(goal, &audio, Some(&tool_run), &cancel).await)
             }

@@ -17,7 +17,7 @@ use crate::files::vfs::{VirtualFileSystem, is_text_mime, normalize_path};
 use crate::files::{FileToolBinding, file_tool_binding_of};
 use crate::tools::tool::ToolSet;
 use crate::tools::wrap::ToolRun;
-use crate::undo::UndoCheck;
+use crate::undo::{FileToolNames, UndoCheck};
 use crate::util::len16;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as B64;
@@ -188,14 +188,23 @@ pub async fn serve_file_call(
                 )));
             }
             let input = json!({"path": path, "content": content});
+            // What the rules know the file tools by: what putting the write back takes.
+            let mounted = run
+                .and_then(|r| r.file_names(&files.vfs))
+                .unwrap_or_default();
+            let names = FileToolNames {
+                write: Some(write.clone()),
+                delete: mounted.delete.or_else(|| Some("fs_delete".into())),
+            };
             // A write of the program's is recorded here, so its question may say it can be
             // undone.
             let told = match run {
                 Some(run) => {
-                    let vfs = files.vfs.clone();
+                    let (vfs, names) = (files.vfs.clone(), names.clone());
                     let check: UndoCheck = Arc::new(move |input, room| {
-                        let vfs = vfs.clone();
-                        async move { can_undo_file(&vfs, &input, &room, true).await }.boxed()
+                        let (vfs, names) = (vfs.clone(), names.clone());
+                        async move { can_undo_file(&vfs, &input, &room, true, &names).await }
+                            .boxed()
                     });
                     let can_undo = run.can_undo(check, input.clone());
                     run.approve_told(write, &input, false, can_undo).await?
@@ -213,6 +222,7 @@ pub async fn serve_file_call(
                 Some(content),
                 undo.as_ref(),
                 Some(told),
+                &names,
                 written,
             )
             .await?;

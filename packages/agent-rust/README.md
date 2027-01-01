@@ -1325,8 +1325,9 @@ agent
     )
     .await?;
 
-let plan = desk.undoable("tidy-1"); // what would be put back, and what cannot be: show it
-if let Some(report) = desk.undo("tidy-1", plan.as_ref()).await {
+// What would be put back, and what cannot be: show it.
+let plan = desk.undoable("tidy-1", None);
+if let Some(report) = desk.undo("tidy-1", plan.as_ref(), None).await {
     println!("{}", render_task_undo(&report));
 }
 desk.forget_undo(Some("tidy-1")); // its chat was deleted: let the saved versions go
@@ -1348,6 +1349,13 @@ of yours that a child on a worker calls) - is counted as **cannot be undone**, w
 calls and the tool's name (an MCP server's own names are left out). Read-only tools are not
 counted. What a helper started with `spawn_subagent` and the nodes of the Orchestrator mode change
 belongs to the task like the rest.
+
+**Files.** Writes of one file with nothing written between them are kept as one version, from
+before the first to after the last; where someone else wrote in between, each step goes back on
+its own. A write that failed is judged by the file: as it was - nothing of the task's; holding the
+words - put back like any other; anything else - "cannot be undone, may have taken effect". A
+deletion that failed is never taken as made: a file that is gone may be your own doing, and is not
+brought back. A lesson whose write failed is judged by its store the same way.
 
 **Your own tool.** Say before a call whether it can be undone, and record each change before you
 make it. The way back compares what is there with what the change left, and puts the earlier
@@ -1403,11 +1411,25 @@ fn rename_card(cards: Cards) -> AgentTool {
 
 The mark is a promise: a change the tool makes and does not record is taken as not made.
 
+`record` answers with an `UndoRecord`. Where the tool learns what came of the change, say it:
+`settle(UndoMade::Made)`, `NotMade` (dropped from the journal) or `Unknown` (never undone, and
+told as one that may have taken effect). The first word counts; with none, a change is made when
+the call ends well and unknown when it fails. A way back that does the work of another tool names
+it (`with_inverse`: a thing that was created is removed again by your delete tool), `with_key`
+tells apart two things of one name, and `joining` lets consecutive changes of one thing be kept
+as one version.
+
 **Said before the call.** Where a person is asked about a call, `ToolApprovalRequest.undoable` (and
 the `tool.approval-requested` event) is `true` when it can be undone, and `false` (left out of the
 event) when it cannot - also when the earlier version does not fit the limits. A host that runs
 some writes without asking because they can be taken back decides by this field. A call that was
-allowed as undoable and no longer can be by the time it runs fails with nothing done.
+allowed as undoable and no longer can be by the time it runs fails with nothing done. What the
+way back takes counts too: where your rules refuse `fs_delete`, writing a new file is not
+undoable, and writing one that was there is.
+
+**What your rules refuse** is not put back behind their back: give `undoable` and `undo` an
+`UndoDenies` (`Arc::new(|tool| …)`, `true` for a tool you refuse). A thing with a step that takes
+such a tool is left whole and listed as `denied`.
 
 **An undo** stops the task's runs first and waits for them (`wait_ms`), then puts back its own
 changes, the last first. The task is closed: it changes nothing more, and a run given its journal
@@ -1417,10 +1439,11 @@ neither as before the task nor as the task left it), `changed` (not as the task 
 since by the person or another task, or the task's write failed: left as it is. What looks as
 before only because a later task changed it is `changed` too, and is judged again once that task is
 undone), `busy` (a call of the task is still changing it, or wrote to it after the plan was read:
-left alone, ask again), `unavailable`, `failed` (another `undo` tries again), `lost` (no earlier
+left alone, ask again), `denied`, `unavailable`, `failed` (another `undo` tries again), `lost` (no earlier
 version kept: the thing is left as it is, and an older version of it is not put in its place),
 `irreversible`, and `before` (changes an earlier undo put back, not touched again).
-`render_task_undo` says it in English.
+`render_task_undo` says it in English. `desk.undone(id)` is set once an undo has put something
+back: how many changes went back and how many did not.
 
 **Limits.** In memory only: after a restart nothing can be undone. 8 000 000 characters of saved
 versions a task, 24 000 000 in all, 200 changes a task, 24 hours (`TaskUndoOptions`);

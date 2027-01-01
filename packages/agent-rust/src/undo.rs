@@ -7,6 +7,8 @@
 //!  - a tool says BEFORE a call whether it can be undone ([`with_undo`]), and saves what that
 //!    takes before it changes anything ([`ToolUndo::record`]). A call of any other tool that may
 //!    change something is counted as one that cannot be undone;
+//!  - a change that was not made is not undone, and one that may not have been made is never
+//!    acted on ([`UndoRecord::settle`]);
 //!  - what is there now is compared with what the task left. Changed since, by the person or by
 //!    another task: left as it is, and said;
 //!  - the saved versions live in memory only, limited in size, number and time. They are in no
@@ -23,6 +25,7 @@ use futures::FutureExt;
 use futures::future::BoxFuture;
 use serde::Serialize;
 use serde_json::Value;
+use std::any::Any;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::panic::AssertUnwindSafe;
@@ -83,6 +86,23 @@ pub enum UndoOutcome {
 /// undo tries it again.
 pub type UndoFn = Arc<dyn Fn() -> BoxFuture<'static, Result<UndoOutcome>> + Send + Sync>;
 
+/// How a recorded change came out. `Unknown`: it may have taken effect - told as that, never
+/// undone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UndoMade {
+    Made,
+    NotMade,
+    Unknown,
+}
+
+/// This change taken together with `earlier`, the task's last one of the same thing, where
+/// nothing came between the two: one way back, from before the earlier one to after this one.
+/// `None`: it does not go on from it.
+pub type UndoJoin = Arc<dyn Fn(&UndoableChange) -> Option<UndoableChange> + Send + Sync>;
+
+/// The tools a host's rules refuse: what takes one of them is not put back.
+pub type UndoDenies = Arc<dyn Fn(&str) -> bool + Send + Sync>;
+
 /// A change a tool is about to make: [`ToolUndo::record`] takes it before it is made.
 #[derive(Clone)]
 pub struct UndoableChange {
@@ -93,8 +113,18 @@ pub struct UndoableChange {
     /// The tool whose consent this change needed, where it is not the call's own (a program's
     /// write of a file).
     pub under: Option<String>,
+    /// The tool whose work the way back does, where the rules may treat it apart (a file that
+    /// was made is deleted again): an undo needs its consent too, and one the rules refuse is
+    /// not offered.
+    pub inverse: Option<String>,
+    /// Which thing this is, where the name does not tell (an action and its input). Never shown.
+    pub key: Option<String>,
     /// `None`: there is no way back, and the change is counted as one that cannot be undone.
     pub undo: Option<UndoFn>,
+    /// Consecutive changes of one thing kept as one version.
+    pub join: Option<UndoJoin>,
+    /// What a later change's `join` reads of this one ([`UndoableChange::data`]).
+    data: Option<Arc<dyn Any + Send + Sync>>,
 }
 
 impl std::fmt::Debug for UndoableChange {
@@ -103,7 +133,9 @@ impl std::fmt::Debug for UndoableChange {
             .field("item", &self.item)
             .field("size", &self.size)
             .field("under", &self.under)
+            .field("inverse", &self.inverse)
             .field("undo", &self.undo.is_some())
+            .field("join", &self.join.is_some())
             .finish()
     }
 }
@@ -116,13 +148,9 @@ impl UndoableChange {
         Fut: Future<Output = Result<UndoOutcome>> + Send + 'static,
     {
         UndoableChange {
-            item: TaskUndoItem {
-                kind,
-                name: name.into(),
-            },
-            size,
-            under: None,
             undo: Some(Arc::new(move || undo().boxed())),
+            size,
+            ..Self::lost(kind, name)
         }
     }
 
@@ -135,20 +163,96 @@ impl UndoableChange {
             },
             size: 0,
             under: None,
+            inverse: None,
+            key: None,
             undo: None,
+            join: None,
+            data: None,
+        }
+    }
+
+    /// With the tool whose work the way back does ([`UndoableChange::inverse`]).
+    pub fn with_inverse(mut self, tool: impl Into<String>) -> Self {
+        self.inverse = Some(tool.into());
+        self
+    }
+
+    /// With what tells it apart from another thing of the same name.
+    pub fn with_key(mut self, key: impl Into<String>) -> Self {
+        self.key = Some(key.into());
+        self
+    }
+
+    /// With a way to be kept as one with the task's earlier change of the thing: `data` is what
+    /// a later change's `join` reads of this one.
+    pub fn joining<T, F>(mut self, data: T, join: F) -> Self
+    where
+        T: Any + Send + Sync,
+        F: Fn(&UndoableChange) -> Option<UndoableChange> + Send + Sync + 'static,
+    {
+        self.data = Some(Arc::new(data));
+        self.join = Some(Arc::new(join));
+        self
+    }
+
+    /// What [`UndoableChange::joining`] was given.
+    pub fn data<T: Any>(&self) -> Option<&T> {
+        self.data.as_deref()?.downcast_ref()
+    }
+
+    fn thing(&self) -> Thing {
+        Thing {
+            item: self.item.clone(),
+            id: (
+                self.item.kind,
+                self.key.clone().unwrap_or_else(|| self.item.name.clone()),
+            ),
         }
     }
 }
 
 /// Whether saved versions of a size fit the task's journal now.
 #[derive(Clone)]
-pub struct UndoRoom(Arc<Journal>);
+pub struct UndoRoom {
+    journal: Arc<Journal>,
+    /// The tools the run's rules refuse.
+    denies: Option<UndoDenies>,
+    /// The names the file tools of the call are mounted under.
+    pub(crate) files: Option<FileToolNames>,
+}
 
 impl UndoRoom {
-    pub fn fits(&self, size: usize) -> bool {
-        self.0.sweep_all();
-        self.0.fits(&self.0.state.lock().unwrap(), size)
+    fn of(journal: Arc<Journal>) -> Self {
+        UndoRoom {
+            journal,
+            denies: None,
+            files: None,
+        }
     }
+
+    pub fn fits(&self, size: usize) -> bool {
+        self.journal.place(size, None).is_some()
+    }
+
+    /// Whether they fit as the way back of `change`. A thing with a version that was let go
+    /// takes no more, a change that goes on from the last one is judged by what the two hold
+    /// together, and one whose `inverse` the run's rules refuse cannot be undone.
+    pub fn fits_of(&self, size: usize, change: &UndoableChange) -> bool {
+        let Some(place) = self.journal.place(size, Some(change)) else {
+            return false;
+        };
+        !self
+            .denies
+            .as_ref()
+            .is_some_and(|denies| place.needs.iter().any(|tool| denies(tool)))
+    }
+}
+
+/// The names the run's rules know the file tools by: what putting a change back takes.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct FileToolNames {
+    pub(crate) write: Option<String>,
+    pub(crate) delete: Option<String>,
 }
 
 /// Is a call with this input one that can be undone? Asked before it is made, and only when a
@@ -184,25 +288,38 @@ pub struct ToolUndo {
 impl ToolUndo {
     /// Whether saved versions of this many characters fit now.
     pub fn fits(&self, size: usize) -> bool {
-        UndoRoom(self.call.journal.clone()).fits(size)
+        UndoRoom::of(self.call.journal.clone()).fits(size)
+    }
+
+    /// The same for the way back of `change` ([`UndoRoom::fits_of`]).
+    pub fn fits_of(&self, size: usize, change: &UndoableChange) -> bool {
+        UndoRoom::of(self.call.journal.clone()).fits_of(size, change)
     }
 
     /// Tell of one change, BEFORE it is made. Without a way back, or when it does not fit, it is
     /// counted as one that cannot be undone. Fails - and then nothing must be done - once the
     /// task was undone, and when a person allowed the call having been told that it can be undone
-    /// and it no longer can.
-    pub fn record(&self, change: UndoableChange) -> Result<()> {
+    /// and it no longer can. Say what came of the change ([`UndoRecord::settle`]).
+    pub fn record(&self, change: UndoableChange) -> Result<UndoRecord> {
         self.record_told(change, None)
     }
 
     /// [`ToolUndo::record`] for a change that was asked about on its own (`told`: as one that
     /// can be undone).
-    pub(crate) fn record_told(&self, change: UndoableChange, told: Option<bool>) -> Result<()> {
-        self.call.record(
+    pub(crate) fn record_told(
+        &self,
+        change: UndoableChange,
+        told: Option<bool>,
+    ) -> Result<UndoRecord> {
+        let n = self.call.record(
             change,
             self.under.as_deref(),
             told.unwrap_or(self.call.told),
-        )
+        )?;
+        Ok(UndoRecord {
+            call: self.call.clone(),
+            n,
+        })
     }
 
     /// The same, its changes needing the consent of `tool` too.
@@ -212,6 +329,27 @@ impl ToolUndo {
             call: self.call.clone(),
             under: Some(tool.to_string()),
         }
+    }
+}
+
+/// What a tool says of a change it has recorded, once it knows.
+pub struct UndoRecord {
+    call: Arc<CallUndo>,
+    n: u64,
+}
+
+impl std::fmt::Debug for UndoRecord {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("UndoRecord").finish_non_exhaustive()
+    }
+}
+
+impl UndoRecord {
+    /// The first word counts. Without one: made when the call ends well, not known when it
+    /// fails.
+    pub fn settle(&self, how: UndoMade) {
+        let mut call = self.call.state.lock().unwrap();
+        self.call.settle(&mut call, self.n, how);
     }
 }
 
@@ -254,6 +392,8 @@ pub struct TaskUndoPlan {
     pub irreversible: Vec<TaskUndoIrreversible>,
     /// Changes whose saved version was not kept (too large, too many) or is no longer (too old).
     pub lost: Vec<TaskUndoItem>,
+    /// Things the rules do not let it put back.
+    pub denied: Vec<TaskUndoItem>,
     /// How far the journal had got: an undo given the plan takes back nothing newer.
     pub up_to: u64,
 }
@@ -273,6 +413,8 @@ pub struct TaskUndoReport {
     pub unavailable: Vec<TaskUndoItem>,
     /// Putting it back failed; another undo tries again.
     pub failed: Vec<TaskUndoItem>,
+    /// The rules do not allow what it takes: not touched.
+    pub denied: Vec<TaskUndoItem>,
     /// A call that changes it has not ended yet: not touched; another undo tries again.
     pub busy: Vec<TaskUndoItem>,
     pub lost: Vec<TaskUndoItem>,
@@ -305,10 +447,12 @@ struct Budget {
 }
 
 impl Budget {
-    fn reserve(&self, size: usize) -> bool {
+    /// Take `holds` characters in the place of `freed` of them.
+    fn reserve(&self, freed: usize, holds: usize) -> bool {
         self.chars
             .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |used| {
-                used.checked_add(size)
+                used.saturating_sub(freed)
+                    .checked_add(holds)
                     .filter(|all| *all <= self.limits.max_chars)
             })
             .is_ok()
@@ -342,7 +486,7 @@ impl Desk {
     fn next_expiry(&self) -> Option<Instant> {
         self.all()
             .iter()
-            .filter_map(|j| j.state.lock().unwrap().changes.first().map(|c| c.at))
+            .filter_map(|j| j.state.lock().unwrap().changes.iter().map(|c| c.at).min())
             .min()
             .and_then(|at| at.checked_add(self.budget.limits.max_age))
     }
@@ -379,19 +523,39 @@ impl Desk {
     }
 }
 
-struct Change {
+/// A thing with its identity: its name, or the key that tells two things of one name apart.
+#[derive(Debug, Clone)]
+struct Thing {
     item: TaskUndoItem,
-    tool: String,
-    under: Option<String>,
+    id: ThingId,
+}
+
+type ThingId = (TaskUndoKind, String);
+
+struct Change {
+    thing: Thing,
+    /// The tools whose consent an undo of it needs.
+    tools: Vec<String>,
     /// The call that made it.
     call: Option<u64>,
     size: usize,
     at: Instant,
+    /// What was recorded, with its way back, for a later change of the thing to go on from.
+    source: UndoableChange,
     undo: UndoFn,
     /// Its number among the changes of the task, from 1.
     n: u64,
     /// The same among the changes of all tasks of the desk.
     order: u64,
+}
+
+/// A change whose outcome has not been said.
+enum Unsettled {
+    /// A kept one, with the earlier one it took the place of: that one holds again where this
+    /// one was not made.
+    Kept(Option<Box<Change>>),
+    /// One with no version kept: its thing is lost once it is known to be made.
+    Awaiting { thing: Thing, call: Option<u64> },
 }
 
 struct Fixed {
@@ -405,9 +569,11 @@ struct Fixed {
 struct State {
     /// In the order they were made: those that can still be undone.
     changes: Vec<Change>,
-    lost: Vec<TaskUndoItem>,
+    /// By the change's number.
+    unsettled: HashMap<u64, Unsettled>,
+    lost: Vec<Thing>,
     /// Every thing with a version that is not kept, past the ones named too.
-    gone: HashSet<TaskUndoItem>,
+    gone: HashSet<ThingId>,
     fixed: Vec<Fixed>,
     /// The calls that change something and have not ended.
     open: HashSet<u64>,
@@ -420,6 +586,8 @@ struct State {
     chars: usize,
     /// Changes recorded in all.
     recorded: u64,
+    /// Of these: not made, not known to be, or taken together with a later one.
+    voided: u64,
     /// Put back by the undos so far.
     undone: u64,
     /// Found as before the task already: nothing to put back, and not counted as put back.
@@ -434,16 +602,23 @@ struct State {
 }
 
 impl State {
-    fn lose(&mut self, item: TaskUndoItem) {
-        self.gone.insert(item.clone());
-        if self.lost.len() < LOST_NAMED {
-            self.lost.push(item);
-        } else {
-            self.lost[LOST_NAMED - 1] = TaskUndoItem {
-                kind: TaskUndoKind::Other,
-                name: "others".into(),
-            };
-        }
+    /// Whether a change of the thing with no version kept may still have been made.
+    fn waiting(&self, id: &ThingId) -> bool {
+        self.unsettled
+            .values()
+            .any(|u| matches!(u, Unsettled::Awaiting { thing, .. } if thing.id == *id))
+    }
+
+    /// The things the rules refuse to put back.
+    fn refused(&self, denies: Option<&UndoDenies>) -> HashSet<ThingId> {
+        let Some(denies) = denies else {
+            return HashSet::new();
+        };
+        self.changes
+            .iter()
+            .filter(|c| c.tools.iter().any(|tool| denies(tool)))
+            .map(|c| c.thing.id.clone())
+            .collect()
     }
 
     fn fixed_mut(&mut self, tool: &str, label: Option<&str>) -> &mut Fixed {
@@ -490,19 +665,98 @@ struct Journal {
     ended: watch::Sender<u64>,
 }
 
+/// How a change of a size would be kept.
+struct Place {
+    /// The change taken together with the task's last one of the thing, and that one's number.
+    joined: Option<(UndoableChange, u64)>,
+    size: usize,
+    /// The tools an undo of it would need besides the call's own.
+    needs: Vec<String>,
+}
+
 impl Journal {
-    fn fits(&self, st: &State, size: usize) -> bool {
+    /// `None`: it does not fit. Takes the journal's lock, and calls the change's `join`
+    /// without it.
+    fn place(&self, size: usize, of: Option<&UndoableChange>) -> Option<Place> {
+        // What is too old is let go first: the watch may be late where a computer slept.
+        self.sweep_all();
+        let thing = of.map(UndoableChange::thing);
+        let last = match (of, &thing) {
+            (Some(of), Some(thing)) => {
+                let st = self.state.lock().unwrap();
+                st.changes
+                    .iter()
+                    .rev()
+                    .find(|c| c.thing.id == thing.id)
+                    .filter(|c| of.join.is_some() && !st.unsettled.contains_key(&c.n))
+                    .map(|c| (c.n, c.source.clone()))
+            }
+            _ => None,
+        };
+        let joined = last.and_then(|(n, source)| {
+            let join = of?.join.as_ref()?;
+            join(&source).map(|joined| (joined, n))
+        });
+        let st = self.state.lock().unwrap();
+        self.place_in(&st, size, of, thing.as_ref(), joined)
+    }
+
+    fn place_in(
+        &self,
+        st: &State,
+        size: usize,
+        of: Option<&UndoableChange>,
+        thing: Option<&Thing>,
+        joined: Option<(UndoableChange, u64)>,
+    ) -> Option<Place> {
+        if st.closed || st.forgotten {
+            return None;
+        }
+        // With a version of the thing that is not kept, no later one is a way back.
+        if thing.is_some_and(|t| st.gone.contains(&t.id) || st.waiting(&t.id)) {
+            return None;
+        }
+        // Only while the change joined with is still the thing's last one.
+        let joined = joined.filter(|(_, n)| {
+            let last = st
+                .changes
+                .iter()
+                .rev()
+                .find(|c| thing.is_some_and(|t| c.thing.id == t.id));
+            last.is_some_and(|c| c.n == *n)
+        });
+        let replaced = joined
+            .as_ref()
+            .and_then(|(_, n)| st.changes.iter().find(|c| c.n == *n));
+        let holds = joined.as_ref().map_or(size, |(j, _)| j.size);
+        let freed = replaced.map_or(0, |c| c.size);
         let limits = &self.budget.limits;
-        !st.closed
-            && !st.forgotten
-            && st.changes.len() < limits.max_changes
-            && st.chars.saturating_add(size) <= limits.max_task_chars
-            && self
+        let count = st.changes.len() - usize::from(replaced.is_some());
+        let fits = count < limits.max_changes
+            && (st.chars - freed).saturating_add(holds) <= limits.max_task_chars
+            && (self
                 .budget
                 .chars
                 .load(Ordering::SeqCst)
-                .saturating_add(size)
-                <= limits.max_chars
+                .saturating_sub(freed))
+            .saturating_add(holds)
+                <= limits.max_chars;
+        if !fits {
+            return None;
+        }
+        let inverse = joined
+            .as_ref()
+            .map(|(j, _)| j.inverse.clone())
+            .unwrap_or_else(|| of.and_then(|of| of.inverse.clone()));
+        let needs = inverse
+            .into_iter()
+            .chain(replaced.into_iter().flat_map(|c| c.tools.clone()))
+            .collect();
+        Some(Place {
+            joined,
+            size: holds,
+            needs,
+        })
     }
 
     /// Let go of the saved version at `at`.
@@ -510,26 +764,55 @@ impl Journal {
         let change = st.changes.remove(at);
         st.chars -= change.size;
         self.budget.chars.fetch_sub(change.size, Ordering::SeqCst);
+        // The earlier version it took the place of can hold no more.
+        if let Some(Unsettled::Kept(earlier)) = st.unsettled.get_mut(&change.n) {
+            *earlier = None;
+        }
         change
+    }
+
+    /// Keep `change` at `at`.
+    fn hold(&self, st: &mut State, at: usize, change: Change) {
+        st.chars += change.size;
+        st.changes.insert(at, change);
+    }
+
+    /// A version of the thing is not kept: its other versions are no way back any more.
+    fn lose(&self, st: &mut State, thing: Thing) {
+        let first = st.gone.insert(thing.id.clone());
+        while let Some(at) = st.changes.iter().position(|c| c.thing.id == thing.id) {
+            self.release(st, at);
+        }
+        if !first {
+            return;
+        }
+        if st.lost.len() < LOST_NAMED {
+            st.lost.push(thing);
+        } else {
+            let name = String::from("others");
+            st.lost[LOST_NAMED - 1] = Thing {
+                id: (TaskUndoKind::Other, name.clone()),
+                item: TaskUndoItem {
+                    kind: TaskUndoKind::Other,
+                    name,
+                },
+            };
+        }
     }
 
     /// Let go of a version for good and name it, unless it is just being put back.
     fn give_up(&self, st: &mut State, at: usize) {
         let change = self.release(st, at);
         if st.putting != Some(change.n) {
-            st.lose(change.item);
+            self.lose(st, change.thing);
         }
     }
 
     fn sweep(&self) {
         let max_age = self.budget.limits.max_age;
         let mut st = self.state.lock().unwrap();
-        while st
-            .changes
-            .first()
-            .is_some_and(|c| c.at.elapsed() >= max_age)
-        {
-            self.give_up(&mut st, 0);
+        while let Some(at) = st.changes.iter().position(|c| c.at.elapsed() >= max_age) {
+            self.give_up(&mut st, at);
         }
     }
 
@@ -552,8 +835,8 @@ impl Journal {
     /// Whether a later change of another task still holds this thing: what looks as before now
     /// may be that change's doing, and undoing it brings this one back. A setting and an app
     /// action tell of this themselves (their names here are labels).
-    fn changed_later(&self, order: u64, item: &TaskUndoItem) -> bool {
-        if matches!(item.kind, TaskUndoKind::Setting | TaskUndoKind::Action) {
+    fn changed_later(&self, order: u64, id: &ThingId) -> bool {
+        if matches!(id.0, TaskUndoKind::Setting | TaskUndoKind::Action) {
             return false;
         }
         let Some(desk) = self.desk.upgrade() else {
@@ -566,7 +849,7 @@ impl Journal {
                 let st = other.state.lock().unwrap();
                 st.changes
                     .iter()
-                    .any(|c| c.order > order && c.item == *item)
+                    .any(|c| c.order > order && c.thing.id == *id)
             })
     }
 
@@ -599,40 +882,51 @@ impl Journal {
         }
     }
 
-    async fn undo_all(&self, up_to: u64) -> TaskUndoReport {
+    async fn undo_all(&self, up_to: u64, denies: Option<UndoDenies>) -> TaskUndoReport {
         let before = self.state.lock().unwrap().undone;
         self.settled().await;
         // What a call still going may yet write, or wrote after the plan was read, is not put
         // back, nor are its earlier versions.
-        let (busy, order) = {
+        let (busy, refused, order) = {
             let st = self.state.lock().unwrap();
-            let busy: Vec<TaskUndoItem> = st
+            let going = |call: &Option<u64>| call.is_some_and(|id| st.open.contains(&id));
+            let awaited = st.unsettled.values().filter_map(|u| match u {
+                Unsettled::Awaiting { thing, call } if going(call) => Some(thing),
+                _ => None,
+            });
+            let busy: Vec<Thing> = st
                 .changes
                 .iter()
-                .filter(|c| c.call.is_some_and(|id| st.open.contains(&id)) || c.n > up_to)
-                .map(|c| c.item.clone())
+                .filter(|c| going(&c.call) || c.n > up_to)
+                .map(|c| &c.thing)
+                .chain(awaited)
+                .cloned()
                 .collect();
             let order: Vec<u64> = st.changes.iter().rev().map(|c| c.n).collect();
-            (busy, order)
+            (busy, st.refused(denies.as_ref()), order)
         };
         let mut undone = vec![];
         let mut already = vec![];
         let mut changed = vec![];
         let mut unavailable = vec![];
         let mut failed = vec![];
+        let mut denied = vec![];
         for n in order {
-            let (item, made, undo) = {
+            let (thing, made, undo) = {
                 let mut st = self.state.lock().unwrap();
-                // Let go of meanwhile (expired, forgotten).
+                // Let go of meanwhile (expired, forgotten), with every other version of its
+                // thing: left as it is.
                 let Some(c) = st.changes.iter().find(|c| c.n == n) else {
                     continue;
                 };
-                // With a version that is not kept (let go of meanwhile too), an older or a newer
-                // one is no way back: the thing is left as it is.
-                if busy.contains(&c.item) || st.gone.contains(&c.item) {
+                if busy.iter().any(|thing| thing.id == c.thing.id) {
                     continue;
                 }
-                let found = (c.item.clone(), c.order, c.undo.clone());
+                if refused.contains(&c.thing.id) {
+                    denied.push(c.thing.clone());
+                    continue;
+                }
+                let found = (c.thing.clone(), c.order, c.undo.clone());
                 st.putting = Some(n);
                 found
             };
@@ -642,7 +936,7 @@ impl Journal {
             // What looks as before only because of a later task is not final: the version
             // stays, and a later undo judges it again.
             let held =
-                matches!(how, Ok(Ok(UndoOutcome::Already))) && self.changed_later(made, &item);
+                matches!(how, Ok(Ok(UndoOutcome::Already))) && self.changed_later(made, &thing.id);
             let mut st = self.state.lock().unwrap();
             st.putting = None;
             let (list, back) = match how {
@@ -652,7 +946,7 @@ impl Journal {
                 Ok(Ok(UndoOutcome::Unavailable)) => (&mut unavailable, None),
                 Ok(Err(_)) | Err(_) => (&mut failed, None),
             };
-            list.push(item);
+            list.push(thing);
             let Some(put_back) = back else { continue };
             if put_back {
                 st.undone += 1;
@@ -666,28 +960,30 @@ impl Journal {
         // One thing changed several times is told of once: as put back in part where one step
         // was put back and another was not, else by the worst that came of it.
         let st = self.state.lock().unwrap();
-        let worse: HashSet<&TaskUndoItem> = busy
+        let worse: HashSet<&ThingId> = busy
             .iter()
             .chain(&failed)
             .chain(&changed)
             .chain(&unavailable)
             .chain(&st.lost)
+            .map(|thing| &thing.id)
             .collect();
-        let mut told: HashSet<TaskUndoItem> = HashSet::new();
-        let mut pick = |items: &[TaskUndoItem]| -> Vec<TaskUndoItem> {
-            items
+        let mut told: HashSet<ThingId> = HashSet::new();
+        let mut pick = |things: &[Thing]| -> Vec<TaskUndoItem> {
+            things
                 .iter()
-                .filter(|item| told.insert((*item).clone()))
-                .cloned()
+                .filter(|thing| told.insert(thing.id.clone()))
+                .map(|thing| thing.item.clone())
                 .collect()
         };
-        let in_part: Vec<TaskUndoItem> = undone
+        let in_part: Vec<Thing> = undone
             .iter()
-            .filter(|item| worse.contains(item))
+            .filter(|thing| worse.contains(&thing.id))
             .cloned()
             .collect();
         let partly = pick(&in_part);
         let busy = pick(&busy);
+        let denied = pick(&denied);
         let failed = pick(&failed);
         let changed = pick(&changed);
         let unavailable = pick(&unavailable);
@@ -699,6 +995,7 @@ impl Journal {
             changed,
             unavailable,
             failed,
+            denied,
             busy,
             lost,
             irreversible: st.irreversible(),
@@ -711,6 +1008,7 @@ impl Journal {
 struct CallUndo {
     journal: Arc<Journal>,
     tool: String,
+    label: Option<String>,
     /// The person allowed the call having been told that it can be undone.
     told: bool,
     /// It is counted as one that cannot be undone (its tool is not marked).
@@ -718,9 +1016,14 @@ struct CallUndo {
     state: Mutex<CallState>,
 }
 
+#[derive(Default)]
 struct CallState {
     open: Option<u64>,
     over: bool,
+    /// A change of it may have taken effect: the call is told of as that.
+    doubted: bool,
+    /// The numbers of the changes it recorded.
+    mine: Vec<u64>,
 }
 
 impl CallUndo {
@@ -734,52 +1037,132 @@ impl CallUndo {
         call.open
     }
 
-    fn record(&self, change: UndoableChange, under: Option<&str>, told: bool) -> Result<()> {
+    /// The change's number among the task's.
+    fn record(&self, change: UndoableChange, under: Option<&str>, told: bool) -> Result<u64> {
         let journal = &self.journal;
         journal.sweep_all();
-        let UndoableChange {
-            item,
-            size,
-            under: own,
-            undo,
-        } = change;
+        // The join is the tool's code: called before a lock is taken.
+        let place = match (&change.undo, change.size) {
+            (Some(_), size) => journal.place(size, Some(&change)),
+            (None, _) => None,
+        };
+        let thing = change.thing();
         let mut call = self.state.lock().unwrap();
         let mut st = journal.state.lock().unwrap();
         if st.closed {
             return Err(Error::msg(UNDONE));
         }
-        if let Some(undo) = undo
-            && journal.fits(&st, size)
-            && journal.budget.reserve(size)
-        {
-            let open = Self::going(&mut call, &mut st);
-            st.recorded += 1;
-            let n = st.recorded;
-            st.chars += size;
-            st.changes.push(Change {
-                item,
-                tool: self.tool.clone(),
-                under: under.map(str::to_string).or(own),
-                call: open,
-                size,
-                at: Instant::now(),
-                undo,
-                n,
-                order: journal.budget.order.fetch_add(1, Ordering::SeqCst),
-            });
-            drop(st);
-            drop(call);
-            if let Some(desk) = journal.desk.upgrade() {
-                desk.watch_expiry();
+        // Judged again under the lock that keeps it.
+        let place = place.and_then(|p| {
+            journal.place_in(&st, change.size, Some(&change), Some(&thing), p.joined)
+        });
+        if let Some(place) = place {
+            let (source, replaced) = match place.joined {
+                Some((joined, n)) => (joined, st.changes.iter().position(|c| c.n == n)),
+                None => (change.clone(), None),
+            };
+            let freed = replaced.map_or(0, |at| st.changes[at].size);
+            if let Some(undo) = source.undo.clone()
+                && journal.budget.reserve(freed, place.size)
+            {
+                let open = Self::going(&mut call, &mut st);
+                st.recorded += 1;
+                let n = st.recorded;
+                let replaced = replaced.map(|at| {
+                    let earlier = st.changes.remove(at);
+                    st.chars -= earlier.size;
+                    st.voided += 1;
+                    earlier
+                });
+                let mut tools = vec![self.tool.clone()];
+                let also = under
+                    .map(str::to_string)
+                    .or_else(|| change.under.clone())
+                    .into_iter()
+                    .chain(source.inverse.clone())
+                    .chain(replaced.iter().flat_map(|c| c.tools.clone()));
+                for tool in also {
+                    if !tools.contains(&tool) {
+                        tools.push(tool);
+                    }
+                }
+                let entry = Change {
+                    thing,
+                    tools,
+                    call: open,
+                    size: place.size,
+                    // The age of the oldest version it holds.
+                    at: replaced.as_ref().map_or_else(Instant::now, |c| c.at),
+                    source,
+                    undo,
+                    n,
+                    order: journal.budget.order.fetch_add(1, Ordering::SeqCst),
+                };
+                let end = st.changes.len();
+                journal.hold(&mut st, end, entry);
+                st.unsettled
+                    .insert(n, Unsettled::Kept(replaced.map(Box::new)));
+                call.mine.push(n);
+                drop(st);
+                drop(call);
+                if let Some(desk) = journal.desk.upgrade() {
+                    desk.watch_expiry();
+                }
+                return Ok(n);
             }
-            return Ok(());
         }
         if told {
             return Err(Error::msg(NOT_KEPT));
         }
+        let open = Self::going(&mut call, &mut st);
         st.recorded += 1;
-        st.lose(item);
-        Ok(())
+        let n = st.recorded;
+        st.unsettled
+            .insert(n, Unsettled::Awaiting { thing, call: open });
+        call.mine.push(n);
+        Ok(n)
+    }
+
+    /// What came of the change `n`: the first word counts.
+    fn settle(&self, call: &mut CallState, n: u64, how: UndoMade) {
+        let journal = &self.journal;
+        let mut st = journal.state.lock().unwrap();
+        match st.unsettled.remove(&n) {
+            None => return,
+            Some(Unsettled::Awaiting { thing, .. }) => {
+                if how == UndoMade::Made {
+                    journal.lose(&mut st, thing);
+                }
+            }
+            Some(Unsettled::Kept(earlier)) => {
+                if how != UndoMade::Made
+                    && let Some(at) = st.changes.iter().position(|c| c.n == n)
+                {
+                    journal.release(&mut st, at);
+                    // It was not made after all: the earlier way back holds as it did.
+                    if let Some(earlier) = earlier {
+                        journal
+                            .budget
+                            .chars
+                            .fetch_add(earlier.size, Ordering::SeqCst);
+                        journal.hold(&mut st, at, *earlier);
+                        st.voided -= 1;
+                    }
+                }
+            }
+        }
+        if how == UndoMade::Made {
+            return;
+        }
+        st.voided += 1;
+        if how == UndoMade::Unknown && !call.doubted {
+            call.doubted = true;
+            if !self.counted {
+                let f = st.fixed_mut(&self.tool, self.label.as_deref());
+                f.calls += 1;
+                f.unsure += 1;
+            }
+        }
     }
 
     /// The call is over: `done`, or it failed or never answered and may have taken effect.
@@ -788,6 +1171,14 @@ impl CallUndo {
         if call.over {
             return;
         }
+        let how = if done {
+            UndoMade::Made
+        } else {
+            UndoMade::Unknown
+        };
+        for n in std::mem::take(&mut call.mine) {
+            self.settle(&mut call, n, how);
+        }
         call.over = true;
         let mut st = self.journal.state.lock().unwrap();
         if let Some(open) = call.open {
@@ -795,6 +1186,7 @@ impl CallUndo {
         }
         if self.counted
             && done
+            && !call.doubted
             && let Some(f) = st.fixed.iter_mut().find(|f| f.tool == self.tool)
         {
             f.unsure = f.unsure.saturating_sub(1);
@@ -868,8 +1260,20 @@ impl std::fmt::Debug for TaskUndoJournal {
 
 impl TaskUndoJournal {
     /// Asks `check` whether a call with `input` can be undone; a check that panics says no.
-    pub(crate) fn asking(&self, check: UndoCheck, input: Value) -> CanUndo {
-        let room = UndoRoom(self.0.clone());
+    /// `denies`: the tools the run's rules refuse; `files`: what the file tools of the call are
+    /// mounted under.
+    pub(crate) fn asking(
+        &self,
+        check: UndoCheck,
+        input: Value,
+        denies: Option<UndoDenies>,
+        files: Option<FileToolNames>,
+    ) -> CanUndo {
+        let room = UndoRoom {
+            journal: self.0.clone(),
+            denies,
+            files,
+        };
         Arc::new(move || {
             let (check, room, input) = (check.clone(), room.clone(), input.clone());
             AssertUnwindSafe(async move { check(input, room).await })
@@ -919,10 +1323,7 @@ impl TaskUndoJournal {
             f.calls += 1;
             f.unsure += 1;
         }
-        let mut call = CallState {
-            open: None,
-            over: false,
-        };
+        let mut call = CallState::default();
         if declared {
             CallUndo::going(&mut call, &mut st);
         }
@@ -930,6 +1331,7 @@ impl TaskUndoJournal {
         Ok(OpenUndo(Arc::new(CallUndo {
             journal: self.0.clone(),
             tool: tool.to_string(),
+            label: label.map(str::to_string),
             told,
             counted,
             state: Mutex::new(call),
@@ -1018,40 +1420,41 @@ impl UndoDesk {
         TaskUndoJournal(journal)
     }
 
-    /// What [`UndoDesk::undo`] would try, for a consent card (`undoable`). `None`: no such task.
-    pub fn undoable(&self, id: &str) -> Option<TaskUndoPlan> {
+    /// What [`UndoDesk::undo`] would try, for a consent card (`undoable`). `denies`: the tools
+    /// your rules refuse - what takes one of them is listed as `denied`. `None`: no such task.
+    pub fn undoable(&self, id: &str, denies: Option<&UndoDenies>) -> Option<TaskUndoPlan> {
         let journal = self.0.of(id)?;
         let st = journal.state.lock().unwrap();
-        // A thing with a version that was not kept is left as it is by the undo: not offered.
-        let newest: Vec<&Change> = st
-            .changes
-            .iter()
-            .rev()
-            .filter(|c| !st.gone.contains(&c.item))
-            .collect();
+        let refused = st.refused(denies);
+        let mut seen: HashSet<&ThingId> = HashSet::new();
         let mut items: Vec<TaskUndoItem> = vec![];
+        let mut denied: Vec<TaskUndoItem> = vec![];
         let mut tools: Vec<String> = vec![];
-        for c in newest {
-            if !items.contains(&c.item) {
-                items.push(c.item.clone());
+        for c in st.changes.iter().rev() {
+            // A thing with a change that did not fit, its outcome not yet known, is not offered.
+            if st.waiting(&c.thing.id) {
+                continue;
             }
-            for tool in std::iter::once(&c.tool).chain(c.under.as_ref()) {
-                if !tools.contains(tool) {
-                    tools.push(tool.clone());
+            let offered = !refused.contains(&c.thing.id);
+            if seen.insert(&c.thing.id) {
+                let list = if offered { &mut items } else { &mut denied };
+                list.push(c.thing.item.clone());
+            }
+            if offered {
+                for tool in &c.tools {
+                    if !tools.contains(tool) {
+                        tools.push(tool.clone());
+                    }
                 }
             }
         }
-        let mut lost: Vec<TaskUndoItem> = vec![];
-        for item in &st.lost {
-            if !lost.contains(item) {
-                lost.push(item.clone());
-            }
-        }
+        let lost = st.lost.iter().map(|thing| thing.item.clone()).collect();
         Some(TaskUndoPlan {
             items,
             tools,
             irreversible: st.irreversible(),
             lost,
+            denied,
             up_to: st.recorded,
         })
     }
@@ -1061,8 +1464,14 @@ impl UndoDesk {
     /// another task changed since is left as it is and reported. A second undo does nothing
     /// twice, and one asked while it goes on gets the same answer. Nobody is asked here: ask the
     /// person first, and give the plan you showed them ([`UndoDesk::undoable`]) - what was
-    /// written since is then left, and said so. `None`: no such task.
-    pub async fn undo(&self, id: &str, plan: Option<&TaskUndoPlan>) -> Option<TaskUndoReport> {
+    /// written since is then left, and said so. `denies` as in `undoable`: left alone and
+    /// reported. `None`: no such task.
+    pub async fn undo(
+        &self,
+        id: &str,
+        plan: Option<&TaskUndoPlan>,
+        denies: Option<&UndoDenies>,
+    ) -> Option<TaskUndoReport> {
         let journal = self.0.of(id)?;
         let up_to = plan.map_or(u64::MAX, |p| p.up_to);
         let mut answer = {
@@ -1076,10 +1485,10 @@ impl UndoDesk {
                 None => {
                     let (told, answer) = watch::channel(None);
                     st.going = Some(answer.clone());
-                    let journal = journal.clone();
+                    let (journal, denies) = (journal.clone(), denies.cloned());
                     // A task of its own: a caller that stops waiting leaves nothing half done.
                     tokio::spawn(async move {
-                        let report = journal.undo_all(up_to).await;
+                        let report = journal.undo_all(up_to, denies).await;
                         journal.state.lock().unwrap().going = None;
                         told.send_replace(Some(report));
                     });
@@ -1090,16 +1499,20 @@ impl UndoDesk {
         answer.wait_for(Option::is_some).await.ok()?.clone()
     }
 
-    /// Set once an undo of the task was made.
+    /// Set once an undo of the task put something back: with nothing put back it was not
+    /// undone.
     pub fn undone(&self, id: &str) -> Option<TaskUndone> {
         let journal = self.0.of(id)?;
         let st = journal.state.lock().unwrap();
-        if st.undone == 0 && !(st.closed && st.going.is_none()) {
+        if st.undone == 0 {
             return None;
         }
         let calls: u64 = st.fixed.iter().map(|f| f.calls).sum();
-        let left = st.recorded.saturating_sub(st.undone + st.as_before) + calls;
-        (st.undone + left > 0).then_some(TaskUndone {
+        let left = st
+            .recorded
+            .saturating_sub(st.voided + st.undone + st.as_before)
+            + calls;
+        Some(TaskUndone {
             undone: st.undone,
             left,
         })
@@ -1183,6 +1596,9 @@ pub fn render_task_undo(report: &TaskUndoReport) -> String {
     say(&report.failed, &|n| {
         format!("Could not be put back, an error: {n}.")
     });
+    say(&report.denied, &|n| {
+        format!("Not put back, the rules here do not allow what it takes: {n}.")
+    });
     say(&report.unavailable, &|n| {
         format!(
             "Could not be put back, its place is gone or takes the earlier value no longer: {n}."
@@ -1261,7 +1677,7 @@ mod tests {
     /// One whole call of a marked tool that makes one change.
     fn call(journal: &TaskUndoJournal, change: UndoableChange) -> Result<()> {
         let open = journal.begin("fs_write", Some("fs_write"), true, false, None)?;
-        let told = open.handle().record(change);
+        let told = open.handle().record(change).map(drop);
         open.end(told.is_ok());
         told
     }
@@ -1271,7 +1687,7 @@ mod tests {
     }
 
     fn room(journal: &TaskUndoJournal) -> UndoRoom {
-        UndoRoom(journal.0.clone())
+        UndoRoom::of(journal.0.clone())
     }
 
     fn held(desk: &UndoDesk) -> usize {
@@ -1317,12 +1733,12 @@ mod tests {
         let journal = desk.open("t");
         call(&journal, back("/a", 10, &taken)).unwrap();
         tokio::time::advance(Duration::from_millis(999)).await;
-        assert_eq!(names(&desk.undoable("t").unwrap().items), ["/a"]);
+        assert_eq!(names(&desk.undoable("t", None).unwrap().items), ["/a"]);
         tokio::time::advance(Duration::from_millis(1)).await;
-        let plan = desk.undoable("t").unwrap();
+        let plan = desk.undoable("t", None).unwrap();
         assert!(plan.items.is_empty());
         assert_eq!(names(&plan.lost), ["/a"]);
-        let report = desk.undo("t", None).await.unwrap();
+        let report = desk.undo("t", None, None).await.unwrap();
         assert_eq!(names(&report.lost), ["/a"]);
         assert!(report.undone.is_empty());
         assert_eq!(taken.load(Ordering::SeqCst), 0);
@@ -1358,15 +1774,15 @@ mod tests {
         call(&a, back("/a", 60, &taken)).unwrap();
         // Over the task's room.
         call(&a, back("/a2", 1, &taken)).unwrap();
-        assert_eq!(names(&desk.undoable("a").unwrap().lost), ["/a2"]);
+        assert_eq!(names(&desk.undoable("a", None).unwrap().lost), ["/a2"]);
         assert!(room(&b).fits(40));
         assert!(!room(&b).fits(41), "the tasks share max_chars");
         call(&b, back("/b", 41, &taken)).unwrap();
-        assert_eq!(names(&desk.undoable("b").unwrap().lost), ["/b"]);
+        assert_eq!(names(&desk.undoable("b", None).unwrap().lost), ["/b"]);
         assert_eq!(held(&desk), 60);
         desk.drop_task("a");
         assert_eq!(held(&desk), 0);
-        assert!(desk.undoable("a").is_none());
+        assert!(desk.undoable("a", None).is_none());
         // Opened again, the old journal is let go of and keeps nothing more.
         let c = desk.open("c");
         call(&c, back("/c", 50, &taken)).unwrap();
@@ -1387,7 +1803,7 @@ mod tests {
         for n in 0..LOST_NAMED + 5 {
             call(&journal, back(&format!("/{n}"), 1, &taken)).unwrap();
         }
-        let report = desk.undo("t", None).await.unwrap();
+        let report = desk.undo("t", None, None).await.unwrap();
         assert_eq!(names(&report.undone), ["/0"]);
         assert_eq!(report.lost.len(), LOST_NAMED);
         assert_eq!(
@@ -1412,8 +1828,8 @@ mod tests {
         call(&journal, back("/a", 5, &taken)).unwrap();
         call(&journal, back("/a", 50, &taken)).unwrap();
         call(&journal, back("/b", 5, &taken)).unwrap();
-        assert_eq!(names(&desk.undoable("t").unwrap().items), ["/b"]);
-        let report = desk.undo("t", None).await.unwrap();
+        assert_eq!(names(&desk.undoable("t", None).unwrap().items), ["/b"]);
+        let report = desk.undo("t", None, None).await.unwrap();
         assert_eq!(names(&report.undone), ["/b"]);
         assert_eq!(names(&report.lost), ["/a"]);
         assert_eq!(taken.load(Ordering::SeqCst), 1);
@@ -1433,7 +1849,7 @@ mod tests {
             call(&journal, back(&format!("/{n}"), 50, &taken)).unwrap();
         }
         call(&journal, back("/kept", 50, &taken)).unwrap();
-        let report = desk.undo("t", None).await.unwrap();
+        let report = desk.undo("t", None, None).await.unwrap();
         assert!(report.undone.is_empty());
         assert_eq!(taken.load(Ordering::SeqCst), 0);
     }
@@ -1451,7 +1867,7 @@ mod tests {
             .begin("fs_write", Some("fs_write"), true, false, None)
             .unwrap();
         open.handle().record(back("/a", 1, &taken)).unwrap();
-        let report = desk.undo("t", None).await.unwrap();
+        let report = desk.undo("t", None, None).await.unwrap();
         assert_eq!(names(&report.busy), ["/a"]);
         assert!(report.undone.is_empty());
         assert_eq!(
@@ -1460,7 +1876,7 @@ mod tests {
             "no earlier version of it either"
         );
         open.end(true);
-        let report = desk.undo("t", None).await.unwrap();
+        let report = desk.undo("t", None, None).await.unwrap();
         assert_eq!(names(&report.undone), ["/a"]);
         assert_eq!(taken.load(Ordering::SeqCst), 2);
     }
@@ -1471,9 +1887,9 @@ mod tests {
         let taken = Arc::new(AtomicU32::new(0));
         let journal = desk.open("t");
         call(&journal, back("/a", 1, &taken)).unwrap();
-        let plan = desk.undoable("t").unwrap();
+        let plan = desk.undoable("t", None).unwrap();
         call(&journal, back("/b", 1, &taken)).unwrap();
-        let report = desk.undo("t", Some(&plan)).await.unwrap();
+        let report = desk.undo("t", Some(&plan), None).await.unwrap();
         assert_eq!(names(&report.undone), ["/a"]);
         assert_eq!(names(&report.busy), ["/b"]);
     }
@@ -1503,12 +1919,12 @@ mod tests {
         let going = journal
             .begin("fs_write", Some("fs_write"), true, false, None)
             .unwrap();
-        desk.undo("u", None).await;
+        desk.undo("u", None, None).await;
         let handle = going.handle();
         // The undo waits for the call, which can change nothing any more.
         let undoing = {
             let desk = desk.clone();
-            tokio::spawn(async move { desk.undo("t", None).await })
+            tokio::spawn(async move { desk.undo("t", None, None).await })
         };
         tokio::task::yield_now().await;
         let refused = handle.record(back("/a", 1, &taken)).unwrap_err();
@@ -1534,7 +1950,7 @@ mod tests {
         let running = journal.running(cancel.clone());
         let undoing = {
             let desk = desk.clone();
-            tokio::spawn(async move { desk.undo("t", None).await })
+            tokio::spawn(async move { desk.undo("t", None, None).await })
         };
         cancel.cancelled().await;
         tokio::time::sleep(Duration::from_millis(30)).await;
@@ -1569,7 +1985,7 @@ mod tests {
         .unwrap();
         let ask = || {
             let desk = desk.clone();
-            tokio::spawn(async move { desk.undo("t", None).await.unwrap() })
+            tokio::spawn(async move { desk.undo("t", None, None).await.unwrap() })
         };
         let (first, second) = (ask(), ask());
         tokio::time::sleep(Duration::from_millis(20)).await;
@@ -1577,7 +1993,7 @@ mod tests {
         let (first, second) = (first.await.unwrap(), second.await.unwrap());
         assert_eq!(first, second);
         assert_eq!(taken.load(Ordering::SeqCst), 1);
-        let third = desk.undo("t", None).await.unwrap();
+        let third = desk.undo("t", None, None).await.unwrap();
         assert_eq!(taken.load(Ordering::SeqCst), 1);
         assert_eq!(third.before, 1);
         assert!(third.undone.is_empty());
@@ -1627,8 +2043,8 @@ mod tests {
                 answers(kind, later_name, UndoOutcome::Changed, &quiet),
             )
             .unwrap();
-            desk.undo("a", None).await.unwrap();
-            desk.undo("a", None).await.unwrap();
+            desk.undo("a", None, None).await.unwrap();
+            desk.undo("a", None, None).await.unwrap();
             assert_eq!(
                 asked.load(Ordering::SeqCst),
                 times,
@@ -1660,11 +2076,11 @@ mod tests {
             }),
         )
         .unwrap();
-        let report = desk.undo("t", None).await.unwrap();
+        let report = desk.undo("t", None, None).await.unwrap();
         assert_eq!(names(&report.failed), ["/panics", "/errs"]);
         assert_eq!(names(&report.undone), ["/ok"]);
         // Another undo tries the failed ones again.
-        let again = desk.undo("t", None).await.unwrap();
+        let again = desk.undo("t", None, None).await.unwrap();
         assert_eq!(names(&again.failed), ["/panics", "/errs"]);
         assert_eq!(taken.load(Ordering::SeqCst), 1);
     }
@@ -1682,7 +2098,7 @@ mod tests {
         assert!(!room(&a).fits(0));
         desk.forget_undo(None);
         assert_eq!(held(&desk), 0);
-        let report = desk.undo("a", None).await.unwrap();
+        let report = desk.undo("a", None, None).await.unwrap();
         assert_eq!(names(&report.lost), ["/a", "/a2"]);
         assert_eq!(taken.load(Ordering::SeqCst), 0);
     }
@@ -1762,12 +2178,233 @@ mod tests {
             }
             .boxed()
         });
-        assert!(!journal.asking(panics, Value::Null)().await);
+        assert!(!journal.asking(panics, Value::Null, None, None)().await);
         let at_once: UndoCheck =
             Arc::new(|_, _| -> BoxFuture<'static, bool> { panic!("before it returns a future") });
-        assert!(!journal.asking(at_once, Value::Null)().await);
+        assert!(!journal.asking(at_once, Value::Null, None, None)().await);
         let yes: UndoCheck = Arc::new(|_, room| async move { room.fits(1) }.boxed());
-        assert!(journal.asking(yes, Value::Null)().await);
+        assert!(journal.asking(yes, Value::Null, None, None)().await);
+    }
+
+    /// A change of `name` that goes on from the one before it: together they hold both.
+    fn joinable(name: &str, size: usize, taken: &Arc<AtomicU32>) -> UndoableChange {
+        let (of, count) = (name.to_string(), taken.clone());
+        back(name, size, taken).joining(size, move |earlier| {
+            let before = *earlier.data::<usize>()?;
+            Some(joinable(&of, before + size, &count))
+        })
+    }
+
+    fn open(journal: &TaskUndoJournal, tool: &str) -> OpenUndo {
+        journal.begin(tool, Some(tool), true, false, None).unwrap()
+    }
+
+    #[tokio::test]
+    async fn guard_changes_joined_take_the_room_of_one() {
+        let desk = desk(TaskUndoOptions {
+            max_changes: Some(1),
+            max_task_chars: Some(10),
+            max_chars: Some(10),
+            ..Default::default()
+        });
+        let taken = Arc::new(AtomicU32::new(0));
+        let journal = desk.open("t");
+        call(&journal, joinable("/a", 4, &taken)).unwrap();
+        call(&journal, joinable("/a", 4, &taken)).unwrap();
+        assert_eq!(held(&desk), 8);
+        let report = desk.undo("t", None, None).await.unwrap();
+        assert_eq!(names(&report.undone), ["/a"]);
+        assert!(report.lost.is_empty(), "{report:?}");
+        assert_eq!(taken.load(Ordering::SeqCst), 1);
+        assert_eq!(held(&desk), 0);
+    }
+
+    #[test]
+    fn guard_a_change_not_made_gives_the_earlier_one_back() {
+        let desk = desk(TaskUndoOptions::default());
+        let taken = Arc::new(AtomicU32::new(0));
+        let journal = desk.open("t");
+        call(&journal, joinable("/a", 4, &taken)).unwrap();
+        let going = open(&journal, "fs_write");
+        let record = going.handle().record(joinable("/a", 3, &taken)).unwrap();
+        assert_eq!(held(&desk), 7, "one version holds both");
+        record.settle(UndoMade::NotMade);
+        // The first word counts.
+        record.settle(UndoMade::NotMade);
+        record.settle(UndoMade::Made);
+        going.end(true);
+        assert_eq!(held(&desk), 4);
+        let st = journal.0.state.lock().unwrap();
+        assert_eq!((st.changes.len(), st.recorded, st.voided), (1, 2, 1));
+    }
+
+    /// While the last change of a thing may yet turn out not made, nothing is joined with it.
+    #[test]
+    fn guard_an_unsettled_change_is_not_joined_with() {
+        let desk = desk(TaskUndoOptions::default());
+        let taken = Arc::new(AtomicU32::new(0));
+        let journal = desk.open("t");
+        let (first, second) = (open(&journal, "fs_write"), open(&journal, "fs_write"));
+        first.handle().record(joinable("/a", 4, &taken)).unwrap();
+        second.handle().record(joinable("/a", 3, &taken)).unwrap();
+        assert_eq!(journal.0.state.lock().unwrap().changes.len(), 2);
+        first.end(true);
+        second.end(true);
+    }
+
+    /// A change recorded between the join and the keeping of it parts the two.
+    #[test]
+    fn guard_a_join_holds_only_with_the_last_change_of_the_thing() {
+        let desk = desk(TaskUndoOptions::default());
+        let taken = Arc::new(AtomicU32::new(0));
+        let journal = desk.open("t");
+        call(&journal, joinable("/a", 1, &taken)).unwrap();
+        let (other, count) = (journal.clone(), taken.clone());
+        let late = back("/a", 1, &taken).joining(1_usize, move |_| {
+            call(&other, back("/a", 1, &count)).unwrap();
+            Some(joinable("/a", 2, &count))
+        });
+        call(&journal, late).unwrap();
+        assert_eq!(journal.0.state.lock().unwrap().changes.len(), 3);
+    }
+
+    #[test]
+    fn guard_an_unsettled_change_of_a_failed_call_is_not_undone() {
+        let desk = desk(TaskUndoOptions::default());
+        let taken = Arc::new(AtomicU32::new(0));
+        let journal = desk.open("t");
+        let going = open(&journal, "fs_write");
+        going.handle().record(back("/a", 1, &taken)).unwrap();
+        going.end(false);
+        let plan = desk.undoable("t", None).unwrap();
+        assert!(plan.items.is_empty(), "{plan:?}");
+        assert_eq!(
+            (plan.irreversible[0].calls, plan.irreversible[0].unsure),
+            (1, 1)
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn guard_a_joined_version_is_as_old_as_its_oldest() {
+        let desk = desk(TaskUndoOptions {
+            max_age_ms: Some(1000),
+            ..Default::default()
+        });
+        let taken = Arc::new(AtomicU32::new(0));
+        let step = || tokio::time::sleep(Duration::from_millis(100));
+        call(&desk.open("u"), back("/z", 100, &taken)).unwrap();
+        let journal = desk.open("t");
+        step().await;
+        call(&journal, joinable("/a", 1, &taken)).unwrap();
+        step().await;
+        call(&journal, back("/b", 10, &taken)).unwrap();
+        step().await;
+        call(&journal, joinable("/a", 1, &taken)).unwrap();
+        assert_eq!(held(&desk), 112);
+        // Past the age of the first /a, not of /b: freed with nobody asking.
+        tokio::time::sleep(Duration::from_millis(850)).await;
+        assert_eq!(held(&desk), 10);
+        assert_eq!(names(&desk.undoable("t", None).unwrap().lost), ["/a"]);
+    }
+
+    #[tokio::test]
+    async fn guard_a_thing_whose_unkept_change_may_yet_be_made_is_not_offered() {
+        let desk = desk(TaskUndoOptions {
+            max_task_chars: Some(10),
+            ..Default::default()
+        });
+        let taken = Arc::new(AtomicU32::new(0));
+        let journal = desk.open("t");
+        let items = || desk.undoable("t", None).unwrap().items;
+        call(&journal, back("/a", 5, &taken)).unwrap();
+        let going = open(&journal, "fs_write");
+        let record = going.handle().record(back("/a", 50, &taken)).unwrap();
+        assert!(items().is_empty());
+        assert!(!room(&journal).fits_of(1, &back("/a", 1, &taken)));
+        assert!(room(&journal).fits_of(1, &back("/b", 1, &taken)));
+        // It was not made: the version before is a way back again.
+        record.settle(UndoMade::NotMade);
+        assert_eq!(names(&items()), ["/a"]);
+        going.end(true);
+        // Made: the thing is lost, and takes no later version.
+        call(&journal, back("/a", 50, &taken)).unwrap();
+        assert!(items().is_empty());
+        assert_eq!(names(&desk.undoable("t", None).unwrap().lost), ["/a"]);
+        assert!(!room(&journal).fits_of(1, &back("/a", 1, &taken)));
+        // Named once, however often it is written again.
+        call(&journal, back("/a", 1, &taken)).unwrap();
+        assert_eq!(names(&desk.undoable("t", None).unwrap().lost), ["/a"]);
+    }
+
+    #[tokio::test]
+    async fn guard_a_call_still_making_an_unkept_change_is_reported_busy() {
+        let desk = desk(TaskUndoOptions {
+            max_task_chars: Some(10),
+            wait_ms: Some(20),
+            ..Default::default()
+        });
+        let taken = Arc::new(AtomicU32::new(0));
+        let journal = desk.open("t");
+        let going = open(&journal, "fs_write");
+        going.handle().record(back("/big", 50, &taken)).unwrap();
+        let report = desk.undo("t", None, None).await.unwrap();
+        assert_eq!(names(&report.busy), ["/big"]);
+        assert!(report.lost.is_empty());
+        going.end(true);
+        let report = desk.undo("t", None, None).await.unwrap();
+        assert_eq!(names(&report.lost), ["/big"]);
+    }
+
+    #[test]
+    fn guard_a_way_back_that_takes_a_refused_tool_does_not_fit() {
+        let desk = desk(TaskUndoOptions::default());
+        let taken = Arc::new(AtomicU32::new(0));
+        let journal = desk.open("t");
+        let going = open(&journal, "danger");
+        going.handle().record(joinable("/a", 1, &taken)).unwrap();
+        going.end(true);
+        let mut refusing = room(&journal);
+        refusing.denies = Some(Arc::new(|tool| tool == "danger"));
+        assert!(!refusing.fits_of(1, &back("/n", 1, &taken).with_inverse("danger")));
+        assert!(refusing.fits_of(1, &back("/n", 1, &taken).with_inverse("safe")));
+        // Joined with the earlier change, it takes what that one takes.
+        assert!(!refusing.fits_of(1, &joinable("/a", 1, &taken)));
+        assert!(refusing.fits_of(1, &back("/a", 1, &taken)));
+    }
+
+    #[test]
+    fn guard_a_call_in_doubt_is_counted_once_and_stays_unsure() {
+        for declared in [true, false] {
+            let desk = desk(TaskUndoOptions::default());
+            let taken = Arc::new(AtomicU32::new(0));
+            let journal = desk.open("t");
+            let going = journal
+                .begin("w", Some("w"), declared, false, None)
+                .unwrap();
+            for name in ["/a", "/b"] {
+                let record = going.handle().record(back(name, 1, &taken)).unwrap();
+                record.settle(UndoMade::Unknown);
+            }
+            going.end(true);
+            assert_eq!(held(&desk), 0, "nothing of it is kept");
+            let st = journal.0.state.lock().unwrap();
+            assert_eq!((st.fixed[0].calls, st.fixed[0].unsure), (1, 1));
+        }
+    }
+
+    #[test]
+    fn guard_two_things_of_one_name_are_told_apart_by_their_key() {
+        let desk = desk(TaskUndoOptions {
+            max_task_chars: Some(10),
+            ..Default::default()
+        });
+        let taken = Arc::new(AtomicU32::new(0));
+        let journal = desk.open("t");
+        call(&journal, back("add", 50, &taken).with_key("1")).unwrap();
+        call(&journal, back("add", 1, &taken).with_key("2")).unwrap();
+        let plan = desk.undoable("t", None).unwrap();
+        assert_eq!(names(&plan.items), ["add"]);
+        assert_eq!(names(&plan.lost), ["add"]);
     }
 
     #[test]

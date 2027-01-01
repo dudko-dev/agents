@@ -880,7 +880,7 @@ async fn guard_a_write_replayed_across_tiers_is_counted_once_on_the_undo_journal
     let ((stopped, _), ()) = tokio::join!(first, stop);
     assert!(stopped.stopped);
     hang.store(false, Ordering::SeqCst);
-    let live = desk.undo("first", None).await.unwrap();
+    let live = desk.undo("first", None, None).await.unwrap();
     assert_eq!(live.irreversible[0].calls, 1);
     run_with(
         config,
@@ -891,7 +891,7 @@ async fn guard_a_write_replayed_across_tiers_is_counted_once_on_the_undo_journal
         },
     )
     .await;
-    let replayed = desk.undo("later", None).await.unwrap();
+    let replayed = desk.undo("later", None, None).await.unwrap();
     assert_eq!(replayed.irreversible[0].calls, 1);
     assert_eq!(calls.load(Ordering::SeqCst), 1);
 }
