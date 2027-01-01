@@ -2463,6 +2463,17 @@ for (const [how, a, b] of APART) {
   })
 }
 
+test('guard: a file and a thing of another kind with its name are two things', async () => {
+  const report = await oneTask(inWorkspace('a', {}, 'changed'), {
+    ...inWorkspace('b', {}),
+    kind: 'action',
+  }).undo('t', label)
+  assert.deepEqual(
+    [names(report.undone), names(report.changed), report.partly],
+    [['/a.md'], ['/a.md'], []],
+  )
+})
+
 test('guard: files that may be one are told as one: part of a workspace not known', async () => {
   for (const b of [{}, { namespace: 'n' }, { backend: 'x' }, { backend: 'x', namespace: 'n' }]) {
     const desk = oneTask(
