@@ -20,6 +20,7 @@ import 'package:dudko_agent_app/voice_chat/turns.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_flutter/voice_screen.dart';
 import 'package:dudko_agent_flutter/voice_session.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -297,8 +298,8 @@ void main() {
   });
 
   for (final bargeIn in [false, true]) {
-    test('the microphone is ${bargeIn ? 'not ' : ''}silenced over a reading '
-        '(barge-in ${bargeIn ? 'on' : 'off'})', () async {
+    test('what silences the microphone over a reading, barge-in ${bargeIn ? 'on' : 'off'}: '
+        'always on Android, whose microphone knows of headphones', () async {
       final speech = Completer<void>();
       final setup = _Setup()..bargeIn = bargeIn;
       final (:mode, chat: _, setup: _) = await _unit(setup);
@@ -320,8 +321,18 @@ void main() {
       await mic.hear(700, loud: true);
       await mic.hear(1500, loud: false);
       await _until(() => _status(mode) == VoiceTurnsStatus.reading);
-      // What the microphone is told of the reading, by which it silences what it hears.
-      expect(setup.reading.last(), !bargeIn);
+      // What the microphone is told of the reading, by which it silences what it hears (on
+      // Android only without headphones).
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      for (final platform in [TargetPlatform.android, TargetPlatform.macOS]) {
+        debugDefaultTargetPlatformOverride = platform;
+        expect(
+          setup.reading.last(),
+          platform == TargetPlatform.android || !bargeIn,
+          reason: platform.name,
+        );
+      }
+      debugDefaultTargetPlatformOverride = null;
     });
   }
 

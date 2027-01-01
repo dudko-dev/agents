@@ -2019,7 +2019,8 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
       final got = (reach - segment.turnAt).clamp(0, segment.length);
       final before = t.cuts[id];
       if (turn.interrupted && got < segment.length) {
-        if (!cut.add(id)) continue;
+        // The voice failed: nobody stopped it, and what it did not say is not cut.
+        if (turn.error != null || !cut.add(id)) continue;
         final heard = segment.at + got;
         t.cuts[id] = heard;
         // Still being written: a later utterance goes on from what was heard. A finished answer is

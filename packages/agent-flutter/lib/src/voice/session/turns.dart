@@ -495,7 +495,7 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     _stopOpening();
     _transport?.mute(true).ignore();
     _talking.clear();
-    _overReading.clear();
+    // (`_overReading` stays: a recognition still going is judged when it comes.)
     _partial = '';
   }
 
@@ -613,7 +613,11 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     final content = message?.content ?? '';
     final text = from < content.length ? content.substring(from) : '';
     final over = _transport;
-    if (over == null || message == null || speakableText(text).trim().isEmpty) return _listen();
+    // Nothing to say: a reading that goes on is left as it is, and its microphone with it.
+    if (over == null || message == null || speakableText(text).trim().isEmpty) {
+      if (_reading == null) _listen();
+      return;
+    }
     _stopSound();
     _stopCountdown();
     final mine = VoiceTurnsReading(messageId: messageId, from: from, byVoice: byVoice);
@@ -830,9 +834,12 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
         _status == VoiceTurnsStatus.countdown ||
         _status == VoiceTurnsStatus.reading) {
       // Said over the reading, or heard just before it was to sound: it does not sound over what
-      // is to be sent.
+      // is to be sent. A reading stopped so leaves the microphone open: the countdown is held by
+      // speaking.
+      final stopped = _reading != null;
       _stopSound(true);
       _startCountdown();
+      if (stopped) unawaited(_unmute());
     } else {
       _publish();
     }

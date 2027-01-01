@@ -457,6 +457,33 @@ test('the agent is told how far an answer spoken over was heard', async () => {
   assert.match(none.told, /stopped it before they heard any of it/)
 })
 
+test('a voice that failed stopped nothing: the answer stays whole, and no stop is told', async () => {
+  // Not a word of it made into sound, and its second sentence on.
+  for (const broken of [/./, /Two/]) {
+    const c = await chatOf({}, () => 'One thing. Two things. Three things.')
+    const h = chained(c.chat)
+    h.broken.matches = broken
+    await h.voice.start()
+    await h.say('count')
+    await until(() => !c.chat.getSnapshot().isRunning, 'the run')
+    await h.tick()
+    const answer = c.chat.getSnapshot().messages.at(-1)!
+    assert.equal(answer.content, 'One thing. Two things. Three things.', String(broken))
+    assert.equal(answer.unheard, undefined, String(broken))
+    h.broken.matches = undefined
+    const from = c.calls.length
+    await h.say('go on')
+    await until(() => c.calls.length > from && !c.chat.getSnapshot().isRunning, 'the next run')
+    const told = c.calls
+      .slice(from)
+      .map((call) => call.user)
+      .join('\n')
+    assert.doesNotMatch(told, /stopped it|They have not heard/, String(broken))
+    h.voice.dispose()
+    c.chat.dispose()
+  }
+})
+
 test('ending the conversation while an answer is said leaves it whole', async () => {
   const c = await chatOf({}, () => 'One thing. Two things. Three things.')
   const h = chained(c.chat)

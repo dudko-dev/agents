@@ -387,7 +387,7 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
     stopOpening()
     void transport?.mute(true)
     talking.clear()
-    overReading.clear()
+    // (`overReading` stays: a recognition still going is judged when it comes.)
     partial = ''
   }
   const unmute = async () => {
@@ -491,7 +491,8 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
   const read = async (messageId: string, from: number, byVoice: boolean) => {
     const message = messageOf(messageId)
     const text = message?.content.slice(from) ?? ''
-    if (!transport || !message || !speakableText(text).trim()) return listen()
+    // Nothing to say: a reading that goes on is left as it is, and its microphone with it.
+    if (!transport || !message || !speakableText(text).trim()) return reading ? undefined : listen()
     stopSound()
     stopCountdown()
     const mine = { messageId, from, byVoice }
@@ -671,9 +672,12 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
     }
     if (status === 'listening' || status === 'countdown' || status === 'reading') {
       // Said over the reading, or heard just before it was to sound: it does not sound over what
-      // is to be sent.
+      // is to be sent. A reading stopped so leaves the microphone open: the countdown is held by
+      // speaking.
+      const stopped = reading !== undefined
       stopSound(true)
       startCountdown()
+      if (stopped) void unmute()
     } else publish()
   }
 

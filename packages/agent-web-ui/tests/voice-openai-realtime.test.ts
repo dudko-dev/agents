@@ -2252,8 +2252,10 @@ test('spoken over, the model is told what was not heard, before it answers the w
   assert.match(note!, /heard of it[^"]*"Чай пьют утром\."/)
   assert.match(note!, /did not hear the rest[^"]*"Его заваривают кипятком\."/)
   assert.deepEqual(more, [])
-  const asked = t.socket().answering!.context.map((i) => i.text)
-  assert.equal(toldUnheard(asked).length, 1, 'told when it is asked')
+  const context = t.socket().answering!.context
+  assert.equal(toldUnheard(context.map((i) => i.text)).length, 1, 'told when it is asked')
+  // It quotes the model's own words, which may quote a mail: not the system's.
+  assert.equal(context.find((i) => toldUnheard([i.text]).length)!.role, 'user')
   t.socket().speak('Его заваривают кипятком.', 400)
   t.socket().done()
   await t.clock.advance(500)

@@ -189,6 +189,7 @@ class _Setup {
       transcribe: (recorded, {required lang, required signal}) async {
         if (deaf case final error?) throw error;
         final text = wordsOf(recorded);
+        await holds[text]?.future;
         return text == nothing ? '' : text;
       },
       synthesize: (text, {lang, required signal}) async {
@@ -226,6 +227,9 @@ class _Setup {
   var taken = 0;
   var let = 0;
   Object? deaf;
+
+  /// Words whose recognition waits until it is completed.
+  final holds = <String, Completer<void>>{};
   late final VoiceTurns turns;
 
   VoiceTurnsStatus get status => turns.value.status;
@@ -748,6 +752,79 @@ void main() {
       await h.say('came last of all');
       await h.clock.advance(2100);
       expect(h.chat.runs.last.text, 'came last of all');
+    });
+
+    test(
+      'a message with nothing to say aloud leaves the reading going, the microphone closed',
+      () async {
+        final h = await _on();
+        await h.toReading();
+        h.chat.list = [
+          {'id': 'code', 'role': 'assistant', 'content': '```js\nlet a = 1\n```', 'pending': false},
+          ...h.chat.list,
+        ];
+        h.turns.read('code');
+        await settled();
+        expect(h.status, VoiceTurnsStatus.reading);
+        expect(h.sound.playing, isTrue);
+        expect(h.mic.paused, isTrue, reason: 'no microphone is open while sound plays');
+        expect(h.mic.recording, 0);
+        // With nothing being read, it listens.
+        h.turns.stopReading();
+        await h.clock.advance(voiceTurnsEchoTailMs);
+        h.turns.read('code');
+        await settled();
+        expect(h.status, VoiceTurnsStatus.listening);
+        expect(h.mic.recording, greaterThan(0));
+      },
+    );
+
+    test('words recognised once a reading began stop it, and the countdown is heard', () async {
+      final h = await _on();
+      await h.toReading();
+      h.turns.stopReading();
+      await h.clock.advance(voiceTurnsEchoTailMs);
+      // Said, and still being recognised when they tap Listen.
+      final recognised = h.holds['and December'] = Completer<void>();
+      await h.say('and December');
+      h.turns.read(h.chat.last.id);
+      await settled();
+      expect(h.status, VoiceTurnsStatus.reading);
+      expect(h.mic.paused, isTrue);
+      recognised.complete();
+      await settled();
+      expect(h.status, VoiceTurnsStatus.countdown);
+      expect(h.sound.playing, isFalse, reason: 'the reading stops');
+      await h.clock.advance(voiceTurnsEchoTailMs);
+      expect(h.mic.paused, isFalse);
+      await h.feed(true, 300);
+      expect(h.status, VoiceTurnsStatus.listening, reason: 'speaking holds the countdown');
+      await h.feed(false, 1100);
+      expect(h.status, VoiceTurnsStatus.countdown);
+      h.turns.cancel();
+      await settled();
+      expect(h.status, VoiceTurnsStatus.listening);
+      expect(h.mic.paused, isFalse);
+      expect(h.mic.recording, greaterThan(0));
+    });
+
+    test('confirmed: an echo still being recognised when a run begins is not a message', () async {
+      const echo = 'north sold the most this month';
+      final h = await _on(bargeIn: VoiceTurnsBargeIn.confirmed);
+      await h.toReading();
+      final recognised = h.holds[echo] = Completer<void>();
+      await h.say(echo);
+      await h.chat.run('typed meanwhile');
+      await settled();
+      expect(h.status, VoiceTurnsStatus.working);
+      recognised.complete();
+      await settled();
+      expect(h.turns.value.words, '');
+      h.chat.answer('Done.');
+      await settled();
+      await h.listenOut();
+      await h.clock.advance(5000);
+      expect(h.chat.runs, hasLength(2), reason: 'the request and what was typed');
     });
 
     test(

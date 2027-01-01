@@ -145,7 +145,8 @@ export const createRealtimeAudio = (
     faded.gain.linearRampToValueAtTime(0, end)
     // One that would begin after that is never heard.
     for (const { node } of nodes) node.stop(end)
-    nodes[0].node.onended = () => faded.disconnect()
+    // The last to end: the gain is wanted until nothing plays through it.
+    nodes[nodes.length - 1].node.onended = () => faded.disconnect()
     gain = undefined
     forget()
   }

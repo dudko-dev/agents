@@ -202,9 +202,13 @@ class TurnMode extends ChangeNotifier implements AgentChatTurns {
     final sound = soundTo(voiceWayChain, host.route().chain.stt);
     VoiceTurns? made;
     // With barge-in the microphone must hear over the reading: nothing it hears is zeroed then.
+    // Not so on Android, where the microphone knows whether headphones are there: without them
+    // the loudspeaker's voice is zeroed, whatever the switch says.
     final audio = host.audio(
       () =>
-          choice.bargeIn == VoiceTurnsBargeIn.off && made?.value.status == VoiceTurnsStatus.reading,
+          (choice.bargeIn == VoiceTurnsBargeIn.off ||
+              defaultTargetPlatform == TargetPlatform.android) &&
+          made?.value.status == VoiceTurnsStatus.reading,
       (words) {
         if (!_disposed) problem.value = words;
       },

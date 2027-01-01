@@ -288,7 +288,8 @@ class WebLiveAudio extends GeminiLiveAudio implements PausableLiveAudio, FadingS
     for (final (:node, at: _, duration: _) in _nodes) {
       node.stop(end);
     }
-    _nodes.first.node.onended = ((web.Event _) => gain.disconnect()).toJS;
+    // The last to end: the gain is wanted until nothing plays through it.
+    _nodes.last.node.onended = ((web.Event _) => gain.disconnect()).toJS;
     _gain = null;
     _forget();
     return Future.delayed(Duration(microseconds: (ms * 1000).round()));

@@ -1492,7 +1492,8 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       const got = Math.max(0, Math.min(segment.length, reach - segment.turnAt))
       const before = t.cuts.get(segment.messageId)
       if (event.interrupted && got < segment.length) {
-        if (cut.has(segment.messageId)) continue
+        // The voice failed: nobody stopped it, and what it did not say is not cut.
+        if (event.error !== undefined || cut.has(segment.messageId)) continue
         cut.add(segment.messageId)
         t.cuts.set(segment.messageId, segment.at + got)
         // Still being written: a later utterance goes on from what was heard. A finished answer

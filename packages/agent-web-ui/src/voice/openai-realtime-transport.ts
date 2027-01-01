@@ -1161,7 +1161,9 @@ export const createOpenAIRealtimeTransport = (
         if (closed) return
         const about = unsaid && cutNote(unsaid.spoken, unsaid.rest)
         unsaid = undefined
-        if (about) remember(message('system', about))
+        // A user item, as the other transports tell it: it quotes the model's own words, which
+        // may quote a mail or a tool's result, and those are not the system's.
+        if (about) remember(message('user', about))
         tell(newTurn(false))
         goOn()
         pump()

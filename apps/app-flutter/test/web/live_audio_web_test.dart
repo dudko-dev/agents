@@ -89,6 +89,35 @@ void main() {
     expect(lost, isEmpty);
   });
 
+  test('a fade is not cut where the piece being played ends', () async {
+    addTearDown(_microphone((_) async => tone));
+    // When the gain the pieces play through is let go of.
+    final prototype = globalContext
+        .getProperty<JSObject>('GainNode'.toJS)
+        .getProperty<JSObject>('prototype'.toJS);
+    final own = prototype.getProperty<JSFunction>('disconnect'.toJS);
+    final since = Stopwatch();
+    int? letGoAfter;
+    prototype.setProperty(
+      'disconnect'.toJS,
+      ((JSObject node) {
+        letGoAfter = since.elapsedMilliseconds;
+        own.callAsFunction(node);
+      }).toJSCaptureThis,
+    );
+    addTearDown(() => prototype.setProperty('disconnect'.toJS, own));
+    final audio = WebLiveAudio();
+    await audio.open(onAudio: (_) {}, onLost: (_) {});
+    // 0.2 s ahead, 0.1 s of a first piece, 1 s of a second: the first ends 0.3 s from now.
+    audio.play(Int16List(2400));
+    audio.play(Int16List(24000));
+    since.start();
+    unawaited(audio.fadeOut(600));
+    await _until(() => letGoAfter != null);
+    expect(letGoAfter, greaterThan(500), reason: 'only once the fade is over');
+    audio.close();
+  });
+
   test('guard: closed while the browser asks: the microphone goes at once', () async {
     final asking = Completer<web.MediaStream>();
     addTearDown(_microphone((_) => asking.future));

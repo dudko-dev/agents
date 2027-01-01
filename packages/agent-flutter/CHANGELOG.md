@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `McpServersPanel(confirmClose:)`: asked before a server is switched off, its skills or apps are
+  switched off, or it is signed out, so a host can stop what is answering first.
 - **A voice task is gone on with, not started a second time.** Asked again for work that a task
   ended short of, or is still doing, the talking model started a new task from nothing. It is now
   told which tasks are not over with and goes on with one through `task_steer`; other work starts

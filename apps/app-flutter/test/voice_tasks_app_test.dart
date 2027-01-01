@@ -21,12 +21,15 @@ import 'package:dudko_agent_app/storage/records.dart';
 import 'package:dudko_agent_app/voice_chat/conversation.dart';
 import 'package:dudko_agent_app/voice_chat/logic.dart' show voiceWayChain;
 import 'package:dudko_agent_app/voice_chat/session.dart';
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_flutter/voice_screen.dart';
 import 'package:dudko_agent_flutter/voice_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:sembast/sembast_memory.dart' hide Finder;
 
 import 'demo_app_test.dart';
@@ -340,6 +343,32 @@ Future<void> _tapSettled(WidgetTester tester, String key) async {
   await tap(tester, _key(key));
 }
 
+/// A server of the person's with one tool.
+Future<http.Response> _mcp(http.Request r) async {
+  if (r.method != 'POST') return http.Response('', r.method == 'DELETE' ? 200 : 405);
+  final message = jsonDecode(r.body) as Map;
+  if (message['id'] == null) return http.Response('', 202);
+  final result = message['method'] == 'initialize'
+      ? {
+          'protocolVersion': '2025-06-18',
+          'capabilities': {'tools': <String, Object?>{}},
+          'serverInfo': {'name': 'fake', 'version': '1'},
+        }
+      : {
+          'tools': [
+            {
+              'name': 'look',
+              'inputSchema': {'type': 'object'},
+            },
+          ],
+        };
+  return http.Response(
+    jsonEncode({'jsonrpc': '2.0', 'id': message['id'], 'result': result}),
+    200,
+    headers: {'content-type': 'application/json'},
+  );
+}
+
 /// The app, a conversation begun by the person's tap, and a task going.
 Future<({Harness h, DemoAppState app, Conversation talk, String task, _Hangs model})> _app(
   WidgetTester tester, {
@@ -347,6 +376,7 @@ Future<({Harness h, DemoAppState app, Conversation talk, String task, _Hangs mod
   String? look,
   // Without saved chats, on a Mac (its menu has a "New chat").
   bool mac = false,
+  McpServers? servers,
 }) async {
   FakeLiveAudio.made.clear();
   final model = _Hangs();
@@ -360,6 +390,7 @@ Future<({Harness h, DemoAppState app, Conversation talk, String task, _Hangs mod
     audioPlayer: SilentPlayer.new,
     capture: FakeCapture.new,
     askBeforeLeaving: askBeforeLeaving,
+    servers: servers,
     distribution: mac ? const Distribution(store: false, platform: TargetPlatform.macOS) : null,
     alter: (c) => c.copyWith(
       model: model,
@@ -661,6 +692,39 @@ void main() {
     await settle(tester);
     expect(losing!(), isFalse);
   });
+
+  for (final signOut in [false, true]) {
+    final what = signOut ? 'signed out' : 'switched off';
+    testWidgets('GUARD: an MCP server $what asks, and stops the tasks', (tester) async {
+      final servers = McpServers(
+        vault: MemoryVaultForTests(),
+        redirectUrl: 'https://agent.dudko.dev/app-flutter/oauth-native',
+        httpClient: MockClient(_mcp),
+      );
+      await tester.runAsync(
+        () => servers.add(
+          const McpServerSpec(
+            name: 'notes',
+            url: 'https://mcp.example/mcp',
+            auth: McpAuthKind.oauth,
+          ),
+        ),
+      );
+      final (:h, :app, :talk, :task, :model) = await _app(tester, servers: servers);
+      await openSettings(tester, 'mcp');
+      final change = signOut ? find.text('Sign out') : _key('mcp-enabled-notes');
+      final dialog = _key('confirm-dialog');
+      await tap(tester, change);
+      await tap(tester, find.descendant(of: dialog, matching: find.text('Cancel')));
+      expect(servers.server('notes')!.spec.enabled, isTrue);
+      expect(_listed(talk, task).state, TaskState.running);
+      await tap(tester, change);
+      await tap(tester, find.descendant(of: dialog, matching: find.text('Continue')));
+      await settle(tester);
+      expect(_listed(talk, task).state, TaskState.stopped);
+      expect(servers.server('notes')!.spec.enabled, signOut);
+    });
+  }
 
   testWidgets('GUARD: the app left ends the conversation, not its tasks', (tester) async {
     final (:h, :app, :talk, :task, :model) = await _app(tester);

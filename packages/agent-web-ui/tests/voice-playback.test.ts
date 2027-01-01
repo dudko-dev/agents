@@ -102,7 +102,30 @@ const soundOutput = () => {
   const log: string[] = []
   const at = (t: number) => t.toFixed(3)
   let gains = 0
-  const clock = { now: 20 }
+  type Source = {
+    buffer?: { duration: number }
+    onended: (() => void) | null
+    from: number
+    until: number
+  }
+  /** The pieces started that have not ended. */
+  let going: Source[] = []
+  // As a browser: one stopped before it would begin never plays, and ends when it would begin.
+  const endOf = (n: Source) =>
+    n.until <= n.from ? n.from : Math.min(n.until, n.from + n.buffer!.duration)
+  const clock = {
+    now: 20,
+    /** Time passes: each piece that ends by then says so, in order. */
+    run(to: number) {
+      for (const node of [...going].sort((a, b) => endOf(a) - endOf(b))) {
+        if (endOf(node) > to) break
+        going = going.filter((n) => n !== node)
+        clock.now = endOf(node)
+        node.onended?.()
+      }
+      clock.now = to
+    },
+  }
   class FakeContext extends EventTarget {
     state = 'running'
     destination = {}
@@ -119,19 +142,29 @@ const soundOutput = () => {
     })
     createBufferSource = () => {
       const node = {
-        buffer: undefined,
+        buffer: undefined as { duration: number } | undefined,
         onended: null as (() => void) | null,
+        from: 0,
+        until: Infinity,
         connect: (to: { id: number }) => void log.push(`piece through gain ${to.id}`),
         disconnect() {},
-        stop: (when?: number) => void log.push(`stop ${when === undefined ? 'now' : at(when)}`),
-        start() {},
+        stop: (when?: number) => {
+          node.until = when ?? clock.now
+          log.push(`stop ${when === undefined ? 'now' : at(when)}`)
+        },
+        start: (when = clock.now) => {
+          node.from = when
+          going.push(node)
+        },
       }
       return node
     }
     createGain = () => ({
       id: ++gains,
       connect() {},
-      disconnect() {},
+      disconnect() {
+        log.push(`gain ${this.id} off at ${at(clock.now)}`)
+      },
       gain: {
         value: 1,
         setValueAtTime: (v: number, when: number) => void log.push(`gain ${v} at ${at(when)}`),
@@ -143,22 +176,36 @@ const soundOutput = () => {
   return { log, clock, FakeContext }
 }
 
+/** `run` with a player open over that output. */
+const opened = async (
+  create: (typeof players)[number][1],
+  FakeContext: unknown,
+  run: (audio: ReturnType<(typeof players)[number][1]>) => void,
+) => {
+  const track = Object.assign(new EventTarget(), { stop() {} })
+  const stream = { getTracks: () => [track], getAudioTracks: () => [track] }
+  const before = { AudioContext: globalThis.AudioContext, Node: globalThis.AudioWorkletNode }
+  Object.assign(globalThis, {
+    AudioContext: FakeContext,
+    AudioWorkletNode: class {
+      port = {}
+      connect() {}
+    },
+  })
+  try {
+    const audio = create({ getStream: async () => stream as never })
+    await audio.open({ onAudio() {}, onLost() {} })
+    run(audio)
+    audio.close()
+  } finally {
+    Object.assign(globalThis, { AudioContext: before.AudioContext, AudioWorkletNode: before.Node })
+  }
+}
+
 for (const [name, create] of players)
   test(`${name}: what is spoken over dies away, and what comes next is not turned down`, async () => {
     const { log, clock, FakeContext } = soundOutput()
-    const track = Object.assign(new EventTarget(), { stop() {} })
-    const stream = { getTracks: () => [track], getAudioTracks: () => [track] }
-    const before = { AudioContext: globalThis.AudioContext, Node: globalThis.AudioWorkletNode }
-    Object.assign(globalThis, {
-      AudioContext: FakeContext,
-      AudioWorkletNode: class {
-        port = {}
-        connect() {}
-      },
-    })
-    try {
-      const audio = create({ getStream: async () => stream as never })
-      await audio.open({ onAudio() {}, onLost() {} })
+    await opened(create, FakeContext, (audio) => {
       audio.play(new Int16Array(12_000))
       audio.play(new Int16Array(12_000))
       clock.now = 20.4
@@ -187,11 +234,22 @@ for (const [name, create] of players)
       log.length = 0
       audio.fadeOut!(0)
       assert.deepEqual(log, ['stop now'])
-      audio.close()
-    } finally {
-      Object.assign(globalThis, {
-        AudioContext: before.AudioContext,
-        AudioWorkletNode: before.Node,
-      })
-    }
+    })
+  })
+
+for (const [name, create] of players)
+  test(`${name}: a fade is not cut where the piece being played ends`, async () => {
+    const { log, clock, FakeContext } = soundOutput()
+    await opened(create, FakeContext, (audio) => {
+      audio.play(new Int16Array(12_000)) // 20.2 to 20.7
+      audio.play(new Int16Array(12_000))
+      clock.run(20.67)
+      log.length = 0
+      audio.fadeOut!(150)
+      clock.run(22)
+      assert.deepEqual(
+        log.filter((line) => line.includes(' off ')),
+        ['gain 1 off at 20.820'],
+      )
+    })
   })

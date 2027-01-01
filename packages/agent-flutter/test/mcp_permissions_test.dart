@@ -178,6 +178,54 @@ void main() {
     expect(servers.server('files'), isNull);
   });
 
+  testWidgets('what closes a server\'s connection asks the host first, what opens it does not', (
+    tester,
+  ) async {
+    final servers = await connected(tester, FakeMcp([toolOf('look')]));
+    final asked = <String>[];
+    var answer = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: McpServersPanel(
+              servers: servers,
+              offerApps: true,
+              scrolls: false,
+              confirmClose: (_, server) async {
+                asked.add(server.name);
+                return answer;
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> flip(String key) async {
+      await press(tester, find.byKey(ValueKey(key)));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+    }
+
+    McpServerSpec spec() => servers.server('files')!.spec;
+    // Refused: nothing changes.
+    await flip('mcp-enabled-files');
+    expect(asked, ['files']);
+    expect(spec().enabled, isTrue);
+    // Allowed: made. Turned on again: not asked.
+    answer = true;
+    await flip('mcp-enabled-files');
+    expect(spec().enabled, isFalse);
+    await flip('mcp-enabled-files');
+    expect((asked.length, spec().enabled), (2, true));
+    // Its apps, on then off: only off is asked.
+    await flip('mcp-apps-files');
+    expect((asked.length, spec().apps), (2, true));
+    await flip('mcp-apps-files');
+    expect((asked.length, spec().apps), (3, false));
+  });
+
   testWidgets('a tool for the server\'s app only is marked, and has its permission', (
     tester,
   ) async {

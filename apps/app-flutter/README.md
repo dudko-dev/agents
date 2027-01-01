@@ -1409,8 +1409,8 @@ Tasks go on when the conversation ends, when another screen covers the chat or a
 read, while the app is open; they can be stopped from the list, and their questions are answered
 in the chat. On a phone they run while the system lets the app run in the background, as the
 chat's answer does. Whatever ends the chat's answers ends them too: removing a key, a server or an
-MCP server, connecting an agent on a server, a restore, Delete everything, a withdrawn consent and
-quitting.
+MCP server, switching an MCP server (or its skills or apps) off or signing out of it, connecting an
+agent on a server, a restore, Delete everything, a withdrawn consent and quitting.
 
 Before the first conversation that sends sound to a provider the app asks, naming who gets the
 sound and who reads the answers. That permission is kept in this setting, apart from the consent
