@@ -3,6 +3,7 @@ import { Code } from 'astro-expressive-code/components'
 import Base from '../layouts/Base.astro'
 import AgentRun from '../components/AgentRun.astro'
 import GraphRun from '../components/GraphRun.astro'
+import VoiceModes from '../components/VoiceModes.astro'
 import {
   CHROME_STORE,
   DESCRIPTION,
@@ -407,6 +408,8 @@ const websiteLd = {
       <GraphRun />
     </div>
   </section>
+
+  <VoiceModes />
 
   <section class="section" aria-labelledby="features-title">
     <div class="wrap">
