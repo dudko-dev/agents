@@ -972,7 +972,6 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                     let mut site_call = None;
                     // Whether the person allowed the call as one that can be undone.
                     let mut told = false;
-                    let mut refused = own.refused;
                     if !builtin {
                         // A site off the allow list is its own question, before the tool's. A
                         // call whose own question was shown, or whose site is refused, is not
@@ -989,7 +988,6 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                                 journal: call.as_ref(),
                             };
                             let (verdict, asked) = asker.ask(consent, &ctx.cancel).await?;
-                            refused |= matches!(verdict, Some(SiteVerdict::Refused(_)));
                             covered = asked || matches!(verdict, Some(SiteVerdict::Refused(_)));
                             site_call = Some(SiteCall {
                                 name: name.clone(),
@@ -1089,7 +1087,7 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                     // A call that may change something is on the undo journal from here: once
                     // the task was undone it is not made at all.
                     let open = match &shared.undo {
-                        Some(undo) if !read_only && !refused => Some(undo.begin(
+                        Some(undo) if !read_only => Some(undo.begin(
                             &name,
                             label.as_deref(),
                             undo_check.is_some(),

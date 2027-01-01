@@ -871,6 +871,18 @@ async fn guard_a_file_that_cannot_be_read_is_not_called_undoable() {
 }
 
 #[tokio::test]
+async fn guard_a_call_the_person_refused_is_not_on_the_journal() {
+    let (_server, mut config) = scripted(vec![("send", json!({}))], Arc::default()).await;
+    config.tools.insert("send".into(), host_tool(false));
+    let asked = asks(&mut config, false, |_| {});
+    let desk = desk();
+    run(config, Some(desk.open("t"))).await;
+    assert_eq!(asked.lock().unwrap().len(), 1);
+    let plan = desk.undoable("t").unwrap();
+    assert!(plan.irreversible.is_empty(), "{plan:?}");
+}
+
+#[tokio::test]
 async fn guard_a_call_that_only_reads_is_not_called_undoable() {
     let (_server, mut config) = scripted(vec![("peek", json!({}))], Arc::default()).await;
     config.tools.insert(
