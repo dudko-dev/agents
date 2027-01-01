@@ -10,8 +10,11 @@
   that cannot be undone. A consent request says `undoable: true` for a call that can be undone.
   A change that was not made is not undone and one that may not have been made is never acted on;
   writes of one file with nothing between them go back as one; what your rules refuse
-  (`UndoDenies`) is not put back. Kept in memory only; without a journal nothing is kept and what a model is sent is unchanged
-  (README, "Undoing what a task did").
+  (`UndoDenies`) is kept back with the earlier changes of its thing. Kept in memory only; without
+  a journal nothing is kept and what a model is sent is unchanged (README, "Undoing what a task
+  did").
+- `SkillStore::removes_only_what_it_saved` (default `false`, `true` for `MemorySkillStore`): a new
+  or forgotten lesson is undoable only in a store that says so.
 - For code that builds or matches these public types field by field: `RunOptions` gains `undo`,
   `ToolApprovalRequest` gains `undoable`, and `AgentEvent::ToolApprovalRequested` gains `undoable`.
 

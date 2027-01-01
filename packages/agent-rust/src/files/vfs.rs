@@ -10,7 +10,7 @@ use base64::engine::general_purpose::STANDARD as B64;
 use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock, Weak};
 
 /// A file of the workspace (`VirtualFile`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -224,15 +224,35 @@ pub struct VirtualFileSystem {
     namespace: String,
     max_file_bytes: u64,
     now: Arc<dyn Fn() -> u64 + Send + Sync>,
+    /// What is kept of its workspace, once something asked for it.
+    workspace: OnceLock<Arc<Workspace>>,
+}
+
+/// What the file tools and an undo keep of one workspace: two file systems over one store and
+/// namespace are the same files, and share it.
+#[derive(Default)]
+struct Workspace {
     /// One turn per path that is being changed.
-    turns: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    turns: Mutex<HashMap<String, Arc<tokio::sync::RwLock<()>>>>,
     /// A version an undo put back has a new time: the times it had before.
     put_back: Mutex<HashMap<String, PutBack>>,
 }
 
+/// The workspaces some file system holds, by their store and namespace.
+static WORKSPACES: LazyLock<Mutex<HashMap<(usize, String), Weak<Workspace>>>> =
+    LazyLock::new(Mutex::default);
+
 struct PutBack {
     now: u64,
     was: HashSet<u64>,
+}
+
+/// A change's turn at a path ([`VirtualFileSystem::turn`]): held while it is made.
+pub(crate) enum Turn {
+    /// With others of its kind: nothing of it is kept for an undo.
+    Shared(#[allow(dead_code)] tokio::sync::OwnedRwLockReadGuard<()>),
+    /// By itself.
+    Alone(#[allow(dead_code)] tokio::sync::OwnedRwLockWriteGuard<()>),
 }
 
 impl std::fmt::Debug for VirtualFileSystem {
@@ -258,20 +278,21 @@ impl VirtualFileSystem {
             namespace: "default".into(),
             max_file_bytes: 10 * 1024 * 1024,
             now: Arc::new(crate::util::now_ms),
-            turns: Mutex::default(),
-            put_back: Mutex::default(),
+            workspace: OnceLock::new(),
         }
     }
 
     /// Keep the files in `store`.
     pub fn with_store(mut self, store: Arc<dyn VfsStore>) -> Self {
         self.store = store;
+        self.workspace = OnceLock::new();
         self
     }
 
     /// Isolates several file systems in one store.
     pub fn with_namespace(mut self, namespace: impl Into<String>) -> Self {
         self.namespace = namespace.into();
+        self.workspace = OnceLock::new();
         self
     }
 
@@ -348,18 +369,55 @@ impl VirtualFileSystem {
         self.store.get(&self.key(&p)).await
     }
 
-    /// Changes of one path run one after the other - the file tools', a program's and an undo's:
-    /// hold what this gives back while you change it. `None` for a path the file system refuses
-    /// itself.
-    pub(crate) async fn turn(&self, path: &str) -> Option<tokio::sync::OwnedMutexGuard<()>> {
+    /// Which store the files are in.
+    fn store_id(&self) -> usize {
+        Arc::as_ptr(&self.store).cast::<()>() as usize
+    }
+
+    fn workspace(&self) -> &Workspace {
+        self.workspace.get_or_init(|| {
+            let mut all = WORKSPACES.lock().unwrap();
+            all.retain(|_, workspace| workspace.strong_count() > 0);
+            let key = (self.store_id(), self.namespace.clone());
+            if let Some(workspace) = all.get(&key).and_then(Weak::upgrade) {
+                return workspace;
+            }
+            let workspace = Arc::default();
+            all.insert(key, Arc::downgrade(&workspace));
+            workspace
+        })
+    }
+
+    /// Which thing a file is, for an undo: the same path of another workspace is another.
+    pub(crate) fn thing_key(&self, path: &str) -> String {
+        let (store, namespace) = (self.store_id(), &self.namespace);
+        format!("{store:x}:{}:{namespace}{path}", namespace.len())
+    }
+
+    /// Changes of one file of the workspace - the file tools', a program's and an undo's - wait
+    /// for each other where one of them is kept for an undo (`kept`): hold what this gives back
+    /// while you change it. With none such at work, a change starts at once. `None` for a path
+    /// the file system refuses itself.
+    pub(crate) async fn turn(&self, path: &str, kept: bool) -> Option<Turn> {
         let key = normalize_path(path).ok()?;
-        let turn = self.turns.lock().unwrap().entry(key).or_default().clone();
-        Some(turn.lock_owned().await)
+        let turn = self
+            .workspace()
+            .turns
+            .lock()
+            .unwrap()
+            .entry(key)
+            .or_default()
+            .clone();
+        Some(if kept {
+            Turn::Alone(turn.write_owned().await)
+        } else {
+            Turn::Shared(turn.read_owned().await)
+        })
     }
 
     /// `file`, just written, is the version that was written at `was`.
     pub(crate) fn note_put_back(&self, file: &VirtualFile, was: u64) {
-        let mut paths = self.put_back.lock().unwrap();
+        let mut paths = self.workspace().put_back.lock().unwrap();
         let known = paths.entry(file.path.clone()).or_insert_with(|| PutBack {
             now: file.updated_at,
             was: HashSet::new(),
@@ -376,6 +434,7 @@ impl VirtualFileSystem {
     pub(crate) fn was_written_at(&self, file: &VirtualFile, at: u64) -> bool {
         file.updated_at == at
             || self
+                .workspace()
                 .put_back
                 .lock()
                 .unwrap()

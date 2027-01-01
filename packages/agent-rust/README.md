@@ -1357,6 +1357,15 @@ words - put back like any other; anything else - "cannot be undone, may have tak
 deletion that failed is never taken as made: a file that is gone may be your own doing, and is not
 brought back. A lesson whose write failed is judged by its store the same way.
 
+A file is one thing by its workspace and its path: one path in two stores, or in two namespaces of
+one, is two files, and two `VirtualFileSystem`s given the same store (one `Arc`) and namespace are
+the same workspace.
+
+**Lessons of your own store.** Writing over a lesson is undoable with any `SkillStore`. A new
+lesson goes back by `remove` and a forgotten one by `save`, and what your `remove` takes with it
+cannot be known here: such a change is undoable only when the store says
+`removes_only_what_it_saved` (`MemorySkillStore` does).
+
 **Your own tool.** Say before a call whether it can be undone, and record each change before you
 make it. The way back compares what is there with what the change left, and puts the earlier
 version back only when they are the same:
@@ -1405,11 +1414,17 @@ fn rename_card(cards: Cards) -> AgentTool {
             Ok(json!("renamed"))
         }
     });
-    with_undo(tool, |_, room| async move { room.fits(1_000) })
+    with_undo(tool, |input: Value, room| async move {
+        let name = format!("card {}", input["id"].as_str().unwrap_or_default());
+        room.fits(1_000, TaskUndoKind::Other, &name)
+    })
 }
 ```
 
-The mark is a promise: a change the tool makes and does not record is taken as not made.
+The mark is a promise: a change the tool makes and does not record is taken as not made. The
+check is asked of the thing the call will record, by its kind and name (`fits`), or of the change
+itself where it has a key or a way back of its own (`fits_of`): a thing with a version that was let
+go takes no more.
 
 `record` answers with an `UndoRecord`. Where the tool learns what came of the change, say it:
 `settle(UndoMade::Made)`, `NotMade` (dropped from the journal) or `Unknown` (never undone, and
@@ -1428,8 +1443,9 @@ way back takes counts too: where your rules refuse `fs_delete`, writing a new fi
 undoable, and writing one that was there is.
 
 **What your rules refuse** is not put back behind their back: give `undoable` and `undo` an
-`UndoDenies` (`Arc::new(|tool| …)`, `true` for a tool you refuse). A thing with a step that takes
-such a tool is left whole and listed as `denied`.
+`UndoDenies` (`Arc::new(|tool| …)`, `true` for a tool you refuse). A change that takes such a tool
+is kept back, and so are the earlier changes of its thing, which are reached only through it; the
+later ones go back. The thing is listed as `denied`, and as `partly` when some of it went back.
 
 **An undo** stops the task's runs first and waits for them (`wait_ms`), then puts back its own
 changes, the last first. The task is closed: it changes nothing more, and a run given its journal
@@ -1437,17 +1453,18 @@ afterwards is cancelled. The report is built from what was found and done, by no
 `already` (as before), `partly` (some of a thing's changes went back and others did not: it is
 neither as before the task nor as the task left it), `changed` (not as the task left it - changed
 since by the person or another task, or the task's write failed: left as it is. What looks as
-before only because a later task changed it is `changed` too, and is judged again once that task is
-undone), `busy` (a call of the task is still changing it, or wrote to it after the plan was read:
-left alone, ask again), `denied`, `unavailable`, `failed` (another `undo` tries again), `lost` (no earlier
-version kept: the thing is left as it is, and an older version of it is not put in its place),
-`irreversible`, and `before` (changes an earlier undo put back, not touched again).
+before only because a later task changed it is `changed` too, and is judged again once that task
+is undone), `busy` (a call of the task is still changing it, or wrote to it after the plan was
+read: left alone, ask again), `denied`, `unavailable`, `failed` (another `undo` calls the way back
+again, so have yours look at what is there before it acts), `lost` (no earlier version kept: the
+thing is left as it is, and an older version of it is not put in its place), `irreversible`, and
+`before` (changes an earlier undo put back, not touched again).
 `render_task_undo` says it in English. `desk.undone(id)` is set once an undo has put something
 back: how many changes went back and how many did not.
 
 **Limits.** In memory only: after a restart nothing can be undone. 8 000 000 characters of saved
 versions a task, 24 000 000 in all, 200 changes a task, 24 hours (`TaskUndoOptions`);
-`drop_task` lets go of a task you no longer have. The journal is the host's: `undo` asks nobody, so
+`drop_task` lets go of a task you no longer have, and dropping the desk lets go of all. The journal is the host's: `undo` asks nobody, so
 ask the person first, and give it the plan you showed them, so that nothing written after that is
 taken back unseen. The undo goes straight to the file system and the skill store - it does not
 pass the consent gate, and it emits no event.

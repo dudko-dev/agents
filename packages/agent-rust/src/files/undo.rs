@@ -95,7 +95,7 @@ fn way_back(
         move || {
             let (vfs, path, change) = (vfs.clone(), path.clone(), change.clone());
             async move {
-                let _turn = vfs.turn(&path).await;
+                let _turn = vfs.turn(&path, true).await;
                 let at = *change.written_at.lock().unwrap();
                 let before = change.before.as_deref();
                 back(&vfs, &path, before, change.body.as_deref(), at).await
@@ -130,7 +130,9 @@ fn way_back(
             (!between).then(|| way_back(&vfs, &path, read.clone(), both, &names))
         }
     };
-    let mut out = UndoableChange::new(TaskUndoKind::File, path, size, undo).joining(change, join);
+    let mut out = UndoableChange::new(TaskUndoKind::File, path, size, undo)
+        .with_key(vfs.thing_key(path))
+        .joining(change, join);
     out.inverse = inverse;
     out
 }
@@ -210,7 +212,9 @@ pub(crate) async fn change_file<T: Happened>(
     let before = match vfs.read(&path).await {
         Ok(before) => before.map(Arc::new),
         Err(_) => {
-            let kept = undo.record_told(UndoableChange::lost(TaskUndoKind::File, path), told)?;
+            let key = vfs.thing_key(&path);
+            let lost = UndoableChange::lost(TaskUndoKind::File, path).with_key(key);
+            let kept = undo.record_told(lost, told)?;
             let out = change.await;
             if let Ok(out) = &out {
                 kept.settle(made(out));

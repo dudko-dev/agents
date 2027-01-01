@@ -230,8 +230,12 @@ impl UndoRoom {
         }
     }
 
-    pub fn fits(&self, size: usize) -> bool {
-        self.journal.place(size, None).is_some()
+    /// Whether saved versions of this many characters fit now, as the way back of the thing
+    /// `record` will be told of by this kind and name: one with a version that was let go takes
+    /// no more. For a thing with a key, or a way back the rules may refuse, ask
+    /// [`UndoRoom::fits_of`].
+    pub fn fits(&self, size: usize, kind: TaskUndoKind, name: &str) -> bool {
+        self.fits_of(size, &UndoableChange::lost(kind, name))
     }
 
     /// Whether they fit as the way back of `change`. A thing with a version that was let go
@@ -286,9 +290,9 @@ pub struct ToolUndo {
 }
 
 impl ToolUndo {
-    /// Whether saved versions of this many characters fit now.
-    pub fn fits(&self, size: usize) -> bool {
-        UndoRoom::of(self.call.journal.clone()).fits(size)
+    /// Whether saved versions of this many characters fit now ([`UndoRoom::fits`]).
+    pub fn fits(&self, size: usize, kind: TaskUndoKind, name: &str) -> bool {
+        UndoRoom::of(self.call.journal.clone()).fits(size, kind, name)
     }
 
     /// The same for the way back of `change` ([`UndoRoom::fits_of`]).
@@ -609,16 +613,21 @@ impl State {
             .any(|u| matches!(u, Unsettled::Awaiting { thing, .. } if thing.id == *id))
     }
 
-    /// The things the rules refuse to put back.
-    fn refused(&self, denies: Option<&UndoDenies>) -> HashSet<ThingId> {
+    /// The changes the rules do not let it put back, by number: one that takes a refused tool,
+    /// and every earlier one of its thing, which is reached only through it. Later ones go back.
+    fn refused(&self, denies: Option<&UndoDenies>) -> HashSet<u64> {
         let Some(denies) = denies else {
             return HashSet::new();
         };
-        self.changes
-            .iter()
-            .filter(|c| c.tools.iter().any(|tool| denies(tool)))
-            .map(|c| c.thing.id.clone())
-            .collect()
+        let mut blocked: HashSet<&ThingId> = HashSet::new();
+        let mut refused = HashSet::new();
+        for c in self.changes.iter().rev() {
+            if blocked.contains(&c.thing.id) || c.tools.iter().any(|tool| denies(tool)) {
+                blocked.insert(&c.thing.id);
+                refused.insert(c.n);
+            }
+        }
+        refused
     }
 
     fn fixed_mut(&mut self, tool: &str, label: Option<&str>) -> &mut Fixed {
@@ -922,7 +931,7 @@ impl Journal {
                 if busy.iter().any(|thing| thing.id == c.thing.id) {
                     continue;
                 }
-                if refused.contains(&c.thing.id) {
+                if refused.contains(&c.n) {
                     denied.push(c.thing.clone());
                     continue;
                 }
@@ -965,6 +974,7 @@ impl Journal {
             .chain(&failed)
             .chain(&changed)
             .chain(&unavailable)
+            .chain(&denied)
             .chain(&st.lost)
             .map(|thing| &thing.id)
             .collect();
@@ -983,7 +993,14 @@ impl Journal {
             .collect();
         let partly = pick(&in_part);
         let busy = pick(&busy);
-        let denied = pick(&denied);
+        // Named also where later changes of it went back: what the rules keep is told.
+        pick(&denied);
+        let mut seen = HashSet::new();
+        let denied: Vec<TaskUndoItem> = denied
+            .iter()
+            .filter(|thing| seen.insert(&thing.id))
+            .map(|thing| thing.item.clone())
+            .collect();
         let failed = pick(&failed);
         let changed = pick(&changed);
         let unavailable = pick(&unavailable);
@@ -1061,6 +1078,10 @@ impl CallUndo {
                 Some((joined, n)) => (joined, st.changes.iter().position(|c| c.n == n)),
                 None => (change.clone(), None),
             };
+            // Only a new change is asked to join. What is kept holds no way to, and with it no
+            // version between the first and the last.
+            let mut source = source;
+            source.join = None;
             let freed = replaced.map_or(0, |at| st.changes[at].size);
             if let Some(undo) = source.undo.clone()
                 && journal.budget.reserve(freed, place.size)
@@ -1426,7 +1447,8 @@ impl UndoDesk {
         let journal = self.0.of(id)?;
         let st = journal.state.lock().unwrap();
         let refused = st.refused(denies);
-        let mut seen: HashSet<&ThingId> = HashSet::new();
+        // A thing is in both lists where later changes of it go back and earlier ones do not.
+        let mut seen: HashSet<(bool, &ThingId)> = HashSet::new();
         let mut items: Vec<TaskUndoItem> = vec![];
         let mut denied: Vec<TaskUndoItem> = vec![];
         let mut tools: Vec<String> = vec![];
@@ -1435,8 +1457,8 @@ impl UndoDesk {
             if st.waiting(&c.thing.id) {
                 continue;
             }
-            let offered = !refused.contains(&c.thing.id);
-            if seen.insert(&c.thing.id) {
+            let offered = !refused.contains(&c.n);
+            if seen.insert((offered, &c.thing.id)) {
                 let list = if offered { &mut items } else { &mut denied };
                 list.push(c.thing.item.clone());
             }
@@ -1580,7 +1602,7 @@ pub fn render_task_undo(report: &TaskUndoReport) -> String {
     });
     say(&report.partly, &|n| {
         format!(
-            "Put back only in part, so not as it was before the task (the rest had been changed since, or could not be put back): {n}."
+            "Put back only in part, so not as it was before the task (the rest had been changed since, is not allowed by the rules here, or could not be put back): {n}."
         )
     });
     say(&report.changed, &|n| {
@@ -1695,6 +1717,72 @@ mod tests {
     }
 
     #[test]
+    fn guard_fits_is_judged_for_the_thing_asked_about() {
+        let desk = desk(TaskUndoOptions {
+            max_task_chars: Some(10),
+            ..Default::default()
+        });
+        let taken = Arc::new(AtomicU32::new(0));
+        let journal = desk.open("t");
+        // Too large: every version of it is let go.
+        call(&journal, back("/gone", 11, &taken)).unwrap();
+        assert!(!room(&journal).fits(1, TaskUndoKind::File, "/gone"));
+        assert!(room(&journal).fits(1, TaskUndoKind::File, "/other"));
+        assert!(room(&journal).fits(1, TaskUndoKind::Lesson, "/gone"));
+        let open = journal
+            .begin("fs_write", Some("fs_write"), true, false, None)
+            .unwrap();
+        assert!(!open.handle().fits(1, TaskUndoKind::File, "/gone"));
+        open.end(true);
+    }
+
+    #[test]
+    fn guard_a_kept_change_holds_no_way_to_join() {
+        let desk = desk(TaskUndoOptions::default());
+        let journal = desk.open("t");
+        // What a join reads of the versions between lives in the way to join.
+        let held = [Arc::new(()), Arc::new(())];
+        let joining = |held: Arc<()>| {
+            let nothing = || async { Ok(UndoOutcome::Undone) };
+            UndoableChange::new(TaskUndoKind::File, "/a", 1, nothing).joining((), move |_| {
+                let held = held.clone();
+                Some(
+                    UndoableChange::new(TaskUndoKind::File, "/a", 1, nothing).joining(
+                        (),
+                        move |_| {
+                            let _held = &held;
+                            None
+                        },
+                    ),
+                )
+            })
+        };
+        call(&journal, joining(held[0].clone())).unwrap();
+        assert_eq!(Arc::strong_count(&held[0]), 1, "the first change's");
+        call(&journal, joining(held[1].clone())).unwrap();
+        assert_eq!(Arc::strong_count(&held[1]), 1, "the joined change's");
+    }
+
+    #[tokio::test]
+    async fn guard_a_desk_nothing_holds_takes_its_versions_with_it() {
+        let desk = desk(TaskUndoOptions::default());
+        let journal = desk.open("t");
+        let version = Arc::new(());
+        let held = version.clone();
+        let change = UndoableChange::new(TaskUndoKind::File, "/a", 1, move || {
+            let _held = &held;
+            async { Ok(UndoOutcome::Undone) }
+        });
+        call(&journal, change).unwrap();
+        // The watch for expiry is on, and holds nothing while it waits.
+        tokio::task::yield_now().await;
+        assert_eq!(Arc::strong_count(&version), 2);
+        drop(journal);
+        drop(desk);
+        assert_eq!(Arc::strong_count(&version), 1);
+    }
+
+    #[test]
     fn guard_a_limit_of_zero_is_refused() {
         let zero = [
             TaskUndoOptions {
@@ -1775,8 +1863,11 @@ mod tests {
         // Over the task's room.
         call(&a, back("/a2", 1, &taken)).unwrap();
         assert_eq!(names(&desk.undoable("a", None).unwrap().lost), ["/a2"]);
-        assert!(room(&b).fits(40));
-        assert!(!room(&b).fits(41), "the tasks share max_chars");
+        assert!(room(&b).fits(40, TaskUndoKind::File, "/new"));
+        assert!(
+            !room(&b).fits(41, TaskUndoKind::File, "/new"),
+            "the tasks share max_chars"
+        );
         call(&b, back("/b", 41, &taken)).unwrap();
         assert_eq!(names(&desk.undoable("b", None).unwrap().lost), ["/b"]);
         assert_eq!(held(&desk), 60);
@@ -2097,7 +2188,7 @@ mod tests {
         desk.forget_undo(Some("a"));
         assert_eq!(held(&desk), 3);
         call(&a, back("/a2", 3, &taken)).unwrap();
-        assert!(!room(&a).fits(0));
+        assert!(!room(&a).fits(0, TaskUndoKind::File, "/new"));
         desk.forget_undo(None);
         assert_eq!(held(&desk), 0);
         let report = desk.undo("a", None, None).await.unwrap();
@@ -2184,7 +2275,8 @@ mod tests {
         let at_once: UndoCheck =
             Arc::new(|_, _| -> BoxFuture<'static, bool> { panic!("before it returns a future") });
         assert!(!journal.asking(at_once, Value::Null, None, None)().await);
-        let yes: UndoCheck = Arc::new(|_, room| async move { room.fits(1) }.boxed());
+        let yes: UndoCheck =
+            Arc::new(|_, room| async move { room.fits(1, TaskUndoKind::File, "/new") }.boxed());
         assert!(journal.asking(yes, Value::Null, None, None)().await);
     }
 
@@ -2441,7 +2533,7 @@ mod tests {
         assert_eq!(
             render_task_undo(&report),
             "Put back as before the task: 1 thing. As before the task already: 1 thing. \
-Put back only in part, so not as it was before the task (the rest had been changed since, or could not be put back): 2 things. \
+Put back only in part, so not as it was before the task (the rest had been changed since, is not allowed by the rules here, or could not be put back): 2 things. \
 Not put back, because it is not as the task left it (changed since, or its write failed): 1 thing, left as it is now. \
 Still being written, or written just now, so not put back yet: 1 thing. Ask again in a moment. \
 Could not be put back, an error: 1 thing. \

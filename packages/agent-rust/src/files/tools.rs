@@ -13,7 +13,8 @@ use crate::tools::tool::{AgentTool, ToolCallContext, ToolSet, define_tool};
 use crate::undo::{FileToolNames, tool_undo_of, with_undo};
 use crate::util::{len16, take16};
 use serde_json::{Value, json};
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 /// What one of these tools does, and on which file system (`FileToolBinding`): `op` is `list`,
 /// `read`, `write` or `delete`.
@@ -292,6 +293,8 @@ pub fn create_file_tools(vfs: Arc<VirtualFileSystem>, opts: &FileToolsOptions) -
     if opts.read_only {
         return tools;
     }
+    // Writes to one path run one after another: an append is a read and then a write.
+    let queues: Arc<Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>> = Arc::default();
     let (fs, names_made) = (vfs.clone(), made.clone());
     tools.insert(
         format!("{p}write"),
@@ -316,15 +319,22 @@ pub fn create_file_tools(vfs: Arc<VirtualFileSystem>, opts: &FileToolsOptions) -
                     "additionalProperties": false
                 }),
                 move |input: Value, ctx: ToolCallContext| {
-                    let (fs, made) = (fs.clone(), names_made.clone());
+                    let (fs, made, queues) = (fs.clone(), names_made.clone(), queues.clone());
                     async move {
                         let path = text_arg(&input, "path");
                         let content = text_arg(&input, "content");
                         let mime_type = input.get("mimeType").and_then(Value::as_str).map(str::to_string);
                         let append = input.get("append") == Some(&Value::Bool(true));
-                        // Changes of one path run one after another: an append is a read and
-                        // then a write.
-                        let _turn = fs.turn(&path).await;
+                        // A path the file system refuses is refused by the write itself.
+                        let lock = normalize_path(&path).ok().map(|key| {
+                            queues.lock().unwrap().entry(key).or_default().clone()
+                        });
+                        let _queued = match &lock {
+                            Some(l) => Some(l.lock().await),
+                            None => None,
+                        };
+                        let undo = tool_undo_of(&ctx);
+                        let _turn = fs.turn(&path, undo.is_some()).await;
                         let mut body = content;
                         if append && let Some(before) = fs.read(&path).await? {
                             if before.encoding == "base64" {
@@ -335,7 +345,6 @@ pub fn create_file_tools(vfs: Arc<VirtualFileSystem>, opts: &FileToolsOptions) -
                             }
                             body = before.content + &body;
                         }
-                        let undo = tool_undo_of(&ctx);
                         let names = named(ctx.run.as_ref().and_then(|r| r.file_names(&fs)), &made);
                         let write = fs.write(&path, body.as_str(), mime_type.as_deref(), None);
                         let info = change_file(
@@ -381,8 +390,8 @@ pub fn create_file_tools(vfs: Arc<VirtualFileSystem>, opts: &FileToolsOptions) -
                         let (fs, made) = (fs.clone(), names_made_too.clone());
                         async move {
                             let path = text_arg(&input, "path");
-                            let _turn = fs.turn(&path).await;
                             let undo = tool_undo_of(&ctx);
+                            let _turn = fs.turn(&path, undo.is_some()).await;
                             let mounted = ctx.run.as_ref().and_then(|r| r.file_names(&fs));
                             let names = named(mounted, &made);
                             let delete = fs.delete(&path);

@@ -211,10 +211,10 @@ pub async fn serve_file_call(
                 }
                 None => false,
             };
-            let _turn = files.vfs.turn(&path).await;
             // An undo of this write needs what the write tool needs, not the program's tool
             // alone.
             let undo = run.and_then(|r| r.undo.as_ref()).map(|u| u.under(write));
+            let _turn = files.vfs.turn(&path, undo.is_some()).await;
             let written = files.vfs.write(&path, content.clone(), None, None);
             let info = change_file(
                 &files.vfs,

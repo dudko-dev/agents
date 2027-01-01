@@ -31,6 +31,13 @@ pub trait SkillStore: Send + Sync {
     async fn save(&self, skill: Skill) -> Result<()>;
     /// `true` when there was such a lesson.
     async fn remove(&self, name: &str) -> Result<bool>;
+    /// `remove` takes away only what `save` wrote, and `save` brings a removed lesson back
+    /// whole. Only then can an undo take back a lesson that was new in the task, or one it
+    /// forgot; [`MemorySkillStore`] is such a store. One whose `remove` takes a whole folder is
+    /// not.
+    fn removes_only_what_it_saved(&self) -> bool {
+        false
+    }
 }
 
 /// Lessons kept in memory: they live as long as the store.
@@ -54,6 +61,9 @@ impl SkillStore for MemorySkillStore {
     }
     async fn remove(&self, name: &str) -> Result<bool> {
         Ok(self.0.lock().unwrap().remove(name).is_some())
+    }
+    fn removes_only_what_it_saved(&self) -> bool {
+        true
     }
 }
 
@@ -452,11 +462,18 @@ impl Notebook {
         let Some(undo) = undo else {
             return Ok(None);
         };
-        // A version the notebook cannot read is none to go back to.
+        // A version the notebook cannot read is none to go back to, and neither is one the store
+        // could not put back whole.
         let stored = stored_as(&*self.store, name)
             .await
             .and_then(|stored| stored.clone().map(lesson_of).transpose().map(|_| stored));
-        let Ok(before) = stored else {
+        let whole = |before: &Option<Skill>| self.restorable(before.as_ref(), after.is_none());
+        if let Ok(None) = stored
+            && after.is_none()
+        {
+            return Ok(None);
+        }
+        let Some(before) = stored.ok().filter(whole) else {
             let record = undo.record(UndoableChange::lost(TaskUndoKind::Lesson, name))?;
             return Ok(Some(Told {
                 record,
@@ -519,12 +536,20 @@ impl Notebook {
         told.record.settle(how);
     }
 
+    /// Can the store put the lesson back as it was (`before`)? A new one goes back by `remove`,
+    /// a forgotten one by `save`: what another's `remove` takes with it cannot be known.
+    fn restorable(&self, before: Option<&Skill>, forgetting: bool) -> bool {
+        (before.is_some() && !forgetting) || self.store.removes_only_what_it_saved()
+    }
+
     /// Could a change of the lesson `name` be undone as things are?
-    async fn takes_undo(&self, name: &str, room: &UndoRoom) -> bool {
+    async fn takes_undo(&self, name: &str, forgetting: bool, room: &UndoRoom) -> bool {
         let Ok(before) = stored_as(&*self.store, name).await else {
             return false;
         };
-        if before.clone().map(lesson_of).transpose().is_err() {
+        if before.clone().map(lesson_of).transpose().is_err()
+            || !self.restorable(before.as_ref(), forgetting)
+        {
             return false;
         }
         let inverse = if before.is_some() {
@@ -572,11 +597,11 @@ impl Notebook {
     /// `save_skill` and `forget_skill`: tools like any other, gated and counted.
     pub(crate) fn tools(self: &Arc<Self>) -> ToolSet {
         // Whether the change of the lesson a call names could be undone.
-        let undoable = |tool, named: fn(&Value) -> String| {
+        let undoable = |tool, named: fn(&Value) -> String, forgetting: bool| {
             let me = self.clone();
             with_undo(tool, move |input, room| {
                 let me = me.clone();
-                async move { me.takes_undo(&named(&input), &room).await }
+                async move { me.takes_undo(&named(&input), forgetting, &room).await }
             })
         };
         let saved: fn(&Value) -> String =
@@ -607,7 +632,7 @@ Saving the same name again updates your earlier lesson.",
                     async move { me.save(input, ctx).await }
                 },
             )
-            .prompt_hint("{ name: string, description: string, instructions: string, sources?: string[] }"), saved),
+            .prompt_hint("{ name: string, description: string, instructions: string, sources?: string[] }"), saved, false),
         );
         let me = self.clone();
         tools.insert(
@@ -638,7 +663,7 @@ Saving the same name again updates your earlier lesson.",
                     }
                 },
             )
-            .prompt_hint("{ name: string }"), |input| text_of(input, "name")),
+            .prompt_hint("{ name: string }"), |input| text_of(input, "name"), true),
         );
         tools
     }

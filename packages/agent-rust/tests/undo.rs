@@ -8,7 +8,7 @@ use common::{Reply, Seen, openai_json, openai_text, openai_tool_call, serve_with
 use dudko_agent::files::{
     FileToolsOptions, MemoryVfsStore, VfsStore, VirtualFile, VirtualFileSystem, create_file_tools,
 };
-use dudko_agent::skills::SkillFile;
+use dudko_agent::skills::{SkillFile, SkillOrigin};
 use dudko_agent::tools::approval::{
     ToolApprovalConfig, ToolApprovalMode, ToolPermission, ToolRules,
 };
@@ -139,6 +139,15 @@ impl VfsStore for Flaky {
         self.inner.put(key, file)
     }
     fn delete(&self, key: &str) -> BoxFuture<'_, dudko_agent::Result<()>> {
+        if self.hold.swap(false, Ordering::SeqCst) {
+            let key = key.to_string();
+            return async move {
+                self.held.notify_one();
+                self.go.notified().await;
+                self.inner.delete(&key).await
+            }
+            .boxed();
+        }
         if self.dels.swap(false, Ordering::SeqCst) {
             return async { Err(Error::msg("the store cannot delete")) }.boxed();
         }
@@ -638,6 +647,143 @@ async fn guard_a_file_that_cannot_be_read_before_has_no_way_back() {
     assert_eq!(text_of(&vfs, "/a.txt").await.unwrap(), "new");
 }
 
+/// Two workspaces over `/a.md`: the file tools of `fs_` and of `docs_`.
+fn mount_two(config: &mut AgentConfig, one: &Arc<VirtualFileSystem>, two: &Arc<VirtualFileSystem>) {
+    mount(config, one);
+    let options = FileToolsOptions {
+        prefix: "docs_".into(),
+        ..Default::default()
+    };
+    for (name, tool) in create_file_tools(two.clone(), &options) {
+        config.tools.insert(name, tool);
+    }
+}
+
+async fn run_two(
+    one: &Arc<VirtualFileSystem>,
+    two: &Arc<VirtualFileSystem>,
+    journal: Option<TaskUndoJournal>,
+    calls: Calls,
+) {
+    let (_server, mut config) = scripted(calls, Arc::default()).await;
+    mount_two(&mut config, one, two);
+    run(config, journal).await;
+}
+
+fn docs_write(content: &str) -> (&'static str, Value) {
+    ("docs_write", json!({"path": "/a.md", "content": content}))
+}
+
+#[tokio::test]
+async fn guard_one_path_in_two_workspaces_is_two_files() {
+    let store = Arc::new(MemoryVfsStore::new());
+    let shared = || VirtualFileSystem::new().with_store(store.clone());
+    for (how, one, two) in [
+        (
+            "two stores",
+            VirtualFileSystem::new(),
+            VirtualFileSystem::new(),
+        ),
+        (
+            "two namespaces of one store",
+            shared(),
+            shared().with_namespace("docs"),
+        ),
+    ] {
+        let (one, two) = (Arc::new(one), Arc::new(two));
+        put(&one, "/a.md", "of the first").await;
+        let desk = desk();
+        let calls = vec![delete("/a.md"), docs_write("of the second")];
+        run_two(&one, &two, Some(desk.open("t")), calls).await;
+        let report = undo(&desk, "t").await;
+        assert_eq!(names(&report.undone), ["/a.md", "/a.md"], "{how}");
+        assert_eq!(
+            text_of(&one, "/a.md").await.as_deref(),
+            Some("of the first"),
+            "{how}"
+        );
+        assert_eq!(text_of(&two, "/a.md").await, None, "{how}");
+    }
+}
+
+/// Two file systems over one store and namespace, each writing after the other by the clock.
+fn twice() -> (Arc<VirtualFileSystem>, Arc<VirtualFileSystem>) {
+    let store = Arc::new(MemoryVfsStore::new());
+    let time = Arc::new(AtomicU64::new(1));
+    let one = || {
+        let time = time.clone();
+        let vfs = VirtualFileSystem::new()
+            .with_store(store.clone())
+            .with_clock(move || time.fetch_add(1, Ordering::SeqCst));
+        Arc::new(vfs)
+    };
+    (one(), one())
+}
+
+#[tokio::test]
+async fn guard_one_workspace_reached_twice_is_one_file() {
+    let (one, two) = twice();
+    put(&one, "/a.md", "old").await;
+    let desk = desk();
+    let calls = vec![write("/a.md", "new"), docs_write("newer")];
+    run_two(&one, &two, Some(desk.open("t")), calls).await;
+    let plan = desk.undoable("t", None).unwrap();
+    assert_eq!(names(&plan.items), ["/a.md"]);
+    assert_eq!(names(&undo(&desk, "t").await.undone), ["/a.md"]);
+    assert_eq!(text_of(&one, "/a.md").await.as_deref(), Some("old"));
+}
+
+#[tokio::test]
+async fn guard_what_was_put_back_through_one_counts_through_the_other() {
+    let (one, two) = twice();
+    put(&one, "/a.md", "old").await;
+    let desk = desk();
+    let first = vec![write("/a.md", "first")];
+    run_two(&one, &two, Some(desk.open("first")), first).await;
+    let second = vec![docs_write("second")];
+    run_two(&one, &two, Some(desk.open("second")), second).await;
+    assert_eq!(names(&undo(&desk, "second").await.undone), ["/a.md"]);
+    // What the second undo put back is still the version the first task left.
+    assert_eq!(names(&undo(&desk, "first").await.undone), ["/a.md"]);
+    assert_eq!(text_of(&one, "/a.md").await.as_deref(), Some("old"));
+}
+
+#[tokio::test]
+async fn guard_a_file_once_unreadable_before_a_write_is_offered_no_way_back() {
+    let (vfs, store) = workspace();
+    let desk = desk();
+    store.gets.store(true, Ordering::SeqCst);
+    task(
+        &desk,
+        "t",
+        &vfs,
+        vec![write("/a.txt", "first"), write("/a.txt", "second")],
+    )
+    .await;
+    let report = undo(&desk, "t").await;
+    assert!(report.undone.is_empty(), "{report:?}");
+    assert_eq!(names(&report.lost), ["/a.txt"]);
+    assert_eq!(text_of(&vfs, "/a.txt").await.as_deref(), Some("second"));
+}
+
+/// With no journal at work, changes of one file through two sets of tools do not wait for each
+/// other: as without the feature.
+#[tokio::test]
+async fn guard_with_no_journal_a_write_that_hangs_holds_up_no_other() {
+    let (vfs, store) = workspace();
+    let (server, mut config) = scripted(vec![write("/a.md", "stuck")], Arc::default()).await;
+    mount(&mut config, &vfs);
+    store.hold.store(true, Ordering::SeqCst);
+    let stuck = tokio::spawn(run(config, None));
+    store.held.notified().await;
+    let other = vec![docs_write("other")];
+    let done = tokio::time::timeout(Duration::from_secs(10), run_two(&vfs, &vfs, None, other));
+    done.await.expect("the other write waited");
+    assert_eq!(text_of(&vfs, "/a.md").await.as_deref(), Some("other"));
+    assert!(!server.requests().is_empty());
+    stuck.abort();
+}
+
 #[tokio::test]
 async fn guard_no_path_leaves_the_workspace() {
     let (vfs, _) = workspace();
@@ -807,16 +953,25 @@ async fn guard_a_change_made_while_the_file_is_put_back_comes_after_it() {
             ),
         ]
     };
-    for (call, left) in calls()
+    let cases = calls()
         .into_iter()
-        .zip([Some("theirs"), None, Some("theirs")])
-    {
+        .zip([Some("theirs"), None, Some("theirs")]);
+    for ((call, left), again) in cases.flat_map(|case| [(case.clone(), false), (case, true)]) {
         let (vfs, store) = workspace();
         put(&vfs, "/a.txt", "old").await;
         let desk = desk();
         task(&desk, "t", &vfs, vec![write("/a.txt", "new")]).await;
         let (server, mut config) = scripted(vec![call.clone()], Arc::default()).await;
-        mount(&mut config, &vfs);
+        let reached = if again {
+            let time = AtomicU64::new(1000);
+            let second = VirtualFileSystem::new()
+                .with_store(store.clone())
+                .with_clock(move || time.fetch_add(1, Ordering::SeqCst));
+            Arc::new(second)
+        } else {
+            vfs.clone()
+        };
+        mount(&mut config, &reached);
         #[cfg(feature = "sandbox")]
         {
             config.sandbox = Some(Default::default());
@@ -837,6 +992,67 @@ async fn guard_a_change_made_while_the_file_is_put_back_comes_after_it() {
         assert_eq!(names(&undoing.await.unwrap().undone), ["/a.txt"]);
         other.await.unwrap();
         assert_eq!(text_of(&vfs, "/a.txt").await.as_deref(), left, "{call:?}");
+    }
+}
+
+/// Two changes of one file kept for an undo run one after the other: each reads the version the
+/// one before it left.
+#[tokio::test]
+async fn guard_two_changes_kept_for_an_undo_wait_for_each_other() {
+    let script = || {
+        (
+            "run_js",
+            json!({"code": "await fs.writeFile('/a.md', 'program'); 1"}),
+        )
+    };
+    let docs_delete = || ("docs_delete", json!({"path": "/a.md"}));
+    let mut pairs = vec![
+        (write("/a.md", "one"), docs_write("two")),
+        (delete("/a.md"), docs_delete()),
+    ];
+    if cfg!(feature = "sandbox") {
+        pairs.push((script(), script()));
+    }
+    for (first, second) in pairs {
+        let (vfs, store) = workspace();
+        put(&vfs, "/a.md", "old").await;
+        let desk = desk();
+        let journal = desk.open("t");
+        let start = async |call: (&'static str, Value)| {
+            let (server, mut config) = scripted(vec![call], Arc::default()).await;
+            mount_two(&mut config, &vfs, &vfs);
+            #[cfg(feature = "sandbox")]
+            {
+                config.sandbox = Some(Default::default());
+            }
+            (server, tokio::spawn(run(config, Some(journal.clone()))))
+        };
+        store.hold.store(true, Ordering::SeqCst);
+        let (_held_server, held) = start(first.clone()).await;
+        store.held.notified().await;
+        let (server, other) = start(second).await;
+        while server.requests().is_empty() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        store.go.notify_one();
+        held.await.unwrap();
+        other.await.unwrap();
+        let report = undo(&desk, "t").await;
+        assert_eq!(names(&report.undone), ["/a.md"], "{first:?}");
+        assert!(report.partly.is_empty(), "{first:?}: {report:?}");
+        assert_eq!(
+            text_of(&vfs, "/a.md").await.as_deref(),
+            Some("old"),
+            "{first:?}"
+        );
+        // The second deletion found nothing to delete: one change, not two.
+        if first.0 == "fs_delete" {
+            assert_eq!(report.before, 0);
+            assert!(report.already.is_empty(), "{report:?}");
+            let found = server.requests()[1].body.to_string();
+            assert!(found.contains("\\\"deleted\\\":false"), "{found}");
+        }
     }
 }
 
@@ -1205,6 +1421,100 @@ async fn guard_lessons_written_rewritten_and_forgotten_are_put_back() {
     let next = server.requests()[seen].body.to_string();
     assert!(next.contains("when gone-one is needed"));
     assert!(!next.contains("when new-one is needed"));
+}
+
+/// A store of the host's own: what its `remove` takes with it is known only from what it says.
+struct Own {
+    inner: Arc<MemorySkillStore>,
+    says: bool,
+}
+
+#[async_trait::async_trait]
+impl SkillStore for Own {
+    async fn list(&self) -> dudko_agent::Result<Vec<Skill>> {
+        self.inner.list().await
+    }
+    async fn save(&self, skill: Skill) -> dudko_agent::Result<()> {
+        self.inner.save(skill).await
+    }
+    async fn remove(&self, name: &str) -> dudko_agent::Result<bool> {
+        self.inner.remove(name).await
+    }
+    fn removes_only_what_it_saved(&self) -> bool {
+        self.says
+    }
+}
+
+#[tokio::test]
+async fn guard_a_new_or_forgotten_lesson_of_a_hosts_store_is_undone_only_when_the_store_says() {
+    for says in [false, true] {
+        let inner = two_lessons().await;
+        // `forget_skill` takes only a lesson the agent learned.
+        for mut skill in stored(&inner).await {
+            skill.origin = Some(SkillOrigin {
+                kind: "learned".into(),
+                at: 1,
+                revision: 1,
+                run_id: None,
+                sources: None,
+                fetched: None,
+            });
+            inner.save(skill).await.unwrap();
+        }
+        let mut rewritten = lesson("old-one");
+        rewritten["instructions"] = json!("another way that also worked well");
+        let calls = vec![
+            ("save_skill", lesson("new-one")),
+            ("forget_skill", json!({"name": "gone-one"})),
+            ("save_skill", rewritten),
+        ];
+        let (_server, mut config) = scripted(calls, Arc::default()).await;
+        config.learning = Some(learned(Arc::new(Own {
+            inner: inner.clone(),
+            says,
+        })));
+        let asked = asks(&mut config, true, |_| {});
+        let desk = desk();
+        run(config, Some(desk.open("t"))).await;
+        let told: Vec<bool> = asked.lock().unwrap().iter().map(|a| a.1).collect();
+        // Writing over a lesson takes no `remove`: that is undoable with any store.
+        assert_eq!(told, [says, says, true], "says: {says}");
+        let report = undo(&desk, "t").await;
+        if says {
+            assert_eq!(names(&report.undone), ["old-one", "gone-one", "new-one"]);
+            assert!(report.lost.is_empty(), "{report:?}");
+        } else {
+            assert_eq!(names(&report.undone), ["old-one"]);
+            assert_eq!(names(&report.lost), ["new-one", "gone-one"]);
+            assert!(lesson_text(&inner, "new-one").await.is_some());
+            assert_eq!(lesson_text(&inner, "gone-one").await, None);
+        }
+    }
+}
+
+#[tokio::test]
+async fn guard_a_refused_change_of_a_lesson_keeps_back_the_ones_before_it() {
+    let store = two_lessons().await;
+    let mut anew = lesson("one");
+    anew["instructions"] = json!("the steps written anew, which also worked");
+    let calls = vec![("save_skill", lesson("one")), ("save_skill", anew)];
+    let (_server, mut config) = scripted(calls, Arc::default()).await;
+    config.learning = Some(learned(store.clone()));
+    let asked = asks(&mut config, true, |_| {});
+    deny(&mut config, "forget_skill");
+    let desk = desk();
+    run(config, Some(desk.open("t"))).await;
+    // A new lesson is forgotten again, which the rules refuse; writing over it is taken back.
+    let told: Vec<bool> = asked.lock().unwrap().iter().map(|a| a.1).collect();
+    assert_eq!(told, [false, true]);
+    let no_forget = refusing("forget_skill");
+    let report = desk.undo("t", None, Some(&no_forget)).await.unwrap();
+    assert_eq!(names(&report.partly), ["one"]);
+    assert_eq!(names(&report.denied), ["one"]);
+    assert_eq!(
+        lesson_text(&store, "one").await.unwrap(),
+        "the steps of one, the ones that worked"
+    );
 }
 
 #[tokio::test]
@@ -1733,24 +2043,54 @@ async fn guard_a_deletion_that_found_nothing_is_not_undone() {
     assert_eq!(text_of(&vfs, "/a.txt").await, None);
 }
 
-/// A thing one of whose changes the rules refuse is left whole: no step of it goes back.
+/// What the rules refuse to put back keeps back itself and the changes before it, which are
+/// reached only through it; the later ones go back, and the thing is said to be put back in part.
 #[tokio::test]
-async fn guard_a_thing_with_one_refused_step_is_left_whole() {
+async fn guard_a_change_the_rules_refuse_keeps_back_the_ones_before_it_not_those_after() {
     let (vfs, _) = workspace();
     let desk = desk();
     let journal = desk.open("t");
+    // The first write makes the file, so its way back deletes; the person writes in between.
     run_calls(&vfs, journal.clone(), vec![write("/c.txt", "A")]).await;
     put(&vfs, "/c.txt", "the person's").await;
     run_calls(&vfs, journal, vec![write("/c.txt", "B")]).await;
-    // Only the first step deletes; the second writes the person's words back.
+    let no_delete = refusing("fs_delete");
+    let plan = desk.undoable("t", Some(&no_delete)).unwrap();
+    assert_eq!(names(&plan.items), ["/c.txt"]);
+    assert_eq!(names(&plan.denied), ["/c.txt"]);
+    assert_eq!(plan.tools, ["fs_write"]);
+    let report = desk.undo("t", None, Some(&no_delete)).await.unwrap();
+    assert!(report.undone.is_empty(), "{report:?}");
+    assert_eq!(names(&report.partly), ["/c.txt"]);
+    assert_eq!(names(&report.denied), ["/c.txt"]);
+    assert_eq!(
+        text_of(&vfs, "/c.txt").await.as_deref(),
+        Some("the person's")
+    );
+}
+
+#[tokio::test]
+async fn guard_a_refused_last_change_keeps_back_everything_before_it() {
+    let (vfs, _) = workspace();
+    put(&vfs, "/c.txt", "old").await;
+    let desk = desk();
+    let journal = desk.open("t");
+    run_calls(&vfs, journal.clone(), vec![write("/c.txt", "new")]).await;
+    // Written in between, so the two are not one version.
+    put(&vfs, "/c.txt", "the person's").await;
+    run_calls(&vfs, journal, vec![delete("/c.txt")]).await;
+    // The deletion takes its own tool; the write before it is reached only through it.
     let no_delete = refusing("fs_delete");
     let plan = desk.undoable("t", Some(&no_delete)).unwrap();
     assert!(plan.items.is_empty() && plan.tools.is_empty(), "{plan:?}");
     assert_eq!(names(&plan.denied), ["/c.txt"]);
     let report = desk.undo("t", None, Some(&no_delete)).await.unwrap();
-    assert!(report.undone.is_empty(), "{report:?}");
+    assert!(
+        report.undone.is_empty() && report.partly.is_empty(),
+        "{report:?}"
+    );
     assert_eq!(names(&report.denied), ["/c.txt"]);
-    assert_eq!(text_of(&vfs, "/c.txt").await.as_deref(), Some("B"));
+    assert_eq!(text_of(&vfs, "/c.txt").await, None);
 }
 
 #[tokio::test]
@@ -1850,6 +2190,9 @@ struct Faulty {
 
 #[async_trait::async_trait]
 impl SkillStore for Faulty {
+    fn removes_only_what_it_saved(&self) -> bool {
+        true
+    }
     async fn list(&self) -> dudko_agent::Result<Vec<Skill>> {
         self.inner.list().await
     }
