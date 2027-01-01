@@ -673,6 +673,29 @@ async fn guard_a_deletion_of_nothing_is_nothing() {
     assert!(desk.undone("t").is_none());
 }
 
+/// Allowed as undoable, and by the time it runs there is nothing to delete and no way back to
+/// keep: the answer is that nothing was deleted, not a refusal.
+#[tokio::test]
+async fn guard_a_deletion_of_nothing_is_never_refused_for_want_of_a_way_back() {
+    let (vfs, _) = workspace();
+    put(&vfs, "/a.txt", "old").await;
+    let (_server, mut config) = scripted(vec![delete("/a.txt")], Arc::default()).await;
+    mount(&mut config, &vfs);
+    let desk = desk();
+    let (files, forgetting) = (vfs.clone(), desk.clone());
+    let asked = asks(&mut config, true, move |_| {
+        assert!(futures::executor::block_on(files.delete("/a.txt")).unwrap());
+        forgetting.forget_undo(Some("t"));
+    });
+    let (_, events) = run(config, Some(desk.open("t"))).await;
+    assert_eq!(*asked.lock().unwrap(), [("fs_delete".to_string(), true)]);
+    let results = of(&events, "step.tool-result");
+    assert!(
+        results[0].to_string().contains(r#""deleted":false"#),
+        "{results:?}"
+    );
+}
+
 #[tokio::test]
 async fn guard_without_a_journal_nothing_is_kept_and_nothing_a_model_reads_differs() {
     let mut seen: Vec<(Vec<Value>, Vec<Value>)> = vec![];

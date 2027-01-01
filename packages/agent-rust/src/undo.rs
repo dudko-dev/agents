@@ -1849,6 +1849,8 @@ mod tests {
             call(&journal, back(&format!("/{n}"), 50, &taken)).unwrap();
         }
         call(&journal, back("/kept", 50, &taken)).unwrap();
+        // A later version that fits is no way back either, though its name was not kept.
+        call(&journal, back("/kept", 1, &taken)).unwrap();
         let report = desk.undo("t", None, None).await.unwrap();
         assert!(report.undone.is_empty());
         assert_eq!(taken.load(Ordering::SeqCst), 0);
