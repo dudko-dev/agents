@@ -1,4 +1,4 @@
-# Unreleased
+# 1.18.0 / 2027-01-01
 
 ### :tada: Enhancements
 - **Spoken over, the voice dies away** instead of stopping mid-syllable: `fadeOutMs` (150, `VOICE_FADE_OUT_MS`; 0 stops at once) on the chained transport, Gemini Live, Gemini duplex, OpenAI Realtime and `createVoiceTurns`. The microphone hears from the first word, and what dies away is kept out of it as the voice is. A browser's own `speechSynthesis` voice has no volume to turn down and stops at once. A custom audio output may have `fadeOut(ms)`

@@ -1,4 +1,4 @@
-# Unreleased
+# 1.14.0 / 2027-01-01
 
 ### :tada: Enhancements
 - **The dispatcher does not start the same work twice**: `createTaskDispatcher({ openTasks })` names the tasks that are not over with; `task_start` then starts nothing while there are any and answers `error: 'open-tasks'` with them, unless the call says `separate: true`. The model decides which of the two it is: it goes on with a task through `task_steer`. The new types are `TaskDispatcherOpenTask` and `TaskDispatcherOpenReport`. See [A dispatcher](docs/capabilities.md#a-dispatcher-a-fast-model-that-manages-the-tasks)
