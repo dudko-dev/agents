@@ -244,8 +244,8 @@ pub(crate) struct Workspace {
     id: (usize, String),
     /// One turn per path that is being changed.
     turns: Mutex<HashMap<String, Arc<tokio::sync::RwLock<()>>>>,
-    /// A version an undo put back has a new time: the times it had before.
-    put_back: Mutex<HashMap<String, PutBack>>,
+    /// The versions the undos put back.
+    put_back: Mutex<PutBack>,
 }
 
 /// The workspaces somebody watches, by their store and namespace. Two stores are two workspaces,
@@ -315,9 +315,36 @@ impl Workspace {
     }
 }
 
-struct PutBack {
-    now: u64,
-    was: HashSet<u64>,
+/// The most versions put back that a workspace remembers.
+const MAX_PUT_BACK: usize = 10_000;
+
+/// A version an undo put back has a new time: by that time and the path, the times it had before.
+#[derive(Default)]
+struct PutBack(HashMap<(u64, String), HashSet<u64>>);
+
+impl PutBack {
+    /// The version of `path` written at `was` is now the one written at `now`. Past `max`, the one
+    /// written longest ago is forgotten: an earlier change of it is then left as changed.
+    fn note(&mut self, path: String, now: u64, was: u64, max: usize) {
+        // The version it is put back from is gone: what it had been goes on with the new one.
+        let mut times = self.0.remove(&(was, path.clone())).unwrap_or_default();
+        times.insert(was);
+        let version = (now, path);
+        if self.0.len() >= max && !self.0.contains_key(&version) {
+            let oldest = self.0.keys().min_by_key(|(at, _)| *at).cloned();
+            if let Some(oldest) = oldest {
+                self.0.remove(&oldest);
+            }
+        }
+        self.0.entry(version).or_default().extend(times);
+    }
+
+    /// Is the version of `path` written at `now` the one written at `at`, put back?
+    fn holds(&self, path: String, now: u64, at: u64) -> bool {
+        self.0
+            .get(&(now, path))
+            .is_some_and(|was| was.contains(&at))
+    }
 }
 
 /// A change's turn at a path ([`VirtualFileSystem::turn`]): held while it is made. The last one
@@ -508,17 +535,8 @@ impl VirtualFileSystem {
         let Some(workspace) = self.watched() else {
             return;
         };
-        let mut paths = workspace.put_back.lock().unwrap();
-        let known = paths.entry(file.path.clone()).or_insert_with(|| PutBack {
-            now: file.updated_at,
-            was: HashSet::new(),
-        });
-        // Not the version put back last: what that one had been says nothing of this one.
-        if known.now != was {
-            known.was.clear();
-        }
-        known.now = file.updated_at;
-        known.was.insert(was);
+        let mut put_back = workspace.put_back.lock().unwrap();
+        put_back.note(file.path.clone(), file.updated_at, was, MAX_PUT_BACK);
     }
 
     /// Is `file` the one written at `at`, or that version put back?
@@ -529,10 +547,8 @@ impl VirtualFileSystem {
         let Some(workspace) = self.watched() else {
             return false;
         };
-        let paths = workspace.put_back.lock().unwrap();
-        paths
-            .get(&file.path)
-            .is_some_and(|k| k.now == file.updated_at && k.was.contains(&at))
+        let put_back = workspace.put_back.lock().unwrap();
+        put_back.holds(file.path.clone(), file.updated_at, at)
     }
 
     /// Delete a file: `true` when it was there.
@@ -608,8 +624,8 @@ mod tests {
         assert!(!known(&one));
     }
 
-    /// A version put back again is still every version it had been; another one put back is
-    /// nothing of what the one before it had been.
+    /// A version put back again is still every version it had been. Another one put back is
+    /// nothing of what the one before it had been, and takes nothing from it: it can come again.
     #[test]
     fn guard_a_put_back_version_is_what_it_had_been() {
         let vfs = VirtualFileSystem::new();
@@ -628,6 +644,38 @@ mod tests {
         vfs.note_put_back(&written(9), 7);
         assert!(vfs.was_written_at(&written(9), 7));
         assert!(!vfs.was_written_at(&written(9), 1));
+        assert!(vfs.was_written_at(&written(5), 1) && vfs.was_written_at(&written(5), 3));
+        // The one before that is put back again: still all it had been.
+        vfs.note_put_back(&written(11), 5);
+        assert!(
+            [1, 3, 5]
+                .iter()
+                .all(|at| vfs.was_written_at(&written(11), *at))
+        );
+        assert!(!vfs.was_written_at(&written(11), 7));
+    }
+
+    #[test]
+    fn guard_only_so_many_versions_put_back_are_remembered() {
+        let mut put_back = PutBack::default();
+        let path = |n: u64| format!("/{n}");
+        for n in 1..=3 {
+            put_back.note(path(n), 10 + n, n, 2);
+        }
+        assert_eq!(put_back.0.len(), 2);
+        // The one written longest ago is the one forgotten.
+        assert!(!put_back.holds(path(1), 11, 1));
+        assert!(put_back.holds(path(2), 12, 2) && put_back.holds(path(3), 13, 3));
+        // Put back again and again, one file stays one version that knows all it has been.
+        put_back.note(path(3), 20, 13, 2);
+        put_back.note(path(3), 30, 20, 2);
+        assert_eq!(put_back.0.len(), 2);
+        assert!(
+            [3, 13, 20]
+                .into_iter()
+                .all(|at| put_back.holds(path(3), 30, at))
+        );
+        assert!(put_back.holds(path(2), 12, 2));
     }
 
     #[test]

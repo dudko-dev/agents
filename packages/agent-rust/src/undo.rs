@@ -40,6 +40,10 @@ use tokio_util::sync::CancellationToken;
 const UNDONE: &str = "This task was undone: it can change nothing more.";
 /// What the model reads when a change allowed as one that can be undone can no longer be kept.
 pub(crate) const NOT_KEPT: &str = "Nothing was done: the change was allowed as one that can be undone, and it no longer can be. Call the tool again to have it decided anew.";
+/// The journal's name for the failure of a call refused so before it made any change. Only the
+/// run's wrapper writes it: a tool's own failure is journaled under its error's name, whatever it
+/// says.
+pub(crate) const NOT_KEPT_ERROR: &str = "UndoNotKeptError";
 
 /// Lost changes named; the others count under the last name.
 const LOST_NAMED: usize = 200;
@@ -427,7 +431,9 @@ pub struct TaskUndoPlan {
     /// What it would try to put back, each once, the last changed first.
     pub items: Vec<TaskUndoItem>,
     /// What it would put back only in part: something of it stays, as the rules refuse what it
-    /// takes or its earlier version is not kept. In none of the other lists.
+    /// takes or its earlier version is not kept. Also what was changed two ways that may be one
+    /// file (two store objects): where they are one, only one of them can go back. In none of
+    /// the other lists.
     pub partly: Vec<TaskUndoItem>,
     /// The names of the tools that made those changes: for the consent rules, never for a model.
     pub tools: Vec<String>,
@@ -1224,6 +1230,8 @@ struct CallState {
     doubted: bool,
     /// The numbers of the changes it recorded.
     mine: Vec<u64>,
+    /// A change was refused as one that could no longer be kept.
+    refused: bool,
 }
 
 impl CallUndo {
@@ -1316,6 +1324,7 @@ impl CallUndo {
             }
         }
         if told {
+            call.refused = true;
             return Err(Error::msg(NOT_KEPT));
         }
         let open = Self::going(&mut call, &mut st);
@@ -1444,6 +1453,13 @@ impl OpenUndo {
             call: self.0.clone(),
             under: None,
         }
+    }
+
+    /// A change was refused as one that could no longer be kept, and none was recorded before
+    /// it: the call made nothing.
+    pub(crate) fn refused_unmade(&self) -> bool {
+        let call = self.0.state.lock().unwrap();
+        call.refused && call.mine.is_empty()
     }
 
     pub(crate) fn end(self, done: bool) {
@@ -1700,7 +1716,8 @@ impl UndoDesk {
             .rev()
             .filter(|c| !st.waiting(&c.thing.id))
             .partition(|c| !refused.contains(&c.n));
-        // What is offered while something of it stays goes back only in part.
+        // What is offered while something of it stays goes back only in part - and what is
+        // offered two ways that may be one file: where they are one, only one of them can.
         let without = st.without_version();
         let left: Vec<Thing> = kept
             .iter()
@@ -1708,7 +1725,16 @@ impl UndoDesk {
             .chain(&without)
             .cloned()
             .collect();
-        let partly = once_told(offered.iter().map(|c| &c.thing).filter(|t| t.among(&left)));
+        let two_ways = |t: &Thing| {
+            let mut others = offered.iter().map(|c| &c.thing).filter(|o| o.id != t.id);
+            others.any(|o| o.told_as_one(t))
+        };
+        let partly = once_told(
+            offered
+                .iter()
+                .map(|c| &c.thing)
+                .filter(|t| t.among(&left) || two_ways(t)),
+        );
         // Each thing in one list, once: what goes back for each way it was changed, what does
         // not once for all that may be one file.
         let mut seen: Vec<Thing> = vec![];

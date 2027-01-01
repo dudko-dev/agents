@@ -1361,9 +1361,10 @@ brought back. A lesson whose write failed is judged by its store the same way.
 A file is one thing by its workspace and its path: one path in two stores, or in two namespaces of
 one, is two files, and two `VirtualFileSystem`s given the same store (one `Arc`) and namespace are
 the same workspace. While a journal holds a way back in a workspace, changes of one of its files
-take turns, one made without a journal too (one already going when the first such change began took
-none); with no journal there a write does nothing but write, and a slow store holds up no other
-workspace. **Share one store for one set of files.** Two store objects are two workspaces even over
+made by the file tools, by `run_js` and by an undo take turns, a run's without a journal too (one
+already going when the first such change began took none). Your own `VirtualFileSystem::write` and
+`delete` take none: one made while an undo puts the file back can be written over. With no journal
+there a write does nothing but write, and a slow store holds up no other workspace. **Share one store for one set of files.** Two store objects are two workspaces even over
 the same files (a store made for every run, say): a write made through one while an undo puts the
 file back through the other can be written over, and what an undo put back through one is unknown
 to the other, so an earlier change of the file is left and its path named as `partly`. One store
@@ -1451,8 +1452,10 @@ as one version.
 the `tool.approval-requested` event) is `true` when it can be undone, and `false` (left out of the
 event) when it cannot - also when the earlier version does not fit the limits. A host that runs
 some writes without asking because they can be taken back decides by this field. A call that was
-allowed as undoable and no longer can be by the time it runs fails with nothing done, on a run
-resumed later too: one resumed without a journal (after a restart, say) does not make it. What the
+allowed as undoable makes no change that can no longer be one, on a run resumed later too: a call
+that cannot be kept at all (the run was resumed without a journal, after a restart, say) is not
+run, and a change the journal has no room for fails that `record`. What the call had made before
+such a refusal stays, on the journal. What the
 way back takes counts too: where your rules refuse `fs_delete`, writing a new file is not
 undoable, and writing one that was there is.
 
@@ -1466,7 +1469,8 @@ only in part, `denied` and `lost` not. A file changed through two store objects 
 that goes back is listed, so its path can be there twice. Where something stays, the two are told
 as one if they may be one file - the same path and namespace, in stores not certainly apart (two
 `MemoryVfsStore`s are; of a store of your own nothing is known) - and each on its own if they
-cannot be.
+cannot be. The plan cannot tell whether two that may be one are, so it lists such a pair once,
+in `partly`: where they are one, only the later change goes back.
 
 **An undo** stops the task's runs first and waits for them (`wait_ms`), then puts back its own
 changes, the last first. The task is closed: it changes nothing more, and a run given its journal
@@ -2158,7 +2162,8 @@ None of these is in the public API:
   are the board's. The desk has no `keepFinished`: the host drops its tasks. There is no
   `task_undo` tool, so no model can ask for an undo. A file that stays is named once for all the
   ways it was changed that may be one file (the cores name it once for each way where none of them
-  went back). There are no app settings
+  went back), and the plan lists a file changed two such ways once, in `partly` (the cores name it
+  once for each way in `items`). There are no app settings
   (`createHostSettings`), so nothing of that kind is recorded, and a setting or action of your own
   tool that looks as before because a later task changed it is held like a file. A write that a
   tool of yours makes while a child runs on a worker is not recorded, and the call that started

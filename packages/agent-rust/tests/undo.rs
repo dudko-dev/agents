@@ -17,7 +17,7 @@ use dudko_agent::{
     LearningConfig, MemoryRunStore, MemorySkillStore, Planning, ProviderModelSpec, RunJournal,
     RunOptions, RunPersistence, RunResult, RunSnapshot, Skill, SkillStore, SubagentIsolation,
     SubagentToolOptions, Synthesize, TaskUndoItem, TaskUndoJournal, TaskUndoKind, TaskUndoOptions,
-    TaskUndoReport, ToolApprovalDecision, ToolMode, UndoDenies, UndoDesk, UndoOutcome,
+    TaskUndoReport, ToolApprovalDecision, ToolMode, UndoDenies, UndoDesk, UndoMade, UndoOutcome,
     UndoableChange, create_agent, create_subagent_tool, create_undo_desk, defer_result,
     define_tool, render_task_undo, tool_undo_of, with_undo,
 };
@@ -767,6 +767,26 @@ async fn guard_what_was_put_back_through_one_counts_through_the_other() {
     assert_eq!(text_of(&one, "/a.md").await.as_deref(), Some("old"));
 }
 
+/// What is known of one version an undo put back stands, whatever other one is put back after it.
+#[tokio::test]
+async fn guard_a_later_put_back_leaves_what_an_earlier_one_knew() {
+    let (vfs, _) = twice();
+    put(&vfs, "/a.md", "v0").await;
+    let desk = desk();
+    for (id, text) in [("a", "v1"), ("b", "v2")] {
+        task(&desk, id, &vfs, vec![write("/a.md", text)]).await;
+    }
+    assert_eq!(names(&undo(&desk, "b").await.undone), ["/a.md"]);
+    for (id, text) in [("c", "v3"), ("d", "v4")] {
+        task(&desk, id, &vfs, vec![write("/a.md", text)]).await;
+    }
+    for id in ["d", "c", "a"] {
+        let report = undo(&desk, id).await;
+        assert_eq!(names(&report.undone), ["/a.md"], "{id}: {report:?}");
+    }
+    assert_eq!(text_of(&vfs, "/a.md").await.as_deref(), Some("v0"));
+}
+
 /// A store object of its own over somebody else's files.
 struct Over(Arc<dyn VfsStore>);
 
@@ -807,6 +827,10 @@ async fn guard_a_file_written_through_two_stores_goes_back_in_part_and_says_so()
     let desk = desk();
     let calls = vec![write("/a.md", "v1"), docs_write("v2")];
     run_two(&one, &two, Some(desk.open("t")), calls).await;
+    // Nor does the plan offer it whole, or twice.
+    let plan = desk.undoable("t", None).unwrap();
+    assert_eq!(names(&plan.partly), ["/a.md"], "{plan:?}");
+    assert!(plan.items.is_empty(), "{plan:?}");
     let report = undo(&desk, "t").await;
     // The later change goes back. What put it back was the other workspace's doing, as far as the
     // earlier one can tell: it is left.
@@ -1163,23 +1187,6 @@ async fn guard_without_a_journal_nothing_is_kept_and_nothing_a_model_reads_diffe
     assert!(!seen[0].0.iter().any(|b| b.to_string().contains("undo")));
     assert!(desk.undoable("never-opened", None).is_none());
     assert!(desk.undo("never-opened", None, None).await.is_none());
-
-    // Nor does a write wait for anything: not while a put of the same path hangs in another
-    // store.
-    let (a, store) = workspace();
-    let (c, _) = workspace();
-    let (_server_a, mut config) = scripted(vec![write("/a.txt", "of a")], Arc::default()).await;
-    mount(&mut config, &a);
-    store.hold.store(true, Ordering::SeqCst);
-    let stuck = tokio::spawn(run(config, None));
-    store.held.notified().await;
-    let (_server_c, mut config) = scripted(vec![write("/a.txt", "of c")], Arc::default()).await;
-    mount(&mut config, &c);
-    tokio::time::timeout(Duration::from_secs(10), run(config, None))
-        .await
-        .expect("a write waited");
-    assert_eq!(text_of(&c, "/a.txt").await.as_deref(), Some("of c"));
-    stuck.abort();
 }
 
 /// A write that hangs in one store holds up nothing of another, whatever the paths and the
@@ -2629,6 +2636,76 @@ async fn guard_a_call_refused_as_not_kept_is_not_counted_on_a_later_resume() {
     let plan = desk.undoable("later", None).unwrap();
     assert!(plan.irreversible.is_empty(), "{plan:?}");
     assert_eq!(text_of(&vfs, "/a.txt").await.unwrap(), "old");
+}
+
+/// The words a call is refused with where it can no longer be undone.
+const REFUSAL: &str = "Nothing was done: the change was allowed as one that can be undone, and it \
+                       no longer can be. Call the tool again to have it decided anew.";
+
+/// A tool of two changes, the second with no way back, so refused where the call was allowed as
+/// one that can be undone. `first`: the other one is recorded and made before it.
+fn two_changes(first: bool) -> AgentTool {
+    let tool = define_tool(
+        "Change two things.",
+        json!({"type": "object"}),
+        move |_, ctx| async move {
+            let undo = tool_undo_of(&ctx).expect("a journal");
+            if first {
+                let back = || async { Ok(UndoOutcome::Undone) };
+                let change = UndoableChange::new(TaskUndoKind::Setting, "one", 1, back);
+                undo.record(change)?.settle(UndoMade::Made);
+            }
+            undo.record(UndoableChange::lost(TaskUndoKind::Setting, "two"))?;
+            Ok(json!("done"))
+        },
+    );
+    with_undo(tool, |_, _| async { true })
+}
+
+/// A tool whose own failure reads like the refusal.
+fn says_the_same() -> AgentTool {
+    let tool = define_tool("Change.", json!({"type": "object"}), |_, _| async {
+        Err::<Value, _>(Error::msg(REFUSAL))
+    });
+    with_undo(tool, |_, _| async { true })
+}
+
+/// Only a call that is known to have made nothing is left out on a resume with another journal.
+#[tokio::test]
+async fn guard_only_a_refusal_before_any_change_is_not_counted_on_a_resume() {
+    for (how, tool, counted) in [
+        ("refused at once", two_changes(false), false),
+        ("refused after a change", two_changes(true), true),
+        ("its own words", says_the_same(), true),
+    ] {
+        let store = Arc::new(MemoryRunStore::with_journal());
+        let hang = Arc::new(AtomicBool::new(true));
+        let (server, mut config) = scripted(vec![("change", json!({}))], hang.clone()).await;
+        config.tools.insert("change".into(), tool);
+        config.persistence = Some(store.clone());
+        let asked = asks(&mut config, true, |_| {});
+        let desk = desk();
+        stopped_after(2, &server, config.clone(), Some(desk.open("t"))).await;
+        assert_eq!(
+            *asked.lock().unwrap(),
+            [("change".to_string(), true)],
+            "{how}"
+        );
+        hang.store(false, Ordering::SeqCst);
+        let events = resume(config, desk.open("later")).await;
+        assert!(
+            errors(&events).contains("Nothing was done"),
+            "{how}: {events:?}"
+        );
+        let plan = desk.undoable("later", None).unwrap();
+        let calls: Vec<(u64, u64)> = plan
+            .irreversible
+            .iter()
+            .map(|i| (i.calls, i.unsure))
+            .collect();
+        let expected: &[(u64, u64)] = if counted { &[(1, 1)] } else { &[] };
+        assert_eq!(calls, expected, "{how}: {plan:?}");
+    }
 }
 
 /// What the card said holds for the answer that comes with a resume.

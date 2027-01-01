@@ -1719,6 +1719,17 @@ impl JournalScope {
         self.session.append(JournalEntry::Tool(entry)).await
     }
 
+    /// A call refused before it made any change, as one that could no longer be undone: its
+    /// failure is on record under a name of its own, which a resume reads.
+    pub(crate) async fn record_unmade_refusal(&self, at: &ToolCallAt, error: &Error) -> Result<()> {
+        let mut entry = self.tool_entry(at, false);
+        entry.error = Some(JournalError {
+            name: crate::undo::NOT_KEPT_ERROR.into(),
+            message: error.to_string(),
+        });
+        self.session.append(JournalEntry::Tool(entry)).await
+    }
+
     /// The tool returned [`defer_result`]: the call is on record as pending, and the run parks
     /// at the end of its round.
     pub(crate) async fn defer_call(

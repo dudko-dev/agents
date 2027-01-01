@@ -980,15 +980,23 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                             CallState::Live => unreachable!(),
                         };
                         // Made on an attempt this undo journal did not see: it cannot be
-                        // undone from here. One refused before it ran changed nothing, and the
-                        // refusal of a call that could no longer be undone is one of those.
+                        // undone from here. One refused before it made anything changed nothing,
+                        // also as one that could no longer be undone: the journal's name for
+                        // that says so, whatever the words of another failure are.
+                        let unmade = matches!(
+                            &at.state,
+                            CallState::Replay(hit) if hit
+                                .error
+                                .as_ref()
+                                .is_some_and(|e| e.name == crate::undo::NOT_KEPT_ERROR)
+                        );
                         if !read_only
+                            && !unmade
                             && let Some(undo) = &shared.undo
                             && !matches!(
                                 answered,
                                 Err(Error::ToolDenied(_) | Error::ToolBudget(_))
                             )
-                            && !matches!(&answered, Err(Error::Other(said)) if said == crate::undo::NOT_KEPT)
                             && !matches!(&answered, Ok(o) if crate::tiers::is_replayed_tool_output(o))
                         {
                             let done = match &answered {
@@ -1015,6 +1023,8 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                         _ => None,
                     };
                     let cancel = ctx.cancel.clone();
+                    // Refused as one that can no longer be undone, before anything was made.
+                    let refused_unmade = AtomicBool::new(false);
                     let (write_name, write_input) = (name.clone(), input.clone());
                     let (deferred_input, deferred_step) = (input.clone(), step.clone());
                     let ran = async {
@@ -1163,6 +1173,7 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                     }
                     // Allowed as one that can be undone, and nothing here keeps it: not made.
                     if told && !read_only && (shared.undo.is_none() || undo_check.is_none()) {
+                        refused_unmade.store(true, Ordering::SeqCst);
                         return Err(Error::msg(crate::undo::NOT_KEPT));
                     }
                     let item_id = match (&journal, &at) {
@@ -1209,6 +1220,9 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                     )
                     .await;
                     if let Some(open) = open {
+                        if out.is_err() && open.refused_unmade() {
+                            refused_unmade.store(true, Ordering::SeqCst);
+                        }
                         // Its result comes later - from outside the run, or from a run parked
                         // inside it: what it changed waits for that.
                         // A call that cannot defer is refused: it failed.
@@ -1271,13 +1285,20 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                     if let (true, Some(journal), Some(at)) = (journaled, &journal, &at)
                         && (ran.is_ok() || crate::agent::journal::worth_recording_result(&ran, &cancel))
                     {
-                        let shown = match &ran {
-                            Ok(output) => Some(shown_of(output.clone()).await),
-                            Err(_) => None,
-                        };
-                        journal
-                            .record_tool_result(at, &ran, shown, 0, false)
-                            .await?;
+                        match &ran {
+                            Err(error) if refused_unmade.load(Ordering::SeqCst) => {
+                                journal.record_unmade_refusal(at, error).await?;
+                            }
+                            _ => {
+                                let shown = match &ran {
+                                    Ok(output) => Some(shown_of(output.clone()).await),
+                                    Err(_) => None,
+                                };
+                                journal
+                                    .record_tool_result(at, &ran, shown, 0, false)
+                                    .await?;
+                            }
+                        }
                     }
                     ran
                 });
