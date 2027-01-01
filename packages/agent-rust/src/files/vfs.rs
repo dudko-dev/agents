@@ -9,7 +9,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as B64;
 use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 /// A file of the workspace (`VirtualFile`).
@@ -224,6 +224,15 @@ pub struct VirtualFileSystem {
     namespace: String,
     max_file_bytes: u64,
     now: Arc<dyn Fn() -> u64 + Send + Sync>,
+    /// One turn per path that is being changed.
+    turns: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    /// A version an undo put back has a new time: the times it had before.
+    put_back: Mutex<HashMap<String, PutBack>>,
+}
+
+struct PutBack {
+    now: u64,
+    was: HashSet<u64>,
 }
 
 impl std::fmt::Debug for VirtualFileSystem {
@@ -249,6 +258,8 @@ impl VirtualFileSystem {
             namespace: "default".into(),
             max_file_bytes: 10 * 1024 * 1024,
             now: Arc::new(crate::util::now_ms),
+            turns: Mutex::default(),
+            put_back: Mutex::default(),
         }
     }
 
@@ -335,6 +346,41 @@ impl VirtualFileSystem {
     pub async fn read(&self, path: &str) -> Result<Option<VirtualFile>> {
         let p = normalize_path(path).map_err(Error::Other)?;
         self.store.get(&self.key(&p)).await
+    }
+
+    /// Changes of one path run one after the other - the file tools', a program's and an undo's:
+    /// hold what this gives back while you change it. `None` for a path the file system refuses
+    /// itself.
+    pub(crate) async fn turn(&self, path: &str) -> Option<tokio::sync::OwnedMutexGuard<()>> {
+        let key = normalize_path(path).ok()?;
+        let turn = self.turns.lock().unwrap().entry(key).or_default().clone();
+        Some(turn.lock_owned().await)
+    }
+
+    /// `file`, just written, is the version that was written at `was`.
+    pub(crate) fn note_put_back(&self, file: &VirtualFile, was: u64) {
+        let mut paths = self.put_back.lock().unwrap();
+        let known = paths.entry(file.path.clone()).or_insert_with(|| PutBack {
+            now: file.updated_at,
+            was: HashSet::new(),
+        });
+        // Not the version put back last: what that one had been says nothing of this one.
+        if known.now != was {
+            known.was.clear();
+        }
+        known.now = file.updated_at;
+        known.was.insert(was);
+    }
+
+    /// Is `file` the one written at `at`, or that version put back?
+    pub(crate) fn was_written_at(&self, file: &VirtualFile, at: u64) -> bool {
+        file.updated_at == at
+            || self
+                .put_back
+                .lock()
+                .unwrap()
+                .get(&file.path)
+                .is_some_and(|k| k.now == file.updated_at && k.was.contains(&at))
     }
 
     /// Delete a file: `true` when it was there.

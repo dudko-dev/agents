@@ -537,6 +537,8 @@ pub(crate) struct SpawnSeed {
     pub elicitations: Arc<AtomicU32>,
     /// The control of the run the host started: helpers at any depth register there.
     pub control: Option<crate::agent::RunControl>,
+    /// The journal of the task of the run the host started (`RunOptions::undo`).
+    pub undo: Option<crate::undo::TaskUndoJournal>,
     /// A node of a graph (`orchestrator.steer_nodes`): what the person sent the run since this node
     /// last asked, for its next tool-calling round. The run's own queue is not touched.
     pub steer: Option<Arc<crate::agent::NodeSteer>>,
@@ -718,6 +720,7 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
                 },
                 elicitations: run.shared.elicitations.clone(),
                 control: run.shared.control.clone(),
+                undo: run.shared.undo.clone(),
                 steer: None,
                 // A lesson is a plain skill to a helper: it reads it, it cannot change it.
                 skills: deps.book.clone(),

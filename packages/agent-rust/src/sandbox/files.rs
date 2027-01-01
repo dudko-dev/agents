@@ -12,13 +12,16 @@
 use super::{SANDBOX_MODULE_EXTENSIONS, clip16, resolve_module_path};
 use crate::error::{Error, Result};
 use crate::events::AgentEvent;
+use crate::files::undo::{can_undo_file, change_file};
 use crate::files::vfs::{VirtualFileSystem, is_text_mime, normalize_path};
 use crate::files::{FileToolBinding, file_tool_binding_of};
 use crate::tools::tool::ToolSet;
 use crate::tools::wrap::ToolRun;
+use crate::undo::UndoCheck;
 use crate::util::len16;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as B64;
+use futures::FutureExt;
 use regex::Regex;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashSet, VecDeque};
@@ -184,8 +187,35 @@ pub async fn serve_file_call(
                     "fs.writeFile: {n} characters; the sandbox writes at most {SANDBOX_MAX_FILE_CHARS}"
                 )));
             }
-            approve(run, write, json!({"path": path, "content": content}), false).await?;
-            let info = files.vfs.write(&path, content.clone(), None, None).await?;
+            let input = json!({"path": path, "content": content});
+            // A write of the program's is recorded here, so its question may say it can be
+            // undone.
+            let told = match run {
+                Some(run) => {
+                    let vfs = files.vfs.clone();
+                    let check: UndoCheck = Arc::new(move |input, room| {
+                        let vfs = vfs.clone();
+                        async move { can_undo_file(&vfs, &input, &room, true).await }.boxed()
+                    });
+                    let can_undo = run.can_undo(check, input.clone());
+                    run.approve_told(write, &input, false, can_undo).await?
+                }
+                None => false,
+            };
+            let _turn = files.vfs.turn(&path).await;
+            // An undo of this write needs what the write tool needs, not the program's tool
+            // alone.
+            let undo = run.and_then(|r| r.undo.as_ref()).map(|u| u.under(write));
+            let written = files.vfs.write(&path, content.clone(), None, None);
+            let info = change_file(
+                &files.vfs,
+                &path,
+                Some(content),
+                undo.as_ref(),
+                Some(told),
+                written,
+            )
+            .await?;
             if let Some(run) = run {
                 run.emit(AgentEvent::FileWritten {
                     path: info.path,

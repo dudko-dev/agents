@@ -5,6 +5,7 @@
 //! each operation under the consent gate of the file tool that grants it.
 
 pub mod tools;
+pub(crate) mod undo;
 pub mod vfs;
 
 pub use tools::{FileToolBinding, FileToolsOptions, create_file_tools, file_tool_binding_of};

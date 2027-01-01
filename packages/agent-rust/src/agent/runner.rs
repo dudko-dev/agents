@@ -83,6 +83,7 @@ use crate::tools::search::{
 use crate::tools::tool::{ToolSet, render_catalog};
 use crate::tools::wait_clock::WaitClock;
 use crate::tools::wrap::{CallCounter, Emit, RunShared, ToolRun, wrap_tools_for_run};
+use crate::undo::TaskUndoJournal;
 use crate::util::{clip, clip_for_log, len16, now_ms, random_uuid};
 use futures::FutureExt;
 use futures::future::BoxFuture;
@@ -182,6 +183,11 @@ pub struct RunOptions {
     /// quoted - never an instruction, never an input of a policy. A resume keeps its
     /// checkpoint's and ignores this one.
     pub context: Option<serde_json::Value>,
+    /// The run works on a task whose changes can be undone: the journal the host opened for it
+    /// on an [`crate::undo::UndoDesk`]. The journal takes what the run and its helpers and graph
+    /// nodes change; `UndoDesk::undo` stops the run first. A resume of the run takes the same
+    /// journal. Off by default: nothing is kept, and no tool or prompt differs either way.
+    pub undo: Option<TaskUndoJournal>,
 }
 
 pub(crate) struct Core {
@@ -1732,13 +1738,22 @@ impl Agent {
             _ => vec![],
         };
         let host_cancel = options.cancel.clone().unwrap_or_default();
+        // The journal of the task the run works on: its own, or that of the run that started it.
+        let undo = options
+            .undo
+            .clone()
+            .or_else(|| seed.as_ref().and_then(|s| s.undo.clone()));
         // With a journal the run has a token of its own under the host's: an append that fails
         // or a park stops the run without cancelling what the host passed.
         // So has a run under a lease: a lost lease stops the run at once, its tools included.
+        // And one on a task's undo journal: an undo stops it.
         let cancel = match (&journal_hook, &outer_call, &leased) {
-            (None, None, None) => host_cancel.clone(),
+            (None, None, None) if undo.is_none() => host_cancel.clone(),
             _ => host_cancel.child_token(),
         };
+        // Listed until the run returns: an undo of the task stops it and waits for it. A helper
+        // and a node end with the run that started them.
+        let _running = options.undo.as_ref().map(|u| u.running(cancel.clone()));
         let journal = match (journal_hook, &outer_call) {
             (_, Some(call)) => Some(Arc::new(JournalScope::nested(call, cancel.clone()))),
             (Some(hook), None) => {
@@ -1912,6 +1927,7 @@ impl Agent {
             Arc::new(move || *usage.lock().unwrap())
         };
         let shared = Arc::new(RunShared {
+            undo,
             input_sanitizer: config.input_sanitizer.clone(),
             sandbox_dir: Some(sandbox_dir.clone()),
             sandbox_removed: sandbox_removed.clone(),
@@ -2299,6 +2315,7 @@ impl Agent {
                     journal: None,
                     item_id: None,
                     site: None,
+                    undo: None,
                 };
                 Some(media.attach(goal, &audio, Some(&tool_run), &cancel).await)
             }
@@ -2903,6 +2920,7 @@ impl Run<'_> {
                 },
                 outer: shared.outer.clone(),
                 run_dir: shared.run_dir(),
+                undo: shared.undo.clone(),
                 journal: self.journal.clone(),
             });
             // The visits the resumed run already has: answered from its record, not run again.

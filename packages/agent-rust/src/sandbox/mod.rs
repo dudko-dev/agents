@@ -29,6 +29,7 @@ mod guest;
 
 use crate::error::{Error, Result};
 use crate::tools::tool::{AgentTool, ToolCallContext, ToolSet, define_tool};
+use crate::undo::with_undo;
 use crate::util::{len16, take16};
 use files::{
     SandboxFiles, collect_modules, read_workspace_text, sandbox_files_of, sandbox_host_ops,
@@ -672,7 +673,10 @@ pub fn create_sandbox_tool_with(config: &SandboxConfig, mounted: &ToolSet) -> Ag
     .code_execution(true);
     tool.sandbox = true;
     tool.sandbox_files = bound;
-    tool
+    // What it does to the workspace it records itself, write by write, and it can do nothing
+    // else; as a whole it is never said to be one that can be undone, for what it will write is
+    // not known.
+    with_undo(tool, |_, _| async { false })
 }
 
 /// The `fs` calls of one run, served against the workspace (`createFileHost`).

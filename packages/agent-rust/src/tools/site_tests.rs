@@ -506,7 +506,12 @@ impl Ran {
     }
 }
 
-async fn run(config: AgentConfig) -> Ran {
+/// Not an `async fn`: one more future around `run_on`'s costs a debug build's stack dearly.
+fn run(config: AgentConfig) -> impl std::future::Future<Output = Ran> {
+    run_on(config, None)
+}
+
+async fn run_on(config: AgentConfig, undo: Option<crate::undo::TaskUndoJournal>) -> Ran {
     let events: Arc<Mutex<Vec<Value>>> = Arc::default();
     let log = events.clone();
     let agent = crate::agent::create_agent(config).await.unwrap();
@@ -517,6 +522,7 @@ async fn run(config: AgentConfig) -> Ran {
                 on_event: Some(Arc::new(move |e: &EventEnvelope| {
                     log.lock().unwrap().push(serde_json::to_value(e).unwrap())
                 })),
+                undo,
                 ..Default::default()
             },
         )
@@ -1302,6 +1308,23 @@ async fn guard_a_refused_write_is_not_sent_and_a_read_only_mode_writes_nothing()
         run(config).await;
         assert_eq!(asked.lock().unwrap().len(), asks, "{mode:?}");
     }
+    assert!(server.hits().is_empty());
+}
+
+#[tokio::test]
+async fn guard_a_call_refused_at_the_question_about_its_site_is_not_on_the_undo_journal() {
+    let host = name("unasked");
+    let server = serve(&[&host], |_| ok("page")).await;
+    let (model, _) = script(WEB_FETCH_TOOL, vec![json!({"url": url(&host, "/")})]);
+    // With no allow list a call is not read-only: one that was made would be counted.
+    let mut config = config_of(model, asking(&[]));
+    let (approvals, asked) = approval(ToolApprovalMode::AskWrites, no);
+    config.tool_approval = Some(approvals);
+    let desk = crate::undo::create_undo_desk(Default::default()).unwrap();
+    run_on(config, Some(desk.open("t"))).await;
+    assert_eq!(asked.lock().unwrap().len(), 1);
+    let plan = desk.undoable("t").unwrap();
+    assert!(plan.irreversible.is_empty(), "{plan:?}");
     assert!(server.hits().is_empty());
 }
 

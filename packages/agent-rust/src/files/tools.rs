@@ -5,14 +5,15 @@
 //! a delete; a write that succeeded emits `file.written`, a delete of a file that was there
 //! `file.deleted`.
 
+use super::undo::{can_undo_file, change_file};
 use super::vfs::{VirtualFileSystem, is_text_mime, normalize_path};
 use crate::error::{Error, Result};
 use crate::events::AgentEvent;
 use crate::tools::tool::{AgentTool, ToolCallContext, ToolSet, define_tool};
+use crate::undo::{tool_undo_of, with_undo};
 use crate::util::{len16, take16};
 use serde_json::{Value, json};
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 /// What one of these tools does, and on which file system (`FileToolBinding`): `op` is `list`,
 /// `read`, `write` or `delete`.
@@ -149,6 +150,15 @@ fn text_arg(input: &Value, key: &str) -> String {
     }
 }
 
+/// A write or a deletion of a file can be undone when what it takes fits.
+fn undoable_file(tool: AgentTool, vfs: &Arc<VirtualFileSystem>, write: bool) -> AgentTool {
+    let vfs = vfs.clone();
+    with_undo(tool, move |input, room| {
+        let vfs = vfs.clone();
+        async move { can_undo_file(&vfs, &input, &room, write).await }
+    })
+}
+
 fn bound(mut tool: AgentTool, vfs: &Arc<VirtualFileSystem>, op: &'static str) -> AgentTool {
     tool.file_binding = Some(FileToolBinding {
         vfs: vfs.clone(),
@@ -263,13 +273,11 @@ pub fn create_file_tools(vfs: Arc<VirtualFileSystem>, opts: &FileToolsOptions) -
     if opts.read_only {
         return tools;
     }
-    // Writes to one path run one after another: an append is a read and then a write.
-    let queues: Arc<Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>> = Arc::default();
     let fs = vfs.clone();
     tools.insert(
         format!("{p}write"),
         bound(
-            define_tool(
+            undoable_file(define_tool(
                 "Write a text file to the workspace (creates or replaces it). Use it for reports, drafts, data the user should be able to open. A long file goes in parts: the first call writes the beginning, each next one adds a part with append: true.",
                 json!({
                     "type": "object",
@@ -289,20 +297,15 @@ pub fn create_file_tools(vfs: Arc<VirtualFileSystem>, opts: &FileToolsOptions) -
                     "additionalProperties": false
                 }),
                 move |input: Value, ctx: ToolCallContext| {
-                    let (fs, queues) = (fs.clone(), queues.clone());
+                    let fs = fs.clone();
                     async move {
                         let path = text_arg(&input, "path");
                         let content = text_arg(&input, "content");
                         let mime_type = input.get("mimeType").and_then(Value::as_str).map(str::to_string);
                         let append = input.get("append") == Some(&Value::Bool(true));
-                        // A path the file system refuses is refused by the write itself.
-                        let lock = normalize_path(&path).ok().map(|key| {
-                            queues.lock().unwrap().entry(key).or_default().clone()
-                        });
-                        let _turn = match &lock {
-                            Some(l) => Some(l.lock().await),
-                            None => None,
-                        };
+                        // Changes of one path run one after another: an append is a read and
+                        // then a write.
+                        let _turn = fs.turn(&path).await;
                         let mut body = content;
                         if append && let Some(before) = fs.read(&path).await? {
                             if before.encoding == "base64" {
@@ -313,7 +316,10 @@ pub fn create_file_tools(vfs: Arc<VirtualFileSystem>, opts: &FileToolsOptions) -
                             }
                             body = before.content + &body;
                         }
-                        let info = fs.write(&path, body, mime_type.as_deref(), None).await?;
+                        let undo = tool_undo_of(&ctx);
+                        let write = fs.write(&path, body.as_str(), mime_type.as_deref(), None);
+                        let info =
+                            change_file(&fs, &path, Some(&body), undo.as_ref(), None, write).await?;
                         if let Some(run) = &ctx.run {
                             run.emit(AgentEvent::FileWritten {
                                 path: info.path.clone(),
@@ -325,7 +331,7 @@ pub fn create_file_tools(vfs: Arc<VirtualFileSystem>, opts: &FileToolsOptions) -
                         Ok(json!({"written": info.path, "size": info.size}))
                     }
                 },
-            ),
+            ), &vfs, true),
             &vfs,
             "write",
         ),
@@ -334,31 +340,39 @@ pub fn create_file_tools(vfs: Arc<VirtualFileSystem>, opts: &FileToolsOptions) -
     tools.insert(
         format!("{p}delete"),
         bound(
-            define_tool(
-                "Delete a file from the workspace.",
-                json!({
-                    "type": "object",
-                    "properties": {"path": {"type": "string"}},
-                    "required": ["path"],
-                    "additionalProperties": false
-                }),
-                move |input: Value, ctx: ToolCallContext| {
-                    let fs = fs.clone();
-                    async move {
-                        let path = text_arg(&input, "path");
-                        let deleted = fs.delete(&path).await?;
-                        if deleted
-                            && let Some(run) = &ctx.run
-                            && let Ok(path) = normalize_path(&path)
-                        {
-                            run.emit(AgentEvent::FileDeleted {
-                                path,
-                                step: run.step.clone(),
-                            });
+            undoable_file(
+                define_tool(
+                    "Delete a file from the workspace.",
+                    json!({
+                        "type": "object",
+                        "properties": {"path": {"type": "string"}},
+                        "required": ["path"],
+                        "additionalProperties": false
+                    }),
+                    move |input: Value, ctx: ToolCallContext| {
+                        let fs = fs.clone();
+                        async move {
+                            let path = text_arg(&input, "path");
+                            let _turn = fs.turn(&path).await;
+                            let undo = tool_undo_of(&ctx);
+                            let delete = fs.delete(&path);
+                            let deleted =
+                                change_file(&fs, &path, None, undo.as_ref(), None, delete).await?;
+                            if deleted
+                                && let Some(run) = &ctx.run
+                                && let Ok(path) = normalize_path(&path)
+                            {
+                                run.emit(AgentEvent::FileDeleted {
+                                    path,
+                                    step: run.step.clone(),
+                                });
+                            }
+                            Ok(json!({"deleted": deleted}))
                         }
-                        Ok(json!({"deleted": deleted}))
-                    }
-                },
+                    },
+                ),
+                &vfs,
+                false,
             ),
             &vfs,
             "delete",

@@ -26,12 +26,12 @@ use dudko_agent::tiers::{
 use dudko_agent::{
     AgentConfig, AnthropicModel, CompactionConfig, Error, EventEnvelope, GoogleModel,
     MemoryRunStore, MemoryStore, OpenAICompatibleModel, ProviderModelSpec, RunOptions, RunResult,
-    Stage, ToolMode, create_agent, define_tool, provider_types, register_provider,
-    unregister_provider,
+    Stage, TaskUndoOptions, ToolMode, create_agent, create_undo_desk, define_tool, provider_types,
+    register_provider, unregister_provider,
 };
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 const PNG: &[u8] = &[0x89, b'P', b'N', b'G', 1, 2, 3, 4];
@@ -839,6 +839,61 @@ async fn a_blocked_step_goes_on_on_the_next_tier() {
         "{lines:?}"
     );
     assert_eq!(of_type(&events, "log").len(), 1);
+}
+
+/// The write one tier made and the next one was given the result of is one call, on a task's
+/// undo journal too - also when a resume answers both from the run's call journal.
+#[tokio::test]
+async fn guard_a_write_replayed_across_tiers_is_counted_once_on_the_undo_journal() {
+    let calls = Arc::new(AtomicU32::new(0));
+    let hang = Arc::new(AtomicBool::new(true));
+    let (held, waiting) = (hang.clone(), Arc::new(AtomicBool::new(false)));
+    let reached = waiting.clone();
+    let (_server, mut config) = escalating(&calls, move |seen| match tool_results(seen) {
+        0 => openai_tool_call("write", json!({"text": "hello"})),
+        _ if held.load(Ordering::SeqCst) => {
+            reached.store(true, Ordering::SeqCst);
+            Reply::hang()
+        }
+        _ => say(seen, "finished"),
+    })
+    .await;
+    config.persistence = Some(Arc::new(MemoryRunStore::with_journal()));
+    let desk = create_undo_desk(TaskUndoOptions::default()).unwrap();
+    let cancel = tokio_util::sync::CancellationToken::new();
+    let stopper = cancel.clone();
+    let first = run_with(
+        config.clone(),
+        RunOptions {
+            run_id: Some("run-T".into()),
+            cancel: Some(cancel),
+            undo: Some(desk.open("first")),
+            ..Default::default()
+        },
+    );
+    let stop = async {
+        while !waiting.load(Ordering::SeqCst) {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        stopper.cancel();
+    };
+    let ((stopped, _), ()) = tokio::join!(first, stop);
+    assert!(stopped.stopped);
+    hang.store(false, Ordering::SeqCst);
+    let live = desk.undo("first", None).await.unwrap();
+    assert_eq!(live.irreversible[0].calls, 1);
+    run_with(
+        config,
+        RunOptions {
+            resume_from_run_id: Some("run-T".into()),
+            undo: Some(desk.open("later")),
+            ..Default::default()
+        },
+    )
+    .await;
+    let replayed = desk.undo("later", None).await.unwrap();
+    assert_eq!(replayed.irreversible[0].calls, 1);
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
 }
 
 #[tokio::test]

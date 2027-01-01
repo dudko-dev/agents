@@ -466,7 +466,9 @@ pub(crate) async fn run_in_worker(
                         let ctx = ToolCallContext {
                             tool_call_id: call_id,
                             cancel: cancel.clone(),
-                            run: run.clone(),
+                            // A child's changes are not on the task's undo journal: the
+                            // subagent call counts as one that cannot be undone.
+                            run: run.as_ref().map(|r| r.without_undo()),
                         };
                         calls.push(Box::pin(async move {
                             let r = (t.execute)(input, ctx).await.map_err(|e| e.to_string());

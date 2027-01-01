@@ -50,6 +50,7 @@ mod texts;
 pub mod thinking;
 pub mod tiers;
 pub mod tools;
+pub mod undo;
 pub mod util;
 
 pub use agent::{
@@ -134,6 +135,12 @@ pub use tools::web_fetch::{
 pub use tools::web_search::{
     SearchConfig, SearchEngine, SearchFreshness, SearchOptions, SearchResult, WEB_SEARCH_TOOL,
     WebSearchOptions, create_search_tools, create_web_search_tool,
+};
+pub use undo::{
+    TaskUndoIrreversible, TaskUndoItem, TaskUndoJournal, TaskUndoKind, TaskUndoOptions,
+    TaskUndoPlan, TaskUndoReport, TaskUndone, ToolUndo, UndoCheck, UndoDesk, UndoFn, UndoOutcome,
+    UndoRoom, UndoableChange, create_undo_desk, render_task_undo, render_task_undone, tool_undo_of,
+    with_undo,
 };
 
 /// The README's example, compiled with the doc tests.

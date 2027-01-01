@@ -1304,6 +1304,129 @@ reaches the hooks. Decision models and the search grounding call do not go throu
 The compaction summaries are journaled too (stage `compaction`): a resume replays a summary
 from its record instead of asking for it again.
 
+## Undoing what a task did
+
+A run given a journal keeps what it takes to put its changes back. It is off by default: without
+one nothing is kept, and what a model is sent is the same. An `UndoDesk` holds the journals, one
+per task of yours (the id is yours):
+
+```rust,no_run
+# use dudko_agent::{Agent, RunOptions, TaskUndoOptions, create_undo_desk, render_task_undo};
+# async fn demo(agent: Agent) -> dudko_agent::Result<()> {
+let desk = create_undo_desk(TaskUndoOptions::default())?;
+
+agent
+    .run(
+        "Tidy the notes",
+        RunOptions {
+            undo: Some(desk.open("tidy-1")),
+            ..Default::default()
+        },
+    )
+    .await?;
+
+let plan = desk.undoable("tidy-1"); // what would be put back, and what cannot be: show it
+if let Some(report) = desk.undo("tidy-1", plan.as_ref()).await {
+    println!("{}", render_task_undo(&report));
+}
+desk.forget_undo(Some("tidy-1")); // its chat was deleted: let the saved versions go
+# Ok(())
+# }
+```
+
+**What can be undone.** Only what a tool says it can, and saved before it changed it:
+
+| Tool | What is put back |
+| ---- | ---------------- |
+| `fs_write`, `fs_delete` (`create_file_tools`) and what `run_js` writes into the workspace | the file as it was, or its absence |
+| `save_skill`, `forget_skill` (`config.learning`) | the lesson as it was, in its store and for the agent that wrote it |
+| your tool, marked `with_undo` | whatever its way back does |
+
+Everything else that may change something - an MCP server's tool, a tool without the mark,
+`generate_image`, a subagent tool of your own (with whatever its agent writes, also through a tool
+of yours that a child on a worker calls) - is counted as **cannot be undone**, with the number of
+calls and the tool's name (an MCP server's own names are left out). Read-only tools are not
+counted. What a helper started with `spawn_subagent` and the nodes of the Orchestrator mode change
+belongs to the task like the rest.
+
+**Your own tool.** Say before a call whether it can be undone, and record each change before you
+make it. The way back compares what is there with what the change left, and puts the earlier
+version back only when they are the same:
+
+```rust
+use dudko_agent::{
+    AgentTool, TaskUndoKind, UndoOutcome, UndoableChange, define_tool, tool_undo_of, with_undo,
+};
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+type Cards = Arc<Mutex<HashMap<String, String>>>;
+
+fn rename_card(cards: Cards) -> AgentTool {
+    let schema = json!({
+        "type": "object",
+        "properties": {"id": {"type": "string"}, "title": {"type": "string"}},
+        "required": ["id", "title"]
+    });
+    let tool = define_tool("Rename a card.", schema, move |input: Value, ctx| {
+        let cards = cards.clone();
+        async move {
+            let id = input["id"].as_str().unwrap_or_default().to_string();
+            let title = input["title"].as_str().unwrap_or_default().to_string();
+            let before = cards.lock().unwrap().get(&id).cloned().unwrap_or_default();
+            if let Some(undo) = tool_undo_of(&ctx) {
+                let (cards, id, before, title) =
+                    (cards.clone(), id.clone(), before.clone(), title.clone());
+                let name = format!("card {id}");
+                let size = before.encode_utf16().count();
+                undo.record(UndoableChange::new(TaskUndoKind::Other, name, size, move || {
+                    let (cards, id, before, title) =
+                        (cards.clone(), id.clone(), before.clone(), title.clone());
+                    async move {
+                        let mut cards = cards.lock().unwrap();
+                        if cards.get(&id) != Some(&title) {
+                            return Ok(UndoOutcome::Changed); // someone else's work: leave it
+                        }
+                        cards.insert(id, before);
+                        Ok(UndoOutcome::Undone)
+                    }
+                }))?;
+            }
+            cards.lock().unwrap().insert(id, title);
+            Ok(json!("renamed"))
+        }
+    });
+    with_undo(tool, |_, room| async move { room.fits(1_000) })
+}
+```
+
+The mark is a promise: a change the tool makes and does not record is taken as not made.
+
+**Said before the call.** Where a person is asked about a call, `ToolApprovalRequest.undoable` (and
+the `tool.approval-requested` event) is `true` when it can be undone, and `false` (left out of the
+event) when it cannot - also when the earlier version does not fit the limits. A host that runs
+some writes without asking because they can be taken back decides by this field. A call that was
+allowed as undoable and no longer can be by the time it runs fails with nothing done.
+
+**An undo** stops the task's runs first and waits for them (`wait_ms`), then puts back its own
+changes, the last first. The task is closed: it changes nothing more, and a run given its journal
+afterwards is cancelled. The report is built from what was found and done, by no model: `undone`,
+`already` (as before), `partly` (some of a thing's changes went back and others did not: it is
+neither as before the task nor as the task left it), `changed` (not as the task left it - changed
+since by the person or another task, or the task's write failed: left as it is), `busy` (a call of
+the task is still changing it, or wrote to it after the plan was read: left alone, ask again),
+`unavailable`, `failed` (another `undo` tries again), `lost` (no earlier version kept: the thing is
+left as it is, and an older version of it is not put in its place), `irreversible`, and `before`
+(changes an earlier undo put back, not touched again). `render_task_undo` says it in English.
+
+**Limits.** In memory only: after a restart nothing can be undone. 8 000 000 characters of saved
+versions a task, 24 000 000 in all, 200 changes a task, 24 hours (`TaskUndoOptions`);
+`drop_task` lets go of a task you no longer have. The journal is the host's: `undo` asks nobody, so
+ask the person first, and give it the plan you showed them, so that nothing written after that is
+taken back unseen. The undo goes straight to the file system and the skill store - it does not
+pass the consent gate, and it emits no event.
+
 ## Storage
 
 `dudko_agent::storage` is the storage layer's set of ports: chats and their messages, the agent's
@@ -1925,7 +2048,8 @@ it does not do, or does otherwise:
 None of these is in the public API:
 
 - **Of the TypeScript cores' agent API**: background tasks (the browser and Node cores'
-  `createTaskBoard` and `createTaskDispatcher`), and the browser core's `agent.decide` (one closed
+  `createTaskBoard` and `createTaskDispatcher`, with the dispatcher's `task_undo` tool - an undo
+  here is the host's call, "Undoing what a task did"), and the browser core's `agent.decide` (one closed
   question outside a run; a decision model here answers the replanner's and a pipeline's route
   calls) and self-settings tools (`createHostSettings`, by which an app lets its agent change the
   app with consent every time).
@@ -1950,6 +2074,14 @@ None of these is in the public API:
   On-device models, any UI.
 
 ## Where the Rust port differs
+
+- **Undoing a task is a desk of journals, not a task board.** This crate has no board, so the host
+  names its tasks (`UndoDesk::open`) and hands a run the journal (`RunOptions.undo`), in place of
+  the cores' `createTaskBoard({ undo })`; `undo`, `undoable`, `undone`, `forget_undo` and the limits
+  are the board's. There is no `task_undo` tool, so no model can ask for an undo. There are no
+  app settings (`createHostSettings`), so nothing of that kind is recorded. A write that a tool of
+  yours makes while a child runs on a worker is not recorded, and the call that started the child
+  is what is counted as one that cannot be undone.
 
 - **The sandbox's guest runs on a thread, not in a worker that can be terminated.** The cores'
   hard stop is a terminated worker; a thread cannot be killed, so at `timeout_ms` + 1 s the

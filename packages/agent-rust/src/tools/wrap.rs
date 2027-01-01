@@ -9,8 +9,8 @@ use crate::limits::tool_budget_message;
 use crate::llm::model::{OutputKind, ToolResultOutput};
 use crate::loop_types::{PlanStep, Usage};
 use crate::tools::approval::{
-    About, ApprovalEvents, ApprovalState, CallConsent, DescribeWrite, GatedCall, PARKED_REASON,
-    PersonQuestion, ToolPermission, ask_person, gate_tool_call_in,
+    About, ApprovalEvents, ApprovalState, CallConsent, CanUndo, DescribeWrite, GatedCall,
+    PARKED_REASON, PersonQuestion, ToolPermission, ask_person, gate_tool_call_in,
 };
 use crate::tools::ask_user::AskUserChannel;
 use crate::tools::site_consent::{EgressSite, SiteConsent, SiteRun, SiteVerdict, settle_site};
@@ -19,6 +19,7 @@ use crate::tools::tool::{
     AgentTool, ModelOutputArgs, ToolCallContext, ToolSet, default_model_output,
 };
 use crate::tools::wait_clock::WaitClock;
+use crate::undo::{OpenUndo, TaskUndoJournal, ToolUndo};
 use crate::util::{len16, take16};
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -185,6 +186,8 @@ pub struct RunShared {
     pub(crate) usage_now: Arc<dyn Fn() -> Usage + Send + Sync>,
     /// `config.input_sanitizer`: what an approval request and a parked item show of an input.
     pub(crate) input_sanitizer: Option<crate::config::InputSanitizer>,
+    /// `RunOptions::undo`: the journal of the task this run works on.
+    pub(crate) undo: Option<TaskUndoJournal>,
 }
 
 impl RunShared {
@@ -278,6 +281,9 @@ pub struct ToolRun {
     pub(crate) item_id: Option<String>,
     /// Set on a call of a tool that asks about sites (`egress.ask`).
     pub(crate) site: Option<SiteCall>,
+    /// Where this call records its changes: the run has an undo journal and the call may
+    /// change something ([`crate::undo::tool_undo_of`]).
+    pub(crate) undo: Option<ToolUndo>,
 }
 
 /// What a call of a tool that asks about sites carries: the answer to the question about the
@@ -308,6 +314,7 @@ impl ToolRun {
             journal: None,
             item_id: None,
             site: None,
+            undo: None,
             shared: Arc::new(RunShared {
                 emit: Arc::new(emit),
                 step: Mutex::new(None),
@@ -341,7 +348,35 @@ impl ToolRun {
                 media: Arc::default(),
                 usage_now: Arc::new(Usage::default),
                 input_sanitizer: None,
+                undo: None,
             }),
+        })
+    }
+
+    /// For a question about a change of this call's own: whether it can be undone, `None` when
+    /// nothing of this call is kept.
+    #[cfg(feature = "sandbox")]
+    pub(crate) fn can_undo(
+        &self,
+        check: crate::undo::UndoCheck,
+        input: serde_json::Value,
+    ) -> Option<CanUndo> {
+        self.undo.as_ref()?;
+        self.shared.undo.as_ref().map(|u| u.asking(check, input))
+    }
+
+    /// This call as a tool run on a subagent's behalf sees it: without the call's place on
+    /// the task's undo journal.
+    pub(crate) fn without_undo(&self) -> Arc<ToolRun> {
+        Arc::new(ToolRun {
+            run_id: self.run_id.clone(),
+            step: self.step.clone(),
+            subagent: self.subagent.clone(),
+            shared: self.shared.clone(),
+            journal: self.journal.clone(),
+            item_id: self.item_id.clone(),
+            site: None,
+            undo: None,
         })
     }
 
@@ -436,9 +471,23 @@ impl ToolRun {
         input: &serde_json::Value,
         read_only: bool,
     ) -> Result<()> {
+        self.approve_told(tool_name, input, read_only, None)
+            .await
+            .map(|_| ())
+    }
+
+    /// [`ToolRun::approve`] for a change of its own: the request says whether it can be undone
+    /// (`can_undo`), and `Ok(true)` that it was allowed on one that said so.
+    pub(crate) async fn approve_told(
+        &self,
+        tool_name: &str,
+        input: &serde_json::Value,
+        read_only: bool,
+        can_undo: Option<CanUndo>,
+    ) -> Result<bool> {
         let shared = &self.shared;
         if shared.approval.permission(tool_name, read_only) == ToolPermission::Allow {
-            return Ok(());
+            return Ok(false);
         }
         let emit = shared.emit.clone();
         let emit2 = shared.emit.clone();
@@ -473,7 +522,10 @@ impl ToolRun {
             &shared.cancel,
             Err("the question is asked inside a tool call, so it cannot wait"),
             &|_| {},
-            CallConsent::default(),
+            CallConsent {
+                can_undo,
+                ..CallConsent::default()
+            },
         )
         .await
     }
@@ -763,6 +815,10 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
             let call_consent = t.call_consent.clone().filter(|_| !builtin);
             let site_consent = t.site_consent.clone().filter(|_| !builtin);
             let code_execution = t.code_execution;
+            // Undo (`RunOptions::undo`): what the tool says of its calls, and the name a
+            // report may say for it.
+            let undo_check = t.undo_check.clone();
+            let label = crate::undo::tool_label(name, t);
             // What the call is to the journal: a built-in runs again on a replay (its effects
             // are on the run's own state), and so does a tool that runs a run inside it (an
             // in-process subagent: that run replays); every other result is recorded and
@@ -808,6 +864,7 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                 let own = call_consent.as_ref().map(|c| c(&input)).unwrap_or_default();
                 let read_only = own.read_only.unwrap_or(marked);
                 let site_consent = site_consent.clone();
+                let (undo_check, label) = (undo_check.clone(), label.clone());
                 let fut: crate::tools::tool::ToolFuture = Box::pin(async move {
                     let step = shared.step.lock().unwrap().clone();
                     let (call_id, call_input) = (ctx.tool_call_id.clone(), input.clone());
@@ -858,6 +915,22 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                             }
                             CallState::Live => unreachable!(),
                         };
+                        // Made on an attempt this undo journal did not see: it cannot be
+                        // undone from here. One refused before it ran changed nothing.
+                        if !read_only
+                            && let Some(undo) = &shared.undo
+                            && !matches!(
+                                answered,
+                                Err(Error::ToolDenied(_) | Error::ToolBudget(_))
+                            )
+                            && !matches!(&answered, Ok(o) if crate::tiers::is_replayed_tool_output(o))
+                        {
+                            let failed = match &answered {
+                                Ok(output) => output.as_str() == Some(PENDING_OUTPUT),
+                                Err(_) => true,
+                            };
+                            undo.replayed(&journal.item_id_of(at), &name, label.as_deref(), failed);
+                        }
                         if !read_only
                             && let Ok(output) = &answered
                             && output.as_str() != Some(PENDING_OUTPUT)
@@ -897,6 +970,9 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                         }
                     }
                     let mut site_call = None;
+                    // Whether the person allowed the call as one that can be undone.
+                    let mut told = false;
+                    let mut refused = own.refused;
                     if !builtin {
                         // A site off the allow list is its own question, before the tool's. A
                         // call whose own question was shown, or whose site is refused, is not
@@ -913,6 +989,7 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                                 journal: call.as_ref(),
                             };
                             let (verdict, asked) = asker.ask(consent, &ctx.cancel).await?;
+                            refused |= matches!(verdict, Some(SiteVerdict::Refused(_)));
                             covered = asked || matches!(verdict, Some(SiteVerdict::Refused(_)));
                             site_call = Some(SiteCall {
                                 name: name.clone(),
@@ -947,9 +1024,15 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                                     .site_write
                                     .clone()
                                     .map(|d| shown_write(&shared, &name, &input, d)),
+                                can_undo: match (&shared.undo, &undo_check) {
+                                    (Some(undo), Some(check)) if !read_only => {
+                                        Some(undo.asking(check.clone(), input.clone()))
+                                    }
+                                    _ => None,
+                                },
                                 ..own.clone()
                             };
-                            gate_tool_call_in(
+                            told = gate_tool_call_in(
                                 &shared.approval,
                                 GatedCall {
                                     tool_name: &name,
@@ -999,17 +1082,31 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                         }
                         shared.counter.count()?;
                     }
+                    let item_id = match (&journal, &at) {
+                        (Some(j), Some(at)) => Some(j.item_id_of(at)),
+                        _ => None,
+                    };
+                    // A call that may change something is on the undo journal from here: once
+                    // the task was undone it is not made at all.
+                    let open = match &shared.undo {
+                        Some(undo) if !read_only && !refused => Some(undo.begin(
+                            &name,
+                            label.as_deref(),
+                            undo_check.is_some(),
+                            told,
+                            item_id.as_deref(),
+                        )?),
+                        _ => None,
+                    };
                     let run = Arc::new(ToolRun {
                         run_id: shared.run_id.clone(),
                         step: step.clone(),
                         subagent: shared.subagent.clone(),
                         shared: shared.clone(),
-                        item_id: match (&journal, &at) {
-                            (Some(j), Some(at)) => Some(j.item_id_of(at)),
-                            _ => None,
-                        },
+                        item_id,
                         journal: call.clone(),
                         site: site_call,
+                        undo: open.as_ref().map(OpenUndo::handle),
                     });
                     // Listed while it runs: a step ended under it does not know what it did.
                     let begun = (!read_only).then(|| input.clone());
@@ -1026,6 +1123,9 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                         },
                     )
                     .await;
+                    if let Some(open) = open {
+                        open.end(out.is_ok());
+                    }
                     if let Some(begun) = &begun
                         && let Some(w) = shared.step_writes.lock().unwrap().as_mut()
                     {

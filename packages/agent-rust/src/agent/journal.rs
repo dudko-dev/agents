@@ -936,6 +936,8 @@ pub(crate) struct JournalQuestion {
     pub(crate) given: Option<JournalApproval>,
     /// Parked on an earlier attempt and not answered: parks again, nobody is asked.
     pub(crate) pending: bool,
+    /// Whether the card parked on said the call can be undone.
+    pub(crate) parked_undoable: Option<bool>,
     last_pending: Option<ParkedItem>,
 }
 
@@ -1871,7 +1873,18 @@ impl JournalScope {
             })
             .unwrap_or_default();
         let last = mine.last();
+        // What the card of a question parked on said of undoing the call, answered since or not.
+        let parked_undoable = mine.iter().rev().find_map(|e| match e {
+            JournalEntry::Pending(p) => match &p.item {
+                ParkedItem::Approval { request, .. } => {
+                    Some(request.get("undoable") == Some(&Value::Bool(true)))
+                }
+                _ => None,
+            },
+            _ => None,
+        });
         JournalQuestion {
+            parked_undoable,
             scope: self.clone(),
             recorded: match last {
                 Some(JournalEntry::Answer(a)) => Some(a.answer.clone()),
