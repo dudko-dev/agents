@@ -980,13 +980,15 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                             CallState::Live => unreachable!(),
                         };
                         // Made on an attempt this undo journal did not see: it cannot be
-                        // undone from here. One refused before it ran changed nothing.
+                        // undone from here. One refused before it ran changed nothing, and the
+                        // refusal of a call that could no longer be undone is one of those.
                         if !read_only
                             && let Some(undo) = &shared.undo
                             && !matches!(
                                 answered,
                                 Err(Error::ToolDenied(_) | Error::ToolBudget(_))
                             )
+                            && !matches!(&answered, Err(Error::Other(said)) if said == crate::undo::NOT_KEPT)
                             && !matches!(&answered, Ok(o) if crate::tiers::is_replayed_tool_output(o))
                         {
                             let done = match &answered {

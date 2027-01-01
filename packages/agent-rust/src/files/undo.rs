@@ -92,7 +92,10 @@ fn way_back(
         + change.body.as_deref().map_or(0, len16);
     let undo = {
         let (vfs, path, change) = (vfs.clone(), path.to_string(), change.clone());
+        // While this way back is held, every change of the workspace's files takes its turn.
+        let watching = vfs.watch();
         move || {
+            let _watching = watching.clone();
             let (vfs, path, change) = (vfs.clone(), path.clone(), change.clone());
             async move {
                 let _turn = vfs.turn(&path, true).await;

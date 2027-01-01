@@ -1360,12 +1360,13 @@ brought back. A lesson whose write failed is judged by its store the same way.
 
 A file is one thing by its workspace and its path: one path in two stores, or in two namespaces of
 one, is two files, and two `VirtualFileSystem`s given the same store (one `Arc`) and namespace are
-the same workspace. Two store objects over the same files (a store made for every run, say) count
-as two: each change goes back by itself, and where not everything of a path did, the plan and the
-report name it once, as `partly`. So that a write through one cannot land in the middle of an undo
-through the other, changes of one file take turns by namespace and path, whichever the store,
-while one of them is kept for an undo: give unrelated workspaces namespaces of their own if a slow
-store in one must not make another wait.
+the same workspace. While a journal holds a way back in a workspace, changes of one of its files
+take turns, one made without a journal too (one already going when the first such change began took
+none); with no journal there a write does nothing but write, and a slow store holds up no other
+workspace. **Share one store for one set of files.** Two store objects are two workspaces even over
+the same files (a store made for every run, say): a write made through one while an undo puts the
+file back through the other can be written over, and what an undo put back through one is unknown
+to the other, so an earlier change of the file is left and its path named as `partly`.
 
 **Lessons of your own store.** Writing over a lesson is undoable with any `SkillStore`. A new
 lesson goes back by `remove` and a forgotten one by `save`, and what your `remove` takes with it
@@ -1450,12 +1451,14 @@ way back takes counts too: where your rules refuse `fs_delete`, writing a new fi
 undoable, and writing one that was there is.
 
 **What your rules refuse** is not put back behind their back: give `undoable` and `undo` an
-`UndoDenies` (`Arc::new(|tool| …)`, `true` for a tool you refuse). A change that takes such a tool
-is kept back, and so are the earlier changes of its thing, which are reached only through it; the
-later ones go back. A report names a thing once: as `partly` when some of it went back, else by
-what came of it - `denied` only where nothing else did, so it hides no `changed` or `failed`. The
-plan of `undoable` lists a thing once too: `items` go back, `partly` only in part, `denied` and
-`lost` not.
+`UndoDenies` (`Arc::new(|tool| …)`, `true` for a tool you refuse; one that panics refuses it). A
+change that takes such a tool is kept back, and so are the earlier changes of its thing, which are
+reached only through it; the later ones go back. A report names a thing once: as `partly` when some
+of it went back, else by what came of it - `denied` only where nothing else did, so it hides no
+`changed` or `failed`. The plan of `undoable` lists a thing once too: `items` go back, `partly`
+only in part, `denied` and `lost` not. A file changed through two store objects is two things: each
+that goes back is listed, so its path can be there twice, and where something of the path stays it
+is listed once.
 
 **An undo** stops the task's runs first and waits for them (`wait_ms`), then puts back its own
 changes, the last first. The task is closed: it changes nothing more, and a run given its journal
@@ -1470,18 +1473,22 @@ again, so have yours look at what is there before it acts), `lost` (no earlier v
 thing is left as it is, and an older version of it is not put in its place), `irreversible`, and
 `before` (changes an earlier undo put back, not touched again).
 A call whose result comes later (`defer_result`, or a helper it started that waits for an answer)
-is settled when the answer is in. An undo before that lists what it changed as `busy`; the task is
-closed then, so no answer can reach the call, and the next undo puts it back as it finds it.
+is settled when the answer is in. An undo before that lists what the call itself recorded as
+`busy` (what a helper of it had already finished is on record under the helper's own calls, and goes
+back at once); the task is closed then, so no answer can reach the call, and the next undo puts
+those changes back as it finds them - one with no earlier version kept is `lost`.
 `render_task_undo` says it in English. `desk.undone(id)` is set once an undo has put something
 back: how many changes went back and how many did not.
 
 **Limits.** In memory only: after a restart nothing can be undone. 8 000 000 characters of saved
 versions a task, 24 000 000 in all, 200 changes a task, 24 hours (`TaskUndoOptions`; a computer's
-sleep counts). `drop_task` lets go of a task you no longer have, and dropping the desk lets go of
-all, what a journal or a run you still hold had kept too. **Drop the tasks you no longer offer to
-undo:** nothing else lets go of a finished one. Its versions take the room all tasks share until
-they expire, and while that room is full a new change is not undoable; its journal, with the names
-and calls it saw, stays until `drop_task`, however many there are.
+sleep counts, and what expired during one is let go of before anything next looks at it, though
+its text may stay in memory until then). `drop_task` lets go of a task you no longer have, and
+dropping the desk lets go of all, what a journal or a run you still hold had kept too - once an
+undo that is going has ended. **Drop the tasks you no longer offer to undo:** nothing else lets go
+of a finished one. Its versions take the room all tasks share until they expire, and while that
+room is full a new change is not undoable; its journal, with the names and calls it saw, stays
+until `drop_task`, however many there are.
 
 The journal is the host's: `undo` asks nobody, so
 ask the person first - `items` and `partly` are what it would touch - and give it the plan you

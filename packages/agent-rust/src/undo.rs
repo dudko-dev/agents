@@ -30,7 +30,7 @@ use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::{Duration, SystemTime};
 use tokio::sync::watch;
 use tokio::time::Instant;
@@ -248,8 +248,14 @@ impl UndoRoom {
         !self
             .denies
             .as_ref()
-            .is_some_and(|denies| place.needs.iter().any(|tool| denies(tool)))
+            .is_some_and(|denies| place.needs.iter().any(|tool| refuses(denies, tool)))
     }
+}
+
+/// Whether the rules refuse the tool. One of the host's that panics refuses it, and the panic
+/// goes no further: it is asked under a journal's lock.
+fn refuses(denies: &UndoDenies, tool: &str) -> bool {
+    std::panic::catch_unwind(AssertUnwindSafe(|| denies(tool))).unwrap_or(true)
 }
 
 /// The names the run's rules know the file tools by: what putting a change back takes.
@@ -501,7 +507,9 @@ impl Desk {
             .and_then(|at| at.checked_add(self.budget.limits.max_age))
     }
 
-    /// Versions are let go of when they expire, not only when the desk is next used.
+    /// Versions are let go of when they expire, not only when the desk is next used. The sleep is
+    /// on the monotonic clock: where a computer slept it wakes late, and what expired meanwhile
+    /// is let go of on the desk's next use, which judges by both clocks before anything else.
     fn watch_expiry(self: &Arc<Self>) {
         let Ok(runtime) = tokio::runtime::Handle::try_current() else {
             return;
@@ -537,7 +545,11 @@ impl Desk {
 /// them any more, and nothing would expire them.
 impl Drop for Desk {
     fn drop(&mut self) {
-        for journal in self.all() {
+        let journals = self
+            .journals
+            .get_mut()
+            .unwrap_or_else(PoisonError::into_inner);
+        for journal in journals.values() {
             journal.forget();
         }
     }
@@ -694,6 +706,35 @@ impl State {
             .any(|u| matches!(u, Unsettled::Awaiting { thing, .. } if thing.id == *id))
     }
 
+    /// The things of a change with no version kept that nothing will say the outcome of: its
+    /// call is over, or waited for an answer that no run can bring any more.
+    fn unsettleable(&self) -> Vec<Thing> {
+        let mut things: Vec<(u64, &Thing)> = self
+            .unsettled
+            .iter()
+            .filter_map(|(n, u)| match u {
+                Unsettled::Awaiting { thing, call }
+                    if !call.is_some_and(|id| self.open.contains(&id))
+                        && !self.parked.values().any(|p| p.mine.contains(n)) =>
+                {
+                    Some((*n, thing))
+                }
+                _ => None,
+            })
+            .collect();
+        things.sort_by_key(|(n, _)| *n);
+        things.into_iter().map(|(_, thing)| thing.clone()).collect()
+    }
+
+    /// Every thing of which a version is not kept: its older ones are no way back.
+    fn without_version(&self) -> Vec<Thing> {
+        self.lost
+            .iter()
+            .cloned()
+            .chain(self.unsettleable())
+            .collect()
+    }
+
     /// The changes the rules do not let it put back, by number: one that takes a refused tool,
     /// and every earlier one of its thing, which is reached only through it. Later ones go back.
     fn refused(&self, denies: Option<&UndoDenies>) -> HashSet<u64> {
@@ -703,7 +744,7 @@ impl State {
         let mut blocked: HashSet<&ThingId> = HashSet::new();
         let mut refused = HashSet::new();
         for c in self.changes.iter().rev() {
-            if blocked.contains(&c.thing.id) || c.tools.iter().any(|tool| denies(tool)) {
+            if blocked.contains(&c.thing.id) || c.tools.iter().any(|tool| refuses(denies, tool)) {
                 blocked.insert(&c.thing.id);
                 refused.insert(c.n);
             }
@@ -916,7 +957,8 @@ impl Journal {
     }
 
     fn forget(&self) {
-        let mut st = self.state.lock().unwrap();
+        // Also called as the desk is dropped: a lock a panic left behind is no reason for another.
+        let mut st = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         st.forgotten = true;
         while !st.changes.is_empty() {
             self.give_up(&mut st, 0);
@@ -1013,7 +1055,8 @@ impl Journal {
                 let Some(c) = st.changes.iter().find(|c| c.n == n) else {
                     continue;
                 };
-                if busy.iter().any(|thing| thing.id == c.thing.id) {
+                // Nor what has a change with no version that may still have been made.
+                if busy.iter().any(|thing| thing.id == c.thing.id) || st.waiting(&c.thing.id) {
                     continue;
                 }
                 if refused.contains(&c.n) {
@@ -1055,13 +1098,14 @@ impl Journal {
         // was put back and another was not, else by the worst that came of it. What the rules
         // keep back comes after what went wrong: it hides no change and no failure.
         let st = self.state.lock().unwrap();
+        let without = st.without_version();
         let worse: HashSet<ThingId> = busy
             .iter()
             .chain(&failed)
             .chain(&changed)
             .chain(&unavailable)
             .chain(&denied)
-            .chain(&st.lost)
+            .chain(&without)
             .map(Thing::told_as)
             .collect();
         let mut in_part: HashSet<ThingId> = HashSet::new();
@@ -1071,24 +1115,28 @@ impl Journal {
             .map(|t| t.item.clone())
             .collect();
         let mut told: HashSet<ThingId> = HashSet::new();
-        let mut pick = |things: &[Thing]| -> Vec<TaskUndoItem> {
+        let mut pick = |things: &[Thing], as_one: fn(&Thing) -> ThingId| -> Vec<TaskUndoItem> {
             things
                 .iter()
-                .filter(|t| !in_part.contains(&t.told_as()) && told.insert(t.id.clone()))
+                .filter(|t| !in_part.contains(&t.told_as()) && told.insert(as_one(t)))
                 .map(|t| t.item.clone())
                 .collect()
         };
+        // What stays is told once a file, by its path, however many stores it was changed
+        // through. What went back is told for each.
+        let (stays, went): (fn(&Thing) -> ThingId, fn(&Thing) -> ThingId) =
+            (Thing::told_as, |t| t.id.clone());
         // Not "as before" where something else of the same path was left.
         already.retain(|t| !worse.contains(&t.told_as()));
-        let busy = pick(&busy);
-        let failed = pick(&failed);
-        let changed = pick(&changed);
-        let unavailable = pick(&unavailable);
-        let denied = pick(&denied);
-        let lost = pick(&st.lost);
+        let busy = pick(&busy, stays);
+        let failed = pick(&failed, stays);
+        let changed = pick(&changed, stays);
+        let unavailable = pick(&unavailable, stays);
+        let denied = pick(&denied, stays);
+        let lost = pick(&without, stays);
         TaskUndoReport {
-            undone: pick(&undone),
-            already: pick(&already),
+            undone: pick(&undone, went),
+            already: pick(&already, went),
             partly,
             changed,
             unavailable,
@@ -1599,10 +1647,11 @@ impl UndoDesk {
             .filter(|c| !st.waiting(&c.thing.id))
             .partition(|c| !refused.contains(&c.n));
         // What is offered while something of it stays goes back only in part.
+        let without = st.without_version();
         let left: HashSet<ThingId> = kept
             .iter()
             .map(|c| &c.thing)
-            .chain(&st.lost)
+            .chain(&without)
             .map(Thing::told_as)
             .collect();
         let mut in_part: HashSet<ThingId> = HashSet::new();
@@ -1612,18 +1661,19 @@ impl UndoDesk {
             .filter(|t| left.contains(&t.told_as()) && in_part.insert(t.told_as()))
             .map(|t| t.item.clone())
             .collect();
-        // Each thing in one list, once.
-        let rest = |things: Vec<&Thing>| -> Vec<TaskUndoItem> {
-            let mut seen: HashSet<&ThingId> = HashSet::new();
+        // Each thing in one list, once: what goes back for each store it was changed through,
+        // what does not once a file, by its path.
+        let mut seen: HashSet<ThingId> = HashSet::new();
+        let mut rest = |things: Vec<&Thing>, as_one: fn(&Thing) -> ThingId| -> Vec<TaskUndoItem> {
             things
                 .into_iter()
-                .filter(|t| !in_part.contains(&t.told_as()) && seen.insert(&t.id))
+                .filter(|t| !in_part.contains(&t.told_as()) && seen.insert(as_one(t)))
                 .map(|t| t.item.clone())
                 .collect()
         };
-        let items = rest(offered.iter().map(|c| &c.thing).collect());
-        let denied = rest(kept.iter().map(|c| &c.thing).collect());
-        let lost = rest(st.lost.iter().collect());
+        let items = rest(offered.iter().map(|c| &c.thing).collect(), |t| t.id.clone());
+        let denied = rest(kept.iter().map(|c| &c.thing).collect(), Thing::told_as);
+        let lost = rest(without.iter().collect(), Thing::told_as);
         let mut tools: Vec<String> = vec![];
         for tool in offered.iter().flat_map(|c| &c.tools) {
             if !tools.contains(tool) {
@@ -1669,7 +1719,10 @@ impl UndoDesk {
                     st.going = Some(answer.clone());
                     let (journal, denies) = (journal.clone(), denies.cloned());
                     // A task of its own: a caller that stops waiting leaves nothing half done.
+                    // It holds the desk, whose end would let go of the versions still to go back.
+                    let desk = self.0.clone();
                     tokio::spawn(async move {
+                        let _desk = desk;
                         let report = journal.undo_all(up_to, denies).await;
                         journal.state.lock().unwrap().going = None;
                         told.send_replace(Some(report));
@@ -2770,6 +2823,81 @@ mod tests {
         open.park("p_1");
         let report = desk.undo("t", None, None).await.unwrap();
         assert_eq!(names(&report.busy), ["/big"], "{report:?}");
+        // No run can answer the call now: nothing will say what came of the change.
+        assert_eq!(names(&desk.undoable("t", None).unwrap().lost), ["/big"]);
+        let report = desk.undo("t", None, None).await.unwrap();
+        assert_eq!(names(&report.lost), ["/big"], "{report:?}");
+        assert!(report.busy.is_empty(), "{report:?}");
+    }
+
+    /// An older version of the thing is not put in the place of one that was not kept, once
+    /// nothing can settle whether that change was made.
+    #[tokio::test]
+    async fn guard_no_older_version_takes_the_place_of_one_nothing_can_settle() {
+        let desk = desk(TaskUndoOptions {
+            max_task_chars: Some(10),
+            ..Default::default()
+        });
+        let taken = Arc::new(AtomicU32::new(0));
+        let journal = desk.open("t");
+        let made = open(&journal, "send");
+        made.handle().record(back("/x", 1, &taken)).unwrap();
+        made.end(true);
+        let parked = journal
+            .begin("send", None, true, false, Some("p_1"))
+            .unwrap();
+        parked.handle().record(back("/x", 11, &taken)).unwrap();
+        parked.park("p_1");
+        for _ in 0..2 {
+            desk.undo("t", None, None).await.unwrap();
+        }
+        assert_eq!(taken.load(Ordering::SeqCst), 0);
+        assert_eq!(names(&desk.undoable("t", None).unwrap().lost), ["/x"]);
+        assert!(desk.undoable("t", None).unwrap().items.is_empty());
+    }
+
+    /// While its call is at work, or waits for an answer a run can still bring, a change with no
+    /// version is not yet lost.
+    #[test]
+    fn guard_a_change_that_may_still_be_settled_is_not_yet_lost() {
+        let desk = desk(TaskUndoOptions {
+            max_task_chars: Some(10),
+            ..Default::default()
+        });
+        let taken = Arc::new(AtomicU32::new(0));
+        let journal = desk.open("t");
+        let going = open(&journal, "send");
+        going.handle().record(back("/a", 11, &taken)).unwrap();
+        let parked = journal
+            .begin("send", None, true, false, Some("p_1"))
+            .unwrap();
+        parked.handle().record(back("/b", 11, &taken)).unwrap();
+        parked.park("p_1");
+        assert!(desk.undoable("t", None).unwrap().lost.is_empty());
+        going.end(true);
+        assert_eq!(names(&desk.undoable("t", None).unwrap().lost), ["/a"]);
+        journal.replayed("p_1", "send", None, Some(true));
+        assert_eq!(names(&desk.undoable("t", None).unwrap().lost), ["/a", "/b"]);
+    }
+
+    /// Dropping a desk never panics, whatever state a panic left a journal's lock in.
+    #[test]
+    fn guard_a_desk_with_a_poisoned_journal_is_let_go_without_a_panic() {
+        let desk = desk(TaskUndoOptions::default());
+        let journal = desk.open("t");
+        let held = journal.0.clone();
+        let poisoned = std::thread::spawn(move || {
+            let _state = held.state.lock().unwrap();
+            panic!("while holding the journal");
+        });
+        assert!(poisoned.join().is_err());
+        let held = desk.0.clone();
+        let poisoned = std::thread::spawn(move || {
+            let _journals = held.journals.lock().unwrap();
+            panic!("while holding the journals");
+        });
+        assert!(poisoned.join().is_err());
+        drop(desk);
     }
 
     /// One call, doubted before it waited and failing after, is one that may have taken effect.

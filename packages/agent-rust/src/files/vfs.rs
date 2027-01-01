@@ -10,7 +10,7 @@ use base64::engine::general_purpose::STANDARD as B64;
 use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError, Weak};
 
 /// A file of the workspace (`VirtualFile`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -226,52 +226,43 @@ pub struct VirtualFileSystem {
     now: Arc<dyn Fn() -> u64 + Send + Sync>,
 }
 
-/// One turn per file that is being changed, by the key its store is given. Not by store: the same
-/// files can be reached through two store objects that nothing tells to be one, and a change
-/// through one still waits for an undo through the other.
-static TURNS: LazyLock<Mutex<HashMap<String, Arc<tokio::sync::RwLock<()>>>>> =
+/// What is kept of one workspace - a store and a namespace - for its undos: the turns of its
+/// files and what was put back. It exists only while a journal holds a way back in it, or a change
+/// kept for one is being made: with none, a write does nothing but write.
+pub(crate) struct Workspace {
+    id: (usize, String),
+    /// One turn per path that is being changed.
+    turns: Mutex<HashMap<String, Arc<tokio::sync::RwLock<()>>>>,
+    /// A version an undo put back has a new time: the times it had before.
+    put_back: Mutex<HashMap<String, PutBack>>,
+}
+
+/// The workspaces somebody watches, by their store and namespace. Two stores are two workspaces,
+/// whatever they hold.
+static WORKSPACES: LazyLock<Mutex<HashMap<(usize, String), Weak<Workspace>>>> =
     LazyLock::new(Mutex::default);
 
-/// The versions the undos of the process put back. Not by store, for the same reason: what is
-/// compared with it is the text the change's own file system holds.
-static PUT_BACK: LazyLock<Mutex<PutBack>> = LazyLock::new(Mutex::default);
-
-/// The most versions put back that are remembered.
-const MAX_PUT_BACK: usize = 10_000;
-
-/// A version an undo put back has a new time: by that time and the file's key, the times it had
-/// before.
-#[derive(Default)]
-struct PutBack(HashMap<(u64, String), HashSet<u64>>);
-
-impl PutBack {
-    /// The version of `key` written at `was` is now the one written at `now`. Past `max`, the one
-    /// written longest ago is forgotten: an earlier change of it is then left as changed.
-    fn note(&mut self, key: String, now: u64, was: u64, max: usize) {
-        // The version it is put back from is gone: what it had been goes on with the new one.
-        let mut times = self.0.remove(&(was, key.clone())).unwrap_or_default();
-        times.insert(was);
-        let version = (now, key);
-        if self.0.len() >= max && !self.0.contains_key(&version) {
-            let oldest = self.0.keys().min_by_key(|(at, _)| *at).cloned();
-            if let Some(oldest) = oldest {
-                self.0.remove(&oldest);
-            }
+impl Drop for Workspace {
+    fn drop(&mut self) {
+        let mut all = WORKSPACES.lock().unwrap_or_else(PoisonError::into_inner);
+        // Not the one that has taken its place meanwhile.
+        if all.get(&self.id).is_some_and(|w| w.strong_count() == 0) {
+            all.remove(&self.id);
         }
-        self.0.entry(version).or_default().extend(times);
     }
+}
 
-    /// Is the version of `key` written at `now` the one written at `at`, put back?
-    fn holds(&self, key: String, now: u64, at: u64) -> bool {
-        self.0.get(&(now, key)).is_some_and(|was| was.contains(&at))
-    }
+struct PutBack {
+    now: u64,
+    was: HashSet<u64>,
 }
 
 /// A change's turn at a path ([`VirtualFileSystem::turn`]): held while it is made. The last one
 /// of a path forgets it, so that nothing is left of a write.
 pub(crate) struct Turn {
     held: Option<Held>,
-    key: String,
+    workspace: Arc<Workspace>,
+    path: String,
 }
 
 enum Held {
@@ -284,13 +275,13 @@ enum Held {
 impl Drop for Turn {
     fn drop(&mut self) {
         self.held = None;
-        let mut turns = TURNS.lock().unwrap();
+        let mut turns = self.workspace.turns.lock().unwrap();
         // Who else holds it or waits for it has a clone of its own.
         if turns
-            .get(&self.key)
+            .get(&self.path)
             .is_some_and(|turn| Arc::strong_count(turn) == 1)
         {
-            turns.remove(&self.key);
+            turns.remove(&self.path);
         }
     }
 }
@@ -417,20 +408,52 @@ impl VirtualFileSystem {
         format!("{store:x}:{}:{namespace}{path}", namespace.len())
     }
 
-    /// Changes of one file - the file tools', a program's and an undo's - wait for each other
-    /// where one of them is kept for an undo (`kept`): hold what this gives back while you change
-    /// it. With none such at work, a change starts at once. By namespace and path, whichever the
-    /// store. `None` for a path the file system refuses itself.
+    fn workspace_id(&self) -> (usize, String) {
+        (self.store_id(), self.namespace.clone())
+    }
+
+    /// This workspace, where somebody watches it.
+    fn watched(&self) -> Option<Arc<Workspace>> {
+        let all = WORKSPACES.lock().unwrap();
+        all.get(&self.workspace_id()).and_then(Weak::upgrade)
+    }
+
+    /// Watch this workspace, for as long as what this gives back is held.
+    pub(crate) fn watch(&self) -> Arc<Workspace> {
+        let id = self.workspace_id();
+        let mut all = WORKSPACES.lock().unwrap();
+        if let Some(workspace) = all.get(&id).and_then(Weak::upgrade) {
+            return workspace;
+        }
+        let workspace = Arc::new(Workspace {
+            id: id.clone(),
+            turns: Mutex::default(),
+            put_back: Mutex::default(),
+        });
+        all.insert(id, Arc::downgrade(&workspace));
+        workspace
+    }
+
+    /// Changes of one file of the workspace - the file tools', a program's and an undo's - wait
+    /// for each other where one of them is kept for an undo (`kept`): hold what this gives back
+    /// while you change it. A change that is not kept, in a workspace no journal watches, takes
+    /// nothing: `None`, as for a path the file system refuses itself.
     pub(crate) async fn turn(&self, path: &str, kept: bool) -> Option<Turn> {
-        let key = self.key(&normalize_path(path).ok()?);
-        let lock = TURNS
+        let path = normalize_path(path).ok()?;
+        let workspace = if kept { self.watch() } else { self.watched()? };
+        let lock = workspace
+            .turns
             .lock()
             .unwrap()
-            .entry(key.clone())
+            .entry(path.clone())
             .or_default()
             .clone();
         // Made before the wait: one that is given up leaves nothing behind either.
-        let mut turn = Turn { held: None, key };
+        let mut turn = Turn {
+            held: None,
+            workspace,
+            path,
+        };
         turn.held = Some(if kept {
             Held::Alone(lock.write_owned().await)
         } else {
@@ -441,20 +464,34 @@ impl VirtualFileSystem {
 
     /// `file`, just written, is the version that was written at `was`.
     pub(crate) fn note_put_back(&self, file: &VirtualFile, was: u64) {
-        let key = self.key(&file.path);
-        PUT_BACK
-            .lock()
-            .unwrap()
-            .note(key, file.updated_at, was, MAX_PUT_BACK);
+        let Some(workspace) = self.watched() else {
+            return;
+        };
+        let mut paths = workspace.put_back.lock().unwrap();
+        let known = paths.entry(file.path.clone()).or_insert_with(|| PutBack {
+            now: file.updated_at,
+            was: HashSet::new(),
+        });
+        // Not the version put back last: what that one had been says nothing of this one.
+        if known.now != was {
+            known.was.clear();
+        }
+        known.now = file.updated_at;
+        known.was.insert(was);
     }
 
     /// Is `file` the one written at `at`, or that version put back?
     pub(crate) fn was_written_at(&self, file: &VirtualFile, at: u64) -> bool {
-        file.updated_at == at
-            || PUT_BACK
-                .lock()
-                .unwrap()
-                .holds(self.key(&file.path), file.updated_at, at)
+        if file.updated_at == at {
+            return true;
+        }
+        let Some(workspace) = self.watched() else {
+            return false;
+        };
+        let paths = workspace.put_back.lock().unwrap();
+        paths
+            .get(&file.path)
+            .is_some_and(|k| k.now == file.updated_at && k.was.contains(&at))
     }
 
     /// Delete a file: `true` when it was there.
@@ -497,36 +534,94 @@ mod tests {
     use super::*;
     use std::time::Duration;
 
-    fn held(path: &str) -> usize {
-        usize::from(
-            TURNS
-                .lock()
-                .unwrap()
-                .contains_key(&format!("default:{path}")),
-        )
+    /// The turns held in the file system's workspace; `None`: nobody watches it.
+    fn held(vfs: &VirtualFileSystem) -> Option<usize> {
+        vfs.watched().map(|w| w.turns.lock().unwrap().len())
     }
 
-    /// With undo off every write takes a turn too: nothing is left of it.
+    /// Is there anything of the file system's workspace at all?
+    fn known(vfs: &VirtualFileSystem) -> bool {
+        WORKSPACES.lock().unwrap().contains_key(&vfs.workspace_id())
+    }
+
+    /// With no journal a change takes no lock and leaves nothing: as without the feature.
+    #[tokio::test]
+    async fn guard_with_no_journal_a_change_takes_nothing() {
+        let vfs = VirtualFileSystem::new();
+        assert!(vfs.turn("/a.txt", false).await.is_none());
+        assert!(!known(&vfs));
+    }
+
+    #[tokio::test]
+    async fn guard_nothing_is_left_of_a_workspace_nobody_watches() {
+        let store: Arc<dyn VfsStore> = Arc::new(MemoryVfsStore::new());
+        let one = VirtualFileSystem::new().with_store(store.clone());
+        let two = VirtualFileSystem::new().with_store(store);
+        let watching = one.watch();
+        // The same store and namespace are the same workspace.
+        assert!(Arc::ptr_eq(&watching, &two.watch()));
+        let turn = two.turn("/a.txt", false).await;
+        drop(watching);
+        assert_eq!(held(&one), Some(1));
+        drop(turn);
+        assert!(!known(&one));
+    }
+
+    /// A version put back again is still every version it had been; another one put back is
+    /// nothing of what the one before it had been.
+    #[test]
+    fn guard_a_put_back_version_is_what_it_had_been() {
+        let vfs = VirtualFileSystem::new();
+        let _watching = vfs.watch();
+        let written = |updated_at| VirtualFile {
+            path: "/a.txt".into(),
+            content: String::new(),
+            encoding: "utf8".into(),
+            mime_type: "text/plain".into(),
+            size: 0,
+            updated_at,
+        };
+        vfs.note_put_back(&written(3), 1);
+        vfs.note_put_back(&written(5), 3);
+        assert!(vfs.was_written_at(&written(5), 1) && vfs.was_written_at(&written(5), 3));
+        vfs.note_put_back(&written(9), 7);
+        assert!(vfs.was_written_at(&written(9), 7));
+        assert!(!vfs.was_written_at(&written(9), 1));
+    }
+
+    #[test]
+    fn guard_a_workspace_that_ends_takes_no_other_with_it() {
+        let vfs = VirtualFileSystem::new();
+        let old = vfs.watch();
+        // What another thread can do between the last holder's leaving and the workspace's end.
+        WORKSPACES.lock().unwrap().remove(&vfs.workspace_id());
+        let new = vfs.watch();
+        drop(old);
+        assert!(vfs.watched().is_some_and(|w| Arc::ptr_eq(&w, &new)));
+    }
+
     #[tokio::test]
     async fn guard_no_path_is_remembered_once_nobody_changes_it() {
-        let (vfs, path) = (VirtualFileSystem::new(), "/turns-forgotten.txt");
+        let (vfs, path) = (VirtualFileSystem::new(), "/a.txt");
+        let _watching = vfs.watch();
         for kept in [false, true] {
             let turn = vfs.turn(path, kept).await;
-            assert_eq!(held(path), 1);
+            assert_eq!(held(&vfs), Some(1));
             drop(turn);
-            assert_eq!(held(path), 0);
+            assert_eq!(held(&vfs), Some(0));
         }
         let (one, two) = (vfs.turn(path, false).await, vfs.turn(path, false).await);
         drop(one);
-        assert_eq!(held(path), 1);
+        assert_eq!(held(&vfs), Some(1));
         drop(two);
-        assert_eq!(held(path), 0);
+        assert_eq!(held(&vfs), Some(0));
     }
 
     /// The path stays one and the same lock while a change of it waits its turn.
     #[tokio::test]
     async fn guard_a_path_someone_waits_for_is_not_forgotten() {
-        let (vfs, path) = (Arc::new(VirtualFileSystem::new()), "/turns-waited.txt");
+        let (vfs, path) = (Arc::new(VirtualFileSystem::new()), "/a.txt");
+        let _watching = vfs.watch();
         let first = vfs.turn(path, false).await;
         let kept = tokio::spawn({
             let vfs = vfs.clone();
@@ -540,41 +635,19 @@ mod tests {
         assert!(late.is_err());
         drop(kept);
         assert!(vfs.turn(path, false).await.is_some());
-        assert_eq!(held(path), 0);
+        assert_eq!(held(&vfs), Some(0));
     }
 
     /// A stopped run drops a change that waits: also one that was just given the turn.
     #[tokio::test]
     async fn guard_a_wait_given_up_leaves_no_path_behind() {
-        let (vfs, path) = (VirtualFileSystem::new(), "/turns-given-up.txt");
+        let (vfs, path) = (VirtualFileSystem::new(), "/a.txt");
+        let _watching = vfs.watch();
         let first = vfs.turn(path, false).await;
         let mut waiting = Box::pin(vfs.turn(path, true));
         assert!(futures::poll!(waiting.as_mut()).is_pending());
         drop(first);
         drop(waiting);
-        assert_eq!(held(path), 0);
-    }
-
-    #[test]
-    fn guard_only_so_many_versions_put_back_are_remembered() {
-        let mut put_back = PutBack::default();
-        let key = |n: u64| format!("default:/{n}");
-        for n in 1..=3 {
-            put_back.note(key(n), 10 + n, n, 2);
-        }
-        assert_eq!(put_back.0.len(), 2);
-        // The one written longest ago is the one forgotten.
-        assert!(!put_back.holds(key(1), 11, 1));
-        assert!(put_back.holds(key(2), 12, 2) && put_back.holds(key(3), 13, 3));
-        // Put back again and again, one file stays one version that knows all it has been.
-        put_back.note(key(3), 20, 13, 2);
-        put_back.note(key(3), 30, 20, 2);
-        assert_eq!(put_back.0.len(), 2);
-        assert!(
-            [3, 13, 20]
-                .into_iter()
-                .all(|at| put_back.holds(key(3), 30, at))
-        );
-        assert!(put_back.holds(key(2), 12, 2));
+        assert_eq!(held(&vfs), Some(0));
     }
 }
