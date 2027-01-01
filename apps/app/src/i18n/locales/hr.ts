@@ -550,7 +550,9 @@ const hr: Catalog = {
   'talk.max': 'Najdulji razgovor',
   'talk.minutes': '{count} min',
   'talk.strict': 'Uz izgovoreno „da” treba i broj',
-  'talk.strictHint': 'Da biste glasom dopustili radnju, recite „da” i broj koji čujete.',
+  'talk.strictHint':
+    'U razgovoru recite „da” i broj koji čujete; u načinu Naizmjence radnju dopušta samo gumb.',
+  'talk.needsPress': 'Ovo dopušta samo gumb: izgovoreno „da” nije dovoljno.',
   'talk.bargeIn': 'Prekidanje čitanja glasom',
   'talk.bargeInHint': 'Sa slušalicama. Na zvučniku asistent čuje sam sebe.',
   'talk.tasks': 'Više stvari odjednom',
@@ -566,6 +568,8 @@ const hr: Catalog = {
   'talk.autopilot': 'Autopilot u razgovorima',
   'talk.autopilotHint':
     'Radnje se izvršavaju bez pitanja, i one nepovratne. Upozorenje se prikazuje jednom.',
+  'talk.autopilotHintChat':
+    'Samo u načinu „Auto”: tada se radnje izvršavaju kao kad tipkate. Ono što se pita kad tipkate i dalje se pita.',
   'talk.consentTitle': 'Slati zvuk u {provider}?',
   'talk.consentKept': 'Zvuk se ne pohranjuje. Izgovoreno postaje obične poruke razgovora.',
   'talk.consentAllow': 'Dopusti i pokreni',

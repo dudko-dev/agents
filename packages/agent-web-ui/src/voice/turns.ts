@@ -14,7 +14,12 @@ import type { IClosedQuestion } from '@dudko.dev/agent-web'
 import type { AgentController, AgentControllerSnapshot } from '../controller.js'
 import type { ApprovalView, ChatMessage } from '../types.js'
 import { createVoiceApprovals, type ReadApprovalReply } from './approvals.js'
-import { voiceAutopilotStep, VOICE_UNDOABLE_TOOLS } from './autopilot.js'
+import {
+  voiceAutopilotStep,
+  voiceNeedsPress,
+  VOICE_UNDOABLE_TOOLS,
+  type VoiceApprovalLimits,
+} from './autopilot.js'
 import { createChainedTransport, type VoiceInput } from './chained-transport.js'
 import { DEFAULT_VOICE_CHAT_WORDS, type VoiceChatWords } from './chat-words.js'
 import type { EndpointerOptions } from './endpointer.js'
@@ -101,10 +106,13 @@ export type VoiceTurnsChat = Pick<
 > &
   Partial<Pick<AgentController, 'markHeard' | 'disposed'>>
 
-export interface VoiceTurnsOptions extends Pick<
-  SpeechQueueOptions,
-  'synthesize' | 'speak' | 'createAudio' | 'objectUrl' | 'bargeInMs' | 'fadeOutMs'
-> {
+export interface VoiceTurnsOptions
+  extends
+    Pick<
+      SpeechQueueOptions,
+      'synthesize' | 'speak' | 'createAudio' | 'objectUrl' | 'bargeInMs' | 'fadeOutMs'
+    >,
+    VoiceApprovalLimits {
   chat: VoiceTurnsChat
   /** The microphone (`createBrowserVoiceDetector` and its `record`); `partials` for live words. */
   input: VoiceInput
@@ -544,7 +552,11 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
   }
 
   const byVoiceAllowed = (request: ApprovalView) =>
-    options.approvals !== 'card' && !request.skill && !request.app && !request.change
+    options.approvals !== 'card' &&
+    !request.skill &&
+    !request.app &&
+    !request.change &&
+    !voiceNeedsPress(options, request)
 
   const approvalsStep = (s: AgentControllerSnapshot) => {
     if (!on() || status === 'paused') return
@@ -566,6 +578,7 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
       const step = voiceAutopilotStep(request, {
         autopilot,
         mode: s.approvalMode,
+        needsPress: voiceNeedsPress(options, request),
         undoable: VOICE_UNDOABLE_TOOLS.includes(request.name),
         earlier: earlier.has(request.id),
       })
@@ -764,6 +777,9 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
     if (!on()) return
     const s = chat.getSnapshot()
     if (chat.disposed || s.sessionId !== chatId) return void end('left')
+    // What waits while the chat's own mode asks is the person's, whatever the mode is next.
+    if (options.autopilotFollowsChat && s.approvalMode !== 'autopilot')
+      for (const { id } of s.pendingApprovals) earlier.add(id)
     const was = running
     running = s.isRunning
     // (Looked at again once the microphone is open.)

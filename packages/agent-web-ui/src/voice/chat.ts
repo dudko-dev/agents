@@ -16,7 +16,12 @@ import {
   VOICE_ADDRESSED_MS,
   VOICE_EXCHANGE_MS,
 } from './addressed.js'
-import { voiceAutopilotStep, VOICE_UNDOABLE_TOOLS } from './autopilot.js'
+import {
+  voiceAutopilotStep,
+  voiceNeedsPress,
+  VOICE_UNDOABLE_TOOLS,
+  type VoiceApprovalLimits,
+} from './autopilot.js'
 import { cutNote } from './cut-note.js'
 import {
   createChainedTransport,
@@ -93,7 +98,7 @@ export type VoiceChatTransport =
   | ({ kind: 'openai-realtime' } & Omit<OpenAIRealtimeTransportOptions, 'functions'>)
   | ({ kind: 'gemini-duplex' } & Omit<GeminiDuplexTransportOptions, 'functions'>)
 
-export interface VoiceChatOptions {
+export interface VoiceChatOptions extends VoiceApprovalLimits {
   chat: VoiceChatController
   /** With a live model, `instructions` are added to the conversation's own. */
   transport: VoiceChatTransport
@@ -706,6 +711,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     voiceAutopilotStep(request, {
       autopilot: autopilot && t.decides,
       mode: chat.getSnapshot().approvalMode,
+      needsPress: voiceNeedsPress(options, request),
       undoable: undoable(request),
       // (That is: ask.) A task of another chat is not this conversation's to run by itself.
       earlier:
@@ -890,10 +896,14 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     if (!options.approvals?.read || request.skill) return onScreen(t, current)
     const action = actionOf(request)
     const detail = words.describe(request, { full: true })
+    // A request a host leaves to its card: asked, and said to be answered on the screen.
+    const press = voiceNeedsPress(options, request)
     const result = await session.requestApproval({
       id: request.id,
-      question: ({ code }) => words.mayI(action, code),
+      question: ({ code }) =>
+        press ? `${words.mayI(action)} ${words.onScreen}` : words.mayI(action, code),
       detail: detail.charAt(0).toLocaleUpperCase() + detail.slice(1),
+      ...(press ? { strict: 'button-only' as const } : {}),
     })
     if (!still()) return
     if (result.reason === 'spoken' || result.reason === 'button') {
@@ -1872,6 +1882,9 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       return end(t, 'left')
     t.messages = s.messages
     t.left = s.isRunning ? undefined : (t.left ?? s.messages)
+    // What waits while the chat's own mode asks is the person's, whatever the mode is next.
+    if (options.autopilotFollowsChat && s.approvalMode !== 'autopilot')
+      for (const { id } of s.pendingApprovals) t.earlier.add(id)
     session.setWorking(
       s.isRunning ||
         s.pendingApprovals.length > 0 ||

@@ -12,6 +12,7 @@ import {
   type VoiceChat,
   type VoiceChatTask,
   type VoiceViewState,
+  type VoiceApprovalLimits,
 } from '@dudko.dev/agent-web-ui/voice-session'
 import {
   speechSynthesisSupported,
@@ -100,6 +101,8 @@ export interface ConversationProps {
   tasksAtOnce: number
   /** The host's way to the microphone, where the page cannot ask for it. */
   microphoneHelp?: VoiceMicrophoneHelp
+  /** What the host leaves to a press, and to the chat's own mode (`AppHost.voiceApprovals`). */
+  hostApprovals?: VoiceApprovalLimits
   talk: TalkSettings
   /** The chat's approval mode now. */
   mode: ToolApprovalMode
@@ -133,6 +136,7 @@ export const Conversation = memo(function Conversation({
   taskRuns,
   tasksAtOnce,
   microphoneHelp,
+  hostApprovals,
   talk,
   mode,
   labels,
@@ -175,7 +179,13 @@ export const Conversation = memo(function Conversation({
     canSpeak: speechSynthesisSupported(),
   })
   const way = wayOf(talk.way, ways)
-  const warn = warnsAutopilot({ setting: talk.autopilot, mode, seen: talk.autopilotSeen })
+  const followsChat = hostApprovals?.autopilotFollowsChat
+  const warn = warnsAutopilot({
+    setting: talk.autopilot,
+    mode,
+    seen: talk.autopilotSeen,
+    followsChat,
+  })
 
   /** What the screen is drawn from, as the conversation stands. */
   const show = useCallback(
@@ -265,6 +275,7 @@ export const Conversation = memo(function Conversation({
           onProblem: setProblem,
         }),
         autopilot: chosen.autopilot,
+        ...hostApprovals,
         approvals: {
           read: replyReaderOf(chat.decide),
           strict: talk.strict ? 'code' : 'off',
@@ -320,6 +331,7 @@ export const Conversation = memo(function Conversation({
       mode,
       seen: talk.autopilotSeen,
       accepted: choice.autopilot,
+      followsChat,
     })
     askThenBegin({ way: picked, autopilot }, warn)
   }

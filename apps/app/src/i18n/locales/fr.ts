@@ -561,7 +561,8 @@ const fr: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Un « oui » parlé demande aussi un nombre',
   'talk.strictHint':
-    'Pour autoriser une action à la voix, dites « oui » et le nombre que vous entendez.',
+    'Dans une conversation, dites « oui » et le nombre entendu ; en « Chacun son tour », seul un bouton autorise l’action.',
+  'talk.needsPress': 'Seul un bouton autorise ceci : un « oui » parlé ne suffit pas.',
   'talk.bargeIn': 'Interrompre la lecture à la voix',
   'talk.bargeInHint': 'Avec un casque. Sur haut-parleur, l’assistant s’entend lui-même.',
   'talk.tasks': 'Plusieurs choses à la fois',
@@ -577,6 +578,8 @@ const fr: Catalog = {
   'talk.autopilot': 'Pilote automatique en conversation',
   'talk.autopilotHint':
     'Les actions s’exécutent sans questions, y compris les irréversibles. Un avertissement s’affiche une fois.',
+  'talk.autopilotHintChat':
+    'Seulement en mode « Auto » : les actions s’exécutent alors comme quand vous écrivez. Ce qui est demandé à l’écrit l’est toujours.',
   'talk.consentTitle': 'Envoyer le son à {provider} ?',
   'talk.consentKept':
     'Le son n’est pas conservé. Ce qui est dit devient des messages ordinaires de la discussion.',

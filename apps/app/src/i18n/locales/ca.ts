@@ -556,7 +556,9 @@ const ca: Catalog = {
   'talk.max': 'Conversa més llarga',
   'talk.minutes': '{count} min',
   'talk.strict': 'Un «sí» parlat també necessita un número',
-  'talk.strictHint': 'Per permetre una acció amb la veu, digueu «sí» i el número que sentiu.',
+  'talk.strictHint':
+    'En una conversa dieu «sí» i el número que sentiu; per torns, només un botó ho permet.',
+  'talk.needsPress': 'Això només es permet amb un botó: un «sí» parlat no ho fa.',
   'talk.bargeIn': 'Interrompre la lectura amb la veu',
   'talk.bargeInHint': 'Amb auriculars. Per l’altaveu, l’assistent se sent a si mateix.',
   'talk.tasks': 'Diverses coses alhora',
@@ -572,6 +574,8 @@ const ca: Catalog = {
   'talk.autopilot': 'Pilot automàtic a les converses',
   'talk.autopilotHint':
     'Les accions s’executen sense preguntes, també les irreversibles. Es mostra un avís una vegada.',
+  'talk.autopilotHintChat':
+    'Només en el mode «Auto»: llavors les accions s’executen com quan escriviu. El que es pregunta quan escriviu es continua preguntant.',
   'talk.consentTitle': 'Voleu enviar el so a {provider}?',
   'talk.consentKept': 'El so no es desa. El que s’ha dit passa a ser missatges corrents del xat.',
   'talk.consentAllow': 'Permet i comença',

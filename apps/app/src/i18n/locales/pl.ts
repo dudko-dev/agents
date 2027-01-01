@@ -556,7 +556,9 @@ const pl: Catalog = {
   'talk.max': 'Najdłuższa rozmowa',
   'talk.minutes': '{count} min',
   'talk.strict': 'Do „tak” na głos potrzebna liczba',
-  'talk.strictHint': 'Aby zezwolić na działanie głosem, powiedz „tak” i usłyszaną liczbę.',
+  'talk.strictHint':
+    'W rozmowie powiedz „tak” i usłyszaną liczbę; w trybie Na zmianę zezwala tylko przycisk.',
+  'talk.needsPress': 'Na to zezwala tylko przycisk: „tak” na głos nie wystarczy.',
   'talk.bargeIn': 'Przerywanie czytania głosem',
   'talk.bargeInHint': 'W słuchawkach. Przez głośnik asystent słyszy sam siebie.',
   'talk.tasks': 'Kilka rzeczy naraz',
@@ -572,6 +574,8 @@ const pl: Catalog = {
   'talk.autopilot': 'Autopilot w rozmowach',
   'talk.autopilotHint':
     'Działania są wykonywane bez pytań, także nieodwracalne. Ostrzeżenie pojawia się raz.',
+  'talk.autopilotHintChat':
+    'Tylko w trybie „Auto”: wtedy działania są wykonywane tak jak przy pisaniu. To, o co aplikacja pyta przy pisaniu, nadal wymaga zgody.',
   'talk.consentTitle': 'Wysyłać dźwięk do {provider}?',
   'talk.consentKept':
     'Dźwięk nie jest przechowywany. To, co powiedziano, staje się zwykłymi wiadomościami czatu.',

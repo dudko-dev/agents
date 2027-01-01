@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
 } from 'react'
 import { stopDeviceImage, useDeviceImageProgress } from '../device-models/client.ts'
 import { DEVICE_MODELS } from '../device-models/models.ts'
@@ -15,6 +16,7 @@ import { deviceSpeakerOf } from '../agent/speaker.ts'
 import type {
   AgentChatTurns,
   AgentChatVoice,
+  ApprovalView,
   ComposerModelOption,
   HostSettingsHandle,
   McpAppsConnectionLike,
@@ -1223,19 +1225,42 @@ export const ChatScreen = ({
     },
     [onTalking],
   )
+  const [turning, setTurning] = useState(false)
   const turnsActive = useCallback(
     (active: boolean) => {
+      setTurning(active)
       microphones.current.turns = active
       onTalking?.(microphones.current.talk || microphones.current.turns)
     },
     [onTalking],
   )
   const talkOffered = useCallback(() => onTalkOffered?.(), [onTalkOffered])
+  // While a voice mode goes, a card the host leaves to a press says so on itself. (Where the host
+  // has such cards, every card is drawn this way, mode or not: none is made anew as one starts.)
+  const needsPress = host.voiceApprovals?.needsPress
+  const voiceOn = talking || turning
+  const renderApproval = useMemo(
+    () =>
+      needsPress
+        ? (approval: ApprovalView, card: ReactNode) => (
+            <>
+              {card}
+              {voiceOn && approval.status === 'pending' && needsPress(approval) && (
+                <p className="needs-press" data-testid="needs-press">
+                  {t('talk.needsPress')}
+                </p>
+              )}
+            </>
+          )
+        : undefined,
+    [needsPress, voiceOn, t],
+  )
   const chatController = agent.agentController
   const chat = (
     <AgentChat
       {...(talks && talkVoice ? { voice: talkVoice } : {})}
       {...(turnsVoice ? { voiceTurns: turnsVoice } : {})}
+      {...(renderApproval ? { renderApproval } : {})}
       controller={controller}
       files={composerFiles}
       components={{ FilesPanel: WorkspacePanel }}
@@ -1652,6 +1677,7 @@ export const ChatScreen = ({
           taskRuns={taskRuns}
           tasksAtOnce={host.features.chatsAtOnce}
           {...(host.microphoneHelp ? { microphoneHelp: host.microphoneHelp } : {})}
+          {...(host.voiceApprovals ? { hostApprovals: host.voiceApprovals } : {})}
           talk={talk}
           mode={agent.approvalMode}
           labels={labels}
@@ -1677,6 +1703,7 @@ export const ChatScreen = ({
           talking={talking}
           onSettings={onVoiceSettings}
           {...(host.microphoneHelp ? { microphoneHelp: host.microphoneHelp } : {})}
+          {...(host.voiceApprovals ? { hostApprovals: host.voiceApprovals } : {})}
           onTurns={setTurnsVoice}
           onActive={turnsActive}
         />

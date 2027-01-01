@@ -555,7 +555,9 @@ const it: Catalog = {
   'talk.max': 'Conversazione più lunga',
   'talk.minutes': '{count} min',
   'talk.strict': 'Per il «sì» a voce serve anche un numero',
-  'talk.strictHint': 'Per consentire un’azione a voce, dica «sì» e il numero che sente.',
+  'talk.strictHint':
+    'In una conversazione dica «sì» e il numero che sente; a turni, la consente solo un pulsante.',
+  'talk.needsPress': 'Questo lo consente solo un pulsante: un «sì» a voce non basta.',
   'talk.bargeIn': 'Interrompere la lettura con la voce',
   'talk.bargeInHint': 'Con le cuffie. Dall’altoparlante l’assistente sente se stesso.',
   'talk.tasks': 'Più cose insieme',
@@ -571,6 +573,8 @@ const it: Catalog = {
   'talk.autopilot': 'Pilota automatico nelle conversazioni',
   'talk.autopilotHint':
     'Le azioni vengono eseguite senza domande, anche quelle irreversibili. Un avviso compare una volta.',
+  'talk.autopilotHintChat':
+    'Solo in modalità «Auto»: allora le azioni vengono eseguite come quando scrive. Ciò che viene chiesto quando scrive viene ancora chiesto.',
   'talk.consentTitle': 'Inviare l’audio a {provider}?',
   'talk.consentKept':
     'L’audio non viene conservato. Ciò che è stato detto diventa normali messaggi della chat.',

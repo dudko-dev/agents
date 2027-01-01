@@ -253,6 +253,80 @@ test('autopilot off: every change is asked, and the card can answer first', asyn
   c.chat.dispose()
 })
 
+test('guard: a request a host leaves to a press is allowed by no spoken yes and no autopilot', async () => {
+  const c = await chatOf()
+  const needsPress = (request: { name: string }) => request.name === 'fs_write'
+  const h = chained(c.chat, { needsPress })
+  await h.voice.start()
+  await h.say('write the notes')
+  await asked(h, c.chat)
+  await h.tick()
+  await until(() => h.snapshot().session.approval?.waiting === true, 'the question')
+  assert.equal(h.snapshot().session.approval?.strict, 'button-only')
+  const question = h.spoken.find((s) => s.startsWith('May I use fs write')) ?? ''
+  assert.ok(question.endsWith('Please answer on the screen.'), h.spoken.join(' | '))
+  await h.say('yes')
+  await h.tick()
+  assert.deepEqual(c.kit.ran, [])
+  assert.equal(c.chat.getSnapshot().pendingApprovals.length, 1)
+  // The card's button allows it.
+  c.chat.approve(c.chat.getSnapshot().pendingApprovals[0].id)
+  await rest(h, c.chat)
+  assert.deepEqual(c.kit.ran, ['fs_write notes.md'])
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
+test('guard: an autopilot that follows the chat asks what the chat asks', async () => {
+  const c = await chatOf({ toolApproval: { mode: 'ask-writes' } })
+  const h = chained(c.chat, { autopilotFollowsChat: true, announce: undefined })
+  await h.voice.start()
+  assert.equal(h.snapshot().autopilot, true)
+  await h.say('write the notes')
+  await asked(h, c.chat)
+  await h.tick()
+  await until(() => h.snapshot().session.approval?.waiting === true, 'the question')
+  await h.tick(10_000)
+  assert.deepEqual(c.kit.ran, [])
+  // The chat switched to its own autopilot: what was already asked stays the person's.
+  c.chat.setApprovalMode('autopilot')
+  await h.tick(10_000)
+  assert.deepEqual(c.kit.ran, [])
+  assert.equal(c.chat.getSnapshot().pendingApprovals.length, 1)
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
+test('guard: what waited while the chat asked stays the person’s in its autopilot', async () => {
+  const f = fakeChat({ approvalMode: 'ask-writes' })
+  const h = chained(f.chat, { autopilotFollowsChat: true, announce: undefined })
+  await h.voice.start()
+  const write = (id: string) => ({
+    id,
+    name: 'fs_write',
+    input: { path: `${id}.md` },
+    readOnly: false,
+    status: 'pending' as const,
+  })
+  // Two at once: the second is not being asked about yet.
+  f.set({ isRunning: true, pendingApprovals: [write('a'), write('b')] })
+  await h.tick()
+  f.set({ approvalMode: 'autopilot' })
+  await h.tick(1000)
+  assert.deepEqual(
+    f.calls.filter((c) => c.startsWith('approve')),
+    [],
+  )
+  // One asked now is the chat's autopilot's, and the voice's runs it.
+  f.set({ pendingApprovals: [write('a'), write('b'), write('c')] })
+  await h.tick(1000)
+  assert.deepEqual(
+    f.calls.filter((c) => c.startsWith('approve')),
+    ['approve c'],
+  )
+  h.voice.dispose()
+})
+
 test('without a reader of replies the voice only points at the card', async () => {
   const c = await chatOf()
   const h = chained(c.chat, { autopilot: false, approvals: undefined })

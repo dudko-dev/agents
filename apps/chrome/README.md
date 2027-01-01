@@ -117,12 +117,12 @@ Pages (on a site you allowed - see "Page access"):
 | `site_tools_list` | the tools the page itself offers to agents (WebMCP: name, description, input schema) - only while "Use sites' own tools" is on | by the site's rule |
 | `site_tool_call` | calls one of them by name with an input - only while that switch is on | **every time**, the site, the tool and the whole input on the card - on an Allow site and in Auto too; refused in Read-only |
 
-"Asks first" is the chat's consent card (Allow once / Deny). The chat's mode switch can change it
-for the conversation (Ask before changes - the default -, Ask always, Auto, Read only); the rules
-above still hold in each. Closing a tab or a window asks every
-time, in any mode, and its card has no "Always allow". The title (and for a window the number of
-tabs) on the card is checked against the real tab before anything is closed or moved: if it
-differs, nothing happens.
+"Asks first" is the chat's consent card (Allow once / Deny), in the chat's default mode, Ask before
+changes. The chat's mode switch can change that for the conversation (Ask always, Auto, Read only):
+in Auto, opening or moving a tab and opening a window run with no card. Focusing runs without a card
+in every mode. Closing a tab or a window asks every time, in any mode, and its card has no "Always
+allow". The title (and for a window the number of tabs) on the card is checked against the real tab
+before anything is closed or moved: if it differs, nothing happens.
 
 The app's own tools are there too (files, `run_js`, `run_sql`, memory, reading the web with
 `web_fetch`, web search when on, images, your MCP servers' tools). `web_fetch` reads the hosts
@@ -224,9 +224,15 @@ and two voice modes, each with its own button under the message box:
 
 Their buttons, settings, consents and limits are the app's. In the extension:
 
-- The cards are the chat's: closing a tab or a window and every action on an Ask site ask, also
-  while a voice mode runs on its autopilot. You answer with a press, or with a spoken yes or no (a
-  yes allows once). A page you have open can play sound too: for actions that matter, turn on
+- The cards are the chat's: what asks in the chat asks in a voice mode too. A voice mode's
+  autopilot runs something by itself only while the chat's mode is **Auto**, and only what Auto runs
+  without a card (opening and moving tabs and new windows; closing and an Ask site still ask). In
+  every other mode each request waits for you.
+- You answer with a press, or with a spoken yes or no (a yes allows once). Three kinds of card take
+  **the button only**, and say so: typing into a password, card or one-time-code field, closing a
+  tab or a window, and (in a build you load yourself) running code on a page. A page you have open
+  can play sound too, and it must not answer these. A spoken no still declines them in a
+  conversation; turn by turn leaves them to the card. For the other actions that matter, turn on
   **A spoken yes needs a number too** (Settings → Voice), or answer with the card.
 - The tasks of a conversation ("Several things at once") run one at a time, since they act on the
   same tabs; the others wait their turn.

@@ -815,6 +815,50 @@ describe('requests for approval', () => {
     assert.equal(h.script.released, 1)
   })
 
+  test('guard: a request a host leaves to a press: its card alone, no autopilot', async () => {
+    const needsPress = (request: { name: string }) => request.name === 'secret'
+    for (const autopilot of [false, true]) {
+      const h = await working({ autopilot, needsPress })
+      h.ask('a1', { name: 'secret' })
+      await settled()
+      await h.feed(false, 500)
+      assert.equal(h.turns.getSnapshot().waiting, 'card')
+      await h.say('yes')
+      assert.deepEqual([h.approved, h.denied], [[], []])
+    }
+    // Any other request is answered by voice as before.
+    const h = await working({ needsPress })
+    h.ask('a1')
+    await settled()
+    await h.feed(false, 500)
+    await h.say('yes')
+    assert.deepEqual(h.approved, ['a1'])
+  })
+
+  test('guard: an autopilot that follows the chat runs only what the chat’s own would', async () => {
+    const h = await setup({ autopilot: true, autopilotFollowsChat: true })
+    h.state.approvalMode = 'ask-writes'
+    await h.say('Save it')
+    await h.clock.advance(2100)
+    h.ask('a1', { name: 'fs_write', args: { path: 'a.txt' } })
+    await settled()
+    assert.deepEqual(h.approved, [])
+    assert.equal(h.turns.getSnapshot().autopilot, true)
+    // A second card: with two open, neither is being answered by voice.
+    h.ask('a2', { name: 'fs_write', args: { path: 'b.txt' } })
+    await settled()
+    assert.deepEqual(h.approved, [])
+    // The chat switched to its own autopilot: what was already asked stays the person's.
+    h.state.approvalMode = 'autopilot'
+    h.changed()
+    await settled()
+    assert.deepEqual(h.approved, [])
+    // One asked now is the chat's autopilot's, and the voice's runs it.
+    h.ask('a3', { name: 'fs_write', args: { path: 'c.txt' } })
+    await settled()
+    assert.deepEqual(h.approved, ['a3'])
+  })
+
   test('a question of the agent’s waits for its card', async () => {
     const h = await working()
     h.state.pendingQuestions = [{ id: 'q1' }]

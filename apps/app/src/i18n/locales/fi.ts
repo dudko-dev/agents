@@ -542,7 +542,9 @@ const fi: Catalog = {
   'talk.max': 'Pisin keskustelu',
   'talk.minutes': '{count} min',
   'talk.strict': 'Puhuttu kyllä vaatii myös luvun',
-  'talk.strictHint': 'Salli toiminto äänellä sanomalla ”kyllä” ja kuulemasi luku.',
+  'talk.strictHint':
+    'Keskustelussa sanot ”kyllä” ja kuulemasi luvun; Vuorotellen-tilassa vain painike sallii toiminnon.',
+  'talk.needsPress': 'Tämän sallii vain painike: puhuttu ”kyllä” ei riitä.',
   'talk.bargeIn': 'Keskeytä luenta äänellä',
   'talk.bargeInHint': 'Kuulokkeilla. Kaiuttimesta avustaja kuulee itsensä.',
   'talk.tasks': 'Useita asioita yhtä aikaa',
@@ -558,6 +560,8 @@ const fi: Catalog = {
   'talk.autopilot': 'Autopilotti keskusteluissa',
   'talk.autopilotHint':
     'Toiminnot tehdään kysymättä, myös peruuttamattomat. Varoitus näytetään kerran.',
+  'talk.autopilotHintChat':
+    'Vain ”Auto”-tilassa: silloin toiminnot tehdään kuten kirjoittaessa. Mistä kysytään kirjoittaessa, kysytään edelleen.',
   'talk.consentTitle': 'Lähetetäänkö ääni palveluun {provider}?',
   'talk.consentKept': 'Ääntä ei säilytetä. Sanotusta tulee keskustelun tavallisia viestejä.',
   'talk.consentAllow': 'Salli ja aloita',

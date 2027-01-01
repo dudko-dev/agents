@@ -530,7 +530,9 @@ const ht: Catalog = {
   'talk.max': 'Konvèsasyon ki pi long',
   'talk.minutes': '{count} min',
   'talk.strict': 'Yon wi ak vwa bezwen yon nimewo tou',
-  'talk.strictHint': 'Pou pèmèt yon aksyon ak vwa, di “wi” ak nimewo ou tande a.',
+  'talk.strictHint':
+    'Nan yon konvèsasyon, di “wi” ak nimewo ou tande a; youn apre lòt, se yon bouton sèlman ki pèmèt li.',
+  'talk.needsPress': 'Se yon bouton sèlman ki pèmèt sa a: yon “wi” ak vwa pa ase.',
   'talk.bargeIn': 'Koupe lekti a ak vwa',
   'talk.bargeInHint': 'Ak kas ekoutè. Sou oparlè, asistan an tande tèt li.',
   'talk.tasks': 'Plizyè bagay an menm tan',
@@ -546,6 +548,8 @@ const ht: Catalog = {
   'talk.autopilot': 'Pilòt otomatik nan konvèsasyon',
   'talk.autopilotHint':
     'Aksyon yo fèt san kesyon, menm sa ki pa ka defèt. Yon avètisman parèt yon fwa.',
+  'talk.autopilotHintChat':
+    'Sèlman nan mòd “Oto”: lè sa a aksyon yo fèt tankou lè w ap tape. Sa yo mande lè w ap tape, y ap toujou mande l.',
   'talk.consentTitle': 'Voye son an bay {provider}?',
   'talk.consentKept': 'Son an pa sere. Sa ki te di vin mesaj òdinè nan chat la.',
   'talk.consentAllow': 'Pèmèt epi kòmanse',

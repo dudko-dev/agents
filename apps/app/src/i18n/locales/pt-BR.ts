@@ -557,7 +557,9 @@ const ptBR: Catalog = {
   'talk.max': 'Conversa mais longa',
   'talk.minutes': '{count} min',
   'talk.strict': 'Um “sim” falado também precisa de um número',
-  'talk.strictHint': 'Para permitir uma ação por voz, diga “sim” e o número que ouvir.',
+  'talk.strictHint':
+    'Em uma conversa, diga “sim” e o número que ouvir; por vez, só um botão permite.',
+  'talk.needsPress': 'Só um botão permite isto: um “sim” falado não basta.',
   'talk.bargeIn': 'Interromper a leitura com a voz',
   'talk.bargeInHint': 'Com fones de ouvido. No alto-falante, o assistente ouve a si mesmo.',
   'talk.tasks': 'Várias coisas ao mesmo tempo',
@@ -573,6 +575,8 @@ const ptBR: Catalog = {
   'talk.autopilot': 'Piloto automático nas conversas',
   'talk.autopilotHint':
     'As ações são executadas sem perguntas, inclusive as irreversíveis. Um aviso aparece uma vez.',
+  'talk.autopilotHintChat':
+    'Só no modo “Auto”: então as ações são executadas como quando você digita. O que é perguntado quando você digita continua sendo perguntado.',
   'talk.consentTitle': 'Enviar o som para {provider}?',
   'talk.consentKept': 'O som não é armazenado. O que foi dito vira mensagens comuns do chat.',
   'talk.consentAllow': 'Permitir e começar',

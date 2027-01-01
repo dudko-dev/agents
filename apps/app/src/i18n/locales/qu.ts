@@ -553,7 +553,9 @@ const qu: Catalog = {
   'talk.max': 'Aswan hatun rimanakuy',
   'talk.minutes': '{count} min',
   'talk.strict': 'Rimasqa “arí” nisqaqa yupaytapas munan',
-  'talk.strictHint': 'Kunkaykiwan ruwayta saqillanaykipaq, “arí” nispa uyarisqayki yupayta niy.',
+  'talk.strictHint':
+    'Rimanakuypi “arí” nispa uyarisqayki yupayta niy; Kuti kutimanta nisqapi butunllam saqillan.',
+  'talk.needsPress': 'Kaytaqa butunllam saqillan: rimasqa “arí” nisqaqa manan aypanchu.',
   'talk.bargeIn': 'Ñawinchayta kunkawan sayachiy',
   'talk.bargeInHint': 'Audífonowan. Parlantepiqa yanapaq kikinta uyarin.',
   'talk.tasks': 'Achka ruwaykuna kuska',
@@ -569,6 +571,8 @@ const qu: Catalog = {
   'talk.autopilot': 'Rimanakuypi piloto automático',
   'talk.autopilotHint':
     'Ruwaykunaqa mana tapuspa purin, mana kutichiy atiqkunapas. Huk kutilla yuyampay rikurin.',
+  'talk.autopilotHintChat':
+    '“Auto” nisqapi sapallan: chaypacha ruwaykunaqa qillqashaptiyki hina purin. Qillqaptiyki tapusqanqa tapukunraqmi.',
   'talk.consentTitle': '{provider}-man kunkata apachisunchu?',
   'talk.consentKept': 'Kunkaqa mana waqaychakunchu. Nisqaqa chatpa sapa kuti willakuynin tukun.',
   'talk.consentAllow': 'Saqilly hinaspa qallariy',

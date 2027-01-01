@@ -539,7 +539,9 @@ const gn: Catalog = {
   'talk.max': 'Ñemongeta ipukuvéva',
   'talk.minutes': '{count} min',
   'talk.strict': 'Peteĩ “héẽ” ñe’ẽme oikotevẽ avei peteĩ papapy',
-  'talk.strictHint': 'Emoneĩ hag̃ua tembiapo ne ñe’ẽme, ere “héẽ” ha papapy rehendúva.',
+  'talk.strictHint':
+    'Ñemongetápe ere “héẽ” ha papapy rehendúva; Peteĩteĩ-pe peteĩ votõ añónte omoneĩ.',
+  'talk.needsPress': 'Kóva omoneĩ peteĩ votõ añónte: “héẽ” ere hag̃ua ndoikói.',
   'talk.bargeIn': 'Ombyty moñe’ẽ ñe’ẽ rupive',
   'talk.bargeInHint': 'Apysápe jeguareve. Parlante rupive pytyvõhára ohendu ijehe.',
   'talk.tasks': 'Heta mbaʼe oñondive',
@@ -555,6 +557,8 @@ const gn: Catalog = {
   'talk.autopilot': 'Piloto automático ñemongetápe',
   'talk.autopilotHint':
     'Tembiapo ojapo porandu’ỹre, avei ndaikatúiva ojevy. Peteĩ kyhyje’ỹrã ojehechauka peteĩ jey.',
+  'talk.autopilotHintChat':
+    '“Auto”-pe añónte: upéicharõ tembiapo ojapo ehai jave guáicha. Ehai jave ojeporandúva gueteri ojeporandu.',
   'talk.consentTitle': 'Oñemondóta ñe’ẽpu {provider}-pe?',
   'talk.consentKept': 'Ñe’ẽpu noñeñongatúi. Ojejéva oiko chat marandu katuíramo.',
   'talk.consentAllow': 'Emoneĩ ha eñepyrũ',

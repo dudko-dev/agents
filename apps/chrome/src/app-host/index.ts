@@ -7,6 +7,7 @@ import { preparePicture, zoomPicture } from '../pictures.ts'
 import { deniedSites } from '../site-rules.ts'
 import { createSiteTools, withSiteTools } from '../site-tools.ts'
 import { createBrowserTools, panelRunTools, sendToWorker } from '../tools.ts'
+import { VOICE_APPROVALS } from '../voice-approvals.ts'
 import { BrowserTab } from './BrowserTab.tsx'
 import { SiteBar } from './SiteBar.tsx'
 import {
@@ -40,7 +41,8 @@ import './browser.css'
  *
  * - the models on this device (search by meaning, speech to text), their runtime bundled;
  * - the MCP sign-in through Chrome's own flow (`chrome.identity.launchWebAuthFlow`);
- * - the way to the microphone (`mic.html`), which both voice modes offer when Chrome refused it.
+ * - the way to the microphone (`mic.html`), which both voice modes offer when Chrome refused it;
+ * - what those modes leave to a press (`voice-approvals.ts`), their autopilot held to the chat's.
  *
  * And turns off what an extension must not carry: the PWA (Chrome updates the extension), "Chat on
  * this device" (WebLLM downloads each model's library - code), PDF → Markdown and raster → SVG
@@ -168,6 +170,7 @@ export const host: AppHost = {
   // of the extension (`?url&no-inline`), which the CSP's `script-src 'self'` allows.
   voiceConversation: { load: () => import('../../../app/src/voice-chat/index.ts') },
   microphoneHelp: { ...MICROPHONE_HELP, onAction: openMicPage },
+  voiceApprovals: VOICE_APPROVALS,
   // The move to the new storage says "panel" where the web app says "tab".
   switchTexts: (locale) => import('./switch-texts.ts').then((m) => m.PANEL_SWITCH_TEXTS[locale]),
 }

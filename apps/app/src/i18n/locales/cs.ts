@@ -549,7 +549,9 @@ const cs: Catalog = {
   'talk.max': 'Nejdelší rozhovor',
   'talk.minutes': '{count} min',
   'talk.strict': 'K vyslovenému „ano“ je třeba číslo',
-  'talk.strictHint': 'Chcete-li akci povolit hlasem, řekněte „ano“ a číslo, které uslyšíte.',
+  'talk.strictHint':
+    'V rozhovoru řeknete „ano“ a číslo, které uslyšíte; v režimu Na střídačku akci povolí jen tlačítko.',
+  'talk.needsPress': 'Tohle povolí jen tlačítko: vyslovené „ano“ nestačí.',
   'talk.bargeIn': 'Přerušovat čtení hlasem',
   'talk.bargeInHint': 'Se sluchátky. Z reproduktoru asistent slyší sám sebe.',
   'talk.tasks': 'Více věcí najednou',
@@ -564,6 +566,8 @@ const cs: Catalog = {
   'talk.tokensNone': 'Bez omezení',
   'talk.autopilot': 'Autopilot v rozhovorech',
   'talk.autopilotHint': 'Akce běží bez dotazů, i ty nevratné. Varování se zobrazí jednou.',
+  'talk.autopilotHintChat':
+    'Jen v režimu „Auto“: akce pak běží jako při psaní. Na co se aplikace ptá při psaní, na to se ptá i tady.',
   'talk.consentTitle': 'Posílat zvuk do {provider}?',
   'talk.consentKept': 'Zvuk se neukládá. Co zaznělo, se stane běžnými zprávami chatu.',
   'talk.consentAllow': 'Povolit a začít',

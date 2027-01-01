@@ -559,7 +559,8 @@ const de: Catalog = {
   'talk.minutes': '{count} Min.',
   'talk.strict': 'Ein gesprochenes Ja braucht auch eine Zahl',
   'talk.strictHint':
-    'Um eine Aktion per Stimme zu erlauben, sagen Sie „ja“ und die Zahl, die Sie hören.',
+    'Im Gespräch sagen Sie „ja“ und die Zahl, die Sie hören; bei „Abwechselnd“ erlaubt es nur ein Knopf.',
+  'talk.needsPress': 'Das erlaubt nur ein Knopf: ein gesprochenes „Ja“ genügt nicht.',
   'talk.bargeIn': 'Vorlesen per Stimme unterbrechen',
   'talk.bargeInHint': 'Mit Kopfhörern. Über den Lautsprecher hört der Assistent sich selbst.',
   'talk.tasks': 'Mehreres gleichzeitig',
@@ -575,6 +576,8 @@ const de: Catalog = {
   'talk.autopilot': 'Autopilot in Gesprächen',
   'talk.autopilotHint':
     'Aktionen laufen ohne Rückfragen, auch unumkehrbare. Ein Hinweis erscheint einmal.',
+  'talk.autopilotHintChat':
+    'Nur im Modus „Auto“: Dann laufen Aktionen wie beim Tippen. Wonach beim Tippen gefragt wird, wird weiterhin gefragt.',
   'talk.consentTitle': 'Ton an {provider} senden?',
   'talk.consentKept':
     'Der Ton wird nicht gespeichert. Das Gesagte wird zu gewöhnlichen Nachrichten im Chat.',

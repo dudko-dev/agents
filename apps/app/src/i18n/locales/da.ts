@@ -538,7 +538,8 @@ const da: Catalog = {
   'talk.minutes': '{count} min.',
   'talk.strict': 'Et mundtligt ja kræver også et tal',
   'talk.strictHint':
-    'For at tillade en handling med stemmen skal du sige „ja“ og tallet, du hører.',
+    'I en samtale siger du „ja“ og tallet, du hører; på skift tillader kun en knap det.',
+  'talk.needsPress': 'Kun en knap tillader denne: et mundtligt „ja“ gør ikke.',
   'talk.bargeIn': 'Afbryd oplæsningen med stemmen',
   'talk.bargeInHint': 'Med høretelefoner. Fra en højttaler hører assistenten sig selv.',
   'talk.tasks': 'Flere ting på én gang',
@@ -554,6 +555,8 @@ const da: Catalog = {
   'talk.autopilot': 'Autopilot i samtaler',
   'talk.autopilotHint':
     'Handlinger kører uden spørgsmål, også dem, der ikke kan fortrydes. En advarsel vises én gang.',
+  'talk.autopilotHintChat':
+    'Kun i tilstanden „Auto“: så kører handlinger, som når du skriver. Det, der spørges om, når du skriver, spørges der stadig om.',
   'talk.consentTitle': 'Send lyden til {provider}?',
   'talk.consentKept': 'Lyden gemmes ikke. Det sagte bliver til almindelige beskeder i chatten.',
   'talk.consentAllow': 'Tillad og start',

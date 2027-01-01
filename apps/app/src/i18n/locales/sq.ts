@@ -542,7 +542,9 @@ const sq: Catalog = {
   'talk.max': 'Biseda më e gjatë',
   'talk.minutes': '{count} min',
   'talk.strict': 'Një «po» me zë kërkon edhe një numër',
-  'talk.strictHint': 'Që të lejoni një veprim me zë, thoni «po» dhe numrin që dëgjoni.',
+  'talk.strictHint':
+    'Në një bisedë thoni «po» dhe numrin që dëgjoni; me radhë, e lejon vetëm një buton.',
+  'talk.needsPress': 'Këtë e lejon vetëm një buton: një «po» me zë nuk mjafton.',
   'talk.bargeIn': 'Ndërprerja e leximit me zë',
   'talk.bargeInHint': 'Me kufje. Nga altoparlanti asistenti dëgjon veten.',
   'talk.tasks': 'Disa gjëra njëherësh',
@@ -558,6 +560,8 @@ const sq: Catalog = {
   'talk.autopilot': 'Autopiloti në biseda',
   'talk.autopilotHint':
     'Veprimet kryhen pa pyetje, edhe ato të pakthyeshme. Një paralajmërim shfaqet një herë.',
+  'talk.autopilotHintChat':
+    'Vetëm në mënyrën «Auto»: atëherë veprimet kryhen si kur shkruani. Për çka pyetet kur shkruani, pyetet ende.',
   'talk.consentTitle': 'Të dërgohet zëri te {provider}?',
   'talk.consentKept': 'Zëri nuk ruhet. Ajo që u tha bëhet mesazhe të zakonshme të bisedës.',
   'talk.consentAllow': 'Lejo dhe fillo',

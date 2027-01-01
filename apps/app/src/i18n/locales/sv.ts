@@ -544,7 +544,9 @@ const sv: Catalog = {
   'talk.max': 'Längsta samtal',
   'talk.minutes': '{count} min',
   'talk.strict': 'Ett muntligt ja kräver också ett tal',
-  'talk.strictHint': 'För att tillåta en åtgärd med rösten säger du ”ja” och talet du hör.',
+  'talk.strictHint':
+    'I ett samtal säger du ”ja” och talet du hör; turvis är det bara en knapp som tillåter det.',
+  'talk.needsPress': 'Det här tillåts bara med en knapp: ett muntligt ”ja” räcker inte.',
   'talk.bargeIn': 'Avbryt uppläsningen med rösten',
   'talk.bargeInHint': 'Med hörlurar. Från en högtalare hör assistenten sig själv.',
   'talk.tasks': 'Flera saker samtidigt',
@@ -560,6 +562,8 @@ const sv: Catalog = {
   'talk.autopilot': 'Autopilot i samtal',
   'talk.autopilotHint':
     'Åtgärder körs utan frågor, även sådana som inte går att ångra. En varning visas en gång.',
+  'talk.autopilotHintChat':
+    'Bara i läget ”Auto”: då körs åtgärder som när du skriver. Det som frågas när du skriver frågas det fortfarande om.',
   'talk.consentTitle': 'Skicka ljudet till {provider}?',
   'talk.consentKept': 'Ljudet sparas inte. Det som sagts blir vanliga meddelanden i chatten.',
   'talk.consentAllow': 'Tillåt och starta',

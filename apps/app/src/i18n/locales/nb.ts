@@ -541,7 +541,9 @@ const nb: Catalog = {
   'talk.max': 'Lengste samtale',
   'talk.minutes': '{count} min',
   'talk.strict': 'Et muntlig ja trenger også et tall',
-  'talk.strictHint': 'For å tillate en handling med stemmen sier du «ja» og tallet du hører.',
+  'talk.strictHint':
+    'I en samtale sier du «ja» og tallet du hører; etter tur er det bare en knapp som tillater det.',
+  'talk.needsPress': 'Dette tillates bare med en knapp: et muntlig «ja» er ikke nok.',
   'talk.bargeIn': 'Avbryt opplesningen med stemmen',
   'talk.bargeInHint': 'Med hodetelefoner. Fra en høyttaler hører assistenten seg selv.',
   'talk.tasks': 'Flere ting på én gang',
@@ -557,6 +559,8 @@ const nb: Catalog = {
   'talk.autopilot': 'Autopilot i samtaler',
   'talk.autopilotHint':
     'Handlinger kjøres uten spørsmål, også de som ikke kan angres. En advarsel vises én gang.',
+  'talk.autopilotHintChat':
+    'Bare i modusen «Auto»: da kjøres handlinger som når du skriver. Det det spørres om når du skriver, spørres det fortsatt om.',
   'talk.consentTitle': 'Sende lyden til {provider}?',
   'talk.consentKept': 'Lyden lagres ikke. Det som ble sagt, blir vanlige meldinger i chatten.',
   'talk.consentAllow': 'Tillat og start',

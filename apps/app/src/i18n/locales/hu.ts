@@ -548,7 +548,9 @@ const hu: Catalog = {
   'talk.max': 'Leghosszabb beszélgetés',
   'talk.minutes': '{count} perc',
   'talk.strict': 'A kimondott igenhez szám is kell',
-  'talk.strictHint': 'Művelet hanggal való engedélyezéséhez mondja: „igen”, és a hallott számot.',
+  'talk.strictHint':
+    'Beszélgetésben mondja: „igen”, és a hallott számot; Felváltva módban csak gomb engedélyezheti.',
+  'talk.needsPress': 'Ezt csak gomb engedélyezheti: a kimondott „igen” nem elég.',
   'talk.bargeIn': 'A felolvasás megszakítása hanggal',
   'talk.bargeInHint': 'Fülhallgatóval. Hangszórón az asszisztens magát is hallja.',
   'talk.tasks': 'Több dolog egyszerre',
@@ -564,6 +566,8 @@ const hu: Catalog = {
   'talk.autopilot': 'Robotpilóta a beszélgetésekben',
   'talk.autopilotHint':
     'A műveletek kérdés nélkül futnak, a visszavonhatatlanok is. Egyszer figyelmeztetés jelenik meg.',
+  'talk.autopilotHintChat':
+    'Csak „Auto” módban: ekkor a műveletek úgy futnak, mint gépeléskor. Amit gépeléskor megkérdez, azt itt is megkérdezi.',
   'talk.consentTitle': 'Elküldhető a hang ide: {provider}?',
   'talk.consentKept':
     'A hangot nem tároljuk. Az elhangzottak a csevegés közönséges üzenetei lesznek.',

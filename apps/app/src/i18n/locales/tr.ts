@@ -535,7 +535,9 @@ const tr: Catalog = {
   'talk.max': 'En uzun konuşma',
   'talk.minutes': '{count} dk',
   'talk.strict': 'Sözlü “evet” için bir sayı da gerekir',
-  'talk.strictHint': 'Bir işleme sesle izin vermek için “evet” ve duyduğunuz sayıyı söyleyin.',
+  'talk.strictHint':
+    'Konuşmada “evet” ve duyduğunuz sayıyı söyleyin; Sırayla modunda yalnızca bir düğme izin verir.',
+  'talk.needsPress': 'Buna yalnızca bir düğmeyle izin verilir: sözlü “evet” yetmez.',
   'talk.bargeIn': 'Okumayı sesle kesme',
   'talk.bargeInHint': 'Kulaklıkla. Hoparlörde asistan kendi sesini duyar.',
   'talk.tasks': 'Aynı anda birkaç iş',
@@ -551,6 +553,8 @@ const tr: Catalog = {
   'talk.autopilot': 'Konuşmalarda otopilot',
   'talk.autopilotHint':
     'İşlemler, geri alınamayanlar da, sorulmadan çalışır. Bir kez uyarı gösterilir.',
+  'talk.autopilotHintChat':
+    'Yalnızca “Otomatik” modunda: o zaman işlemler yazarken olduğu gibi çalışır. Yazarken sorulan şey yine sorulur.',
   'talk.consentTitle': 'Ses {provider} hizmetine gönderilsin mi?',
   'talk.consentKept': 'Ses saklanmaz. Söylenenler sohbetin olağan iletileri olur.',
   'talk.consentAllow': 'İzin ver ve başlat',

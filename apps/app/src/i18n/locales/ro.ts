@@ -558,7 +558,8 @@ const ro: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'La un „da” rostit e nevoie de un număr',
   'talk.strictHint':
-    'Ca să permiteți o acțiune prin voce, spuneți „da” și numărul pe care îl auziți.',
+    'Într-o conversație spuneți „da” și numărul pe care îl auziți; pe rând, doar un buton o permite.',
+  'talk.needsPress': 'Aceasta o permite doar un buton: un „da” rostit nu ajunge.',
   'talk.bargeIn': 'Întrerupe citirea cu vocea',
   'talk.bargeInHint': 'Cu căști. Pe difuzor, asistentul se aude pe sine.',
   'talk.tasks': 'Mai multe lucruri deodată',
@@ -574,6 +575,8 @@ const ro: Catalog = {
   'talk.autopilot': 'Pilot automat în conversații',
   'talk.autopilotHint':
     'Acțiunile rulează fără întrebări, inclusiv cele ireversibile. Avertismentul apare o singură dată.',
+  'talk.autopilotHintChat':
+    'Doar în modul „Auto”: atunci acțiunile rulează ca atunci când scrieți. Ce se întreabă când scrieți se întreabă în continuare.',
   'talk.consentTitle': 'Trimiteți sunetul către {provider}?',
   'talk.consentKept': 'Sunetul nu este păstrat. Ce s-a spus devine mesaje obișnuite ale chatului.',
   'talk.consentAllow': 'Permite și începe',

@@ -548,7 +548,10 @@ const nl: Catalog = {
   'talk.max': 'Langste gesprek',
   'talk.minutes': '{count} min',
   'talk.strict': 'Bij een gesproken ja hoort ook een getal',
-  'talk.strictHint': 'Zeg „ja” en het getal dat u hoort om een actie met uw stem toe te staan.',
+  'talk.strictHint':
+    'In een gesprek zegt u „ja” en het getal dat u hoort; om de beurt staat alleen een knop het toe.',
+  'talk.needsPress':
+    'Dit kan alleen met een knop worden toegestaan: een gesproken „ja” is niet genoeg.',
   'talk.bargeIn': 'Voorlezen met je stem onderbreken',
   'talk.bargeInHint': 'Met een koptelefoon. Via een luidspreker hoort de assistent zichzelf.',
   'talk.tasks': 'Meerdere dingen tegelijk',
@@ -564,6 +567,8 @@ const nl: Catalog = {
   'talk.autopilot': 'Automatische piloot in gesprekken',
   'talk.autopilotHint':
     'Acties lopen zonder vragen, ook onomkeerbare. Eenmaal verschijnt een waarschuwing.',
+  'talk.autopilotHintChat':
+    'Alleen in de modus „Auto”: dan lopen acties zoals bij het typen. Waar bij het typen naar wordt gevraagd, wordt nog steeds gevraagd.',
   'talk.consentTitle': 'Geluid naar {provider} sturen?',
   'talk.consentKept':
     'Het geluid wordt niet bewaard. Wat gezegd is, wordt gewone berichten van de chat.',

@@ -6,7 +6,7 @@
 // and strictness (Settings → Voice), whether the conversation is switched on or not.
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import type { AgentController } from '@dudko.dev/agent-web-ui/controller'
-import { createVoiceTurns } from '@dudko.dev/agent-web-ui/voice-session'
+import { createVoiceTurns, type VoiceApprovalLimits } from '@dudko.dev/agent-web-ui/voice-session'
 import {
   speechSynthesisSupported,
   type AgentChatTurns,
@@ -46,6 +46,8 @@ export interface TurnModeProps {
   onSettings: () => void
   /** The host's way to the microphone, where the page cannot ask for it. */
   microphoneHelp?: VoiceMicrophoneHelp
+  /** What the host leaves to a press, and to the chat's own mode (`AppHost.voiceApprovals`). */
+  hostApprovals?: VoiceApprovalLimits
   onTurns: (turns: AgentChatTurns | undefined) => void
   /** The mode holds the microphone. */
   onActive: (active: boolean) => void
@@ -62,6 +64,7 @@ export const TurnMode = memo(function TurnMode({
   talking,
   onSettings,
   microphoneHelp,
+  hostApprovals,
   onTurns,
   onActive,
 }: TurnModeProps) {
@@ -72,7 +75,13 @@ export const TurnMode = memo(function TurnMode({
   modeRef.current = mode
   const { chain } = talk
   const reads = Boolean(chain.tts && (chain.tts.engine !== 'device' || speechSynthesisSupported()))
-  const warn = warnsAutopilot({ setting: talk.autopilot, mode, seen: talk.autopilotSeen })
+  const followsChat = hostApprovals?.autopilotFollowsChat
+  const warn = warnsAutopilot({
+    setting: talk.autopilot,
+    mode,
+    seen: talk.autopilotSeen,
+    followsChat,
+  })
 
   /** Inside the person's tap: nothing is awaited before the microphone is asked for. */
   const create = (choice: VoiceTurnsChoice) => {
@@ -82,11 +91,13 @@ export const TurnMode = memo(function TurnMode({
       mode: modeRef.current,
       seen: talk.autopilotSeen,
       accepted: choice.autopilot,
+      followsChat,
     })
     const turns = createVoiceTurns({
       chat: turnsChatOf(controller, run),
       ...turnsAudioOf({ chain, locale, t, onProblem: setProblem }),
       autopilot,
+      ...hostApprovals,
       approvals: talk.strict ? 'card' : 'voice',
       words: voiceWordsOf(t),
       ...(choice.bargeIn ? { bargeIn: choice.bargeIn } : {}),
