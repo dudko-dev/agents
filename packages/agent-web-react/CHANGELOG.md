@@ -1,4 +1,4 @@
-# Unreleased
+# 1.17.0 / 2027-01-01
 
 ### :tada: Enhancements
 - `useVoiceChat({ microphoneHelp })`, `useVoiceTurns({ microphoneHelp })`, `<VoiceScreen microphoneHelp>`, `<VoiceBar microphoneHelp>` (`VoiceMicrophoneHelp`, `./voice`): the way to the microphone's permission where the page cannot show the prompt (an extension's side panel). Shown only when access was refused: a button on the conversation's failure, and in the line that says why turn by turn stopped

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.1
 
 - The card of a voice conversation keeps the line breaks of what a call is given: code and text of
   several lines were shown as one line. What is said aloud is unchanged.
