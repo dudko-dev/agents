@@ -10,6 +10,7 @@ import {
   defineSkill,
   markReadOnly,
   MemorySkillStore,
+  type ISkillStore,
   toolUndoOf,
   withUndo,
   type AgentEvent,
@@ -524,7 +525,10 @@ const withTask = async (
   fn: (t: {
     board: ReturnType<typeof createTaskBoard>
     id: string
-    agent: TaskAgent & { listLearnedSkills(): { name: string; content: string }[] }
+    agent: TaskAgent & {
+      listLearnedSkills(): { name: string; content: string }[]
+      forgetSkill(name: string): Promise<boolean>
+    }
     events: AgentEvent[]
   }) => Promise<void>,
 ) =>
@@ -1025,6 +1029,48 @@ test('task_undo: needs a board that keeps what it takes; one utterance, one task
   assert.equal((await undo(ids.Report)).error, 'not-asked')
 })
 
+test('guard: the judge is told of every other task that changed something, undoable or not', async () => {
+  const board = standIn((goal, journal) => {
+    if (goal === 'Report') return did(journal, 'a')
+    // One changed nothing; one changed what cannot be put back.
+    if (goal === 'Mail') journal.begin('mail', false).end('done')
+  })
+  const ids: Record<string, string> = {}
+  for (const title of ['Look', 'Mail', 'Report']) {
+    ids[title] = board.start(title, { title }).id
+    await board.wait(ids[title])
+  }
+  const contexts: string[] = []
+  const dispatcher = createTaskDispatcher({
+    board,
+    tools: () => [],
+    undo: {
+      said: says('undo it'),
+      decide: async (q) => (contexts.push(q.context), 'undo'),
+      mode: () => 'autopilot',
+    },
+  })
+  await dispatcher.execute('task_undo', { id: ids.Report })
+  assert.match(contexts[0], /newest first: \["Mail"\]\n/)
+})
+
+test('guard: a task gone after it was stopped for the undo: the refusal says it was stopped', async () => {
+  const board = standIn(async (_, journal, signal) => {
+    did(journal, 'a')
+    await new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve()))
+  })
+  const { id } = board.start('Do it', { title: 'Do it' })
+  await turn()
+  const dispatcher = createTaskDispatcher({
+    board: { ...board, undoable: () => undefined },
+    tools: () => [],
+    undo: { said: says('undo it'), decide: async () => 'undo', mode: () => 'autopilot' },
+  })
+  const answer = await dispatcher.execute('task_undo', { id })
+  assert.equal(answer.error, 'unknown-task')
+  assert.match(answer.message ?? '', /The task itself was stopped\.$/)
+})
+
 // ── lessons another writer has since written ────────────────────────────────
 
 const LESSON = 'Pass format "jpg" from the first call on, or the tool answers with an error.'
@@ -1407,4 +1453,38 @@ test('guard: a late answer of an old turn does not give the newer turn a second 
   release()
   assert.equal(await old, false)
   assert.equal(await ask('c', 'C', []), false)
+})
+
+test('guard: a lesson forgotten while another is put back leaves the list right', async () => {
+  const memory = new MemorySkillStore()
+  for (const name of ['first', 'third']) {
+    memory.save(
+      defineSkill({
+        name,
+        description: 'Mine',
+        content: LESSON,
+        origin: { kind: 'learned', at: 1_000, revision: 1 },
+      }),
+    )
+  }
+  // The undo's write to the store is going when the person forgets an earlier lesson.
+  let during = async (): Promise<unknown> => undefined
+  const store: ISkillStore = {
+    list: () => memory.list(),
+    save: (skill) => memory.save(skill),
+    remove: async (name) => {
+      if (name === 'second') await during()
+      return memory.remove(name)
+    },
+  }
+  const second: Call = [
+    'save_skill',
+    { name: 'second', description: 'When it fails', instructions: LESSON },
+  ]
+  await withTask([second], { learning: { store } }, async ({ board, id, agent }) => {
+    during = () => agent.forgetSkill('first')
+    await board.undo(id)
+    assert.deepEqual(names(agent.listLearnedSkills()), ['third'])
+    assert.deepEqual(names(memory.list()), ['third'])
+  })
 })
