@@ -5,6 +5,7 @@
 //! ([`MemoryVfsStore`]); a host gives one of its own (a database, a directory) to keep them.
 
 use crate::error::{Error, Result};
+use crate::undo::UndoWorkspace;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as B64;
 use futures::future::BoxFuture;
@@ -74,6 +75,12 @@ pub trait VfsStore: Send + Sync {
     fn get(&self, key: &str) -> BoxFuture<'_, Result<Option<VirtualFile>>>;
     fn put(&self, key: &str, file: VirtualFile) -> BoxFuture<'_, Result<()>>;
     fn delete(&self, key: &str) -> BoxFuture<'_, Result<()>>;
+    /// Whether the files are this object's own, held nowhere else: two such stores are then
+    /// certainly two sets of files, which an undo's report tells apart. [`MemoryVfsStore`] only.
+    #[doc(hidden)]
+    fn own_files(&self) -> bool {
+        false
+    }
     /// Every file whose key starts with `prefix`.
     fn all(&self, prefix: &str) -> BoxFuture<'_, Result<Vec<VirtualFile>>>;
 }
@@ -91,6 +98,9 @@ impl MemoryVfsStore {
 }
 
 impl VfsStore for MemoryVfsStore {
+    fn own_files(&self) -> bool {
+        true
+    }
     fn get(&self, key: &str) -> BoxFuture<'_, Result<Option<VirtualFile>>> {
         let found = self.files.lock().unwrap().get(key).cloned();
         Box::pin(async move { Ok(found) })
@@ -228,7 +238,8 @@ pub struct VirtualFileSystem {
 
 /// What is kept of one workspace - a store and a namespace - for its undos: the turns of its
 /// files and what was put back. It exists only while a journal holds a way back in it, or a change
-/// kept for one is being made: with none, a write does nothing but write.
+/// kept for one is being made: with none, a write does nothing but write. The turns of a skill
+/// store's lessons are kept the same way (`learning`).
 pub(crate) struct Workspace {
     id: (usize, String),
     /// One turn per path that is being changed.
@@ -249,6 +260,58 @@ impl Drop for Workspace {
         if all.get(&self.id).is_some_and(|w| w.strong_count() == 0) {
             all.remove(&self.id);
         }
+    }
+}
+
+impl Workspace {
+    /// The one of `id`, where somebody watches it.
+    fn watched(id: &(usize, String)) -> Option<Arc<Workspace>> {
+        let all = WORKSPACES.lock().unwrap();
+        all.get(id).and_then(Weak::upgrade)
+    }
+
+    /// The one of `id`, kept for as long as what this gives back is held.
+    pub(crate) fn watch(id: (usize, String)) -> Arc<Workspace> {
+        let mut all = WORKSPACES.lock().unwrap();
+        if let Some(workspace) = all.get(&id).and_then(Weak::upgrade) {
+            return workspace;
+        }
+        let workspace = Arc::new(Workspace {
+            id: id.clone(),
+            turns: Mutex::default(),
+            put_back: Mutex::default(),
+        });
+        all.insert(id, Arc::downgrade(&workspace));
+        workspace
+    }
+
+    /// A turn at `name` in the one of `id`: a file's path, or a lesson's name in the "workspace"
+    /// of its store. A change that is not kept, where nobody watches, takes nothing.
+    pub(crate) async fn turn(id: (usize, String), name: String, kept: bool) -> Option<Turn> {
+        let workspace = if kept {
+            Workspace::watch(id)
+        } else {
+            Workspace::watched(&id)?
+        };
+        let lock = workspace
+            .turns
+            .lock()
+            .unwrap()
+            .entry(name.clone())
+            .or_default()
+            .clone();
+        // Made before the wait: one that is given up leaves nothing behind either.
+        let mut turn = Turn {
+            held: None,
+            workspace,
+            path: name,
+        };
+        turn.held = Some(if kept {
+            Held::Alone(lock.write_owned().await)
+        } else {
+            Held::Shared(lock.read_owned().await)
+        });
+        Some(turn)
     }
 }
 
@@ -412,26 +475,23 @@ impl VirtualFileSystem {
         (self.store_id(), self.namespace.clone())
     }
 
+    /// What is known of where the files are, to tell apart two that certainly are not one.
+    pub(crate) fn known_workspace(&self) -> UndoWorkspace {
+        let own = self.store.own_files();
+        UndoWorkspace {
+            backend: own.then(|| format!("memory:{:x}", self.store_id())),
+            namespace: Some(self.namespace.clone()),
+        }
+    }
+
     /// This workspace, where somebody watches it.
     fn watched(&self) -> Option<Arc<Workspace>> {
-        let all = WORKSPACES.lock().unwrap();
-        all.get(&self.workspace_id()).and_then(Weak::upgrade)
+        Workspace::watched(&self.workspace_id())
     }
 
     /// Watch this workspace, for as long as what this gives back is held.
     pub(crate) fn watch(&self) -> Arc<Workspace> {
-        let id = self.workspace_id();
-        let mut all = WORKSPACES.lock().unwrap();
-        if let Some(workspace) = all.get(&id).and_then(Weak::upgrade) {
-            return workspace;
-        }
-        let workspace = Arc::new(Workspace {
-            id: id.clone(),
-            turns: Mutex::default(),
-            put_back: Mutex::default(),
-        });
-        all.insert(id, Arc::downgrade(&workspace));
-        workspace
+        Workspace::watch(self.workspace_id())
     }
 
     /// Changes of one file of the workspace - the file tools', a program's and an undo's - wait
@@ -440,26 +500,7 @@ impl VirtualFileSystem {
     /// nothing: `None`, as for a path the file system refuses itself.
     pub(crate) async fn turn(&self, path: &str, kept: bool) -> Option<Turn> {
         let path = normalize_path(path).ok()?;
-        let workspace = if kept { self.watch() } else { self.watched()? };
-        let lock = workspace
-            .turns
-            .lock()
-            .unwrap()
-            .entry(path.clone())
-            .or_default()
-            .clone();
-        // Made before the wait: one that is given up leaves nothing behind either.
-        let mut turn = Turn {
-            held: None,
-            workspace,
-            path,
-        };
-        turn.held = Some(if kept {
-            Held::Alone(lock.write_owned().await)
-        } else {
-            Held::Shared(lock.read_owned().await)
-        });
-        Some(turn)
+        Workspace::turn(self.workspace_id(), path, kept).await
     }
 
     /// `file`, just written, is the version that was written at `was`.

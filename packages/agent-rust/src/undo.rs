@@ -103,6 +103,24 @@ pub type UndoJoin = Arc<dyn Fn(&UndoableChange) -> Option<UndoableChange> + Send
 /// The tools a host's rules refuse: what takes one of them is not put back.
 pub type UndoDenies = Arc<dyn Fn(&str) -> bool + Send + Sync>;
 
+/// What is known of the workspace a file is in, for one that two keys may both stand for (a file
+/// reached through two objects). A part that cannot be known is left out.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UndoWorkspace {
+    /// The memory store that holds it.
+    pub backend: Option<String>,
+    /// What is put before a path there.
+    pub namespace: Option<String>,
+}
+
+impl UndoWorkspace {
+    /// Two parts of a workspace are the same wherever one of them is not known.
+    fn may_be(&self, other: &UndoWorkspace) -> bool {
+        let same = |a: &Option<String>, b: &Option<String>| a.is_none() || b.is_none() || a == b;
+        same(&self.backend, &other.backend) && same(&self.namespace, &other.namespace)
+    }
+}
+
 /// A change a tool is about to make: [`ToolUndo::record`] takes it before it is made.
 #[derive(Clone)]
 pub struct UndoableChange {
@@ -119,6 +137,10 @@ pub struct UndoableChange {
     pub inverse: Option<String>,
     /// Which thing this is, where the name does not tell (an action and its input). Never shown.
     pub key: Option<String>,
+    /// Set by the file tools. Two things of one kind and name that have it, in workspaces that
+    /// may be one, are told as one where something of them is put back and something is not.
+    /// Without it a thing is told apart by its `key` alone. Never shown.
+    pub workspace: Option<UndoWorkspace>,
     /// `None`: there is no way back, and the change is counted as one that cannot be undone.
     pub undo: Option<UndoFn>,
     /// Consecutive changes of one thing kept as one version.
@@ -165,6 +187,7 @@ impl UndoableChange {
             under: None,
             inverse: None,
             key: None,
+            workspace: None,
             undo: None,
             join: None,
             data: None,
@@ -180,6 +203,12 @@ impl UndoableChange {
     /// With what tells it apart from another thing of the same name.
     pub fn with_key(mut self, key: impl Into<String>) -> Self {
         self.key = Some(key.into());
+        self
+    }
+
+    /// With what is known of the workspace it is in ([`UndoableChange::workspace`]).
+    pub fn with_workspace(mut self, workspace: UndoWorkspace) -> Self {
+        self.workspace = Some(workspace);
         self
     }
 
@@ -203,6 +232,7 @@ impl UndoableChange {
     fn thing(&self) -> Thing {
         Thing {
             item: self.item.clone(),
+            workspace: self.workspace.clone(),
             id: (
                 self.item.kind,
                 self.key.clone().unwrap_or_else(|| self.item.name.clone()),
@@ -430,6 +460,10 @@ pub struct TaskUndoReport {
     pub denied: Vec<TaskUndoItem>,
     /// A call that changes it has not ended yet: not touched; another undo tries again.
     pub busy: Vec<TaskUndoItem>,
+    /// Something of a `partly` thing was still being written: another undo in a moment may do
+    /// more.
+    #[serde(rename = "askAgain", skip_serializing_if = "std::ops::Not::not")]
+    pub ask_again: bool,
     pub lost: Vec<TaskUndoItem>,
     pub irreversible: Vec<TaskUndoIrreversible>,
     /// Changes an earlier undo of this task had put back: not touched again.
@@ -560,20 +594,43 @@ impl Drop for Desk {
 struct Thing {
     item: TaskUndoItem,
     id: ThingId,
+    workspace: Option<UndoWorkspace>,
 }
 
 type ThingId = (TaskUndoKind, String);
 
 impl Thing {
-    /// What it is told of as where something of it stays: a file goes by its path there. Two file
-    /// systems over different stores can be the same files, and nothing may be said to be as
-    /// before the task where part of it was left.
-    fn told_as(&self) -> ThingId {
-        match self.item.kind {
-            TaskUndoKind::File => (self.item.kind, self.item.name.clone()),
-            _ => self.id.clone(),
+    /// Whether the two are told of as one where something of them is put back and something is
+    /// not: one identity, or one kind and name in workspaces that may be one. Nothing may be said
+    /// to be as before the task where part of it was left; two that cannot be one are each told
+    /// of.
+    fn told_as_one(&self, other: &Thing) -> bool {
+        self.id == other.id
+            || self.item == other.item
+                && matches!(
+                    (&self.workspace, &other.workspace),
+                    (Some(a), Some(b)) if a.may_be(b)
+                )
+    }
+
+    fn among(&self, things: &[Thing]) -> bool {
+        things.iter().any(|thing| thing.told_as_one(self))
+    }
+}
+
+/// Each once, by what is told as one with one already taken.
+fn once_told<'a>(things: impl Iterator<Item = &'a Thing>) -> Vec<Thing> {
+    let mut taken: Vec<Thing> = vec![];
+    for thing in things {
+        if !thing.among(&taken) {
+            taken.push(thing.clone());
         }
     }
+    taken
+}
+
+fn items_of(things: &[Thing]) -> Vec<TaskUndoItem> {
+    things.iter().map(|t| t.item.clone()).collect()
 }
 
 struct Change {
@@ -923,6 +980,7 @@ impl Journal {
         } else {
             let name = String::from("others");
             st.lost[LOST_NAMED - 1] = Thing {
+                workspace: None,
                 id: (TaskUndoKind::Other, name.clone()),
                 item: TaskUndoItem {
                     kind: TaskUndoKind::Other,
@@ -965,10 +1023,10 @@ impl Journal {
         }
     }
 
-    /// Whether a later change of another task still holds this thing: what looks as before now
-    /// may be that change's doing, and undoing it brings this one back. Of every kind: nothing
-    /// but the desk need know of the other task.
-    fn changed_later(&self, order: u64, id: &ThingId) -> bool {
+    /// Whether a later change of another task still holds this thing, or one that may be it:
+    /// what looks as before now may be that change's doing, and undoing it brings this one back.
+    /// Of every kind: nothing but the desk need know of the other task.
+    fn changed_later(&self, order: u64, thing: &Thing) -> bool {
         let Some(desk) = self.desk.upgrade() else {
             return false;
         };
@@ -979,7 +1037,7 @@ impl Journal {
                 let st = other.state.lock().unwrap();
                 st.changes
                     .iter()
-                    .any(|c| c.order > order && c.thing.id == *id)
+                    .any(|c| c.order > order && c.thing.told_as_one(thing))
             })
     }
 
@@ -1073,7 +1131,7 @@ impl Journal {
             // What looks as before only because of a later task is not final: the version
             // stays, and a later undo judges it again.
             let held =
-                matches!(how, Ok(Ok(UndoOutcome::Already))) && self.changed_later(made, &thing.id);
+                matches!(how, Ok(Ok(UndoOutcome::Already))) && self.changed_later(made, &thing);
             let mut st = self.state.lock().unwrap();
             st.putting = None;
             let (list, back) = match how {
@@ -1099,35 +1157,30 @@ impl Journal {
         // keep back comes after what went wrong: it hides no change and no failure.
         let st = self.state.lock().unwrap();
         let without = st.without_version();
-        let worse: HashSet<ThingId> = busy
-            .iter()
-            .chain(&failed)
-            .chain(&changed)
-            .chain(&unavailable)
-            .chain(&denied)
-            .chain(&without)
-            .map(Thing::told_as)
+        let worse: Vec<Thing> = [&busy, &failed, &changed, &unavailable, &denied, &without]
+            .into_iter()
+            .flatten()
+            .cloned()
             .collect();
-        let mut in_part: HashSet<ThingId> = HashSet::new();
-        let partly: Vec<TaskUndoItem> = undone
-            .iter()
-            .filter(|t| worse.contains(&t.told_as()) && in_part.insert(t.told_as()))
-            .map(|t| t.item.clone())
-            .collect();
-        let mut told: HashSet<ThingId> = HashSet::new();
-        let mut pick = |things: &[Thing], as_one: fn(&Thing) -> ThingId| -> Vec<TaskUndoItem> {
-            things
-                .iter()
-                .filter(|t| !in_part.contains(&t.told_as()) && told.insert(as_one(t)))
-                .map(|t| t.item.clone())
-                .collect()
+        let partly = once_told(undone.iter().filter(|t| t.among(&worse)));
+        let ask_again = partly.iter().any(|t| t.among(&busy));
+        let mut told: Vec<Thing> = vec![];
+        let mut pick = |things: &[Thing], one: fn(&Thing, &Thing) -> bool| {
+            let mut out = vec![];
+            for thing in things {
+                if !thing.among(&partly) && !told.iter().any(|t| one(t, thing)) {
+                    out.push(thing.item.clone());
+                    told.push(thing.clone());
+                }
+            }
+            out
         };
-        // What stays is told once a file, by its path, however many stores it was changed
-        // through. What went back is told for each.
-        let (stays, went): (fn(&Thing) -> ThingId, fn(&Thing) -> ThingId) =
-            (Thing::told_as, |t| t.id.clone());
-        // Not "as before" where something else of the same path was left.
-        already.retain(|t| !worse.contains(&t.told_as()));
+        // What stays is told once for all that may be one file, however many ways it was
+        // changed. What went back is told for each.
+        let stays: fn(&Thing, &Thing) -> bool = Thing::told_as_one;
+        let went: fn(&Thing, &Thing) -> bool = |a, b| a.id == b.id;
+        // Not "as before" where something else of the same file was left.
+        already.retain(|t| !t.among(&worse));
         let busy = pick(&busy, stays);
         let failed = pick(&failed, stays);
         let changed = pick(&changed, stays);
@@ -1137,12 +1190,13 @@ impl Journal {
         TaskUndoReport {
             undone: pick(&undone, went),
             already: pick(&already, went),
-            partly,
+            partly: items_of(&partly),
             changed,
             unavailable,
             failed,
             denied,
             busy,
+            ask_again,
             lost,
             irreversible: st.irreversible(),
             before,
@@ -1648,32 +1702,31 @@ impl UndoDesk {
             .partition(|c| !refused.contains(&c.n));
         // What is offered while something of it stays goes back only in part.
         let without = st.without_version();
-        let left: HashSet<ThingId> = kept
+        let left: Vec<Thing> = kept
             .iter()
             .map(|c| &c.thing)
             .chain(&without)
-            .map(Thing::told_as)
+            .cloned()
             .collect();
-        let mut in_part: HashSet<ThingId> = HashSet::new();
-        let partly: Vec<TaskUndoItem> = offered
-            .iter()
-            .map(|c| &c.thing)
-            .filter(|t| left.contains(&t.told_as()) && in_part.insert(t.told_as()))
-            .map(|t| t.item.clone())
-            .collect();
-        // Each thing in one list, once: what goes back for each store it was changed through,
-        // what does not once a file, by its path.
-        let mut seen: HashSet<ThingId> = HashSet::new();
-        let mut rest = |things: Vec<&Thing>, as_one: fn(&Thing) -> ThingId| -> Vec<TaskUndoItem> {
-            things
-                .into_iter()
-                .filter(|t| !in_part.contains(&t.told_as()) && seen.insert(as_one(t)))
-                .map(|t| t.item.clone())
-                .collect()
+        let partly = once_told(offered.iter().map(|c| &c.thing).filter(|t| t.among(&left)));
+        // Each thing in one list, once: what goes back for each way it was changed, what does
+        // not once for all that may be one file.
+        let mut seen: Vec<Thing> = vec![];
+        let mut rest = |things: Vec<&Thing>, one: fn(&Thing, &Thing) -> bool| {
+            let mut out = vec![];
+            for thing in things {
+                if !thing.among(&partly) && !seen.iter().any(|t| one(t, thing)) {
+                    out.push(thing.item.clone());
+                    seen.push(thing.clone());
+                }
+            }
+            out
         };
-        let items = rest(offered.iter().map(|c| &c.thing).collect(), |t| t.id.clone());
-        let denied = rest(kept.iter().map(|c| &c.thing).collect(), Thing::told_as);
-        let lost = rest(without.iter().collect(), Thing::told_as);
+        let items = rest(offered.iter().map(|c| &c.thing).collect(), |a, b| {
+            a.id == b.id
+        });
+        let denied = rest(kept.iter().map(|c| &c.thing).collect(), Thing::told_as_one);
+        let lost = rest(without.iter().collect(), Thing::told_as_one);
         let mut tools: Vec<String> = vec![];
         for tool in offered.iter().flat_map(|c| &c.tools) {
             if !tools.contains(tool) {
@@ -1682,7 +1735,7 @@ impl UndoDesk {
         }
         Some(TaskUndoPlan {
             items,
-            partly,
+            partly: items_of(&partly),
             tools,
             irreversible: st.irreversible(),
             lost,
@@ -1813,9 +1866,14 @@ pub fn render_task_undo(report: &TaskUndoReport) -> String {
     say(&report.already, &|n| {
         format!("As before the task already: {n}.")
     });
+    let again = if report.ask_again {
+        " Part of it is still being written: ask again in a moment."
+    } else {
+        ""
+    };
     say(&report.partly, &|n| {
         format!(
-            "Put back only in part, so not as it was before the task (the rest had been changed since, is not allowed by the rules here, or could not be put back): {n}."
+            "Put back only in part, so not as it was before the task (the rest had been changed since, is not allowed by the rules here, or could not be put back): {n}.{again}"
         )
     });
     say(&report.changed, &|n| {
@@ -2752,6 +2810,76 @@ mod tests {
         assert_eq!(names(&desk.undoable("t", None).unwrap().lost), ["/a"]);
     }
 
+    /// A thing written again and again once it is lost takes one place among the names, so it
+    /// crowds out no other.
+    #[tokio::test]
+    async fn guard_a_lost_thing_takes_one_place_among_the_names() {
+        let desk = desk(TaskUndoOptions {
+            max_task_chars: Some(10),
+            ..Default::default()
+        });
+        let taken = Arc::new(AtomicU32::new(0));
+        let journal = desk.open("t");
+        for _ in 0..LOST_NAMED {
+            call(&journal, back("/a", 50, &taken)).unwrap();
+        }
+        call(&journal, back("/b", 50, &taken)).unwrap();
+        assert_eq!(names(&desk.undoable("t", None).unwrap().lost), ["/a", "/b"]);
+    }
+
+    #[tokio::test]
+    async fn guard_a_part_still_being_written_is_asked_for_again() {
+        let desk = desk(TaskUndoOptions {
+            wait_ms: Some(20),
+            ..Default::default()
+        });
+        let taken = Arc::new(AtomicU32::new(0));
+        // One file reached two ways, as far as anything tells.
+        let reached = |key: &str| {
+            let workspace = UndoWorkspace {
+                backend: None,
+                namespace: Some("default".into()),
+            };
+            back("/a", 1, &taken)
+                .with_key(key)
+                .with_workspace(workspace)
+        };
+        let journal = desk.open("t");
+        call(&journal, reached("one")).unwrap();
+        let going = open(&journal, "fs_write");
+        going.handle().record(reached("two")).unwrap();
+        let report = desk.undo("t", None, None).await.unwrap();
+        assert_eq!(names(&report.partly), ["/a"], "{report:?}");
+        assert!(report.ask_again, "{report:?}");
+        let said = render_task_undo(&report);
+        assert!(
+            said.contains("Part of it is still being written: ask again in a moment."),
+            "{said}"
+        );
+        let wire = serde_json::to_value(&report).unwrap();
+        assert_eq!(wire["askAgain"], json!(true));
+        // A part that stays for another reason is no reason to ask again.
+        let journal = desk.open("u");
+        call(&journal, reached("one")).unwrap();
+        call(
+            &journal,
+            UndoableChange::lost(TaskUndoKind::File, "/a")
+                .with_key("two")
+                .with_workspace(UndoWorkspace::default()),
+        )
+        .unwrap();
+        let report = desk.undo("u", None, None).await.unwrap();
+        assert_eq!(names(&report.partly), ["/a"], "{report:?}");
+        assert!(!report.ask_again, "{report:?}");
+        assert!(!render_task_undo(&report).contains("ask again"));
+        assert!(
+            serde_json::to_value(&report)
+                .unwrap()
+                .get("askAgain")
+                .is_none()
+        );
+    }
+
     #[tokio::test]
     async fn guard_a_call_still_making_an_unkept_change_is_reported_busy() {
         let desk = desk(TaskUndoOptions {
@@ -2957,17 +3085,28 @@ mod tests {
 
     #[test]
     fn guard_two_things_of_one_name_are_told_apart_by_their_key() {
-        // A file goes by its path where something of it stays: it is then told as one, in part.
-        for (kind, apart) in [(TaskUndoKind::Other, true), (TaskUndoKind::File, false)] {
+        use TaskUndoKind::{File, Lesson, Other};
+        // Only things of one kind that say their workspaces are told as one, where something of
+        // them stays.
+        let cases = [
+            (Other, Other, false, true),
+            (File, File, false, true),
+            (File, File, true, false),
+            (File, Lesson, true, true),
+        ];
+        for (first, second, workspaces, apart) in cases {
             let desk = desk(TaskUndoOptions {
                 max_task_chars: Some(10),
                 ..Default::default()
             });
             let journal = desk.open("t");
-            for (key, size) in [("1", 50), ("2", 1)] {
+            for (kind, key, size) in [(first, "1", 50), (second, "2", 1)] {
                 let mut change =
                     UndoableChange::new(kind, "add", size, || async { Ok(UndoOutcome::Undone) });
                 change = change.with_key(key);
+                if workspaces {
+                    change = change.with_workspace(UndoWorkspace::default());
+                }
                 call(&journal, change).unwrap();
             }
             let plan = desk.undoable("t", None).unwrap();
@@ -2976,9 +3115,10 @@ mod tests {
             } else {
                 (vec![], vec![], vec!["add"])
             };
-            assert_eq!(names(&plan.items), items, "{kind:?}");
-            assert_eq!(names(&plan.lost), lost, "{kind:?}");
-            assert_eq!(names(&plan.partly), partly, "{kind:?}");
+            let what = (first, second, workspaces);
+            assert_eq!(names(&plan.items), items, "{what:?}");
+            assert_eq!(names(&plan.lost), lost, "{what:?}");
+            assert_eq!(names(&plan.partly), partly, "{what:?}");
         }
     }
 

@@ -135,6 +135,7 @@ fn way_back(
     };
     let mut out = UndoableChange::new(TaskUndoKind::File, path, size, undo)
         .with_key(vfs.thing_key(path))
+        .with_workspace(vfs.known_workspace())
         .joining(change, join);
     out.inverse = inverse;
     out
@@ -153,9 +154,7 @@ async fn came_of(
         return (UndoMade::Unknown, None);
     };
     let as_it_was = match (before, &now) {
-        (Some(before), Some(now)) => {
-            same_file(now, before) && vfs.was_written_at(now, before.updated_at)
-        }
+        (Some(before), Some(now)) => same_file(now, before) && now.updated_at == before.updated_at,
         (None, None) => true,
         _ => false,
     };
@@ -216,7 +215,9 @@ pub(crate) async fn change_file<T: Happened>(
         Ok(before) => before.map(Arc::new),
         Err(_) => {
             let key = vfs.thing_key(&path);
-            let lost = UndoableChange::lost(TaskUndoKind::File, path).with_key(key);
+            let lost = UndoableChange::lost(TaskUndoKind::File, path)
+                .with_key(key)
+                .with_workspace(vfs.known_workspace());
             let kept = undo.record_told(lost, told)?;
             let out = change.await;
             if let Ok(out) = &out {

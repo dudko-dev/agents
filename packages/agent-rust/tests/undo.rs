@@ -933,6 +933,113 @@ async fn guard_a_file_that_stays_is_named_in_one_list_only() {
     assert!(report.lost.is_empty(), "{report:?}");
 }
 
+/// Two file systems that cannot be one: two memory stores, and two namespaces of one.
+fn apart() -> [(&'static str, Arc<VirtualFileSystem>, Arc<VirtualFileSystem>); 2] {
+    let store = Arc::new(MemoryVfsStore::new());
+    let shared = || VirtualFileSystem::new().with_store(store.clone());
+    [
+        (
+            "two stores",
+            Arc::new(VirtualFileSystem::new()),
+            Arc::new(VirtualFileSystem::new()),
+        ),
+        (
+            "two namespaces of one store",
+            Arc::new(shared()),
+            Arc::new(shared().with_namespace("docs")),
+        ),
+    ]
+}
+
+#[tokio::test]
+async fn guard_two_files_that_cannot_be_one_are_each_told() {
+    for (how, one, two) in apart() {
+        put(&one, "/a.md", "v0").await;
+        let desk = desk();
+        let calls = vec![write("/a.md", "v1"), docs_write("of the second")];
+        run_two(&one, &two, Some(desk.open("t")), calls).await;
+        put(&two, "/a.md", "by the person").await;
+        let report = undo(&desk, "t").await;
+        assert_eq!(names(&report.undone), ["/a.md"], "{how}: {report:?}");
+        assert_eq!(names(&report.changed), ["/a.md"], "{how}: {report:?}");
+        assert!(report.partly.is_empty(), "{how}: {report:?}");
+        assert_eq!(text_of(&one, "/a.md").await.as_deref(), Some("v0"), "{how}");
+    }
+    // Nor is one of them that is not kept a part of what the other offers.
+    for (how, one, two) in apart() {
+        let desk = create_undo_desk(TaskUndoOptions {
+            max_task_chars: Some(20),
+            ..Default::default()
+        })
+        .unwrap();
+        let calls = vec![write("/a.md", &"x".repeat(30)), docs_write("y")];
+        run_two(&one, &two, Some(desk.open("t")), calls).await;
+        let plan = desk.undoable("t", None).unwrap();
+        assert_eq!(names(&plan.items), ["/a.md"], "{how}: {plan:?}");
+        assert_eq!(names(&plan.lost), ["/a.md"], "{how}: {plan:?}");
+        assert!(plan.partly.is_empty(), "{how}: {plan:?}");
+    }
+}
+
+/// Nothing is known of a store of the host's own, or of a file it could not read: it may be the
+/// same file, and nothing is said to be as before the task where that one stays.
+#[tokio::test]
+async fn guard_a_file_of_a_store_nothing_is_known_of_may_be_any_other() {
+    // Through a memory store itself, and through a store object over it.
+    let backing = Arc::new(MemoryVfsStore::new());
+    let one = Arc::new(VirtualFileSystem::new().with_store(backing.clone()));
+    let two = VirtualFileSystem::new().with_store(Arc::new(Over(backing)));
+    let two = Arc::new(two);
+    put(&one, "/a.md", "v0").await;
+    let shared = desk();
+    let calls = vec![write("/a.md", "v1"), docs_write("v2")];
+    run_two(&one, &two, Some(shared.open("t")), calls).await;
+    let report = undo(&shared, "t").await;
+    assert_eq!(names(&report.partly), ["/a.md"], "{report:?}");
+    assert!(
+        report.undone.is_empty() && report.changed.is_empty(),
+        "{report:?}"
+    );
+    // A version not read beforehand is of its workspace too.
+    let (one, store) = workspace();
+    let (two, _) = workspace();
+    store.gets.store(true, Ordering::SeqCst);
+    let desk = desk();
+    let calls = vec![write("/a.md", "y"), docs_write("z")];
+    run_two(&one, &two, Some(desk.open("t")), calls).await;
+    let plan = desk.undoable("t", None).unwrap();
+    assert_eq!(names(&plan.partly), ["/a.md"], "{plan:?}");
+    assert!(plan.items.is_empty() && plan.lost.is_empty(), "{plan:?}");
+}
+
+#[tokio::test]
+async fn guard_as_before_is_not_final_where_a_later_task_may_have_reached_the_file_another_way() {
+    let (one, two) = two_ways();
+    put(&one, "/a.md", "v0").await;
+    let shared = desk();
+    let first = vec![write("/a.md", "v1")];
+    run_two(&one, &two, Some(shared.open("first")), first).await;
+    let second = vec![docs_write("v0")];
+    run_two(&one, &two, Some(shared.open("second")), second).await;
+    // It looks as before the first task only because of the second one.
+    let report = undo(&shared, "first").await;
+    assert_eq!(names(&report.changed), ["/a.md"], "{report:?}");
+    assert!(report.already.is_empty(), "{report:?}");
+    // A later task's file that cannot be this one holds nothing.
+    let (one, two) = (
+        Arc::new(VirtualFileSystem::new()),
+        Arc::new(VirtualFileSystem::new()),
+    );
+    put(&one, "/a.md", "v0").await;
+    let desk = desk();
+    let first = vec![write("/a.md", "v1")];
+    run_two(&one, &two, Some(desk.open("first")), first).await;
+    put(&one, "/a.md", "v0").await;
+    let second = vec![docs_write("of the second")];
+    run_two(&one, &two, Some(desk.open("second")), second).await;
+    assert_eq!(names(&undo(&desk, "first").await.already), ["/a.md"]);
+}
+
 #[tokio::test]
 async fn guard_a_file_once_unreadable_before_a_write_is_offered_no_way_back() {
     let (vfs, store) = workspace();
@@ -951,22 +1058,29 @@ async fn guard_a_file_once_unreadable_before_a_write_is_offered_no_way_back() {
     assert_eq!(text_of(&vfs, "/a.txt").await.as_deref(), Some("second"));
 }
 
-/// With no journal at work, changes of one file through two sets of tools do not wait for each
-/// other: as without the feature.
+/// Changes of one file made with no journal, through two sets of tools, do not wait for each
+/// other: not where nothing watches the workspace, as without the feature, and not where a journal
+/// holds a way back there, as only a change kept for an undo is made alone.
 #[tokio::test]
 async fn guard_with_no_journal_a_write_that_hangs_holds_up_no_other() {
-    let (vfs, store) = workspace();
-    let (server, mut config) = scripted(vec![write("/a.md", "stuck")], Arc::default()).await;
-    mount(&mut config, &vfs);
-    store.hold.store(true, Ordering::SeqCst);
-    let stuck = tokio::spawn(run(config, None));
-    store.held.notified().await;
-    let other = vec![docs_write("other")];
-    let done = tokio::time::timeout(Duration::from_secs(10), run_two(&vfs, &vfs, None, other));
-    done.await.expect("the other write waited");
-    assert_eq!(text_of(&vfs, "/a.md").await.as_deref(), Some("other"));
-    assert!(!server.requests().is_empty());
-    stuck.abort();
+    for watched in [false, true] {
+        let (vfs, store) = workspace();
+        let desk = desk();
+        if watched {
+            task(&desk, "t", &vfs, vec![write("/a.md", "kept")]).await;
+        }
+        let (server, mut config) = scripted(vec![write("/a.md", "stuck")], Arc::default()).await;
+        mount(&mut config, &vfs);
+        store.hold.store(true, Ordering::SeqCst);
+        let stuck = tokio::spawn(run(config, None));
+        store.held.notified().await;
+        let other = vec![docs_write("other")];
+        let done = tokio::time::timeout(Duration::from_secs(10), run_two(&vfs, &vfs, None, other));
+        done.await.expect("the other write waited");
+        assert_eq!(text_of(&vfs, "/a.md").await.as_deref(), Some("other"));
+        assert!(!server.requests().is_empty());
+        stuck.abort();
+    }
 }
 
 #[tokio::test]
@@ -2028,6 +2142,193 @@ async fn guard_a_lesson_with_no_version_to_go_back_to_is_lost() {
     assert_eq!(names(&report.lost), ["old-one"]);
     assert!(report.undone.is_empty());
     assert_eq!(stored(&inner).await.len(), 2, "nothing is removed");
+}
+
+/// A notebook whose next `save` waits to be let go.
+#[derive(Default)]
+struct Held {
+    inner: MemorySkillStore,
+    hold: AtomicBool,
+    held: Notify,
+    go: Notify,
+}
+
+#[async_trait::async_trait]
+impl SkillStore for Held {
+    async fn list(&self) -> dudko_agent::Result<Vec<Skill>> {
+        self.inner.list().await
+    }
+    async fn save(&self, skill: Skill) -> dudko_agent::Result<()> {
+        if self.hold.swap(false, Ordering::SeqCst) {
+            self.held.notify_one();
+            self.go.notified().await;
+        }
+        self.inner.save(skill).await
+    }
+    async fn remove(&self, name: &str) -> dudko_agent::Result<bool> {
+        self.inner.remove(name).await
+    }
+    fn removes_only_what_it_saved(&self) -> bool {
+        true
+    }
+}
+
+/// A run that rewrites the lesson `name` to say `steps`.
+async fn rewrite(
+    store: Arc<dyn SkillStore>,
+    name: &str,
+    steps: &str,
+    journal: Option<TaskUndoJournal>,
+) {
+    let mut call = lesson(name);
+    call["instructions"] = json!(steps);
+    let (_server, mut config) = scripted(vec![("save_skill", call)], Arc::default()).await;
+    config.learning = Some(learned(store));
+    run(config, journal).await;
+}
+
+async fn steps_of(store: &Held, name: &str) -> String {
+    let all = store.list().await.unwrap();
+    all.into_iter().find(|s| s.name == name).unwrap().content
+}
+
+const FIRST: &str = "the first way that worked well";
+const SECOND: &str = "the second way that worked too";
+
+/// Give `work` a while to end: it does where nothing makes it wait.
+async fn awhile<T>(work: &mut tokio::task::JoinHandle<T>) -> bool {
+    tokio::time::timeout(Duration::from_millis(500), work)
+        .await
+        .is_ok()
+}
+
+#[tokio::test]
+async fn guard_an_undo_of_a_lesson_writes_over_no_save_it_did_not_see() {
+    let store = Arc::new(Held::default());
+    rewrite(store.clone(), "one", FIRST, None).await;
+    let desk = Arc::new(desk());
+    rewrite(store.clone(), "one", SECOND, Some(desk.open("t"))).await;
+    // The undo has read the lesson and is writing the earlier one.
+    store.hold.store(true, Ordering::SeqCst);
+    let going = desk.clone();
+    let undoing = tokio::spawn(async move { undo(&going, "t").await });
+    store.held.notified().await;
+    let since = "what somebody wrote meanwhile";
+    let mut other = tokio::spawn(rewrite(store.clone(), "one", since, None));
+    let ended = awhile(&mut other).await;
+    store.go.notify_one();
+    undoing.await.unwrap();
+    if !ended {
+        other.await.unwrap();
+    }
+    assert_eq!(steps_of(&store, "one").await, since);
+}
+
+#[tokio::test]
+async fn guard_an_undo_of_a_lesson_brings_back_none_forgotten_meanwhile() {
+    let store = Arc::new(Held::default());
+    rewrite(store.clone(), "one", FIRST, None).await;
+    let desk = Arc::new(desk());
+    rewrite(store.clone(), "one", SECOND, Some(desk.open("t"))).await;
+    let call = ("forget_skill", json!({"name": "one"}));
+    let (_server, mut config) = scripted(vec![call], Arc::default()).await;
+    config.learning = Some(learned(store.clone()));
+    store.hold.store(true, Ordering::SeqCst);
+    let going = desk.clone();
+    let undoing = tokio::spawn(async move { undo(&going, "t").await });
+    store.held.notified().await;
+    let mut other = tokio::spawn(run(config, None));
+    let ended = awhile(&mut other).await;
+    store.go.notify_one();
+    undoing.await.unwrap();
+    if !ended {
+        other.await.unwrap();
+    }
+    assert!(store.list().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn guard_an_undo_of_a_lesson_waits_for_a_save_that_is_going() {
+    let store = Arc::new(Held::default());
+    rewrite(store.clone(), "one", FIRST, None).await;
+    let desk = Arc::new(desk());
+    rewrite(store.clone(), "one", SECOND, Some(desk.open("t"))).await;
+    // Somebody's save, made without a journal, has not ended.
+    store.hold.store(true, Ordering::SeqCst);
+    let since = "what somebody wrote meanwhile";
+    let other = tokio::spawn(rewrite(store.clone(), "one", since, None));
+    store.held.notified().await;
+    let going = desk.clone();
+    let mut undoing = tokio::spawn(async move { undo(&going, "t").await });
+    let ended = awhile(&mut undoing).await;
+    assert!(!ended, "the undo did not wait");
+    store.go.notify_one();
+    other.await.unwrap();
+    let report = undoing.await.unwrap();
+    assert_eq!(names(&report.changed), ["one"], "{report:?}");
+    assert_eq!(steps_of(&store, "one").await, since);
+}
+
+#[tokio::test]
+async fn guard_what_a_lesson_was_before_is_read_in_its_turn() {
+    let store = Arc::new(Held::default());
+    rewrite(store.clone(), "one", "as it was before both", None).await;
+    let desk = desk();
+    store.hold.store(true, Ordering::SeqCst);
+    let first = tokio::spawn(rewrite(store.clone(), "one", FIRST, Some(desk.open("a"))));
+    store.held.notified().await;
+    let mut second = tokio::spawn(rewrite(store.clone(), "one", SECOND, Some(desk.open("b"))));
+    let ended = awhile(&mut second).await;
+    store.go.notify_one();
+    first.await.unwrap();
+    if !ended {
+        second.await.unwrap();
+    }
+    assert_eq!(steps_of(&store, "one").await, SECOND);
+    assert_eq!(names(&undo(&desk, "b").await.undone), ["one"]);
+    assert_eq!(steps_of(&store, "one").await, FIRST);
+    assert_eq!(names(&undo(&desk, "a").await.undone), ["one"]);
+    assert_eq!(steps_of(&store, "one").await, "as it was before both");
+}
+
+#[tokio::test]
+async fn guard_with_no_journal_a_lesson_save_that_hangs_holds_up_no_other() {
+    for watched in [false, true] {
+        let store = Arc::new(Held::default());
+        rewrite(store.clone(), "one", FIRST, None).await;
+        let desk = desk();
+        if watched {
+            rewrite(store.clone(), "one", SECOND, Some(desk.open("t"))).await;
+        }
+        store.hold.store(true, Ordering::SeqCst);
+        let stuck = tokio::spawn(rewrite(
+            store.clone(),
+            "one",
+            "what the stuck one would write",
+            None,
+        ));
+        store.held.notified().await;
+        let since = "what the other one wrote";
+        let done = rewrite(store.clone(), "one", since, None);
+        let done = tokio::time::timeout(Duration::from_secs(10), done).await;
+        done.expect("the other save waited");
+        assert_eq!(steps_of(&store, "one").await, since);
+        stuck.abort();
+    }
+}
+
+#[tokio::test]
+async fn guard_a_lesson_of_one_store_holds_up_none_of_another() {
+    let (one, two) = (Arc::new(Held::default()), Arc::new(Held::default()));
+    let desk = desk();
+    one.hold.store(true, Ordering::SeqCst);
+    let stuck = tokio::spawn(rewrite(one.clone(), "one", FIRST, Some(desk.open("a"))));
+    one.held.notified().await;
+    let done = rewrite(two.clone(), "one", SECOND, Some(desk.open("b")));
+    let done = tokio::time::timeout(Duration::from_secs(10), done).await;
+    done.expect("the other store waited");
+    assert_eq!(steps_of(&two, "one").await, SECOND);
+    stuck.abort();
 }
 
 // ── helpers, graph nodes, subagents of the host's ──

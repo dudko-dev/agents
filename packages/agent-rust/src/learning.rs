@@ -5,6 +5,7 @@
 
 use crate::error::{Error, Result};
 use crate::events::AgentEvent;
+use crate::files::vfs::{Turn, Workspace};
 use crate::skills::{SKILL_NAME, Skill, SkillBook, SkillOrigin, define_skill};
 use crate::tools::tool::{ToolCallContext, ToolSet, define_tool};
 use crate::undo::{
@@ -263,6 +264,12 @@ async fn restore_lesson(
     Ok(UndoOutcome::Undone)
 }
 
+/// Which lessons a turn is about: those of one store object. A lesson's name is never a path, so
+/// they wait for no file.
+fn lessons_of(store: &Arc<dyn SkillStore>) -> (usize, String) {
+    (Arc::as_ptr(store).cast::<()>() as usize, "lessons".into())
+}
+
 /// A change of a lesson on the task's journal, waiting for what the store says of it.
 struct Told {
     record: UndoRecord,
@@ -422,9 +429,10 @@ impl Notebook {
             }),
             files: vec![],
         })?;
-        let told = self
-            .tell_undo(tool_undo_of(&ctx), &name, Some(&skill))
-            .await?;
+        let undo = tool_undo_of(&ctx);
+        // What was there before is read, and the lesson written, in its turn.
+        let turn = self.turn(&name, undo.is_some()).await;
+        let told = self.tell_undo(undo, &name, Some(&skill)).await?;
         if let Err(error) = self.store.save(skill.clone()).await {
             self.came(told, StoreSaid::Failed).await;
             return Err(error);
@@ -437,6 +445,7 @@ impl Notebook {
                 None => skills.push(skill),
             }
         }
+        drop(turn);
         if let Some(run) = &ctx.run {
             // The event names the lesson; its text is never in it.
             run.emit(AgentEvent::SkillLearned {
@@ -448,6 +457,13 @@ impl Notebook {
             });
         }
         Ok(json!({"saved": true, "name": name, "update": update}))
+    }
+
+    /// Changes of one lesson and undos of it wait for each other where one of them is kept for
+    /// an undo (`kept`), so that an undo, which looks and then writes, writes over no save in
+    /// between. A change that is not kept, of a store no journal watches, takes nothing.
+    async fn turn(&self, name: &str, kept: bool) -> Option<Turn> {
+        Workspace::turn(lessons_of(&self.store), name.to_string(), kept).await
     }
 
     /// Tell the task's undo journal of a lesson about to be written (`after`) or forgotten. The
@@ -492,6 +508,8 @@ impl Notebook {
         let versions = (before, after.cloned());
         let (book, store) = (self.book.clone(), self.store.clone());
         let (of, (before, after)) = (name.to_string(), versions.clone());
+        // While this way back is held, every change of the store's lessons takes its turn.
+        let watching = Workspace::watch(lessons_of(&self.store));
         // A new lesson is forgotten again; another is saved as it was.
         let inverse = if before.is_some() {
             SAVE_SKILL_TOOL
@@ -501,7 +519,11 @@ impl Notebook {
         let change = UndoableChange::new(TaskUndoKind::Lesson, name, size, move || {
             let (book, store) = (book.clone(), store.clone());
             let (of, before, after) = (of.clone(), before.clone(), after.clone());
-            async move { restore_lesson(&book, &*store, &of, before, after).await }
+            let _watching = watching.clone();
+            async move {
+                let _turn = Workspace::turn(lessons_of(&store), of.clone(), true).await;
+                restore_lesson(&book, &*store, &of, before, after).await
+            }
         });
         let record = undo.record(change.with_inverse(inverse))?;
         Ok(Some(Told {
@@ -577,6 +599,7 @@ impl Notebook {
         {
             return Ok(false);
         }
+        let _turn = self.turn(name, undo.is_some()).await;
         let told = self.tell_undo(undo, name, None).await?;
         match self.store.remove(name).await {
             Ok(true) => self.came(told, StoreSaid::Done).await,

@@ -1366,12 +1366,18 @@ none); with no journal there a write does nothing but write, and a slow store ho
 workspace. **Share one store for one set of files.** Two store objects are two workspaces even over
 the same files (a store made for every run, say): a write made through one while an undo puts the
 file back through the other can be written over, and what an undo put back through one is unknown
-to the other, so an earlier change of the file is left and its path named as `partly`.
+to the other, so an earlier change of the file is left and its path named as `partly`. One store
+object is taken to hold one set of files for its life: a store of yours that switches projects
+under itself cannot be told apart from itself, and an undo would write one's text into the
+other.
 
 **Lessons of your own store.** Writing over a lesson is undoable with any `SkillStore`. A new
 lesson goes back by `remove` and a forgotten one by `save`, and what your `remove` takes with it
 cannot be known here: such a change is undoable only when the store says
-`removes_only_what_it_saved` (`MemorySkillStore` does).
+`removes_only_what_it_saved` (`MemorySkillStore` does). While a journal holds a way back of a
+store's lessons, changes of one lesson of it and its undo take turns, so an agent's save is not
+written over by an undo that did not see it; what you write into the store yourself waits for
+nothing.
 
 **Your own tool.** Say before a call whether it can be undone, and record each change before you
 make it. The way back compares what is there with what the change left, and puts the earlier
@@ -1457,8 +1463,10 @@ reached only through it; the later ones go back. A report names a thing once: as
 of it went back, else by what came of it - `denied` only where nothing else did, so it hides no
 `changed` or `failed`. The plan of `undoable` lists a thing once too: `items` go back, `partly`
 only in part, `denied` and `lost` not. A file changed through two store objects is two things: each
-that goes back is listed, so its path can be there twice, and where something of the path stays it
-is listed once.
+that goes back is listed, so its path can be there twice. Where something stays, the two are told
+as one if they may be one file - the same path and namespace, in stores not certainly apart (two
+`MemoryVfsStore`s are; of a store of your own nothing is known) - and each on its own if they
+cannot be.
 
 **An undo** stops the task's runs first and waits for them (`wait_ms`), then puts back its own
 changes, the last first. The task is closed: it changes nothing more, and a run given its journal
@@ -1466,12 +1474,13 @@ afterwards is cancelled. The report is built from what was found and done, by no
 `already` (as before), `partly` (some of a thing's changes went back and others did not: it is
 neither as before the task nor as the task left it), `changed` (not as the task left it - changed
 since by the person or another task, or the task's write failed: left as it is. What looks as
-before only because a later task changed it is `changed` too, and is judged again once that task
-is undone), `busy` (a call of the task is still changing it, or wrote to it after the plan was
+before only because a later task changed it, or a file that may be it, is `changed` too, and is
+judged again once that task is undone), `busy` (a call of the task is still changing it, or wrote to it after the plan was
 read: left alone, ask again), `denied`, `unavailable`, `failed` (another `undo` calls the way back
 again, so have yours look at what is there before it acts), `lost` (no earlier version kept: the
 thing is left as it is, and an older version of it is not put in its place), `irreversible`, and
-`before` (changes an earlier undo put back, not touched again).
+`before` (changes an earlier undo put back, not touched again). `ask_again` says that something of
+a `partly` thing was `busy`: another undo in a moment may do more.
 A call whose result comes later (`defer_result`, or a helper it started that waits for an answer)
 is settled when the answer is in. An undo before that lists what the call itself recorded as
 `busy` (what a helper of it had already finished is on record under the helper's own calls, and goes
@@ -2147,7 +2156,9 @@ None of these is in the public API:
   names its tasks (`UndoDesk::open`) and hands a run the journal (`RunOptions.undo`), in place of
   the cores' `createTaskBoard({ undo })`; `undo`, `undoable`, `undone`, `forget_undo` and the limits
   are the board's. The desk has no `keepFinished`: the host drops its tasks. There is no
-  `task_undo` tool, so no model can ask for an undo. There are no app settings
+  `task_undo` tool, so no model can ask for an undo. A file that stays is named once for all the
+  ways it was changed that may be one file (the cores name it once for each way where none of them
+  went back). There are no app settings
   (`createHostSettings`), so nothing of that kind is recorded, and a setting or action of your own
   tool that looks as before because a later task changed it is held like a file. A write that a
   tool of yours makes while a child runs on a worker is not recorded, and the call that started

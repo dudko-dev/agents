@@ -139,8 +139,8 @@ pub use tools::web_search::{
 pub use undo::{
     TaskUndoIrreversible, TaskUndoItem, TaskUndoJournal, TaskUndoKind, TaskUndoOptions,
     TaskUndoPlan, TaskUndoReport, TaskUndone, ToolUndo, UndoCheck, UndoDenies, UndoDesk, UndoFn,
-    UndoJoin, UndoMade, UndoOutcome, UndoRecord, UndoRoom, UndoableChange, create_undo_desk,
-    render_task_undo, render_task_undone, tool_undo_of, with_undo,
+    UndoJoin, UndoMade, UndoOutcome, UndoRecord, UndoRoom, UndoWorkspace, UndoableChange,
+    create_undo_desk, render_task_undo, render_task_undone, tool_undo_of, with_undo,
 };
 
 /// The README's example, compiled with the doc tests.
