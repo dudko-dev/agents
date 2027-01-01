@@ -1,0 +1,127 @@
+name: Submit the app to the stores
+
+# apps/app-flutter ("AI Agent by dudko.dev", dev.dudko.agent) in App Store Connect and Google Play,
+# by hand only, from main, with the keys `flutter-release.yml` uploads with. That workflow puts a
+# build into TestFlight and on Google Play's internal track and stops there; this one says where a
+# build stands, and hands it to the store's review:
+# - "status" only reads: the versions and their states, the build, the tracks.
+# - "submit": the App Store version that can be edited takes the build (it is made, or renamed to
+#   `version`) and goes to App Review; on Google Play the version code becomes the production
+#   track's full release, which Google reviews.
+# A version already sent with the same build is skipped. A version that waits for review is left
+# alone unless `cancel_pending` is on; one that is in review is never withdrawn. The store listing
+# (texts, screenshots, privacy answers) is not touched: it has to be there already.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'status: only read. submit: send to review'
+        type: choice
+        options: [status, submit]
+        default: status
+      version:
+        description: 'The version the App Store shows (pubspec.yaml: 0.1.1)'
+        required: false
+        default: ''
+      build_number:
+        description: 'The build number: the one flutter-release.yml uploaded (also the Android version code)'
+        required: false
+        default: ''
+      ios:
+        description: 'iOS (App Store)'
+        type: boolean
+        default: true
+      macos:
+        description: 'macOS (Mac App Store)'
+        type: boolean
+        default: true
+      android:
+        description: 'Android (Google Play, production)'
+        type: boolean
+        default: true
+      notes:
+        description: 'What is new (optional; every language the store has gets this text)'
+        required: false
+        default: ''
+      cancel_pending:
+        description: 'App Store: withdraw a version that waits for review, and send this one in its place'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-submit
+  cancel-in-progress: false
+
+env:
+  BUNDLE_ID: dev.dudko.agent
+  ACTION: ${{ inputs.action }}
+  VERSION: ${{ inputs.version }}
+  BUILD_NUMBER: ${{ inputs.build_number }}
+  NOTES: ${{ inputs.notes }}
+
+jobs:
+  apple:
+    name: App Store (${{ matrix.platform }})
+    if: github.ref == 'refs/heads/main' && (inputs.ios || inputs.macos)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [IOS, MAC_OS]
+    env:
+      WANTED: ${{ (matrix.platform == 'IOS' && inputs.ios) || (matrix.platform == 'MAC_OS' && inputs.macos) }}
+      HAS_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 != '' && secrets.APP_STORE_CONNECT_KEY_ID != '' && secrets.APP_STORE_CONNECT_ISSUER_ID != '' }}
+    steps:
+      - uses: actions/checkout@v7
+        if: env.WANTED == 'true'
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-node@v7
+        if: env.WANTED == 'true'
+        with:
+          node-version: 24
+      - name: No key
+        if: env.WANTED == 'true' && env.HAS_KEY != 'true'
+        run: |
+          echo "::error::The APP_STORE_CONNECT_* secrets are not set."
+          exit 1
+      - name: ${{ inputs.action }}
+        if: env.WANTED == 'true'
+        env:
+          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          CANCEL_PENDING: ${{ inputs.cancel_pending }}
+          PLATFORM: ${{ matrix.platform }}
+        run: node .github/scripts/store-submit.mjs apple "$ACTION" "$PLATFORM" "$BUNDLE_ID" "$VERSION" "$BUILD_NUMBER"
+
+  android:
+    name: Google Play
+    if: github.ref == 'refs/heads/main' && inputs.android
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HAS_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: No key
+        if: env.HAS_KEY != 'true'
+        run: |
+          echo "::error::PLAY_SERVICE_ACCOUNT_JSON is not set."
+          exit 1
+      - name: ${{ inputs.action }}
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          mode=status
+          [ "$ACTION" = submit ] && mode=production
+          node .github/scripts/store-submit.mjs android "$mode" "$BUNDLE_ID" "$BUILD_NUMBER"

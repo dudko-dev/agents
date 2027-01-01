@@ -128,7 +128,6 @@ export interface VoiceSwitches extends SpeechVoices {
   dictation: boolean
   /** Dictation by the browser's own recognition (an explicit choice, dictation only). */
   browserDictation: boolean
-  voiceMessages: boolean
   readAloud: boolean
   ownServer: ServerProviderId | undefined
   /** The chosen provider with no voice now (`ChatVoice.voiceless`). */
@@ -137,8 +136,9 @@ export interface VoiceSwitches extends SpeechVoices {
 }
 
 /**
- * The chat's voice from the registry: speech to text (dictation, voice messages) by the
- * registry's transcription backend, read aloud by its speech backend - each only while READY.
+ * The chat's voice from the registry: speech to text (dictation, voice turn by turn, attached
+ * audio) by the registry's transcription backend, read aloud by its speech backend - each only
+ * while READY.
  * Not ready: speech to text is off, and read aloud is the browser's voices (free, on this device,
  * never a provider) - and the backend is `pending`, for the chat to offer its download or setup.
  */
@@ -147,9 +147,8 @@ export const routeChatVoice = (
   s: VoiceSwitches,
 ): { voice: ChatVoice; pending: Pending[] } => {
   const pending: Pending[] = []
-  // Speech to text is needed by voice messages, and by dictation unless the browser's own does it.
-  const needsStt = (s.dictation && !s.browserDictation) || s.voiceMessages
-  const stt: Route = needsStt ? routeOf(reg, 'transcription') : { ok: false }
+  // Speech to text is always needed: voice turn by turn and attached audio, whatever does dictation.
+  const stt = routeOf(reg, 'transcription')
   if (!stt.ok && stt.pending) pending.push(stt.pending)
   const sttRun = stt.ok ? sttRunOf(stt.backend, s.versions) : undefined
   const browser = find(reg, 'transcription', BROWSER_RECOGNITION_ID)
@@ -175,7 +174,7 @@ export const routeChatVoice = (
   return {
     voice: {
       dictation,
-      voiceMessages: s.voiceMessages ? sttRun : undefined,
+      transcription: sttRun,
       readAloud,
       ownServer: s.ownServer,
       ...(s.voiceless ? { voiceless: s.voiceless } : {}),

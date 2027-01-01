@@ -224,6 +224,8 @@ const ca: Catalog = {
   'tiers.single':
     'El xat fa servir {model} per a tot. Aquests tres tornen a aplicar-se quan trieu «Auto» al xat.',
   'tiers.cheapHint': 'Passos senzills, al cost més baix.',
+  'tiers.thinkingHint': 'El que triïs al xat té preferència.',
+  'tiers.thinkingDevice': 'En aquest dispositiu: la fixa el model, no aquí.',
   'tiers.acrossHint':
     'Cada paper es tria entre tots els teus proveïdors: el més potent per a «Intel·ligent», el de millor relació qualitat-preu per a «Equilibrat», el més barat per a «Ràpid». Cada crida va al seu propi proveïdor, amb la seva pròpia clau.',
   'tiers.fallback':
@@ -288,6 +290,7 @@ const ca: Catalog = {
   'chat.voiceMessage': 'Missatge de veu',
   'chat.notHere':
     "Aquest xat no és en aquest dispositiu. Els xats es desen al navegador on es van crear: un enllaç a un xat només l'obre allà.",
+  'chats.stops': 'Encara s’estan escrivint respostes. Això les atura.',
   'chat.emptyLead':
     'Pregunta en qualsevol llengua. Per a respostes exactes, com sumes, dates o endreçar una llista, puc executar un petit programa.',
   'chat.try1': 'Quants dies falten perquè s’acabi l’any?',
@@ -455,8 +458,8 @@ const ca: Catalog = {
   'voice.sttNone':
     'Cap dels vostres proveïdors no converteix aquí la veu en text (Google, OpenAI, OpenRouter i Cloudflare AI Gateway sí).',
   'voice.sttModel': 'Model de veu a text',
-  'voice.sttSends':
-    'Una gravació va a {provider} amb la vostra clau, només quan feu servir el micròfon. No es desa en aquest dispositiu tret que l’envieu com a missatge de veu.',
+  'voice.sttSound':
+    'El so va a {provider} amb la vostra clau, només quan feu servir el micròfon o adjunteu una gravació. El que sent el micròfon no es desa en aquest dispositiu.',
   'voice.sttCostOpenai': 'OpenAI cobra per minut d’àudio: uns $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google factura l’àudio com a tokens d’entrada del model (uns 25 per segon); una clau gratuïta té un límit diari.',
@@ -469,9 +472,6 @@ const ca: Catalog = {
   'voice.engineBrowser': 'El servei de veu del mateix navegador',
   'voice.engineBrowserNote':
     'Amb el servei del navegador, la vostra veu va al fabricant del navegador —Google a Chrome, Apple a Safari—, no a un proveïdor que hàgiu connectat.',
-  'voice.messages': 'Missatges de veu',
-  'voice.messagesNote':
-    '{provider} converteix un missatge de veu en text abans que l’assistent el llegeixi; la gravació es desa amb els vostres fitxers.',
   'voice.readTitle': 'Lectura en veu alta',
   'voice.read': 'Un botó Escolta a cada resposta',
   'voice.readBy': 'Ho llegeix',
@@ -495,8 +495,8 @@ const ca: Catalog = {
     'El text de la resposta va al vostre servidor, {provider}, cada vegada que premeu Escolta.',
   'voice.readSendsGateway':
     'El text de la resposta passa pel vostre Cloudflare AI Gateway cada vegada que premeu Escolta.',
-  'voice.sttSendsGateway':
-    'L’enregistrament passa pel vostre Cloudflare AI Gateway, només quan feu servir el micròfon. No es desa en aquest dispositiu tret que l’envieu com a missatge de veu.',
+  'voice.sttSoundGateway':
+    'El so passa pel vostre Cloudflare AI Gateway, només quan feu servir el micròfon o adjunteu una gravació. El que sent el micròfon no es desa en aquest dispositiu.',
   'voice.sttCostCloudflare':
     'Workers AI factura per minut d’àudio: uns $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -524,7 +524,7 @@ const ca: Catalog = {
   'voice.unreadable': 'Aquest navegador no ha pogut llegir la gravació.',
   'voice.tooLong': 'La gravació dura més de 5 minuts.',
   'voice.pendingStt':
-    'La conversió de veu a text és {model}, que encara no és en aquest dispositiu: el dictat i els missatges de veu estan desactivats fins que es baixi.',
+    'La conversió de veu a text és {model}, que encara no és en aquest dispositiu: el dictat i el mode «Per torns» estan desactivats fins que es baixi.',
   'voice.pendingRead':
     'La lectura en veu alta és {model}, que encara no és en aquest dispositiu: fins que es baixi, llegeixen les veus del dispositiu.',
   'voice.pendingSetup':
@@ -557,9 +557,19 @@ const ca: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Un «sí» parlat també necessita un número',
   'talk.strictHint': 'Per permetre una acció amb la veu, digueu «sí» i el número que sentiu.',
+  'talk.bargeIn': 'Interrompre la lectura amb la veu',
+  'talk.bargeInHint': 'Amb auriculars. Per l’altaveu, l’assistent se sent a si mateix.',
+  'talk.tasks': 'Diverses coses alhora',
+  'talk.tasksHint':
+    'Fins a 3 tasques treballen en segon pla mentre parleu. Cadascuna pregunta abans de canviar res, i podeu demanar com va o aturar-la. Desactivat: una cosa cada vegada.',
+  'talk.taskTokens': 'Pressupost de tokens de les tasques',
+  'talk.taskTokensHint':
+    'Per a totes les tasques d’una conversa juntes. Quan s’esgota, se us pregunta si cal continuar.',
+  'talk.tokens': '{tokens} tokens',
+  'talk.tokensNone': 'Sense límit',
   'talk.autopilot': 'Pilot automàtic a les converses',
   'talk.autopilotHint':
-    'Les accions s’executen sense preguntes; les irreversibles s’anuncien abans. Es mostra un avís una vegada.',
+    'Les accions s’executen sense preguntes, també les irreversibles. Es mostra un avís una vegada.',
   'talk.consentTitle': 'Voleu enviar el so a {provider}?',
   'talk.consentKept': 'El so no es desa. El que s’ha dit passa a ser missatges corrents del xat.',
   'talk.consentAllow': 'Permet i comença',
@@ -570,32 +580,9 @@ const ca: Catalog = {
   'talk.errorKey': 'Falta la clau de {provider} o s’ha rebutjat. Comproveu-la a «Proveïdors».',
   'talk.errorOffline': 'No teniu connexió. Una conversa necessita xarxa.',
   'talk.errorStart': 'No s’ha pogut iniciar la conversa.',
-  'talk.sayWrite': 'escriure el fitxer {path}',
-  'talk.sayDelete': 'suprimir el fitxer {path}',
-  'talk.saySkill': 'llegir l’habilitat {name} del servidor {server}',
-  'talk.saySetting': 'canviar el paràmetre {label} de {from} a {to}',
-  'talk.saySettingTo': 'canviar el paràmetre {label} a {to}',
-  'talk.sayAction': 'fer {label}',
-  'talk.sayAddress': 'a {url}',
-  'talk.sayTool': 'fer servir l’eina {tool}',
-  'talk.sayServerTool': 'fer servir l’eina {tool} de {server}',
-  'talk.sayMore': 'i més, a la pantalla',
-  'talk.sayOn': 'activat',
-  'talk.sayOff': 'desactivat',
-  'talk.saySilence': 'Fa una estona que no se sent res, així que deixo d’escoltar.',
-  'talk.sayTime': 'S’ha arribat al límit de temps, així que deixo d’escoltar.',
-  'talk.sayStopped': 'Aturat.',
-  'talk.sayAutopilotOff': 'El pilot automàtic està desactivat. Cada petició de permís us espera.',
-  'talk.sayNotReady': 'Encara no estic a punt.',
-  'talk.sayFailed': 'No ha funcionat.',
-  'talk.sayAnnounce': 'Ara vull {action}. Digueu alguna cosa si primer ho he de preguntar.',
-  'talk.sayMayI': 'Puc {action}?',
-  'talk.sayMayICode': 'Puc {action}? Per permetre-ho, digueu «sí» i {code}.',
-  'talk.sayOnScreen': 'Responeu a la pantalla, si us plau.',
-  'talk.sayQuestion': '{question} Les opcions són: {options}.',
-  'talk.sayChoose': 'Trieu-ne una: {options}.',
-  'talk.stopPhrases': 'para, atura, cancel·la, cancel·lar',
-  'talk.askPhrases': 'pregunteu-m’ho, pregunta-m’ho, desactiva el pilot automàtic',
+  'talk.modes':
+    'Cada mode de veu s’activa amb el seu botó sota el camp del missatge. Aquí es veu amb què funciona cadascun.',
+  'talk.change': 'Canvia',
   'set.title': 'Configuració',
   'set.back': 'Torna al xat',
   'set.closeConfirm': 'Vols tancar sense desar? El que has escrit al formulari es perdrà.',
@@ -637,6 +624,8 @@ const ca: Catalog = {
   'set.hosts': 'Adreça del lloc',
   'set.hostsNote':
     '{wildcard} inclou els subdominis. Des d’un navegador només es poden llegir els llocs que ho permeten.',
+  'set.hostsNoteAccess':
+    '{wildcard} inclou els subdominis. Només es poden llegir els llocs que ho permeten o on heu permès l’extensió.',
   'set.hostsSecret': 'Això sembla una contrasenya o una clau.',
   'set.onlyAllowed': 'Només els permesos',
   'set.anySite': 'Qualsevol',
@@ -649,6 +638,52 @@ const ca: Catalog = {
     'L’últim lloc es queda a la llista. Per no llegir cap lloc, desactiveu la lectura.',
   'set.hostsAsk': 'Si cal un lloc que no és a la llista, l’assistent ho preguntarà al xat.',
   'set.siteFromChat': 'afegit des del xat',
+  'set.keyAdd': 'Afegeix una clau',
+  'set.keyAddSite': 'Afegeix un lloc amb clau',
+  'set.keySites': 'Llocs amb clau',
+  'set.keyHeaders': 'Clau afegida: {names}',
+  'set.keyMissing': 'Falta la clau',
+  'set.keyWrites': 'Pot canviar dades',
+  'set.keyListed': 'El lloc apareix sol a la llista de permesos.',
+  'set.keyHow': 'Com s’envia',
+  'set.keyBearer': 'Testimoni Bearer',
+  'set.keyCustom': 'Capçalera pròpia',
+  'set.keyToken': 'Testimoni',
+  'set.keySaved': 'Desat',
+  'set.keyReplace': 'Per substituir-lo, escriviu-ne un de nou.',
+  'set.keyPrivate': 'L’assistent no veu la clau. Només s’envia a {host}.',
+  'set.keyPrivateSite': 'L’assistent no veu la clau. Només s’envia a aquest lloc.',
+  'set.keyCors': 'Aquí només funcionen els serveis que accepten peticions des d’un navegador.',
+  'set.keyCorsAccess':
+    'Per a un servei que no accepta peticions des d’un navegador, obriu el seu lloc en una pestanya i permeteu-hi l’extensió.',
+  'set.keyMoreHeader': 'Afegeix una altra capçalera',
+  'set.keyRemoveHeader': 'Treu la capçalera',
+  'set.keyWrite': 'Permet canviar dades',
+  'set.keyWriteNote':
+    'Si no, l’assistent només pot llegir. Els canvis es confirmen amb les regles habituals del xat.',
+  'set.keyDeleteSite': 'Suprimeix el lloc',
+  'set.keyDelete': 'Suprimeix la clau',
+  'set.keyDeleteAsk': 'Voleu suprimir {host}? La clau també se suprimeix.',
+  'set.keyDeleteLast':
+    '{host} és l’únic lloc permès, així que es queda a la llista. Només se suprimeix la clau.',
+  'set.keyBadHost': 'Escriviu una sola adreça exacta, com ara api.example.com, sense *.',
+  'set.keyHasOne': '{host} ja té una clau.',
+  'set.keyTooMany': 'No més de {max} llocs poden tenir clau.',
+  'set.keyNoToken': 'Escriviu el testimoni.',
+  'set.keyNoName': 'Escriviu el nom de la capçalera.',
+  'set.keyBadName': '{name} no és un nom de capçalera.',
+  'set.keyRefusedName': 'El navegador no permet definir {name}.',
+  'set.keyTwice': '{name} hi surt dues vegades.',
+  'set.keyNoValue': 'Escriviu el valor de la capçalera.',
+  'set.keyBadValue': 'Un valor és una línia de lletres llatines, xifres i signes.',
+  'set.keyManyHeaders': 'No més de {max} capçaleres per lloc.',
+  'set.keyNotSaved': 'No s’ha pogut desar la clau.',
+  'chat.siteBlocked':
+    '{host} no ha respost al navegador. Aquí només funcionen els serveis que accepten peticions des d’un navegador; també pot ser que el lloc no funcioni.',
+  'chat.siteBlockedAccess':
+    '{host} no ha respost. Si no accepta peticions des d’un navegador, obriu-lo en una pestanya i permeteu-hi l’extensió; també pot ser que el lloc no funcioni.',
+  'chat.siteBlockedWrite':
+    'Potser el canvi s’ha fet igualment: comproveu-ho al lloc abans de tornar-ho a provar.',
   'set.siteListFull':
     'La llista de llocs és plena, així que {host} no s’ha desat. De moment l’assistent el pot llegir, i més endavant ho tornarà a preguntar.',
   'set.siteNotSaved':
@@ -671,6 +706,8 @@ const ca: Catalog = {
   'legal.terms': "Condicions d'ús",
   'legal.support': 'Donar suport al projecte',
   'set.deleteAllGo': 'Esborra-ho tot',
+  'set.deleteHeld':
+    'Encara no s’ha esborrat tot: les teves dades encara s’estan fent servir. Tanca les altres pestanyes i finestres de l’aplicació i l’esborrat s’acabarà sol.',
   'bk.backUpFirst': 'Fes primer una còpia',
   'bk.title': 'Còpia de seguretat',
   'bk.lead':
@@ -711,6 +748,7 @@ const ca: Catalog = {
   'bk.made': 'Feta el {date}.',
   'bk.part.chats': 'Xats: {count}',
   'bk.part.settings': 'Configuració (la teva se substitueix)',
+  'bk.part.settingsOver': 'Configuració (la que hi ha a la còpia substitueix la teva)',
   'bk.part.models': 'Models triats: {count}',
   'bk.part.skills': 'Habilitats: {count}',
   'bk.part.mcp': 'Servidors MCP: {count}',
@@ -788,8 +826,7 @@ const ca: Catalog = {
   'own.nameHint': 'Lletres, xifres, espais, punts, guions o guions baixos; fins a 40.',
   'own.errTaken': 'Ja tens una veu amb aquest nom.',
   'own.consent': 'Fes servir només la teva veu, o la d’algú que t’hagi permès copiar-la.',
-  'own.chatHint':
-    'O al xat: enregistra un missatge de veu o adjunta un fitxer d’àudio i demana «fes la meva veu a partir d’això».',
+  'own.chatHint': 'O al xat: adjunta un fitxer d’àudio i demana «fes la meva veu a partir d’això».',
   'own.madeRecord': 'Veu {name} creada a partir del teu enregistrament a {server}.',
   'own.record': 'Enregistra',
   'own.stop': 'Atura',
@@ -1113,8 +1150,6 @@ const ca: Catalog = {
   'od.sttModel': 'Model en aquest dispositiu',
   'od.sttNote':
     'Whisper converteix la vostra veu en text en aquest dispositiu: la gravació no s’envia i és gratuït; després el text va al model del xat com tot el que escriviu. Whisper rep l’idioma de l’aplicació ({language}) i no en detecta cap altre: per dictar en un altre idioma, canvieu l’idioma de l’aplicació ({where}) o trieu un proveïdor. Whisper base és més ràpid; Whisper small s’equivoca menys (en rus, més o menys la meitat), però és tres vegades més gran en baixada i en feina.',
-  'od.messagesNote':
-    'Un missatge de veu es desa com a fitxer del vostre espai de treball i es transcriu en aquest dispositiu abans que l’assistent planifiqui la resposta: la gravació es queda aquí, el seu text va al model del xat.',
   'od.sttMissing': 'el model no és en aquest dispositiu (baixeu-lo a Configuració → Veu)',
   'od.sttFailed':
     'el model d’aquest dispositiu no s’ha pogut executar (potser al navegador li falta memòria)',

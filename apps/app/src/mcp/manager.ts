@@ -33,7 +33,7 @@ import { CONSENT_RULES } from '../agent/consent.ts'
 import {
   guardAppCalls,
   mcpToolRules,
-  pruneToolPermissions,
+  choicesAfterListing,
   sameConnection,
   unlistedChoices,
   withoutBlocked,
@@ -558,7 +558,7 @@ export class McpManager {
 
   /**
    * What a (re)listing of the server gives: the tools the agent gets, every tool for the card,
-   * and the record's permissions after it (`pruneToolPermissions`): a tool that is gone loses its
+   * and the record's permissions after it (`choicesAfterListing`): a tool that is gone loses its
    * "Always allow" - a new tool of that name never inherits one - and keeps its "Always ask" and
    * "Block", which give no rule while it is absent and hold if it comes back.
    */
@@ -570,13 +570,13 @@ export class McpManager {
     l.listed = listed
     this.views.set(id, { status: 'connected', tools: listed })
     const record = this.records.find((r) => r.id === id)
-    if (!record || !pruneToolPermissions(record.toolPermissions, listed)) return
+    if (!record || !choicesAfterListing(record.toolPermissions, listed, record.name)) return
     this.sync()
     const now = this.records.find((r) => r.id === id)
-    const pruned = now && pruneToolPermissions(now.toolPermissions, listed)
-    if (!now || !pruned) return
-    // Not stored (the browser refused): left as stored - the next listing prunes again.
-    this.commit(this.records.map((r) => (r.id === id ? { ...r, toolPermissions: pruned } : r)))
+    const next = now && choicesAfterListing(now.toolPermissions, listed, now.name)
+    if (!now || !next) return
+    // Not stored (the browser refused): left as stored - the next listing does it again.
+    this.commit(this.records.map((r) => (r.id === id ? { ...r, toolPermissions: next } : r)))
   }
 
   /**

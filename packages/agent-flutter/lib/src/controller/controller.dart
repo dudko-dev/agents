@@ -6,7 +6,18 @@
 
 import 'dart:async';
 
-import 'package:dudko_agent/dudko_agent.dart' show RunFile, CompactResult;
+import 'package:dudko_agent/dudko_agent.dart'
+    show
+        AbortSignal,
+        Agent,
+        AgentConfig,
+        AgentEvent,
+        AskUserAnswer,
+        AskUserRequest,
+        CompactResult,
+        ClosedQuestion,
+        RunFile,
+        Usage;
 import 'package:flutter/foundation.dart';
 
 import '../page_context/page_context.dart';
@@ -151,6 +162,40 @@ class PendingQuestion extends QuestionView {
   int? get expiresAt => numOf(json, 'expiresAt')?.toInt();
 }
 
+/// What runs of this agent that are not the chat's - background tasks - need of the chat they
+/// belong to (`VoiceChat`'s tasks). Only an agent on this device has it.
+abstract interface class ChatTaskHost {
+  /// The agent in use and the config it was built from; null while there is none.
+  ({Agent agent, AgentConfig config})? get current;
+
+  /// The agent for a run beside the chat's that is about to begin, once the host lets it send
+  /// ([LocalAgentController.beforeTask]). Throws when there is none, or it may not.
+  Future<Agent> agentForTask();
+
+  /// Another agent of the chat's, built as its own is: a key goes to its provider only.
+  Future<Agent> create(AgentConfig config);
+
+  /// A task asks the person: [event] announced the request or the question [id], and has not
+  /// reached the controller's handler yet. It joins `pendingApprovals` / `pendingQuestions` of
+  /// whatever chat is shown, is answered with `approve` / `deny` / `answerQuestion`, and the end of
+  /// the chat's own run, its Stop or another chat do not answer it. Returns what takes it back.
+  void Function() hold(String id, AgentEvent event);
+
+  /// Aborted when that conversation is cleared or deleted, or the controller disposed.
+  AbortSignal signal(String sessionId);
+
+  /// A task of that chat goes: left for another one, the chat is kept until this is taken back (the
+  /// function returned), so that what is recorded in it meanwhile is saved then, not when it is
+  /// opened again.
+  void Function() keep(String sessionId);
+
+  /// What a run that is not the chat's spent, counted in that chat's `totalUsage`.
+  void spent(String sessionId, Usage usage);
+
+  /// The host's own question, in `pendingQuestions` until it is answered or [signal] aborts.
+  Future<AskUserAnswer> ask(AskUserRequest request, AbortSignal signal);
+}
+
 /// What a view calls. Both controllers implement it.
 abstract class AgentController extends ChangeNotifier implements ValueListenable<AgentSnapshot> {
   AgentController(
@@ -284,12 +329,17 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
   ///
   /// [context] is what the person is looking at for this message: null collects it now from
   /// [pageContextOptions]; an empty map sends none (the person turned sharing off).
+  ///
+  /// [byVoice]: the words were recognized from the person's voice. The message keeps it, and the
+  /// agent on the device is told that this is their spoken request, which speech to text may have
+  /// misheard.
   Future<ChatRunResult?> run(
     String goal, {
     String? label,
     List<Json>? attachments,
     List<RunFile>? files,
     Map<String, Object?>? context,
+    bool byVoice = false,
   });
 
   /// Summarise the conversation now (`/compact`): null when there is nothing to compact with (no
@@ -312,6 +362,11 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
 
   /// Stop every run, those of chats that are not shown included.
   void stopAll() => stop();
+
+  /// Stop the runs of the chats that are not shown; the one shown goes on. What each has answered
+  /// stays its chat's: the followers ([followHiddenChats]) are told of it before this returns, so
+  /// a host may let its history go right after.
+  void stopHiddenChats() {}
 
   /// Whether chats go on answering after another one is opened. Null: leaving a chat stops its
   /// run.
@@ -371,6 +426,47 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
   void setThinkingLevels(List<ThinkingChoice> levels) {
     if (!_disposed) _thinking.offer(thinkingLevels: levels);
   }
+
+  /// For background tasks beside the chat's runs; null with an agent on a server.
+  ChatTaskHost? get taskHost => null;
+
+  /// A closed question to a quick model of the agent's, outside any run: nothing of it is a message
+  /// or memory. Answers with the id of the chosen option, or null: no answer in time, or an agent
+  /// that cannot be asked - one on a server.
+  Future<String?> decide(ClosedQuestion question, {AbortSignal? signal, int? timeoutMs}) async =>
+      null;
+
+  /// While held, a run of the chat shown now started from then on asks about every write, also when
+  /// the chat's mode is `autopilot` (a stricter mode stays as it is), and keeps asking until it is
+  /// over: for a view that answers the requests itself, a voice conversation. No other chat's run is
+  /// touched, and the snapshot's `approvalMode` does not change. Returns the release.
+  /// Null: this controller cannot be made to ask (an agent on a server, whose policy raises the
+  /// requests), so the view does not decide any by itself.
+  void Function()? askAboutWrites() => null;
+
+  /// An exchange no run made (a live voice model answered by itself): added to the transcript and
+  /// to the agent's memory of the conversation, so the next run knows of it. It waits for whatever
+  /// writes that memory (a run, a compaction). A conversation that has left the view ([sessionId])
+  /// gets it in its memory, and in its transcript when it is shown again. [note] is added under the
+  /// answer in the agent's MEMORY only, never shown ("no tool ran for this"). False: nothing was
+  /// taken (empty, disposed, an agent on a server).
+  bool record({String? user, String? assistant, String? note, String? sessionId}) => false;
+
+  /// As [record], for the agent alone: kept in its memory, and not shown in the transcript. A
+  /// controller that does not say otherwise records it as [record] does.
+  bool recordUnseen({String? user, String? assistant, String? note, String? sessionId}) =>
+      record(user: user, assistant: assistant, note: note, sessionId: sessionId);
+
+  /// The voice was cut on this answer and did not go back to it: the message shows [spoken] (its
+  /// beginning), the whole answer stays on it (`written`). Nothing changes while the answer is
+  /// being written, or when [spoken] is not a proper beginning of it. [sessionId]: the chat the
+  /// message is of (default: the one shown).
+  void showSpoken(String messageId, String spoken, {String? sessionId}) {}
+
+  /// Reading this answer aloud was stopped at [offset] of its text, or (null) no longer is: the
+  /// message shows it (`ChatMessageView.heardUpTo`), and the run after it is told how far the
+  /// person heard. [sessionId]: the chat the message is of (default: the one shown).
+  void markHeard(String messageId, int? offset, {String? sessionId}) {}
 
   /// Clear the whole conversation: the view and the agent's memory of it. This is not a new saved
   /// chat: an agent on the device keeps its session id, so what is sent afterwards is saved into the

@@ -2555,6 +2555,10 @@
             },
             "afterTokens": {
               "type": "number"
+            },
+            "fallback": {
+              "description": "No summary could be written: the older part was shortened without one.",
+              "const": true
             }
           }
         }
@@ -2683,11 +2687,21 @@
             "rule": {
               "type": "string"
             },
+            "beyondGrant": {
+              "description": "The run has a list of tools it may use without the person (a scheduled run) and this one is not on it: asked in every mode, every time, without a time limit. A client offers no \"always allow\" on it; one that does not know the field shows the call as any other.",
+              "const": true
+            },
             "summary": {
               "type": "string"
             },
             "change": {
               "$ref": "#/$defs/ToolChangeView"
+            },
+            "site": {
+              "$ref": "#/$defs/EgressSite"
+            },
+            "siteWrite": {
+              "$ref": "#/$defs/EgressSiteWrite"
             },
             "undoable": {
               "description": "The call can be undone: the run is a task of a board with `undo` and the tool keeps what that takes. Absent: take it as one that cannot be.",
@@ -2696,6 +2710,63 @@
           }
         }
       ]
+    },
+    "EgressSite": {
+      "description": "The question is about a site that is not on the egress allow list (`egress.ask`): the host, and the full address `web_fetch` would request. Show these, not `input`. No mode, rule or remembered answer of a tool allows it; \"Always\" is for that host alone. Optional - a client that does not know it shows the call by its name and input.",
+      "type": "object",
+      "required": [
+        "host",
+        "url"
+      ],
+      "properties": {
+        "host": {
+          "description": "The host as it is connected to (a name in other scripts as punycode).",
+          "type": "string"
+        },
+        "url": {
+          "description": "The full address that would be requested (no fragment).",
+          "type": "string"
+        }
+      }
+    },
+    "EgressSiteWrite": {
+      "description": "The question is about a write by `web_fetch` to a site with access set up (`egress.siteHeaders`): the method, the full address, the host, the body and the NAMES of the headers that hold a key, never their values. \"Always\" is that host's writes and nothing else. Optional - a client that does not know it shows the call by its name and input.",
+      "type": "object",
+      "required": [
+        "method",
+        "url",
+        "host",
+        "headers"
+      ],
+      "properties": {
+        "method": {
+          "description": "POST, PUT, PATCH or DELETE.",
+          "type": "string"
+        },
+        "url": {
+          "description": "The full address that would be requested (no fragment).",
+          "type": "string"
+        },
+        "host": {
+          "description": "The host it goes to.",
+          "type": "string"
+        },
+        "body": {
+          "description": "What is sent.",
+          "type": "string"
+        },
+        "contentType": {
+          "description": "The media type of the body.",
+          "type": "string"
+        },
+        "headers": {
+          "description": "The names of the headers that hold a key (never their values).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
     },
     "ToolChangeView": {
       "description": "What a call would change in the app itself (the agent's self-configuration: a host's declared settings and actions, `hostSettings`), from the host's own data and never the model's words. Every string is plain text. Such a call is asked every time: no rule or remembered answer allows it. Optional - a client that does not know it shows the call by its name and input.",

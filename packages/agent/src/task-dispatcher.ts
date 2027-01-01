@@ -4,15 +4,36 @@ import {
   TASK_DISPATCHER_NAME,
   TASK_DISPATCHER_NOTE,
   TASK_DISPATCHER_PROMPT,
+  TASK_OPEN_MESSAGE,
+  TASK_OPEN_PROMPT,
   TASK_RESULT_DESCRIPTION,
+  TASK_SEPARATE_DESCRIPTION,
   TASK_START_DESCRIPTION,
+  TASK_START_OPEN_DESCRIPTION,
   TASK_STATUS_DESCRIPTION,
   TASK_STEER_DESCRIPTION,
+  TASK_STEER_OPEN_DESCRIPTION,
   TASK_STOP_DESCRIPTION,
   TASK_UNDO_DESCRIPTION,
   TASK_UNDO_PROMPT,
 } from './prompts.ts'
 import { decideToolPermission } from './approval.ts'
+import {
+  SCHEDULE_CANCEL_DESCRIPTION,
+  SCHEDULE_CANCEL_SCHEMA,
+  SCHEDULE_CANCEL_TOOL,
+  SCHEDULE_LIST_DESCRIPTION,
+  SCHEDULE_LIST_SCHEMA,
+  SCHEDULE_LIST_TOOL,
+  SCHEDULE_PROMPT,
+  SCHEDULE_SET_DESCRIPTION,
+  SCHEDULE_SET_SCHEMA,
+  SCHEDULE_SET_TOOL,
+  SCHEDULE_TOOLS,
+  type ScheduleError,
+  type ScheduleToolResult,
+} from './schedules-shared.ts'
+import type { ScheduleCaller, Schedules } from './schedules.ts'
 import type { TaskBoard, TaskInfo, TaskStartOptions } from './tasks.ts'
 import {
   isBuiltInTool,
@@ -89,6 +110,15 @@ export interface TaskDispatcherOptions {
   /** Tasks described in one answer (default 10): those going first, then the newest finished. */
   maxTasks?: number
   /**
+   * The tasks that `task_start` must not do a second time, asked at each start: those going, and
+   * those the host holds unfinished. With this given, `task_start` takes `separate`, and without it
+   * nothing is started while one is listed: the answer names them (`open`), and the model either
+   * passes what was said on with `task_steer` or starts again with `separate: true`. A task listed
+   * must take a `task_steer`: a finished one only where the host goes on with it. None by default:
+   * every `task_start` starts.
+   */
+  openTasks?: () => readonly TaskDispatcherOpenTask[]
+  /**
    * How long `task_stop` waits for a run to wind down before it answers (ms, default 5000; no more
    * than a timer can hold, 2^31 - 1).
    */
@@ -98,6 +128,50 @@ export interface TaskDispatcherOptions {
    * must keep what that takes (`createTaskBoard({ undo: true })`). Off by default.
    */
   undo?: TaskDispatcherUndo
+  /**
+   * Give the model `schedule_set`, `schedule_list` and `schedule_cancel` too. None by default: they
+   * are then neither declared nor carried out.
+   */
+  schedules?: TaskDispatcherSchedules
+}
+
+/** A task that `task_start` must not do a second time (`TaskDispatcherOptions.openTasks`). */
+export interface TaskDispatcherOpenTask {
+  /** Of a task of the board; another id is left out. */
+  id: string
+  /** What the model is told it is: `'unfinished'`, or as the board has it (the default). */
+  state?: TaskState | 'unfinished'
+  /** What was asked of it, in the person's words. */
+  asked?: string
+}
+
+/** Such a task as the model reads it: `title` and `asked` are quoted ("| "). */
+export interface TaskDispatcherOpenReport {
+  id: string
+  title: string
+  state: TaskState | 'unfinished'
+  asked?: string
+}
+
+export interface TaskDispatcherSchedules {
+  /** What `createSchedules` made. */
+  schedules: Schedules
+  /**
+   * The turn the call belongs to, asked at each call. `words`: what the PERSON said in it, as the
+   * host heard it - without them nothing is set or cancelled; `foreign`: the host gave the model
+   * other text in it; `turn` names it: after a `task_result` in the same turn the person is asked.
+   */
+  caller: () => ScheduleCaller & { turn: string | number }
+  /**
+   * Whether the call may be carried out, asked of each that sets, changes or cancels. `required`:
+   * a person must say so, whatever the chat's mode; otherwise the mode decides (autopilot: `true`).
+   * `summary` is the card. What throws, or is not `true`, is a no.
+   */
+  approve: (request: {
+    tool: string
+    summary: string
+    required: boolean
+  }) => boolean | 'person' | Promise<boolean | 'person'>
 }
 
 export interface TaskCallCounts {
@@ -180,6 +254,7 @@ export type TaskDispatcherError =
   | 'too-long'
   | 'unknown-task'
   | 'busy'
+  | 'open-tasks'
   | 'budget'
   | 'not-started'
   | 'not-running'
@@ -188,6 +263,7 @@ export type TaskDispatcherError =
   | 'not-allowed'
   | 'cancelled'
   | 'failed'
+  | ScheduleError
 
 /** What a tool answers: hand it to the model as it is. */
 export interface TaskDispatcherResult {
@@ -204,14 +280,22 @@ export interface TaskDispatcherResult {
   waiting?: number
   task?: TaskReport
   tasks?: TaskReport[]
-  /** Tasks left out of `tasks`. */
+  /** Tasks left out of `tasks`, or of `open`. */
   omitted?: number
+  /** `open-tasks`: the tasks that are not over with, for the model to choose from. */
+  open?: TaskDispatcherOpenReport[]
   /** `task_result`: the answer, and the error of a run that failed; both quoted and capped. */
   result?: string
   truncated?: boolean
   failure?: string
   /** `task_undo`: what became of each thing. Names are quoted; at most 10 of a kind are given. */
   undo?: TaskUndoAnswer
+  /** `schedule_set`, `schedule_list`, `schedule_cancel`: see `ScheduleToolResult`. */
+  now?: string
+  timeZone?: string
+  schedule?: ScheduleToolResult['schedule']
+  schedules?: ScheduleToolResult['schedules']
+  cancelled?: number
 }
 
 /** The parts of a `TaskUndoReport` that hold something: "| file /report.md". */
@@ -263,6 +347,8 @@ const DIGEST_TOOLS = 8
 const NAMED = 3
 /** The longest error text of a failed task the model is given. */
 const FAILURE_CHARS = 300
+/** The most of what was asked of an open task, its line marks included. */
+const ASKED_CHARS = 200
 /** The longest wait a timer can hold: a longer one would fire at once. */
 const MAX_TIMER_MS = 2 ** 31 - 1
 const ID_CHARS = 128
@@ -288,11 +374,12 @@ const NOTHING_GOING = 'No task was running or waiting.'
 const CAN_UNDO = 'task_undo can put back what can be, if the person asks for it.'
 const NOT_ASKED =
   'Nothing was undone: the person has not clearly asked, in their own words of this turn, to undo this task. Ask them in one short question.'
-const NOT_ALLOWED = 'Nothing was undone: it was not allowed.'
+const UNDO_NOT_ALLOWED = 'Nothing was undone: it was not allowed.'
 const UNDO_TAKEN_BACK = 'Nothing was undone: the call was taken back.'
 const UNDO_STOPPED = 'The task itself was stopped.'
 const UNDO_LATER =
   'Nothing was undone: the task was told to stop but has not ended yet. Say so, and try again when it has.'
+const NOT_ALLOWED = 'The person did not allow it: nothing was done.'
 const NO_TEXT = 'The task left no answer.'
 const GOING_ON = 'The task is not finished: there is no result yet.'
 const WHICH_TASK = 'Give either the id of one task or "all": true.'
@@ -513,7 +600,9 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
   const tools: TaskDispatcherTool[] = [
     {
       name: 'task_start',
-      description: TASK_START_DESCRIPTION,
+      description: options.openTasks
+        ? `${TASK_START_DESCRIPTION} ${TASK_START_OPEN_DESCRIPTION}`
+        : TASK_START_DESCRIPTION,
       parameters: object(
         {
           title: string('A few words the person knows the work by.'),
@@ -521,6 +610,9 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
             'All the task needs to know: it does not hear the conversation.',
             maxInstructions,
           ),
+          ...(options.openTasks
+            ? { separate: { type: 'boolean', description: TASK_SEPARATE_DESCRIPTION } }
+            : {}),
         },
         ['title', 'instructions'],
       ),
@@ -532,7 +624,7 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     },
     {
       name: 'task_steer',
-      description: TASK_STEER_DESCRIPTION,
+      description: options.openTasks ? TASK_STEER_OPEN_DESCRIPTION : TASK_STEER_DESCRIPTION,
       parameters: object(
         { id: string(idOf), message: string('What the task is to take into account.', maxMessage) },
         ['id', 'message'],
@@ -557,6 +649,25 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
             name: 'task_undo',
             description: TASK_UNDO_DESCRIPTION,
             parameters: object({ id: string(idOf) }, ['id']),
+          },
+        ]
+      : []),
+    ...(options.schedules
+      ? [
+          {
+            name: SCHEDULE_SET_TOOL,
+            description: SCHEDULE_SET_DESCRIPTION,
+            parameters: SCHEDULE_SET_SCHEMA,
+          },
+          {
+            name: SCHEDULE_LIST_TOOL,
+            description: SCHEDULE_LIST_DESCRIPTION,
+            parameters: SCHEDULE_LIST_SCHEMA,
+          },
+          {
+            name: SCHEDULE_CANCEL_TOOL,
+            description: SCHEDULE_CANCEL_DESCRIPTION,
+            parameters: SCHEDULE_CANCEL_SCHEMA,
           },
         ]
       : []),
@@ -675,10 +786,36 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
 
   const going = (): TaskInfo[] => board.list().filter((t) => !isOver(t.state))
 
+  /** The tasks the host says must not be started again, as the model reads them. */
+  const openNow = (): TaskDispatcherOpenReport[] =>
+    (options.openTasks?.() ?? []).flatMap(({ id, state, asked }) => {
+      const info = board.get(id)
+      if (!info) return []
+      const said = quote(asked ?? '', ASKED_CHARS).text
+      return [
+        {
+          id: info.id,
+          title: `| ${cleanActionText(info.title, maxTitle)}`,
+          state: state ?? info.state,
+          ...(said ? { asked: said } : {}),
+        },
+      ]
+    })
+
   const start = (args: Record<string, unknown>): TaskDispatcherResult => {
     const title = cleanActionText(args.title, maxTitle)
     if (title === '?') throw invalid('"title" is empty.')
     const instructions = textOf(args.instructions, 'instructions', maxInstructions)
+    // Asked for the rest of a task, or for it again: that one goes on, no second one begins.
+    const open = args.separate === true ? [] : openNow()
+    if (open.length) {
+      return {
+        ...refusal('open-tasks', TASK_OPEN_MESSAGE),
+        note: TASK_DISPATCHER_NOTE,
+        open: open.slice(0, maxTasks),
+        ...(open.length > maxTasks ? { omitted: open.length - maxTasks } : {}),
+      }
+    }
     // What the board says of a task that ended at once: this answer says it, not an event too.
     const heard: TaskInfo[] = []
     let info!: TaskInfo
@@ -820,7 +957,7 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     const permission = (names: readonly string[], items?: TaskUndoPlan['items']) =>
       undoPermission(names, permitted(undo, undo.mode()), items)
     // Refused by the mode or a rule: the task is not even stopped.
-    if (permission(['task_undo']) === 'deny') return refusal('not-allowed', NOT_ALLOWED)
+    if (permission(['task_undo']) === 'deny') return refusal('not-allowed', UNDO_NOT_ALLOWED)
     // What else the words could mean: the other tasks with something to put back, newest first.
     const others = board
       .list()
@@ -848,7 +985,7 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
       const allowed =
         needs === 'allow' ||
         (needs === 'ask' && (await personAllowsUndo(undo, { id, title, plan }, signal)))
-      if (!allowed) return refusal('not-allowed', NOT_ALLOWED + stopped)
+      if (!allowed) return refusal('not-allowed', UNDO_NOT_ALLOWED + stopped)
     }
     if (signal?.aborted) return refusal('cancelled', UNDO_TAKEN_BACK + stopped)
     // Only what was asked about: a tool still writing while the card was open is left for later.
@@ -883,6 +1020,34 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
         : { message: NO_TEXT }),
       ...(failure.text ? { failure: failure.text } : {}),
     }
+  }
+
+  // The turn in which the model last read what a task wrote.
+  let resultRead: string | number | undefined
+
+  const schedule = async (
+    { schedules, caller, approve }: TaskDispatcherSchedules,
+    tool: string,
+    args: unknown,
+    signal?: AbortSignal,
+  ): Promise<TaskDispatcherResult> => {
+    const { turn, ...given } = caller()
+    const by = {
+      ...given,
+      foreign: given.foreign === true || resultRead === turn,
+      // The model keeps a task's answer in front of it in the turns after.
+      earlier: given.earlier === true || resultRead !== undefined,
+    }
+    const asked = await schedules.prepare(tool, args, by)
+    if ('answer' in asked) return asked.answer
+    let approved: string | undefined
+    if (tool !== SCHEDULE_LIST_TOOL) {
+      const yes = await approve({ tool, summary: asked.summary ?? '', required: asked.ask })
+      if (yes !== true && yes !== 'person') return refusal('refused', NOT_ALLOWED)
+      if (yes === 'person') approved = asked.shown
+    }
+    if (signal?.aborted) return refusal('cancelled', CANCELLED)
+    return schedules.call(tool, args, approved !== undefined ? { ...by, approved } : by)
   }
 
   // ── what the host hears ──
@@ -940,6 +1105,8 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     prompt: [
       ...(name === '?' ? [] : [TASK_DISPATCHER_NAME.replace('{name}', () => name)]),
       TASK_DISPATCHER_PROMPT,
+      ...(options.openTasks ? [TASK_OPEN_PROMPT] : []),
+      ...(options.schedules ? [SCHEDULE_PROMPT] : []),
       ...(undo ? [TASK_UNDO_PROMPT] : []),
     ].join('\n'),
     tools,
@@ -953,6 +1120,9 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
       }
       if (signal?.aborted) return refusal('cancelled', CANCELLED)
       try {
+        if (options.schedules && SCHEDULE_TOOLS.includes(name)) {
+          return await schedule(options.schedules, name, args, signal)
+        }
         const input = read(name, args)
         switch (name) {
           case 'task_start':
@@ -966,6 +1136,8 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
           case 'task_undo':
             return await takeBack(input, undo as TaskDispatcherUndo, signal)
           default:
+            // What a task wrote may quote anybody.
+            resultRead = options.schedules?.caller().turn
             return result(input)
         }
       } catch (err) {

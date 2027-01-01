@@ -1,5 +1,6 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../index.js'
+import { SettledButton } from './SettledButton.js'
 import { cx, useIsoLayoutEffect } from './shared.js'
 import type { VoiceLimits, VoiceStartChoice, VoiceWay } from './shared.js'
 
@@ -13,16 +14,25 @@ export interface VoiceStartDialogProps {
   way?: string
   onWayChange?: (id: string) => void
   limits?: VoiceLimits
+  /** The note that headphones help to interrupt (default true). */
+  headphones?: boolean
   /** The conversation turns autopilot on: say so, and offer to start without. */
   warnAutopilot?: boolean
   /** The approval mode's name now (default: the labels' "Ask"). */
   approvalModeName?: string
+  /** The dialog of another voice mode (voice turn by turn): its heading, first sentences, what
+   * stands under them, and the autopilot warning's words. Each defaults to the conversation's. */
+  title?: ReactNode
+  lead?: ReactNode
+  about?: ReactNode
+  autopilotWarning?: string
+  autopilotNote?: string
   labels?: AgentLabelsOverride
   className?: string
 }
 
 /** The sentences about the conversation's end. */
-const notesOf = (limits: VoiceLimits | undefined, L: AgentLabels): string => {
+const notesOf = (limits: VoiceLimits | undefined, headphones: boolean, L: AgentLabels): string => {
   const silence = limits?.silenceMinutes ? L.voice.afterSilence(limits.silenceMinutes) : ''
   const time = limits?.maxMinutes ? L.voice.afterTime(limits.maxMinutes) : ''
   const both = Boolean(silence && time)
@@ -33,7 +43,7 @@ const notesOf = (limits: VoiceLimits | undefined, L: AgentLabels): string => {
       : ''
   const settings =
     ends && limits?.inSettings ? (both ? L.voice.bothInSettings : L.voice.oneInSettings) : ''
-  return [ends, settings, L.voice.headphones].filter(Boolean).join(' ')
+  return [ends, settings, headphones ? L.voice.headphones : ''].filter(Boolean).join(' ')
 }
 
 /** Whether there is more to read under what shows: said on the parent (`data-more`), and the
@@ -56,8 +66,14 @@ export const VoiceStartDialog = ({
   way,
   onWayChange,
   limits,
+  headphones = true,
   warnAutopilot,
   approvalModeName,
+  title,
+  lead,
+  about,
+  autopilotWarning,
+  autopilotNote,
   labels,
   className,
 }: VoiceStartDialogProps) => {
@@ -71,8 +87,12 @@ export const VoiceStartDialog = ({
   useIsoLayoutEffect(() => {
     const dialog = ref.current
     if (!dialog) return
-    if (open && !dialog.open) dialog.showModal?.()
-    else if (!open && dialog.open) dialog.close()
+    if (open && !dialog.open) {
+      dialog.showModal?.()
+      // The dialog itself, not the first thing in it that takes a press: nothing is ringed before
+      // the person has moved, and a screen reader starts at the title.
+      dialog.focus()
+    } else if (!open && dialog.open) dialog.close()
   }, [open])
   // After every render (the words may have changed), and as the window changes.
   const textRef = useRef<HTMLDivElement>(null)
@@ -96,6 +116,7 @@ export const VoiceStartDialog = ({
     <dialog
       ref={ref}
       className={cx('awr-voicedialog', className)}
+      tabIndex={-1}
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-lead`}
       onKeyDown={(e) => {
@@ -120,11 +141,12 @@ export const VoiceStartDialog = ({
             onScroll={(e) => markMore(e.currentTarget)}
           >
             <h2 className="awr-voicedialog__title" id={`${id}-title`}>
-              {L.voice.title}
+              {title ?? L.voice.title}
             </h2>
             <p className="awr-voicedialog__lead" id={`${id}-lead`}>
-              {L.voice.lead}
+              {lead ?? L.voice.lead}
             </p>
+            {about}
             {ways.length > 0 && (
               <fieldset className="awr-voicedialog__ways">
                 <legend className="awr-voicesr">{L.voice.ways}</legend>
@@ -157,12 +179,13 @@ export const VoiceStartDialog = ({
                 ))}
               </fieldset>
             )}
-            <p className="awr-voicedialog__notes">{notesOf(limits, L)}</p>
+            <p className="awr-voicedialog__notes">{notesOf(limits, headphones, L)}</p>
             {warnAutopilot && (
               <div className="awr-voicedialog__warn">
-                <strong>{L.voice.autopilotWarning}</strong>
+                <strong>{autopilotWarning ?? L.voice.autopilotWarning}</strong>
                 <p>
-                  {L.voice.autopilotWarningNote(approvalModeName ?? L.modes['ask-writes'].label)}
+                  {autopilotNote ??
+                    L.voice.autopilotWarningNote(approvalModeName ?? L.modes['ask-writes'].label)}
                 </p>
               </div>
             )}
@@ -172,21 +195,19 @@ export const VoiceStartDialog = ({
               {L.voice.cancel}
             </button>
             {warnAutopilot && (
-              <button
-                type="button"
+              <SettledButton
                 className="awr-btn"
                 onClick={() => onStart({ way: chosen, autopilot: false })}
               >
                 {L.voice.beginAsking}
-              </button>
+              </SettledButton>
             )}
-            <button
-              type="button"
+            <SettledButton
               className="awr-btn awr-btn--primary"
               onClick={() => onStart({ way: chosen, autopilot: Boolean(warnAutopilot) })}
             >
               {L.voice.begin}
-            </button>
+            </SettledButton>
           </div>
         </div>
       )}

@@ -760,8 +760,10 @@ components:
     ParkedRequest:
       description: |
         An item the parked turn waits for. `question`: the core's item without `id` / `kind` -
-        an approval's `request` (toolName, input, readOnly, step, ..., and `change` when the call
-        would change the app itself: `ToolChangeView` of events.schema.json), or a deferred call's
+        an approval's `request` (toolName, input, readOnly, step, ..., `change` when the call
+        would change the app itself: `ToolChangeView` of events.schema.json, `site` when the
+        question is about a site off the egress allow list: `EgressSite`, and `siteWrite` when it
+        is about a write to a site with access set up: `EgressSiteWrite`), or a deferred call's
         `toolName`, `input`, `note` (ask_user: `toolName: ask_user`).
       type: object
       required: [requestId, kind, question]

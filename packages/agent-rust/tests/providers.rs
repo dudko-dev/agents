@@ -1003,6 +1003,101 @@ async fn an_error_event_of_a_stream_is_retried_or_not_by_what_it_says() {
     }
 }
 
+/// What the AI SDK's packages send (`@ai-sdk/deepseek` 3.0.105,
+/// `@ai-sdk/openai-compatible` 3.0.112).
+#[test]
+fn a_thinking_level_in_each_providers_request() {
+    const LEVELS: [Option<&str>; 9] = [
+        None,
+        Some("provider-default"),
+        Some("none"),
+        Some("minimal"),
+        Some("low"),
+        Some("medium"),
+        Some("high"),
+        Some("xhigh"),
+        Some("max"),
+    ];
+    // The thinking fields of the request at each of `LEVELS`.
+    let sent = |provider: &str, options: Option<Value>| -> Vec<Value> {
+        LEVELS
+            .iter()
+            .map(|level| {
+                let mut call = CallOptions {
+                    messages: vec![ModelMessage::user("x")],
+                    reasoning: level.map(str::to_string),
+                    ..Default::default()
+                };
+                if let Some(options) = &options {
+                    call.provider_options
+                        .insert(provider.to_string(), options.clone());
+                }
+                let body = OpenAICompatibleModel::named(provider, "m1", "http://127.0.0.1:1/v1")
+                    .request_body(&call, false)
+                    .unwrap();
+                let fields = body
+                    .as_object()
+                    .unwrap()
+                    .iter()
+                    .filter(|(k, _)| *k == "reasoning_effort" || *k == "thinking")
+                    .map(|(k, v)| (k.clone(), v.clone()));
+                Value::Object(fields.collect())
+            })
+            .collect()
+    };
+    let nothing = || json!({});
+    let off = || json!({"thinking": {"type": "disabled"}});
+    let on = |effort: &str| json!({"thinking": {"type": "enabled"}, "reasoning_effort": effort});
+    let effort = |level: &str| json!({"reasoning_effort": level});
+
+    assert_eq!(
+        sent("deepseek", None),
+        [
+            nothing(),
+            nothing(),
+            off(),
+            on("low"),
+            on("low"),
+            on("low"),
+            on("high"),
+            on("high"),
+            on("max"),
+        ]
+    );
+    // The call's own options win over the level (at `low`).
+    let own = |options: Value| sent("deepseek", Some(options))[4].clone();
+    assert_eq!(own(json!({"reasoningEffort": "medium"})), on("high"));
+    assert_eq!(own(json!({"reasoningEffort": "xhigh"})), on("max"));
+    assert_eq!(own(json!({"thinking": {"type": "adaptive"}})), on("low"));
+    // The level `none` names no effort, even with thinking forced on.
+    assert_eq!(
+        sent("deepseek", Some(json!({"thinking": {"type": "enabled"}})))[2],
+        json!({"thinking": {"type": "enabled"}})
+    );
+    assert_eq!(
+        own(json!({"thinking": {"type": "disabled"}, "reasoningEffort": "high"})),
+        off()
+    );
+
+    // An endpoint of your own: the level as it is, `none` included.
+    let as_it_is: Vec<Value> = LEVELS
+        .iter()
+        .map(|level| match level {
+            None | Some("provider-default") => nothing(),
+            Some(level) => effort(level),
+        })
+        .collect();
+    assert_eq!(sent("local", None), as_it_is);
+    assert_eq!(
+        sent("local", Some(json!({"reasoningEffort": "own"}))),
+        vec![effort("own"); LEVELS.len()]
+    );
+    // xAI: nothing for `none`.
+    let mut xai = as_it_is;
+    xai[2] = nothing();
+    assert_eq!(sent("xai", None), xai);
+}
+
 // ── OpenAI's reasoning models ────────────────────────────────────────────────────────────────
 
 #[test]

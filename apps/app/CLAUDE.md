@@ -1654,6 +1654,22 @@ its own.
   Guards: `tests/run-failures.test.ts` (the real core, two interleaved runs; mutation checks in
   the PR); two interleaved runs in `tests/image-tool.test.ts`, `capability-routing`,
   `voice-clone`, `knowledge`, `sql-load`, `unavailable` and `mcp`.
+  A BACKGROUND TASK of a conversation by voice is such a run too: `taskRuns` (`use-app-agent`) feeds
+  it `observe` / `end` with the chat it was started from and `said`, what the person said for THAT
+  task (the library's `VoiceTaskRun.said`). With `said` given the ledger holds those words and
+  nothing of the goal or the messages, which quote the other tasks and pages: a security boundary
+  (`tests/image-tool.test.ts`, `capability-routing`, "in a background task"). Its run has a session
+  of its own, so a tool that needs "this chat" reads `appRuns.chatOf(options)`, never
+  `toolRunContextOf(options).sessionId`.
+- `src/state/voice-tasks.ts` — the BOARD of those tasks, one per chat controller, above the
+  conversation: tasks go on after it, after another chat is opened, and into the next one. At most
+  3 at once (1 with a chat model on the device), one token budget (`voiceChatTaskTokens`, set anew
+  on the board as it changes: `setVoiceTaskBudget`); made anew only for another kind of model, when
+  no task goes. While one goes `voiceTasksGo()` holds a page update (`onRunning`), closing
+  asks first, and a store that freezes stops them. They are work of the page (`registerWork` in
+  `state/work.ts`): what ends the answers (a key or an MCP server removed, a server switched off, a
+  restore, everything deleted) asks first, stops them, saves what became of each, and none starts
+  meanwhile. `chrome` has no conversation, so no tasks.
 - `src/agent/fit-history.ts` + `use-fit-history.ts` — a chat moved to a model whose window cannot
   hold it (the menu, Settings → Models, Auto): at the switch and, at the latest, before the next
   run (`ChatRoute`'s `run` awaits `prepare`), the conversation is summarised to fit

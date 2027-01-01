@@ -572,6 +572,47 @@ test('digest: a change that failed is made good by the same arguments only', asy
     assert.deepEqual((await after({ n: a }, { n: b }))?.trouble, ['failed-calls'])
   // Arguments that are not known are other arguments.
   assert.deepEqual((await after(undefined, undefined))?.trouble, ['failed-calls'])
+  // What JSON would show as something else is not known either; a URL and a date say what they are.
+  const pairs: [unknown, unknown][] = [
+    [new Set(['bob']), new Set(['ann'])],
+    [new Map([['bob', 1]]), new Map([['ann', 1]])],
+    [/bob/, /ann/],
+    [new URLSearchParams({ to: 'bob' }), new URLSearchParams({ to: 'ann' })],
+    [() => 'bob', () => 'ann'],
+    [Symbol('bob'), Symbol('ann')],
+    [NaN, Infinity],
+    [1n, 2n],
+    [new URL('https://bob.example'), new URL('https://ann.example')],
+    [new Date(1), new Date(2)],
+  ]
+  for (const [a, b] of pairs)
+    assert.deepEqual((await after({ to: [a] }, { to: [b] }))?.trouble, ['failed-calls'], String(a))
+  const known = () => ({
+    at: new Date(1),
+    url: new URL('https://bob.example'),
+    o: Object.create(null),
+  })
+  assert.equal((await after(known(), known()))?.trouble, undefined)
+})
+
+test('digest: an answer is of the call with its id and its name', async () => {
+  const { board, call, start, runs } = setUp()
+  const id = await start()
+  const [run] = runs
+  run.emit({ type: 'step.tool-call', step, name: 'mail', input: {}, callId: 'x' })
+  const found = { type: 'step.tool-result', step, name: 'look', output: 'x', ok: true }
+  run.emit({ ...found, callId: 'x' } as never)
+  run.end()
+  await board.wait(id)
+  assert.deepEqual((await call('task_status', { id })).task?.trouble, ['unanswered-calls'])
+  // Also of a call the board no longer lists.
+  const next = await start()
+  for (let i = 0; i < 201; i += 1)
+    runs[1].emit({ type: 'step.tool-call', step, name: 'mail', input: {}, callId: `m${i}` })
+  runs[1].emit({ ...found, callId: 'm0' } as never)
+  assert.deepEqual(board.get(next)?.progress.dropped, { succeeded: 0, failed: 0, unanswered: 1 })
+  runs[1].emit({ ...found, name: 'mail', callId: 'm0' } as never)
+  assert.deepEqual(board.get(next)?.progress.dropped, { succeeded: 1, failed: 0, unanswered: 0 })
 })
 
 test('digest: a lookup is made good by any later one of the tool', async () => {
@@ -810,6 +851,49 @@ test('digest: what the person refused is theirs, what a rule refused is a failur
   runs.at(-1)?.end()
   await board.wait(id)
   assert.deepEqual((await call('task_status', { id })).task?.trouble, ['failed-calls'])
+})
+
+test("digest: a site the person kept out is theirs, by the gate's own event", async () => {
+  const catalog = [
+    { name: 'web_fetch', readOnly: true },
+    { name: 'wiki', readOnly: true },
+  ]
+  const { board, call, start, runs } = setUp({ tools: () => catalog }, {}, false, catalog)
+  const input = { url: 'https://a.example/1' }
+  const site = { host: 'a.example', url: input.url }
+  const again = 'egress denied: the person already declined a.example in this run.'
+  const read = async (
+    automatic: boolean,
+    name: string,
+    output: string,
+    asked: object = { site },
+  ) => {
+    const id = await start()
+    const run = runs.at(-1) as Playing
+    run.emit({ ...ask('s', 'web_fetch'), input, ...asked } as never)
+    run.emit({
+      type: 'tool.approval-resolved',
+      id: 's',
+      name: 'web_fetch',
+      approved: false,
+      automatic,
+    })
+    use(run, name, false, { input, output })
+    run.end()
+    await board.wait(id)
+    return (await call('task_status', { id })).task
+  }
+  const theirs = await read(false, 'web_fetch', again)
+  assert.equal(theirs?.trouble, undefined)
+  assert.equal(theirs?.summary, '| Finished. The person refused 1 call (web_fetch).')
+  // Nobody said no; another tool's words; another failure; another question than a site's.
+  for (const task of [
+    await read(true, 'web_fetch', again),
+    await read(false, 'wiki', again),
+    await read(false, 'web_fetch', `The page said: ${again}`),
+    await read(false, 'web_fetch', again, {}),
+  ])
+    assert.deepEqual(task?.trouble, ['failed-lookups'])
 })
 
 test('digest: a refusal is of its own call, not of a later one', async () => {
@@ -1757,4 +1841,70 @@ test('a conversation: a fast model runs two tasks through the tools', async () =
       assert.equal(last, 'true stopped')
     },
   )
+})
+
+test('openTasks: the declarations, the same words as the Dart core', () => {
+  const wire = JSON.parse(
+    readFileSync(
+      new URL('../../agent-dart/test/fixtures/task_dispatcher_open.json', import.meta.url),
+      'utf8',
+    ),
+  )
+  const { dispatcher } = setUp({ openTasks: () => [] })
+  assert.deepEqual(
+    { prompt: dispatcher.prompt, note: TASK_DISPATCHER_NOTE, tools: dispatcher.tools },
+    wire,
+  )
+})
+
+test('guard: with openTasks nothing is started beside an open task without "separate"', async () => {
+  let open: { id: string; state?: 'unfinished'; asked?: string }[] = []
+  const { board, call, start, runs } = setUp({ openTasks: () => open, maxTasks: 2 })
+  const mail = await start('Mail Bob')
+  const again = { title: 'Send it', instructions: 'send the mail to Bob' }
+  assert.equal((await call('task_start', { title: 'Free', instructions: 'free' })).ok, true)
+
+  open = [
+    { id: mail, asked: 'mail Bob\nthe report' },
+    { id: 'gone', state: 'unfinished' },
+  ]
+  const refused = await call('task_start', again)
+  assert.deepEqual(refused, {
+    ok: false,
+    error: 'open-tasks',
+    message:
+      'Nothing was started: these tasks are not over with. If this is the rest of one of them, another try at it or a change to it, call task_steer with its id. Only if it is other work, call task_start again with "separate": true.',
+    note: TASK_DISPATCHER_NOTE,
+    open: [{ id: mail, title: '| Mail Bob', state: 'running', asked: '| mail Bob\n| the report' }],
+  })
+  assert.equal(board.list().length, 2, 'nothing was started')
+  assert.equal((await call('task_steer', { id: mail, message: 'send it now' })).ok, true)
+
+  const other = await call('task_start', { ...again, separate: true })
+  assert.deepEqual([other.ok, other.state], [true, 'running'])
+  await tick()
+  assert.equal(runs.length, 3)
+
+  runs[0].end()
+  await tick()
+  open = [{ id: mail, state: 'unfinished' }, { id: other.id! }, { id: board.list()[1].id }]
+  const over = await call('task_start', { ...again, separate: false })
+  assert.equal(over.error, 'open-tasks')
+  assert.deepEqual(
+    over.open!.map((t) => [t.id, t.state]),
+    [
+      [mail, 'unfinished'],
+      [other.id, 'running'],
+    ],
+  )
+  assert.equal(over.omitted, 1)
+})
+
+test('guard: without openTasks a task_start starts, and "separate" is no argument', async () => {
+  const { dispatcher, call, start } = setUp()
+  await start('Mail Bob')
+  assert.equal((await call('task_start', { title: 'a', instructions: 'a' })).ok, true)
+  const no = await call('task_start', { title: 'b', instructions: 'b', separate: true })
+  assert.equal(no.error, 'invalid-arguments')
+  assert.equal(dispatcher.prompt, TASK_DISPATCHER_PROMPT)
 })

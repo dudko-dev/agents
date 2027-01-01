@@ -89,7 +89,7 @@ class AgentContext {
     this.activeSkills,
     this.learning,
     this.images,
-    this.attachmentsNote,
+    this.messageNote,
     this.sandbox,
   });
 
@@ -153,9 +153,10 @@ class AgentContext {
   /// Images / PDFs / files the user sent with this run's goal.
   final List<RunFile>? images;
 
-  /// Set when this message carries no file but an earlier one of the session did: the sentence
-  /// the planner and the direct answer are given (`noAttachmentNote`).
-  final String? attachmentsNote;
+  /// What the stages that read the goal are told of the message itself: nothing is attached to it
+  /// but was to an earlier one (`noAttachmentNote`), it was spoken (`spokenRequestNote`), where
+  /// the reading of the last answer was stopped (`readAloudNote`).
+  final String? messageNote;
 
   /// The rendered instructions of the MCP servers whose tools are mounted
   /// (`renderMcpInstructions`); null when none sent any or `config.mcpInstructions` is false.

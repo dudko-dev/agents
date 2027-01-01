@@ -97,23 +97,46 @@ class AgentTool {
   /// it: a copy refuses an unlisted site as without `egress.ask`.
   Object? siteConsent;
 
+  /// What one call means for the gate, where that depends on the input (`withCallConsent`: a
+  /// `CallConsentSource`). A copy keeps it.
+  Object? callConsent;
+
+  /// Keys [inputSchema] does not offer that reach [execute] all the same, as the model wrote
+  /// them, so that the tool can refuse them (`web_fetch` where it only reads). A copy keeps them.
+  List<String> keptKeys = const [];
+
   AgentTool copyWith({
     ToolExecute? execute,
     FutureOr<ToolResultOutput> Function(Object? output)? toModelOutput,
-  }) => AgentTool(
-    description: description,
-    inputSchema: inputSchema,
-    execute: execute ?? this.execute,
-    readOnly: readOnly,
-    promptHint: promptHint,
-    toModelOutput: toModelOutput ?? this.toModelOutput,
-    approvalSummary: approvalSummary,
-    codeExecution: codeExecution,
-    rawInput: rawInput,
-    origin: origin,
-    mainRunOnly: mainRunOnly,
-    consentEveryTime: consentEveryTime,
-  );
+  }) =>
+      AgentTool(
+          description: description,
+          inputSchema: inputSchema,
+          execute: execute ?? this.execute,
+          readOnly: readOnly,
+          promptHint: promptHint,
+          toModelOutput: toModelOutput ?? this.toModelOutput,
+          approvalSummary: approvalSummary,
+          codeExecution: codeExecution,
+          rawInput: rawInput,
+          origin: origin,
+          mainRunOnly: mainRunOnly,
+          consentEveryTime: consentEveryTime,
+        )
+        ..callConsent = callConsent
+        ..keptKeys = keptKeys;
+}
+
+/// [input] as [t]'s `execute` gets it: without what its closed schema does not list, but for
+/// [AgentTool.keptKeys].
+Object? strippedInput(AgentTool t, Object? input) {
+  final out = stripUnknown(t.inputSchema, input);
+  if (t.keptKeys.isEmpty || input is! Map || out is! Map) return out;
+  return <String, Object?>{
+    ...out.cast<String, Object?>(),
+    for (final key in t.keptKeys)
+      if (input.containsKey(key)) key: input[key],
+  };
 }
 
 /// A named collection of tools.
@@ -227,7 +250,7 @@ Future<ToolCall> dispatch(
       ok: false,
     );
   }
-  if (!t.rawInput) input = stripUnknown(t.inputSchema, input);
+  if (!t.rawInput) input = strippedInput(t, input);
   final execute = t.execute;
   if (execute == null) {
     return ToolCall(

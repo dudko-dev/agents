@@ -9,8 +9,6 @@ import { of, type Backend, type Capability, type CapabilityRegistry } from './re
  */
 
 export interface NowSwitches {
-  /** Dictation or voice messages on (Settings → Voice). */
-  speechToText: boolean
   readAloud: boolean
   /** Search by meaning on (Settings → Memory); off = word search only. */
   meaning: boolean
@@ -64,8 +62,8 @@ export const voiceAndSearchNow = (reg: CapabilityRegistry, s: NowSwitches): stri
     line(
       reg,
       'transcription',
-      'Speech to text (dictation, voice messages, transcribe_audio)',
-      s.speechToText,
+      'Speech to text (dictation, voice turn by turn, transcribe_audio)',
+      true,
     ),
     line(reg, 'speech', 'Read aloud (the Listen button on an answer)', s.readAloud),
     line(

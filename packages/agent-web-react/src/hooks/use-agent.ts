@@ -27,7 +27,8 @@ export type { ChatView } from '@dudko.dev/agent-web-ui'
 /**
  * The controller's options (`@dudko.dev/agent-web-ui/controller`'s `AgentControllerOptions`:
  * `onEvent`, `onRunEvent`, `onRunEnd`, `autoStart`, `maxEvents`, `appToolGrants`, `approvals`,
- * `questions`, `followUp`, `watch`, `thinking`, `thinkingLevels`, `backgroundRuns`), plus
+ * `questions`, `followUp`, `watch`, `thinking`, `thinkingLevels`, `backgroundRuns`,
+ * `onApprovalModeChosen`, `runsHeld`), plus
  * `deps`. Each is read where it is used, so a new value takes effect without a rebuild (`autoStart` rebuilds): a new
  * `thinkingLevels` is offered on the live chat (the controller's `setThinkingLevels`; the agent,
  * the session and the composer's draft stay).
@@ -206,7 +207,12 @@ export const useControllerStore = (
       stopChat: (sessionId) => c()?.stopChat(sessionId),
       // Before there is a controller nothing runs: no limit refuses.
       runRefusal: (of) => c()?.runRefusal(of),
-      followHiddenChats: (follower) => relay.follow(follower),
+      followHiddenChats: (follower) => {
+        // Each as it is now, not as the relay was last told: the controller tells again. Before
+        // the new follower is added, so that it is told once.
+        c()?.followHiddenChats(relay.source)
+        return relay.follow(follower)
+      },
       getSnapshot: () => c()?.getSnapshot() ?? gone.current ?? initial,
       stopRemote: () => c()?.stopRemote(),
       send: (text, sendOptions) => c()?.send(text, sendOptions) ?? false,

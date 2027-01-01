@@ -108,7 +108,7 @@ test.describe('a phone with a status bar and a home indicator', () => {
     ).toBeLessThanOrEqual(0)
   })
 
-  test('without insets (a browser tab, an installed Android app) nothing is added', async ({
+  test('without insets (a browser tab, an installed Android app) the message box keeps off the edge', async ({
     page,
   }) => {
     await chat(page)
@@ -116,7 +116,7 @@ test.describe('a phone with a status bar and a home indicator', () => {
     expect(at.html).toBe(at.window.height)
     expect(at.header.top).toBe(BAR_TOP)
     expect(at.footer.bottom).toBe(at.window.height)
-    expect(at.composer.bottom).toBe(at.window.height)
+    expect(at.composer.bottom).toBe(at.window.height - 8)
     expect(at.body.left).toBe(0)
     expect(at.body.right).toBe(at.window.width)
     expect(
@@ -236,7 +236,10 @@ test.describe('the phone on its side', () => {
       const at = await page.evaluate(() => {
         const rect = (s: string) => document.querySelector(s)!.getBoundingClientRect()
         const header = document.querySelector('.awr-chat__header')!
-        const visible = [...header.children].filter((el) => el.getBoundingClientRect().width > 0)
+        // Not what is said to a screen reader only: it takes no room and is not seen.
+        const visible = [...header.children].filter(
+          (el) => el.getBoundingClientRect().width > 0 && !el.matches('.awr-find__sr'),
+        )
         const main = rect('.awr-chat__main')
         const of = (s: string) => [rect(s).left - main.left, main.right - rect(s).right]
         return {

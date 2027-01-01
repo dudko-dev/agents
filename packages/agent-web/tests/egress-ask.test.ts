@@ -3,6 +3,8 @@ import test from 'node:test'
 import { z } from 'zod'
 import {
   createAgent,
+  createTaskBoard,
+  createTaskDispatcher,
   createGuardedFetch,
   createSubagentTool,
   createWebFetchTool,
@@ -11,7 +13,9 @@ import {
   type Agent,
   type AgentEvent,
   type IEgressPolicy,
+  type RunOptions,
   type RunResult,
+  type SiteRunSource,
   type ToolApprovalContext,
   type ToolApprovalDecision,
   type ToolApprovalMode,
@@ -123,9 +127,9 @@ const setup = async (s: Setup) => {
   return { agent, net, asked, open, kept, model }
 }
 
-const run = async (agent: Agent) => {
+const run = async (agent: Agent, opts: RunOptions = {}) => {
   const events: AgentEvent[] = []
-  const result = await agent.run('read the pages', { onEvent: (e) => events.push(e) })
+  const result = await agent.run('read the pages', { ...opts, onEvent: (e) => events.push(e) })
   return { result, events }
 }
 
@@ -146,6 +150,35 @@ const read = async (s: Setup) => {
 }
 
 // ── off unless asked for ─────────────────────────────────────────────────────
+
+test('a site the person refused is no failed lookup of a task, one nobody answered for is', async () => {
+  const told = async (s: Setup) => {
+    const { agent } = await setup(s)
+    const board = createTaskBoard({ agent })
+    const dispatcher = createTaskDispatcher({ board, tools: () => agent.listTools() })
+    const { id } = await dispatcher.execute('task_start', { title: 'Read', instructions: 'Read.' })
+    await board.wait(id as string)
+    const { task } = await dispatcher.execute('task_status', { id })
+    return [task?.trouble, task?.calls.reads.refused, task?.calls.reads.failed]
+  }
+  const a = 'https://a.example/1'
+  assert.deepEqual(await told({ rounds: [[a]], answer: no }), [undefined, 1, 0])
+  // Another address of the site, at once and later: refused with it, without a question.
+  const more = [[a, 'https://a.example/2'], ['https://a.example/3']]
+  assert.deepEqual(await told({ rounds: more, answer: no }), [undefined, 3, 0])
+  // What the policy refuses by itself is not the person's.
+  assert.deepEqual(await told({ rounds: [[a], ['http://b.example/']], answer: no }), [
+    ['failed-lookups'],
+    1,
+    1,
+  ])
+  const nobody: Answer = () => new Promise(() => {})
+  assert.deepEqual(await told({ rounds: [[a]], answer: nobody, timeoutMs: 50 }), [
+    ['failed-lookups'],
+    undefined,
+    1,
+  ])
+})
 
 test('guard: without `ask` an unlisted host is refused as ever and nobody is asked', async () => {
   const r = await read({
@@ -279,6 +312,17 @@ test('guard: "Always" is exactly that host, for the agent’s life, and the app 
     ['www.example.com'],
   )
   assert.deepEqual(x.kept, ['example.com'])
+})
+
+test('the app is told which run asked for the site it is to keep', async () => {
+  const told: (SiteRunSource | undefined)[] = []
+  const x = await setup({
+    rounds: [['https://example.com/a']],
+    answer: always,
+    egress: { onAllowHost: (_host, from) => void told.push(from) },
+  })
+  await run(x.agent, { sessionId: 'chat-x', runId: 'run-x' })
+  assert.deepEqual(told, [{ sessionId: 'chat-x', runId: 'run-x' }])
 })
 
 test('a store of the app’s that fails takes nothing back', async () => {
@@ -480,6 +524,33 @@ test('a question nobody answers in time refuses the calls waiting on it; a later
   assert.match(r.calls[0].said, /got no answer: no approval decision within 30 ms/)
   assert.match(r.calls[1].said, /got no answer/)
   assert.equal(r.calls[2].ok, true)
+})
+
+test('guard: in a run with a grant a site question waits for the person, however long', async () => {
+  for (const [toolGrant, beyond] of [
+    [[], true],
+    [['web_fetch'], false],
+  ] as const) {
+    const x = await setup({
+      rounds: [['https://example.com/a']],
+      answer: () => new Promise((resolve) => setTimeout(() => resolve(true), 80)),
+      timeoutMs: 20,
+    })
+    const result = await x.agent.run('read the pages', { toolGrant: [...toolGrant] })
+    assert.equal(calls(result)[0].ok, true)
+    assert.ok(x.asked.some((r) => r.site))
+    assert.ok(x.asked.every((r) => Boolean(r.beyondGrant) === beyond))
+  }
+})
+
+test('guard: the yes to a run’s tool list is no yes to a site off the allow list', async () => {
+  for (const mode of ['autopilot', 'ask-writes'] as const) {
+    const x = await setup({ rounds: [['https://example.com/a']], answer: no, mode })
+    await x.agent.run('read the pages', { toolGrant: ['web_fetch'], toolGrantApproved: true })
+    assert.equal(x.asked.length, 1)
+    assert.ok(x.asked[0].site)
+    assert.deepEqual(x.net.urls(), [])
+  }
 })
 
 test('guard: stopping the run ends an open question and the calls waiting on it', async () => {

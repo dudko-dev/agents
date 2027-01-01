@@ -18,6 +18,50 @@ Json fold(List<Json> events, {Json? from}) {
 const step = {'id': 's1', 'description': 'Do it'};
 
 void main() {
+  test('a spoken message is marked through the run, and a stopped reading on its answer', () {
+    var state = createInitialAgentState();
+    void act(AgentAction action) => state = agentStateReducer(state, action);
+    ChatMessageView at(int i) => AgentUiState(state).messages[i];
+    act(const SubmittedAction('Sum up', byVoice: true));
+    expect(at(0).byVoice, isTrue);
+    // The run's own turn takes its place: the mark stays, with or without saying it again.
+    act(const EventAction({'type': 'run.start', 'goal': 'Sum up'}, at: 1000));
+    expect(at(0).byVoice, isTrue);
+    act(const EventAction({'type': 'run.start', 'goal': 'Again'}, at: 2000, byVoice: true));
+    expect(AgentUiState(state).messages.lastWhere((m) => m.role == 'user').byVoice, isTrue);
+    act(const EventAction({'type': 'synthesize.delta', 'delta': 'One. Two.'}, at: 3000));
+    final id = AgentUiState(state).messages.last.id;
+    ChatMessageView answer() => AgentUiState(state).messages.last;
+    act(HeardAction(id, 5));
+    expect(answer().heardUpTo, isNull, reason: 'not while it is written');
+    act(
+      LoadAction([
+        for (final m in AgentUiState(state).messages) {...m.json, 'pending': false},
+      ]),
+    );
+    act(HeardAction(id, 9999));
+    expect(answer().heardUpTo, answer().content.length);
+    act(HeardAction(id, null));
+    expect(answer().json.containsKey('heardUpTo'), isFalse);
+  });
+
+  test('a compaction without a summary says so', () {
+    final s = AgentUiState(
+      fold([
+        {'type': 'context.compacted', 'scope': 'history', 'beforeTokens': 9, 'afterTokens': 3},
+        {
+          'type': 'context.compacted',
+          'scope': 'trace',
+          'beforeTokens': 9,
+          'afterTokens': 3,
+          'fallback': true,
+        },
+      ]),
+    );
+    expect([for (final c in s.compactions) c.fallback], [false, true]);
+    expect(s.compactions.first.json.containsKey('fallback'), isFalse);
+  });
+
   test('a run: user turn, steps, tool calls with timing, the answer on its message', () {
     final s = AgentUiState(
       fold([
@@ -161,6 +205,38 @@ void main() {
     expect([read.steps.single.running, read.steps.single.blocked], [false, true]);
     // Settled once: the next read changes nothing.
     expect(identical(asLoaded(read.json), read.json), true);
+  });
+
+  test('guard: a call beyond its run\'s grant says so, its own and a helper\'s', () {
+    Map<String, Object?> asks(String id, Object? beyond) => {
+      'type': 'tool.approval-requested',
+      'id': id,
+      'name': 'write',
+      'input': <String, Object?>{},
+      'readOnly': false,
+      'step': step,
+      'beyondGrant': ?beyond,
+    };
+    final s = fold([
+      ...running(),
+      asks('a1', true),
+      asks('a2', null),
+      asks('a3', 'yes'),
+      {
+        'type': 'subagent.event',
+        'id': 'h',
+        'name': 'research',
+        'depth': 1,
+        'event': {
+          ...asks('a4', true),
+          'subagent': {'id': 'h', 'depth': 1},
+        },
+      },
+    ]);
+    expect(
+      [for (final a in AgentUiState(s).messages.last.approvals) a.json['beyondGrant']],
+      [true, null, null, true],
+    );
   });
 
   test('a call that waits for consent had not begun: read again it has no row', () {

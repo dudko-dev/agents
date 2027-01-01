@@ -92,8 +92,12 @@ List<({String id, String label})> defaultThinkingLevels(AgentLabels l) => [
 
 /// The name of one of the controller's thinking levels (`ThinkingChoice`): 'auto' reads as the
 /// labels' "Default" (`thinking.off`), 'off' as "No thinking" (`thinking.none`), the others as
-/// their own (`thinking.low` … `thinking.xhigh`, `thinking.max`).
-String thinkingChoiceLabel(AgentLabels l, String id) => switch (id) {
+/// their own (`thinking.low` … `thinking.xhigh`, `thinking.max`). [fellBack]: the level a person
+/// keeps that the run's models do not offer - 'auto' then says it is the default because of that.
+String thinkingChoiceLabel(AgentLabels l, String id, {String? fellBack}) => switch (id) {
+  'auto' when fellBack != null => l.t('thinkingFallback', {
+    'level': thinkingChoiceLabel(l, fellBack),
+  }),
   'auto' => l.t('thinking.off'),
   'off' => l.t('thinking.none'),
   _ => l.has('thinking.$id') ? l.t('thinking.$id') : id,

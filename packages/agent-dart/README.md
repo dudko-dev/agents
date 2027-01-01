@@ -86,8 +86,8 @@ of the call that resumes it (it is not part of the checkpoint).
 
 A stage that thinks is asked for no output limit of its own, so the server's default applies. Some
 servers answer a few hundred tokens then, which cuts a thinking model off mid-answer: for those,
-`limits: TokenLimits(whenThinking: 'ceiling')` sends the stage's largest default cap instead
-(`limits.perCall` still wins).
+`limits: TokenLimits(whenThinking: 'ceiling')` sends the stage's largest default cap instead,
+never more than half the context window (`limits.perCall` still wins).
 
 `run` streams typed events - `run.start`, `plan.created`, `step.start`, `step.tool-call`,
 `step.tool-result`, `replan.decision`, `final.text-delta`, `final`, `usage`, `error`, ... - each a
@@ -173,6 +173,16 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `estimateTokens`; `RunControl` (messages into a running run, `subagents()`, `stopSubagent(id)`);
   a `ContextStore` with `MemoryStore`; `runErrorOf`; `agent.compact()` (summarise the stored
   conversation now).
+- **Compaction**, as in the browser core: the threshold is `min(thresholdRatio × window, window −
+  reserve)`, where the reserve is what the next answer may take (the stages' output cap, plus
+  thinking when on; at most half the window). An explicit `thresholdTokens` is used as it is, and
+  the lower threshold is acted on only where folding can get under it
+  (`agent.compactionThresholdTokens`, `compactionThresholdTokens(config, window?)`). The summary
+  call asks for no thinking where the provider takes that, a model that reasons gets no default
+  cap, and an empty or failed answer is asked for once more. Without a summary the older part of
+  what the run sends is shortened without a model, saying so (`ContextCompactedEvent.fallback`):
+  the stored transcript and the checkpoints stay whole, a later run tries again, and
+  `agent.compact()` returns `compacted: false`.
 - **Files**: `VirtualFileSystem` (a port of the browser core's workspace: absolute POSIX-like
   paths, never above the root, a size cap per file, namespaces, data URLs, a change stream; where it
   keeps the files is a `VfsStore` - in memory by default, the Flutter package's on the device's
@@ -237,8 +247,8 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   catalogue), the tools it finds are offered from the next round on (`tools.discovered`); the
   planner sees the catalogue grouped and shortened.
 - **Web fetch** (`egress: true` or `EgressPolicy(allow, deny, allowPrivateNetwork, protocols, ports,
-  methods, followRedirects, maxRedirects, maxResponseBytes, timeoutMs, fetch, lookup)`): OFF by
-  default; with it the model has `web_fetch` (`url`, `maxChars`) - a GET of a page as text (HTML
+  methods, followRedirects, maxRedirects, maxResponseBytes, timeoutMs, fetch, lookup, ask,
+  onAllowHost, siteHeaders)`): OFF by default; with it the model has `web_fetch` (`url`, `maxChars`) - a GET of a page as text (HTML
   becomes text; only textual content types are read), each request reported as an
   `egress.request` event (the URL without its query, `allowed`, the status or the refusal's
   reason). The boundary, on the Dart VM (mobile, desktop, server): https and port 443 only, GET
@@ -255,6 +265,37 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `checkEgressUrl`, `classifyAddress` and `createWebFetchTool` are public for a host's own tools;
   a source a run fetched is recorded in a lesson's `origin.fetched`. A helper the model starts
   never gets a `web_fetch` of its own.
+- **Asking about a site that is not on the list** (off by default):
+  `EgressPolicy(allow: ['docs.example.com'], ask: true, onAllowHost: (host) => save(host))` puts a
+  `web_fetch` of a host that is not on `allow` to the person instead of refusing it, as the browser
+  core's [`egress.ask`](../agent-web/docs/capabilities.md#asking-about-a-site-that-is-not-on-the-list)
+  does. The question goes to `toolApproval.onRequest` with `ToolApprovalRequest.site`
+  (`EgressSite`: `host` and `url`, from the validated address - show these, not the model's input),
+  in every approval mode, `autopilot` included. An approval is **Once** (this call, this address);
+  with `remember: true` it is **Always**: exactly that host for the agent's life, `onAllowHost` is
+  told and the package stores nothing. A denial is **No**: the host is not asked about again in the
+  run, and after three the run asks about no more sites. With no `onRequest` the call is refused,
+  and without an `allow` list `ask` means nothing. Only what a yes could fetch is asked about: a
+  public `https` host on a permitted port - a private or metadata address, an internal name,
+  credentials in the URL, a denied host and `http` are refused without a question. On the web a
+  page then follows no redirect; on the Dart VM every hop is judged, so a redirect to a host that is
+  not allowed is refused.
+- **A site's own headers** (keys the model never sees; off by default):
+  `EgressPolicy(siteHeaders: [EgressSiteHeaders(host: 'api.github.com', headers: () async =>
+  {'Authorization': 'Bearer ${await readToken()}'}, write: true)])`, the browser core's
+  [`egress.siteHeaders`](../agent-web/docs/capabilities.md#a-sites-own-headers-keys-the-model-never-sees),
+  with its names, rules and words. `host` is one exact public host name (https, port 443), allowed
+  by this alone; a pattern, an address, a URL, an internal name or a host listed twice is a
+  configuration error. `headers` is a map or a function, sync or async, called for every request;
+  the library adds them after every check, and the model can neither set nor read them. A request
+  with them follows no redirect, and an answer that repeats a value is masked (`[hidden]`) before
+  anything reads it. `write: true` permits POST, PUT, PATCH and DELETE to that host: the tool
+  takes `method`, `body` (up to 100 000 bytes) and `contentType` (`json`, `text`, `form`); such a
+  call is never read-only, and the question about it carries `ToolApprovalRequest.siteWrite`
+  (`EgressSiteWrite`: `method`, `url`, `host`, `body`, `contentType`, the headers' names), where
+  "Always" covers the writes to that host alone. Under `autopilot`, the default, it runs unasked.
+  Where `web_fetch` can write to no site, a call with another method or a body is refused
+  (`bad-method`: nothing is sent and nobody is asked), with or without `siteHeaders`.
 - **Web search** (`search: SearchConfig(...)`): OFF by default; with it the model has
   `web_search` (`query`, `maxResults`). Either the host's `engine` (`(query, options) => results`,
   or `SearchEngineAnswer(results, usage)`), or the one built-in provider, `provider: 'google'` -
@@ -417,7 +458,7 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   ID-JAG traded for an access token (the RFC 7523 `jwt-bearer` grant); the extension declared;
   the token got before the connect and again on a 401 (no refresh token: the ID-JAG replaces it).
   The client authenticates on each hop with a secret (Basic or in the body) or a signed assertion
-  (`private_key_jwt`: ES256/384/512, RS256/384/512, PS256/384/512 - `pointycastle`, MIT -; the
+  (`private_key_jwt`: ES256/384/512, RS256/384/512, PS256/384/512 - through `pointycastle`; the
   audience the issuer by default, the token endpoint on request, `typ` `client-authentication+jwt`
   or `JWT`). Every guard of the browser core: the grant target only from checked discovery (the
   issuer is the URL the metadata was fetched for, `expectedIssuer`, https or loopback, the
@@ -533,8 +574,11 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   the model is to act only when it is addressed. A task's text is
   marked as data ("| ") and capped, and no tool approves anything: approvals stay with your screen.
   `subscribe(listener)` says when a task finished, failed, was stopped or needs the person.
-  `runOptions` are the options of the tasks it starts. The behavior, the limits and their defaults are
-  the browser core's.
+  `runOptions` are the options of the tasks it starts. With `openTasks: () => [...]` (ids of the
+  tasks that are not over with, as `TaskDispatcherOpenTask`) `task_start` starts nothing while there
+  are any and answers `open-tasks` with them, unless the call says `separate: true`: the model then
+  goes on with one (`task_steer`) instead of doing the same work twice. The behavior, the limits and
+  their defaults are the browser core's.
   `progress.failed` counts the steps that failed (a task with failed steps and none done is
   `failed`, unless the run itself chose to finish; with some done it is `done`, and the summary says
   "Finished with failures"); one followed by a revised plan
@@ -545,7 +589,7 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   own (`task-<id>`) unless `options` name one. `maxConcurrent` (3), `maxQueued` (20: `start` throws
   beyond), `keepFinished` (20 results), `limits: TaskBoardLimits(...)` (one token budget for all
   tasks together, on top of each run's own: `budget.exceeded` with `scope: 'tasks'`, then the answer
-  from what was done; `usage`, `resetUsage()`). Nothing exists until a board is made. The summary
+  from what was done; `usage`, `resetUsage()`, `setLimits()` for the tasks that go too). Nothing exists until a board is made. The summary
   may be given to a model that talks to the person: it holds counts, the step titles of the run's
   FIRST plan (one cleaned line, 80 characters) and names from the agent's own catalogue (an MCP tool
   by its server's label) - never a tool's result, a question, an error or a later plan's words.
@@ -603,6 +647,15 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `SyncTab` of a `SessionLock` and channels; `MemorySyncOrigin` (tests, one process) and
   `singleInstanceSyncTab()` (one instance, nothing to tell) are here, the Flutter package has the
   web, desktop and mobile ones (`openSyncScope`).
+
+## A request that was spoken
+
+A host that talks with the person says so on the run: `agent.run(words, const RunOptions(byVoice:
+true))` tells the model that the goal was spoken and that speech-to-text may have misheard it, so it
+reads the words as the person's request, not as a text to be quoted back. `readAloudUpTo` (with it
+or alone) is the end of what the person heard of the previous answer before stopping the voice, so
+"and what was next?" is understood. Both are context of that run only: the session keeps the
+person's words as they are.
 
 ## Optional: the agent sets up its app
 
@@ -763,10 +816,21 @@ Every feature of the browser core is here, or has an analogue below.
     `UnsupportedFunctionalityError` instead: its tools need the Responses API, which this port
     does not speak. `providerOptions.openai.reasoningEffort` turns the rule off (it is sent as it
     is, and nothing is thrown).
-  - **Any other OpenAI-compatible endpoint** (`xai`, `deepseek`, `openai-compatible`): the level
-    as it is (`'xhigh'` and `'max'` under those names - a model that lacks one may refuse it, so
-    offer a model only its own levels) and nothing for `'none'`. The AI SDK's
-    `@ai-sdk/openai-compatible` has no table either; it sends `'none'` as `'none'`.
+  - **DeepSeek** (`deepseek`, as `@ai-sdk/deepseek` 3.0.105): `thinking: {type: 'enabled'}` with
+    a `reasoning_effort` of `'low'`, `'high'` or `'max'` (`'medium'` is `'low'`, `'xhigh'` is
+    `'high'`); `'none'` is `thinking: {type: 'disabled'}` and no effort.
+  - **Kimi** (`kimi`, as `@ai-sdk/moonshotai` 3.0.111): Kimi K3 and K3.1 get a `reasoning_effort`
+    of `'low'`, `'high'` or `'max'` (`'none'` is `'low'`: they always reason), K2.5 and K2.6 get
+    `thinking` on or off and no effort, K2.7 Code and Moonshot v1 get nothing. A model not listed
+    gets the effort, and `thinking: {type: 'disabled'}` for `'none'`.
+  - **Qwen, the Cloudflare gateway and your own server** (`qwen`, `cloudflare-gateway`,
+    `openai-compatible`, as `@ai-sdk/openai-compatible`): the level as it is, `'none'` included
+    (`'xhigh'` and `'max'` under those names - a model that lacks one may refuse it, so offer a
+    model only its own levels).
+  - **`openrouter`, `xai`, `gateway`**: the level as it is, nothing for `'none'`.
+
+    For all of these the options' `reasoningEffort` (for DeepSeek and Kimi, `thinking` too) wins
+    over the level.
   - **Anthropic** gets the budget above.
 
   The SDK's warnings (a level was mapped) are not reported. There is no WebLLM switch
@@ -794,14 +858,10 @@ Every feature of the browser core is here, or has an analogue below.
   does. The engine's own events reach `onEvent` as `JsonAgentEvent` (their `toJson()` is the
   object), a node's helper events as `JsonAgentEvent`s carrying `nodeId` / `visit`.
 - **MCP has its own client** instead of an SDK: the browser core uses the MCP SDK's client. The
-  maintained pure-Dart SDK (`mcp_dart`, MIT) was weighed and not taken: its Streamable HTTP
-  transport makes its own `http.Client` (no host client, so neither a test's nor a platform's),
-  reads a server's messages without a size bound, keeps a pending OAuth flow in the transport's
-  memory (a page redirect or a killed app loses it) and leaves the refresh to the provider - so the
-  browser core's guards would have been rebuilt around it anyway. The client here is the subset the
-  core uses (handshake, `tools/list`, `tools/call`, notices, a server's requests), and it bounds
-  what the SDK does not: every message (a JSON body or one event's data) at 16 MiB
-  (`mcpMaxMessageBytes`), every request at 60 s (`requestTimeoutMs`), every OAuth answer at 1 MiB.
+  client here is the subset the core uses (handshake, `tools/list`, `tools/call`, notices, a
+  server's requests), it takes the host's HTTP client, and it bounds every message (a JSON body or
+  one event's data) at 16 MiB (`mcpMaxMessageBytes`), every request at 60 s (`requestTimeoutMs`)
+  and every OAuth answer at 1 MiB.
   Redirects are not followed (a bearer token stays with its server). On HTTP+SSE a stream that
   drops is opened again by the connector (`sse_reconnect.dart`, the TypeScript cores'
   `sse-reconnect.ts`: the same names, rules and sentences) - a NEW session, the handshake and the
@@ -829,6 +889,12 @@ Every feature of the browser core is here, or has an analogue below.
   character DNS does not allow) is refused as `bad-url` rather than normalised; text is decoded
   as UTF-8, or Latin-1 when the content type says so; a private CA is
   `EgressPolicy.trustedCertificates` (PEM bytes; Node's `ca`); no system proxy is used.
+- **A site's own headers**: on the Dart VM, a `content-encoding` other than `gzip` or `identity`
+  in an answer of such a site is refused (nothing in it could be masked). On the web platform the
+  browser's rules apply - the headers need the site to allow them (a CORS preflight) - and a
+  redirected request of such a site ends as `network`, not `bad-redirect`. A worker subagent's
+  config has no `egress`, so there is nothing to refuse there; its call of a `web_fetch` you lend
+  it is made, and asked about, on your side.
 - **Web search** has no inline `apiKey`: the key is a `credentialRef` into the `CredentialStore`.
   Google's redirect links are, as in the Node core, never resolved by the search - `web_fetch`
   follows one with every hop judged (on the web platform a redirect link can be fetched only
@@ -842,14 +908,9 @@ Every feature of the browser core is here, or has an analogue below.
   and carries no JavaScript engine: on the web the worker is the browser core's own; on the VM the
   host plugs one in through `sandboxIsolateWorker(engine)` - `dudko_agent_quickjs`
   (`quickJsSandboxWorker()`) is that engine, in a package of its own so that this one carries no
-  native code. Engines checked for the VM before it was written, none of them fit: `quickjs_runtime` 0.4.9 (MIT, QuickJS by FFI - no interrupt handler or memory limit in
-  its API, one callback table for the process), `flutter_js` 0.8.7 (MIT - JavaScriptCore on Apple,
-  no memory limit or interrupt), `fjs` 3.3.2 (MIT, QuickJS in Rust - a Flutter plugin whose build
-  downloads or compiles native code, no per-run interrupt but its own shutdown), `flutter_qjs` 0.3.7
-  (MIT, unmaintained since 2022), `js_interpreter` 0.0.5 (MIT, a JavaScript interpreter in Dart -
-  killable with its isolate, no memory limit). An engine that blocks in native code is stopped by
-  `Isolate.kill` only when it returns to Dart: it must hold its own time limit (QuickJS's interrupt
-  handler) and memory limit, as the browser core's does.
+  native code. An engine that blocks in native code is stopped by `Isolate.kill` only when it
+  returns to Dart: an engine of yours must hold its own time limit (QuickJS's interrupt handler)
+  and memory limit, as the browser core's does.
 - **Prompt caching's `ttl`** reaches the Anthropic provider as
   `providerOptions.anthropic.cacheControl` (the AI SDK takes it per message part). A message's own
   `providerOptions` (`ModelMessage.providerOptions`) is read for one thing only: the Anthropic
@@ -906,7 +967,7 @@ Every feature of the browser core is here, or has an analogue below.
   Interactions API for transcription). A model given as an object implements `ImageModel` /
   `SpeechModel` / `TranscriptionModel`; a bare model id is not taken (it would be the AI SDK's
   global gateway in the browser core).
-- **The reference fitter** is `package:image` (pure Dart, MIT) in place of the browser's
+- **The reference fitter** is `package:image` (pure Dart) in place of the browser's
   `createImageBitmap` / `OffscreenCanvas`: `fitReferenceInIsolate` runs it in another isolate on
   the Dart VM (`Isolate.run`, the browser core's `fitReferenceInWorker`); on the web it runs on the
   calling isolate (there is no other), so an encode there holds up that isolate - the time bound
@@ -921,3 +982,8 @@ Every feature of the browser core is here, or has an analogue below.
   partial structured output, which this port's structured output does not stream (neither does the
   browser core's). `model.load` is not emitted either: the browser core declares it and never
   emits it.
+
+## License
+
+MIT © Siarhei Dudko. The packages it depends on have licences of their own, among them
+`pointycastle` (MIT) and `image` (MIT).

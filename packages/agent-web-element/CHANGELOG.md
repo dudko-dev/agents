@@ -1,6 +1,17 @@
-# Unreleased
+# 1.15.1 / 2027-01-01
+
+### :bug: Fixes
+- Built over `@dudko.dev/agent-web-ui` 1.18.0 and `@dudko.dev/agent-web-react` 1.16.0: the dialog a voice mode starts with opens with nothing ringed, a voice spoken over dies away, and voice turn by turn closes the microphone while an answer is read
+
+# 1.15.0 / 2026-12-31
+
+### :boom: Changes
+- `composer.voiceMessage` is gone, as in `@dudko.dev/agent-web-react`: the composer no longer records a voice message
+
+# 1.14.0 / 2026-12-31
 
 ### :tada: Enhancements
+- The `options` take `showFilesPanel`, `showChatNotHere`, `hostSettings` and `showHostChanges` of the React chat: a page can hide the Files panel or the note about a chat that is not here, and show each change the assistant made to the page's app with "Undo"
 - **Several chats answered at once:** the property `backgroundRuns` and the attribute `background-runs` (off by default), the methods `stopAll`, `stopChat` and `runRefusal`, and the `options` `showChatActivity`, `showCardChat`, `showStopAll`, `showRunRefusal`, `confirmDeleteAnswering`. A run a limit refuses sends no `dd-agent-message`, and `dd-agent-run-end` is told once for each run, also of a chat that is not shown (on the next `@dudko.dev/agent-web-react` and `@dudko.dev/agent-web-ui`)
 - `agentOptions` takes `onRunEvent(event, run)` and `onRunEnd(run, outcome)` of an agent in the page (on the next `@dudko.dev/agent-web-react` and `@dudko.dev/agent-web-ui`)
 - `dd-agent-approval-requested` carries `siteWrite` for a change to a site with access set up, and the chat draws its card (on the next `@dudko.dev/agent-web-react` and `@dudko.dev/agent-web-ui`)

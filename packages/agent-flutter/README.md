@@ -118,14 +118,27 @@ one chosen later reaches it too) and the page it was asked about.
   way (`MessagePendingRefusal`: a follow-up a host's gate holds): `run` then resolves null.
 - `value.chats` names the chats that are not shown: `working`, `waiting` (an approval or a question
   waits there), `unseen` (a new answer, until the app is closed) or `failed`.
-- `stop()` stops the chat shown, `stopAll()` every chat, `stopSession(id)` one;
-  `forgetSession(id)` also drops the agent's memory of it.
+- `stop()` stops the chat shown, `stopAll()` every chat, `stopHiddenChats()` every chat but the
+  one shown, `stopSession(id)` one; `forgetSession(id)` also drops the agent's memory of it.
 - `AgentChat` opens any chat in its list, marks the ones above, keeps each chat's draft,
-  attachments, place and run time, saves the hidden ones, asks before it deletes a chat that is
-  answering, and says in the composer why a message cannot go. Leaving a chat stops reading
-  aloud, dictation and a recording; the words heard and the recording stay with that chat.
+  attachments, place and run time (without a `history` there is no list, and one box keeps its
+  text across a new chat) and saves the hidden ones. Leaving a chat stops reading aloud,
+  dictation and a recording; the words heard and the recording stay with that chat.
+- What the chat shows while several chats answer, each with the web chat's switch (all on by
+  default): the marks in the list, and on the list's button while a chat that is not shown waits
+  for you (`showChatActivity`); the chat's name over the cards that ask you (`showCardChat`);
+  "Stop all" beside Send while more than one chat is answering (`showStopAll`); and, when a limit
+  refuses a message, the reason in the composer with a button to each answering chat, the message
+  kept in the box (`showRunRefusal`). Before it deletes a chat that is answering it asks - in its
+  own dialog, or with your `confirmDeleteAnswering`.
 - The chat widget is what saves. A run that ends with no `AgentChat` mounted is kept by the
   controller, in memory only, and saved when one is mounted with a history again.
+- From outside the widget (`AgentChatActions`, given to `AgentChat.actions`): `save()` writes
+  what is not saved yet, of every chat, before an app quits; `freeze()` stops all writes while a
+  host restores or erases the stored chats, and returns what takes that back; `hiddenDrafts`
+  says that something typed or attached waits in a chat that is not shown.
+- A host's own command that sends a message is `SlashCommand(startsRun: true)`: it is refused
+  as a message is, and its text stays in the box.
 - A host with a composer or a list of its own has the same parts: `AgentComposer(chat:, drafts:,
   runStartedAt:, lastRunMs:, refusalOf:)` with a `ComposerDrafts`, `ChatHistoryList(marks:)`,
   `MessageList(place:, onPlace:)`, and `followHiddenChats` to save hidden chats.
@@ -231,11 +244,14 @@ chat.value.thinkingLevels;  // ['auto', 'off', 'low', 'high'], in menu order
 - On Gemini and OpenAI the Dart core sends the level the model has, as the web's AI SDK does: a
   level a model lacks becomes the nearest lower one it has, else the nearest higher (Gemini 3+
   `thinkingLevel`, Gemini 2.5 a `thinkingBudget`; OpenAI's `reasoning_effort`, where `'max'` is
-  `'xhigh'` at most over Chat Completions). On Gemini 3 and on OpenAI's models that cannot stop
-  reasoning, `'off'` is the model's lowest level. Any other OpenAI-compatible endpoint (xAI,
-  DeepSeek, your own server) gets the level as it is and may refuse one it does not know: offer
-  such a model only its own levels. A gateway answers 400 `invalid_thinking` to anything but `none` … `max` - which this
-  controller never sends: `setThinking` takes only the levels offered.
+  `'xhigh'` at most over Chat Completions). On Gemini 3, on Kimi K3 and on OpenAI's models that
+  cannot stop reasoning, `'off'` is the model's lowest level. DeepSeek and Kimi are asked as their
+  own AI SDK packages ask (the Dart core's README, "Where the Dart port differs"). Qwen, the
+  Cloudflare gateway and your own server get the level as it is, `'off'` as `'none'`; OpenRouter,
+  xAI and the Vercel gateway the level as it is, nothing for `'off'`. Any of those may refuse a
+  level it does not know: offer such a model only its own levels. A gateway answers 400
+  `invalid_thinking` to anything but `none` … `max` - which this controller never sends:
+  `setThinking` takes only the levels offered.
 - The pure helpers are exported: `thinkingChoices`, `isThinkingChoice`, `thinkingLevelsOf`,
   `sameThinkingLevels`, `initialThinkingOf`, `thinkingRunLevelOf` (`'auto'` → null, `'off'` →
   `'none'`) and `ThinkingChoiceState` (the web's `createThinkingChoice`: `set`, `offer`,
@@ -489,6 +505,13 @@ Under the buttons it says "Always" adds the site to the list in settings. The li
 nothing: keep the host in `onAllowHost`, or set `showSiteNote: false` (on `AgentChat` or
 `ToolApprovalPrompt`). For an agent on a server there is no "Always": it takes no `remember`.
 
+A change to a site with access set up (the core's `EgressPolicy(siteHeaders:)`, a site with
+`write: true`) is drawn as `SiteWriteCard`: what is done, the method, the host, the whole address,
+what is sent (JSON laid out, unseen characters written out) and the NAMES of the headers added -
+nothing of the model's words - with "Allow once", "Always on `<host>`" (the changes on that host)
+and "No". A `DELETE` is drawn as a warning; no "Always" is offered for an agent on a server or
+for a call an `ask` rule put.
+
 ### The composer
 
 The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
@@ -540,10 +563,10 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
   composer of your own takes drops onto itself, or onto the widget whose key is `dropZone`) and
   pasted into the box become attachments through the same checks, bounds and notices as "+";
   "Drop files here to attach them" covers the drop zone while files are dragged over it. Drops:
-  macOS, Windows, Linux, the web and Android (`desktop_drop`, Apache-2.0); a folder is skipped.
+  macOS, Windows, Linux, the web and Android (`desktop_drop`); a folder is skipped.
   Pastes: Ctrl+V / Cmd+V in the box takes files copied in the file manager (macOS, Windows,
   Linux) and, when the clipboard holds no text, a picture (a screenshot; desktop and an iPad's
-  keyboard - `pasteboard`, Apache-2.0), named `pasted-<date-time>.<ext>`; on the web the page's
+  keyboard - `pasteboard`), named `pasted-<date-time>.<ext>`; on the web the page's
   `paste` event carries the files (a screenshot, files copied in the file manager); on Android a
   picture the keyboard inserts (its clipboard, a GIF). Text on the clipboard is pasted as text,
   as ever - also when an app puts a picture of it beside it (a word processor) - and the
@@ -588,7 +611,8 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
 - **Voice messages.** `voiceMessage: ComposerVoiceMessageOptions(capture: ...)` (null: none)
   puts a wave button beside "+": a recording bar ("Recording 0:07", Cancel, Done), Send waiting
   while it records, the recording attached as `voice-<date>-<time>.<ext>` within the attachment
-  bounds, cut and attached at its longest (`maxMs`, five minutes). Only with attachments.
+  bounds, cut and attached at its longest (`maxMs`, five minutes). Only with attachments, and not
+  where [voice turn by turn](#voice-turn-by-turn) has its button there.
   The microphone is a SEAM: `capture` makes an `AudioCaptureLike` (`start` asks the permission,
   `stop` hands back the bytes, `cancel` drops them) - this package links no recording plugin (the Flutter
   app's `engines/recorder.dart` is one over `record`). `startRecording` / `Recording` and
@@ -610,6 +634,580 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
   `SpeechAudioPlayer`. **No speech or audio plugin here either** (the Flutter app's `lib/engines/`).
   `ReadAloudController` is the same logic without the chat (`useReadAloud`); `ReadAloudControl`
   the buttons alone.
+
+### Voice session
+
+`package:dudko_agent_flutter/voice_session.dart` is the logic of a hands-free conversation: the
+person speaks, the agent answers aloud, the person may speak over it, and it listens again. It is
+the web package's [voice session](https://agent.dudko.dev/docs/ui/#voice-session) in Dart: the same
+states, events, times and decisions. It draws nothing, and the chat does not use it by itself.
+
+```dart
+import 'package:dudko_agent_flutter/voice_session.dart';
+
+late final VoiceSession voice;
+voice = VoiceSession(
+  transport: GeminiLiveTransport(
+    credentials: () async => GeminiLiveCredential.apiKey(await readKey()),
+    lang: 'en-US',
+    createAudio: MyAudio.new, // your microphone and loudspeaker (below)
+    instructions: 'You are a helpful assistant. Be brief.',
+    functions: const [
+      GeminiLiveFunction(
+        name: 'start_task',
+        description: 'Start a task in the background. Its result comes later.',
+        parameters: {
+          'type': 'OBJECT',
+          'properties': {
+            'title': {'type': 'STRING'},
+          },
+        },
+      ),
+    ],
+  ),
+  onEvent: (event) {
+    switch (event) {
+      case VoiceUserSaid(:final text):
+        addToChat('user', text);
+      case VoiceAgentSaid(:final turn):
+        addToChat('assistant', turn.spoken);
+      case VoiceFunctionCall(:final id):
+        unawaited(runTask(event).then((result) => voice.sendFunctionResult(id, result)));
+      case VoiceClosing():
+        event.say('It has been quiet, so I will stop listening.');
+      default:
+    }
+  },
+  // The words so far, of the person and of the agent: for the screen.
+  onPartial: (partial) => showLine(partial.id, partial.text, mine: partial.fromUser),
+);
+
+// Call it in the tap: the system asks for the microphone.
+await voice.start();
+```
+
+`VoiceSession` is a `ValueListenable`: draw it with a `ValueListenableBuilder`.
+
+- **It never listens by itself.** Only `start()` opens the microphone, and `value.microphone`
+  (`off`, `opening`, `on`) says so at every moment: show an indicator for anything but `off`.
+  `stop()` lets go of it at once. Nothing it hears is stored.
+- **It closes itself** after three minutes of silence (`silenceTimeoutMs`) and after thirty minutes
+  whatever happens (`maxDurationMs`); 0 means never. Silence counts only while nobody speaks, the
+  agent neither thinks nor speaks, no approval is asked and nothing works: tell it with
+  `setWorking(true)` while a task runs.
+- **The microphone and the loudspeaker are yours.** This package links no recording plugin and no
+  player. Extend `GeminiLiveAudio`: `open` hands on 16-bit PCM at 16 kHz, with echo cancellation
+  (without it the agent hears itself and stops), `play` takes 24 kHz, `playedMs` says how much was
+  heard, `silence` stops the sound at once, `close` lets everything go. `decode` is needed only
+  with `synthesize`, your own text-to-speech for `say` and for questions.
+- **Spoken over, the voice dies away** over `fadeOutMs` (150, `voiceFadeOutMs`; 0 stops at once;
+  the chain, Gemini Live and voice turn by turn take it) while the microphone goes on hearing the
+  person. It takes a player or an audio output that is also a `FadingSound`: `fadeOut(ms)` turns
+  what sounds down and completes when it is silent, and `rampVolume` does that for a player with a
+  volume. Without it, and with a device's own voice, the sound stops at once.
+- **After an interruption the model knows where the person stopped hearing** and what of the answer
+  was not said. It does not say the rest unless asked to; asked to go on, it goes on from there.
+- **The first sentence** cannot be spoken over: until the device's echo canceller has learned the
+  loudspeaker, the assistant's own words come back through the microphone. For the first
+  `openingGuardMs` of sound it makes (2500; both transports take it, 0 turns it off) what the
+  microphone hears is taken for silence. `stop()` and a button work at once.
+- **When a streamed voice starts** is your player's to do. Start each piece where `VoiceLead` says:
+  `startOf(next, now)`, both in seconds of your output's clock, `next` being the end of the last
+  piece (0 at the start and after `silence`). It is 0.2 s after a first piece, and up to 0.4 s when
+  pieces keep coming too late. Without a lead the first words stutter on a phone's network.
+- **Your key.** Everything the microphone hears while the session runs, silence too, goes from the
+  device to Google under Google's terms for that key: tell the person. The key is asked for with
+  each connection, is not stored, and is in no event or error. Never ship your own key in an app:
+  give the person's, or a short-lived token from your server (`GeminiLiveCredential.token`).
+- **Approvals by voice.** `requestApproval` asks aloud and completes with a decision; give
+  `approvals: VoiceApprovalOptions(read: ...)`, your call to a model that reads the reply. A "yes"
+  counts only from an input marked `VoiceSource.owner`, begun after the whole question was said.
+  A "yes" said over the question has it asked once more, and the question heard back through the
+  microphone is no reply. Silence, an unclear reply and a question not said to its end are a "no". `strict` asks for a
+  two-digit code as well, or takes only the button (`answerApproval`). What a spoken approval
+  cannot prevent is in
+  [the web package's list](https://agent.dudko.dev/docs/ui/#the-gemini-live-transport): a function
+  that matters asks for its own approval on every call.
+
+`Endpointer` (when a turn ends), `SentenceSegmenter` (a streamed answer cut into sentences) and
+`SpeechQueue` (what is said, in order, and stopped when the person speaks) work on their own too.
+For another way to hear and speak, implement `VoiceTransport`.
+
+#### A conversation that drives a chat
+
+`VoiceChat` joins a session to a chat controller. What the person says and what the agent says are
+ordinary messages of the chat, as text; no sound is kept. An answer that was spoken over shows what
+was said (`ChatMessageView.written` keeps the whole).
+
+```dart
+final voice = VoiceChat(
+  chat: controller, // a LocalAgentController or a RemoteAgentController
+  transport: VoiceChatChain(
+    inputs: [VoiceInput(detector: microphone, record: microphone.record)], // yours, see below
+    transcribe: (audio, {required lang, required signal}) => mySpeechToText(audio, signal),
+    synthesize: (text, {lang, required signal}) => myTextToSpeech(text, signal),
+    createPlayer: MyPlayer.new,
+  ),
+  // or VoiceChatGeminiLive(credentials: ..., lang: 'en-US', createAudio: MyAudio.new)
+  // listenFor: VoiceListenFor.everything, // only for the chain with an agent on a server, see below
+  approvals: VoiceApprovalOptions(read: createApprovalReader(controller)), // or your own `read`
+  // tasks: null, // one run at a time; by default each request is a background task
+);
+
+await voice.start(); // in the tap
+```
+
+If your controller overrides `run`, do your own asking before the conversation: a `run` that waits
+for something first is taken for one that was refused.
+
+It is a `ValueListenable` too: `session` (the session's), `seconds`, `heard`, `saying`, `level` (0
+to 1, for a wave), `autopilot`, `approval` (the call, and whether it is `announcing`, `waiting` or
+`asking`; `taskId` when a background task asks), `tasks` (the background tasks), `closed` (why it
+ended), `overheard` (the last words not taken as said to the assistant, with an `id`),
+`assistantName`. Its methods: `start`, `stop`, `interrupt`, `setAutopilot`, `stopTask(id)`,
+`sendOverheard(id)`, `setAssistantName`, `dispose`. One conversation at a time: a second one ends the first.
+
+- **It acts when it is spoken to** (`listenFor: VoiceListenFor.addressed`, the default): by
+  `assistantName`, directly, or as the talk with it goes on. One person alone at the app needs no
+  name. People talking to each other, a TV or text read aloud start nothing, and when it is unclear,
+  nothing starts. Such words are not added to the chat or to memory: `overheard` shows the last ones
+  until the next words or the end, and `sendOverheard(id)` sends them, for a button the person
+  presses. A bare "stop" needs no name, any speech still pauses an announced action, and being spoken
+  to approves nothing.
+  - Gemini Live: the live model judges, and stays silent.
+  - The chain asks the controller (`AgentController.decide`) about each utterance. An agent on the
+    device answers with its decision model or a quick model, and what it costs is in the chat's total
+    usage. When it says neither yes nor no in 5 s (`voiceAddressedMs`), or fails, the words count as
+    said to the assistant if its name is in them, or if the talk with it was within a minute and
+    nobody has spoken to somebody else since; other words are overheard. An agent on a server cannot
+    be asked: use `VoiceListenFor.everything` with the chain there, or give your controller a `decide`
+    of its own.
+- **The chain** (speech-to-text, the chat's agent, text-to-speech): an utterance is sent to the
+  agent, and the answer is read sentence by sentence as it is written. Speaking over the voice stops
+  the voice, never a run. With one run at a time, an utterance during it steers it, and "stop" stops
+  it. While its question waits, the words of an option are the answer; a stop phrase that is an
+  option ("Cancel") only when the person began to say it after the question was read out.
+- **Gemini Live**: the live model only talks; the agent does the work. Its functions start, correct
+  and stop tasks (with one run at a time: send the person's own words to the agent, each once, ask
+  how the run goes and stop it, only when the person has spoken since; words that are an option of a
+  waiting question answer it, as with the chain), switch autopilot off and say that words were not
+  for it. What the model answers by itself is added to the chat, and to the
+  agent's memory marked as said with no tool.
+- **A stop wins at the latest the second time**, with background tasks and without. A stop phrase
+  answers a question it is an option of once. Said again as the next words, any stop phrase is an
+  option of no question: it stops everything, whatever is asked by then. Other words in between, and
+  it can be an answer again.
+- **Autopilot on** (the default; show it): a write runs at once, one that cannot be undone too, and
+  nothing is read out before it. A change of the app's settings, an app's own call, a server's
+  skill, an explicit rule and a read asked about are always a question. So is what a task of another
+  chat asks for.
+- **`announce: true`** has a write that cannot be undone said aloud first. It runs after
+  `announceMs` (four seconds), unless somebody speaks or the connection is made again: then it is a
+  question. The workspace's `fs_write` and `fs_delete` count as undoable, or what your `undoable`
+  says; the workspace keeps no previous version of a file, so give your own `undoable` to have those
+  announced as well.
+- **A question is one short sentence**: what is done and the one argument that tells which (a
+  recipient, a file, an address), then "details on the screen". `toolTitle: (name) => ...` gives a
+  tool's own title to say. The card shows everything: `session.approval.detail`. A "yes" that comes
+  too early or too late to be the answer is never passed to the agent: the question is asked once
+  more.
+- **Autopilot off**: every request is a question: the card, and a spoken yes, whichever answers
+  first. Without `approvals.read` only the card allows. A reader that answers
+  `VoiceApprovalVerdict.none` - the words were for somebody else, which the model that reads has to
+  be told, as `createApprovalReader` does - leaves the question waiting. "Ask me first" or "turn off autopilot"
+  switches it off; only `setAutopilot(true)` switches it on.
+- **The chat's `approvalMode` is not changed.** An `autopilot` chat asks about its writes in the
+  runs started during the conversation (`askAboutWrites`; a run already going keeps its mode);
+  `ask-all` and `read-only` ask as ever.
+- **With an agent on a server** (`RemoteAgentController`) autopilot is off: the server's policy
+  raised the request, so it is a question for a person, and the conversation cannot make the server
+  ask about more.
+- **It ends** on `stop`, silence, time, a lost microphone, another chat shown or this one cleared.
+  A run under way goes on in the chat, and so do tasks.
+- **The words** (`words: VoiceChatWords(...)`): what is said and listened for, in English unless you
+  give your own. A call that waits for approval is described by `describeVoiceCall` with your
+  sentences (`VoiceCallPhrases`), and a tool can have a whole sentence of its own (`tools`).
+  `voiceWordsFromCatalog(catalog)` makes all of it from a map of strings, English where a key is
+  missing (`englishVoiceCatalog` lists the keys). The web package's catalogs
+  (`@dudko.dev/agent-web-ui/locales/voice/<tag>`, 33 languages) have the same keys: this package
+  carries only the English one.
+- **Accents count** in what is listened for: "annulé" is no "annule". Words written without any are
+  also looked for without them. Words that say only yes (`words.allowPhrases`) are never sent to the
+  agent while a request waits.
+
+What the chain needs of the host:
+
+- `VoiceInput.detector`, a `VoiceActivityDetector`: it hands on every frame of the microphone,
+  speech or not. `EnergyVoiceDetector` makes the frames of 16-bit PCM by loudness against the
+  room's own noise. Ask for echo cancellation, or the agent hears itself and stops. One that runs
+  behind says so with `lagMs`.
+- `VoiceInput.record` starts a recording of the same microphone. It is called often: for every
+  utterance and every two seconds of quiet, and two run side by side for a moment.
+- `VoiceInput.partials`, if your recognizer gives words while they are spoken: they are shown as
+  `heard` and do nothing else; `transcribe` gives the words that count.
+- `createPlayer`, a `SpeechAudioPlayer` for each sentence. A `PositionedAudioPlayer` also says how
+  much was heard, so that an answer spoken over is cut at the right word; a `FadingSound` one
+  lets it die away. Or `speak`, a voice that plays by itself (`createDeviceSpeaker`).
+- `ChainedTransport(stopOn: VoiceStopOn.words)`, for headphones: sound alone stops nothing,
+  recognised words do, and `onTranscript` says what sounded `over` them. By default speech of
+  `bargeInMs` stops the voice.
+- With several inputs (a call) each has its `source`; only `VoiceSource.owner` drives the agent,
+  stops it or approves.
+
+`voiceWays(googleKey:, speechToText:, textToSpeech:, pricePerMinute:)` returns the ways that can
+work with what a host has: Gemini Live first when there is a Google key, else the chain.
+
+#### Several tasks at once, by voice
+
+With an agent on the device, each request becomes a background task (the core's `createTaskBoard`
+and `createTaskDispatcher`), so the person can ask for several things, ask how each is going,
+correct one and stop another. The conversation tells by itself of a task that finished, failed, was
+stopped on the screen or asks something: once, at the first pause, never over the person or its own
+words, several ends in one message. The talking model says it in its own words. A task that ended
+without doing all that was asked (only a draft where sending was asked, a question back) is told of
+and shown as not done (`unfinished`), and goes on with the person's answer, or when they ask for
+it again. Asked again for what a task is doing or left unfinished, the talking model goes on with
+that task (`task_steer`) instead of starting a second one from nothing; other work starts as a new
+task.
+
+It is on by default. There is one run at a time with `tasks: null`, with a
+`RemoteAgentController`, while the agent is not ready when the conversation starts, and with the
+chain on a model that runs on the device and no `fast` model.
+
+| `VoiceTasksOptions` | Default | What |
+| --- | --- | --- |
+| `board` | one of its own | your own board, over this chat's agent |
+| `maxConcurrent`, `limits` | 3 (1 on a device's model), none | of its own board; `limits` is the token budget of all its tasks together |
+| `runOptions()` | - | run options of every task: `limits`, `onEvent`, ... |
+| `onTaskEvent(event, task)`, `onTaskEnd(task)` | - | every event of a task's run, and its end. `task` is a `VoiceTaskRun`: `id`, `sessionId` and `said`, what the person said for this task and nothing else |
+| `fast` | the chat's own model | the chain's model that talks and starts tasks: `VoiceTasksModel(model: ..., credentials: ...)` |
+
+`voice.value.tasks` is a list of `VoiceChatTask`: `id`, `title`, `state` (`queued`, `running`,
+`waiting-for-approval`, `waiting-for-answer`, `done`, `failed`, `stopped`; `state.wire` is that
+name), the times, `waiting`, `approvals` (the chat's own `pendingApprovals`: answer them with
+`approve` / `deny`), `progress`, `trouble` and `sessionId`. The list stays after the conversation
+ends; show it while there is anything in it. `stopTask(id)` is for a Stop button.
+
+- **Words that were not said to it** start no task and go to none. So do words the model answers
+  with nothing: they are `overheard`, and nothing is played. `sendOverheard` gives them to the
+  chain's model; with Gemini Live they become a task of their own, or the answer to a question read
+  out.
+- **"Stop"** (`words.stopPhrases`) stops the one thing that goes at once. Of several the model asks
+  or picks which; the second "stop" in a row stops them all.
+- **"Never mind"**, "forget it", "leave it" and their like (`words.takeBackPhrases`), said alone,
+  take back only what the person asked just before: a request that is not handled yet or was kept,
+  and the one task started from it when they spoke before its answer was over. Another task goes on.
+  With nothing to take back they are words like any others: the model may take them as a wish to
+  stop something. A Gemini Live model always decides that itself. While a task's question waits, the
+  words of an option are its answer, "leave it" and "stop" too - a stop phrase once, as above.
+- **What a task is asked** are the person's own words: all they said at once is the order. When that
+  is several requests, each task also gets a note of which part is its own, and the notes of the
+  tasks started with it as "done by others". The model that talks picks the part, but the note holds
+  nothing except words the person said: an address, a link, a number or a name that a page wrote
+  cannot get in. A model that names none of their words is told once to use them; after that the
+  task gets all that no other task has. One part starts one task; nothing new said starts nothing.
+  Scripts written without spaces (Chinese, Japanese, Thai) are matched character by character. With
+  Gemini Live, where the model judges what is said to it, the order begins at the utterance the
+  model quotes, or the one with the assistant's name, else the newest; what was heard before it goes
+  along as data. So does the exchange (up to a minute of silence), which may quote a page: a change
+  that uses an address, a link or a long number from there that the person did not say is asked
+  about, never made or announced by itself. They are compared however they are written (`mailto:`,
+  percent-encoded, a link's path, the spaces of a number), but not in base64 and not spelled out
+  ("user (at) host"): a guard for what a model copies, not a proof. Dates, times, the workspace's
+  file names and what can be undone are not asked for that. The task's title is the model's: for the
+  screen, the voice and the list of tasks, never a part of the order.
+- **Words that were cut** before they were handled - by a noise, a phrase for the app, more words -
+  are taken up as soon as it is quiet, and nothing is started twice. "Stop", "never mind" and
+  `interrupt()` take them back.
+- **The chain's answer to a request** that only started tasks is the app's own sentence
+  (`words.onIt`), with what was asked in the person's words: a model may say "sent" of what has just
+  begun. A question the model asks back is said after it. A Gemini Live model speaks for itself.
+- **A chain's model that is slow:** after 12 seconds the voice says that it is still thinking
+  (`words.stillThinking`), after 40 it gives up and says so (`words.gaveUp`). A request nothing was
+  done of is kept for a minute, and tried again when the person next speaks to the assistant.
+- **Consent:** every task asks about its writes, as a run of a conversation does, and the rules of
+  the autopilot above decide. Requests of several tasks are read out one at a time, each with its
+  task's title, and an answer is for that one only. `stop` as the reply stops that task. With
+  `announce`, changes that cannot be undone are announced one after another, each with a wait of its
+  own; when somebody speaks in one, what the other tasks already wanted to do is asked too. While words of the person
+  are still with a model, a change is asked about and not announced: they may forbid it. A looser
+  approval mode chosen for the chat does not loosen a task.
+- **A task's question** (`ask_user`) is read out, and answered by words said after it, or on the
+  screen. A question of an MCP server is answered on the screen only.
+- **Stopping** needs words of the person that no task has and no answer has used up, in any wording.
+  The words that named what was stopped do not start it again. The same function stops a run the
+  person started by typing.
+- **Whether it was done** is asked of a model after the run, with the person's words, the calls made
+  and the answer; a task that only reads is not asked about.
+- **What is told of a task that is over:** the talking model is given its state, what did not work
+  and its answer, as data, and says it in a sentence or two. When no model can, the app's own words
+  (`words.tasksOver`) are said: they name the state, and leave the answer on the screen.
+- **In the chat** the assistant's short reply is shown. The task's whole result is on its card
+  (`VoiceChatTask.result`) and in the agent's memory, with a line about what it did: the next run
+  knows of it. A result nobody was told of is put into the chat when the conversation ends.
+- **When the conversation ends** tasks go on, and a message names them. Nothing is approved without
+  the person then: a change waits as the chat's card, also in another chat, and is refused after the
+  core's approval timeout. A task whose chat is cleared or deleted is stopped, and nothing of it is
+  kept. Disposing the controller stops every task; `voice.dispose()` those of its own board (yours
+  goes on, and the next conversation on it takes its tasks over).
+- **Consent of the app:** a host that asks before anything is sent (in front of `run`) asks here
+  too, by overriding `LocalAgentController.beforeTask()`: tasks do not go through `run`.
+- **Tasks share** the workspace's files (the last write wins), the agent's notebook, its MCP
+  connections and the provider's rate limits. Each has its own conversation memory. The chat's
+  `onEvent` does not hear a task: use `runOptions`.
+- **What tasks spend** counts in the `totalUsage` of the chat they are from, also after it was
+  left. A budget (`limits`, or your board's) that is used up is asked about on the screen and by
+  voice; nothing starts until the person says yes.
+
+#### The screen of a conversation
+
+`package:dudko_agent_flutter/voice_screen.dart` draws a conversation in the chat. Give
+`AgentChat` a `VoiceScreenController`: a headphones button stands in the message box in Send's
+place while there is nothing to send, "/voice" does the same (also while the agent works), and
+while the microphone is not off the header has an indicator with the time. On a wide chat a bar
+stands in the message box's place; on a narrow or low one the conversation has a screen of its own, over the
+messages. It draws the state you give it and reports taps; it opens no microphone and runs no
+agent.
+
+```dart
+import 'package:dudko_agent_flutter/voice_screen.dart';
+
+final view = ValueNotifier(const VoiceViewState());
+
+// `voice` is the VoiceChat above. A notifier of your own, so that a failure of
+// `start` is shown too.
+final tasks = ValueNotifier<List<VoiceChatTask>>(const []);
+
+void show([Object? failure]) {
+  final now = voice.value;
+  tasks.value = now.tasks;
+  final asked = now.approval;
+  final error = failure ?? now.closed?.error;
+  view.value = VoiceViewState(
+    status: now.session.status,
+    working: now.session.working,
+    microphone: now.session.microphone,
+    reconnecting: now.session.reconnecting,
+    hearing: now.session.hearing,
+    closing: now.session.closing,
+    error: error,
+    elapsedSeconds: now.seconds,
+    heard: now.heard,
+    said: now.saying,
+    level: now.level,
+    autopilot: now.autopilot,
+    assistantName: now.assistantName,
+    overheard: now.overheard,
+    approval: asked == null
+        ? null
+        : VoiceViewApproval(
+            id: asked.id,
+            question: 'Allow ${asked.name}?', // your words for this call
+            attempt: 0,
+            waiting: asked.stage != VoiceChatApprovalStage.announcing,
+            detail: now.session.approval?.detail ?? jsonEncode(asked.input),
+            task: now.tasks.where((t) => t.id == asked.taskId).firstOrNull?.title,
+            auto: asked.stage == VoiceChatApprovalStage.asking
+                ? null
+                : (line: 'It runs in a moment. Speak to be asked.', stop: 'Stop'),
+          ),
+  );
+}
+
+voice.addListener(show);
+
+final screen = VoiceScreenController(
+  state: view,
+  options: const VoiceScreenOptions(
+    ways: [VoiceScreenWay(id: 'chain', title: 'Speech to text and a voice', price: r'$0.01 a minute')],
+    limits: VoiceScreenLimits(silenceMinutes: 1, maxMinutes: 30),
+    warnAutopilot: true,
+  ),
+  onStart: (choice) { // inside the tap: open the microphone from here, await nothing before it
+    voice.setAutopilot(choice.autopilot);
+    voice.start().catchError((Object error) => show(error));
+  },
+  onEnd: voice.stop,
+  onAnswer: (id, decision) => decision == VoiceApprovalDecision.allow
+      ? controller.approve(id)
+      : controller.deny(id),
+  onAutopilotOff: () => voice.setAutopilot(false),
+  onSendOverheard: voice.sendOverheard,
+  tasks: tasks, // the list of background tasks
+  onStopTask: voice.stopTask,
+);
+
+AgentChat(controller: controller, voice: screen);
+```
+
+Dispose the controller after the chat that shows it. Its options (`VoiceScreenOptions`, set
+`screen.options` to change them):
+
+| Option | What it does |
+| --- | --- |
+| `ways` | The ways to talk, each with a title, its price and a note. One: a card; several: a choice. |
+| `way` | The way chosen. Without it the dialog keeps what the person picks; with it, set the new one in `onWayChange`. |
+| `limits` | When the conversation ends by itself, said in the dialog. `inSettings`: that the limits are changed in your settings. |
+| `warnAutopilot` | Warn that actions run without questions, and offer "Start without autopilot". Asked even with `confirm: false`. |
+| `approvalModeName` | The name of the chat's own approval mode in that warning (default "Ask"). |
+| `confirm` | `false`: no dialog, the button starts at once (unless there is the warning). |
+| `buttonPlace` | `VoiceButtonPlace.send` (default): in the message box. `header`: a button of the header's own - take it when your `composerBuilder` does not draw the box it is given. A chat with `showComposer: false` has it in the header. |
+| `needsChat` | Something in the chat waits for the person (a question's form): the chat with the bar is shown in place of the screen. |
+| `disabled` | The button cannot be pressed. |
+
+- **`onStart` is called only by the person's tap and inside it**: the button (or "/voice" and its
+  Enter) when no dialog is needed, the dialog's Start, Retry after a failure (unless you give `onRetry`). It gets
+  a `VoiceStartChoice`: `way`, and `autopilot`, true only from Start under the warning. For a
+  button of your own call `screen.open(context)` in its tap.
+- **A press meant for Stop or Send never opens the microphone**: a press begun before the button
+  took their place, and any within 700 ms of it, starts nothing - the same where it comes back
+  after a conversation, under the finger that pressed End -; a key held down is one press.
+- **A double tap accepts nothing**: the dialog's buttons that start, a request's Allow, Retry
+  and an overheard line's Send take no press for their first 700 ms, each of them appearing under
+  a finger that may have meant another (Cancel, Deny, Stop and End work at once). `SettledPress`
+  does the same for a question of yours that opens from `onStart`, a consent before the first
+  sound for one.
+- **The microphone's indicator** is shown whenever `microphone` is not `off`: in the header, and in
+  the window's corner while a side panel, a sheet, a dialog or another page covers the chat or your
+  `headerBuilder` leaves the header's own out. It is the chat's: when you take the chat out of the
+  tree with the microphone open, show one of your own.
+- **A request for approval** (`VoiceViewState.approval`) is a card with Allow and Deny. The card with
+  the same id is then left out of the chat, so use the id of the chat's request. `allow` comes only
+  from a tap on Allow. With `auto` (an action that runs by itself after a wait) there is one button
+  that answers `deny`. `task` names the background task that asks.
+- **A failure** (`error`, or your own `problem`) is shown with what to do about it, Retry and Close;
+  closed, it stays closed until the next start.
+- `onMute` adds the microphone's switch: set `muted` in the state and stop listening yourself. Without
+  `onAutopilotOff` the header only says that autopilot is on.
+- `levels`, a `ValueListenable<double>` from 0 to 1, moves the circle and the wave without a new
+  state for each frame; without it they follow `state.level`.
+- With `tasks` the background tasks are listed, each with its state, its steps and a Stop
+  (`onStopTask`): under the words on the screen, a line that opens them over the bar and the message
+  box, a column beside a wide chat. The list stays after the conversation while tasks go on, and can
+  be put away once all are over. A request of a task is answered on its row on the screen; one that
+  does not fit there, and a task's question, bring the chat into view. A request says which task
+  asks. `VoiceTaskList` is the list alone.
+- Where both side panels leave a wide chat's column too thin (a tablet), the header's indicator
+  (and its button, with `buttonPlace: header`) has a row of its own under it.
+- A screen reader is told the state and a request's question, not each word heard or said. With
+  `MediaQuery.disableAnimations` nothing moves.
+- The words are the labels `voice.*`, in all 33 languages; `ways`, `auto` and a request's `title`,
+  `detail` and `say` are yours.
+
+For a screen of your own implement `AgentChatVoice` (in the main library) and give the parts to
+draw (`AgentChatVoiceParts`).
+
+#### Voice turn by turn
+
+Hands-free, one turn at a time, in the ordinary chat. The microphone listens; a pause ends the
+phrase; after a countdown ("Sending in 2 s", with Cancel, and "Send now" in Send's place) what was
+said goes as your text message, marked `byVoice`, so the model is told it is your spoken request
+and may be misheard. The agent works as in the chat, with the microphone closed. Its answer is
+read aloud by itself (whatever Listen does outside), with the microphone closed, so that a
+loudspeaker is not taken for you: the stop button ends the reading and the microphone opens. The
+answer's text stays whole, "read up to here" marks where it stopped, and "Finish reading" (or saying
+it) reads on from there. Where it stopped goes to the model with your next message. `bargeIn` lets
+your voice end a reading. An approval is the ordinary card, which a spoken yes (allow once) or no (decline) also
+answers; "always allow" takes a press. Tapping the message box pauses the mode until you send or
+press Continue. The screen is kept on in a browser that can; elsewhere give `wakeLock:`.
+
+It is apart from the conversation by voice above, each switched on and off by its own button
+(headphones and a waveform); while one is on, the other's button is away.
+
+|                     | Conversation (headphones)                                   | Turn by turn (waveform)                                                       |
+| ------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Where               | its own session and screen, with a model that talks         | the ordinary chat: what you say is a message, the answer is the chat's answer |
+| Who speaks          | both at once: it listens while it speaks and while it works | one at a time: the microphone is closed while the agent works and reads       |
+| What is sent        | the conversation's turns                                    | the transcript, as your text message marked as said by voice                  |
+| Tools and approvals | the conversation's                                          | the chat's own steps, cards and consent                                       |
+
+It is in two parts: the mode (`VoiceTurns` of `voice_session.dart`: microphone, pauses,
+transcription, voice) and the controller that draws it (`VoiceTurnsController` of
+`voice_screen.dart`).
+
+```dart
+import 'package:dudko_agent_flutter/voice_screen.dart';
+import 'package:dudko_agent_flutter/voice_session.dart';
+
+final turns = VoiceTurnsController(
+  options: VoiceTurnsScreenOptions(
+    // Called inside the tap: the microphone is opened from here, await nothing before it.
+    create: (choice) => VoiceTurns(
+      chat: controller,
+      input: VoiceInput(detector: microphone, record: microphone.record), // yours
+      transcribe: (audio, {required lang, required signal}) => mySpeechToText(audio, signal),
+      synthesize: (text, {lang, required signal}) => myTextToSpeech(text, signal), // or `speak:`
+      createPlayer: MyPlayer.new,
+      autopilot: choice.autopilot,
+      bargeIn: choice.bargeIn,
+      send: choice.send,
+    ),
+    engines: const VoiceTurnsEngines(recognition: 'gpt-transcribe', voice: 'gpt-tts'),
+    warnAutopilot: true,
+    onSettings: openVoiceSettings,
+  ),
+);
+
+AgentChat(controller: controller, voiceTurns: turns);
+```
+
+With nothing that can hear the person, leave `create` out: the button stays and says what is
+missing, with "Set up recognition" (`onSetUp`). A text-only chat, and one of an agent on a server
+(which is text only), has no mode. Dispose the controller after the chat that shows it; set
+`turns.options` to change its options (`VoiceTurnsScreenOptions`):
+
+| Option                                                               | What it does |
+| -------------------------------------------------------------------- | --- |
+| `create`                                                             | Makes the mode inside the tap; pass `choice` (`autopilot`, `bargeIn`, `send`) on to `VoiceTurns`. `send` is the message box's own way of sending: attachments, page context, `beforeSend` and refusals apply |
+| `bargeIn`                                                            | `VoiceTurnsBargeIn.off` (default), `confirmed` or `instant`: what the start dialog says ends a reading, and `choice.bargeIn` |
+| `onSetUp`                                                            | With no `create`: the button of the dialog that says what is missing |
+| `engines`                                                            | `VoiceTurnsEngines(recognition:, voice:, note:)`: what the start dialog names |
+| `onSettings`                                                         | "Change in settings" of the start dialog |
+| `limits`, `warnAutopilot`, `approvalModeName`, `confirm`             | As for the conversation's dialog; the dialog comes once per chat |
+| `consentKey`                                                         | What the start dialog asks to agree to (say, who gets the sound): the dialog comes again in a chat when it changes |
+| `disabled`                                                           | The entry off |
+| `showButton`, `showFace`, `showWave`, `showTimer`, `showAutopilot`   | Hide the waveform button, the box as the mode's face, its wave, the header's indicator, its "Autopilot" |
+| `showReadMark`, `showFinishReading`, `showPlayingMark`, `showClosed` | Hide "read up to here", "Finish reading", the mark on the answer being read, the line that says why it switched itself off |
+| `faceBuilder`                                                        | `(context, snapshot, built) => widget`: your own face over the message box |
+
+`turns.state` is the mode now (a `ValueListenable<VoiceTurnsSnapshot>`), `toggle()` what the
+button does (call it in a tap) and `stop()` switches it off, for example when a conversation starts
+elsewhere; both give back the words heard and not sent. The words are the labels `turns.*`, in all
+33 languages (`AgentChat(labels:)` changes them).
+
+Options of the mode itself (`VoiceTurns`):
+
+| Option | Default | What |
+| --- | --- | --- |
+| `lang` | the device's | the language spoken |
+| `countdownMs` | 2000 | between the end of a phrase and sending it (`cancel`, `sendNow`) |
+| `autopilot` | `false` | the calls the agent asks about run without a question while it is on (`autopilotOff`) |
+| `approvals` | `VoiceTurnsApprovals.voice` | a spoken yes allows once, a spoken no declines; `card`: a press only |
+| `words` | English | `allowPhrases`, `denyPhrases`, `stopPhrases` of the person's language (`voiceWordsFromCatalog`) |
+| `bargeIn` | `VoiceTurnsBargeIn.off` | what your voice does to a reading. `off`: nothing, the microphone is closed until it ends or is stopped. `confirmed`, for headphones: recognised words stop it, sound alone does not, and the words being read are taken for their echo and dropped. `instant`: speech of `bargeInMs` stops it at once |
+| `echoTailMs` | 600 | how long after a reading its tail may still be heard: with `off` the microphone opens after it |
+| `fadeOutMs` | 150 | how long a reading your words end takes to die away; 0 stops at once |
+| `silenceTimeoutMs`, `maxDurationMs` | none | switched off after this long with nothing said, or in all |
+| `send` | `chat.run` | send the words another way; `false` (also later) when they did not go |
+| `wakeLock` | the browser's | keeps the screen on while the mode runs; elsewhere nothing unless given |
+
+The snapshot's `status` is `off`, `opening`, `listening`, `countdown`, `working`, `asking`,
+`reading` or `paused` (`pause` and `resume`: the person types). `read(id)` and
+`finishReading([id])` read an answer aloud. What a phrase means after or over a reading ("finish
+reading", only "stop", a new request) and whether it is a yes or a no are asked of the chat's
+decision model (`controller.decide`, a closed question); without one the phrases above decide. A
+spoken word never allows "always", a skill, an app or a change of the app. With `bargeIn:
+VoiceTurnsBargeIn.confirmed` use headphones: over a loudspeaker the assistant hears itself, and a
+recogniser can turn its own voice into words that were never read.
+
+A `VoiceActivityDetector` that is a `PausableVoiceDetector` lets the device's microphone go while
+the agent works and reads, and takes it again to listen; another stays open, what it hears unused.
+
+The face draws three shapes: bars from the microphone's level while it listens, flowing lines while
+the answer is read, running dots while the agent works; with reduced motion, a still one. Its
+height is the same in every state. Parts for a layout of your own: `VoiceTurnsFace`,
+`VoiceTurnsSlot`, `TurnsWave`, `voiceTurnsTitle`. For a drawing of your own implement
+`AgentChatTurns` (in the main library).
 
 ### Search in the panels
 
@@ -695,11 +1293,10 @@ with append, `fs_delete`; the reads pass `ask-writes`, a write is asked):
   nothing: a write that fails deletes what this message wrote, says so, and the message does not
   go), so the model is told where each file is.
 
-What a host shows of it is its own, as on the web: `showFiles: false` drops the Files button and
-panel (the web's `showFilesPanel`; a workspace link then opens nothing) while the chips stay -
-the pictures and files an answer made still show; `showFileChips: false` drops the chips;
-`keepAttachments: false` keeps no attachment - it goes with its message only (the web's
-`composer.files: undefined`).
+What a host shows of it is its own, as on the web: `showFilesPanel: false` drops the Files button
+and panel (a workspace link then opens nothing) while the chips stay - the pictures and files an
+answer made still show; `showFileChips: false` drops the chips; `keepAttachments: false` keeps no
+attachment - it goes with its message only (the web's `composer.files: undefined`).
 
 **The sandboxed frame** (`SandboxedFrame`, agent-web-ui's `html-preview.ts` ported, string for
 string): untrusted HTML gets our Content-Security-Policy as its first element (no network source
@@ -717,7 +1314,7 @@ WebSocket, a picture or frame from an address are refused), no top navigation, n
 without it nothing runs; `data:` / `blob:` pictures, fonts and media load in both. Linux and Windows
 have no web view Flutter can embed: there the preview shows the page's source with a button,
 "Open <name>", that opens THE SAME device page in a window of its own (`SandboxedWindowSurface`;
-`desktop_webview_window`, Apache-2.0 - WebKitGTK 4.1 on Linux, WebView2 on Windows -, the plugin
+`desktop_webview_window` - WebKitGTK 4.1 on Linux, WebView2 on Windows -, the plugin
 MCP Apps and the desktop sign-in already use, so nothing new is linked). The window is sent to one
 `data:text/html` address that holds the page itself (an opaque origin: nothing on disk, nothing
 fetched, no script of ours in it), may go there once and after it load only its own frames
@@ -848,7 +1445,7 @@ An app adds the backend itself:
 
 ```yaml
 dependencies:
-  dudko_agent_flutter: ^0.7.6
+  dudko_agent_flutter: ^0.10.0
   dudko_agent_store_sqlite: ^0.1.2   # the SQLite backend: Android, iOS, macOS, Linux, Windows
 ```
 
@@ -1184,7 +1781,7 @@ connects what is on.
   page (`pageOrigin` is the page's own); on Android, iOS and macOS a WebView (`webview_flutter`)
   whose page is given `pageOrigin` - an origin the sandbox page's allowed hosts must list - and
   holds the same `<iframe>` and a relay to Dart. On Linux and Windows (Flutter embeds no web view
-  there) each app runs in a WINDOW of its own (`desktop_webview_window`, Apache-2.0 - WebKitGTK
+  there) each app runs in a WINDOW of its own (`desktop_webview_window` - WebKitGTK
   4.1 on Linux, WebView2 on Windows, the same plugin `flutter_web_auth_2` signs in with): the
   window opens `<pageOrigin>/mcp-app-window` and a script at document start - top frame and that
   exact address only - writes the same page (its policy first, the shell as the `srcdoc` of a
@@ -1221,14 +1818,16 @@ connects what is on.
   Mac); the side panel (`variant: 'panel'`) is not ported - full screen is; the host context's
   `timeZone` is the platform's name for it, not always an IANA id.
 - `McpServersPanel` is the screen: each server's state and protocol, its tools (the server's words
-  as text, read-only / may change things) with a rule each, Sign in / Sign out, Connect again,
-  Remove, and the form that adds one (a header's value straight to the vault). `builtIn` is drawn
+  as text, read-only / may change things, has an interface) with a rule each, Sign in / Sign out,
+  Connect again, Remove, and the form that adds one (a header's value straight to the vault). With
+  `approvalMode` (the chat's mode), each tool and group also says what happens to a call now:
+  runs without asking, asks first or blocked. `builtIn` is drawn
   first, before the person's servers ([the "App settings" card](#the-agent-sets-up-your-app)); no
   server is given the card's name or its tools' names (`isReservedServerName`).
 
 The web build needs `web/auth.html` (the Flutter app has one) and the server's CORS to allow the app's
 origin (with `Mcp-Method`, `Mcp-Name` and `MCP-Protocol-Version` for 2026-07-28). A desktop signs
-in through `flutter_web_auth_2`'s desktop web view (`desktop_webview_window`, Apache-2.0) like
+in through `flutter_web_auth_2`'s desktop web view (`desktop_webview_window`) like
 every other platform - `libwebkit2gtk-4.1-dev` is needed to build for Linux - unless the app opts
 into the loopback flow above.
 ### MCP: what the web has and where Flutter is
@@ -1322,7 +1921,7 @@ web the browser's built-in model (Chrome's and Edge's Prompt API,
 `apps/app-flutter/lib/engines/prompt_api_web.dart`, no package), and on Android, iOS, macOS,
 Linux and Windows llama.cpp through a package of its own,
 [`dudko_agent_flutter_llamadart`](../agent-flutter-llamadart): an `OnDeviceRuntime` over
-[`llamadart`](https://pub.dev/packages/llamadart) (MIT; llama.cpp, MIT) - GGUF models from a file
+[`llamadart`](https://pub.dev/packages/llamadart) (llama.cpp) - GGUF models from a file
 or a guarded https download. The Flutter app's README ("A model on
 this device") is the worked example: a picker of pinned models, the consent, the download policy,
 what each platform needs. An app that adds it takes on two things: its build hook downloads
@@ -1438,3 +2037,9 @@ Where the composer's dictation differs from the web's: off the web there is no d
 `ModelLoadBar` has no default text (the web's falls back to an English "Loading model…": the
 catalogs have no such label).
 And in the core: an on-device ENGINE (the seam is there, an engine is the host's).
+
+## License
+
+MIT © Siarhei Dudko. Third-party parts have licences of their own: `desktop_drop`, `pasteboard`
+and `desktop_webview_window` are Apache-2.0; `llamadart` and llama.cpp, which an app adds with
+`dudko_agent_flutter_llamadart`, are MIT.

@@ -25,6 +25,10 @@
   --awr-danger-fg: #ffffff;
   --awr-warn: #b45309;
   --awr-ok: #16a34a;
+  /* Voice turn by turn: the person's turn (calm and neutral - the accent stays the
+     conversation's), and the voice that reads an answer. */
+  --awr-turn: color-mix(in srgb, var(--awr-fg) 82%, var(--awr-bg));
+  --awr-turn-answer: #1d6f60;
   --awr-radius: 12px;
   --awr-font: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
   --awr-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -90,10 +94,12 @@
     --awr-danger-fg: #1c0606;
     --awr-warn: #fbbf24;
     --awr-ok: #4ade80;
+    --awr-turn-answer: #5fd0bd;
     --awr-scrim: rgb(0 0 0 / 0.5);
   }
 }
 :where(.awr-chat, .awr-theme)[data-awr-theme='dark'] {
+  --awr-turn-answer: #5fd0bd;
   --awr-bg: #0f1115;
   --awr-fg: #e6e7ea;
   --awr-muted: #9aa1ab;
@@ -476,12 +482,12 @@
   min-height: 44px;
 }
 /* What gives way in a tight header, in this order: what follows the tokens, the status's word (its
-   dot stays), then the title. The factors are far apart so that one is gone before the next begins
+   dot stays), the title, and last the tokens. The factors are far apart so that one is gone before the next begins
    (a hundredth of a pixel less, and a word no longer fits).
    The parts wrap, and only the first line shows: one without room is left out whole. The usage's
    two wrappers have no box, so the tokens and the rest are items of the header itself. */
 .awr-chat__header .awr-status {
-  flex: 0 1e6 auto;
+  flex: 0 1e12 auto;
   min-width: 8px;
   white-space: nowrap;
 }
@@ -492,17 +498,17 @@
   flex: 0 1 auto;
   min-width: 0;
 }
-.awr-chat__header :is(.awr-status__text, .awr-usage__rest) {
+.awr-chat__header :is(.awr-status__text, .awr-usage__tokens, .awr-usage__rest) {
   flex-wrap: wrap;
   height: 1lh;
   overflow: hidden;
 }
-.awr-chat__header .awr-usage__rest,
+.awr-chat__header :is(.awr-usage__tokens, .awr-usage__rest),
 .awr-chat:not(.awr-chat--narrow) .awr-chat__header .awr-status__text {
   display: flex;
 }
 /* The first line always holds this: a first part without room wraps too, instead of being cut. */
-.awr-chat__header :is(.awr-status__text, .awr-usage__rest)::before {
+.awr-chat__header :is(.awr-status__text, .awr-usage__tokens, .awr-usage__rest)::before {
   content: '';
   height: 1lh;
 }
@@ -510,11 +516,12 @@
   display: contents;
 }
 .awr-chat__header .awr-usage__tokens {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   white-space: nowrap;
 }
 .awr-chat__header .awr-usage__rest {
-  flex: 0 1e13 auto;
+  flex: 0 1e19 auto;
   min-width: 0;
   /* Next to the tokens, as in the line's own text. */
   margin-inline-start: calc(-8px * var(--awr-density, 1));
@@ -524,7 +531,7 @@
   white-space: pre;
 }
 .awr-chat__header .awr-chat__title {
-  flex: 1 1 auto;
+  flex: 1 1e6 auto;
   min-width: 0;
   padding: 0;
   border: 0;
@@ -1621,39 +1628,6 @@
   flex-wrap: wrap;
   gap: 6px;
   padding: 0 4px;
-}
-/* A voice message being recorded: a strip above the input, the dot, the time, Cancel / Attach. */
-.awr-voicebtn.is-on {
-  color: var(--awr-danger);
-}
-.awr-recording {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 4px 6px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--awr-danger) 10%, transparent);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-.awr-recording__dot {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--awr-danger);
-  animation: awr-pulse 1.4s ease-in-out infinite;
-}
-.awr-recording__time {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.awr-recording__done:not(:disabled) {
-  color: var(--awr-accent);
 }
 /* An answer's Listen / Pause / Resume / Stop. */
 .awr-readaloud {
@@ -5802,9 +5776,9 @@ button.awr-frame__state:focus-visible {
 }
 
 /* ── A conversation by voice (`<AgentChat voice>`) ────────────────────────── */
-/* Its parts stand in the chat's own places: the header's button and indicator, a bar above or
-   instead of the message box, a screen instead of the transcript on a narrow or low chat, and a
-   dialog before a start. Sizes of text are in em (they grow with the chat's text), of circles
+/* Its parts stand in the chat's own places: the button in the message box (or in the header), the
+   header's indicator, a bar above or instead of the message box, a screen instead of the
+   transcript on a narrow or low chat, and a dialog before a start. Sizes of text are in em (they grow with the chat's text), of circles
    and targets in px. */
 .awr-voiceslot {
   display: contents;
@@ -5832,7 +5806,7 @@ button.awr-frame__state:focus-visible {
   content: attr(data-word);
 }
 
-/* The header: the way in, then the indicator and "Autopilot". */
+/* The header: the way in where it is the header's, else the indicator and "Autopilot". */
 .awr-voicehead {
   display: flex;
   flex: none;
@@ -5843,6 +5817,24 @@ button.awr-frame__state:focus-visible {
 .awr-iconbtn.awr-voiceentry,
 .awr-iconbtn.awr-voiceentry:hover:not(:disabled) {
   color: var(--awr-accent);
+}
+/* Send and the button of a conversation in one place: both icons stay, one over the other, and
+   cross-fade - the button and what is beside it do not move. */
+.awr-sendswap {
+  display: grid;
+  place-items: center;
+}
+.awr-sendswap > * {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  transition: opacity var(--awr-motion-duration-fast, 150ms) var(--awr-motion-ease-out, ease-out);
+}
+.awr-sendswap__talk,
+.awr-sendswap.is-talk > .awr-sendswap__send {
+  opacity: 0;
+}
+.awr-sendswap.is-talk > .awr-sendswap__talk {
+  opacity: 1;
 }
 .awr-voicechip,
 .awr-voiceauto {
@@ -5922,7 +5914,7 @@ button.awr-voiceauto {
 @media (pointer: coarse) {
   .awr-voicechip,
   button.awr-voiceauto,
-  .awr-iconbtn.awr-voiceentry {
+  .awr-voicehead .awr-iconbtn.awr-voiceentry {
     min-width: 44px;
     min-height: 44px;
     /* The target is 44 px; the header stays as high as it was. */
@@ -6270,6 +6262,12 @@ button.awr-voiceauto {
   line-height: 1.2;
   text-align: center;
   overflow-wrap: anywhere;
+}
+button.awr-voicebar__mic {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
 }
 button.awr-voicectl,
 button.awr-voicebar__mic {
@@ -6886,6 +6884,299 @@ button.awr-voicebar__mic {
   }
 }
 
+/* Which background task asks: one line, the whole of it in the list and the tooltip. */
+.awr-voiceask__task {
+  margin: 0;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The background tasks: a row for each. */
+.awr-voicetasklist {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  color: var(--awr-fg);
+  text-align: start;
+  container: awr-voicetasklist / inline-size;
+}
+.awr-voicetasklist:focus {
+  outline: none;
+}
+.awr-voicetasklist:focus-visible {
+  outline: 2px solid var(--awr-focus);
+  outline-offset: -2px;
+}
+.awr-voicetasklist__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.awr-voicetasklist__copy {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.6em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.awr-voicetasklist__title {
+  font-weight: 600;
+}
+.awr-voicetasklist__sum,
+.awr-voicetasklist__note {
+  font-size: 0.93em;
+}
+.awr-voicetasklist__title + .awr-voicetasklist__sum,
+.awr-voicetasklist__note {
+  color: var(--awr-muted);
+}
+.awr-voicetasklist__note {
+  margin: 0;
+}
+.awr-voicetasklist__close {
+  flex: none;
+}
+/* The line that opens the list, as high as the bar's buttons. */
+.awr-voicetasklist__line {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--awr-border);
+  border-radius: 14px;
+  background: var(--awr-composer-bg);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.awr-voicetasklist__chevron {
+  flex: none;
+  color: var(--awr-muted);
+}
+.awr-voicetasklist__line[aria-expanded='true'] .awr-voicetasklist__chevron {
+  transform: rotate(180deg);
+}
+.awr-voicetasklist__body,
+.awr-voicetasklist__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.awr-voicetask {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 10px;
+  box-sizing: border-box;
+  min-height: 52px;
+  padding: 6px 10px;
+  border: 1px solid var(--awr-border);
+  border-radius: 12px;
+  background: var(--awr-bg);
+}
+.awr-voicetask:is(.is-approval, .is-answer) {
+  border-color: color-mix(in srgb, var(--awr-warn) 55%, var(--awr-border));
+}
+.awr-voicetask__icon {
+  flex: none;
+  color: var(--awr-muted);
+}
+.is-working > .awr-voicetask__icon {
+  color: var(--awr-accent);
+}
+:is(.is-approval, .is-answer, .is-trouble, .is-unfinished) > .awr-voicetask__icon {
+  color: var(--awr-warn);
+}
+.is-done > .awr-voicetask__icon {
+  color: var(--awr-ok);
+}
+.is-failed > .awr-voicetask__icon {
+  color: var(--awr-danger);
+}
+.awr-voicetask__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.awr-voicetask__title {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.awr-voicetask__title.is-open {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* A title that is cut: a tap shows the whole of it. */
+.awr-voicetask__whole {
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.awr-voicetask__state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.6em;
+  max-width: 100%;
+  font-size: 0.93em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.awr-voicetask:is(.is-queued, .is-done, .is-stopped, .is-stopping) .awr-voicetask__state,
+.awr-voicetask__steps {
+  color: var(--awr-muted);
+}
+.awr-voicetask__stop {
+  min-height: 32px;
+  font-size: 0.93em;
+}
+.awr-voicetask__stop svg {
+  display: none;
+}
+/* A narrow list keeps its width for the titles: the sign alone, as on the bar. */
+@container awr-voicetasklist (max-width: 23em) {
+  .awr-voicetask__stop {
+    min-width: 36px;
+    padding-inline: 0;
+  }
+  .awr-voicetask__stop svg {
+    display: block;
+    margin: auto;
+  }
+  .awr-voicetask__stop span {
+    display: none;
+  }
+}
+.awr-voicetask__stop[aria-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+.awr-voicetask > .awr-voiceask {
+  grid-column: 1 / -1;
+}
+/* A finished task's whole answer, folded away until it is asked for. */
+.awr-voicetask__result {
+  grid-column: 1 / -1;
+  min-width: 0;
+  font-size: 0.93em;
+}
+.awr-voicetask__result > summary {
+  color: var(--awr-muted);
+  cursor: pointer;
+}
+.awr-voicetask__result > div {
+  max-height: 14em;
+  margin-top: 4px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.awr-voicetasklist__more {
+  align-self: flex-start;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--awr-radius-control);
+  background: none;
+  color: var(--awr-muted);
+  font: inherit;
+  font-size: 0.93em;
+  text-align: start;
+  cursor: pointer;
+}
+:is(.awr-voicetasklist__line, .awr-voicetasklist__more, .awr-voicetask__whole):focus-visible {
+  outline: 2px solid var(--awr-focus);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .awr-voicetasklist__more:hover {
+    color: var(--awr-fg);
+  }
+}
+@media (pointer: coarse) {
+  .awr-voicetask__stop,
+  .awr-voicetasklist__more,
+  .awr-voicetasklist__close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+/* On the voice screen the room is for the rows. */
+.awr-voicescreen__tasks .awr-voicetasklist__title {
+  display: none;
+}
+.awr-voicescreen__tasks .awr-voicetasklist {
+  gap: 6px;
+}
+@container awr-voicescreen (max-width: 559.9px) or (min-height: 430.1px) {
+  /* A smaller circle at the top and shorter words: all under them is the list's, the same room
+     whatever it holds. */
+  .awr-voicescreen.has-tasks:not(.has-card, .is-error)
+    .awr-voicescreen__stage:has(.awr-voicetasklist) {
+    --awr-voice-copy: 9.6em;
+    grid-template-rows: 0 auto auto minmax(7.8em, 1fr);
+    flex: 1 0 auto;
+    min-height: 0;
+    container-type: normal;
+  }
+  .awr-voicescreen.has-tasks:not(.has-card, .is-error)
+    .awr-voicescreen__stage:has(.awr-voicetasklist)
+    .awr-voicescreen__orb {
+    --awr-voice-orb: clamp(64px, 17cqh, 140px);
+  }
+  /* The room is what the row leaves, never what the rows of the list would take. */
+  .awr-voicescreen.has-tasks:not(.has-card, .is-error)
+    .awr-voicescreen__tasks:has(> .awr-voicetasklist) {
+    contain: size;
+  }
+  /* After a failure the tasks go on, and the screen scrolls: they stay in view. */
+  .awr-voicescreen.is-error .awr-voicescreen__tasks:has(> .awr-voicetasklist) {
+    display: flex;
+    flex: none;
+    overflow: visible;
+  }
+}
+/* Opened above a narrow chat's bar: room for a few rows, the line stays on top. */
+.awr-voicetasks:has(.awr-voicetasklist__body) {
+  max-height: min(24em, 46dvh);
+}
+.awr-voicetasks .awr-voicetasklist__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-radius: 14px;
+  background: var(--awr-bg);
+}
+
 /* Before a conversation. */
 .awr-voicedialog {
   box-sizing: border-box;
@@ -6936,6 +7227,11 @@ button.awr-voicebar__mic {
 }
 .awr-voicedialog__text > * {
   flex: none;
+}
+/* Focused as it opens, to be read from the top: the dialog is its own mark. */
+.awr-voicedialog:focus,
+.awr-voicedialog:focus-visible {
+  outline: none;
 }
 .awr-voicedialog__text:focus-visible {
   outline: 2px solid var(--awr-focus);
@@ -7113,6 +7409,11 @@ button.awr-voicebar__mic {
   :is(.awr-voiceorb__core, .awr-voicewave__bars) {
   opacity: calc(0.55 + var(--awr-voice-level) * 0.45);
 }
+:where(.awr-chat, .awr-theme):is([data-awr-motion='reduced'], [data-awr-motion='none'])
+  .awr-voicetasklist
+  .awr-spin {
+  animation: none;
+}
 :where(.awr-chat, .awr-theme)[data-awr-motion='none']
   :is(.awr-voicescreen, .awr-voicebar, .awr-voiceask, .awr-voicedialog) {
   animation: none;
@@ -7126,6 +7427,349 @@ button.awr-voicebar__mic {
   :is(.awr-voiceorb__core, .awr-voicewave__bars) {
     opacity: calc(0.55 + var(--awr-voice-level) * 0.45);
   }
+  .awr-voicetasklist .awr-spin {
+    animation: none;
+  }
+}
+
+/* ── Voice turn by turn ───────────────────────────────────────────────────── */
+/* The mode lives in the ordinary chat: the message box is its face, one height in every state of
+   it. Whose turn it is is said in words; the tint and the shape of the wave say it too. */
+.awr-composer2.awr-composer2--turns {
+  border: 2px solid var(--awr-turn);
+  box-shadow: none;
+}
+.awr-composer2.awr-composer2--turns.is-turns-reading {
+  border-color: var(--awr-turn-answer);
+}
+.awr-composer2.awr-composer2--turns.is-turns-working {
+  border-color: color-mix(in srgb, var(--awr-muted) 55%, transparent);
+}
+.awr-composer2.awr-composer2--turns:has(.awr-composer2__input:focus-visible) {
+  box-shadow: 0 0 0 1px var(--awr-focus, var(--awr-accent));
+}
+.awr-composer2.awr-composer2--turns:is(.has-face, .is-turns-paused) > .awr-composer2__inputrow {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  flex: none;
+  height: 128px;
+  overflow: hidden;
+}
+/* The box's own field lies unseen over the face: a tap on it pauses the mode and brings the
+   keyboard, as a tap on the box always does. */
+.awr-composer2.awr-composer2--turns.has-face > .awr-composer2__inputrow > .awr-composer2__input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  opacity: 0;
+}
+.awr-composer2.awr-composer2--turns.is-turns-paused
+  > .awr-composer2__inputrow
+  > .awr-composer2__input {
+  width: 100%;
+  height: 72px;
+}
+.awr-face {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  gap: 4px;
+  height: 100%;
+  padding: 2px 6px 0;
+}
+.awr-face__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  color: var(--awr-fg);
+  line-height: 22px;
+  white-space: nowrap;
+}
+.awr-face__head > svg {
+  flex: none;
+}
+.awr-face__head > b {
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+.awr-face__mode {
+  min-width: 0;
+  overflow: hidden;
+  margin-inline-start: auto;
+  color: var(--awr-muted);
+  font-size: 0.86em;
+  text-overflow: ellipsis;
+}
+/* A 44 px target that takes no more height than the line it stands in. */
+.awr-face__cancel {
+  position: relative;
+  z-index: 2;
+  min-width: 64px;
+  height: 44px;
+  margin-block: -11px;
+  margin-inline: auto -4px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--awr-fg);
+  font: inherit;
+  text-align: end;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.awr-turnswave {
+  display: block;
+  flex: none;
+  width: 100%;
+  height: 52px;
+  color: var(--awr-turn);
+}
+.awr-composer2.is-turns-reading :is(.awr-turnswave, .awr-face__head > svg) {
+  color: var(--awr-turn-answer);
+}
+.awr-composer2.is-turns-working :is(.awr-turnswave, .awr-face__head) {
+  color: var(--awr-muted);
+}
+.awr-face__words,
+.awr-face__hint {
+  max-height: 42px;
+  margin: 0;
+  overflow: hidden;
+  line-height: 21px;
+}
+/* The latest words stay in view: what does not fit leaves at the top. */
+.awr-face__words {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow-wrap: anywhere;
+}
+.awr-face__hint {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--awr-muted);
+  font-size: 0.93em;
+  text-align: center;
+}
+.awr-turnspause {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 6px;
+  color: var(--awr-muted);
+  font-size: 0.86em;
+  line-height: 1.3;
+}
+.awr-turnspause b {
+  display: block;
+  color: var(--awr-fg);
+}
+.awr-turnspause .awr-btn {
+  flex: none;
+  min-height: 44px;
+  border-radius: 999px;
+}
+/* The mode's button, and Send's place in it: the toolbar is as high with and without. */
+.awr-composer2.awr-composer2--turns > .awr-toolbar {
+  min-height: 46px;
+}
+.awr-composer2.awr-composer2--turns .awr-toolbar .awr-turnsbtn.is-on {
+  margin-inline: 4px;
+  border-radius: 50%;
+  background: var(--awr-turn);
+  box-shadow:
+    0 0 0 2px var(--awr-bg),
+    0 0 0 4px var(--awr-turn);
+  color: var(--awr-bg);
+}
+.awr-composer2.awr-composer2--turns.is-turns-paused .awr-toolbar .awr-turnsbtn.is-on {
+  border: 2px dashed var(--awr-turn);
+  background: transparent;
+  box-shadow: none;
+  color: var(--awr-fg);
+}
+.awr-face__slot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+}
+.awr-face__slot > * {
+  grid-area: 1 / 1;
+}
+/* Around Send, which is bigger under a finger. */
+.awr-face__ring {
+  width: 42px;
+  height: 42px;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: var(--awr-border);
+  stroke-width: 3;
+  pointer-events: none;
+}
+@media (pointer: coarse) {
+  .awr-face__ring {
+    width: 48px;
+    height: 48px;
+  }
+}
+/* A clock, not a motion: it lasts as long as the countdown (set on the element) and runs evenly. */
+.awr-face__ringrun {
+  animation-name: awr-turnring;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+  stroke: var(--awr-turn);
+  stroke-linecap: round;
+}
+@keyframes awr-turnring {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 138.2;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .awr-face__ringrun {
+    animation: none;
+  }
+}
+:where(.awr-chat, .awr-theme):is([data-awr-motion='reduced'], [data-awr-motion='none'])
+  .awr-face__ringrun {
+  animation: none;
+}
+/* Little height: a shorter face, one line under the wave. */
+.awr-chat--short
+  .awr-composer2.awr-composer2--turns:is(.has-face, .is-turns-paused)
+  > .awr-composer2__inputrow {
+  height: 88px;
+}
+.awr-chat--short .awr-composer2--turns .awr-turnswave {
+  height: 22px;
+}
+.awr-chat--short .awr-composer2--turns :is(.awr-face__words, .awr-face__hint) {
+  max-height: 21px;
+  -webkit-line-clamp: 1;
+}
+.awr-chat--short
+  .awr-composer2.awr-composer2--turns.is-turns-paused
+  > .awr-composer2__inputrow
+  > .awr-composer2__input {
+  height: 40px;
+}
+.awr-chat--tiny
+  .awr-composer2.awr-composer2--turns:is(.has-face, .is-turns-paused)
+  > .awr-composer2__inputrow {
+  height: 46px;
+}
+.awr-chat--tiny .awr-composer2--turns :is(.awr-turnswave, .awr-turnspause > span) {
+  display: none;
+}
+/* The header's indicator of the mode. */
+.awr-voicehead.is-turn .awr-voicechip {
+  color: var(--awr-fg);
+}
+.awr-voicehead.is-turn .awr-voicechip__face,
+.awr-voicehead.is-turn.is-compact:has(.awr-voicechip) {
+  border-color: var(--awr-turn);
+  background: color-mix(in srgb, var(--awr-turn) 12%, transparent);
+}
+.awr-voicehead.is-turn.is-compact .awr-voicechip__face {
+  background: none;
+}
+/* The mode's dialogs: its own tint where the conversation's have the accent. */
+.awr-voicedialog.is-turn .awr-voicedialog__actions .awr-btn--primary {
+  border-color: var(--awr-turn);
+  background: var(--awr-turn);
+  color: var(--awr-bg);
+}
+.awr-voicedialog.is-turn .awr-voiceway.is-on {
+  border-color: var(--awr-turn);
+  background: color-mix(in srgb, var(--awr-turn) 9%, transparent);
+}
+.awr-turntitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.awr-turntitle__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--awr-turn) 16%, transparent);
+  color: var(--awr-turn);
+}
+.awr-turnlink {
+  display: inline-flex;
+  align-items: center;
+  /* In a grid: as wide as its words, so its focus ring is theirs. */
+  justify-self: start;
+  min-height: 44px;
+  margin: -4px 0 -10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--awr-fg);
+  font: inherit;
+  font-size: 0.93em;
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* The answer being read, and where a reading stopped: the text is whole, only the voice stopped. */
+.awr-msg__bubble.is-reading {
+  outline: 2px solid var(--awr-turn);
+  outline-offset: 2px;
+}
+.awr-readmark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+  color: var(--awr-muted);
+  font-size: 0.8em;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.awr-readmark::before,
+.awr-readmark::after {
+  content: '';
+  flex: 1 1 0;
+  border-top: 2px solid var(--awr-turn);
+}
+.awr-unread {
+  color: var(--awr-muted);
+}
+/* The mode is used from a step away: what is pressed in it is 44 px. */
+.awr-chat--turns .awr-approval button.awr-btn,
+.awr-chat--turns button.awr-readaloud__btn {
+  min-height: 44px;
+}
+.awr-turnsclosed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--awr-border);
+  border-radius: var(--awr-radius-card);
+  color: var(--awr-muted);
+  font-size: 0.93em;
 }
 
 /* ── Motion ───────────────────────────────────────────────────────────────── */

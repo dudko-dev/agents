@@ -133,6 +133,7 @@ export {
   withToolOutputLimit,
 } from './compaction.ts'
 export type { ICompactHistoryOptions, ICompactHistoryResult } from './compaction.ts'
+export { compactionThresholdTokens } from './call-options.ts'
 export { MemoryStore } from './context-store.ts'
 export type { ContextStore, StoredMessage } from './context-store.ts'
 // The runner's record of what a turn did (`result.actionRecord`), to keep with the answer.
@@ -198,6 +199,18 @@ export {
   resolveEgressPolicy,
 } from './safe-fetch.ts'
 export type { EgressErrorCode, IEgressPolicy, IResolvedAddress, SafeFetch } from './safe-fetch.ts'
+export type { EgressSite, SiteRunSource } from './site-consent.ts'
+// A site's own headers (`egress.siteHeaders`): access the library sends and the model never sees.
+export type { EgressSiteWrite, IEgressSiteHeaders, SiteHeadersSource } from './site-keys.ts'
+// Its rules, judged without throwing: for a settings form.
+export {
+  SITE_HEADERS_MAX,
+  SITE_HEADER_MAX_CHARS,
+  siteEntryProblem,
+  siteHeaderNameProblem,
+  siteHeaderValueProblem,
+  type SiteEntryProblem,
+} from './site-keys.ts'
 export { createWebFetchTool, createEgressTools, htmlToText, WEB_FETCH_TOOL } from './web-fetch.ts'
 // Search: the web_search tool (the host's function, or Google Search via Gemini grounding through the safe fetch).
 export {
@@ -410,6 +423,7 @@ export {
 export type {
   TaskAgent,
   TaskBoard,
+  TaskBoardLimits,
   TaskBoardOptions,
   TaskInfo,
   TaskOutcome,
@@ -430,14 +444,57 @@ export type {
   TaskCallDigest,
   TaskDispatcher,
   TaskDispatcherError,
+  TaskDispatcherOpenReport,
+  TaskDispatcherOpenTask,
   TaskDispatcherEvent,
   TaskDispatcherOptions,
   TaskDispatcherResult,
+  TaskDispatcherSchedules,
   TaskDispatcherTool,
   TaskReport,
   TaskTrouble,
   TaskUndoAnswer,
 } from './task-dispatcher.ts'
+// Schedules: what the person asked for later, again, or when a task is over.
+export {
+  createMemoryScheduleStore,
+  createSchedules,
+  SCHEDULE_GRACE_MS,
+  SCHEDULE_LEASE_MS,
+  SCHEDULE_MAX_ACTIVE,
+  SCHEDULE_TOKENS_PER_RUN,
+  SCHEDULE_TOKENS_TOTAL,
+} from './schedules.ts'
+export type {
+  ScheduleBoard,
+  ScheduleCaller,
+  ScheduleClock,
+  ScheduleEndReason,
+  ScheduleEvent,
+  SchedulePrepared,
+  ScheduleReport,
+  Schedules,
+  SchedulesOptions,
+  ScheduleStore,
+  ScheduleTask,
+} from './schedules.ts'
+export {
+  readScheduleRecord,
+  SCHEDULE_CANCEL_TOOL,
+  SCHEDULE_DEFAULT_LIFE_MS,
+  SCHEDULE_LIST_TOOL,
+  SCHEDULE_MIN_STEP_MS,
+  SCHEDULE_SET_TOOL,
+} from './schedules-shared.ts'
+export type {
+  ScheduleAction,
+  ScheduleError,
+  ScheduleOutcome,
+  ScheduleRecord,
+  ScheduleToolResult,
+  ScheduleView,
+} from './schedules-shared.ts'
+export type { ScheduleWhen } from './schedule-time-shared.ts'
 // Undoing what a background task did.
 export { renderTaskUndo, TASK_UNDO_WORDS, taskUndoQuestion, withUndo } from './task-undo-shared.ts'
 export type {

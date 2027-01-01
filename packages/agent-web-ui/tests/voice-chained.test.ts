@@ -108,6 +108,8 @@ const setup = (
     createAudio: () => audio.element,
     objectUrl: audio.objectUrl,
     now: clock.now,
+    // Barge-in from the first word; the guard of the opening has its own test.
+    openingGuardMs: 0,
     ...options,
   })
   const session = createVoiceSession({
@@ -156,7 +158,14 @@ test('a turn: heard, answered sentence by sentence, said, listening again', asyn
   await h.session.start()
   await h.say('What is new?')
   assert.deepEqual(h.of('user'), [
-    { type: 'user', id: 'utterance-1', source: 'owner', text: 'What is new?', forApproval: false },
+    {
+      type: 'user',
+      id: 'utterance-1',
+      source: 'owner',
+      text: 'What is new?',
+      at: 1000,
+      forApproval: false,
+    },
   ])
   assert.equal(h.session.getSnapshot().status, 'speaking')
   // The first sentence plays while only the next one has been made.
@@ -199,6 +208,31 @@ test('barge-in: the answer stops and the transcript gets exactly what was said',
   h.mic.say('Wait, only December')
   await h.feed(h.mic, false, 800)
   assert.equal(h.heard.at(-1)?.text, 'Wait, only December')
+})
+
+test('the first sound of a conversation cannot be spoken over', async () => {
+  const h = setup({ openingGuardMs: undefined })
+  await h.session.start()
+  await h.say('What is new?')
+  assert.equal(h.session.getSnapshot().status, 'speaking')
+  await h.feed(h.mic, true, 2400)
+  assert.equal(h.of('barge-in').length, 0, 'its own voice, say, come back')
+  assert.equal(h.of('user').length, 1, 'and no words are made of it')
+  await h.feed(h.mic, true, 600)
+  assert.equal(h.of('barge-in').length, 1, 'after 2.5 s of it the person is heard')
+  h.mic.say('Wait, only December')
+  await h.feed(h.mic, false, 800)
+  assert.equal(h.heard.at(-1)?.text, 'Wait, only December')
+})
+
+test('what is said right after the first sound is heard', async () => {
+  const h = setup({ openingGuardMs: undefined })
+  await h.session.start()
+  await h.say('What is new?')
+  for (let i = 0; i < 3; i++) await h.audio.end()
+  await h.feed(h.mic, false, 400)
+  await h.say('And in December?')
+  assert.equal(h.heard.at(-1)?.text, 'And in December?')
 })
 
 test('an "uh-huh" under the agent’s voice does not stop it, and is not sent anywhere', async () => {
@@ -901,4 +935,119 @@ test('the detector is started before the first recording is asked of it', async 
   await session.start()
   assert.deepEqual(order, ['start', 'record'])
   session.dispose()
+})
+
+test('muted, the microphone hears and keeps nothing; opened again, its sound is guarded anew', async () => {
+  const mic = fakeInput('owner')
+  const audio = fakeAudio()
+  const clock = fakeClock()
+  const log: string[] = []
+  mic.input.detector.pause = () => void log.push('pause')
+  mic.input.detector.resume = async () => void log.push('resume')
+  const transport = createChainedTransport({
+    inputs: mic.input,
+    transcribe: async (recorded) => recorded.blob.text(),
+    respond: async function* () {},
+    synthesize: async (text) => new Blob([text]),
+    createAudio: () => audio.element,
+    objectUrl: audio.objectUrl,
+    now: clock.now,
+  })
+  const nothing = () => {}
+  await transport.open(
+    {
+      onUtteranceStart: () => void log.push('start'),
+      onUtteranceEnd: () => void log.push('end'),
+      onTranscript: (_id, text) => void log.push(`heard ${text}`),
+      onAgentSpeech: nothing,
+      onBargeIn: () => void log.push('barge-in'),
+      onTurnStart: nothing,
+      onTurnEnd: nothing,
+      onFunctionCall: nothing,
+      onFunctionCallCancelled: nothing,
+      onReconnecting: nothing,
+      onError: (err) => void log.push(`error ${err}`),
+    },
+    { echoGuardMs: 0 },
+  )
+  const feed = async (isSpeech: boolean, ms: number) => {
+    for (const f of frames(isSpeech, ms)) {
+      await clock.advance(f.ms)
+      mic.frame(f)
+    }
+    await settled()
+  }
+  await feed(true, 400)
+  await transport.mute(true)
+  await settled()
+  assert.deepEqual(log, ['start', 'pause'])
+  assert.equal(mic.recording(), 0)
+  await feed(true, 2000)
+  await feed(false, 2000)
+  assert.deepEqual(log, ['start', 'pause'], 'the dropped utterance never ends, nothing new starts')
+  await transport.mute(false)
+  assert.equal(mic.recording(), 1)
+  await feed(false, 500)
+  mic.say('hello')
+  await feed(true, 400)
+  await feed(false, 800)
+  assert.deepEqual(log.slice(2), ['resume', 'start', 'end', 'heard hello'])
+  // The first sound of the assistant cannot be spoken over; after a reopening, a shorter while.
+  log.length = 0
+  void transport.say('A long sentence to say.')
+  await settled()
+  await feed(true, 2000)
+  assert.ok(!log.includes('barge-in'), 'the opening guard')
+  await feed(true, 1000)
+  assert.ok(log.includes('barge-in'))
+  await feed(false, 2000)
+  await transport.mute(true)
+  await transport.mute(false)
+  log.length = 0
+  void transport.say('Another one, said after it was opened again.')
+  await settled()
+  await feed(true, 700)
+  assert.ok(!log.includes('barge-in'), 'the reopening guard')
+  await feed(true, 600)
+  assert.ok(log.includes('barge-in'))
+  transport.close()
+})
+
+/** `ms` of loud sound with no voice in it: a breath, a whisper. */
+const unvoiced = async (h: ReturnType<typeof setup>, ms: number) => {
+  for (let t = 0; t < ms; t += 50) {
+    await h.clock.advance(50)
+    h.mic.frame({ speech: true, ms: 50, voiced: false })
+    if (h.call.listening()) h.call.frame({ speech: false, ms: 50 })
+  }
+  await settled()
+}
+
+test('a breath into the microphone does not stop the agent, and starts no turn', async () => {
+  const h = setup()
+  await h.session.start()
+  await h.say('What is new?')
+  await unvoiced(h, 900)
+  assert.equal(h.of('barge-in').length, 0)
+  await h.feed(h.mic, false, 800)
+  assert.equal(h.of('barge-in').length, 0, 'the recognizer heard no words in it')
+  assert.equal(h.heard.length, 1)
+  assert.equal(h.session.getSnapshot().status, 'speaking')
+  for (let i = 0; i < 3; i++) await h.audio.end()
+  assert.equal(h.of('agent')[0].interrupted, false)
+  h.session.stop()
+})
+
+test('words with no voice in them stop the agent once they are recognized, however short', async () => {
+  const h = setup()
+  await h.session.start()
+  await h.say('What is new?')
+  await unvoiced(h, 400)
+  h.mic.say('И')
+  assert.equal(h.of('barge-in').length, 0, 'not before it is known to be words')
+  await h.feed(h.mic, false, 800)
+  assert.equal(h.of('barge-in').length, 1)
+  assert.equal(h.of('agent')[0].interrupted, true)
+  assert.equal(h.heard.at(-1)?.text, 'И')
+  h.session.stop()
 })

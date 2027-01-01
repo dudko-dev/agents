@@ -283,6 +283,18 @@ test('consent requests are tracked until resolved; policy denials are recorded t
   })
   assert.equal(ruled.approvals[1].rule, 'add_*')
   assert.equal(ruled.approvals[1].summary, undefined)
+  // Outside what a schedule's run was allowed (a field a newer core sends).
+  const beyond = (beyondGrant: unknown) =>
+    event(s, {
+      type: 'tool.approval-requested',
+      id: 'a2',
+      name: 'add_note',
+      input: {},
+      readOnly: false,
+      beyondGrant,
+    } as never).approvals[1]
+  assert.equal(beyond(true).beyondGrant, true)
+  for (const other of [false, 'yes', undefined]) assert.equal('beyondGrant' in beyond(other), false)
   // The tool's own words about the call are kept as text, capped.
   const summed = event(s, {
     type: 'tool.approval-requested',
@@ -650,6 +662,15 @@ test('skills, discovered tools, compactions and budget stops are recorded per ru
   assert.deepEqual(s.skills, ['tone', 'docs/pdf-processing'])
   assert.deepEqual(s.discoveredTools, ['a__b', 'a__c', 'a__d'])
   assert.deepEqual(s.compactions, [{ scope: 'trace', beforeTokens: 900, afterTokens: 200 }])
+  // A compaction that could write no summary says so.
+  const shortened = event(s, {
+    type: 'context.compacted',
+    scope: 'history',
+    beforeTokens: 900,
+    afterTokens: 200,
+    fallback: true,
+  })
+  assert.equal(shortened.compactions[1].fallback, true)
   assert.deepEqual(s.budget, { kind: 'total', tokens: 1200, cap: 1000 })
   // A new run starts clean.
   s = event(s, { type: 'run.start', goal: 'y' })

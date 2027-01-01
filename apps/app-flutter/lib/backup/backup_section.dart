@@ -16,6 +16,7 @@ import '../app/controls.dart';
 import '../app/key_form.dart';
 import '../settings/controls.dart';
 import '../settings/look.dart';
+import '../settings/site_keys.dart';
 import 'file_error.dart' if (dart.library.js_interop) 'file_error_web.dart';
 import 'format.dart';
 import 'keys.dart';
@@ -46,6 +47,8 @@ class BackupDeps {
     required this.readLast,
     required this.writeLast,
     required this.onRestored,
+    this.flush,
+    this.hold,
     this.derive = deriveBackupKey,
   });
   final BackupIo io;
@@ -57,6 +60,14 @@ class BackupDeps {
 
   /// "Restart the app": every store read again.
   final Future<void> Function() onRestored;
+
+  /// Before a backup reads: every chat is written with what it has.
+  final Future<void> Function()? flush;
+
+  /// Before a restore writes: the app stops what still writes - the chats being answered and their
+  /// saves -, asking first when that ends an answer. Returns what takes the saves back, for a
+  /// restore that wrote nothing; null when the person said no.
+  final Future<void Function()?> Function()? hold;
 
   /// The passphrase's key derivation (a test's fast one).
   final DeriveKey derive;
@@ -83,6 +94,7 @@ List<String> webLeftOutLines(WebNotes notes) {
         'servers' => tr('bk.fl.server'),
         'roles' => trn('fl.bk.web.roles', e.value),
         'voices' => tr('fl.bk.web.voices'),
+        'siteKeys' => tr('set.keySites'),
         'semantic' => tr('fl.bk.web.semantic'),
         'settings' => tr('fl.bk.web.settings'),
         _ => tr('fl.bk.web.other'),
@@ -230,84 +242,91 @@ Future<void> _showFrame(
         onClose?.call();
       }
 
-      return DemoLookScope(
-        look: look,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: close,
-          child: SafeArea(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: GestureDetector(
-                  onTap: () {},
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 560),
-                    child: Shortcuts(
-                      shortcuts: const {
-                        SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
-                      },
-                      child: Actions(
-                        actions: {
-                          DismissIntent: CallbackAction<DismissIntent>(onInvoke: (_) => close()),
+      return PopScope(
+        // The system's Back is Close: not while busy, and what follows a close follows it.
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) close();
+        },
+        child: DemoLookScope(
+          look: look,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: close,
+            child: SafeArea(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: GestureDetector(
+                    onTap: () {},
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 560),
+                      child: Shortcuts(
+                        shortcuts: const {
+                          SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
                         },
-                        child: Focus(
-                          autofocus: true,
-                          child: Semantics(
-                            scopesRoute: true,
-                            namesRoute: true,
-                            explicitChildNodes: true,
-                            label: title,
-                            child: Material(
-                              type: MaterialType.transparency,
-                              child: Container(
-                                key: key,
-                                decoration: BoxDecoration(
-                                  color: look.panel,
-                                  border: Border.all(color: look.borderStrong),
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                clipBehavior: Clip.antiAlias,
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  children: [
-                                    Padding(
-                                      padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
-                                      child: Row(
-                                        children: [
-                                          Expanded(
-                                            child: Semantics(
-                                              header: true,
-                                              child: Text(
-                                                title,
-                                                style: bodyText(
-                                                  look,
-                                                  size: 18,
-                                                  weight: FontWeight.w600,
+                        child: Actions(
+                          actions: {
+                            DismissIntent: CallbackAction<DismissIntent>(onInvoke: (_) => close()),
+                          },
+                          child: Focus(
+                            autofocus: true,
+                            child: Semantics(
+                              scopesRoute: true,
+                              namesRoute: true,
+                              explicitChildNodes: true,
+                              label: title,
+                              child: Material(
+                                type: MaterialType.transparency,
+                                child: Container(
+                                  key: key,
+                                  decoration: BoxDecoration(
+                                    color: look.panel,
+                                    border: Border.all(color: look.borderStrong),
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Semantics(
+                                                header: true,
+                                                child: Text(
+                                                  title,
+                                                  style: bodyText(
+                                                    look,
+                                                    size: 18,
+                                                    weight: FontWeight.w600,
+                                                  ),
                                                 ),
                                               ),
                                             ),
-                                          ),
-                                          ValueListenableBuilder<bool>(
-                                            valueListenable: busy,
-                                            builder: (_, b, _) => AppIconButton(
-                                              key: const ValueKey('dialog-close'),
-                                              icon: AppIcons.close,
-                                              label: tr('common.close'),
-                                              onPressed: b ? null : close,
+                                            ValueListenableBuilder<bool>(
+                                              valueListenable: busy,
+                                              builder: (_, b, _) => AppIconButton(
+                                                key: const ValueKey('dialog-close'),
+                                                icon: AppIcons.close,
+                                                label: tr('common.close'),
+                                                onPressed: b ? null : close,
+                                              ),
                                             ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                    Flexible(
-                                      child: SingleChildScrollView(
-                                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-                                        child: body(dialogContext),
+                                      Flexible(
+                                        child: SingleChildScrollView(
+                                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                                          child: body(dialogContext),
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -520,6 +539,7 @@ class _BackupBodyState extends State<_BackupBody> {
     // The label says "Working…" before the work (the key is derived off the UI thread).
     await _turn();
     try {
+      await widget.deps.flush?.call();
       final made = await makeBackup(
         widget.deps.io,
         includeFiles: _includeFiles,
@@ -917,6 +937,7 @@ class _RestoreBodyState extends State<_RestoreBody> {
     await _turn();
     ({List<BackupKey> keys, Map<String, Map<String, String>> headers})? keys;
     var modelPatch = const <String, Object?>{};
+    var siteHeaders = const <String, Map<String, String>>{};
     var keysLeftOut = 0;
     final envelope = backup.keys;
     if (withKeys && envelope != null && envelope.ok) {
@@ -941,6 +962,11 @@ class _RestoreBodyState extends State<_RestoreBody> {
         final servers = _chosen['mcp']! && (backup.mcp?.ok ?? false)
             ? backup.mcp!.value!
             : const <BackupServer>[];
+        // A site's values are only those of a site of the backup's settings.
+        final sites = (backup.settings?.ok ?? false)
+            ? parseSiteKeys(backup.settings!.value!['siteKeys']) ?? const <SiteKeyRecord>[]
+            : const <SiteKeyRecord>[];
+        if (sites.isNotEmpty) siteHeaders = checkSiteValues(plain.siteHeaders, sites);
         if (web != null) {
           final checked = checkWebKeys(
             KeysPlain(
@@ -972,24 +998,40 @@ class _RestoreBodyState extends State<_RestoreBody> {
         return;
       }
     }
+    final hold = widget.deps.hold;
+    final release = hold == null ? () {} : await hold();
+    if (release == null) {
+      if (mounted) setState(() => _setBusy(false));
+      return;
+    }
     _passphrase.clear();
-    final result = await restoreBackup(
-      backup,
-      RestoreChoice(
-        chats: _chosen['chats']!,
-        settings: _chosen['settings']!,
-        models: _chosen['models']!,
-        skills: _chosen['skills']!,
-        mcp: _chosen['mcp']!,
-        facts: _chosen['facts']!,
-        lessons: _chosen['lessons']!,
-        files: _chosen['files']!,
-        replaceSkills: _replaceSkills,
-        keys: keys,
-        modelPatch: modelPatch,
-      ),
-      widget.deps.io,
-    );
+    final RestoreResult result;
+    try {
+      result = await restoreBackup(
+        backup,
+        RestoreChoice(
+          chats: _chosen['chats']!,
+          settings: _chosen['settings']!,
+          models: _chosen['models']!,
+          skills: _chosen['skills']!,
+          mcp: _chosen['mcp']!,
+          facts: _chosen['facts']!,
+          lessons: _chosen['lessons']!,
+          files: _chosen['files']!,
+          replaceSkills: _replaceSkills,
+          keys: keys,
+          modelPatch: modelPatch,
+          siteHeaders: siteHeaders,
+        ),
+        widget.deps.io,
+      );
+    } on Object catch (err, at) {
+      // Every part answers for its own writes: what throws here came before any of them.
+      release();
+      _fail(tr('fl.bk.notOpened'), err, at);
+      if (mounted) setState(() => _setBusy(false));
+      return;
+    }
     widget.restored.value = true;
     if (!mounted) return;
     setState(() {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { SpeakText } from '../dist/index.js'
 import { createSpeechQueue, type SpeechQueueOptions } from '../dist/voice-session.js'
-import { fakeAudio, frames, quiet, settled, speech } from './helpers/voice.ts'
+import { fakeAudio, fakeClock, frames, quiet, settled, speech } from './helpers/voice.ts'
 
 const setup = (options: Partial<SpeechQueueOptions> = {}) => {
   const audio = fakeAudio()
@@ -90,6 +90,41 @@ test('barge-in: speech before the agent began does not count, bargeInMs is the h
   await settled()
   assert.equal(queue.hear(speech(50)), false)
   assert.equal(queue.hear(speech(50)), true)
+})
+
+/** Loud, with or without the tone of a voice. */
+const sound = (ms: number, voiced: boolean) => ({ speech: true, ms, voiced })
+
+test('barge-in: loud sound with no voice in it does not stop the agent, the voice after it does', async () => {
+  const { log, queue } = setup()
+  queue.enqueue('A long sentence.')
+  await settled()
+  for (let i = 0; i < 40; i++) assert.equal(queue.hear(sound(50, false)), false)
+  assert.ok(queue.doubted, 'long enough, and not a voice')
+  assert.equal(queue.hear(sound(50, true)), false)
+  assert.equal(queue.hear(sound(50, true)), true)
+  assert.deepEqual(log, ['speaking', 'quiet', 'barge-in'])
+  assert.equal(queue.doubted, false)
+})
+
+test('barge-in: a noise that sounds like a voice for a moment does not add up to one', async () => {
+  const { queue } = setup()
+  queue.enqueue('A long sentence.')
+  await settled()
+  for (let i = 0; i < 100; i++) assert.equal(queue.hear(sound(20, i % 4 === 0)), false)
+  assert.ok(queue.speaking)
+})
+
+test('barge-in: bargeInVoicedMs 0, or a detector that does not tell, goes by loudness', async () => {
+  for (const [options, frame] of [
+    [{ bargeInVoicedMs: 0 }, sound(300, false)],
+    [{}, speech(300)],
+  ] as const) {
+    const { queue } = setup(options)
+    queue.enqueue('A long sentence.')
+    await settled()
+    assert.equal(queue.hear(frame), true)
+  }
 })
 
 test('a question is said first, whole: neither the person nor interrupt stops it', async () => {
@@ -194,4 +229,123 @@ test('an engine that throws at once fails that sentence, and the next is said', 
   assert.deepEqual([bad.status, good.status], ['failed', 'spoken'])
   assert.equal(queue.speaking, false)
   assert.equal(log.at(-1), 'quiet')
+})
+
+/** A queue on an element whose volume can be set, with the timers moved by hand. */
+const fading = (options: Partial<SpeechQueueOptions> = {}) => {
+  const clock = fakeClock()
+  const made = setup({ setTimer: clock.setTimer, ...options })
+  let volume = 0.8
+  const volumes: number[] = []
+  Object.defineProperty(made.audio.element, 'volume', {
+    get: () => volume,
+    set: (v: number) => void volumes.push((volume = v)),
+  })
+  return { ...made, clock, volumes, volume: () => volume }
+}
+
+test('barge-in: the sentence spoken over dies away, and the agent sounds until it has', async () => {
+  // As the chain does it: nothing starts while the person speaks.
+  let theySpeak = false
+  const { audio, log, queue, clock, volumes, volume } = fading({ canStart: () => !theySpeak })
+  const item = queue.enqueue('Two is about ten words. ')
+  const next = queue.enqueue('Three.')
+  await settled()
+  audio.element.currentTime = 5
+  volumes.length = 0
+  assert.equal(queue.hear(speech(300)), true)
+  theySpeak = true
+  // Cut where it was when the person spoke over it, and said so at once.
+  assert.deepEqual([item.status, item.heard, next.status], ['cut', 'Two is about', 'dropped'])
+  assert.deepEqual(log, ['speaking', 'barge-in'], 'it still sounds')
+  assert.equal(queue.speaking, true)
+  assert.equal(audio.element.paused, false)
+
+  // What the host takes back right after does not cut the fade, and nothing starts over it.
+  queue.remove([item, next])
+  theySpeak = false
+  const after = queue.enqueue('After.')
+  await settled()
+  assert.equal(after.status, 'waiting')
+  assert.equal(audio.element.paused, false)
+  assert.equal(queue.hear(speech(500)), false, 'nothing more to stop')
+
+  await clock.advance(75)
+  assert.ok(volume() > 0 && volume() < 0.8, `half way down: ${volume()}`)
+  await clock.advance(90)
+  assert.ok(volumes.length > 5, 'in steps')
+  const down = volumes.slice(1, -1)
+  assert.ok(
+    down.every((v, i) => i === 0 || v <= down[i - 1]),
+    `only downwards: ${down}`,
+  )
+  assert.equal(volume(), 0.8, 'the element is given its volume back')
+  assert.equal(after.status, 'playing', 'then the next is said')
+  assert.deepEqual(log, ['speaking', 'barge-in'])
+})
+
+test('barge-in: the agent is quiet only once the faded sentence is', async () => {
+  const { audio, log, queue, clock } = fading()
+  queue.enqueue('One two three.')
+  await settled()
+  queue.hear(speech(300))
+  await clock.advance(140)
+  assert.deepEqual([queue.speaking, audio.element.paused], [true, false])
+  await clock.advance(20)
+  assert.deepEqual([queue.speaking, audio.element.paused], [false, true])
+  assert.deepEqual(log, ['speaking', 'barge-in', 'quiet'])
+  assert.equal(clock.pending(), 0)
+})
+
+test('barge-in: interrupt and dispose stop at once, also what is dying away', async () => {
+  for (const stop of ['interrupt', 'dispose'] as const) {
+    const { audio, log, queue, clock, volume } = fading()
+    queue.enqueue('One two three.')
+    await settled()
+    queue.hear(speech(300))
+    assert.equal(audio.element.paused, false)
+    queue[stop]()
+    assert.equal(audio.element.paused, true, stop)
+    assert.equal(volume(), 0.8)
+    assert.equal(audio.liveUrls(), 0)
+    await clock.advance(0)
+    assert.equal(log.at(-1), 'quiet', stop)
+    assert.equal(clock.pending(), 0, stop)
+  }
+  // Without a barge-in there is no fade at all.
+  const { audio, queue, clock } = fading()
+  queue.enqueue('One two three.')
+  await settled()
+  queue.interrupt()
+  assert.equal(audio.element.paused, true)
+  assert.equal(clock.pending(), 0)
+})
+
+test('barge-in: fadeOutMs 0, and an element that keeps its volume, stop at once', async () => {
+  const none = fading({ fadeOutMs: 0 })
+  none.queue.enqueue('One two three.')
+  await settled()
+  none.queue.hear(speech(300))
+  assert.equal(none.audio.element.paused, true)
+  assert.deepEqual(none.volumes, [])
+  assert.deepEqual(none.log, ['speaking', 'quiet', 'barge-in'])
+
+  // iOS: the volume of an element is 1 whatever is written.
+  const fixed = setup()
+  Object.defineProperty(fixed.audio.element, 'volume', { get: () => 1, set: () => {} })
+  fixed.queue.enqueue('One two three.')
+  await settled()
+  fixed.queue.hear(speech(300))
+  assert.equal(fixed.audio.element.paused, true)
+  assert.deepEqual(fixed.log, ['speaking', 'quiet', 'barge-in'])
+
+  // A longer fade, as the host sets it.
+  const long = fading({ fadeOutMs: 400 })
+  long.queue.enqueue('One two three.')
+  await settled()
+  long.queue.hear(speech(300))
+  await long.clock.advance(300)
+  assert.equal(long.audio.element.paused, false)
+  await long.clock.advance(150)
+  assert.equal(long.audio.element.paused, true)
 })

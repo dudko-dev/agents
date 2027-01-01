@@ -197,6 +197,12 @@ const SECTIONS: [id: string, title: string][] = [
           (the app chooses a model for each role from your provider), one model for everything, or
           another provider you connected.
         </li>
+        <li>
+          <strong>Several chats at once.</strong> A chat goes on answering while you read or write
+          in another one. The app and the web app answer up to three chats at a time, one of them
+          with a model on your device; the Chrome extension answers one. The list of chats shows
+          which are working, which wait for you and which have a new answer.
+        </li>
       </ul>
 
       <h2 id="files">Files and pictures</h2>
@@ -255,15 +261,30 @@ const SECTIONS: [id: string, title: string][] = [
           <strong> Read by</strong>.
         </li>
         <li>
-          <strong>Conversation</strong> (the web app). Turn it on in Settings → Voice →
-          <strong> Conversation</strong>, then tap <strong>Voice conversation</strong> in the chat
-          and <strong>Start</strong>. You talk and the assistant answers aloud, and what you ask
-          becomes ordinary messages of the chat. With a Google key it can stream both ways;
-          otherwise it recognises your speech and reads the answers aloud. Actions run without
-          questions unless you switch autopilot off, and those that cannot be undone are announced
-          first: say "stop" to hold one. A conversation ends after a few minutes of silence, at its
+          <strong>Turn by turn</strong> (the web app). The waveform button under the message box
+          makes the chat hands-free. You speak, and after a pause your words are sent as your
+          message, two seconds during which you can tap <strong>Cancel</strong>. The assistant works
+          as in the chat, with the microphone closed, and its answer is read aloud, with the
+          microphone closed too: the stop button ends the reading, then say "finish reading" or tap
+          <strong>Finish reading</strong> to hear the rest. With headphones, switch on
+          <strong>Interrupt the reading by voice</strong> in Settings → Voice to stop it by speaking.
+          A request for your approval can be answered "yes" or "no" aloud. It needs speech to text;
+          your device's voices can read. The same button switches it off.
+        </li>
+        <li>
+          <strong>Conversation</strong> (the web app). Unlike turn by turn, a voice of its own
+          answers you at once and you can talk over it. It is on by default: where your setup can do
+          it, the message box has a <strong>Voice conversation</strong> button with headphones, in
+          Send's place while the box is empty, and the command <code>/voice</code>. It starts only
+          when you tap the button or send the command and then <strong>Start</strong>, and before
+          sound first goes to a provider the app asks you. You talk and the assistant answers aloud, and what you ask becomes ordinary messages
+          of the chat. With a Google key it can stream both ways; otherwise it recognises your speech
+          and reads the answers aloud. You can talk over it, except over its very first sentence. Actions run without
+          questions unless you switch autopilot off, also ones that cannot be undone, such as
+          sending a message. A conversation ends after a few minutes of silence, at its
           length limit, or when you tap <strong>End</strong>. The address
-          <code> /app/voice</code> opens the app ready to start one.
+          <code> /app/voice</code> opens the app ready to start one. Settings → Voice →
+          <strong> Conversation</strong> switches it off.
         </li>
       </ul>
 
@@ -278,7 +299,9 @@ const SECTIONS: [id: string, title: string][] = [
         <dt>Models</dt>
         <dd>
           The models in use, picked for you from what your providers offer - change any of them.
-          Below: what the agent can do (start helper agents, use a small decision model) and
+          The <strong>Smart</strong> and the <strong>Balanced</strong> role each have a
+          <strong> Thinking</strong> level of their own; a level picked in the chat wins. Below:
+          what the agent can do (start helper agents, use a small decision model) and
           Advanced limits of a run.
         </dd>
         <dt>Images</dt>
@@ -294,8 +317,8 @@ const SECTIONS: [id: string, title: string][] = [
         </dd>
         <dt>Voice</dt>
         <dd>
-          Speech to text, dictation, voice messages, read aloud and conversation: who does each,
-          and with which voice (see <a href="#voice">Voice</a>).
+          Speech to text, dictation, voice messages and read aloud: who does each, and with which
+          voice (see <a href="#voice">Voice</a>).
         </dd>
         <dt>Tools</dt>
         <dd>
@@ -326,6 +349,12 @@ const SECTIONS: [id: string, title: string][] = [
           <strong> Reset the settings</strong> and <strong>Delete everything on this device</strong>.
         </dd>
       </dl>
+      <p>
+        You can also ask the assistant to change a setting: “use the paper look”, “switch web search
+        on”. It shows the change on a card, and nothing changes until you press
+        <strong> Allow once</strong>. It never changes keys, approvals, limits or backups. The switch
+        for this is in Settings → MCP servers → <strong>App settings</strong>.
+      </p>
 
       <h2 id="mcp">MCP servers</h2>
       <p>

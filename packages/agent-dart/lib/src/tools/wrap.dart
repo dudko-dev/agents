@@ -43,6 +43,7 @@ class ToolRunContext {
     required this.addUsage,
     this.usage,
     required this.approve,
+    this.approveCall,
     this.runId,
     this.sessionId,
     this.clock,
@@ -79,6 +80,11 @@ class ToolRunContext {
     ApprovalSummarizer? summarize,
   ])
   approve;
+
+  /// [approve] for a tool that says call by call what a call is (`web_fetch` with a site to write
+  /// to): under that "Always", and with what the request says of the write.
+  final Future<void> Function(String toolName, Object? input, bool readOnly, CallConsent call)?
+  approveCall;
   final String? runId;
 
   /// The session (chat) the call belongs to: the one of the run the host started, for a helper's
@@ -403,6 +409,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
         skill: req.skill,
         change: req.change,
         site: req.site,
+        siteWrite: req.siteWrite,
       ),
     ),
     resolved:
@@ -481,6 +488,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
     bool codeExecution = false,
     bool everyTime = false,
     ToolChangeView? change,
+    CallConsent? call,
   }) => gateToolCall(
     o.approval,
     toolName: toolName,
@@ -495,6 +503,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
     mcpSkills: codeExecution ? o.mcpSkills?.call() : null,
     everyTime: everyTime,
     change: change,
+    call: call,
     events: approvalEvents,
     signal: signal ?? o.signal,
   );
@@ -506,6 +515,8 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
     final execute = t.execute;
     final builtin = o.builtins.contains(name);
     final readOnly = builtin || t.readOnly;
+    // A tool that says it call by call (`web_fetch` with a site to write to).
+    final perCall = builtin ? null : callConsentSourceOf(t);
     final consent = consentEveryTimeOf(t);
     if (consent != null) {
       out[name] = t.copyWith(
@@ -540,7 +551,10 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
         ToolCallOptions options, [
         ({bool covered, SiteVerdict? verdict})? site,
       ]) {
-        final writes = readOnly ? null : o.stepWrites?.call();
+        final own = perCall?.call(input);
+        final reads = own?.readOnly ?? readOnly;
+        // A read-only or built-in call is never held back or recorded.
+        final writes = reads ? null : o.stepWrites?.call();
         // Before the gate and the budget: a call that is not made costs neither.
         final earlier = replayedWrite(writes, name, input);
         if (earlier != null) return replayOutput(earlier.output);
@@ -554,6 +568,8 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
             usage: o.usage,
             approve: (toolName, toolInput, ro, [summarize]) =>
                 gate(toolName, toolInput, ro, summarize: summarize),
+            approveCall: (toolName, toolInput, ro, call) =>
+                gate(toolName, toolInput, ro, call: call),
             runId: o.runId,
             sessionId: o.sessionId,
             clock: o.clock,
@@ -598,10 +614,11 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
         if (builtin) return run();
         final permission = decideToolPermission(
           toolName: name,
-          readOnly: readOnly,
-          mode: o.approval.modeFor(readOnly),
+          readOnly: reads,
+          mode: o.approval.modeFor(reads),
           rules: o.approval.config.rules,
           remembered: o.approval.remembered,
+          grant: own?.grant,
           codeExecution: t.codeExecution,
           mcpSkills: t.codeExecution ? o.mcpSkills?.call() : null,
         );
@@ -609,11 +626,12 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
         return gate(
           name,
           input,
-          readOnly,
+          reads,
           signal: options.abortSignal,
           toolCallId: options.toolCallId,
           summarize: t.approvalSummary,
           codeExecution: t.codeExecution,
+          call: own,
         ).then((_) => run());
       }
 
@@ -626,7 +644,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
                 name,
                 consentOfSite,
                 input,
-                readOnly,
+                perCall?.call(input).readOnly ?? readOnly,
                 signal: options.abortSignal,
                 toolCallId: options.toolCallId,
               ).then((site) => gated(input, options, site));

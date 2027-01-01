@@ -5,12 +5,13 @@ import { isDeepStrictEqual } from 'node:util'
 import { Worker } from 'node:worker_threads'
 import { z } from 'zod'
 import { createAgent } from './agent.ts'
-import { isReadOnlyTool, markReadOnly } from './approval.ts'
-import { runContext } from './context.ts'
+import { callConsentSourceOf, isReadOnlyTool, markReadOnly, withCallConsent } from './approval.ts'
+import { runContext, type IRunContext } from './context.ts'
 import { askUserChannelOf, routeAskUser, type IAskUserChannel } from './ask-user.ts'
 import { isDeferredResult, markJournalRerun, type IDeferredResult } from './journal.ts'
 import { isModelObject } from './provider.ts'
 import type { IModelCall, ISharedLimits } from './shared-limits.ts'
+import { siteConsentOf, withSiteConsent } from './site-consent.ts'
 import { adoptSubagentEvent } from './subagent-dynamic-shared.ts'
 import type { AgentEvent, EventHandler, IAgentConfig, IUsage } from './types.ts'
 import { clipText, emptyUsage, errorMessage, normalizeUsage, usageOfError } from './utils.ts'
@@ -399,6 +400,56 @@ const runHostTool = async (
   }
 }
 
+// A host tool lent to a subagent is judged by the child's gate. A write to a site with access
+// set up (`egress.siteHeaders`), made on the calling run's behalf, is put to that run's gate too:
+// its mode, its rules, its handler and its "Always" - with the card that says what is written.
+const askingCaller = (tools: ToolSet | undefined, caller: IRunContext | undefined): ToolSet => {
+  const approval = caller?.approval
+  return Object.fromEntries(
+    Object.entries(tools ?? {}).map(([name, t]) => {
+      const perCall = callConsentSourceOf(t)
+      const execute = t.execute as
+        ((input: unknown, options: ToolExecutionOptions<unknown>) => unknown) | undefined
+      if (!perCall || !execute || !approval) {
+        return [name, t]
+      }
+      const copy = {
+        ...t,
+        execute: async (input: unknown, options: ToolExecutionOptions<unknown>) => {
+          const own = perCall(input)
+          if (own.siteWrite) {
+            // An in-process child's step waits for this call: its clock stops as the caller's.
+            const child = runContext.getStore()
+            const resume = child === caller ? undefined : child?.state?.clock?.pause()
+            try {
+              await runContext.run(caller as IRunContext, () =>
+                approval.gate(name, input, {
+                  readOnly: own.readOnly ?? false,
+                  grant: own.grant,
+                  describeWrite: own.siteWrite,
+                  unjournaled: true,
+                  ...(options?.abortSignal ? { signal: options.abortSignal } : {}),
+                  ...(options?.toolCallId ? { toolCallId: options.toolCallId } : {}),
+                }),
+              )
+            } finally {
+              resume?.()
+            }
+          }
+          return execute.call(t, input, options)
+        },
+      } as Tool
+      // The child's own gate judges a call as the caller's does; the marks a spread leaves behind.
+      withCallConsent(copy, perCall)
+      const sites = siteConsentOf(t)
+      if (sites) {
+        withSiteConsent(copy, sites)
+      }
+      return [name, copy]
+    }),
+  )
+}
+
 const describeTools = (tools: ToolSet): IProxiedToolDescriptor[] =>
   Object.entries(tools).map(([name, t]) => ({
     name,
@@ -759,7 +810,17 @@ export const createSubagentTool = (opts: ISubagentToolOptions): Tool => {
   } else if ((opts as { dispatch?: unknown }).dispatch !== undefined) {
     throw new Error(`subagent "${opts.name}": dispatch is for isolation 'remote' only`)
   }
+  // A worker is handed its config in a message: a site's headers never go into one.
+  const noSiteHeaders = (config: unknown): void => {
+    const list = (config as { egress?: { siteHeaders?: unknown } } | undefined)?.egress?.siteHeaders
+    if (Array.isArray(list) ? list.length > 0 : list !== undefined) {
+      throw new Error(
+        `subagent "${opts.name}": \`egress.siteHeaders\` cannot go into the \`config\` of a worker - give \`web_fetch\` as a host tool (\`tools\`), so the request is made on this side`,
+      )
+    }
+  }
   if (local && isolation === 'worker') {
+    noSiteHeaders(local.config)
     assertWorkerSafeConfig(withoutLease(local.config), `subagent "${opts.name}": config`)
   }
   const profiles: Record<string, ISubagentProfile> = opts.profiles ?? {}
@@ -779,6 +840,7 @@ export const createSubagentTool = (opts: ISubagentToolOptions): Tool => {
       )
     }
     if (isolation === 'worker' && p.config) {
+      noSiteHeaders(p.config)
       // A function in a profile would otherwise surface only when that profile is
       // first chosen - possibly hours into a run.
       assertWorkerSafeConfig(
@@ -909,6 +971,12 @@ export const createSubagentTool = (opts: ISubagentToolOptions): Tool => {
             ac.abort(new DOMException('Aborted', 'AbortError'))
           },
         )
+        // The host tools a child gets, as this run lends them.
+        const lent = local ? { ...local, tools: askingCaller(local.tools, store) } : undefined
+        // Once more, over what is about to be posted: a config can change after the tool is made.
+        if (lent && isolation === 'worker') {
+          noSiteHeaders(config)
+        }
         const out = remote
           ? await runRemote(
               remote,
@@ -929,7 +997,7 @@ export const createSubagentTool = (opts: ISubagentToolOptions): Tool => {
             )
           : isolation === 'worker'
             ? await runInWorker(
-                local as ILocalSubagentToolOptions,
+                lent as ILocalSubagentToolOptions,
                 config as IAgentConfig,
                 task,
                 ac.signal,
@@ -937,7 +1005,7 @@ export const createSubagentTool = (opts: ISubagentToolOptions): Tool => {
                 clock,
               )
             : await runInProcess(
-                local as ILocalSubagentToolOptions,
+                lent as ILocalSubagentToolOptions,
                 config as IAgentConfig,
                 task,
                 ac.signal,

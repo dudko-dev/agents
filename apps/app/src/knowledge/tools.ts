@@ -102,14 +102,16 @@ const limitOf = (limit: number | undefined) =>
   Math.max(1, Math.min(KNOWLEDGE_LIMITS.maxHits, Math.floor(limit ?? KNOWLEDGE_LIMITS.defaultHits)))
 
 export interface KnowledgeToolsDeps {
+  /** The chat a call belongs to (`AppRuns.chatOf`). */
+  chatOf: (options: unknown) => string | undefined
   index: Pick<KnowledgeService, 'search'>
   chats: ChatSource
 }
 
 export const createKnowledgeTools = (deps: KnowledgeToolsDeps): AgentToolSet => {
-  // The chat of the run that asks (the call's session), never the chat on screen: left out of
-  // `search_chats`, refused by `read_chat_excerpt`.
-  const chatOf = (options: unknown) => toolRunContextOf(options)?.sessionId
+  // The chat of the run that asks, never the chat on screen: left out of `search_chats`, refused
+  // by `read_chat_excerpt`.
+  const { chatOf } = deps
   /**
    * The search; what embedding its query cost ("Search by meaning") is charged to the run that
    * asked, as a search's tokens (phase `search`) - input tokens, nothing written.

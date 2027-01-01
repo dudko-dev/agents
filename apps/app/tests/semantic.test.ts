@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createAppRuns } from '../src/agent/runs.ts'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { embedFailureOf, embedderFor } from '../src/agent/embed.ts'
@@ -430,7 +431,7 @@ const setup = async (
     onProgress: (p) => progress.push(p),
     ...(opts.exclusive ? { exclusive: opts.exclusive } : {}),
   })
-  const tools = createKnowledgeTools({ index: service, chats })
+  const tools = createKnowledgeTools({ index: service, chats, chatOf: createAppRuns().chatOf })
   const spent: { usage: unknown; phase: unknown }[] = []
   const run = async (name: 'search_files' | 'search_chats', query: string) =>
     (await (
@@ -934,7 +935,11 @@ describe('the service: what the review found', () => {
     s.service.setEnabled(true)
     await s.service.idle()
     assert.equal(s.service.isBlocked, true)
-    const tools = createKnowledgeTools({ index: s.service, chats: noChats })
+    const tools = createKnowledgeTools({
+      index: s.service,
+      chats: noChats,
+      chatOf: createAppRuns().chatOf,
+    })
     await assert.rejects(
       (tools.search_files as unknown as { execute: (i: unknown) => Promise<unknown> }).execute({
         query: 'compost',

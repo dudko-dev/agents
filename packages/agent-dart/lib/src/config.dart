@@ -3,13 +3,16 @@
 // wins, 0 = no cap, else a share of the context window, none for a stage that thinks).
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
 
 import 'app_sampling.dart';
+import 'context_window.dart';
 import 'limits.dart';
 import 'llm/model.dart';
 import 'loop_types.dart';
+import 'memory/compaction_shared.dart';
 import 'memory/compress.dart';
 import 'memory/store.dart';
 import 'page_context.dart';
@@ -680,9 +683,14 @@ OutputCap stageOutputCap(AgentConfig c, ThinkingStage stage, int contextWindowTo
   if (set != null) return OutputCap(tokens: set > 0 ? set : null, derived: false);
   final thinking = resolveThinking(thinkingFor(stage, c.thinking, c.stageThinking));
   if ((thinking.reasoning != null && thinking.reasoning != 'none') || stageReasons(c, stage)) {
-    return c.limits?.whenThinking == 'ceiling'
-        ? OutputCap(tokens: _budgetShares[stage]!.max, derived: false, thinking: true)
-        : const OutputCap(derived: false);
+    if (c.limits?.whenThinking != 'ceiling') return const OutputCap(derived: false);
+    // Never more than half the window: a server refuses a request that cannot fit. (With no
+    // window known the 128k default stands here: every ceiling is under half of a modest one.)
+    return OutputCap(
+      tokens: math.min(_budgetShares[stage]!.max, contextWindowTokens ~/ 2),
+      derived: false,
+      thinking: true,
+    );
   }
   return OutputCap(tokens: _share(contextWindowTokens, stage), derived: true);
 }
@@ -716,6 +724,75 @@ ResolvedBudgets resolveBudgets(AgentConfig c, int contextWindowTokens) => Resolv
       c.compaction?.summaryMaxTokens ??
       _share(contextWindowTokens, 'compaction'),
 );
+
+const _stages = ['planner', 'executor', 'replanner', 'synthesizer'];
+
+// What the next call of a run may produce: a stage's cap (its default share where it has none) plus
+// the thoughts of one that thinks - a cap for a stage that thinks (limits.whenThinking) holds them.
+int _replyReserve(AgentConfig c, int contextWindowTokens) => _stages
+    .map((stage) {
+      final cap = stageOutputCap(c, stage, contextWindowTokens);
+      final setting = thinkingFor(stage, c.thinking, c.stageThinking);
+      final level = resolveThinking(setting).reasoning;
+      final thinks = level != null ? level != 'none' : stageReasons(c, stage);
+      final budget = setting is ThinkingConfig ? setting.budgetTokens : null;
+      return (cap.tokens ?? _share(contextWindowTokens, stage)) +
+          (thinks && !cap.thinking ? thinkingTokens(level, budget) : 0);
+    })
+    .reduce(math.max);
+
+/// The automatic threshold of resolved compaction settings: `thresholdTokens` as the host set it,
+/// else the share of the window, lower where the next answer would not fit after it (at most half
+/// the window is kept for it). Internal: hosts read `compactionThresholdTokens`.
+int automaticThreshold(AgentConfig c, ResolvedCompaction r) => c.compaction?.thresholdTokens != null
+    ? r.thresholdTokens
+    : thresholdWithReserve(
+        r.thresholdTokens,
+        r.contextWindowTokens,
+        _replyReserve(c, r.contextWindowTokens),
+      );
+
+/// The estimated size of a prompt past which a run of this config compacts it, in tokens.
+/// [contextWindowTokens]: the model's own window, when the host knows it.
+int compactionThresholdTokens(AgentConfig c, [int? contextWindowTokens]) => automaticThreshold(
+  c,
+  fitCompactionToWindow(resolveCompaction(c.compaction), c.compaction, contextWindowTokens),
+);
+
+// Agents whose summary calls were seen to reason (their ids did not say so).
+final _summaryReasoners = Expando<bool>();
+
+/// What a summary call of this agent is capped by and knows about its model: the host's cap, else
+/// the window's share - and none for a model that thinks (under `limits.whenThinking: 'ceiling'`,
+/// the largest default one). Internal.
+({
+  int? summaryMaxTokens,
+  int defaultMaxTokens,
+  int thinkingMaxTokens,
+  bool reasons,
+  void Function() onReasoned,
+})
+summaryCallOptions(AgentConfig c, int contextWindowTokens) {
+  final host = c.limits?.perCall?.compaction ?? c.compaction?.summaryMaxTokens;
+  return (
+    summaryMaxTokens: host,
+    defaultMaxTokens: host == null ? _share(contextWindowTokens, 'compaction') : 0,
+    thinkingMaxTokens: c.limits?.whenThinking == 'ceiling'
+        ? math.min(_budgetShares['compaction']!.max, contextWindowTokens ~/ 2)
+        : 0,
+    // The summaries are the synthesizer's model unless the host names another.
+    reasons:
+        (_summaryReasoners[_stagesKey(c)] ?? false) ||
+        (c.compaction?.model == null && stageReasons(c, 'synthesizer')),
+    onReasoned: () => _summaryReasoners[_stagesKey(c)] = true,
+  );
+}
+
+/// What a summary may take: its cap, else (none, or 0) the window's default share. Internal.
+int summaryTokens(AgentConfig c, int contextWindowTokens) {
+  final host = c.limits?.perCall?.compaction ?? c.compaction?.summaryMaxTokens;
+  return host == null || host == 0 ? _share(contextWindowTokens, 'compaction') : host;
+}
 
 ResolvedConfig resolveConfig(AgentConfig c) {
   final compaction = resolveCompaction(c.compaction);

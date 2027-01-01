@@ -16,6 +16,7 @@ export const host: AppHost = {
     brand: true,
     studio: true,
     paths: true,
+    chatsAtOnce: 3,
   },
   workers: {
     pdf: () =>

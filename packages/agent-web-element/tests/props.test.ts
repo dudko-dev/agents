@@ -331,3 +331,26 @@ test('the switches of several chats at once are options a page may set', () => {
   }
   assert.deepEqual(pickOptions(set, CHAT_OPTION_KEYS), { picked: set, dropped: [] })
 })
+
+test('the Files panel, the missing chat’s note and the app-change lines are options a page may set', () => {
+  const hostSettings = { entries: [], changeOf: () => undefined }
+  const { props, dropped } = chatPropsOf(
+    {
+      options: {
+        showFilesPanel: false,
+        showChatNotHere: false,
+        showHostChanges: false,
+        hostSettings,
+        // Nothing to show without `renderGraph`, which the element cannot take.
+        showGraph: true,
+      },
+    },
+    md,
+  )
+  assert.equal(props.showFilesPanel, false)
+  assert.equal(props.showChatNotHere, false)
+  assert.equal(props.showHostChanges, false)
+  assert.equal(props.hostSettings, hostSettings)
+  assert.equal('showGraph' in props, false)
+  assert.deepEqual(dropped, ['options.showGraph'])
+})

@@ -144,7 +144,10 @@ interface Tabs {
 const twoTabs = async (
   t: TestContext,
   makeStore: (db: string) => TabStore = (db) => new TabStore({ dbName: db }),
-  options: { enabled?: boolean; drafts?: boolean | { intervalMs: number } } = {},
+  options: {
+    enabled?: boolean | (() => boolean)
+    drafts?: boolean | { intervalMs: number }
+  } = {},
 ): Promise<Tabs> => {
   mock.timers.enable({ apis: ['setTimeout'] })
   const db = freshDb()
@@ -870,6 +873,29 @@ test('chat history: switched off while a save of the running turn waits - it is 
     await turn()
   }
   assert.equal(storeA.drafts, 1, 'no write asked before the switch is made after it')
+})
+
+test('chat history: a host that shuts its saves is obeyed before the next render', async (t) => {
+  let open = true
+  const tabs = await twoTabs(t, undefined, { enabled: () => open })
+  const { a, dispatchA, storeA } = tabs
+  let release = () => {}
+  storeA.holdWrite = new Promise<void>((resolve) => (release = resolve))
+  dispatchA([running, { type: 'submitted', goal: 'a job', runId: 'ra' }])
+  await a.flush()
+  await turn()
+  dispatchA(toolTurn('ra', 100))
+  await a.flush()
+  // No render between the shutting and what follows: nothing is rendered again for it.
+  open = false
+  storeA.holdWrite = undefined
+  release()
+  await a.settle(() => storeA.drafts > 0, 'the save under way')
+  for (let i = 0; i < 50; i += 1) {
+    await a.flush()
+    await turn()
+  }
+  assert.equal(storeA.drafts, 1, 'no write is begun after the shutting')
 })
 
 // ── what drafts cost ────────────────────────────────────────────────────────

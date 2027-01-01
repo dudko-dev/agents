@@ -27,6 +27,7 @@ import '../skills.dart';
 import '../subagent/dynamic.dart';
 import '../subagent/dynamic_shared.dart';
 import '../subagent/tool.dart';
+import '../tools/approval.dart' show isReadOnlyCall;
 import '../tools/ask_user.dart';
 import '../tools/search.dart';
 import '../tools/tool.dart';
@@ -535,15 +536,35 @@ String _personWrote(QueuedMessage m) {
 }
 
 /// The tool a call of the node, or of a helper it started, came back from with success.
-String? _succeeded(AgentEvent event) {
+({String name, String id})? _succeeded(AgentEvent event) {
   if (event is SubagentEventEvent) return _succeeded(event.event);
-  if (event is StepToolResultEvent) return event.ok ? event.name : null;
+  if (event is StepToolResultEvent) {
+    return event.ok ? (name: event.name, id: event.callId ?? event.name) : null;
+  }
   if (event is! JsonAgentEvent) return null;
-  Map<Object?, Object?> e = event.json;
+  final e = _innermost(event.json);
+  return e['type'] == 'step.tool-result' && e['ok'] == true
+      ? (name: '${e['name']}', id: '${e['callId'] ?? e['name']}')
+      : null;
+}
+
+Map<Object?, Object?> _innermost(Map<Object?, Object?> json) {
+  var e = json;
   while (e['type'] == 'subagent.event' && e['event'] is Map) {
     e = e['event']! as Map;
   }
-  return e['type'] == 'step.tool-result' && e['ok'] == true ? '${e['name']}' : null;
+  return e;
+}
+
+// What each call was asked with, by its id: whether it changed something can depend on it.
+void _keepInput(Map<String, Object?> inputs, AgentEvent event) {
+  if (event is SubagentEventEvent) return _keepInput(inputs, event.event);
+  if (event is StepToolCallEvent) {
+    inputs[event.callId ?? event.name] = event.input;
+  } else if (event is JsonAgentEvent) {
+    final e = _innermost(event.json);
+    if (e['type'] == 'step.tool-call') inputs['${e['callId'] ?? e['name']}'] = e['input'];
+  }
 }
 
 /// One visit's answer (`NodeAnswer`).
@@ -716,6 +737,7 @@ Future<NodeAnswer> runAgentNode(
   try {
     final agent = await deps.createAgent(config);
     String? runError;
+    final inputs = <String, Object?>{};
     final result = await agent.run(
       '${renderNodeRole(node)}\n\n---\n\n$request',
       RunOptions(
@@ -727,9 +749,14 @@ Future<NodeAnswer> runAgentNode(
             spent = spent + event.usage;
             run.addUsage(event.usage);
           }
+          if (steer != null) _keepInput(inputs, event);
           final called = steer == null ? null : _succeeded(event);
-          final tool = parentTools[called];
-          if (tool != null && called != spawnSubagentTool && !tool.readOnly) steer!.acted(called!);
+          final tool = parentTools[called?.name];
+          if (tool != null &&
+              called!.name != spawnSubagentTool &&
+              !isReadOnlyCall(tool, inputs[called.id])) {
+            steer!.acted(called.name);
+          }
           emit(SubagentEventEvent(id: id, name: nodeId, event: adoptSubagentEvent(event, id)));
         },
       ),

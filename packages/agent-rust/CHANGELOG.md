@@ -1,7 +1,50 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
+_2026-12-31_
+
+- Compaction works with a model that thinks, as in the browser core. The summary call had a small
+  output cap that the reasoning counts against (OpenAI, Gemini), so the summary came back empty,
+  the conversation was left as it was with nothing said, and the same paid call was made again
+  before every step and every run. The call now asks for no thinking where the provider takes
+  that, a model that reasons gets no default cap, and an empty or failed summary is asked for once
+  more. Without a summary what the run sends is shortened without a model, the text says so and
+  `context.compacted` carries `fallback: true`; the stored conversation stays whole and the next
+  run tries the summary again. A run asks a failing summary model once.
+- Compaction leaves room for the answer. The automatic threshold counted the prompt alone, so a
+  long answer or deep thinking could overflow a small window it called fine. The threshold is now
+  lower where the next answer (the stages' output cap, plus thinking when on) would not fit,
+  keeping at most half the window, and is acted on only where folding can get under it; an
+  explicit `threshold_tokens` is unchanged. `Agent::compaction_threshold_tokens` and
+  `compaction_threshold_tokens` give the number.
+- For code that builds or matches these public types field by field:
+  `AgentEvent::ContextCompacted` gains `fallback`, and `memory::compress::CompressOptions` gains
+  `default_max_tokens`, `thinking_max_tokens`, `reasons`, `on_reasoned`, `skip_model`,
+  `on_summary_failed` and `on_fallback`.
+- A thinking level is sent to DeepSeek and to an OpenAI-compatible server of your own as the other
+  cores send it. DeepSeek (`deepseek`) was sent levels it does not have (`medium`, `xhigh`); it now
+  gets `thinking` on with an effort of `low`, `high` or `max`, or `thinking` off for `none`.
+  `none` reaches an `openai-compatible` endpoint as `reasoning_effort: "none"` (it was left out),
+  so one that honours it stops thinking. New: `providers::reasoning::resolve_deepseek_reasoning`.
+- **A site off the allow list can be put to the person** (`EgressPolicy.ask`, off by default):
+  `ToolApprovalRequest.site` and `tool.approval-requested` carry `{ host, url }`; a yes is for that
+  call and address, "Always" for that host for the agent's life (`on_allow_host` is told), a no is
+  kept for the run. A redirect to another host off the list is asked about the same way; private,
+  internal and otherwise refused addresses are never asked about (README, "Asking about a site, and
+  a site's own headers").
+- **A site's own headers** (`EgressPolicy.site_headers`, off by default): headers that `web_fetch`
+  adds to its requests to one exact host over https and the model never sees. An echoed value is
+  masked and no redirect is followed; `write: true` permits POST, PUT, PATCH and DELETE to that
+  host, asked as a write (`ToolApprovalRequest.site_write`, header names only). A write that a
+  lent `web_fetch` makes for a subagent is put to the calling run's approval too. Where `web_fetch`
+  can write to no site, a call with another method or a body is refused with nothing sent and
+  nobody asked, with or without `site_headers`.
+- For code that builds or matches these public types field by field: `EgressPolicy` gains
+  `site_headers`, `ask` and `on_allow_host`, `ResolvedEgressPolicy` gains `ask` and private fields
+  (it cannot be built outside the crate), `ToolApprovalRequest` and
+  `AgentEvent::ToolApprovalRequested` gain `site` and `site_write` (boxed in the event), and
+  `EgressErrorCode` gains `BadRequest`, `SiteHeaders` and `Network`.
 - A message can reach the graph's nodes at work: `OrchestratorConfig.steer_nodes: Some(true)` (off
   by default) lets the running nodes of the Orchestrator mode read `RunControl::send` at their next
   tool-calling round, not only at the end of the wave. A node is told to change only its own task
@@ -51,6 +94,8 @@
 - "no edits left" is logged once per run, not at every wave.
 - A name or path in the record of a turn (`[done: ...]`) loses every invisible character, the
   variation selectors and tags outside the BMP too.
+- `WhenThinking::Ceiling` asks for at most half the context window, as the Node package does, so
+  that a server with a small window does not refuse the request.
 
 ## 0.6.0
 

@@ -15,6 +15,36 @@ const appSiteUrl = 'https://agent.dudko.dev/';
 const helpUrl = 'https://agent.dudko.dev/help/';
 const contactUrl = 'https://agent.dudko.dev/contact/';
 const termsUrl = 'https://agent.dudko.dev/terms/';
+const supportUrl = 'https://agent.dudko.dev/support/';
+
+/// What the app is, in a line, the terms of use and - where the build may ask for it - support
+/// for the project (the web app's `LegalLinks`): on the start screen and in App and data.
+class LegalLinks extends StatelessWidget {
+  const LegalLinks({super.key, required this.openLink, required this.support});
+  final void Function(String href) openLink;
+
+  /// Not in a store build: a store does not allow asking for support from inside the app.
+  final bool support;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = DemoLook.read(context);
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: '${tr('legal.note')} '),
+          linkSpan(context, tr('legal.terms'), () => openLink(termsUrl)),
+          if (support) ...[
+            const TextSpan(text: '  '),
+            linkSpan(context, tr('legal.support'), () => openLink(supportUrl)),
+          ],
+        ],
+      ),
+      key: const ValueKey('legal'),
+      style: bodyText(look, size: 13, color: look.muted),
+    );
+  }
+}
 
 /// Shows [AboutCard] over [context]. [onCheck]: "Check for updates", in a build that updates
 /// itself.

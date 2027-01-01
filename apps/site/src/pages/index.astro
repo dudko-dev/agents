@@ -3,6 +3,7 @@ import { Code } from 'astro-expressive-code/components'
 import Base from '../layouts/Base.astro'
 import AgentRun from '../components/AgentRun.astro'
 import GraphRun from '../components/GraphRun.astro'
+import VoiceModes from '../components/VoiceModes.astro'
 import {
   CHROME_STORE,
   DESCRIPTION,
@@ -68,7 +69,7 @@ const features = [
   },
   {
     title: 'Storage and search',
-    text: 'Session memory the agent keeps itself. Stores for chats, runs and files on SQLite (Node, Dart, Rust), IndexedDB (Dart on the web) or Postgres (Rust), and search over files and past chats in Node and Rust.',
+    text: 'Session memory the agent keeps itself. Stores for chats, runs and files on SQLite (Node, Dart, Rust), IndexedDB (@dudko.dev/agent-store-indexeddb in a browser, and Dart on the web) or Postgres (Rust), and search over files and past chats in Node and Rust.',
     href: '/docs/node/capabilities/#storing-chats-and-files-the-sqlite-store',
   },
   {
@@ -326,7 +327,8 @@ const websiteLd = {
         runs the Dart agent on the device; the Rust crate serves the HTTP + SSE gateway that the web
         and Flutter chats connect to. The Flutter app is built on them: in a browser, and for
         Android <a href={GOOGLE_PLAY}>on Google Play</a>. Around the Dart agent there are packages
-        for storage, SQL tools, a JavaScript sandbox and a model on the device.
+        for storage, SQL tools, a JavaScript sandbox and a model on the device, and a Flutter plugin
+        reads a text aloud.
       </p>
       <ul class="packages packages--ports" role="list">
         {
@@ -406,6 +408,8 @@ const websiteLd = {
       <GraphRun />
     </div>
   </section>
+
+  <VoiceModes />
 
   <section class="section" aria-labelledby="features-title">
     <div class="wrap">

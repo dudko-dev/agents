@@ -1720,7 +1720,954 @@
     "web": {"error":"damaged","guard":"entryCounts"},
     "flutter": {"error":"damaged","guard":"entryCounts"}
   },
-  "old/web-newer.zip": {"web":{"error":"newer","guard":"newer"},"flutter":{"error":"newer","guard":"newer"}},
+  "old/web-newer.zip": {
+    "web": {
+      "manifest": {
+        "format": "agent.dudko.dev/app-backup",
+        "version": 4,
+        "id": "3aabac26-af23-4a71-ac91-5d31183ebcd2",
+        "created": "2026-12-01T10:00:00.000Z",
+        "app": {"name":"web","version":"fixture"},
+        "contents": {
+          "chats": 2,
+          "skills": 3,
+          "mcp": 2,
+          "facts": 2,
+          "lessons": 1,
+          "files": 2,
+          "models": true,
+          "settings": true,
+          "keys": false
+        }
+      },
+      "chats": {
+        "ok": true,
+        "value": [
+          {
+            "id": "chat-web-0001",
+            "title": "Trip to Lisbon",
+            "createdAt": 1796032800000,
+            "contentAt": 1796115600000,
+            "usage": {"inputTokens":120,"outputTokens":30,"totalTokens":150},
+            "messages": [
+              {
+                "id": "m1",
+                "role": "user",
+                "content": "Plan two days in Lisbon.",
+                "pending": false,
+                "startedAt": 1796115500000
+              },
+              {
+                "id": "m2",
+                "role": "assistant",
+                "content": "Day one: Alfama. Day two: Belém.",
+                "pending": false,
+                "reasoning": "Short trip, two areas.",
+                "usage": {"inputTokens":120,"outputTokens":30,"totalTokens":150},
+                "durationMs": 4200,
+                "skills": ["trip-planner"],
+                "apps": [
+                  {
+                    "id": "app-1",
+                    "server": "mcp-rec-0001",
+                    "tool": "maps",
+                    "toolName": "maps__show",
+                    "resourceUri": "ui://maps/view",
+                    "input": {"city":"Lisbon"}
+                  }
+                ],
+                "media": [
+                  {
+                    "kind": "image",
+                    "path": "/media/lisbon.png",
+                    "mediaType": "image/png",
+                    "bytes": 10,
+                    "model": "fake"
+                  }
+                ],
+                "transcripts": [{"source":"attachment","name":"a.wav","text":"hello","model":"fake"}]
+              }
+            ]
+          },
+          {
+            "id": "6f1c2b0e-0000-4000-8000-000000000002",
+            "title": "A picture",
+            "createdAt": 1796112000000,
+            "contentAt": 1796112200000,
+            "messages": [
+              {
+                "id": "m1",
+                "role": "user",
+                "content": "What is in this picture?",
+                "pending": false,
+                "attachments": [
+                  {
+                    "name": "dot.png",
+                    "mediaType": "image/png",
+                    "dataUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+                    "size": 70
+                  }
+                ]
+              },
+              {"id":"m2","role":"assistant","content":"One dot.","pending":false}
+            ]
+          }
+        ]
+      },
+      "settings": {
+        "ok": true,
+        "value": {
+          "app": "web",
+          "data": {
+            "v": 5,
+            "language": "de",
+            "roles": {
+              "chat": "anthropic",
+              "image": "openai",
+              "search": "google",
+              "transcription": "openai",
+              "speech": "google",
+              "embeddings": "openai"
+            },
+            "approvalMode": "ask-all",
+            "imageGeneration": true,
+            "imageEngine": "provider",
+            "chatModel": {"provider":"anthropic","id":"claude-sonnet-fake-1"},
+            "pinnedModels": [{"provider":"openai","id":"gpt-fake-1"}],
+            "recentModels": [],
+            "roleModels": {
+              "smart": {"provider":"anthropic","id":"claude-opus-fake-1"},
+              "medium": {"provider":"google","id":"gemini-flash-fake-1"},
+              "cheap": {"provider":"local:srv00001","id":"llama-fake-8b"}
+            },
+            "autoAcross": true,
+            "servers": [{"id":"srv00001","name":"Home"},{"id":"srv00002","name":"Office"}],
+            "skillsOff": ["notes-helper"],
+            "pictures": "generate",
+            "webSearch": true,
+            "searchModel": {"provider":"google","id":"gemini-search-fake-1"},
+            "dictation": true,
+            "dictationEngine": "browser",
+            "voiceMessages": false,
+            "transcriptionModel": {"provider":"openai","id":"whisper-fake-1"},
+            "sttEngine": "provider",
+            "readAloud": true,
+            "readAloudEngine": "provider",
+            "speechModel": {"provider":"google","id":"tts-fake-1"},
+            "speechVoice": "Kore",
+            "memory": true,
+            "subagents": false,
+            "localSearch": true,
+            "runJs": false,
+            "runSql": true,
+            "workspace": true,
+            "semanticSearch": true,
+            "semanticEngine": "provider",
+            "embeddingModel": {"provider":"openai","id":"embed-fake-1"},
+            "appearance": "paper",
+            "thinking": "high",
+            "agentPrefs": {"maxIterations":9,"maxToolCalls":40},
+            "modelTuning": {}
+          }
+        }
+      },
+      "models": {
+        "ok": true,
+        "value": {
+          "app": "web",
+          "data": [
+            {"provider":"anthropic","overrides":{"smart":"claude-opus-fake-1"}},
+            {"provider":"openai","overrides":{},"imageModel":"gpt-image-fake-1"}
+          ]
+        }
+      },
+      "skills": {
+        "ok": true,
+        "value": [
+          {
+            "name": "trip-planner",
+            "description": "Plans a trip\n  day by day.",
+            "content": "Ask for the dates first, then plan each day.",
+            "files": [{"path":"notes/cities.md","content":"# Cities\n\nLisbon, Porto."}]
+          },
+          {
+            "name": "notes-helper",
+            "description": "Keeps notes tidy.",
+            "content": "Write short notes.",
+            "files": []
+          },
+          {"name":"precise-answers","description":"Mine.","content":"Be precise.","files":[]}
+        ]
+      },
+      "mcp": {
+        "ok": true,
+        "value": [
+          {
+            "id": "mcp-rec-0001",
+            "name": "maps",
+            "url": "https://maps.example.test/mcp",
+            "auth": "headers",
+            "headerNames": ["X-Api-Key"],
+            "enabled": true,
+            "skills": true,
+            "apps": true,
+            "toolPermissions": {"maps__show":"allow","maps__delete_all":"deny"}
+          },
+          {
+            "id": "mcp-rec-0002",
+            "name": "docs",
+            "url": "https://docs.example.test/mcp",
+            "auth": "oauth",
+            "headerNames": [],
+            "enabled": false,
+            "skills": false,
+            "apps": false,
+            "toolPermissions": {}
+          }
+        ]
+      },
+      "facts": {
+        "ok": true,
+        "value": [
+          {"id":"fweb00001","text":"Prefers trains to planes.","at":1796119150000,"by":"assistant"},
+          {
+            "id": "fweb00002",
+            "text": "Works on a travel blog.",
+            "at": 1796119160000,
+            "edited": 1796119170000,
+            "by": "person"
+          }
+        ]
+      },
+      "lessons": {
+        "ok": true,
+        "value": [
+          {
+            "name": "csv-dates",
+            "description": "When a CSV has dates in two formats.",
+            "content": "Read the dates as text first, then parse each format apart before comparing them.",
+            "origin": {"kind":"learned","at":1796119180000,"revision":2,"runId":"run-fake-1"}
+          }
+        ]
+      },
+      "files": {
+        "ok": true,
+        "value": [
+          {
+            "n": 1,
+            "path": "/media/dot.png",
+            "mimeType": "image/png",
+            "text": false,
+            "size": 7,
+            "updatedAt": 1796119191000,
+            "sha256": "cdf3cefe7ec6253d1cb4828ab654da6beb8a4727daac0c49dbf26bedf5887f79"
+          },
+          {
+            "n": 2,
+            "path": "/notes/lisbon.md",
+            "mimeType": "text/markdown",
+            "text": true,
+            "size": 16,
+            "updatedAt": 1796119190000,
+            "sha256": "7e95925698b91d15629a806aa6776bff60c25b816dd4221c5364af58c7265df6"
+          }
+        ]
+      },
+      "skipped": [],
+      "notes": []
+    },
+    "flutter": {
+      "manifest": {
+        "format": "agent.dudko.dev/app-backup",
+        "version": 4,
+        "id": "3aabac26-af23-4a71-ac91-5d31183ebcd2",
+        "created": "2026-12-01T10:00:00.000Z",
+        "app": {"name":"web","version":"fixture"},
+        "contents": {
+          "chats": 2,
+          "skills": 3,
+          "mcp": 2,
+          "facts": 2,
+          "lessons": 1,
+          "files": 2,
+          "models": true,
+          "settings": true,
+          "keys": false
+        }
+      },
+      "chats": {
+        "ok": true,
+        "value": [
+          {
+            "id": "chat-web-0001",
+            "title": "Trip to Lisbon",
+            "createdAt": 1796032800000,
+            "contentAt": 1796115600000,
+            "usage": {"inputTokens":120,"outputTokens":30,"totalTokens":150},
+            "messages": [
+              {
+                "id": "m1",
+                "role": "user",
+                "content": "Plan two days in Lisbon.",
+                "pending": false,
+                "startedAt": 1796115500000
+              },
+              {
+                "id": "m2",
+                "role": "assistant",
+                "content": "Day one: Alfama. Day two: Belém.",
+                "pending": false,
+                "reasoning": "Short trip, two areas.",
+                "usage": {"inputTokens":120,"outputTokens":30,"totalTokens":150},
+                "durationMs": 4200,
+                "skills": ["trip-planner"],
+                "apps": [
+                  {
+                    "id": "app-1",
+                    "server": "mcp-rec-0001",
+                    "tool": "maps",
+                    "toolName": "maps__show",
+                    "resourceUri": "ui://maps/view",
+                    "input": {"city":"Lisbon"}
+                  }
+                ],
+                "media": [
+                  {
+                    "kind": "image",
+                    "path": "/media/lisbon.png",
+                    "mediaType": "image/png",
+                    "bytes": 10,
+                    "model": "fake"
+                  }
+                ],
+                "transcripts": [{"source":"attachment","name":"a.wav","text":"hello","model":"fake"}]
+              }
+            ]
+          },
+          {
+            "id": "6f1c2b0e-0000-4000-8000-000000000002",
+            "title": "A picture",
+            "createdAt": 1796112000000,
+            "contentAt": 1796112200000,
+            "messages": [
+              {
+                "id": "m1",
+                "role": "user",
+                "content": "What is in this picture?",
+                "pending": false,
+                "attachments": [
+                  {
+                    "name": "dot.png",
+                    "mediaType": "image/png",
+                    "dataUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+                    "size": 70
+                  }
+                ]
+              },
+              {"id":"m2","role":"assistant","content":"One dot.","pending":false}
+            ]
+          }
+        ]
+      },
+      "skills": {
+        "ok": true,
+        "value": [
+          {
+            "name": "trip-planner",
+            "description": "Plans a trip\n  day by day.",
+            "content": "Ask for the dates first, then plan each day.",
+            "files": [{"path":"notes/cities.md","content":"# Cities\n\nLisbon, Porto."}]
+          },
+          {
+            "name": "notes-helper",
+            "description": "Keeps notes tidy.",
+            "content": "Write short notes.",
+            "files": []
+          },
+          {"name":"precise-answers","description":"Mine.","content":"Be precise.","files":[]}
+        ]
+      },
+      "mcp": {
+        "ok": true,
+        "value": [
+          {
+            "id": "mcp-rec-0001",
+            "name": "maps",
+            "url": "https://maps.example.test/mcp",
+            "auth": "headers",
+            "headerNames": ["X-Api-Key"],
+            "enabled": true,
+            "skills": true,
+            "apps": true,
+            "toolPermissions": {"maps__show":"allow","maps__delete_all":"deny"}
+          },
+          {
+            "id": "mcp-rec-0002",
+            "name": "docs",
+            "url": "https://docs.example.test/mcp",
+            "auth": "oauth",
+            "headerNames": [],
+            "enabled": false,
+            "skills": false,
+            "apps": false,
+            "toolPermissions": {}
+          }
+        ]
+      },
+      "facts": {
+        "ok": true,
+        "value": [
+          {"id":"fweb00001","text":"Prefers trains to planes.","at":1796119150000,"by":"assistant"},
+          {
+            "id": "fweb00002",
+            "text": "Works on a travel blog.",
+            "at": 1796119160000,
+            "edited": 1796119170000,
+            "by": "person"
+          }
+        ]
+      },
+      "lessons": {
+        "ok": true,
+        "value": [
+          {
+            "name": "csv-dates",
+            "description": "When a CSV has dates in two formats.",
+            "content": "Read the dates as text first, then parse each format apart before comparing them.",
+            "origin": {"kind":"learned","at":1796119180000,"revision":2,"runId":"run-fake-1"}
+          }
+        ]
+      },
+      "files": {
+        "ok": true,
+        "value": [
+          {
+            "n": 1,
+            "path": "/media/dot.png",
+            "mimeType": "image/png",
+            "text": false,
+            "size": 7,
+            "updatedAt": 1796119191000,
+            "sha256": "cdf3cefe7ec6253d1cb4828ab654da6beb8a4727daac0c49dbf26bedf5887f79"
+          },
+          {
+            "n": 2,
+            "path": "/notes/lisbon.md",
+            "mimeType": "text/markdown",
+            "text": true,
+            "size": 16,
+            "updatedAt": 1796119190000,
+            "sha256": "7e95925698b91d15629a806aa6776bff60c25b816dd4221c5364af58c7265df6"
+          }
+        ]
+      },
+      "skipped": [{"part":"settings","app":"web"},{"part":"models","app":"web"}],
+      "notes": []
+    }
+  },
+  "old/web-newer5.zip": {"web":{"error":"newer","guard":"newer"},"flutter":{"error":"newer","guard":"newer"}},
+  "old/web-v4-sites.zip": {
+    "web": {
+      "manifest": {
+        "format": "agent.dudko.dev/app-backup",
+        "version": 4,
+        "id": "abb54d73-ff96-4a23-b20b-97ef1c7dba41",
+        "created": "2026-12-01T10:00:00.000Z",
+        "app": {"name":"web","version":"fixture"},
+        "contents": {
+          "chats": 2,
+          "skills": 3,
+          "mcp": 2,
+          "facts": 2,
+          "lessons": 1,
+          "files": 2,
+          "models": true,
+          "settings": true,
+          "keys": true
+        }
+      },
+      "chats": {
+        "ok": true,
+        "value": [
+          {
+            "id": "chat-web-0001",
+            "title": "Trip to Lisbon",
+            "createdAt": 1796032800000,
+            "contentAt": 1796115600000,
+            "usage": {"inputTokens":120,"outputTokens":30,"totalTokens":150},
+            "messages": [
+              {
+                "id": "m1",
+                "role": "user",
+                "content": "Plan two days in Lisbon.",
+                "pending": false,
+                "startedAt": 1796115500000
+              },
+              {
+                "id": "m2",
+                "role": "assistant",
+                "content": "Day one: Alfama. Day two: Belém.",
+                "pending": false,
+                "reasoning": "Short trip, two areas.",
+                "usage": {"inputTokens":120,"outputTokens":30,"totalTokens":150},
+                "durationMs": 4200,
+                "skills": ["trip-planner"],
+                "apps": [
+                  {
+                    "id": "app-1",
+                    "server": "mcp-rec-0001",
+                    "tool": "maps",
+                    "toolName": "maps__show",
+                    "resourceUri": "ui://maps/view",
+                    "input": {"city":"Lisbon"}
+                  }
+                ],
+                "media": [
+                  {
+                    "kind": "image",
+                    "path": "/media/lisbon.png",
+                    "mediaType": "image/png",
+                    "bytes": 10,
+                    "model": "fake"
+                  }
+                ],
+                "transcripts": [{"source":"attachment","name":"a.wav","text":"hello","model":"fake"}]
+              }
+            ]
+          },
+          {
+            "id": "6f1c2b0e-0000-4000-8000-000000000002",
+            "title": "A picture",
+            "createdAt": 1796112000000,
+            "contentAt": 1796112200000,
+            "messages": [
+              {
+                "id": "m1",
+                "role": "user",
+                "content": "What is in this picture?",
+                "pending": false,
+                "attachments": [
+                  {
+                    "name": "dot.png",
+                    "mediaType": "image/png",
+                    "dataUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+                    "size": 70
+                  }
+                ]
+              },
+              {"id":"m2","role":"assistant","content":"One dot.","pending":false}
+            ]
+          }
+        ]
+      },
+      "settings": {
+        "ok": true,
+        "value": {
+          "app": "web",
+          "data": {
+            "v": 5,
+            "language": "de",
+            "roles": {
+              "chat": "anthropic",
+              "image": "openai",
+              "search": "google",
+              "transcription": "openai",
+              "speech": "google",
+              "embeddings": "openai"
+            },
+            "approvalMode": "ask-all",
+            "imageGeneration": true,
+            "imageEngine": "provider",
+            "chatModel": {"provider":"anthropic","id":"claude-sonnet-fake-1"},
+            "pinnedModels": [{"provider":"openai","id":"gpt-fake-1"}],
+            "recentModels": [],
+            "roleModels": {
+              "smart": {"provider":"anthropic","id":"claude-opus-fake-1"},
+              "medium": {"provider":"google","id":"gemini-flash-fake-1"},
+              "cheap": {"provider":"local:srv00001","id":"llama-fake-8b"}
+            },
+            "autoAcross": true,
+            "servers": [{"id":"srv00001","name":"Home"},{"id":"srv00002","name":"Office"}],
+            "skillsOff": ["notes-helper"],
+            "pictures": "generate",
+            "webSearch": true,
+            "searchModel": {"provider":"google","id":"gemini-search-fake-1"},
+            "dictation": true,
+            "dictationEngine": "browser",
+            "voiceMessages": false,
+            "transcriptionModel": {"provider":"openai","id":"whisper-fake-1"},
+            "sttEngine": "provider",
+            "readAloud": true,
+            "readAloudEngine": "provider",
+            "speechModel": {"provider":"google","id":"tts-fake-1"},
+            "speechVoice": "Kore",
+            "memory": true,
+            "subagents": false,
+            "localSearch": true,
+            "runJs": false,
+            "runSql": true,
+            "workspace": true,
+            "semanticSearch": true,
+            "semanticEngine": "provider",
+            "embeddingModel": {"provider":"openai","id":"embed-fake-1"},
+            "appearance": "paper",
+            "thinking": "high",
+            "agentPrefs": {"maxIterations":9,"maxToolCalls":40},
+            "modelTuning": {},
+            "siteKeys": [{"host":"api.example.test","headers":["Authorization"],"bearer":true,"write":true}]
+          }
+        }
+      },
+      "models": {
+        "ok": true,
+        "value": {
+          "app": "web",
+          "data": [
+            {"provider":"anthropic","overrides":{"smart":"claude-opus-fake-1"}},
+            {"provider":"openai","overrides":{},"imageModel":"gpt-image-fake-1"}
+          ]
+        }
+      },
+      "skills": {
+        "ok": true,
+        "value": [
+          {
+            "name": "trip-planner",
+            "description": "Plans a trip\n  day by day.",
+            "content": "Ask for the dates first, then plan each day.",
+            "files": [{"path":"notes/cities.md","content":"# Cities\n\nLisbon, Porto."}]
+          },
+          {
+            "name": "notes-helper",
+            "description": "Keeps notes tidy.",
+            "content": "Write short notes.",
+            "files": []
+          },
+          {"name":"precise-answers","description":"Mine.","content":"Be precise.","files":[]}
+        ]
+      },
+      "mcp": {
+        "ok": true,
+        "value": [
+          {
+            "id": "mcp-rec-0001",
+            "name": "maps",
+            "url": "https://maps.example.test/mcp",
+            "auth": "headers",
+            "headerNames": ["X-Api-Key"],
+            "enabled": true,
+            "skills": true,
+            "apps": true,
+            "toolPermissions": {"maps__show":"allow","maps__delete_all":"deny"}
+          },
+          {
+            "id": "mcp-rec-0002",
+            "name": "docs",
+            "url": "https://docs.example.test/mcp",
+            "auth": "oauth",
+            "headerNames": [],
+            "enabled": false,
+            "skills": false,
+            "apps": false,
+            "toolPermissions": {}
+          }
+        ]
+      },
+      "facts": {
+        "ok": true,
+        "value": [
+          {"id":"fweb00001","text":"Prefers trains to planes.","at":1796119150000,"by":"assistant"},
+          {
+            "id": "fweb00002",
+            "text": "Works on a travel blog.",
+            "at": 1796119160000,
+            "edited": 1796119170000,
+            "by": "person"
+          }
+        ]
+      },
+      "lessons": {
+        "ok": true,
+        "value": [
+          {
+            "name": "csv-dates",
+            "description": "When a CSV has dates in two formats.",
+            "content": "Read the dates as text first, then parse each format apart before comparing them.",
+            "origin": {"kind":"learned","at":1796119180000,"revision":2,"runId":"run-fake-1"}
+          }
+        ]
+      },
+      "files": {
+        "ok": true,
+        "value": [
+          {
+            "n": 1,
+            "path": "/media/dot.png",
+            "mimeType": "image/png",
+            "text": false,
+            "size": 7,
+            "updatedAt": 1796119191000,
+            "sha256": "cdf3cefe7ec6253d1cb4828ab654da6beb8a4727daac0c49dbf26bedf5887f79"
+          },
+          {
+            "n": 2,
+            "path": "/notes/lisbon.md",
+            "mimeType": "text/markdown",
+            "text": true,
+            "size": 16,
+            "updatedAt": 1796119190000,
+            "sha256": "7e95925698b91d15629a806aa6776bff60c25b816dd4221c5364af58c7265df6"
+          }
+        ]
+      },
+      "keys": {
+        "ok": true,
+        "value": {
+          "format": "agent.dudko.dev/app-backup/keys",
+          "version": 1,
+          "kdf": {"name":"PBKDF2","hash":"SHA-256","iterations":600000,"salt":"lnj50mk8s2/L20J04YFfIg=="},
+          "cipher": {"name":"AES-GCM","length":256,"iv":"1xslp872y4ChHqqt"},
+          "data": "ZqNjjY188S44Li3m8p6+QfiBE7wstRF/EFnOehK9g0GQnchh+zJqLOyDJmFIBxUADVP0X/mOXjkt06HMNpoWk8jq5lLTSW8IM5Yv+hrBE+Zu8oVPTb9kBTfDwwaiPBvDbZ3N+14CQNGGkb4xKyf7mIaE/C2OpvPLFKe+Z+Hle5NyFnWUfdFz7V2IEWZhYPfzSdfqY0VwBKCR9Np7HLqQ8esZHsm+PZil4FkfM1RYbBwzfLvuzHHvNA0R1rO1GymPbXFOaGCrEEpGgHog0DUcb70B2ujox0+KWHQuRZd8lrRpLG2+qAbDNcOhlWJo62Vn45gFaOf9bL+9rmSn+0JA2q1rhQihGpONBgF9BA6wNXxfgaxJSoWRWDbgggiABEaMUsRoK1hyecTDIP+CejW7M3neuVto9UgJxgWwFw/BviKOnxivEELcTvhqLV2m5WbmJDTeClz3ydwA8pF2bSkQePlIaW008VEdXN4jnrPUB07ocZmvZaSUQTrqWBjgRM/Pvqq/obj79lfTmcBvWNEOP4+0FJBjoYf82pwWh7nCifXhDiHh/abNhPbcvg43m7nn/mhhuKW9lxv4vJIy6UbmAl2yEznPtHVzPzB+mBkCv/ZXyyne643n0qxYD3P8hW564F294f5qHZ+DalxuqJ3Ga3KlgvM8fqH/cwvCZr74I33Mh4DHQoq6FG2pRZyXDiPJWju0fOMHQLCuQn5C+qQWXvLMH/r1yQEAX58M+G+E1zWxJTIRvN+wSuekhnesNp5kk4zOd0Rn0YJFGRt3bOGn8LXVrdnF5rgKl4IgKzlQLtqm2aZ7+ebRiDIb3q+rv6jPMg/RyqgnsRZiCOFPfjG/GkWwvKmVJfxNMNs="
+        }
+      },
+      "skipped": [],
+      "notes": [],
+      "keysOpened": {
+        "providers": {
+          "anthropic": {"apiKey":"FAKE-anthropic-key-not-real-0001"},
+          "openrouter": {"apiKey":"FAKE-openrouter-key-not-real-0002"},
+          "qwen": {"apiKey":"FAKE-qwen-key-not-real-0003","region":"cn"},
+          "local:srv00001": {
+            "baseUrl": "https://llm.example.test/v1",
+            "apiKey": "FAKE-server-key-not-real-0004",
+            "tools": "native",
+            "images": "no",
+            "imageEdits": "no"
+          },
+          "local:srv00002": {"baseUrl":"http://localhost:11434/v1","tools":"prompted","images":"no","imageEdits":"no"},
+          "webllm": {}
+        },
+        "mcpHeaders": {"mcp-rec-0001":{"X-Api-Key":"FAKE-header-value-not-real-0005"}},
+        "siteHeaders": {"api.example.test":{"Authorization":"Bearer FAKE-site-token-not-real-0006"}}
+      }
+    },
+    "flutter": {
+      "manifest": {
+        "format": "agent.dudko.dev/app-backup",
+        "version": 4,
+        "id": "abb54d73-ff96-4a23-b20b-97ef1c7dba41",
+        "created": "2026-12-01T10:00:00.000Z",
+        "app": {"name":"web","version":"fixture"},
+        "contents": {
+          "chats": 2,
+          "skills": 3,
+          "mcp": 2,
+          "facts": 2,
+          "lessons": 1,
+          "files": 2,
+          "models": true,
+          "settings": true,
+          "keys": true
+        }
+      },
+      "chats": {
+        "ok": true,
+        "value": [
+          {
+            "id": "chat-web-0001",
+            "title": "Trip to Lisbon",
+            "createdAt": 1796032800000,
+            "contentAt": 1796115600000,
+            "usage": {"inputTokens":120,"outputTokens":30,"totalTokens":150},
+            "messages": [
+              {
+                "id": "m1",
+                "role": "user",
+                "content": "Plan two days in Lisbon.",
+                "pending": false,
+                "startedAt": 1796115500000
+              },
+              {
+                "id": "m2",
+                "role": "assistant",
+                "content": "Day one: Alfama. Day two: Belém.",
+                "pending": false,
+                "reasoning": "Short trip, two areas.",
+                "usage": {"inputTokens":120,"outputTokens":30,"totalTokens":150},
+                "durationMs": 4200,
+                "skills": ["trip-planner"],
+                "apps": [
+                  {
+                    "id": "app-1",
+                    "server": "mcp-rec-0001",
+                    "tool": "maps",
+                    "toolName": "maps__show",
+                    "resourceUri": "ui://maps/view",
+                    "input": {"city":"Lisbon"}
+                  }
+                ],
+                "media": [
+                  {
+                    "kind": "image",
+                    "path": "/media/lisbon.png",
+                    "mediaType": "image/png",
+                    "bytes": 10,
+                    "model": "fake"
+                  }
+                ],
+                "transcripts": [{"source":"attachment","name":"a.wav","text":"hello","model":"fake"}]
+              }
+            ]
+          },
+          {
+            "id": "6f1c2b0e-0000-4000-8000-000000000002",
+            "title": "A picture",
+            "createdAt": 1796112000000,
+            "contentAt": 1796112200000,
+            "messages": [
+              {
+                "id": "m1",
+                "role": "user",
+                "content": "What is in this picture?",
+                "pending": false,
+                "attachments": [
+                  {
+                    "name": "dot.png",
+                    "mediaType": "image/png",
+                    "dataUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+                    "size": 70
+                  }
+                ]
+              },
+              {"id":"m2","role":"assistant","content":"One dot.","pending":false}
+            ]
+          }
+        ]
+      },
+      "skills": {
+        "ok": true,
+        "value": [
+          {
+            "name": "trip-planner",
+            "description": "Plans a trip\n  day by day.",
+            "content": "Ask for the dates first, then plan each day.",
+            "files": [{"path":"notes/cities.md","content":"# Cities\n\nLisbon, Porto."}]
+          },
+          {
+            "name": "notes-helper",
+            "description": "Keeps notes tidy.",
+            "content": "Write short notes.",
+            "files": []
+          },
+          {"name":"precise-answers","description":"Mine.","content":"Be precise.","files":[]}
+        ]
+      },
+      "mcp": {
+        "ok": true,
+        "value": [
+          {
+            "id": "mcp-rec-0001",
+            "name": "maps",
+            "url": "https://maps.example.test/mcp",
+            "auth": "headers",
+            "headerNames": ["X-Api-Key"],
+            "enabled": true,
+            "skills": true,
+            "apps": true,
+            "toolPermissions": {"maps__show":"allow","maps__delete_all":"deny"}
+          },
+          {
+            "id": "mcp-rec-0002",
+            "name": "docs",
+            "url": "https://docs.example.test/mcp",
+            "auth": "oauth",
+            "headerNames": [],
+            "enabled": false,
+            "skills": false,
+            "apps": false,
+            "toolPermissions": {}
+          }
+        ]
+      },
+      "facts": {
+        "ok": true,
+        "value": [
+          {"id":"fweb00001","text":"Prefers trains to planes.","at":1796119150000,"by":"assistant"},
+          {
+            "id": "fweb00002",
+            "text": "Works on a travel blog.",
+            "at": 1796119160000,
+            "edited": 1796119170000,
+            "by": "person"
+          }
+        ]
+      },
+      "lessons": {
+        "ok": true,
+        "value": [
+          {
+            "name": "csv-dates",
+            "description": "When a CSV has dates in two formats.",
+            "content": "Read the dates as text first, then parse each format apart before comparing them.",
+            "origin": {"kind":"learned","at":1796119180000,"revision":2,"runId":"run-fake-1"}
+          }
+        ]
+      },
+      "files": {
+        "ok": true,
+        "value": [
+          {
+            "n": 1,
+            "path": "/media/dot.png",
+            "mimeType": "image/png",
+            "text": false,
+            "size": 7,
+            "updatedAt": 1796119191000,
+            "sha256": "cdf3cefe7ec6253d1cb4828ab654da6beb8a4727daac0c49dbf26bedf5887f79"
+          },
+          {
+            "n": 2,
+            "path": "/notes/lisbon.md",
+            "mimeType": "text/markdown",
+            "text": true,
+            "size": 16,
+            "updatedAt": 1796119190000,
+            "sha256": "7e95925698b91d15629a806aa6776bff60c25b816dd4221c5364af58c7265df6"
+          }
+        ]
+      },
+      "keys": {
+        "ok": true,
+        "value": {
+          "format": "agent.dudko.dev/app-backup/keys",
+          "version": 1,
+          "kdf": {"name":"PBKDF2","hash":"SHA-256","iterations":600000,"salt":"lnj50mk8s2/L20J04YFfIg=="},
+          "cipher": {"name":"AES-GCM","length":256,"iv":"1xslp872y4ChHqqt"},
+          "data": "ZqNjjY188S44Li3m8p6+QfiBE7wstRF/EFnOehK9g0GQnchh+zJqLOyDJmFIBxUADVP0X/mOXjkt06HMNpoWk8jq5lLTSW8IM5Yv+hrBE+Zu8oVPTb9kBTfDwwaiPBvDbZ3N+14CQNGGkb4xKyf7mIaE/C2OpvPLFKe+Z+Hle5NyFnWUfdFz7V2IEWZhYPfzSdfqY0VwBKCR9Np7HLqQ8esZHsm+PZil4FkfM1RYbBwzfLvuzHHvNA0R1rO1GymPbXFOaGCrEEpGgHog0DUcb70B2ujox0+KWHQuRZd8lrRpLG2+qAbDNcOhlWJo62Vn45gFaOf9bL+9rmSn+0JA2q1rhQihGpONBgF9BA6wNXxfgaxJSoWRWDbgggiABEaMUsRoK1hyecTDIP+CejW7M3neuVto9UgJxgWwFw/BviKOnxivEELcTvhqLV2m5WbmJDTeClz3ydwA8pF2bSkQePlIaW008VEdXN4jnrPUB07ocZmvZaSUQTrqWBjgRM/Pvqq/obj79lfTmcBvWNEOP4+0FJBjoYf82pwWh7nCifXhDiHh/abNhPbcvg43m7nn/mhhuKW9lxv4vJIy6UbmAl2yEznPtHVzPzB+mBkCv/ZXyyne643n0qxYD3P8hW564F294f5qHZ+DalxuqJ3Ga3KlgvM8fqH/cwvCZr74I33Mh4DHQoq6FG2pRZyXDiPJWju0fOMHQLCuQn5C+qQWXvLMH/r1yQEAX58M+G+E1zWxJTIRvN+wSuekhnesNp5kk4zOd0Rn0YJFGRt3bOGn8LXVrdnF5rgKl4IgKzlQLtqm2aZ7+ebRiDIb3q+rv6jPMg/RyqgnsRZiCOFPfjG/GkWwvKmVJfxNMNs="
+        }
+      },
+      "skipped": [{"part":"settings","app":"web"},{"part":"models","app":"web"}],
+      "notes": [],
+      "keysOpened": {
+        "providers": {
+          "anthropic": {"apiKey":"FAKE-anthropic-key-not-real-0001"},
+          "openrouter": {"apiKey":"FAKE-openrouter-key-not-real-0002"},
+          "qwen": {"apiKey":"FAKE-qwen-key-not-real-0003","region":"cn"},
+          "local:srv00001": {
+            "baseUrl": "https://llm.example.test/v1",
+            "apiKey": "FAKE-server-key-not-real-0004",
+            "tools": "native",
+            "images": "no",
+            "imageEdits": "no"
+          },
+          "local:srv00002": {"baseUrl":"http://localhost:11434/v1","tools":"prompted","images":"no","imageEdits":"no"},
+          "webllm": {}
+        },
+        "mcpHeaders": {"mcp-rec-0001":{"X-Api-Key":"FAKE-header-value-not-real-0005"}},
+        "siteHeaders": {"api.example.test":{"Authorization":"Bearer FAKE-site-token-not-real-0006"}}
+      }
+    }
+  },
   "old/flutter-v1.zip": {
     "web": {
       "manifest": {
@@ -2620,6 +3567,505 @@
     "flutter": {"error":"damaged","guard":"entryCounts"}
   },
   "old/flutter-newer.zip": {"web":{"error":"newer","guard":"newer"},"flutter":{"error":"newer","guard":"newer"}},
+  "old/flutter-v1-sites.zip": {
+    "web": {
+      "manifest": {
+        "format": "agent.dudko.dev/flutter-demo-backup",
+        "version": 1,
+        "id": "79b7b917-46a6-4cd7-abb8-c4c9750078a2",
+        "created": "2026-12-01T10:00:00.000Z",
+        "app": {"name":"flutter","version":null},
+        "contents": {
+          "chats": 2,
+          "skills": 3,
+          "mcp": 3,
+          "facts": 2,
+          "lessons": 1,
+          "files": 2,
+          "models": true,
+          "settings": true,
+          "keys": true
+        }
+      },
+      "chats": {
+        "ok": true,
+        "value": [
+          {
+            "id": "chat-flutter-0001",
+            "title": "Trip to Lisbon",
+            "createdAt": 1796112000000,
+            "contentAt": 1796115600000,
+            "usage": {"inputTokens":120,"outputTokens":40,"totalTokens":160},
+            "messages": [
+              {
+                "id": "m1",
+                "role": "user",
+                "content": "Plan three days in Lisbon.",
+                "pending": false,
+                "attachments": [
+                  {
+                    "name": "dot.png",
+                    "mediaType": "image/png",
+                    "dataUrl": "data:image/png;base64,iVBORw0KGgo=",
+                    "size": 8
+                  }
+                ]
+              },
+              {
+                "id": "m2",
+                "role": "assistant",
+                "content": "Day 1: Alfama. Day 2: Belém. Day 3: Sintra.",
+                "pending": false,
+                "usage": {"inputTokens":120,"outputTokens":40,"totalTokens":160},
+                "durationMs": 2100
+              }
+            ]
+          },
+          {
+            "id": "chat-flutter-0002",
+            "title": "On a server",
+            "createdAt": 1796118600000,
+            "contentAt": 1796118900000,
+            "source": "https://agent.example.test",
+            "messages": [
+              {"id":"m1","role":"user","content":"Hello","pending":false},
+              {"id":"m2","role":"assistant","content":"Hello! How can I help?","pending":false}
+            ]
+          }
+        ]
+      },
+      "skills": {
+        "ok": true,
+        "value": [
+          {
+            "name": "trip-planner",
+            "description": "Plan trips day by day.",
+            "content": "Plan each day with a morning, an afternoon and an evening.",
+            "files": [{"path":"packing.md","content":"Passport, charger, umbrella."}]
+          },
+          {
+            "name": "notes-helper",
+            "description": "Keep notes short.",
+            "content": "Write notes as short lists.",
+            "files": []
+          },
+          {
+            "name": "computing-with-sql",
+            "description": "My own SQL habits.",
+            "content": "Always name the columns.",
+            "files": []
+          }
+        ]
+      },
+      "mcp": {
+        "ok": true,
+        "value": [
+          {
+            "name": "maps",
+            "url": "https://maps.example.test/mcp",
+            "protocol": "auto",
+            "auth": "headers",
+            "enabled": true,
+            "toolPermissions": {"maps__show":"allow","maps__delete_all":"deny"},
+            "skills": true,
+            "apps": true,
+            "headerNames": ["X-Api-Key"]
+          },
+          {
+            "name": "docs",
+            "url": "https://docs.example.test/mcp",
+            "protocol": "legacy",
+            "auth": "oauth",
+            "enabled": false,
+            "toolPermissions": {},
+            "headerNames": []
+          },
+          {
+            "name": "old-sse",
+            "url": "https://old.example.test/sse",
+            "protocol": "legacy",
+            "transport": "sse",
+            "auth": "none",
+            "enabled": true,
+            "toolPermissions": {},
+            "headerNames": []
+          }
+        ]
+      },
+      "facts": {
+        "ok": true,
+        "value": [
+          {"id":"fabc12345","text":"Prefers trains to planes.","at":1796032800000,"by":"assistant"},
+          {
+            "id": "fdef67890",
+            "text": "Works in Lisbon.",
+            "at": 1796115600000,
+            "edited": 1796117400000,
+            "by": "person"
+          }
+        ]
+      },
+      "lessons": {
+        "ok": true,
+        "value": [
+          {
+            "name": "csv-dates",
+            "description": "Read dates in CSV files as day first.",
+            "content": "When a CSV file has dates like 03/04/2026, read them as day/month/year.",
+            "origin": {"kind":"learned","at":1796112000000,"revision":2,"runId":"run-fake-1"}
+          }
+        ]
+      },
+      "files": {
+        "ok": true,
+        "value": [
+          {
+            "n": 1,
+            "path": "/notes/lisbon.md",
+            "mimeType": "text/markdown",
+            "text": true,
+            "size": 19,
+            "updatedAt": 1796119200000,
+            "sha256": "e33f282b9c254da3681e659e1e9be00053fa67daa66752289c513001c0497666"
+          },
+          {
+            "n": 2,
+            "path": "/media/dot.png",
+            "mimeType": "image/png",
+            "text": false,
+            "size": 8,
+            "updatedAt": 1796119200000,
+            "sha256": "4c4b6a3be1314ab86138bef4314dde022e600960d8689a2c8f8631802d20dab6"
+          }
+        ]
+      },
+      "keys": {
+        "ok": true,
+        "value": {
+          "format": "agent.dudko.dev/flutter-demo-backup/keys",
+          "version": 1,
+          "kdf": {"name":"PBKDF2","hash":"SHA-256","iterations":600000,"salt":"+R1ypLkoAyEz5zG+fE2Ufg=="},
+          "cipher": {"name":"AES-GCM","length":256,"iv":"lE1uu++gkl6Nu4dF"},
+          "data": "xApDUPF+c9beU6OReer2Egg+tY9LybpY73xb0np6vOX0vG6b+sKHY0WFhkdtbA8GTc3FPl1gCPek9j1Zv1GQzm/08okGSKE7H+dRrp9R43dSMKmgyHr5iLVKB8EvZlVnWXWc5Y8lTZBgfJkkH172lR4NcpvclBX2TsQqrGgUIbQrwzMqrZ7qUE00k9OvB0aNLj/DSdTA6Nq25xC/aSvSXY6Y/zZLcNKzanZJhef42A+CPVtzxyfS8dnt+05eo58pkyGL+P5KgGZknyiUkKXXGGSMXuDlBX4pURLWVyK/sEklgqKjYBqtDktumYnuCmWKqU1h/f/6uL3MWqmYNjZOFV6llk9JlKgicZiuiPGclkqlsgBf1fBNrM8fLOqdyKt+cy4tw4igoGll36VykqFnIUx6AsKM96A040yYVH5Yp+7l70WJi6m2fJzigyCT7KKkG5aPDjdPuA2ZvmTyj0hgKx2vd9HMinzOU4TKufWJ8p6bvb9hPD44O4s8hhuoE+3d+JmcZBNDdSAAXkBNkh3EKZ3Hz+IZwiexuKytTowyBmz1TlABAWwN7mAiLoErKhYQpx7xXIcaBaCzthz0S1ovzwp39vlsrLbc4Gx7BcfMXb+7EDIucKCRKpT5PW9fRYLygAFFZ1cunTFr08eRlnRHqmEUC7bmt26Mtk7qLLH3q/ucKCNxoGeawKyRcExkRGLKN1j0uz+ywvKE0igbOADAny1Jz5aRerz9dSL+tONkAPSk7aa5BhRvGl8ogP+pMhJ5nxXyeoSFfvEYzVF0o+h+La50EF0T1bAVJUqATBx4l3v5ppt3QwCfVKvfKkMnCDArpfgaui9/0eYl3pt6xEeCrhFVMg57X9NnO+UDgUbT/WBWo7XYpBvAnqc9glA5ie0kHuSvKiETfB46CaLNQBoFvhNxYwQUuinImPpqbZCNmDMFtH+gkKZfw4w2srM9y5/v+puXVIHT+A15QnhZyWkUpU5L6cg8yGM4/BXad+mhb2gfiIYDa4RFL0YswmZENTwr9jogKOb4FMPJONtv142LRg1PoAkgyEeuiyPmo0fY+T3jjlL3/ryIxEu3fNshSKDZsf9BmoLKxfcYwVLSLBDNa3YYdOPDqqlni2RJq2BVc1LRaWM="
+        }
+      },
+      "skipped": [{"part":"settings","app":"flutter"},{"part":"models","app":"flutter"}],
+      "notes": [],
+      "keysOpened": {
+        "providers": {
+          "google": {
+            "provider": "google",
+            "origin": "https://generativelanguage.googleapis.com",
+            "key": "FAKE-google-key-not-real-0001"
+          },
+          "openrouter": {
+            "provider": "openai-compatible",
+            "origin": "https://openrouter.ai",
+            "key": "FAKE-openrouter-key-not-real-0001"
+          },
+          "qwen": {
+            "provider": "qwen",
+            "origin": "https://dashscope.aliyuncs.com",
+            "key": "FAKE-qwen-key-not-real-0001"
+          },
+          "openai-compatible": {
+            "provider": "openai-compatible",
+            "origin": "https://llm.example.test",
+            "key": "FAKE-server-key-not-real-0001"
+          },
+          "agent-server": {
+            "provider": "agent-server",
+            "origin": "https://agent.example.test",
+            "key": "FAKE-agent-key-not-real-0001"
+          }
+        },
+        "mcpHeaders": {"maps":{"X-Api-Key":"FAKE-maps-header-not-real-0001"}},
+        "siteHeaders": {
+          "api.example.test": {"Authorization":"Bearer FAKE-site-token-not-real-0001"},
+          "hooks.example.test": {"X-Api-Key":"FAKE-hooks-key-not-real-0001"}
+        }
+      }
+    },
+    "flutter": {
+      "manifest": {
+        "format": "agent.dudko.dev/flutter-demo-backup",
+        "version": 1,
+        "id": "79b7b917-46a6-4cd7-abb8-c4c9750078a2",
+        "created": "2026-12-01T10:00:00.000Z",
+        "app": {"name":"flutter","version":null},
+        "contents": {
+          "chats": 2,
+          "skills": 3,
+          "mcp": 3,
+          "facts": 2,
+          "lessons": 1,
+          "files": 2,
+          "models": true,
+          "settings": true,
+          "keys": true
+        }
+      },
+      "chats": {
+        "ok": true,
+        "value": [
+          {
+            "id": "chat-flutter-0001",
+            "title": "Trip to Lisbon",
+            "createdAt": 1796112000000,
+            "contentAt": 1796115600000,
+            "usage": {"inputTokens":120,"outputTokens":40,"totalTokens":160},
+            "messages": [
+              {
+                "id": "m1",
+                "role": "user",
+                "content": "Plan three days in Lisbon.",
+                "pending": false,
+                "attachments": [
+                  {
+                    "name": "dot.png",
+                    "mediaType": "image/png",
+                    "dataUrl": "data:image/png;base64,iVBORw0KGgo=",
+                    "size": 8
+                  }
+                ]
+              },
+              {
+                "id": "m2",
+                "role": "assistant",
+                "content": "Day 1: Alfama. Day 2: Belém. Day 3: Sintra.",
+                "pending": false,
+                "usage": {"inputTokens":120,"outputTokens":40,"totalTokens":160},
+                "durationMs": 2100
+              }
+            ]
+          },
+          {
+            "id": "chat-flutter-0002",
+            "title": "On a server",
+            "createdAt": 1796118600000,
+            "contentAt": 1796118900000,
+            "source": "https://agent.example.test",
+            "messages": [
+              {"id":"m1","role":"user","content":"Hello","pending":false},
+              {"id":"m2","role":"assistant","content":"Hello! How can I help?","pending":false}
+            ]
+          }
+        ]
+      },
+      "settings": {
+        "ok": true,
+        "value": {
+          "app": "flutter",
+          "data": {
+            "v": 2,
+            "set": {
+              "approvalMode": "ask-all",
+              "thinking": "high",
+              "lang": "de",
+              "helpers": false,
+              "learning": true,
+              "webSearch": true,
+              "searchProvider": "anthropic",
+              "searchModel": "claude-search-fake-1",
+              "sttProvider": "openai",
+              "sttModel": "whisper-fake-1",
+              "ttsProvider": "openai",
+              "ttsModel": "tts-fake-1",
+              "ttsVoice": "alloy",
+              "imageProvider": "openai",
+              "imageModel": "gpt-image-fake-1",
+              "pictures": "generate",
+              "dictationEngine": "platform",
+              "readAloudEngine": "device",
+              "runSql": false,
+              "semanticSearch": true,
+              "semanticProvider": "google",
+              "semanticModel": "embedding-fake-1",
+              "maxIterations": 9,
+              "maxToolCalls": 40,
+              "skin": "default",
+              "preset": "paper",
+              "theme": "light",
+              "enabledSkills": ["precise-answers","trip-planner"],
+              "egressAllow": "en.wikipedia.org, api.example.test",
+              "mcpApps": false,
+              "siteKeys": [
+                {"host":"api.example.test","headers":["Authorization"],"bearer":true,"write":true},
+                {"host":"hooks.example.test","headers":["X-Api-Key"]}
+              ]
+            }
+          }
+        }
+      },
+      "models": {
+        "ok": true,
+        "value": {
+          "app": "flutter",
+          "data": [
+            {
+              "id": "own-server",
+              "customModelIds": {"openrouter":"fake/model-1"},
+              "ownServerUrl": "https://llm.example.test/v1",
+              "backend": "",
+              "sessions": {},
+              "regions": {"qwen":"cn"}
+            }
+          ]
+        }
+      },
+      "skills": {
+        "ok": true,
+        "value": [
+          {
+            "name": "trip-planner",
+            "description": "Plan trips day by day.",
+            "content": "Plan each day with a morning, an afternoon and an evening.",
+            "files": [{"path":"packing.md","content":"Passport, charger, umbrella."}]
+          },
+          {
+            "name": "notes-helper",
+            "description": "Keep notes short.",
+            "content": "Write notes as short lists.",
+            "files": []
+          },
+          {
+            "name": "computing-with-sql",
+            "description": "My own SQL habits.",
+            "content": "Always name the columns.",
+            "files": []
+          }
+        ]
+      },
+      "mcp": {
+        "ok": true,
+        "value": [
+          {
+            "name": "maps",
+            "url": "https://maps.example.test/mcp",
+            "protocol": "auto",
+            "auth": "headers",
+            "enabled": true,
+            "toolPermissions": {"maps__show":"allow","maps__delete_all":"deny"},
+            "skills": true,
+            "apps": true,
+            "headerNames": ["X-Api-Key"]
+          },
+          {
+            "name": "docs",
+            "url": "https://docs.example.test/mcp",
+            "protocol": "legacy",
+            "auth": "oauth",
+            "enabled": false,
+            "toolPermissions": {},
+            "headerNames": []
+          },
+          {
+            "name": "old-sse",
+            "url": "https://old.example.test/sse",
+            "protocol": "legacy",
+            "transport": "sse",
+            "auth": "none",
+            "enabled": true,
+            "toolPermissions": {},
+            "headerNames": []
+          }
+        ]
+      },
+      "facts": {
+        "ok": true,
+        "value": [
+          {"id":"fabc12345","text":"Prefers trains to planes.","at":1796032800000,"by":"assistant"},
+          {
+            "id": "fdef67890",
+            "text": "Works in Lisbon.",
+            "at": 1796115600000,
+            "edited": 1796117400000,
+            "by": "person"
+          }
+        ]
+      },
+      "lessons": {
+        "ok": true,
+        "value": [
+          {
+            "name": "csv-dates",
+            "description": "Read dates in CSV files as day first.",
+            "content": "When a CSV file has dates like 03/04/2026, read them as day/month/year.",
+            "origin": {"kind":"learned","at":1796112000000,"revision":2,"runId":"run-fake-1"}
+          }
+        ]
+      },
+      "files": {
+        "ok": true,
+        "value": [
+          {
+            "n": 1,
+            "path": "/notes/lisbon.md",
+            "mimeType": "text/markdown",
+            "text": true,
+            "size": 19,
+            "updatedAt": 1796119200000,
+            "sha256": "e33f282b9c254da3681e659e1e9be00053fa67daa66752289c513001c0497666"
+          },
+          {
+            "n": 2,
+            "path": "/media/dot.png",
+            "mimeType": "image/png",
+            "text": false,
+            "size": 8,
+            "updatedAt": 1796119200000,
+            "sha256": "4c4b6a3be1314ab86138bef4314dde022e600960d8689a2c8f8631802d20dab6"
+          }
+        ]
+      },
+      "keys": {
+        "ok": true,
+        "value": {
+          "format": "agent.dudko.dev/flutter-demo-backup/keys",
+          "version": 1,
+          "kdf": {"name":"PBKDF2","hash":"SHA-256","iterations":600000,"salt":"+R1ypLkoAyEz5zG+fE2Ufg=="},
+          "cipher": {"name":"AES-GCM","length":256,"iv":"lE1uu++gkl6Nu4dF"},
+          "data": "xApDUPF+c9beU6OReer2Egg+tY9LybpY73xb0np6vOX0vG6b+sKHY0WFhkdtbA8GTc3FPl1gCPek9j1Zv1GQzm/08okGSKE7H+dRrp9R43dSMKmgyHr5iLVKB8EvZlVnWXWc5Y8lTZBgfJkkH172lR4NcpvclBX2TsQqrGgUIbQrwzMqrZ7qUE00k9OvB0aNLj/DSdTA6Nq25xC/aSvSXY6Y/zZLcNKzanZJhef42A+CPVtzxyfS8dnt+05eo58pkyGL+P5KgGZknyiUkKXXGGSMXuDlBX4pURLWVyK/sEklgqKjYBqtDktumYnuCmWKqU1h/f/6uL3MWqmYNjZOFV6llk9JlKgicZiuiPGclkqlsgBf1fBNrM8fLOqdyKt+cy4tw4igoGll36VykqFnIUx6AsKM96A040yYVH5Yp+7l70WJi6m2fJzigyCT7KKkG5aPDjdPuA2ZvmTyj0hgKx2vd9HMinzOU4TKufWJ8p6bvb9hPD44O4s8hhuoE+3d+JmcZBNDdSAAXkBNkh3EKZ3Hz+IZwiexuKytTowyBmz1TlABAWwN7mAiLoErKhYQpx7xXIcaBaCzthz0S1ovzwp39vlsrLbc4Gx7BcfMXb+7EDIucKCRKpT5PW9fRYLygAFFZ1cunTFr08eRlnRHqmEUC7bmt26Mtk7qLLH3q/ucKCNxoGeawKyRcExkRGLKN1j0uz+ywvKE0igbOADAny1Jz5aRerz9dSL+tONkAPSk7aa5BhRvGl8ogP+pMhJ5nxXyeoSFfvEYzVF0o+h+La50EF0T1bAVJUqATBx4l3v5ppt3QwCfVKvfKkMnCDArpfgaui9/0eYl3pt6xEeCrhFVMg57X9NnO+UDgUbT/WBWo7XYpBvAnqc9glA5ie0kHuSvKiETfB46CaLNQBoFvhNxYwQUuinImPpqbZCNmDMFtH+gkKZfw4w2srM9y5/v+puXVIHT+A15QnhZyWkUpU5L6cg8yGM4/BXad+mhb2gfiIYDa4RFL0YswmZENTwr9jogKOb4FMPJONtv142LRg1PoAkgyEeuiyPmo0fY+T3jjlL3/ryIxEu3fNshSKDZsf9BmoLKxfcYwVLSLBDNa3YYdOPDqqlni2RJq2BVc1LRaWM="
+        }
+      },
+      "skipped": [],
+      "notes": [],
+      "keysOpened": {
+        "providers": {
+          "google": {
+            "provider": "google",
+            "origin": "https://generativelanguage.googleapis.com",
+            "key": "FAKE-google-key-not-real-0001"
+          },
+          "openrouter": {
+            "provider": "openai-compatible",
+            "origin": "https://openrouter.ai",
+            "key": "FAKE-openrouter-key-not-real-0001"
+          },
+          "qwen": {
+            "provider": "qwen",
+            "origin": "https://dashscope.aliyuncs.com",
+            "key": "FAKE-qwen-key-not-real-0001"
+          },
+          "openai-compatible": {
+            "provider": "openai-compatible",
+            "origin": "https://llm.example.test",
+            "key": "FAKE-server-key-not-real-0001"
+          },
+          "agent-server": {
+            "provider": "agent-server",
+            "origin": "https://agent.example.test",
+            "key": "FAKE-agent-key-not-real-0001"
+          }
+        },
+        "mcpHeaders": {"maps":{"X-Api-Key":"FAKE-maps-header-not-real-0001"}},
+        "siteHeaders": {
+          "api.example.test": {"Authorization":"Bearer FAKE-site-token-not-real-0001"},
+          "hooks.example.test": {"X-Api-Key":"FAKE-hooks-key-not-real-0001"}
+        }
+      }
+    }
+  },
   "new/full-web.zip": {
     "web": {
       "manifest": {

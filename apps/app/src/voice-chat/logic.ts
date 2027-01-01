@@ -91,8 +91,14 @@ export const carries = (mode: ToolApprovalMode): boolean =>
   mode === 'autopilot' || mode === 'ask-writes'
 
 /**
+ * Which warning about autopilot this build shows. Raised when what it says changes, so it is shown
+ * again to people who accepted an earlier one: 2 - actions that cannot be undone run too.
+ */
+export const AUTOPILOT_WARNING = 2
+
+/**
  * Whether the start dialog warns that autopilot will be on: the setting is on, the chat asks
- * about changes, and the warning was not accepted before.
+ * about changes, and this warning was not accepted before (`seen` is the one that was, 0 none).
  */
 export const warnsAutopilot = ({
   setting,
@@ -101,8 +107,8 @@ export const warnsAutopilot = ({
 }: {
   setting: boolean
   mode: ToolApprovalMode
-  seen: boolean
-}): boolean => setting && mode === 'ask-writes' && !seen
+  seen: number
+}): boolean => setting && mode === 'ask-writes' && seen < AUTOPILOT_WARNING
 
 /**
  * The `autopilot` of `createVoiceChat`, always given (its own default is on). On only with the
@@ -117,7 +123,7 @@ export const autopilotFor = ({
 }: {
   setting: boolean
   mode: ToolApprovalMode
-  seen: boolean
+  seen: number
   accepted: boolean
 }): boolean => {
   if (!setting || !carries(mode)) return false

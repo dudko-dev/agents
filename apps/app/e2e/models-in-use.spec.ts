@@ -117,7 +117,9 @@ test('a long list is not used until chosen; then only the chosen groups are', as
   for (const name of ['smart', 'medium', 'cheap'])
     await expect(tier(page, name)).toContainText(/^(openai|anthropic)\//)
   // The choosers offer those alone.
-  const offered = await page.locator('.tier[data-tier="smart"] select option').allTextContents()
+  const offered = await page
+    .locator('.tier[data-tier="smart"] .tier__pick option')
+    .allTextContents()
   expect(offered.length).toBeGreaterThan(100)
   expect(offered.filter((o) => /alibaba|openrouter|vendor/.test(o))).toEqual([])
 
@@ -297,7 +299,9 @@ test('a short list is used whole, as before', async ({ page, baseURL }) => {
   await page.getByRole('switch', { name: 'Use qwen3:32b', exact: true }).uncheck()
   await expect(count(page)).toHaveText('In use: 2 of 3')
   await back(page)
-  const offered = await page.locator('.tier[data-tier="smart"] select option').allTextContents()
+  const offered = await page
+    .locator('.tier[data-tier="smart"] .tier__pick option')
+    .allTextContents()
   expect(offered.join()).not.toContain('qwen3:32b')
 })
 

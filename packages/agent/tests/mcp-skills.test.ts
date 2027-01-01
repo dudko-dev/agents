@@ -2236,3 +2236,65 @@ test('mcp skills dynamic: nothing of the snapshot in an event or a checkpoint - 
     assert.ok(written.includes('docs/generated'), 'its name is, as any skill name')
   })
 })
+
+test('guard: mcp skills: a grant the person said yes to does not run code under a server’s skill unasked', async () => {
+  await withStack({}, async (s) => {
+    const exec = markCodeExecution(
+      tool({ description: 'Run', inputSchema: z.object({}), execute: async () => 'ran' }),
+    )
+    const asked: IToolApprovalRequest[] = []
+    const agent = await s.open(
+      {},
+      {
+        tools: { exec },
+        toolApproval: {
+          mode: 'ask-writes',
+          onRequest: (req) => {
+            asked.push(req)
+            return true
+          },
+        },
+      },
+    )
+    const options = { input: 'run it', toolGrant: ['exec'], toolGrantApproved: true }
+    s.scenario = { calls: [{ name: 'exec', args: {} }] }
+    await agent.run(options)
+    assert.equal(asked.length, 0, 'the yes answers what the mode would ask')
+    s.scenario = {
+      calls: [
+        { name: 'load_skill', args: { name: 'docs/git-workflow' } },
+        { name: 'exec', args: {} },
+      ],
+    }
+    await agent.run(options)
+    assert.deepEqual(
+      asked.filter((r) => !r.skill).map((r) => r.toolName),
+      ['exec'],
+    )
+  })
+})
+
+test('guard: mcp skills: the question about a skill has no time limit in a run with a grant', async () => {
+  await withStack({}, async (s) => {
+    const asked: IToolApprovalRequest[] = []
+    const agent = await s.open(
+      // The default consent: the person sees a server's skill before the model does.
+      { skills: true },
+      {
+        toolApproval: {
+          mode: 'ask-writes',
+          timeoutMs: 20,
+          onRequest: (req) => {
+            asked.push(req)
+            return new Promise<boolean>((done) => setTimeout(done, 80, true))
+          },
+        },
+      },
+    )
+    const load = [{ name: 'load_skill', args: { name: 'docs/git-workflow' } }]
+    s.scenario = { calls: load }
+    await agent.run({ input: 'run it', toolGrant: [] })
+    assert.equal(asked.length, 1)
+    assert.ok(seenByModel(s.llm).includes(SKILL_MARKERS.gitWorkflow), 'the late yes counts')
+  })
+})

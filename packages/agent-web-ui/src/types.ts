@@ -89,6 +89,15 @@ export interface ChatMessage {
    * was said aloud, this is the whole answer as it was written (the agent's memory has it too).
    */
   written?: string
+  /**
+   * Assistant turn of a voice conversation, spoken over before any of it was heard: the next run is
+   * told so.
+   */
+  unheard?: true
+  /** The person's words of this message were recognized from their voice (voice turn by turn). */
+  byVoice?: true
+  /** Reading this answer aloud was stopped here, an offset into `content`: "Finish reading". */
+  heardUpTo?: number
   /** User turn: what was attached (images, files). */
   attachments?: ChatAttachment[]
   /** Assistant turn: the run's steps — tool calls, thoughts, subagents — as they happened. */
@@ -421,6 +430,12 @@ export interface ApprovalView {
    */
   mcpSkills?: string[]
   /**
+   * Set when a run of a schedule asks for a tool outside what was allowed for it
+   * (`ToolApprovalRequest.beyondGrant` of a core that has it): a person decides, on autopilot too,
+   * and `<ToolApprovalPrompt>` offers no "Always allow" on it.
+   */
+  beyondGrant?: true
+  /**
    * Set when the call would change the app itself (the core's `change`): the card shows it in
    * place of the input, and offers no "always allow" - such a call is asked every time.
    */
@@ -643,6 +658,8 @@ export interface CompactionView {
   scope: 'history' | 'trace' | 'tool-results'
   beforeTokens: number
   afterTokens: number
+  /** No summary could be written: the older part was shortened without one. */
+  fallback?: true
 }
 
 /** An execution step with its accumulated text and tool calls. */

@@ -29,6 +29,7 @@ import '../llm/tool_loop.dart' show InvalidToolInputError, NoSuchToolError;
 import '../memory/action_record.dart' show cleanActionText;
 import '../tiers.dart' show isDeniedOutput;
 import '../tools/ask_user.dart' show askUserTool;
+import '../tools/egress.dart' show isDeclinedSite, webFetchTool;
 
 /// How far a task is: counted by the core from the run's events (see the head of this file).
 class TaskProgress {
@@ -243,11 +244,12 @@ bool _neverRan(String name, Object? output) {
 }
 
 /// The value with the keys of its maps in order, and a whole number written as one. Beyond 2^53 a
-/// double stays what it is: `toInt` stops at 2^63 - 1, and other numbers would look the same.
+/// double stays what it is: `toInt` stops at 2^63 - 1, and other numbers would look the same. A key
+/// that is no text has no place in JSON: two of them may print the same.
 Object? _ordered(Object? value) => switch (value) {
   Map() => {
     for (final e in value.entries.toList()..sort((a, b) => '${a.key}'.compareTo('${b.key}')))
-      '${e.key}': _ordered(e.value),
+      e.key as String: _ordered(e.value),
   },
   List() => [for (final v in value) _ordered(v)],
   double() when value.abs() < 9007199254740992 && value == value.truncateToDouble() =>
@@ -255,7 +257,8 @@ Object? _ordered(Object? value) => switch (value) {
   _ => value,
 };
 
-/// A fingerprint of a call's arguments: they are compared, never kept. Null when not known.
+/// A fingerprint of a call's arguments: they are compared, never kept. Null when not known, and for
+/// what JSON cannot show (`jsonEncode` throws: a `Set`, a closure, NaN).
 String? _printOf(Object? input) {
   if (input == null) return null;
   try {
@@ -340,8 +343,11 @@ class TaskTracker {
   final _early = <_Refusal>[];
   int _droppedOk = 0;
   int _droppedFailed = 0;
-  final _droppedOpen = <String>[];
+  final _droppedOpen = <({String key, String name})>[];
   int _unanswered = 0;
+
+  // The person kept `web_fetch` from a site (`EgressPolicy.ask`).
+  bool _siteRefused = false;
   int _toolCalls = 0;
   String? _lastTool;
   bool _waitsForSession = false;
@@ -403,7 +409,7 @@ class TaskTracker {
     final gone = _calls.removeAt(at);
     switch (gone.action.ok) {
       case null:
-        _droppedOpen.add(gone.key);
+        _droppedOpen.add((key: gone.key, name: gone.name));
       case true:
         _droppedOk += 1;
       case false:
@@ -446,9 +452,11 @@ class TaskTracker {
 
   void _answered(String path, String name, Object? callId, bool succeeded, Object? output) {
     final key = _keyOf(path, name, callId);
-    final call = _calls.where((c) => c.key == key && c.action.ok == null).firstOrNull;
+    final call = _calls
+        .where((c) => c.key == key && c.name == name && c.action.ok == null)
+        .firstOrNull;
     if (call == null) {
-      if (!_droppedOpen.remove(key)) return;
+      if (!_droppedOpen.remove((key: key, name: name))) return;
       if (succeeded) {
         _droppedOk += 1;
       } else {
@@ -461,6 +469,8 @@ class TaskTracker {
     final refused =
         call.refusal != null &&
         (succeeded ? output is Map && output['changed'] == false : isDeniedOutput(output));
+    // A "No" to a site holds for the run: a later call for it is refused without another question.
+    final declined = _siteRefused && !succeeded && name == webFetchTool && isDeclinedSite(output);
     final noAnswer = succeeded && name == askUserTool && !call.replied;
     if (noAnswer) _unanswered += 1;
     final ok = succeeded && !refused && !noAnswer;
@@ -472,7 +482,7 @@ class TaskTracker {
             ? null
             : noAnswer
             ? 'no-answer'
-            : refused && call.refusal!.byPerson
+            : declined || (refused && call.refusal!.byPerson)
             ? 'refused'
             : _neverRan(name, output)
             ? 'not-run'
@@ -538,6 +548,7 @@ class TaskTracker {
           final asks = _asked['$path/approval:${e['id']}']?.request;
           final request = asks is JsonAgentEvent ? asks.json : asks?.toJson();
           final skill = request?['skill'] != null;
+          if (request?['site'] != null && e['automatic'] != true) _siteRefused = true;
           // An app's call is not the model's.
           if (request?['app'] == null) {
             _refuse((

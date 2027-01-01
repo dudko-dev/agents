@@ -1,13 +1,20 @@
 //! Compaction (`compaction.ts`, `memory/compress.ts`): the token estimate, and the summaries
-//! that replace old conversation turns and old steps of a long run. A summary that fails leaves
-//! what it was given: compaction never loses a conversation.
+//! that replace old conversation turns and old steps of a long run. Without a summary the older
+//! part is shortened for sending, never for storing (`on_fallback`).
 
+use crate::error::Error;
 use crate::llm::generate::{GenerateOptions, generate_text};
-use crate::llm::model::LanguageModel;
+use crate::llm::model::{FinishReason, LanguageModel};
 use crate::loop_types::Usage;
+use crate::memory::compaction_shared::{
+    SummaryAnswer, SummaryLimits, Written, fallback_summary, write_summary,
+};
 use crate::memory::store::StoredMessage;
-use crate::texts::{COMPRESS__SUMMARY_SYSTEM, COMPRESS__TRACE_SYSTEM};
+use crate::texts::{COMPRESS__SUMMARY_HEAD, COMPRESS__SUMMARY_SYSTEM, COMPRESS__TRACE_SYSTEM};
+use crate::thinking::reasons_by_default;
 use crate::util::len16;
+use regex::Regex;
+use std::sync::{Arc, LazyLock, Mutex};
 use tokio_util::sync::CancellationToken;
 
 /// When and how a run compacts.
@@ -15,7 +22,9 @@ use tokio_util::sync::CancellationToken;
 pub struct CompactionConfig {
     /// The model's context window. Default 128000.
     pub context_window_tokens: Option<u64>,
-    /// Compact above this many tokens. Default: `threshold_ratio` of the window.
+    /// Compact past this many estimated tokens of the whole context. Default: `threshold_ratio`
+    /// of the window, or less where the next answer would not fit after it
+    /// (`compaction_threshold_tokens`).
     pub threshold_tokens: Option<u64>,
     /// Default 0.85.
     pub threshold_ratio: Option<f64>,
@@ -25,6 +34,8 @@ pub struct CompactionConfig {
     pub keep_recent_steps: Option<usize>,
     /// `Some(false)`: never compact by itself.
     pub auto: Option<bool>,
+    /// Output cap of a summary call (default: a share of the window; none for a model that
+    /// reasons, whose thoughts count against it).
     pub summary_max_tokens: Option<u32>,
     /// Cap on what the model reads of one tool result, in characters. Default 20000; 0 = none.
     pub max_tool_output_chars: Option<usize>,
@@ -141,6 +152,28 @@ fn newest_within(lines: &[String], max_tokens: Option<u64>) -> String {
     kept.join("\n")
 }
 
+/// Something a compaction tells its caller.
+#[derive(Clone)]
+pub struct CompressNotice(Arc<dyn Fn() + Send + Sync>);
+
+impl CompressNotice {
+    pub fn new(tell: impl Fn() + Send + Sync + 'static) -> Self {
+        CompressNotice(Arc::new(tell))
+    }
+
+    fn tell(notice: &Option<Self>) {
+        if let Some(CompressNotice(tell)) = notice {
+            tell();
+        }
+    }
+}
+
+impl std::fmt::Debug for CompressNotice {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CompressNotice")
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct CompressOptions {
     /// Compact above this many estimated tokens.
@@ -148,7 +181,23 @@ pub struct CompressOptions {
     /// Without `threshold_tokens`: compact above this many characters (default 12000).
     pub max_chars: Option<usize>,
     pub keep_recent: Option<usize>,
+    /// Output cap of the summary call, never lifted (0 = none; default 400, or 600 for steps).
     pub summary_max_tokens: Option<u32>,
+    /// The cap when `summary_max_tokens` sets none: lifted to try an empty answer once more.
+    pub default_max_tokens: Option<u32>,
+    /// The cap for a model that reasons (default none: its thoughts count against it).
+    pub thinking_max_tokens: Option<u32>,
+    /// The model is known to reason although its id does not say so.
+    pub reasons: bool,
+    /// A summary call showed that the model reasons.
+    pub on_reasoned: Option<CompressNotice>,
+    /// Do not ask the model (it wrote no summary a moment ago): the fallback alone.
+    pub skip_model: bool,
+    /// The model wrote no summary (not called for a stop).
+    pub on_summary_failed: Option<CompressNotice>,
+    /// The older part was shortened without a summary ([`fallback_summary`]). What comes back
+    /// then is for sending, not for storing: a later attempt wants the whole of it.
+    pub on_fallback: Option<CompressNotice>,
     /// How much of the old part the summary call may read.
     pub max_input_tokens: Option<u64>,
     /// Compact whatever the size.
@@ -157,9 +206,84 @@ pub struct CompressOptions {
     pub cancel: CancellationToken,
 }
 
+static STEPS_HEAD: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^Summary of [0-9]+ earlier step\(s\): ").unwrap());
+
+// The summary of `prompt`, at most two calls of the model (`write_summary`), and what they cost.
+// No text and not `stopped`: the model wrote none.
+async fn summarise(
+    model: &dyn LanguageModel,
+    system: &str,
+    prompt: String,
+    opts: &CompressOptions,
+    default_cap: u32,
+) -> (Written, Option<Usage>) {
+    let stopped = || opts.cancel.is_cancelled();
+    if opts.skip_model {
+        let stopped = stopped();
+        return (
+            Written {
+                text: None,
+                stopped,
+            },
+            None,
+        );
+    }
+    let spent: Mutex<Option<Usage>> = Mutex::new(None);
+    let limits = SummaryLimits {
+        reasons: opts.reasons || reasons_by_default(model.model_id()),
+        summary_max_tokens: opts.summary_max_tokens,
+        default_max_tokens: opts
+            .default_max_tokens
+            .or_else(|| opts.summary_max_tokens.is_none().then_some(default_cap)),
+        thinking_max_tokens: opts.thinking_max_tokens,
+    };
+    let written = write_summary(
+        model,
+        limits,
+        |call| {
+            let options = GenerateOptions {
+                system: Some(system.to_string()),
+                prompt: Some(prompt.clone()),
+                reasoning: call.no_thinking.then(|| "none".to_string()),
+                max_output_tokens: call.max_tokens,
+                timeout_ms: opts.timeout_ms,
+                cancel: opts.cancel.clone(),
+                ..Default::default()
+            };
+            let spent = &spent;
+            async move {
+                let result = generate_text(model, &options).await?;
+                spent
+                    .lock()
+                    .unwrap()
+                    .get_or_insert_with(Usage::default)
+                    .add(&result.usage);
+                Ok(SummaryAnswer {
+                    cut: result.finish_reason == FinishReason::Length,
+                    reasoned: result.usage.reasoning_tokens > 0 || !result.reasoning.is_empty(),
+                    text: result.text,
+                })
+            }
+        },
+        stopped,
+        // Out of time: a second call would take as long again. A call the host refused is not
+        // made again either.
+        |err| matches!(err, Error::Timeout(_) | Error::ModelCallRefused(_)),
+        || CompressNotice::tell(&opts.on_reasoned),
+    )
+    .await;
+    if written.text.is_none() && !written.stopped {
+        CompressNotice::tell(&opts.on_summary_failed);
+    }
+    (written, spent.into_inner().unwrap())
+}
+
 /// `messages` with everything but the newest `keep_recent` replaced by one summary message, when
-/// they are over the threshold. Returns what it was given (and no usage) otherwise, and when the
-/// summary call fails or says nothing.
+/// they are over the threshold. When the model writes no summary and they are over
+/// `threshold_tokens`, the older part is shortened without one (`on_fallback`); a forced call, a
+/// stop and the characters threshold leave them as they are. Returns what it was given when
+/// nothing is done, with what the summary calls cost.
 pub async fn compress_history(
     messages: Vec<StoredMessage>,
     model: &dyn LanguageModel,
@@ -182,44 +306,59 @@ pub async fn compress_history(
         }
     }
     let (head, tail) = messages.split_at(messages.len() - keep);
-    let lines: Vec<String> = head
-        .iter()
-        .map(|m| format!("{}: {}", m.role, m.content))
-        .collect();
-    let result = generate_text(
+    let line = |m: &StoredMessage| format!("{}: {}", m.role, m.content);
+    let lines: Vec<String> = head.iter().map(line).collect();
+    let (written, spent) = summarise(
         model,
-        &GenerateOptions {
-            system: Some(COMPRESS__SUMMARY_SYSTEM.to_string()),
-            prompt: Some(newest_within(&lines, opts.max_input_tokens)),
-            max_output_tokens: Some(opts.summary_max_tokens.unwrap_or(400)),
-            timeout_ms: opts.timeout_ms,
-            cancel: opts.cancel.clone(),
-            ..Default::default()
-        },
+        COMPRESS__SUMMARY_SYSTEM,
+        newest_within(&lines, opts.max_input_tokens),
+        opts,
+        400,
     )
     .await;
-    let Ok(result) = result else {
-        return (messages, None);
+    let fallback = written.text.is_none();
+    let body = match written.text {
+        Some(body) => body,
+        None => {
+            if written.stopped || opts.force || opts.threshold_tokens.is_none() {
+                return (messages, spent);
+            }
+            let earlier = head[0].content.strip_prefix(COMPRESS__SUMMARY_HEAD);
+            let rest = &head[usize::from(earlier.is_some())..];
+            fallback_summary(
+                &rest.iter().map(line).collect::<Vec<_>>(),
+                rest.iter()
+                    .find(|m| m.role == "user")
+                    .map(|m| m.content.as_str()),
+                earlier,
+                opts.threshold_tokens,
+            )
+        }
     };
-    let clean = result.text.trim();
-    if clean.is_empty() {
-        return (messages, Some(result.usage));
-    }
     let mut out = vec![StoredMessage {
         role: "system".into(),
+        // The model's summary may drop or bend the runner's records of the turns it folds in:
+        // the newest are kept after it as they are (a look-alike it wrote is made harmless).
         content: format!(
-            "Summary of earlier conversation:\n{}{}",
-            super::action_record::neutralize_action_records(clean),
+            "{COMPRESS__SUMMARY_HEAD}{}{}",
+            super::action_record::neutralize_action_records(&body),
             super::action_record::carried_action_records(head.iter().map(|m| m.content.as_str()))
         ),
         ts: head[0].ts,
     }];
     out.extend_from_slice(tail);
-    (out, Some(result.usage))
+    if fallback {
+        if estimate_messages_tokens(&out) >= estimate_messages_tokens(&messages) {
+            return (messages, spent);
+        }
+        CompressNotice::tell(&opts.on_fallback);
+    }
+    (out, spent)
 }
 
 /// The lines of the steps done so far with the old ones replaced by one summary line, when they
-/// are over `threshold_tokens`.
+/// are over `threshold_tokens`. Without a summary from the model the older lines are shortened as
+/// [`compress_history`] shortens a conversation.
 pub async fn compact_steps(
     done: Vec<String>,
     model: &dyn LanguageModel,
@@ -238,32 +377,37 @@ pub async fn compact_steps(
         .enumerate()
         .map(|(i, l)| format!("{}. {l}", i + 1))
         .collect();
-    let result = generate_text(
+    let (written, spent) = summarise(
         model,
-        &GenerateOptions {
-            system: Some(COMPRESS__TRACE_SYSTEM.to_string()),
-            prompt: Some(newest_within(
-                &lines,
-                opts.max_input_tokens.or(Some(1_000_000_000)),
-            )),
-            max_output_tokens: Some(opts.summary_max_tokens.unwrap_or(600)),
-            timeout_ms: opts.timeout_ms,
-            cancel: opts.cancel.clone(),
-            ..Default::default()
-        },
+        COMPRESS__TRACE_SYSTEM,
+        newest_within(&lines, opts.max_input_tokens.or(Some(1_000_000_000))),
+        opts,
+        600,
     )
     .await;
-    let Ok(result) = result else {
-        return (done, None);
+    let fallback = written.text.is_none();
+    let body = match written.text {
+        Some(body) => body,
+        None => {
+            if written.stopped || opts.force {
+                return (done, spent);
+            }
+            let earlier = STEPS_HEAD.find(&head[0]).map(|m| &head[0][m.end()..]);
+            fallback_summary(
+                &head[usize::from(earlier.is_some())..],
+                None,
+                earlier,
+                Some(threshold_tokens),
+            )
+        }
     };
-    let clean = result.text.trim().to_string();
-    if clean.is_empty() {
-        return (done, Some(result.usage));
-    }
-    let mut out = vec![format!(
-        "Summary of {} earlier step(s): {clean}",
-        head.len()
-    )];
+    let mut out = vec![format!("Summary of {} earlier step(s): {body}", head.len())];
     out.extend_from_slice(&done[head.len()..]);
-    (out, Some(result.usage))
+    if fallback {
+        if estimate_tokens(&out.join("\n")) >= estimate_tokens(&done.join("\n")) {
+            return (done, spent);
+        }
+        CompressNotice::tell(&opts.on_fallback);
+    }
+    (out, spent)
 }

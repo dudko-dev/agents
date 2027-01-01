@@ -16,6 +16,7 @@ import '../loop_types.dart';
 import '../mcp/skills.dart' show McpSkillGrants;
 import 'consent_mark.dart';
 import 'site_consent.dart';
+import 'site_keys.dart' show EgressSiteWrite;
 import 'tool.dart';
 
 enum ToolApprovalMode {
@@ -52,6 +53,7 @@ class ToolApprovalRequest {
     this.app,
     this.change,
     this.site,
+    this.siteWrite,
   });
 
   /// Unique per request - echo it back from a UI.
@@ -93,7 +95,46 @@ class ToolApprovalRequest {
   /// alone, `remember` is this host from now on (never "always allow web_fetch"), a denial stands
   /// for the run. Asked in every mode, so your handler must put it to a person.
   final EgressSite? site;
+
+  /// Set when the question is about a write by `web_fetch` to a site with access set up
+  /// (`egress.siteHeaders`): the method, the full address, the host, the body and the NAMES of
+  /// the headers that hold a key (never their values). Approve with `remember: true` for
+  /// "Always" - writes to this host, for the agent's life, and nothing else.
+  final EgressSiteWrite? siteWrite;
 }
+
+/// What one call of a tool means for the gate, where that depends on the input (internal:
+/// `web_fetch` with a site it can write to). The tool's own `readOnly` mark says false then.
+class CallConsent {
+  const CallConsent({this.readOnly, this.refused = false, this.grant, this.siteWrite});
+
+  /// This call changes nothing. Null: the tool's mark says.
+  final bool? readOnly;
+
+  /// The tool refuses this call whatever anybody says, and does nothing for it: nobody is asked.
+  final bool refused;
+
+  /// What "Always" is remembered under, in place of the tool's name.
+  final String? grant;
+
+  /// What the request says of the call ([ToolApprovalRequest.siteWrite]). Throws when the call
+  /// cannot be made, and then nobody is asked.
+  final Future<EgressSiteWrite> Function(AbortSignal? signal)? siteWrite;
+}
+
+typedef CallConsentSource = CallConsent Function(Object? input);
+
+/// Give a tool a per-call consent. A copy (`AgentTool.copyWith`) keeps it. Returns it.
+T withCallConsent<T extends AgentTool>(T tool, CallConsentSource of) => tool..callConsent = of;
+
+CallConsentSource? callConsentSourceOf(AgentTool? tool) {
+  final of = tool?.callConsent;
+  return of is CallConsentSource ? of : null;
+}
+
+/// Whether this call of [tool] changes nothing: what the tool says of it, else its mark.
+bool isReadOnlyCall(AgentTool? tool, Object? input) =>
+    callConsentSourceOf(tool)?.call(input).readOnly ?? (tool?.readOnly ?? false);
 
 /// What the gate hands `onRequest` beside the request: [signal] aborts when the question ends
 /// without the host's answer (the bound, a stop, a failed handler).
@@ -218,6 +259,7 @@ ToolPermission decideToolPermission({
   required ToolApprovalMode mode,
   Map<String, ToolPermission>? rules,
   Set<String>? remembered,
+  String? grant,
   bool codeExecution = false,
   List<String>? mcpSkills,
   bool everyTime = false,
@@ -228,6 +270,7 @@ ToolPermission decideToolPermission({
     mode: mode,
     rules: rules,
     remembered: remembered,
+    grant: grant,
   );
   if (permission != ToolPermission.allow) return permission;
   return everyTime || (codeExecution && (mcpSkills?.isNotEmpty ?? false))
@@ -241,12 +284,13 @@ ToolPermission _decideByPolicy({
   required ToolApprovalMode mode,
   Map<String, ToolPermission>? rules,
   Set<String>? remembered,
+  String? grant,
 }) {
   final rule = matchRule(rules, toolName);
   if (rule != null) return rule;
   final byMode = _modeDecision(mode, readOnly);
   if (byMode == ToolPermission.deny) return ToolPermission.deny;
-  return remembered?.contains(toolName) == true ? ToolPermission.allow : byMode;
+  return remembered?.contains(grant ?? toolName) == true ? ToolPermission.allow : byMode;
 }
 
 /// Mutable approval state shared by every run of one agent.
@@ -305,6 +349,7 @@ Future<void> gateToolCall(
   ({String server, String tool, String resourceUri})? app,
   bool everyTime = false,
   ToolChangeView? change,
+  CallConsent? call,
   required ApprovalEvents events,
   AbortSignal? signal,
 }) async {
@@ -315,11 +360,16 @@ Future<void> gateToolCall(
     mode: mode,
     rules: state.config.rules,
     remembered: state.remembered,
+    grant: call?.grant,
     codeExecution: codeExecution,
     mcpSkills: mcpSkills,
     everyTime: everyTime,
   );
-  if (permission == ToolPermission.allow) return;
+  // A call the tool refuses anyway is left to it: a question about it would promise it.
+  if (permission == ToolPermission.allow ||
+      (permission == ToolPermission.ask && (call?.refused ?? false))) {
+    return;
+  }
   // Asked only because the run acts on an MCP server's skill: the request says which.
   final bySkill =
       codeExecution &&
@@ -330,6 +380,7 @@ Future<void> gateToolCall(
             mode: mode,
             rules: state.config.rules,
             remembered: state.remembered,
+            grant: call?.grant,
           ) ==
           ToolPermission.allow;
   _seq += 1;
@@ -359,6 +410,8 @@ Future<void> gateToolCall(
       summary = null;
     }
   }
+  // Unlike the summary, part of what is decided: without it the call is not put at all.
+  final siteWrite = await call?.siteWrite?.call(signal);
   final req = ToolApprovalRequest(
     id: id,
     toolName: toolName,
@@ -372,6 +425,7 @@ Future<void> gateToolCall(
     mcpSkills: bySkill ? mcpSkills : null,
     app: app,
     change: change,
+    siteWrite: siteWrite,
   );
   events.requested(req);
   final asked = AbortController();
@@ -391,7 +445,7 @@ Future<void> gateToolCall(
     throw ToolDeniedError(reason);
   }
   resume?.call();
-  if (decision.approved && decision.remember) state.remembered.add(toolName);
+  if (decision.approved && decision.remember) state.remembered.add(call?.grant ?? toolName);
   events.resolved(
     id: id,
     name: toolName,

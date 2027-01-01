@@ -1,6 +1,6 @@
 // Voice as the app has it (Settings → Voice; `apps/app/src/models/voice.ts`, each provider's
 // `transcription` / `speech`, `agent/voice.ts`): which connected provider turns speech into text
-// (a voice message attached to a message, through the core's `media.transcriptionModel`) and which
+// (audio attached to a message, through the core's `media.transcriptionModel`) and which
 // reads the answers aloud with a voice of its own, with which of its models and voices. Pure - the
 // same listing gives the same pick, like the image models' (`images.dart`).
 //
@@ -23,6 +23,7 @@ import 'dart:typed_data';
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
     show
+        FadingSound,
         ProviderCredentialStore,
         ReadAloudState,
         SpeakText,
@@ -550,7 +551,7 @@ SynthesizeSpeech synthesizeWith(
   };
 }
 
-/// The transcription model of a voice message (`media.transcriptionModel`): that provider's,
+/// The transcription model of attached audio (`media.transcriptionModel`): that provider's,
 /// its key read from the vault bound to it at each call. Null when the core cannot build it.
 TranscriptionModel? transcriptionModelOf(
   ProviderModelSpec spec,
@@ -571,7 +572,7 @@ TranscriptionModel? transcriptionModelOf(
   }
 }
 
-/// The speech-to-text model (dictation, voice messages) that moves to the next listed model when
+/// The speech-to-text model (dictation, attached audio) that moves to the next listed model when
 /// the provider refuses it (`servedTranscriptionModel`); it names the model chosen. Null when
 /// [build] has none for it.
 TranscriptionModel? servedTranscriptionModel(
@@ -614,7 +615,7 @@ SpeakText withVoiceFallback(SpeakText primary, SpeakText fallback, void Function
     (text, {lang, required onState}) =>
         _Fallback(primary, fallback, onFallback, text, lang, onState);
 
-class _Fallback implements SpeechPlayback {
+class _Fallback implements SpeechPlayback, FadingSound {
   _Fallback(
     SpeakText primary,
     SpeakText fallback,
@@ -656,6 +657,15 @@ class _Fallback implements SpeechPlayback {
   void stop() {
     _stopped = true;
     _current.stop();
+  }
+
+  @override
+  Future<void>? fadeOut(num ms) {
+    final Object reading = _current;
+    if (reading is! FadingSound) return null;
+    final faded = reading.fadeOut(ms);
+    if (faded != null) _stopped = true;
+    return faded;
   }
 
   @override

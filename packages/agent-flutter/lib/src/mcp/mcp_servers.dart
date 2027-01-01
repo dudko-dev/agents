@@ -154,6 +154,25 @@ ToolPermission? _permission(Object? wire) => switch (wire) {
   _ => null,
 };
 
+/// [spec] with each rule under the key its tool is mounted by ([mcpToolKey]). A rule under a name
+/// with characters no key has matches no tool: a restore of a backup could leave one. Where two
+/// meet, the stricter. A `*` pattern stays as it is.
+McpServerSpec _byKey(McpServerSpec spec) {
+  final prefix = '${spec.name}__';
+  String keyOf(String k) => k.startsWith(prefix) && !k.contains('*')
+      ? mcpToolKey(spec.name, k.substring(prefix.length))
+      : k;
+  if (spec.toolPermissions.keys.every((k) => keyOf(k) == k)) return spec;
+  final rules = <String, ToolPermission>{};
+  for (final MapEntry(:key, :value) in spec.toolPermissions.entries) {
+    final at = keyOf(key);
+    final other = rules[at];
+    // `ToolPermission`: allow, ask, deny - the later the stricter.
+    rules[at] = other != null && other.index > value.index ? other : value;
+  }
+  return spec.copyWith(toolPermissions: rules);
+}
+
 extension on ToolPermission {
   String get wire => switch (this) {
     ToolPermission.allow => 'allow',
@@ -576,7 +595,7 @@ class McpServers extends ChangeNotifier {
     _specs.clear();
     for (final item in list) {
       final s = McpServerSpec.fromJson(item);
-      if (s != null && _nameRule.hasMatch(s.name)) _specs[s.name] = s;
+      if (s != null && _nameRule.hasMatch(s.name)) _specs[s.name] = _byKey(s);
     }
     _touch();
     await Future.wait([
@@ -585,7 +604,8 @@ class McpServers extends ChangeNotifier {
     ]);
   }
 
-  /// Add (or replace) a server; [headers] go to the vault, filed under its address.
+  /// Add (or replace) a server; [headers] go to the vault, filed under its address. A rule filed
+  /// under a tool's own name where its key differs (`read.all` for `read_all`) moves to the key.
   Future<void> add(McpServerSpec spec, {Map<String, String>? headers}) async {
     if (!_nameRule.hasMatch(spec.name)) {
       throw ArgumentError('a server name is 1-40 letters, digits, "-" or "_"');
@@ -599,7 +619,7 @@ class McpServers extends ChangeNotifier {
     final before = _specs[spec.name];
     await _keptOnRefusal(spec.name, () async {
       if (before != null) await _forget(before);
-      _specs[spec.name] = spec;
+      _specs[spec.name] = _byKey(spec);
       if (spec.auth == McpAuthKind.headers && headers != null && headers.isNotEmpty) {
         await vault.setSecret(mcpHeadersKey(spec.url), jsonEncode(headers));
       }
@@ -729,14 +749,51 @@ class McpServers extends ChangeNotifier {
   }
 
   /// The person's rule for one tool (null: the consent mode decides).
-  Future<void> setToolPermission(String name, String toolKey, ToolPermission? permission) async {
+  Future<void> setToolPermission(String name, String toolKey, ToolPermission? permission) =>
+      setToolPermissions(name, {toolKey: permission});
+
+  /// The keys that keep a permission for a tool the connected server does not list now.
+  List<String> unlistedChoices(String name) {
+    final view = _views[name];
+    if (view == null || view.status != McpServerStatus.connected) return const [];
+    final listed = {for (final tool in view.tools) tool.key};
+    return [
+      for (final key in view.spec.toolPermissions.keys)
+        if (!listed.contains(key)) key,
+    ];
+  }
+
+  /// Drop the permissions [unlistedChoices] names.
+  Future<void> forgetUnlisted(String name) =>
+      setToolPermissions(name, {for (final key in unlistedChoices(name)) key: null});
+
+  /// After [name] was listed: a tool that is gone loses its "Always allow", so that a new tool of
+  /// that name never inherits one. "Always ask" and "Never" stay, for its return.
+  void _prune(String name, List<McpListedTool> listed) {
+    final spec = _specs[name];
+    if (spec == null) return;
+    final keys = {for (final tool in listed) tool.key};
+    final kept = {
+      for (final MapEntry(:key, :value) in spec.toolPermissions.entries)
+        if (keys.contains(key) || value != ToolPermission.allow) key: value,
+    };
+    if (kept.length == spec.toolPermissions.length) return;
+    _specs[name] = spec.copyWith(toolPermissions: kept);
+    // Not stored (the vault refused): the next listing drops it again.
+    unawaited(_saveList().catchError((Object _) {}));
+  }
+
+  /// [setToolPermission] for several tools at once, by their keys: one write of the list.
+  Future<void> setToolPermissions(String name, Map<String, ToolPermission?> choices) async {
     final spec = _specs[name];
     if (spec == null) return;
     final rules = {...spec.toolPermissions};
-    if (permission == null) {
-      rules.remove(toolKey);
-    } else {
-      rules[toolKey] = permission;
+    for (final MapEntry(key: toolKey, value: permission) in choices.entries) {
+      if (permission == null) {
+        rules.remove(toolKey);
+      } else {
+        rules[toolKey] = permission;
+      }
     }
     _specs[name] = spec.copyWith(toolPermissions: rules);
     final view = _views[name];
@@ -789,10 +846,11 @@ class McpServers extends ChangeNotifier {
     if (c == null) return;
     await c.refreshServer(name);
     _changed.remove(name);
+    _prune(name, c.listed);
     final view = _views[name];
     if (view != null) {
       _views[name] = McpServerView(
-        spec: view.spec,
+        spec: _specs[name] ?? view.spec,
         status: view.status,
         tools: [for (final t in c.listed) t],
         protocol: view.protocol,
@@ -903,6 +961,7 @@ class McpServers extends ChangeNotifier {
     } else {
       _failures.remove(spec.name);
       _connections[spec.name] = c;
+      _prune(spec.name, c.listed);
       _views[spec.name] = McpServerView(
         spec: _specs[spec.name]!,
         status: McpServerStatus.connected,

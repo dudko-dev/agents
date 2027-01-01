@@ -12,6 +12,8 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/controls.dart';
+import '../app/providers.g.dart' show appProviders;
+import '../decisions/decision_models.dart' show decisionModels;
 import '../memory/memory_section.dart';
 import '../memory/store.dart';
 import '../search/limits.dart';
@@ -27,6 +29,24 @@ const _tokenBudgets = [0, 20000, 50000, 100000, 250000];
 const _toolCallCaps = [0, 5, 10, 25, 50];
 const _windows = [4096, 8000, 32000, 128000, 1000000];
 
+/// What "Reset all to Auto" of the Advanced group puts back.
+const _loopKeys = [
+  'thinking',
+  'maxTotalTokens',
+  'maxToolCalls',
+  'maxIterations',
+  'maxStepsPerTask',
+  'maxPlanSteps',
+  'maxRevisions',
+  'helpersPerRun',
+  'stepTimeoutSec',
+  'contextWindowTokens',
+  'autoCompact',
+  'compactionThreshold',
+  'summariser',
+  'fastAnswers',
+];
+
 /// 4096 -> 4k, 32768 -> 32k, 128000 -> 128k (the web panel's rule), 1048576 -> 1M.
 String shortTokens(int n) {
   if (n >= 1000000) {
@@ -38,6 +58,9 @@ String shortTokens(int n) {
 
 /// The groups of the agent's settings, each drawn where its tab puts it.
 enum SettingsGroup { abilities, advanced, memory, chatUi, mcp, skills }
+
+/// A model that may write the summaries, under its provider's name.
+typedef SummariserOption = ({RoleModel model, String label, String provider});
 
 class AgentSettingsPanel extends StatefulWidget {
   const AgentSettingsPanel({
@@ -63,8 +86,19 @@ class AgentSettingsPanel extends StatefulWidget {
     this.showMcpApps = true,
     this.semantic,
     this.decisions,
+    this.decisionName,
+    this.decisionOffered,
     this.runWindow,
+    this.summarisers = const [],
+    this.onSummariser,
+    this.answering,
   });
+
+  /// The connected chat models that may write the summaries, and the choice of one (null: Auto);
+  /// [answering]: the model that writes the answers now, Auto's summariser.
+  final List<SummariserOption> summarisers;
+  final void Function(RoleModel? model)? onSummariser;
+  final String? answering;
 
   /// The window of the roles the run is on, from their listing (null: [model]'s own).
   final int? runWindow;
@@ -109,6 +143,11 @@ class AgentSettingsPanel extends StatefulWidget {
   /// The notebook's lessons as kept (their dates and steps), for Settings → Memory.
   final Future<List<Skill>> Function()? lessonDetails;
 
+  /// The name of the provider chosen to answer the decisions, and whether a connected provider
+  /// offers a decision model (null: read from the settings and the saved keys).
+  final String? decisionName;
+  final bool? decisionOffered;
+
   /// An agent on a server: its models, tools and limits are the server's.
   final bool remote;
 
@@ -132,7 +171,6 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
 
   bool _has(String ref) => widget.savedKeys?.contains(ref) ?? false;
   bool get _checking => widget.savedKeys == null;
-  String _missing(String what) => _checking ? tr('fl.checking') : tr('fl.offNeeds', {'what': what});
 
   void _toggleSkill(String name, bool on) => _set(
     'enabledSkills',
@@ -202,9 +240,15 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
   Widget _capabilities(BuildContext context) {
     final s = _s;
     final e = widget.effect;
-    final byDevice = s.decisionBy == 'device' && widget.decisions != null;
-    final needsGoogleKey = !_checking && !_has(decisionCredentialRef) && s.decision && !byDevice;
-    final googleKeyHere = needsGoogleKey && widget.model.credentialRef != decisionCredentialRef;
+    final byDevice = s.decisionBy == 'device';
+    final decisionName =
+        widget.decisionName ??
+        appProviders.where((p) => p.id == s.decisionBy).firstOrNull?.label ??
+        s.decisionBy;
+    // With no provider that offers one, Google's key may be given right here.
+    final offered = widget.decisionOffered ?? decisionModels.keys.any(_has);
+    final needsGoogleKey = !_checking && !offered && s.decision && !byDevice;
+    final googleKeyHere = needsGoogleKey && widget.model.credentialRef != 'google';
     return AppSection(
       title: tr('fl.caps.title'),
       children: [
@@ -222,11 +266,9 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
               ),
               _switch(
                 'decision',
-                byDevice
-                    ? tr('fl.caps.decisionAny')
-                    : tr('fl.caps.decision', {'model': decisionModelId}),
+                tr('fl.caps.decisionAny'),
                 s.decision,
-                lead: byDevice ? tr('fl.caps.decisionLeadDevice') : tr('fl.caps.decisionLead'),
+                lead: tr('fl.caps.decisionLeadDevice'),
                 state: !s.decision
                     ? null
                     : widget.onDevice
@@ -236,12 +278,10 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
                           ? tr('fl.caps.decisionOnDevice')
                           : tr('fl.caps.decisionNotHere'))
                     : e.decision
-                    ? tr('fl.caps.decisionOn')
-                    : s.fastAnswers
-                    ? tr('fl.caps.noReplanner')
-                    : e.decisionNeedsGoogleModel
-                    ? tr('fl.caps.needsGoogleModel')
-                    : _missing(tr('fl.caps.aGoogleKey')),
+                    ? tr('fl.caps.decisionOn', {'name': decisionName})
+                    : _checking
+                    ? tr('fl.checking')
+                    : tr('key.title', {'provider': decisionName}),
                 stateOn: e.decision || e.decisionOnDevice,
               ),
               if (s.decision && !widget.onDevice && widget.decisions != null) widget.decisions!,
@@ -253,7 +293,7 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
                           ApiKeyForm(
                             key: const ValueKey('key-google-here'),
                             credentials: widget.credentials,
-                            credentialRef: decisionCredentialRef,
+                            credentialRef: 'google',
                             providerType: 'google',
                             label: tr('fl.caps.googleKey'),
                             placeholder: 'AIza…',
@@ -358,53 +398,64 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
         onChanged: (v) => _set('thinking', v),
       ),
     );
-    Widget number(String key, String label, int value, int max) => Field(
-      label: label,
-      child: _NumberBox(
-        boxKey: ValueKey('input-$key'),
-        label: label,
-        value: value,
-        max: max,
-        onChanged: (v) => _set(key, v),
-      ),
-    );
+    // What a field is left at: "Auto: 8".
+    String auto(Object value) => tr('adv.auto', {'value': value});
+    Widget number(String key, String label, int value, int max, {int min = 1, String? note}) =>
+        Field(
+          label: label,
+          below: Note(note ?? auto(defaultSettings[key]!)),
+          child: _NumberBox(
+            boxKey: ValueKey('input-$key'),
+            label: label,
+            value: value,
+            min: min,
+            max: max,
+            onChanged: (v) => _set(key, v),
+          ),
+        );
     return Gapped(
       gap: 12,
       children: [
-        if (widget.remote) Lead(tr('fl.loop.remote')),
+        if (widget.remote) Lead(tr('fl.loop.remote')) else Note(tr('adv.loopNote')),
         FieldGrid(
           columns: columns,
           children: [
             thinking,
             if (!widget.remote) ...[
               Field(
-                label: tr('fl.loop.tokens'),
+                label: tr('adv.maxTotalTokens'),
+                below: Note(auto(tr('adv.noLimit'))),
                 child: SelectBox<int>(
                   key: const ValueKey('select-maxTotalTokens'),
-                  semanticLabel: tr('fl.loop.tokens'),
+                  semanticLabel: tr('adv.maxTotalTokens'),
                   value: s.maxTotalTokens,
                   options: [
                     for (final n in {..._tokenBudgets, s.maxTotalTokens})
-                      SelectOption(n, n > 0 ? shortTokens(n) : tr('fl.loop.unlimited')),
+                      SelectOption(n, n > 0 ? shortTokens(n) : tr('adv.noLimit')),
                   ],
                   onChanged: (v) => _set('maxTotalTokens', v),
                 ),
               ),
               Field(
-                label: tr('fl.loop.toolCalls'),
+                label: tr('adv.maxToolCalls'),
+                below: Note(auto(tr('adv.noLimit'))),
                 child: SelectBox<int>(
                   key: const ValueKey('select-maxToolCalls'),
-                  semanticLabel: tr('fl.loop.toolCalls'),
+                  semanticLabel: tr('adv.maxToolCalls'),
                   value: s.maxToolCalls,
                   options: [
                     for (final n in {..._toolCallCaps, s.maxToolCalls})
-                      SelectOption(n, n > 0 ? '$n' : tr('fl.loop.unlimited')),
+                      SelectOption(n, n > 0 ? '$n' : tr('adv.noLimit')),
                   ],
                   onChanged: (v) => _set('maxToolCalls', v),
                 ),
               ),
-              number('maxIterations', tr('fl.loop.steps'), s.maxIterations, 20),
+              number('maxIterations', tr('adv.maxIterations'), s.maxIterations, 50),
               number('maxStepsPerTask', tr('fl.loop.rounds'), s.maxStepsPerTask, 12),
+              number('maxPlanSteps', tr('adv.maxPlanSteps'), s.maxPlanSteps, 30),
+              number('maxRevisions', tr('adv.maxRevisions'), s.maxRevisions, 10, min: 0),
+              number('helpersPerRun', tr('adv.helpersPerRun'), s.helpersPerRun, 10, min: 0),
+              number('stepTimeoutSec', tr('adv.stepTimeout'), s.stepTimeoutSec, 1800, min: 30),
               Field(
                 label: tr('fl.loop.window'),
                 child: SelectBox<int>(
@@ -436,18 +487,72 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
         if (!widget.remote) ...[
           _switch(
             'autoCompact',
-            tr('fl.loop.compact'),
+            tr('adv.compaction'),
             s.autoCompact,
-            lead: tr('fl.loop.compactLead'),
+            lead: tr('adv.compactionNote'),
           ),
+          if (s.autoCompact)
+            FieldGrid(
+              columns: columns,
+              children: [
+                number(
+                  'compactionThreshold',
+                  tr('adv.threshold'),
+                  s.compactionThreshold,
+                  95,
+                  min: 50,
+                  note: tr('adv.thresholdAuto', {'value': defaultSettings['compactionThreshold']!}),
+                ),
+                if (widget.onSummariser case final choose?) _summariser(s, choose),
+              ],
+            ),
           _switch(
             'fastAnswers',
             tr('fl.loop.fast'),
             s.fastAnswers,
             lead: tr('fl.loop.fastLead', {'none': labels.t('thinking.none')}),
           ),
+          if (_loopKeys.any((k) => (s.overrides[k] ?? defaultSettings[k]) != defaultSettings[k]))
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppButton(
+                key: const ValueKey('loop-reset-all'),
+                label: tr('tune.resetAll'),
+                onPressed: () => widget.update({for (final k in _loopKeys) k: defaultSettings[k]}),
+              ),
+            ),
         ],
       ],
+    );
+  }
+
+  /// "Who writes the summaries": Auto, or a connected model; a chosen one that is not connected
+  /// any more stays listed by its id.
+  Widget _summariser(DemoSettings s, void Function(RoleModel? model) choose) {
+    String of(RoleModel m) => '${m.provider}|${m.id}';
+    final chosen = s.summariser;
+    final listed = widget.summarisers.any((o) => o.model == chosen);
+    final several = {for (final o in widget.summarisers) o.provider}.length > 1;
+    return Field(
+      label: tr('adv.summariser'),
+      below: Note(tr('adv.summariserAuto', {'model': widget.answering ?? '—'})),
+      child: SelectBox<String>(
+        key: const ValueKey('select-summariser'),
+        semanticLabel: tr('adv.summariser'),
+        value: chosen == null ? '' : of(chosen),
+        options: [
+          SelectOption('', tr('tune.optAuto')),
+          if (chosen != null && !listed) SelectOption(of(chosen), chosen.id),
+          for (final o in widget.summarisers)
+            SelectOption(of(o.model), o.label, group: several ? o.provider : null),
+        ],
+        onChanged: (v) {
+          if (v.isEmpty) return choose(null);
+          for (final o in widget.summarisers) {
+            if (of(o.model) == v) choose(o.model);
+          }
+        },
+      ),
     );
   }
 
@@ -579,12 +684,14 @@ class _NumberBox extends StatefulWidget {
     required this.boxKey,
     required this.label,
     required this.value,
+    this.min = 1,
     required this.max,
     required this.onChanged,
   });
   final Key boxKey;
   final String label;
   final int value;
+  final int min;
   final int max;
   final ValueChanged<int> onChanged;
 
@@ -604,7 +711,7 @@ class _NumberBoxState extends State<_NumberBox> {
     final draft = _draft;
     if (draft == null) return;
     setState(() => _draft = null);
-    final next = (int.tryParse(draft.trim()) ?? _before).clamp(1, widget.max);
+    final next = (int.tryParse(draft.trim()) ?? _before).clamp(widget.min, widget.max);
     if (next != widget.value) widget.onChanged(next);
   }
 
@@ -621,7 +728,7 @@ class _NumberBoxState extends State<_NumberBox> {
       onChanged: (v) {
         setState(() => _draft = v);
         final n = int.tryParse(v.trim());
-        if (n != null && n >= 1 && n <= widget.max) widget.onChanged(n);
+        if (n != null && n >= widget.min && n <= widget.max) widget.onChanged(n);
       },
     ),
   );

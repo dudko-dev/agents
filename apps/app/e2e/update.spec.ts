@@ -4,7 +4,7 @@
  */
 import type { Page } from '@playwright/test'
 import { serveDeploys } from './deploys.ts'
-import { connectGoogle, mockGemini } from './providers.ts'
+import { connectGoogle, mockGemini, plan, type GeminiCall } from './providers.ts'
 import { expect, test } from './test.ts'
 
 test.use({ serviceWorkers: 'allow' })
@@ -50,6 +50,78 @@ const chat = async (page: Page) => {
   await connectGoogle(page)
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await expect(box(page)).toBeVisible()
+}
+
+/**
+ * What the window says to the worker that asks whether it may be loaded again (`which-build`): what
+ * a move of the storage and a newer build's worker go by.
+ */
+const mayBeLoadedAgain = (page: Page) =>
+  page
+    .context()
+    .serviceWorkers()[0]!
+    .evaluate(async () => {
+      const worker = globalThis as unknown as {
+        clients: { matchAll(of: object): Promise<{ postMessage(m: object, p: object[]): void }[]> }
+      }
+      const [client] = await worker.clients.matchAll({ type: 'window' })
+      const { port1, port2 } = new MessageChannel()
+      const said = new Promise<boolean>((resolve) => {
+        port1.onmessage = (e) => resolve((e.data as { mayReload: boolean }).mayReload)
+      })
+      client!.postMessage({ type: 'which-build' }, [port2])
+      return said
+    })
+
+/**
+ * The page's look for a newer build, made now. Not the clock moved half an hour on: the time a
+ * model's call is given would pass with it, and a held answer would end by itself.
+ */
+const lookForUpdate = (page: Page) =>
+  page.evaluate(async () => {
+    await (await navigator.serviceWorker.getRegistration())?.update()
+  })
+
+/** How many answers hold their lock: a move of the storage waits for each. */
+const answersLocked = (page: Page) =>
+  page.evaluate(async () => {
+    const { held } = await navigator.locks.query()
+    return (held ?? []).filter((l) => l.name?.startsWith('@dudko.dev/agent-web/session:agent-app:'))
+      .length
+  })
+
+/** Each chat's answer is held at the end of its step until the test lets it go; told by its tag. */
+const heldAnswers = () => {
+  const open: Record<string, () => void> = {}
+  const waits: Record<string, Promise<void>> = {}
+  for (const tag of ['a', 'b']) waits[tag] = new Promise<void>((resolve) => (open[tag] = resolve))
+  const reply = (c: GeminiCall) => {
+    const tag = /\[(\w)\]/.exec(c.user)?.[1] ?? '?'
+    if (c.stage === 'planner') return plan('Look')
+    if (c.stage === 'replanner')
+      return { text: JSON.stringify({ decision: 'finish', reason: 'ok' }) }
+    if (c.stage === 'executor')
+      return c.functionResponses.length === 0
+        ? { call: { name: 'fs_list', args: {} } }
+        : { text: 'Done.', ...(tag in waits ? { waitFor: waits[tag] } : {}) }
+    return { text: `Answer about ${tag}.` }
+  }
+  return { open, reply }
+}
+
+const newChat = async (page: Page) => {
+  await page.getByRole('button', { name: 'New chat' }).first().click()
+  await expect(page.locator('.awr-msg')).toHaveCount(0)
+}
+
+/** The dialogs the page raises (leaving it, say), each refused. */
+const dialogsOf = (page: Page) => {
+  const seen: string[] = []
+  page.on('dialog', (dialog) => {
+    seen.push(dialog.type())
+    void dialog.dismiss()
+  })
+  return seen
 }
 
 /** A later build's worker installed and waiting, its files kept. */
@@ -167,6 +239,65 @@ test('another window takes the new build: the one with a draft offers it, and Re
 
   await reload(page).click()
   await expect(build(page)).toHaveAttribute('content', 'B')
+})
+
+test('answers in chats not shown hold the window until each is over and saved', async ({
+  page,
+}) => {
+  const held = heldAnswers()
+  await mockGemini(page, held.reply)
+  await install(page)
+  await connectGoogle(page)
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+  for (const tag of ['a', 'b']) {
+    await box(page).fill(`[${tag}] go`)
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await expect(page.locator('.awr-msg.is-pending')).toContainText('fs_list')
+    await newChat(page)
+  }
+  await expect.poll(() => answersLocked(page)).toBe(2)
+  expect(await mayBeLoadedAgain(page)).toBe(false)
+  const dialogs = dialogsOf(page)
+
+  server.deploy('B')
+  await lookForUpdate(page)
+  await expect(offer(page)).toBeVisible()
+  held.open.a!()
+  await expect.poll(() => answersLocked(page)).toBe(1)
+  // Longer than the page takes to look at itself again, and past a saved answer's grace.
+  await page.waitForTimeout(8000)
+  await expect(build(page)).toHaveCount(0)
+  expect(await mayBeLoadedAgain(page)).toBe(false)
+  expect(dialogs).toEqual([])
+
+  held.open.b!()
+  await expect(build(page)).toHaveAttribute('content', 'B', { timeout: 30_000 })
+  expect(dialogs).toEqual([])
+})
+
+test('words typed in a chat not shown hold the window, and are there afterwards', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await chat(page)
+  await box(page).fill('[a] go')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.locator('.awr-msg--assistant')).toHaveCount(1)
+  await expect(page.locator('.awr-msg.is-pending')).toHaveCount(0, { timeout: 30_000 })
+  await box(page).fill('half a thought')
+  await newChat(page)
+  const dialogs = dialogsOf(page)
+
+  server.deploy('B')
+  await halfAnHour(page)
+  await expect(offer(page)).toBeVisible()
+  await page.waitForTimeout(8000)
+  await expect(build(page)).toHaveCount(0)
+  expect(await mayBeLoadedAgain(page)).toBe(false)
+  // Not even asked: the window never tried to load.
+  expect(dialogs).toEqual([])
+  await page.locator('.awr-history__open').first().click()
+  await expect(box(page)).toHaveValue('half a thought')
 })
 
 test('a version found before the page listens for one is taken all the same', async ({ page }) => {

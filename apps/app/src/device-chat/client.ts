@@ -26,12 +26,15 @@ type Listener = (m: FromWorker) => void
 
 let worker: Worker | undefined
 const listeners = new Map<number, Listener>()
+/** The requests that are a model's call (an answer being written), still waiting. */
+const calls = new Set<number>()
 let next = 1
 
 /** Every request still waiting gets its end (`stopped`, or the worker's failure). */
 const failAll = (message: string, failure: LoadFailure) => {
   for (const [id, l] of [...listeners]) l({ t: 'error', id, message, failure })
   listeners.clear()
+  calls.clear()
 }
 
 const start = (): Worker => {
@@ -59,6 +62,9 @@ const start = (): Worker => {
 /** Whether the worker runs on this page (the tests read it: nobody who never used it starts it). */
 export const workerStarted = (): boolean => worker !== undefined
 
+/** How many calls of the model wait for the worker: what ending it would cut. */
+export const workerCalls = (): number => calls.size
+
 /** End the worker: a download in flight stops, the GPU's memory is freed, every wait ends. */
 export const stopWorker = (): void => {
   const w = worker
@@ -73,9 +79,14 @@ export const request = (
   onMessage: (m: FromWorker, done: () => void) => void,
 ): { id: number; cancel: () => void } => {
   const id = next++
-  const done = () => listeners.delete(id)
+  const done = () => {
+    calls.delete(id)
+    return listeners.delete(id)
+  }
   listeners.set(id, (m) => onMessage(m, done))
-  start().postMessage(message(id))
+  const sent = message(id)
+  start().postMessage(sent)
+  if (sent.t === 'call') calls.add(id)
   return {
     id,
     cancel: () => {

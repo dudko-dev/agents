@@ -15,7 +15,10 @@ import {
   type LiveConnectionDeps,
   type LiveServerMessage,
 } from './gemini-live-connection.js'
+import { cutNote } from './cut-note.js'
 import { readWithGeminiLive } from './gemini-live-reader.js'
+import { VOICE_FADE_OUT_MS } from './fade.js'
+import { createOpeningGuard } from './opening.js'
 import type { SynthesizeSpeech } from './speak.js'
 import type { SpokenText, VoiceTransport, VoiceTransportHandlers } from './transport.js'
 
@@ -81,6 +84,17 @@ export interface GeminiLiveTransportOptions extends GeminiLiveAudioOptions {
    * Without it Gemini reads them, and a question it reads otherwise than written is refused.
    */
   synthesize?: SynthesizeSpeech
+  /**
+   * The first this many ms the assistant is heard in a conversation, its own sound cannot
+   * interrupt it: the browser's echo canceller has not settled yet. Silence is sent in place of
+   * the microphone's sound meanwhile (default 2500; 0: none).
+   */
+  openingGuardMs?: number
+  /**
+   * What the person speaks over dies away over this long instead of stopping mid-syllable (default
+   * `VOICE_FADE_OUT_MS`, 150; 0: at once). `interrupt()` stops at once.
+   */
+  fadeOutMs?: number
   /** The microphone and the loudspeaker (default `createGeminiLiveAudio(options)`). */
   createAudio?: () => GeminiLiveAudio
   /** Default: the page's `WebSocket`. */
@@ -363,17 +377,33 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
         ? Math.min(clip.samples, playing.base + Math.round(audio.playedMs() * OUT))
         : clip.heard
 
+    /** Something of the assistant's comes out of the loudspeaker now. */
+    const sounding = () => !!playing && heardOf(playing.clip) < playing.clip.samples
     /** Something that may be spoken over is being heard right now. */
-    const audible = () => !!playing && !asking() && heardOf(playing.clip) < playing.clip.samples
+    const audible = () => sounding() && !asking()
+    const openingGuard = createOpeningGuard(options.openingGuardMs)
+    const fadeOutMs = options.fadeOutMs ?? VOICE_FADE_OUT_MS
+    /** What was halted still dies away: this ends its count. */
+    let fading: (() => void) | undefined
 
-    /** Stop what plays, to go on from there or not at all. */
-    const halt = () => {
+    /**
+     * Stop what plays, to go on from there or not at all. With `fadeMs` what sounds dies away over
+     * that long, where the audio can do it.
+     */
+    const halt = (fadeMs = 0) => {
       if (!playing) return
       stopTick?.()
       const { clip } = playing
       clip.heard = heardOf(clip)
       playing = undefined
-      audio.silence()
+      if (!(fadeMs > 0 && clip.heard < clip.samples && audio.fadeOut)) return audio.silence()
+      audio.fadeOut(fadeMs)
+      fading?.()
+      const cancel = timer(() => (fading = undefined), fadeMs)
+      fading = () => {
+        cancel()
+        fading = undefined
+      }
     }
 
     const start = (clip: Clip) => {
@@ -465,6 +495,7 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
     let answers: 'kept' | 'result' | 'free' = 'free'
     /** A result was sent that the model has not spoken of. */
     let owed = false
+    let owedAt = 0
     /** The model heard a reply to a question for approval, and nothing was said to it since. */
     let overheard = false
     /**
@@ -531,6 +562,26 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
         spoken += text
       }
       return spoken
+    }
+
+    /** What of these the person did not hear, as the model is told it when they stop them. */
+    const unsaidOf = (stopped: readonly Turn[]): string | undefined => {
+      // An answer that never began to sound was not stopped: the words take its place.
+      if (!stopped.some((turn) => heardOf(turn.clip) > 0)) return
+      let spoken = ''
+      const rest: string[] = []
+      for (const turn of stopped) {
+        if (!turn.told || turn.over) continue
+        const heard = spokenOf(turn)
+        spoken += heard
+        rest.push(
+          turn.words
+            .map((w) => w.text)
+            .join('')
+            .slice(heard.length),
+        )
+      }
+      return cutNote(spoken, rest.join(' '))
     }
 
     const endTurn = (turn: Turn, interrupted: boolean, error?: unknown) => {
@@ -632,9 +683,13 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       const byResult = resultInterrupts
       resultInterrupts = false
       const heard = !held && !!current && playing?.clip === current.clip && audible()
+      // A function's result stops it without anybody speaking: nothing to be gentle with.
+      if (heard && !byResult) halt(fadeOutMs)
+      const about = heard && !byResult ? unsaidOf([current!]) : undefined
       // What has come of a held answer is still to be said.
       if (heard) endTurn(current!, true)
       finishSpeech(true)
+      if (about) note(about)
       pump()
       if (heard && !byResult && !closed) handlers.onBargeIn()
     }
@@ -746,7 +801,7 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
         // What they asked before is answered together with this, if at all.
         for (const turn of turns.filter((t) => !t.begun)) endTurn(turn, true)
         // The answer waits; so does its sound, while they speak.
-        if (playing && !asking()) halt()
+        if (playing && !asking()) halt(fadeOutMs)
         if (!playing) setSpeaking(false)
         // What the model says from here on answers this, whether Google tells of the end or not.
         if (bounded || !bounds) finishSpeech(true)
@@ -758,7 +813,10 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       if (late) return
       if (closed) return
       if (stopped) {
+        halt(fadeOutMs)
+        const about = unsaidOf(turns)
         drop()
+        if (about) note(about)
         pump()
         if (!closed) handlers.onBargeIn()
       } else {
@@ -915,6 +973,9 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
     }
     const hearMicrophone = (pcm: Int16Array) => {
       if (closed) return
+      // The first words come back before the echo canceller has settled: silence goes instead.
+      if (openingGuard.covers(pcm.length / IN, sounding() || !!fading))
+        pcm = new Int16Array(pcm.length)
       if (live) return sendAudio(pcm, now())
       // Nobody was told yet that it listens.
       if (!opened) return
@@ -1202,8 +1263,10 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
         const heard =
           mine && !(said?.late && (!untold.length || untold.some((turn) => turn.refused)))
         said = undefined
+        const about = unsaidOf(turns)
         for (const turn of [...turns]) endTurn(turn, true)
         if (closed) return
+        if (about) note(about)
         answers = noCalls ? 'result' : 'free'
         overheard = noCalls
         if (heard && untold.length) {
@@ -1227,6 +1290,28 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
         }
         pump()
       },
+      announce(text: string) {
+        if (closed || !live) return undefined
+        // Never over the person, nor into an answer that goes or is still to come.
+        if (utterance || current || held || playing || turns.length) return undefined
+        if (sayings.length || questions.length || (owed && now() - owedAt < ANSWER_MS))
+          return undefined
+        answers = 'free'
+        overheard = false
+        send({ realtimeInput: { text } })
+        const asked = newTurn()
+        // It tells: whatever the note quotes, it starts and stops nothing.
+        asked.noCalls = true
+        tell(asked)
+        asked.stopWaiting = timer(() => {
+          endTurn(asked, true, new Error('Gemini Live gave no answer'))
+          sendNotes()
+          pump()
+        }, ANSWER_MS)
+        pump()
+        return { id: asked.id }
+      },
+      note,
       say: (text: string) => sayText(text, { question: false }),
       ask: (text: string, context: { signal: AbortSignal; onStart: () => void }) =>
         sayText(text, { question: true, ...context }),
@@ -1250,7 +1335,9 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       interrupt() {
         // Only more words were waited for: this is the answer that is not wanted.
         if (utterance?.ended && utterance.text.trim() && !held) finishUtterance()
+        const about = unsaidOf(turns)
         drop()
+        if (about) note(about)
         pump()
       },
       sendFunctionResult(id: string, output: unknown) {
@@ -1262,6 +1349,7 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
           (typeof scheduling === 'function' ? scheduling(output) : scheduling) ?? 'WHEN_IDLE'
         if (how !== 'SILENT') {
           owed = true
+          owedAt = now()
           if (answers === 'kept') answers = overheard ? 'result' : 'free'
         }
         resultInterrupts = how === 'INTERRUPT' && !!current
@@ -1293,6 +1381,8 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
       old?.close()
     },
     respond: (utterance) => running().respond(utterance),
+    announce: (text) => session?.announce(text),
+    note: (text) => session?.note(text),
     say: (text) => running().say(text),
     ask: (text, context) => running().ask(text, context),
     hold: (on) => session?.hold(on),

@@ -11,7 +11,16 @@
 
 import 'dart:async';
 
-import 'package:dudko_agent/dudko_agent.dart' show AbortSignal, AppSamplingView, AppToolCallRequest;
+import 'package:dudko_agent/dudko_agent.dart'
+    show
+        AbortSignal,
+        AppSamplingView,
+        AppToolCallRequest,
+        ClosedQuestion,
+        RunOptions,
+        RunResult,
+        TaskAgent,
+        ToolCatalogEntry;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/foundation.dart';
 
@@ -138,6 +147,9 @@ class ConsentGate {
   final AskConsent ask;
   Future<bool>? _asking;
 
+  /// Every recipient of the next run consented already: nothing to ask.
+  bool get allowed => recipients().every(store.has);
+
   /// True when every recipient consented - asking for the ones that have not, one at a time, and
   /// keeping each yes. A "no" stops there: false, and the caller sends nothing. Two calls at once
   /// share one round of questions.
@@ -164,6 +176,7 @@ class ConsentedAgentController extends LocalAgentController {
     super.autoStart,
     super.createAgentWith,
     super.pageContextOptions,
+    super.backgroundRuns,
   }) : super(onEvent: runs?.observe);
 
   final ConsentGate gate;
@@ -192,8 +205,12 @@ class ConsentedAgentController extends LocalAgentController {
     List<RunFile>? files,
     Map<String, Object?>? context,
     String? mode,
+    bool byVoice = false,
   }) async {
-    if (!await gate.ensure() || disposed) return null;
+    // With nothing to ask, the run begins before this returns: a voice conversation reads from
+    // the chat whether it did.
+    if (!gate.allowed && !await gate.ensure()) return null;
+    if (disposed) return null;
     return _asRun(
       () => super.run(
         goal,
@@ -202,9 +219,16 @@ class ConsentedAgentController extends LocalAgentController {
         files: files,
         context: context,
         mode: mode,
+        byVoice: byVoice,
       ),
     );
   }
+
+  /// The words go with the question (a voice conversation asks about what it heard): to nobody
+  /// who is not allowed yet. Nothing is asked for here; the run that follows asks.
+  @override
+  Future<String?> decide(ClosedQuestion question, {AbortSignal? signal, int? timeoutMs}) async =>
+      gate.allowed ? super.decide(question, signal: signal, timeoutMs: timeoutMs) : null;
 
   @override
   Future<ChatRunResult?> resume(String runId) async {
@@ -217,6 +241,17 @@ class ConsentedAgentController extends LocalAgentController {
     if (!await gate.ensure() || disposed) return null;
     return super.compact();
   }
+
+  /// A task beside the chat's run sends too (a voice conversation starts them): the same consent
+  /// first.
+  @override
+  Future<void> beforeTask() async {
+    if (!await gate.ensure() || disposed) throw StateError(_notAllowed);
+  }
+
+  /// The agent of a background task, asked at each start: the consent first ([beforeTask]), and
+  /// each of its runs kept apart as a run of the chat is ([runs]).
+  Future<TaskAgent> taskAgent() async => _TaskRuns(await taskHost.agentForTask(), _asRun);
 
   /// An MCP App's tool call goes to its server: the same consent first (refused: the app is told
   /// no, nothing is called).
@@ -251,3 +286,16 @@ class ConsentedAgentController extends LocalAgentController {
 }
 
 const _notAllowed = 'The person has not allowed sending to every recipient of this chat';
+
+class _TaskRuns implements TaskAgent {
+  _TaskRuns(this._agent, this._asRun);
+  final TaskAgent _agent;
+  final Future<RunResult> Function(Future<RunResult> Function() body) _asRun;
+
+  @override
+  Future<RunResult> run(String goal, [RunOptions opts = const RunOptions()]) =>
+      _asRun(() => _agent.run(goal, opts));
+
+  @override
+  List<ToolCatalogEntry> listTools() => _agent.listTools();
+}

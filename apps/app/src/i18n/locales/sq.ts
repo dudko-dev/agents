@@ -218,6 +218,8 @@ const sq: Catalog = {
   'tiers.single':
     'Biseda përdor {model} për gjithçka. Këto tre vlejnë sërish kur zgjidhni “Automatik” në bisedë.',
   'tiers.cheapHint': 'Hapa të thjeshtë, me koston më të ulët.',
+  'tiers.thinkingHint': 'Zgjedhja në vetë bisedën ka përparësi.',
+  'tiers.thinkingDevice': 'Në këtë pajisje: e cakton modeli, jo këtu.',
   'tiers.acrossHint':
     'Çdo rol zgjidhet nga të gjithë ofruesit tuaj: modeli më i fortë për “I zgjuar”, vlera më e mirë për “I balancuar”, më i liri për “I shpejtë”. Çdo thirrje shkon te ofruesi i vet, me çelësin e vet.',
   'tiers.fallback':
@@ -276,6 +278,7 @@ const sq: Catalog = {
   'chat.voiceMessage': 'Mesazh zanor',
   'chat.notHere':
     'Kjo bisedë nuk është në këtë pajisje. Bisedat ruhen në shfletuesin ku u krijuan: një lidhje drejt një bisede e hap atë vetëm atje.',
+  'chats.stops': 'Përgjigjet po shkruhen ende. Kjo i ndal ato.',
   'chat.emptyLead':
     'Pyesni në çdo gjuhë. Për përgjigje të sakta, si shuma, data ose rregullimi i një liste, mund të ekzekutoj një program të vogël.',
   'chat.try1': 'Sa ditë kanë mbetur deri në fund të vitit?',
@@ -442,8 +445,8 @@ const sq: Catalog = {
   'voice.sttNone':
     'Asnjë nga ofruesit tuaj nuk e kthen këtu zërin në tekst (Google, OpenAI, OpenRouter dhe Cloudflare AI Gateway po).',
   'voice.sttModel': 'Modeli zë në tekst',
-  'voice.sttSends':
-    'Një regjistrim shkon te {provider} me çelësin tuaj, vetëm kur përdorni mikrofonin. Nuk ruhet në këtë pajisje, përveç nëse e dërgoni si mesazh zanor.',
+  'voice.sttSound':
+    'Zëri shkon te {provider} me çelësin tuaj, vetëm kur përdorni mikrofonin ose bashkëngjitni një regjistrim. Ajo që dëgjon mikrofoni nuk ruhet në këtë pajisje.',
   'voice.sttCostOpenai': 'OpenAI faturon sipas minutës së audios: rreth $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google e faturon audion si tokena hyrjeje të modelit (rreth 25 në sekondë); një çelës falas ka kufi ditor.',
@@ -456,9 +459,6 @@ const sq: Catalog = {
   'voice.engineBrowser': 'Shërbimi i zërit i vetë shfletuesit',
   'voice.engineBrowserNote':
     'Me shërbimin e shfletuesit zëri juaj shkon te prodhuesi i shfletuesit – Google në Chrome, Apple në Safari – jo te një ofrues që keni lidhur.',
-  'voice.messages': 'Mesazhe zanore',
-  'voice.messagesNote':
-    '{provider} e kthen mesazhin zanor në tekst para se asistenti ta lexojë; regjistrimi ruhet me skedarët tuaj.',
   'voice.readTitle': 'Lexim me zë',
   'voice.read': 'Një buton Dëgjo te çdo përgjigje',
   'voice.readBy': 'E lexon',
@@ -482,8 +482,8 @@ const sq: Catalog = {
     'Teksti i përgjigjes shkon te serveri juaj, {provider}, sa herë që shtypni Dëgjo.',
   'voice.readSendsGateway':
     'Teksti i përgjigjes kalon nga Cloudflare AI Gateway juaj sa herë që shtypni Dëgjo.',
-  'voice.sttSendsGateway':
-    'Një regjistrim kalon nga Cloudflare AI Gateway juaj, vetëm kur përdorni mikrofonin. Nuk ruhet në këtë pajisje, veç nëse e dërgoni si mesazh zanor.',
+  'voice.sttSoundGateway':
+    'Zëri kalon nga Cloudflare AI Gateway juaj, vetëm kur përdorni mikrofonin ose bashkëngjitni një regjistrim. Ajo që dëgjon mikrofoni nuk ruhet në këtë pajisje.',
   'voice.sttCostCloudflare':
     'Workers AI faturon për minutë audio: rreth $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -511,7 +511,7 @@ const sq: Catalog = {
   'voice.unreadable': 'Ky shfletues nuk arriti ta lexojë regjistrimin.',
   'voice.tooLong': 'Regjistrimi është më i gjatë se 5 minuta.',
   'voice.pendingStt':
-    'Shndërrimi i të folurit në tekst është vendosur te {model}, që ende nuk është në këtë pajisje: diktimi dhe mesazhet zanore janë të fikura derisa të shkarkohet.',
+    'Shndërrimi i të folurit në tekst është vendosur te {model}, që ende nuk është në këtë pajisje: diktimi dhe mënyra «Me radhë» janë të fikura derisa të shkarkohet.',
   'voice.pendingRead':
     'Leximi me zë është vendosur te {model}, që ende nuk është në këtë pajisje: derisa të shkarkohet, lexojnë zërat e pajisjes.',
   'voice.pendingSetup':
@@ -543,9 +543,19 @@ const sq: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Një «po» me zë kërkon edhe një numër',
   'talk.strictHint': 'Që të lejoni një veprim me zë, thoni «po» dhe numrin që dëgjoni.',
+  'talk.bargeIn': 'Ndërprerja e leximit me zë',
+  'talk.bargeInHint': 'Me kufje. Nga altoparlanti asistenti dëgjon veten.',
+  'talk.tasks': 'Disa gjëra njëherësh',
+  'talk.tasksHint':
+    'Deri në 3 detyra punojnë në sfond ndërsa flisni. Secila pyet para se të ndryshojë diçka, dhe mund të pyesni si po shkon ose ta ndalni. Joaktive: një gjë në një kohë.',
+  'talk.taskTokens': 'Buxheti i tokenëve të detyrave',
+  'talk.taskTokensHint':
+    'Për të gjitha detyrat e një bisede së bashku. Kur mbaron, pyeteni nëse duhet vazhduar.',
+  'talk.tokens': '{tokens} tokenë',
+  'talk.tokensNone': 'Pa kufi',
   'talk.autopilot': 'Autopiloti në biseda',
   'talk.autopilotHint':
-    'Veprimet kryhen pa pyetje; ato të pakthyeshme njoftohen më parë. Një paralajmërim shfaqet një herë.',
+    'Veprimet kryhen pa pyetje, edhe ato të pakthyeshme. Një paralajmërim shfaqet një herë.',
   'talk.consentTitle': 'Të dërgohet zëri te {provider}?',
   'talk.consentKept': 'Zëri nuk ruhet. Ajo që u tha bëhet mesazhe të zakonshme të bisedës.',
   'talk.consentAllow': 'Lejo dhe fillo',
@@ -556,32 +566,9 @@ const sq: Catalog = {
   'talk.errorKey': 'Çelësi i {provider} mungon ose u refuzua. Kontrollojeni te «Ofruesit».',
   'talk.errorOffline': 'Jeni jashtë linje. Biseda ka nevojë për lidhje.',
   'talk.errorStart': 'Biseda nuk mundi të fillonte.',
-  'talk.sayWrite': 'të shkruaj skedarin {path}',
-  'talk.sayDelete': 'të fshij skedarin {path}',
-  'talk.saySkill': 'të lexoj aftësinë {name} të serverit {server}',
-  'talk.saySetting': 'të ndryshoj cilësimin {label} nga {from} në {to}',
-  'talk.saySettingTo': 'të ndryshoj cilësimin {label} në {to}',
-  'talk.sayAction': 'të kryej {label}',
-  'talk.sayAddress': 'te {url}',
-  'talk.sayTool': 'të përdor mjetin {tool}',
-  'talk.sayServerTool': 'të përdor mjetin {tool} të {server}',
-  'talk.sayMore': 'dhe më shumë, në ekran',
-  'talk.sayOn': 'ndezur',
-  'talk.sayOff': 'fikur',
-  'talk.saySilence': 'Ka pak kohë që ka heshtje, ndaj po ndaloj së dëgjuari.',
-  'talk.sayTime': 'Arritëm kufirin e kohës, ndaj po ndaloj së dëgjuari.',
-  'talk.sayStopped': 'U ndal.',
-  'talk.sayAutopilotOff': 'Autopiloti është fikur. Çdo kërkesë për leje ju pret.',
-  'talk.sayNotReady': 'Nuk jam ende gati.',
-  'talk.sayFailed': 'Nuk funksionoi.',
-  'talk.sayAnnounce': 'Do {action}. Flisni nëse duhet të pyes më parë.',
-  'talk.sayMayI': 'A mund {action}?',
-  'talk.sayMayICode': 'A mund {action}? Për ta lejuar, thoni «po» dhe {code}.',
-  'talk.sayOnScreen': 'Ju lutem përgjigjuni në ekran.',
-  'talk.sayQuestion': '{question} Mundësitë janë: {options}.',
-  'talk.sayChoose': 'Zgjidhni një nga këto: {options}.',
-  'talk.stopPhrases': 'stop, ndalo, anulo, anuloje',
-  'talk.askPhrases': 'më pyet, fike autopilotin',
+  'talk.modes':
+    'Çdo mënyrë zanore ndizet me butonin e vet nën fushën e mesazhit. Këtu shihet me çfarë punon secila.',
+  'talk.change': 'Ndrysho',
   'set.title': 'Cilësimet',
   'set.back': 'Kthehu te biseda',
   'set.closeConfirm': 'Të mbyllet pa u ruajtur? Ajo që shkruat në formular do të humbasë.',
@@ -622,6 +609,8 @@ const sq: Catalog = {
   'set.hosts': 'Adresa e sajtit',
   'set.hostsNote':
     '{wildcard} përfshin nëndomenet. Nga një shfletues mund të lexohen vetëm sajtet që e lejojnë.',
+  'set.hostsNoteAccess':
+    '{wildcard} përfshin nëndomenet. Mund të lexohen vetëm sajtet që e lejojnë ose ku e keni lejuar zgjerimin.',
   'set.hostsSecret': 'Kjo duket si fjalëkalim ose çelës.',
   'set.onlyAllowed': 'Vetëm të lejuarat',
   'set.anySite': 'Çdo sajt',
@@ -634,6 +623,52 @@ const sq: Catalog = {
     'Sajti i fundit mbetet në listë. Që të mos lexohet asnjë sajt, çaktivizoni leximin.',
   'set.hostsAsk': 'Nëse duhet një sajt që nuk është në listë, asistenti do të pyesë në bisedë.',
   'set.siteFromChat': 'shtuar nga biseda',
+  'set.keyAdd': 'Shtoni një çelës',
+  'set.keyAddSite': 'Shtoni një sajt me çelës',
+  'set.keySites': 'Sajte me çelësa',
+  'set.keyHeaders': 'Çelësi u shtua: {names}',
+  'set.keyMissing': 'Mungon çelësi',
+  'set.keyWrites': 'Mund të ndryshojë të dhëna',
+  'set.keyListed': 'Sajti shfaqet vetë në listën e të lejuarve.',
+  'set.keyHow': 'Si të dërgohet',
+  'set.keyBearer': 'Token Bearer',
+  'set.keyCustom': 'Krye vetjak',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'I ruajtur',
+  'set.keyReplace': 'Për ta zëvendësuar, shkruani një të ri.',
+  'set.keyPrivate': 'Ndihmësi nuk e sheh çelësin. Dërgohet vetëm te {host}.',
+  'set.keyPrivateSite': 'Ndihmësi nuk e sheh çelësin. Dërgohet vetëm te ky sajt.',
+  'set.keyCors': 'Këtu funksionojnë vetëm shërbimet që pranojnë kërkesa nga një shfletues.',
+  'set.keyCorsAccess':
+    'Për një shërbim që nuk pranon kërkesa nga një shfletues, hapeni sajtin e tij në një skedë dhe lejojeni zgjerimin atje.',
+  'set.keyMoreHeader': 'Shtoni një krye tjetër',
+  'set.keyRemoveHeader': 'Hiqni kreun',
+  'set.keyWrite': 'Lejo ndryshimin e të dhënave',
+  'set.keyWriteNote':
+    'Përndryshe ndihmësi mund vetëm të lexojë. Ndryshimet konfirmohen sipas rregullave të zakonshme të bisedës.',
+  'set.keyDeleteSite': 'Fshi sajtin',
+  'set.keyDelete': 'Fshi çelësin',
+  'set.keyDeleteAsk': 'Të fshihet {host}? Fshihet edhe çelësi.',
+  'set.keyDeleteLast':
+    '{host} është sajti i vetëm i lejuar, ndaj mbetet në listë. Fshihet vetëm çelësi.',
+  'set.keyBadHost': 'Shkruani një adresë të saktë, si api.example.com, pa *.',
+  'set.keyHasOne': '{host} e ka tashmë një çelës.',
+  'set.keyTooMany': 'Jo më shumë se {max} sajte mund të kenë çelësa.',
+  'set.keyNoToken': 'Shkruani token-in.',
+  'set.keyNoName': 'Shkruani emrin e kreut.',
+  'set.keyBadName': '{name} nuk është emër kreu.',
+  'set.keyRefusedName': 'Shfletuesi nuk lejon të vendoset {name}.',
+  'set.keyTwice': '{name} është shënuar dy herë.',
+  'set.keyNoValue': 'Shkruani vlerën e kreut.',
+  'set.keyBadValue': 'Një vlerë është një rresht me shkronja latine, shifra dhe shenja.',
+  'set.keyManyHeaders': 'Jo më shumë se {max} krerë për një sajt.',
+  'set.keyNotSaved': 'Çelësi nuk u ruajt dot.',
+  'chat.siteBlocked':
+    '{host} nuk iu përgjigj shfletuesit. Këtu funksionojnë vetëm shërbimet që pranojnë kërkesa nga një shfletues; mund edhe që sajti të mos punojë.',
+  'chat.siteBlockedAccess':
+    '{host} nuk u përgjigj. Nëse nuk pranon kërkesa nga një shfletues, hapeni në një skedë dhe lejojeni zgjerimin atje; mund edhe që sajti të mos punojë.',
+  'chat.siteBlockedWrite':
+    'Ndryshimi mund të jetë bërë megjithatë: kontrolloni në sajt para se të provoni përsëri.',
   'set.siteListFull':
     'Lista e sajteve është plot, prandaj {host} nuk u ruajt. Tani për tani asistenti mund ta lexojë dhe më vonë do të pyesë përsëri.',
   'set.siteNotSaved':
@@ -656,6 +691,8 @@ const sq: Catalog = {
   'legal.terms': 'Kushtet e përdorimit',
   'legal.support': 'Mbështet projektin',
   'set.deleteAllGo': 'Fshi gjithçka',
+  'set.deleteHeld':
+    'Ende nuk është fshirë gjithçka: të dhënat tuaja janë ende në përdorim. Mbyllni skedat dhe dritaret e tjera të aplikacionit dhe fshirja do të përfundojë vetë.',
   'bk.backUpFirst': 'Bëni fillimisht një kopje',
   'bk.title': 'Kopje rezervë',
   'bk.lead':
@@ -695,6 +732,7 @@ const sq: Catalog = {
   'bk.made': 'Bërë më {date}.',
   'bk.part.chats': 'Biseda: {count}',
   'bk.part.settings': 'Cilësimet (tuajat zëvendësohen)',
+  'bk.part.settingsOver': 'Cilësimet (ato në kopje zëvendësojnë tuajat)',
   'bk.part.models': 'Modele të zgjedhura: {count}',
   'bk.part.skills': 'Aftësi: {count}',
   'bk.part.mcp': 'Serverë MCP: {count}',
@@ -772,7 +810,7 @@ const sq: Catalog = {
   'own.errTaken': 'Keni tashmë një zë me këtë emër.',
   'own.consent': 'Përdorni vetëm zërin tuaj, ose atë të dikujt që ju ka lejuar ta kopjoni.',
   'own.chatHint':
-    'Ose në bisedë: incizoni një mesazh zanor ose bashkëngjitni një skedar audio dhe kërkoni “bëje zërin tim nga kjo”.',
+    'Ose në bisedë: bashkëngjitni një skedar audio dhe kërkoni “bëje zërin tim nga kjo”.',
   'own.madeRecord': 'Zëri {name} u bë nga incizimi juaj në {server}.',
   'own.record': 'Incizo',
   'own.stop': 'Ndalo',
@@ -1092,8 +1130,6 @@ const sq: Catalog = {
   'od.sttModel': 'Modeli në këtë pajisje',
   'od.sttNote':
     'Zërin tuaj e kthen në tekst Whisper në këtë pajisje: regjistrimi nuk dërgohet dhe është falas; teksti shkon pastaj te modeli i bisedës si gjithçka që shkruani. Whisper merr gjuhën e aplikacionit ({language}) dhe nuk dallon tjetër: për të diktuar në një gjuhë tjetër, ndërroni gjuhën e aplikacionit ({where}) ose zgjidhni një ofrues. Whisper base është më i shpejtë; Whisper small gabon më pak (në rusisht rreth gjysma), por është tri herë më i madh në shkarkim dhe në punë.',
-  'od.messagesNote':
-    'Një mesazh zanor ruhet si skedar i hapësirës suaj të punës dhe transkriptohet në këtë pajisje para se asistenti të planifikojë përgjigjen: regjistrimi mbetet këtu, teksti i tij shkon te modeli i bisedës.',
   'od.sttMissing': 'modeli nuk është në këtë pajisje (shkarkojeni te Cilësimet → Zëri)',
   'od.sttFailed':
     'modeli në këtë pajisje nuk mundi të punojë (ndoshta shfletuesit i mungon memoria)',

@@ -40,9 +40,23 @@
     {
       "file": "old/web-newer.zip",
       "group": "old",
-      "note": "the web app: a version 4",
+      "note": "the web app: a version-4 manifest over a version-3 file (read since version 4 is)",
       "sha256": "4bd4c817a26657cf059ef9e38e0c81d094388457f4a33a567df9724ba30c80ed",
       "source": "apps/app-flutter/test/fixtures/web_backup/newer.zip"
+    },
+    {
+      "file": "old/web-newer5.zip",
+      "group": "old",
+      "note": "the web app: a version 5",
+      "sha256": "68cfc83cff98a7affa465e78cb3cb9dc1a47673608c399460509ce4f55afd66c",
+      "source": "apps/app-flutter/test/fixtures/web_backup/newer5.zip"
+    },
+    {
+      "file": "old/web-v4-sites.zip",
+      "group": "old",
+      "note": "the web app, version 4: a site's headers under the passphrase",
+      "sha256": "1eb6eff27010a7a6fa7f7eadbc8c1c8c86886848e6be8566dc9921650ba7ec72",
+      "source": "apps/app-flutter/test/fixtures/web_backup/v4_sites.zip"
     },
     {
       "file": "old/flutter-v1.zip",
@@ -71,6 +85,13 @@
       "note": "the Flutter app: a version 2",
       "sha256": "58885de6782a61d69841975042f01906cae0f432a78bac242e2b0fc63170af76",
       "source": "apps/app/tests/fixtures/flutter-backup/newer.zip"
+    },
+    {
+      "file": "old/flutter-v1-sites.zip",
+      "group": "old",
+      "note": "the Flutter app, version 1: a site's headers under the passphrase",
+      "sha256": "3842337d251e386432e4309bde5ec502ee063a99cea6adfb16a68b5697927fa3",
+      "source": "apps/app/tests/fixtures/flutter-backup/v1_sites.zip"
     },
     {
       "file": "new/full-web.zip",

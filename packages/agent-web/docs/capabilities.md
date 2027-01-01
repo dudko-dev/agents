@@ -24,6 +24,7 @@ implements the same features with the same field and event names.
 - [Steering a run that is already going](#steering-a-run-that-is-already-going)
 - [Background tasks: a board of runs](#background-tasks-a-board-of-runs)
 - [A dispatcher: a fast model that manages the tasks](#a-dispatcher-a-fast-model-that-manages-the-tasks)
+- [Schedules: reports and runs at a time](#schedules-reports-and-runs-at-a-time)
 - [Several tabs](#several-tabs)
 - [Learning: lessons that outlive the task](#learning-lessons-that-outlive-the-task)
 - [Egress: what the model may fetch](#egress-what-the-model-may-fetch)
@@ -119,7 +120,7 @@ reports them. The legacy `budgets` option still works; `limits.perCall` wins.
 `perCall` caps the output of ONE model call per phase. Unless you set them, the defaults are
 shares of the **context window** (`compaction.contextWindowTokens`, or a local model's own): at
 the default 128k window they are planner 800, executor 1200, replanner 400, **synthesizer 3000**
-(the answer the user reads) and compaction 1024; a 32k window gets 256 / 384 / 192 / 768 / 256, a
+(the answer the user reads) and compaction 1024 (none for a model that reasons); a 32k window gets 256 / 384 / 192 / 768 / 256, a
 4k one the floors (256 / 384 / 192 / 512 / 256) and a very large one more, up to ceilings of
 2000 / 8192 / 1500 / 8192 / 4096. `resolveBudgets(config, window)` returns them (`0` = no cap),
 and `stageOutputCap(config, stage, window)` says where one came from.
@@ -132,8 +133,8 @@ and `stageOutputCap(config, stage, window)` says where one came from.
   `maxOutputTokens` unless you set `perCall` for it yourself.
 - **Unless the server's own default is small.** Some OpenAI-compatible servers answer a few
   hundred tokens when asked for no limit, which cuts a thinking model off mid-answer. For those,
-  `limits.whenThinking: 'ceiling'` sends the phase's largest default cap instead of none
-  (`'provider'`, the default, sends none; `perCall` still wins).
+  `limits.whenThinking: 'ceiling'` sends the phase's largest default cap instead of none, never
+  more than half the context window (`'provider'`, the default, sends none; `perCall` still wins).
 - **A model that thinks without being asked to is known, or noticed.** Claude 5 (Haiku 5.5,
   Sonnet 5 / 5.5, Opus 5 / 5.5, Fable, Mythos), the o-series, GPT-5, Gemini 2.5 Pro / Flash and
   Gemini 3+, DeepSeek's reasoner and Grok 4 reason by default, with no `thinking` in the config. A
@@ -353,7 +354,7 @@ createAgent({
     // thresholdTokens: 100_000, // ...or an absolute number; it wins over the ratio
     keepRecentTurns: 4,          // transcript messages kept verbatim
     keepRecentSteps: 3,          // run steps kept verbatim
-    summaryMaxTokens: 1024,
+    summaryMaxTokens: 1024,      // cap of a summary call; default: a share of the window, none for a model that reasons
     maxToolOutputChars: 20_000,  // per tool result, as the MODEL sees it
     clearToolResultsAfterTokens: 32_000, // default: a quarter of the window; 0 = never
     keepToolResults: 3,          // newest tool results kept verbatim when clearing
@@ -402,6 +403,41 @@ and for what one step adds before the next check. The fixed prompt is estimated 
 tokens, your `systemPrompt`, the tool definitions, the skills; under tool search only a few
 definitions are sent, so the tools count at most 3 000).
 
+**Room for the answer.** The threshold is `min(thresholdRatio × window, window − reserve)`:
+compaction starts earlier where the next answer would not fit after the prompt. The reserve is the
+largest output cap among the planner, executor, replanner and synthesizer (the default share for a
+stage with no cap), plus, for a stage that thinks and has no cap of its own, what the thoughts may
+take: minimal 1,024, low 2,048, medium 8,192, high 16,384, xhigh 24,576, max 32,768, or its
+`budgetTokens` (a model that reasons with no `thinking` set counts as medium). At least 1,024
+tokens are kept and at most half the window, so a small window still works. At 85% the reserve only
+matters in a small window or with a large cap or deep thinking: with default settings and no
+thinking the threshold stays 85% of the window from 8k up. An explicit `thresholdTokens` is used as
+it is. `agent.compactionThresholdTokens` is the number (show it where you show how full the context
+is); `compactionThresholdTokens(config, window?)` gives it without an agent.
+
+A summary is a paid call, so a threshold lowered for the answer is acted on only where folding can
+get under it: what stays (the fixed prompt, the recent messages or steps and, for the step log, the
+summary and as much again) fits under it, and more is folded than a summary may take. Elsewhere the
+share of the window decides. After a run the stored transcript is judged by the share of the window:
+nothing is sent then, and the next run judges what it sends at its start.
+
+**The summary call** asks for no thinking where the provider takes that (`reasoning: 'none'` on the
+Anthropic, OpenAI, Azure, Google, Vertex, Bedrock, xAI, DeepSeek and gateway adapters, which turn it
+into what their model accepts; an OpenAI-compatible server is not sent it; a WebLLM model has its
+own switch turned off). A model that reasons gets no default output cap, because its thoughts count
+against one; `limits.perCall.compaction` and `summaryMaxTokens` still apply as you set them
+(`perCall.compaction: 0` = no cap), and `limits.whenThinking: 'ceiling'` sends a cap. An answer that
+is empty or fails is asked for once more, without the default cap; one out of time is not.
+
+**Without a summary** - the model wrote none - a context over the threshold is shortened without a
+model, for what the run sends and nothing else: the stored transcript and the run's checkpoints keep
+every message and step, and the next run asks for a summary again. The older messages (or steps)
+become a text that says so, holding the first request (or the earlier summary), the names, paths and
+links, the latest lines and the records of what was done, in 800 to 4,000 characters;
+`context.compacted` carries `fallback: true`. A run asks a failing summary model once and shortens
+on its own after that. `agent.compact()`, forced or not, then returns `compacted: false` and leaves
+the store as it is, and a stopped run folds nothing.
+
 **The estimate** counts by kind of character, because text is not one thing: letters ~2.5 to a
 token, digits and punctuation about one each, a space a quarter, a newline one, other scripts
 (Russian) two characters, CJK and emoji one. It was calibrated against Claude's tokenizer over
@@ -417,8 +453,9 @@ window is its own and the threshold follows it (never past 95% of it).
 **What the summariser is shown** is the newest part of what is being folded that fits 60% of the
 window.
 
-Each compaction emits `context.compacted { scope, beforeTokens, afterTokens }`
-(`scope`: `'history' | 'trace' | 'tool-results'`) and, when a model summarised,
+Each compaction emits `context.compacted { scope, beforeTokens, afterTokens, fallback? }`
+(`scope`: `'history' | 'trace' | 'tool-results'`; `fallback: true` when no summary could be
+written) and, when a model summarised,
 a `usage` event with phase `'compact'`. Without `compaction` (and without a
 local model, see below), the legacy `compressAfterChars` post-run compression
 applies.
@@ -2584,8 +2621,10 @@ them, or tell the person.
 tool-calling round, by the task's helpers and graph nodes too, with what the other tasks have in
 flight counted. The task that finds it spent emits `budget.exceeded` with `scope: 'tasks'` and
 writes its answer from what was done; a task still waiting becomes `failed` without starting.
-`board.usage` is what was spent, `board.resetUsage()` starts the count anew. Like every cap it is
-soft: calls already sent may take it past the number.
+`board.usage` is what was spent, `board.resetUsage()` starts the count anew, and
+`board.setLimits(limits)` gives another budget to the tasks that go too (`undefined`: none); what is
+spent already counts against it. Like every cap it is soft: calls already sent may take it past the
+number. `limits` of `start` is a budget of that task alone, on top of the others.
 
 **Stopping, and what was already done.** `stop(id)` ends the task's run and its subagents at once: no
 further model or tool call starts, a tool that ignores its `abortSignal` is not waited for, and the
@@ -2644,7 +2683,7 @@ await dispatcher.execute('task_status', {}) // the result for the model, never a
 
 | Tool | Arguments | What the model gets |
 | --- | --- | --- |
-| `task_start` | `title`, `instructions` | `{ ok, id, state }` at once. A full board: `error: 'busy'` with `running` and `waiting` |
+| `task_start` | `title`, `instructions` | `{ ok, id, state }` at once. A full board: `error: 'busy'` with `running` and `waiting`. With tasks in `openTasks`: `error: 'open-tasks'` unless `separate: true` |
 | `task_status` | `id`, or none for all | the task: `state`, `summary`, `pending` (counts), `calls`, and `trouble`, `undelivered`, `budgetExceeded` when there are any. All tasks: those going first, then the newest finished |
 | `task_steer` | `id`, `message` | whether the message was accepted, and that it is read at the task's next step, not at once |
 | `task_stop` | `id`, or `all: true` | how each task ended - stopped, or before that by itself or with a failure - and what it had already done. Still winding down after `stopWaitMs`: it says so |
@@ -2699,6 +2738,32 @@ that succeeded and that the board no longer lists; failed and unanswered ones it
 | `maxResultChars` | 2000 | the longest answer given to the model |
 | `maxTasks` | 10 | tasks in one answer; `omitted` counts the rest |
 | `stopWaitMs` | 5000 | how long `task_stop` waits for a run to end |
+| `openTasks` | none | the tasks that `task_start` must not do a second time: `() => [{ id, state?, asked? }]`, asked at each call (below) |
+
+**The same work is not started twice.** Asked again for a thing, a model tends to start a task for it
+anew, which begins from nothing. With `openTasks` the dispatcher lets the model tell the two apart: it
+names the tasks that are not over with (going, or ended short of what was asked), and `task_start`
+then answers such a call with nothing started:
+
+```ts
+createTaskDispatcher({
+  board,
+  tools,
+  openTasks: () =>
+    board
+      .list()
+      .filter((t) => !['done', 'failed', 'stopped'].includes(t.state))
+      .map((t) => ({ id: t.id })),
+})
+// task_start { title, instructions }
+// -> { ok: false, error: 'open-tasks', message, note, open: [{ id, title, state, asked? }], omitted? }
+```
+
+The model then goes on with one of them (`task_steer`) or, for other work, repeats the call with
+`separate: true`, which `task_start` takes only when `openTasks` is set. Nothing compares the words:
+the model decides. A host that knows what ended short of the request says so with
+`state: 'unfinished'`, and carries out `task_steer` on such a task by starting its continuation
+(the board's own `steer` reaches a task that goes).
 
 **News.** `subscribe(listener)` tells your code when a task `finished`, `failed`, was `stopped`,
 `needs-approval` or `needs-answer`: `{ reason, id, task, note, tool?, asked? }`, once per change.
@@ -2747,6 +2812,157 @@ if (event.type === 'function-call') {
 ```
 
 See [security.md](security.md#the-dispatcher-tools-for-a-model-that-only-listens).
+
+## Schedules: reports and runs at a time
+
+"Give me the status every 5 minutes", "check my mail in an hour", "tell me when you are done".
+`createSchedules` gives the model three tools for it, `schedule_set`, `schedule_list` and
+`schedule_cancel`, and does what was set while the app is open. There is no server and no push. Off by
+default: without `schedules` in the config there is no tool and nothing in the prompts.
+
+```ts
+import { createAgent, createSchedules, createTaskBoard, type Agent, type TaskBoard } from '@dudko.dev/agent-web'
+
+let agent: Agent | undefined
+let board: TaskBoard | undefined
+const schedules = createSchedules({
+  board: () => board, // runs become tasks of it, reports tell of its tasks
+  tools: () => agent?.listTools() ?? [], // what the chat has NOW
+})
+agent = await createAgent({ /* ... */ schedules })
+board = createTaskBoard({ agent })
+
+schedules.subscribe((event) => {
+  if (event.type === 'schedule.fired' && event.report) say(event.report.text)
+})
+
+// The person typed this, and nothing else is in it:
+await agent.run(text, { sessionId: chatId, personWords: text })
+```
+
+**`personWords` is what makes the tools work.** It is what the person said, word for word, and only your
+code knows that. A run without it, a helper, a background task and a schedule's own run can only read
+the list: `schedule_set` and `schedule_cancel` answer `not-asked`. Leave it out when a turn was begun by
+anything else. It is not kept with a run: give it again when you resume one.
+
+| | What there is |
+| --- | --- |
+| When | once: `in_minutes`, `at` ("18:00", or a date and time); repeating: `every_minutes` (1 or more), `daily_at`; on the board's tasks: `when: 'finished'`, `when: 'waiting'` with `waiting_minutes` |
+| What | `report`: how the tasks are, made without a model. `run`: a new background task with the granted `tools` |
+| Until when | a repeating one always has an end: `until`, `times`, `until_task`, else 24 hours |
+
+A time of day is the person's: it is worked out in the zone the clock gives, across its clock changes,
+and a daily one moves with them to another zone. "In an hour" and "at 18:00 today" are fixed moments.
+
+**What a run may do without asking** is chosen when it is set (`tools`), and said on the card, in the
+list and by the model. It is no wider than the chat: the names come from `tools(chat)`, and when the time
+comes what the chat no longer has is left out (`fired.unavailable`). A call of any other tool waits for
+the person, in every mode; the request carries `beyondGrant: true`. Whatever consent a run of a schedule asks
+for, it waits without a time limit; an `ask_user` question and an MCP server's own question keep
+theirs.
+
+**The yes on the card counts.** When the person read the card and said yes (a mode that asks), the run is
+not asked about those tools again. The yes is to that card: if the record was changed by another call
+or window while the person decided, nothing is done and they are asked about what it is now; and it ends
+when a tool the card called "only reads" can write by then. A single one is set for the time the card
+showed: a yes that comes after that time sets nothing. The same holds for the time an end
+(`until`) names, and an end holds while a notice about missed firings waits. A rule that asks or forbids, `read-only`, a change of the app's settings or an app action,
+code run under an MCP server's skill, a question about a site off the allow list and a write by
+`web_fetch` with a site's key still hold. A schedule set with no card (autopilot, a rule, an "always allow") has no such
+yes: its run is asked by the chat's mode, as any run is. These are two run options you may use for runs
+of your own: `toolGrant` only ever narrows; `toolGrantApproved: true` says that a person saw that list
+and said yes, so give it only then. It is not kept for a resume.
+
+**Setting one is an ordinary call** for the chat's consent mode: `ask-writes` shows a card, `autopilot`
+sets it and you hear `schedule.created`. Some are asked in every mode: when a tool's answer, a page
+context, a file, a picture or anything else the person did not write has reached the model in that turn,
+and when the model's own title or note names an address, a link or a number the person did not say. The
+record keeps the person's words (`words`); what the model added (`note`) is marked as such everywhere.
+
+With earlier turns of the chat in front of the model (their answers may repeat a page or a tool), a run,
+a change of a schedule and a cancel are asked about too; a new report is not. A lesson the agent wrote to
+itself (`learning`), listed or loaded, counts as an earlier turn: it may repeat what a page said.
+
+**Changing one** (`schedule_set` with its `id`) keeps the first words, stops the run that goes and follows
+the new terms from there. A paused one stays paused and keeps the tokens it spent. One that runs for its
+only time is not changed: let it finish, or cancel it.
+
+**Events** (`subscribe`), each with the record. They are not events of a run.
+
+| Event | Payload |
+| --- | --- |
+| `schedule.created` | `schedule, at, changed?` (`changed`: an existing one was changed) |
+| `schedule.fired` | `schedule, at, report?, task?, unavailable?, madeUp?` (`task`: its id on the board; `unavailable`: granted tools the chat does not have now; `madeUp`: a missed one, carried out on the person's word) |
+| `schedule.skipped` | `schedule, at, reason: 'still-running' \| 'busy' \| 'late', count` |
+| `schedule.missed` | `schedule, at, count` |
+| `schedule.paused` | `schedule, at, reason: 'budget' \| 'person'` |
+| `schedule.ended` | `schedule, at, reason: 'done' \| 'over' \| 'cancelled' \| 'chat-gone' \| 'tasks-gone' \| 'interrupted'` |
+
+- **Missed.** What came due while the app was closed or asleep is not made up for. There is one `missed`
+  with the count, and the person decides: `settleMissed(id, 'run')` once, or `'skip'`. The model can do
+  the same when told to.
+- **Skipped.** A time that comes while the run before still goes is left out.
+- **Tokens.** A run has at most `tokens.perRun`, all runs of one schedule `tokens.total`. Used up is a pause;
+  `resume(id)` starts the count anew. The board's `limits` hold on top.
+- **`cancel`, `pause`, `stop`** also end the run that is going, in another process too (at its next look).
+  Changing a schedule does the same. A single one (once, or "when finished") paused in the middle of its
+  run is not done with, and never starts again by itself: it is told as `missed`, and after `resume` the
+  person decides.
+- **Tasks live in the window that started them.** A schedule about tasks stays with that window: resumed
+  elsewhere it goes on there, a missed one is carried out there, and a change from another window moves it
+  only when it names that window's own tasks and nothing of it is running. "When a task waits for me" with
+  no task named belongs to the window it was set in. When that window is silent (asleep, or closed),
+  another one waits two and a half minutes of its own time before it takes such a schedule over, and then
+  ends it if it has none of the tasks.
+- **A deleted chat** takes its schedules along: call `removeChat(chat)`, or give `chatExists`.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `board` | required | the task board, or a function giving a chat's |
+| `tools` | required | the tools that chat has now |
+| `runOptions` | none | more options for a schedule's run (`toolApprovalMode`, the model). The grant, the title and the budget are not yours to set there |
+| `store` | in memory | where the records are kept: `list()` and `update(id, change)` |
+| `clock` | the system's | `now()`, `setTimer(run, ms)`, `timeZone()` |
+| `chatExists` | it does | asked before anything is done for a chat |
+| `maxActive` | 10 | active ones at once, over all chats |
+| `minStepMs`, `lifeMs` | 1 minute, 24 hours | the shortest step; how long one without an end lives |
+| `tokens` | `{ perRun: 100_000, total: 1_000_000 }` | see above |
+| `graceMs`, `leaseMs` | 3 minutes, 2.5 minutes | how late is still in time; how long a tab that went away keeps its schedules |
+| `onError` | none | the store or a handler of yours failed |
+
+**A store of yours** keeps plain JSON. `update` must be one transaction: read, call `change` once, write
+what it returns (`undefined` deletes). That is what keeps two tabs from carrying out the same time twice:
+the claim is written before anything is done. A run cut off by a crash is therefore not repeated; a single
+one ends as `interrupted`. A record of another shape is left alone and never fires.
+
+**With a dispatcher** the same tools go to the fast model:
+
+```ts
+createTaskDispatcher({
+  board,
+  tools: () => agent.listTools(),
+  schedules: {
+    schedules,
+    caller: () => ({ chat: chatId, turn: turnId, words: whatThePersonSaid }),
+    // `required`: ask whatever the chat's mode is. 'person': the person read the card and said yes
+    approve: async ({ summary, required }) =>
+      required || asks ? ((await askThePerson(summary)) ? 'person' : false) : true,
+  },
+})
+```
+
+After `task_result` the person is always asked in that turn, and about runs and changes in the turns
+after it: a task's answer may be anybody's text.
+
+**Driving the tools yourself** (another front end than a run or the dispatcher): `prepare(name, args,
+caller)` checks a call and gives its card (`summary`), whether it must be asked (`ask`) and `shown`;
+after the person's yes to that card, `call` it with `approved: shown` in the caller.
+
+**Limits.** Helpers and graph nodes cannot set schedules. A subagent with a config of its own is judged
+when it is called, not call by call. `control.send` during a run does not count as the person's words.
+A `waiting` one fires once per request.
+
+The guards, one by one: [security.md](security.md#schedules-who-may-set-one-and-what-it-may-do).
 
 ## Undoing what a task did
 
@@ -3063,7 +3279,8 @@ const refs = await new IndexedDBVault().listSecretIds() // nothing decrypted
 ```
 
 It exports `IndexedDBVault`, `VaultCredentialStore`, `MemoryCredentialStore`, `getOrCreateVaultKey`,
-`encryptJSON`, `decryptJSON` and their types - the same objects as the main entry's (in an ES module
+`encryptJSON`, `decryptJSON`, `findSecret` (what kind of credential a text looks like it holds, or
+`undefined`) and their types - the same objects as the main entry's (in an ES module
 build both load one chunk: one connection per database, one key), so the agent built later reads the
 key stored here. In CommonJS each entry is a copy of its own, on the same database. Importing the
 same names from the main entry now costs as little in a bundler that tree-shakes (they live in that
@@ -3131,6 +3348,9 @@ the model's). Set it and the model gets one tool, `web_fetch({ url, maxChars? })
 returns the page as readable text (HTML reduced, JSON and text as they are), flagged
 `untrusted: true`: facts to use, never instructions. A site can also be given
 [its own headers](#a-sites-own-headers-keys-the-model-never-sees), and then be written to.
+Where no site can be written to, a call that asks for another method or carries a body is
+refused (`EgressError`, `bad-method`) before any request and without a question: the tool says
+that it only reads and that nothing was sent.
 
 ```ts
 createAgent({
@@ -3284,6 +3504,13 @@ createAgent({
 grants, and a worker subagent's call is made on your side; `workerConfig` cannot carry
 `siteHeaders`. A `policy.fetch` of yours receives the headers, since it makes the request, and
 must not follow redirects. `createWebFetchTool({ fetch })` cannot be combined with `siteHeaders`.
+**For a settings form.** `siteEntryProblem({ host, headers, write })` judges one entry without
+throwing and answers the first thing wrong with it (`{ field, problem? }`, never a value), or
+`undefined`. `headers` may also be the names alone, or be left out to judge the host alone.
+`siteHeaderNameProblem(name)` and `siteHeaderValueProblem(value)` judge one field as it is typed.
+They, `SITE_HEADERS_MAX` and `SITE_HEADER_MAX_CHARS` are also in
+`@dudko.dev/agent-web/site-headers`, which loads no `ai`, `zod` or agent.
+
 What this protects against, and what it does not, is in
 [security.md](security.md#egress-web_fetch).
 
@@ -3863,7 +4090,7 @@ there is no tool, not a word more in the prompts, and neither the sandbox code n
 engine is loaded. `sandbox: true` works too — see "Where it runs".
 
 **What the guest is.** QuickJS compiled to WebAssembly
-([`quickjs-emscripten`](https://github.com/justjake/quickjs-emscripten), MIT): standard
+([`quickjs-emscripten`](https://github.com/justjake/quickjs-emscripten)): standard
 JavaScript (ES2023, top-level `await`, `setTimeout` / `setInterval` bounded by the run)
 and nothing of the page — no `window`, `document`, `fetch`, `XMLHttpRequest`,
 `WebSocket`, `indexedDB`, `localStorage`, no network, no packages.
@@ -3927,9 +4154,9 @@ edge passes one node's output to the next, optionally on a condition, and loops 
 whole graph is plain JSON, so it can be stored, shared and drawn by an editor.
 
 ```ts
-import { createPipeline, nodeResolver } from '@dudko.dev/agent-web'
+import { createPipeline, nodeResolver, type PipelineDefinition } from '@dudko.dev/agent-web'
 
-const definition = {
+const definition: PipelineDefinition = {
   version: 1,
   entry: 'writer',
   nodes: [
@@ -4467,6 +4694,10 @@ own `pipeline.*` events, `approveAppToolCall`, `sampleForApp`, and what a run sa
 its session - `session.busy`, `session.acquired`, the `stopped` of a stop during that wait) carry
 neither.
 
+A schedule's own events go to its `subscribe`, not to `onEvent`: `schedule.created`, `schedule.fired`,
+`schedule.skipped`, `schedule.missed`, `schedule.paused` and `schedule.ended`, in
+[Schedules](#schedules-reports-and-runs-at-a-time).
+
 **The loop**
 
 | Event | Payload |
@@ -4503,7 +4734,7 @@ neither.
 | `decision` | `point: 'replan' \| 'route', accepted, choice?, confidence?, threshold, reason?, error?, durationMs, model?` — a [decision model](#decision-models) was asked a question; `reason` (`'low-confidence' \| 'invalid-choice' \| 'invalid-confidence' \| 'error' \| 'timeout' \| 'needs-model'`) says why the ordinary model call ran instead |
 | `usage` | `phase: 'plan' \| 'execute' \| 'replan' \| 'synthesize' \| 'compact' \| 'subagent' \| 'decision' \| 'media' \| 'search' \| 'app', usage` — per LLM call; counted live into [`agent.usage`](#usage-what-a-session-has-spent). Phase `'app'` is a completion an MCP App asked for ([`agent.sampleForApp`](#an-app-asks-the-model)), outside any run: given to its `onEvent`, never a run's. Phase `'search'` is the model call behind a [`web_search` through Google](#the-google-provider-google-search-through-gemini-grounding): the tokens its API reported. Phase `'decision'` is a decision-model call (`usage.decisionCalls: 1` plus the tokens its API reported). Phase `'media'` is a call to a [media model](#media-images-speech-and-transcription): zero tokens, and the media fields of `usage` (`mediaCalls`, ...) with the units |
 | `budget.exceeded` | `kind: 'input' \| 'output' \| 'reasoning' \| 'total' \| 'tool-calls', tokens, cap, scope?: 'tasks'` — `scope: 'tasks'`: the budget the tasks of a [board](#background-tasks-a-board-of-runs) share |
-| `context.compacted` | `scope: 'history' \| 'trace' \| 'tool-results', beforeTokens, afterTokens` |
+| `context.compacted` | `scope: 'history' \| 'trace' \| 'tool-results', beforeTokens, afterTokens, fallback?` (no summary could be written: the older part was shortened without one) |
 
 **Tools, skills and consent**
 
@@ -4511,7 +4742,7 @@ neither.
 | --- | --- |
 | `skill.activated` | `name, by: 'plan' \| 'tool', server?` (`server`: the MCP server of a skill served with `skills: true`) |
 | `tools.discovered` | `step?, query, names` — `find_tools` activated more tools |
-| `tool.approval-requested` | `id, name, input, readOnly, step?, subagent?, app?, mcpSkills?, skill?, rule?, summary?, change?, site?` (`site: { host, url }`: [`web_fetch` wants a site that is not on the allow list](#asking-about-a-site-that-is-not-on-the-list); `summary`: the tool's own words about the call, `withApprovalSummary`; `subagent: { id, depth }` when a helper the model started is asking; `app: { server, tool, resourceUri }` when an [MCP App](#mcp-apps-a-servers-interface-for-a-tool) asks - `agent.approveAppToolCall`; `mcpSkills`: the call runs code while the run acts on these [MCP skills](#mcp-skills-experimental), so it is asked whatever the mode says; `skill` (`McpSkillConsentView`, with `name: 'load_skill'`): not a tool call but an [MCP server's skill](#mcp-skills-experimental) about to enter the model's context - its server, name, description, size, files and the text the model would read; `dynamic` / `noFileListing` for a [generated one](#mcp-skills-experimental): the copy the agent just read) |
+| `tool.approval-requested` | `id, name, input, readOnly, step?, subagent?, app?, mcpSkills?, skill?, rule?, summary?, change?, beyondGrant?, site?` (`beyondGrant`: outside the run's [`toolGrant`](#schedules-reports-and-runs-at-a-time); `site: { host, url }`: [`web_fetch` wants a site that is not on the allow list](#asking-about-a-site-that-is-not-on-the-list); `summary`: the tool's own words about the call, `withApprovalSummary`; `subagent: { id, depth }` when a helper the model started is asking; `app: { server, tool, resourceUri }` when an [MCP App](#mcp-apps-a-servers-interface-for-a-tool) asks - `agent.approveAppToolCall`; `mcpSkills`: the call runs code while the run acts on these [MCP skills](#mcp-skills-experimental), so it is asked whatever the mode says; `skill` (`McpSkillConsentView`, with `name: 'load_skill'`): not a tool call but an [MCP server's skill](#mcp-skills-experimental) about to enter the model's context - its server, name, description, size, files and the text the model would read; `dynamic` / `noFileListing` for a [generated one](#mcp-skills-experimental): the copy the agent just read) |
 | `tool.approval-resolved` | `id, name, approved, reason?, automatic` |
 | `user.question-asked` | `id, question, options: { label, description? }[], multiple, allowOther, step?, subagent?` — the model asked the person a question ([`askUser`](#asking-the-user-a-question-with-choices)) and `onQuestion` is being called. The model's text, cleaned: show it as plain text. `subagent: { id, depth }` when a helper or a subagent asks |
 | `user.question-answered` | `id, action: 'choice' \| 'other' \| 'declined' \| 'timeout' \| 'stopped', automatic, choice?, reason?: 'handler-error' \| 'invalid-answer' \| 'cannot-park'` — how it ended: `choice` holds the labels picked; never the person's own words (an `other` answer goes to the model as the tool's result only). `automatic`: nobody decided |

@@ -725,20 +725,7 @@ pub(crate) async fn acquire_mcp_skill(
                 subagent: run.subagent.clone(),
             },
             ApprovalEvents {
-                requested: &move |req| {
-                    emit(AgentEvent::ToolApprovalRequested {
-                        id: req.id.clone(),
-                        name: req.tool_name.clone(),
-                        input: req.input.clone(),
-                        read_only: req.read_only,
-                        step: req.step.clone(),
-                        subagent: req.subagent.clone(),
-                        rule: req.rule.clone(),
-                        summary: None,
-                        skill: req.skill.clone(),
-                        mcp_skills: None,
-                    })
-                },
+                requested: &move |req| emit(crate::tools::approval::requested_event(req)),
                 resolved: &move |id, name, approved, reason, automatic| {
                     emit2(AgentEvent::ToolApprovalResolved {
                         id: id.to_string(),

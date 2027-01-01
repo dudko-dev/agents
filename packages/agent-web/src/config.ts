@@ -4,9 +4,12 @@ import type { EscalationConfig, IStepResult, ModelTier } from './agent/loop-type
 import type { RunPersistence } from './agent/persistence.js'
 import type { PromptCachingSetting } from './caching.js'
 import type { TokenLimits } from './limits.js'
+import { fitCompactionToWindow } from './context-window.js'
+import { thinkingTokens, thresholdWithReserve } from './memory/compaction-shared.js'
 import {
   resolveCompaction,
   type CompactionConfig,
+  type CompressOptions,
   type ResolvedCompaction,
 } from './memory/compress.js'
 import type { ContextStore } from './memory/store.js'
@@ -16,6 +19,7 @@ import type { ModelInput, StageInput } from './providers/types.js'
 import type { Prompts } from './prompts.js'
 import type { CredentialStore } from './secrets/store.js'
 import type { LearningConfig } from './learning.js'
+import type { Schedules } from './agent/schedules.js'
 import type { SandboxConfig } from './sandbox/index.js'
 import type { ISubagentsConfig } from './subagent/dynamic-shared.js'
 import type { Skill } from './skills.js'
@@ -156,6 +160,12 @@ export interface BrowserAgentConfig {
    * consent rules (`files: false` switches that off). A run is a write for tool approval.
    */
   sandbox?: boolean | SandboxConfig
+  /**
+   * Let the agent set schedules for the person (`schedule_set`, `schedule_list`, `schedule_cancel`):
+   * what `createSchedules` made, which also carries them out. Off unless set. The tools follow the
+   * approval mode and the rules as any other; they work only in a run with `personWords`.
+   */
+  schedules?: Schedules
   /**
    * Subagents the MODEL starts itself. `dynamic: true` (or an object of limits) mounts the
    * `spawn_subagent` tool: the model gives a sub-task, an optional role and optionally a subset of
@@ -550,9 +560,11 @@ export const stageOutputCap = (
   }
   const thinking = resolveThinking(thinkingFor(stage, c.thinking, c.stageThinking))
   if ((thinking.reasoning && thinking.reasoning !== 'none') || stageReasons(c, stage)) {
-    return c.limits?.whenThinking === 'ceiling'
-      ? { tokens: BUDGET_SHARES[stage].max, derived: false, thinking: true }
-      : { derived: false }
+    if (c.limits?.whenThinking !== 'ceiling') return { derived: false }
+    // Never more than half the window, as in the Node sibling: a server refuses a request that
+    // cannot fit its context.
+    const tokens = Math.min(BUDGET_SHARES[stage].max, Math.floor(contextWindowTokens / 2))
+    return { tokens, derived: false, thinking: true }
   }
   return { tokens: share(contextWindowTokens, BUDGET_SHARES[stage]), derived: true }
 }
@@ -598,6 +610,88 @@ export const resolveBudgets = (
     c.compaction?.summaryMaxTokens ??
     share(contextWindowTokens, BUDGET_SHARES.compaction),
 })
+
+const STAGES: readonly ThinkingStage[] = ['planner', 'executor', 'replanner', 'synthesizer']
+
+// What the next call of a run may produce: a stage's cap (its default share where it has none) plus
+// the thoughts of one that thinks - a cap for a stage that thinks (limits.whenThinking) holds them.
+const replyReserve = (c: BrowserAgentConfig, contextWindowTokens: number): number =>
+  Math.max(
+    ...STAGES.map((stage) => {
+      const cap = stageOutputCap(c, stage, contextWindowTokens)
+      const setting = thinkingFor(stage, c.thinking, c.stageThinking)
+      const level = resolveThinking(setting).reasoning
+      const thinks = level !== undefined ? level !== 'none' : stageReasons(c, stage)
+      const budget = typeof setting === 'object' ? setting.budgetTokens : undefined
+      return (
+        (cap.tokens ?? share(contextWindowTokens, BUDGET_SHARES[stage])) +
+        (thinks && !cap.thinking ? thinkingTokens(level, budget) : 0)
+      )
+    }),
+  )
+
+/**
+ * The automatic threshold of resolved compaction settings: `thresholdTokens` as the host set it,
+ * else the share of the window, lower where the next answer would not fit after it (at most half
+ * the window is kept for it). Internal: hosts read `compactionThresholdTokens`.
+ */
+export const automaticThreshold = (c: BrowserAgentConfig, r: ResolvedCompaction): number =>
+  c.compaction?.thresholdTokens !== undefined
+    ? r.thresholdTokens
+    : thresholdWithReserve(
+        r.thresholdTokens,
+        r.contextWindowTokens,
+        replyReserve(c, r.contextWindowTokens),
+      )
+
+/**
+ * The estimated size of a prompt past which a run of this config compacts it, in tokens.
+ * `contextWindowTokens`: the model's own window, when the host knows it.
+ */
+export const compactionThresholdTokens = (
+  c: BrowserAgentConfig,
+  contextWindowTokens?: number,
+): number =>
+  automaticThreshold(
+    c,
+    fitCompactionToWindow(resolveCompaction(c.compaction), c.compaction, contextWindowTokens),
+  )
+
+/** What a summary may take: its cap, else (none, or 0) the window's default share. Internal. */
+export const summaryTokens = (c: BrowserAgentConfig, contextWindowTokens: number): number =>
+  (c.limits?.perCall?.compaction ?? c.compaction?.summaryMaxTokens) ||
+  share(contextWindowTokens, BUDGET_SHARES.compaction)
+
+// Agents whose summary calls were seen to reason (their ids did not say so).
+const summaryReasoners = new WeakSet<object>()
+
+/**
+ * What a summary call of this agent is capped by and knows about its model: the host's cap, else
+ * the window's share - and none for a model that thinks (under `limits.whenThinking: 'ceiling'`,
+ * the largest default one). Internal.
+ */
+export const summaryCallOptions = (
+  c: BrowserAgentConfig,
+  contextWindowTokens: number,
+): Pick<
+  CompressOptions,
+  'summaryMaxTokens' | 'defaultMaxTokens' | 'thinkingMaxTokens' | 'reasons' | 'onReasoned'
+> => {
+  const host = c.limits?.perCall?.compaction ?? c.compaction?.summaryMaxTokens
+  return {
+    ...(host !== undefined ? { summaryMaxTokens: host } : {}),
+    defaultMaxTokens: host === undefined ? share(contextWindowTokens, BUDGET_SHARES.compaction) : 0,
+    thinkingMaxTokens:
+      c.limits?.whenThinking === 'ceiling'
+        ? Math.min(BUDGET_SHARES.compaction.max, Math.floor(contextWindowTokens / 2))
+        : 0,
+    // The summaries are the synthesizer's model unless the host names another.
+    reasons:
+      summaryReasoners.has(stagesKey(c)) ||
+      (!c.compaction?.model && stageReasons(c, 'synthesizer')),
+    onReasoned: () => void summaryReasoners.add(stagesKey(c)),
+  }
+}
 
 export const resolveConfig = (c: BrowserAgentConfig): ResolvedConfig => ({
   clientName: c.clientName ?? 'agent-web',

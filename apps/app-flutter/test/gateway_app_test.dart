@@ -402,16 +402,15 @@ void main() {
       find.descendant(of: dictation, matching: find.text('Your Cloudflare AI Gateway')),
       findsOneWidget,
     );
-    // Nor the rest of the screen: dictation, voice messages, read aloud.
+    // Nor the rest of the screen: dictation, read aloud.
     final words = [
       for (final t in tester.widgetList<Text>(
         find.descendant(of: find.byKey(const ValueKey('voice')), matching: find.byType(Text)),
       ))
         t.data ?? '',
     ];
-    expect(words, contains(sttSendsGateway));
+    expect(words, contains(sttSoundGateway));
     expect(words, contains(readSendsGateway));
-    expect(words, contains(messagesNote(gatewayLabel)));
     expect(words.where((w) => w.contains('your key')), isEmpty);
   });
 

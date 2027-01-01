@@ -88,6 +88,16 @@ export const saveCredential = (provider: ProviderId, credential: Credential): Pr
 export const removeCredential = (provider: ProviderId): Promise<void> =>
   credentials.deleteApiKey(credentialRef(provider))
 
+/**
+ * The app's other secrets, kept beside the credentials under refs of their own (a site's headers,
+ * `site-keys.ts`): stored and removed the same way, so the other tabs hear that a key changed.
+ */
+export const readSecret = (ref: string): Promise<string | undefined> => vault.getSecret(ref)
+export const secretRefs = (): Promise<string[]> => vault.listSecretIds()
+export const saveSecret = (ref: string, value: string): Promise<void> =>
+  credentials.setApiKey(ref, value)
+export const removeSecret = (ref: string): Promise<void> => credentials.deleteApiKey(ref)
+
 let moving: Promise<void> | undefined
 
 /**

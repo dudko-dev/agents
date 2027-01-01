@@ -1,6 +1,6 @@
 import '../zod-config.ts'
 import { z } from 'zod'
-import { defineTool, toolRunContextOf, type AgentToolSet } from '@dudko.dev/agent-web'
+import { defineTool, type AgentToolSet } from '@dudko.dev/agent-web'
 import { localBaseUrlOf } from '../providers/local.ts'
 import type { Credential } from '../providers/types.ts'
 import { MAX_OWN_VOICES, VOICE_NAME, type OwnVoice, type VoiceApi } from './own.ts'
@@ -53,6 +53,8 @@ export const madeVoiceOf = (output: unknown): MakeVoiceOutput | undefined => {
 }
 
 export interface VoiceToolDeps {
+  /** The chat a call belongs to (`AppRuns.chatOf`). */
+  chatOf: (options: unknown) => string | undefined
   /** The person's clips of each chat (`person-clips.ts`). */
   clips: PersonClips
   /** A workspace file's bytes and type, or undefined. */
@@ -88,8 +90,8 @@ export const createVoiceTools = (deps: VoiceToolDeps): AgentToolSet => ({
         .describe('A short name for the voice: letters, digits, spaces, dots, dashes, underscores'),
     }),
     execute: async ({ path, name }: { path: string; name: string }, options?: unknown) => {
-      // The chat of the RUN that asks (the call's session) - never the chat on screen.
-      const chat = toolRunContextOf(options)?.sessionId
+      // The chat of the RUN that asks - never the chat on screen.
+      const chat = deps.chatOf(options)
       const voiceName = name.trim()
       if (!VOICE_NAME.test(voiceName))
         refuse(
@@ -98,7 +100,7 @@ export const createVoiceTools = (deps: VoiceToolDeps): AgentToolSet => ({
       // The person's own clip of this chat, by its path - before anything is read or sent.
       if (!deps.clips.has(chat, path))
         refuse(
-          'refused: only a voice message or an audio file the user attached or recorded in this chat can become a voice - ask them to record or attach one here',
+          'refused: only a voice message or an audio file the user attached or recorded in this chat can become a voice - ask them to attach one here',
         )
       const file = await deps.read(path)
       if (!file) refuse('refused: that recording is not in the files any more')
@@ -106,7 +108,7 @@ export const createVoiceTools = (deps: VoiceToolDeps): AgentToolSet => ({
       // Unchanged since the person sent it: a file written over it since is not theirs.
       if (!(await deps.clips.holds(chat, path, file!.bytes)))
         refuse(
-          'refused: that file was changed after the user sent it - ask them to record or attach it again',
+          'refused: that file was changed after the user sent it - ask them to attach it again',
         )
       const voices = deps.voices()
       if (voices.some((v) => v.name === voiceName))

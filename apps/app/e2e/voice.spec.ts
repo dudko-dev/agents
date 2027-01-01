@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import type { Browser, Page } from '@playwright/test'
 import { expect, test } from './test.ts'
+import { attachAudio } from './audio-file.ts'
 import {
   connectGoogle,
   fixture,
@@ -16,12 +17,12 @@ import {
 } from './providers.ts'
 
 /**
- * Voice in the BUILT app: the composer's mic (dictation through the person's provider), voice
- * messages (recorded, sent, transcribed by the core before planning) and the Listen button (the
+ * Voice in the BUILT app: the composer's mic (dictation through the person's provider), an audio
+ * file attached to a message (transcribed by the core before planning) and the Listen button (the
  * device's voices - a stubbed `speechSynthesis` that records what it is asked to say - or a
  * provider's, played from a `blob:` URL). The microphone is Chromium's FAKE device
  * (`--use-fake-device-for-media-stream`: a tone through the real `getUserMedia` and
- * `MediaRecorder`); every track it hands out is watched, and none may be live once a recording
+ * `MediaRecorder`); every track it hands out is watched, and none may be live once a dictation
  * ended. Every provider is answered by `page.route`; each request is read for the other
  * provider's key. Also run under the site's CSP (`test:e2e:site`: `media-src blob:`).
  * `VOICE_RENDERS=<dir>` writes the renders (desktop 1280, phone 390, dark, twice the pixels).
@@ -187,19 +188,12 @@ test('dictation: tap, speak, tap - the words land in the box (Google, its key), 
   expect(await live(page)).toBe(0)
 })
 
-test('a voice message: recorded, sent, transcribed before planning and answered; the chat plays it and shows its transcript', async ({
+test('an audio file attached: sent, transcribed before planning and answered; the chat plays it and shows its transcript', async ({
   page,
 }) => {
   const gemini = await mockGemini(page, script, { transcribe: () => HEARD })
   await start(page)
-  await page.getByRole('button', { name: 'Record a voice message' }).click()
-  await expect(page.getByRole('button', { name: 'Attach the recording' })).toBeEnabled()
-  await expect(page.locator('.awr-recording')).toContainText('Recording 0:0')
-  expect(await live(page)).toBe(1)
-  await page.waitForTimeout(1200)
-  await page.getByRole('button', { name: 'Attach the recording' }).click()
-  await expect(page.locator('.awr-files .awr-file__name')).toHaveText([/^voice-.*\.webm$/])
-  expect(await live(page), 'the mic let go once the recording is attached').toBe(0)
+  await attachAudio(page)
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(answer(page).locator('.awr-msg__bubble')).toContainText('Enjoy the evening.')
   expect(gemini.transcriptions).toHaveLength(1)
@@ -210,35 +204,24 @@ test('a voice message: recorded, sent, transcribed before planning and answered;
   expect(planner).toContain('See the attachments.')
   expect(planner).not.toContain('(attachments)')
   expect(gemini.calls.flatMap((c) => c.images)).toHaveLength(0)
-  await expect(answer(page).locator('.awr-transcript__summary')).toContainText(
-    /Transcript of voice-/,
-  )
+  await expect(answer(page).locator('.awr-transcript__summary')).toContainText(/Transcript of note/)
   const user = page.locator('.awr-msg--user').last()
   const player = user.locator('audio')
   await expect(player).toHaveAttribute('src', /^blob:/)
-  await expect(player).toHaveAttribute('aria-label', /^Voice message voice-.*\(0:0\d\)$/)
-  // A message of attachments only: no text bubble ("(attachments)" no more) - the recording,
-  // named as a group, and its length as the recorder measured it.
+  // A message of attachments only: no text bubble ("(attachments)" no more).
   await expect(user.locator('.awr-msg__bubble')).toHaveCount(0)
-  await expect(user.getByRole('group', { name: 'Voice message' })).toBeVisible()
-  await expect(user.locator('.awr-msg__audiolen')).toHaveText(/^0:0[1-9]$/)
-  // Chrome's WebM carries no duration: the player is made to read it, so its time is right too.
   await expect.poll(() => player.evaluate((a: HTMLAudioElement) => a.duration)).toBeGreaterThan(0.5)
-  expect(await player.evaluate((a: HTMLAudioElement) => Number.isFinite(a.duration))).toBe(true)
   expect(await player.evaluate((a: HTMLAudioElement) => a.currentTime)).toBe(0)
   // The chat is titled by what was said, once the transcript is there.
   await expect(page.locator('.awr-history__item.is-active .awr-history__title')).toHaveText(HEARD)
 })
 
-test('a voice message whose transcription failed: the chat is titled "Voice message", the failure said in words', async ({
+test('an audio file whose transcription failed: the chat is titled "Voice message", the failure said in words', async ({
   page,
 }) => {
   const gemini = await mockGemini(page, script, { transcribe: () => ({ status: 500 }) })
   await start(page)
-  await page.getByRole('button', { name: 'Record a voice message' }).click()
-  await expect(page.getByRole('button', { name: 'Attach the recording' })).toBeEnabled()
-  await page.waitForTimeout(800)
-  await page.getByRole('button', { name: 'Attach the recording' }).click()
+  await attachAudio(page)
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(answer(page).locator('.run-error')).toContainText(
     'The provider answered with an error (500)',
@@ -248,7 +231,7 @@ test('a voice message whose transcription failed: the chat is titled "Voice mess
   expect(gemini.calls.filter((c) => c.stage === 'planner')).toHaveLength(0)
   const user = page.locator('.awr-msg--user').last()
   await expect(user.locator('.awr-msg__bubble')).toHaveCount(0)
-  await expect(user.getByRole('group', { name: 'Voice message' })).toBeVisible()
+  await expect(user.locator('audio')).toBeVisible()
   await expect(page.locator('.awr-history__item.is-active .awr-history__title')).toHaveText(
     'Voice message',
   )
@@ -305,20 +288,16 @@ test("Listen with Google's voice (chosen in Settings): the text to its TTS with 
   expect(await said(page), "the device's voice said nothing").toBe('')
 })
 
-test('guard: Settings off - no mic, no record button, no Listen; nothing recorded or sent', async ({
-  page,
-}) => {
+test('guard: Settings off - no mic, no Listen; nothing recorded or sent', async ({ page }) => {
   const gemini = await mockGemini(page, script, { transcribe: () => HEARD })
   await start(page)
   await openVoice(page)
-  for (const name of ['Dictation: the microphone in the message box', 'Voice messages'])
-    await page.getByRole('switch', { name }).click()
+  await page.getByRole('switch', { name: 'Dictation: the microphone in the message box' }).click()
   await page.getByRole('switch', { name: 'A Listen button on each answer' }).click()
   await backToChat(page)
   await send(page, 'Book it')
   await expect(answer(page).locator('.awr-msg__bubble')).toContainText('Enjoy the evening.')
   await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Record a voice message' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Listen' })).toHaveCount(0)
   expect(await micAsked(page)).toBe(0)
   expect(gemini.transcriptions).toHaveLength(0)
@@ -338,8 +317,6 @@ test('the microphone refused: said in words, with how to allow it - nothing reco
   await expect(page.locator('.awr-notice')).toContainText(
     "The microphone is blocked for this site. Allow it in the browser's site settings",
   )
-  await page.getByRole('button', { name: 'Record a voice message' }).click()
-  await expect(page.locator('.awr-recording')).toHaveCount(0)
   await expect(box(page)).toHaveValue('')
 })
 
@@ -450,32 +427,21 @@ test('a transcription model that is gone: the recording goes to the next listed 
 })
 
 for (const width of [320, 390]) {
-  test(`a phone ${width} px: recording in the composer and Settings → Voice without sideways scroll`, async ({
+  test(`a phone ${width} px: an audio file sent and Settings → Voice without sideways scroll`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 760 })
     await mockGemini(page, script)
     await start(page)
-    await page.getByRole('button', { name: 'Record a voice message' }).click()
-    await expect(page.getByRole('button', { name: 'Attach the recording' })).toBeEnabled()
+    // An audio file sent: its player fits the column.
+    await attachAudio(page)
     expect(await sidewaysScroll(page)).toBe(0)
-    const strip = await page.locator('.awr-recording').boundingBox()
-    expect(strip!.x + strip!.width).toBeLessThanOrEqual(width)
-    await page.getByRole('button', { name: 'Discard the recording' }).click()
-    expect(await live(page)).toBe(0)
-    // A voice message sent: its player and its length fit the column.
-    await page.getByRole('button', { name: 'Record a voice message' }).click()
-    await expect(page.getByRole('button', { name: 'Attach the recording' })).toBeEnabled()
-    await page.waitForTimeout(1100)
-    await page.getByRole('button', { name: 'Attach the recording' }).click()
     await page.getByRole('button', { name: 'Send' }).click()
     const user = page.locator('.awr-msg--user').last()
     await expect(user.locator('audio')).toBeVisible()
-    await expect(user.locator('.awr-msg__audiolen')).toBeVisible()
     const player = (await user.locator('audio').boundingBox())!
-    const length = (await user.locator('.awr-msg__audiolen').boundingBox())!
     expect(player.x).toBeGreaterThanOrEqual(0)
-    expect(length.x + length.width).toBeLessThanOrEqual(width)
+    expect(player.x + player.width).toBeLessThanOrEqual(width)
     expect(player.width, 'the player keeps a usable width').toBeGreaterThanOrEqual(150)
     expect(await sidewaysScroll(page)).toBe(0)
     await openVoice(page)
@@ -573,7 +539,7 @@ test('OpenRouter only - guard: an answer that is not a transcript is said, and n
   expect(await live(page)).toBe(0)
 })
 
-test("OpenRouter only - a voice message transcribed before planning; Listen reads with the device's voice (OpenRouter has none here)", async ({
+test("OpenRouter only - an audio file transcribed before planning; Listen reads with the device's voice (OpenRouter has none here)", async ({
   page,
 }) => {
   const or = await mockOpenRouter(
@@ -583,10 +549,7 @@ test("OpenRouter only - a voice message transcribed before planning; Listen read
     () => `<transcript>${HEARD}</transcript>`,
   )
   await startOpenRouter(page)
-  await page.getByRole('button', { name: 'Record a voice message' }).click()
-  await expect(page.getByRole('button', { name: 'Attach the recording' })).toBeEnabled()
-  await recorded(page)
-  await page.getByRole('button', { name: 'Attach the recording' }).click()
+  await attachAudio(page)
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(answer(page).locator('.awr-msg__bubble')).toContainText('Enjoy the evening.')
   expect(or.audio).toHaveLength(1)
@@ -662,11 +625,7 @@ for (const size of SIZES) {
     const page = await context.newPage()
     await mockGemini(page, script, { transcribe: () => HEARD })
     await start(page)
-    await page.getByRole('button', { name: 'Record a voice message' }).click()
-    await expect(page.getByRole('button', { name: 'Attach the recording' })).toBeEnabled()
-    await page.waitForTimeout(2300)
-    await page.screenshot({ path: `${RENDERS}/composer-recording-${size.name}.png` })
-    await page.getByRole('button', { name: 'Attach the recording' }).click()
+    await attachAudio(page)
     await page.getByRole('button', { name: 'Send' }).click()
     await expect(answer(page).locator('.awr-msg__bubble')).toContainText('Enjoy the evening.')
     await answer(page).locator('.awr-transcript__summary').click()

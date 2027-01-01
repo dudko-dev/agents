@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { discPng } from '../tests/helpers/files.ts'
+import { attachAudio } from './audio-file.ts'
 import { expect, test } from './test.ts'
 import { gatewayModels } from './gateway-models.ts'
 import {
@@ -19,7 +20,7 @@ import { workspacePaths } from './saved.ts'
 /**
  * "Cloudflare AI Gateway" in the BUILT app, on a REAL scripted gateway on loopback
  * (`e2e/gateway-server.ts`), on another port than the app so CORS applies: chat on `/compat`,
- * pictures, read aloud and voice messages on `/workers-ai`, the headers on every request and to
+ * pictures, read aloud and audio files on `/workers-ai`, the headers on every request and to
  * no other host. `GATEWAY_SHOTS=<dir>` writes the renders (phone 390 and desktop, dark).
  */
 
@@ -246,7 +247,7 @@ test('a long list: chosen first; then a picture is made through the Workers AI r
   await expect(page.getByTestId('image-lead')).toContainText('Cloudflare bills it')
 })
 
-test('read aloud through Aura and a voice message through Whisper; no token needed', async ({
+test('read aloud through Aura and an audio file through Whisper; no token needed', async ({
   page,
   baseURL,
 }) => {
@@ -255,11 +256,8 @@ test('read aloud through Aura and a voice message through Whisper; no token need
   await submit(page)
   await page.getByRole('button', { name: 'Start chatting' }).click()
 
-  // A voice message: recorded, sent as base64 inside JSON, read before planning.
-  await page.getByRole('button', { name: 'Record a voice message' }).click()
-  await expect(page.getByRole('button', { name: 'Attach the recording' })).toBeEnabled()
-  await page.waitForTimeout(1200)
-  await page.getByRole('button', { name: 'Attach the recording' }).click()
+  // An audio file: sent as base64 inside JSON, read before planning.
+  await attachAudio(page)
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(bubble(page)).toHaveText('Hello there.')
   const heard = natives(g).filter((r) => r.path.endsWith('whisper-large-v3-turbo'))
@@ -267,8 +265,8 @@ test('read aloud through Aura and a voice message through Whisper; no token need
   expect(heard[0].headers['content-type']).toBe('application/json')
   const body = JSON.parse(heard[0].body) as { audio: string }
   expect(Object.keys(body)).toEqual(['audio'])
-  // Chrome records WebM: its first bytes.
-  expect(Buffer.from(body.audio, 'base64').subarray(0, 4).toString('hex')).toBe('1a45dfa3')
+  // The file as attached: a WAV's first bytes.
+  expect(Buffer.from(body.audio, 'base64').subarray(0, 4).toString('latin1')).toBe('RIFF')
   expect(g.chats.find((c) => c.stage === 'planner')?.user).toContain(HEARD)
 
   // Read aloud: chosen in Settings; the gateway's voices are the models' own.
@@ -358,7 +356,9 @@ test('a retired model Automatic picked is left for the next one: the run goes on
   const first = await roleModel(page, 'medium').innerText()
   expect(first).not.toBe(await roleModel(page, 'smart').innerText())
   // The ids without the `@` are in no list: the route has no such model.
-  const offered = await page.locator('.tier[data-tier="smart"] select option').allTextContents()
+  const offered = await page
+    .locator('.tier[data-tier="smart"] .tier__pick option')
+    .allTextContents()
   expect(offered.join('\n')).toContain('workers-ai/@cf/')
   expect(offered.join('\n')).not.toMatch(/workers-ai\/(?!@)/)
   await toChat(page)
@@ -389,7 +389,9 @@ test('a retired model Automatic picked is left for the next one: the run goes on
 
   // Picked by hand it is the person's model: asked as chosen, and its refusal is said.
   await openRoles(page)
-  await page.locator('.tier[data-tier="medium"] select').selectOption(`cloudflare-gateway|${first}`)
+  await page
+    .locator('.tier[data-tier="medium"] .tier__pick')
+    .selectOption(`cloudflare-gateway|${first}`)
   await toChat(page)
   const chosen = askedModels(g).length
   await send(page, 'And once more')
@@ -435,7 +437,9 @@ test('a model behind a licence: Automatic goes on without it, never agreeing for
   await expect(roleModel(page, 'medium')).not.toHaveText(first)
 
   // Picked by hand it is the person's model: refused in the gateway's words, and not replaced.
-  await page.locator('.tier[data-tier="smart"] select').selectOption(`cloudflare-gateway|${first}`)
+  await page
+    .locator('.tier[data-tier="smart"] .tier__pick')
+    .selectOption(`cloudflare-gateway|${first}`)
   await toChat(page)
   await send(page, 'And once more')
   await expect(answer(page)).toContainText('Model Agreement')

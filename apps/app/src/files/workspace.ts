@@ -1,4 +1,5 @@
 import { VirtualFileSystem, type VirtualFile, type VirtualFileInfo } from '@dudko.dev/agent-web'
+import { isFrozen } from '../state/other-tabs.ts'
 import { portSide } from '../state/side.ts'
 import { STORAGE } from '../storage.ts'
 import { fileProblemOf, type FileProblem } from './errors.ts'
@@ -14,6 +15,8 @@ export interface WriteFailure {
 export interface Move {
   asked: string
   actual: string
+  /** The message's attachment it was written for (`takeMoves`). */
+  of?: string
 }
 
 const bytesOf = (content: string, encoding: VirtualFile['encoding']): Uint8Array => {
@@ -56,6 +59,9 @@ export class Workspace extends VirtualFileSystem {
     content: string | Uint8Array,
     opts: { mimeType?: string; encoding?: VirtualFile['encoding'] } = {},
   ): Promise<VirtualFileInfo> {
+    // Nothing is written by a tab whose data was deleted or replaced, by an answer that did not
+    // stop when told either.
+    if (isFrozen()) throw new Error('frozen')
     let info: VirtualFileInfo
     try {
       info = await super.write(path, content, opts)
@@ -102,6 +108,7 @@ export class Workspace extends VirtualFileSystem {
     content: string | Uint8Array,
     opts: { mimeType?: string; encoding?: VirtualFile['encoding']; own?: boolean } = {},
   ): Promise<{ info: VirtualFileInfo; created: boolean }> {
+    if (isFrozen()) throw new Error('frozen')
     const { own, ...rest } = opts
     const slash = path.lastIndexOf('/')
     const dir = path.slice(0, slash) || '/'
@@ -167,23 +174,33 @@ export class Workspace extends VirtualFileSystem {
     return view
   }
 
-  /** `place`, for a message's attachment: where it landed under another name is noted. */
+  /**
+   * `place`, for a message's attachment: where it landed under another name is noted. `of`: the
+   * attachment of that message it belongs to.
+   */
   async placeAttachment(
     path: string,
     content: string | Uint8Array,
     opts: { mimeType?: string; encoding?: VirtualFile['encoding'] } = {},
+    of?: string,
   ): Promise<VirtualFileInfo> {
     const info = await this.place(path, content, opts)
-    if (info.path !== path) this.moves.push({ asked: path, actual: info.path })
+    if (info.path !== path)
+      this.moves.push({ asked: path, actual: info.path, ...(of ? { of } : {}) })
     return info
   }
 
   private moves: Move[] = []
 
-  /** The attachments placed under another name since the last call (and forget them). */
-  takeMoves(): Move[] {
-    const moves = this.moves
-    this.moves = []
+  /**
+   * The attachments placed under another name since the last call (and forget them). With
+   * `paths`, a message's attachments: only what was written for those (or for none named), so
+   * that two chats sending at once never take each other's.
+   */
+  takeMoves(paths?: readonly string[]): Move[] {
+    const mine = (move: Move) => !paths || move.of === undefined || paths.includes(move.of)
+    const moves = this.moves.filter(mine)
+    this.moves = this.moves.filter((move) => !mine(move))
     return moves
   }
 }

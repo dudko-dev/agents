@@ -33,7 +33,7 @@ Future<SynthesizedAnswer> synthesizeAnswer(
     SynthesizerPromptContext(
       pageContext: pageContextOf(ctx),
       goal: goal,
-      attachments: ctx.attachmentsNote,
+      attachments: ctx.messageNote,
       sandbox: ctx.sandbox?.synthesizer,
       state: state,
       done: done,

@@ -135,6 +135,39 @@ test('a tool is told the session of the run that called it, with two runs at onc
   })
 })
 
+test('a tool is told the approval mode of the run that called it, not the one chosen last', async () => {
+  const seen: Record<string, unknown[]> = {}
+  const together = deferred()
+  let inside = 0
+  const mode = defineTool({
+    description: 'Which mode',
+    inputSchema: none,
+    readOnly: true,
+    execute: async (_input, options) => {
+      inside += 1
+      if (inside === 2) together.resolve()
+      await together.promise
+      const ctx = toolRunContextOf(options)
+      seen[ctx?.runId ?? '?'] = [ctx?.approvalMode?.(false), ctx?.approvalMode?.(true)]
+      return 'ok'
+    },
+  })
+  const calls: Calls = [{ name: 'mode', args: {} }]
+  const agent = await createAgent({
+    model: scriptedModel(route({ '[[A]]': [calls], '[[B]]': [calls] })).model,
+    tools: { mode },
+    toolApproval: { mode: 'ask-writes', onRequest: () => true },
+    logLevel: 'silent',
+  })
+  const a = run(agent, '[[A]] mode', { runId: 'run-a', toolApprovalMode: 'read-only' })
+  const b = run(agent, '[[B]] mode', { runId: 'run-b', toolApprovalMode: 'autopilot' })
+  await Promise.all([a.done, b.done])
+  assert.deepEqual(seen, {
+    'run-a': ['read-only', 'read-only'],
+    'run-b': ['autopilot', 'autopilot'],
+  })
+})
+
 test("a helper's and a subagent's tools are told the session of the run that started them", async () => {
   const sessions: unknown[] = []
   const note = defineTool({

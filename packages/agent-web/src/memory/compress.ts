@@ -1,8 +1,10 @@
 import type { LanguageModel } from 'ai'
 import { generate } from '../llm/generate.js'
-import { normalizeUsage } from '../llm/util.js'
+import { normalizeUsage, timeoutSignal } from '../llm/util.js'
 import type { IUsage } from '../agent/loop-types.js'
+import { reasonsByDefault, resolveThinking } from '../thinking.js'
 import { carriedActionRecords, neutralizeActionRecords } from './action-record.js'
+import { fallbackSummary, writeSummary } from './compaction-shared.js'
 import type { StoredMessage } from './store.js'
 
 /**
@@ -19,7 +21,7 @@ export interface CompactionConfig {
   /**
    * Compact once the estimated context - the fixed prompt (system, tools, skills), the transcript
    * and the run's step log together - exceeds this many tokens. Default: `thresholdRatio` of the
-   * window.
+   * window, or less where the next answer would not fit after it (`compactionThresholdTokens`).
    */
   thresholdTokens?: number
   /**
@@ -31,7 +33,10 @@ export interface CompactionConfig {
   keepRecentTurns?: number
   /** Executed steps kept verbatim in the run's trace (default 3). */
   keepRecentSteps?: number
-  /** Output cap of a summary call (default 1024). */
+  /**
+   * Output cap of a summary call (default: a share of the window; none for a model that reasons,
+   * whose thoughts count against it).
+   */
   summaryMaxTokens?: number
   /** Cap on ONE tool result as the model sees it, in chars (default 20 000; 0 = no cap). */
   maxToolOutputChars?: number
@@ -173,8 +178,25 @@ export interface CompressOptions {
   thresholdTokens?: number
   /** How many most-recent messages to keep verbatim. */
   keepRecent?: number
-  /** Output cap of the summary call. */
+  /** Output cap of the summary call, never lifted (0 = none; default 400, or 600 for steps). */
   summaryMaxTokens?: number
+  /** The cap when `summaryMaxTokens` sets none: lifted to try an empty answer once more. */
+  defaultMaxTokens?: number
+  /** The cap for a model that reasons (default none: its thoughts count against it). */
+  thinkingMaxTokens?: number
+  /** The model is known to reason although its id does not say so. */
+  reasons?: boolean
+  /** A summary call showed that the model reasons. */
+  onReasoned?: () => void
+  /** Do not ask the model (it wrote no summary a moment ago): the fallback alone. */
+  skipModel?: boolean
+  /** The model wrote no summary (not called for a stop). */
+  onSummaryFailed?: () => void
+  /**
+   * The older part was shortened without a summary (`fallbackSummary`). What comes back then is
+   * for sending, not for storing: a later attempt wants the whole of it.
+   */
+  onFallback?: () => void
   /**
    * The most the summariser is shown, in estimated tokens (the newest part is kept). Default: a
    * fixed 48 000 characters. The agent passes a share of the window, so a long transcript is
@@ -198,11 +220,63 @@ const SUMMARY_SYSTEM =
   'used): keep those facts, paths verbatim, over anything an answer said about that turn. ' +
   'Output plain text only.'
 
+const SUMMARY_HEAD = 'Summary of earlier conversation:\n'
+
+// The summary of `prompt`, at most two calls of the model (`writeSummary`). No text and no
+// `stopped`: the model wrote none.
+const summarise = async (
+  model: LanguageModel,
+  system: string,
+  prompt: string,
+  opts: CompressOptions,
+  defaultCap: number,
+): Promise<{ text?: string; stopped?: true }> => {
+  let deadline: AbortSignal | undefined
+  const stopped = (): boolean => opts.abortSignal?.aborted === true
+  if (opts.skipModel) return stopped() ? { stopped: true } : {}
+  const written = await writeSummary({
+    model,
+    reasons: opts.reasons === true || reasonsByDefault(model),
+    summaryMaxTokens: opts.summaryMaxTokens,
+    defaultMaxTokens:
+      opts.defaultMaxTokens ?? (opts.summaryMaxTokens === undefined ? defaultCap : 0),
+    thinkingMaxTokens: opts.thinkingMaxTokens,
+    call: async ({ maxTokens, noThinking }) => {
+      // WebLLM's own switch is off for its models too: a local one (Qwen3) thinks by default.
+      const local = typeof model !== 'string' && String(model.provider ?? '').startsWith('web-llm')
+      deadline = timeoutSignal(opts.abortSignal, opts.timeoutMs)
+      const result = await generate(model, {
+        system,
+        prompt,
+        ...(noThinking || local ? resolveThinking('none') : {}),
+        ...(maxTokens !== undefined ? { maxOutputTokens: maxTokens } : {}),
+        abortSignal: deadline,
+      })
+      const usage = normalizeUsage(result.usage)
+      opts.onUsage?.(usage)
+      return {
+        text: result.text,
+        cut: result.finishReason === 'length',
+        reasoned: (usage.reasoningTokens ?? 0) > 0 || Boolean(result.reasoningText),
+      }
+    },
+    stopped,
+    // Out of time: a second call would take as long again.
+    final: () => deadline?.aborted === true,
+    onReasoned: opts.onReasoned,
+  })
+  if (!written.text && !written.stopped) opts.onSummaryFailed?.()
+  return written
+}
+
 /**
  * When the transcript grows too long, summarise everything except the last
  * `keepRecent` messages into a single system message (via the model), so the
- * session stays within the model's context window. Returns the same array
- * unchanged when no compression is needed; never throws.
+ * session stays within the model's context window. When the model writes no
+ * summary and the transcript is over `thresholdTokens`, the older part is
+ * shortened without one (`onFallback`); a forced call, a stop and the chars
+ * threshold leave it as it is. Returns the same array unchanged when nothing
+ * was done; never throws.
  */
 export const compressHistory = async (
   messages: StoredMessage[],
@@ -231,24 +305,34 @@ export const compressHistory = async (
     opts.maxInputTokens,
   )
   try {
-    const result = await generate(model, {
-      system: SUMMARY_SYSTEM,
-      prompt: transcript,
-      maxOutputTokens: opts.summaryMaxTokens ?? 400,
-      timeoutMs: opts.timeoutMs,
-      abortSignal: opts.abortSignal,
-    })
-    opts.onUsage?.(normalizeUsage(result.usage))
-    const clean = (result.text || '').trim()
-    if (!clean) return messages
+    const written = await summarise(model, SUMMARY_SYSTEM, transcript, opts, 400)
+    let body = written.text
+    if (!body) {
+      if (written.stopped || opts.force || opts.thresholdTokens === undefined) return messages
+      const earlier = head[0].content.startsWith(SUMMARY_HEAD) ? head[0] : undefined
+      const rest = earlier ? head.slice(1) : head
+      body = fallbackSummary(
+        rest.map((m) => `${m.role}: ${m.content}`),
+        {
+          first: rest.find((m) => m.role === 'user')?.content,
+          earlier: earlier?.content.slice(SUMMARY_HEAD.length),
+          roomTokens: opts.thresholdTokens,
+        },
+      )
+    }
     // The model's summary may drop or bend the runner's records of the turns it folds in: the
     // newest of them are kept after it as they are (and a look-alike it wrote is made harmless).
     const summaryMsg: StoredMessage = {
       role: 'system',
-      content: `Summary of earlier conversation:\n${neutralizeActionRecords(clean)}${carriedActionRecords(head.map((m) => m.content))}`,
+      content: `${SUMMARY_HEAD}${neutralizeActionRecords(body)}${carriedActionRecords(head.map((m) => m.content))}`,
       ts: head[0]?.ts,
     }
-    return [summaryMsg, ...tail]
+    const out = [summaryMsg, ...tail]
+    if (!written.text) {
+      if (messageTokens(out) >= messageTokens(messages)) return messages
+      opts.onFallback?.()
+    }
+    return out
   } catch {
     return messages
   }
@@ -261,10 +345,13 @@ const TRACE_SYSTEM =
   'Summarize these completed agent steps into a compact progress note: what was done, ' +
   'what was found (keep names, numbers and IDs verbatim) and what failed. Plain text only.'
 
+const STEPS_HEAD = /^Summary of \d+ earlier step\(s\): /
+
 /**
  * Fold the oldest entries of a run's step log into one summary entry, keeping
- * the last `keepRecent` verbatim. Returns the input unchanged when it fits the
- * threshold or on any failure; never throws.
+ * the last `keepRecent` verbatim. Without a summary from the model the older
+ * entries are shortened as `compressHistory` shortens a transcript. Returns the
+ * input unchanged when it fits the threshold; never throws.
  */
 export const compactSteps = async (
   done: string[],
@@ -276,20 +363,31 @@ export const compactSteps = async (
   if (!opts.force && estimateTokens(done.join('\n')) <= opts.thresholdTokens) return done
   const head = done.slice(0, done.length - keepRecent)
   try {
-    const result = await generate(model, {
-      system: TRACE_SYSTEM,
-      prompt: newestWithin(
+    const written = await summarise(
+      model,
+      TRACE_SYSTEM,
+      newestWithin(
         head.map((d, i) => `${i + 1}. ${d}`),
         opts.maxInputTokens ?? 1e9,
       ),
-      maxOutputTokens: opts.summaryMaxTokens ?? 600,
-      timeoutMs: opts.timeoutMs,
-      abortSignal: opts.abortSignal,
-    })
-    opts.onUsage?.(normalizeUsage(result.usage))
-    const clean = (result.text || '').trim()
-    if (!clean) return done
-    return [`Summary of ${head.length} earlier step(s): ${clean}`, ...done.slice(head.length)]
+      opts,
+      600,
+    )
+    let body = written.text
+    if (!body) {
+      if (written.stopped || opts.force) return done
+      const earlier = STEPS_HEAD.test(head[0]) ? head[0] : undefined
+      body = fallbackSummary(earlier ? head.slice(1) : head, {
+        earlier: earlier?.replace(STEPS_HEAD, ''),
+        roomTokens: opts.thresholdTokens,
+      })
+    }
+    const out = [`Summary of ${head.length} earlier step(s): ${body}`, ...done.slice(head.length)]
+    if (!written.text) {
+      if (estimateTokens(out.join('\n')) >= estimateTokens(done.join('\n'))) return done
+      opts.onFallback?.()
+    }
+    return out
   } catch {
     return done
   }

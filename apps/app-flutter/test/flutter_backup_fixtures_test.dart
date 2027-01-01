@@ -357,6 +357,47 @@ class GatewaySource extends FakeSource {
   );
 }
 
+/// The same world with two sites with keys: their records in the settings, their values under the
+/// passphrase.
+class SitesSource extends FakeSource {
+  @override
+  Future<Object?> settings() async {
+    final base = (await super.settings())! as Map<String, Object?>;
+    return {
+      ...base,
+      'set': {
+        ...base['set']! as Map<String, Object?>,
+        'egressAllow': 'en.wikipedia.org, api.example.test',
+        'siteKeys': [
+          {
+            'host': 'api.example.test',
+            'headers': ['Authorization'],
+            'bearer': true,
+            'write': true,
+          },
+          {
+            'host': 'hooks.example.test',
+            'headers': ['X-Api-Key'],
+          },
+        ],
+      },
+    };
+  }
+
+  @override
+  Future<KeysPlain> keys() async {
+    final base = await super.keys();
+    return KeysPlain(
+      providers: base.providers,
+      mcpHeaders: base.mcpHeaders,
+      siteHeaders: const {
+        'api.example.test': {'Authorization': 'Bearer FAKE-site-token-not-real-0001'},
+        'hooks.example.test': {'X-Api-Key': 'FAKE-hooks-key-not-real-0001'},
+      },
+    );
+  }
+}
+
 /// The same world with every setting changed, with the role choices and the fine settings of
 /// models: what the web app's guard reads, one answer per setting.
 class EverySettingSource extends ServersSource {
@@ -404,6 +445,7 @@ Future<Map<String, Uint8List>> fixtures() async {
     'v1_servers.zip': await make(3, passphrase: passphrase, source: ServersSource()),
     'v1_gateway.zip': await make(4, passphrase: passphrase, source: GatewaySource()),
     'v1_all.zip': await make(5, source: EverySettingSource()),
+    'v1_sites.zip': await make(6, passphrase: passphrase, source: SitesSource()),
     // The manifest says three chats; the archive has two.
     'damaged.zip': manifestEdited(v1, (m) => (m['contents']! as Map)['chats'] = 3),
     'newer.zip': manifestEdited(v1, (m) => m['version'] = 2),
@@ -415,7 +457,14 @@ void main() {
     final made = await fixtures();
     final builtin = [for (final s in builtinSkills) s.name];
     // Read back by this app first: every part passes its own checks.
-    const whole = ['v1.zip', 'v1_keys.zip', 'v1_servers.zip', 'v1_gateway.zip', 'v1_all.zip'];
+    const whole = [
+      'v1.zip',
+      'v1_keys.zip',
+      'v1_servers.zip',
+      'v1_gateway.zip',
+      'v1_all.zip',
+      'v1_sites.zip',
+    ];
     for (final name in whole) {
       final b = openBackup(made[name]!, builtinSkills: builtin);
       for (final part in [b.chats, b.settings, b.models, b.skills, b.mcp, b.facts, b.lessons]) {

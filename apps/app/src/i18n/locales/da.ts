@@ -217,6 +217,8 @@ const da: Catalog = {
   'tiers.single':
     'Chatten bruger {model} til alt. Disse tre gælder igen, når du vælger “Automatisk” i chatten.',
   'tiers.cheapHint': 'Enkle trin til den laveste pris.',
+  'tiers.thinkingHint': 'Valget i selve chatten går forud.',
+  'tiers.thinkingDevice': 'På denne enhed: bestemt af modellen, ikke her.',
   'tiers.acrossHint':
     'Hver rolle vælges blandt alle dine udbydere: den stærkeste til “Klog”, den bedste pris for kvaliteten til “Afbalanceret”, den billigste til “Hurtig”. Hvert kald går til sin egen udbyder med dens egen nøgle.',
   'tiers.fallback':
@@ -275,6 +277,7 @@ const da: Catalog = {
   'chat.voiceMessage': 'Talebesked',
   'chat.notHere':
     'Denne chat findes ikke på denne enhed. Chats gemmes i den browser, de blev oprettet i: et link til en chat åbner den kun dér.',
+  'chats.stops': 'Der skrives stadig svar. Det stopper dem.',
   'chat.emptyLead':
     'Spørg på et hvilket som helst sprog. Til præcise svar – summer, datoer, at rydde op i en liste – kan jeg køre et lille program.',
   'chat.try1': 'Hvor mange dage er der tilbage af året?',
@@ -439,8 +442,8 @@ const da: Catalog = {
   'voice.sttNone':
     'Ingen af dine udbydere laver tale om til tekst her (Google, OpenAI, OpenRouter og Cloudflare AI Gateway gør).',
   'voice.sttModel': 'Tale-til-tekst-model',
-  'voice.sttSends':
-    'En optagelse sendes til {provider} med din nøgle, kun når du bruger mikrofonen. Den gemmes ikke på enheden, medmindre du sender den som en talebesked.',
+  'voice.sttSound':
+    'Lyden sendes til {provider} med din nøgle, kun når du bruger mikrofonen eller vedhæfter en optagelse. Det, mikrofonen hører, gemmes ikke på enheden.',
   'voice.sttCostOpenai': 'OpenAI tager betaling pr. minut lyd: ca. $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google afregner lyden som input-tokens til modellen (ca. 25 i sekundet); en gratis nøgle har en daglig grænse.',
@@ -453,9 +456,6 @@ const da: Catalog = {
   'voice.engineBrowser': 'Browserens egen taletjeneste',
   'voice.engineBrowserNote':
     'Med browserens tjeneste går din stemme til browserens producent – Google i Chrome, Apple i Safari – ikke til en udbyder, du har tilsluttet.',
-  'voice.messages': 'Talebeskeder',
-  'voice.messagesNote':
-    '{provider} laver en talebesked om til tekst, før assistenten læser den; optagelsen gemmes sammen med dine filer.',
   'voice.readTitle': 'Oplæsning',
   'voice.read': 'En Lyt-knap ved hvert svar',
   'voice.readBy': 'Læses af',
@@ -478,8 +478,8 @@ const da: Catalog = {
     'Svarets tekst sendes til din server, {provider}, hver gang du trykker Lyt.',
   'voice.readSendsGateway':
     'Svarets tekst sendes gennem din Cloudflare AI Gateway, hver gang du trykker Lyt.',
-  'voice.sttSendsGateway':
-    'En optagelse sendes gennem din Cloudflare AI Gateway, kun når du bruger mikrofonen. Den gemmes ikke på denne enhed, medmindre du sender den som talebesked.',
+  'voice.sttSoundGateway':
+    'Lyden sendes gennem din Cloudflare AI Gateway, kun når du bruger mikrofonen eller vedhæfter en optagelse. Det, mikrofonen hører, gemmes ikke på enheden.',
   'voice.sttCostCloudflare':
     'Workers AI afregner pr. minut lyd: cirka $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -505,7 +505,7 @@ const da: Catalog = {
   'voice.unreadable': 'Denne browser kunne ikke læse optagelsen.',
   'voice.tooLong': 'Optagelsen er længere end 5 minutter.',
   'voice.pendingStt':
-    'Tale til tekst er sat til {model}, som endnu ikke er på denne enhed: diktering og talebeskeder er slået fra, indtil den er hentet.',
+    'Tale til tekst er sat til {model}, som endnu ikke er på denne enhed: diktering og tilstanden »På skift« er slået fra, indtil den er hentet.',
   'voice.pendingRead':
     'Oplæsning er sat til {model}, som endnu ikke er på denne enhed: indtil den er hentet, læser enhedens stemmer op.',
   'voice.pendingSetup':
@@ -539,9 +539,19 @@ const da: Catalog = {
   'talk.strict': 'Et mundtligt ja kræver også et tal',
   'talk.strictHint':
     'For at tillade en handling med stemmen skal du sige „ja“ og tallet, du hører.',
+  'talk.bargeIn': 'Afbryd oplæsningen med stemmen',
+  'talk.bargeInHint': 'Med høretelefoner. Fra en højttaler hører assistenten sig selv.',
+  'talk.tasks': 'Flere ting på én gang',
+  'talk.tasksHint':
+    'Op til 3 opgaver arbejder i baggrunden, mens du taler. Hver af dem spørger, før den ændrer noget, og du kan høre, hvordan det går, eller stoppe den. Fra: én ting ad gangen.',
+  'talk.taskTokens': 'Token-budget for opgaverne',
+  'talk.taskTokensHint':
+    'For alle opgaver i en samtale tilsammen. Når det er brugt op, bliver du spurgt, om der skal fortsættes.',
+  'talk.tokens': '{tokens} tokens',
+  'talk.tokensNone': 'Ingen grænse',
   'talk.autopilot': 'Autopilot i samtaler',
   'talk.autopilotHint':
-    'Handlinger kører uden spørgsmål; uigenkaldelige annonceres først. En advarsel vises én gang.',
+    'Handlinger kører uden spørgsmål, også dem, der ikke kan fortrydes. En advarsel vises én gang.',
   'talk.consentTitle': 'Send lyden til {provider}?',
   'talk.consentKept': 'Lyden gemmes ikke. Det sagte bliver til almindelige beskeder i chatten.',
   'talk.consentAllow': 'Tillad og start',
@@ -554,32 +564,9 @@ const da: Catalog = {
   'talk.errorKey': 'Nøglen til {provider} mangler eller blev afvist. Tjek den under „Udbydere“.',
   'talk.errorOffline': 'Du er offline. En samtale kræver forbindelse.',
   'talk.errorStart': 'Samtalen kunne ikke starte.',
-  'talk.sayWrite': 'skrive filen {path}',
-  'talk.sayDelete': 'slette filen {path}',
-  'talk.saySkill': 'læse færdigheden {name} fra serveren {server}',
-  'talk.saySetting': 'ændre indstillingen {label} fra {from} til {to}',
-  'talk.saySettingTo': 'ændre indstillingen {label} til {to}',
-  'talk.sayAction': 'udføre {label}',
-  'talk.sayAddress': 'på {url}',
-  'talk.sayTool': 'bruge værktøjet {tool}',
-  'talk.sayServerTool': 'bruge værktøjet {tool} fra {server}',
-  'talk.sayMore': 'og mere, på skærmen',
-  'talk.sayOn': 'til',
-  'talk.sayOff': 'fra',
-  'talk.saySilence': 'Der har været stille et stykke tid, så jeg holder op med at lytte.',
-  'talk.sayTime': 'Tidsgrænsen er nået, så jeg holder op med at lytte.',
-  'talk.sayStopped': 'Stoppet.',
-  'talk.sayAutopilotOff': 'Autopiloten er slået fra. Hver anmodning om tilladelse venter på dig.',
-  'talk.sayNotReady': 'Jeg er ikke klar endnu.',
-  'talk.sayFailed': 'Det lykkedes ikke.',
-  'talk.sayAnnounce': 'Jeg vil nu {action}. Sig noget, hvis jeg skal spørge først.',
-  'talk.sayMayI': 'Må jeg {action}?',
-  'talk.sayMayICode': 'Må jeg {action}? Sig „ja“ og {code} for at tillade det.',
-  'talk.sayOnScreen': 'Svar venligst på skærmen.',
-  'talk.sayQuestion': '{question} Mulighederne er: {options}.',
-  'talk.sayChoose': 'Vælg en af: {options}.',
-  'talk.stopPhrases': 'stop, hold op, annuller, afbryd',
-  'talk.askPhrases': 'spørg mig, slå autopiloten fra, autopilot fra',
+  'talk.modes':
+    'Hver stemmetilstand tændes med sin egen knap under beskedfeltet. Her kan du se, hvad hver af dem kører på.',
+  'talk.change': 'Skift',
   'set.title': 'Indstillinger',
   'set.back': 'Tilbage til chatten',
   'set.closeConfirm': 'Luk uden at gemme? Det, du har skrevet i formularen, går tabt.',
@@ -621,6 +608,8 @@ const da: Catalog = {
   'set.hosts': 'Webstedets adresse',
   'set.hostsNote':
     '{wildcard} dækker underdomæner. I en browser kan der kun læses fra websteder, der tillader det.',
+  'set.hostsNoteAccess':
+    '{wildcard} dækker underdomæner. Der kan kun læses fra websteder, der tillader det, eller hvor du har tilladt udvidelsen.',
   'set.hostsSecret': 'Det ligner en adgangskode eller en nøgle.',
   'set.onlyAllowed': 'Kun tilladte',
   'set.anySite': 'Alle',
@@ -634,6 +623,52 @@ const da: Catalog = {
   'set.hostsAsk':
     'Er der brug for et websted, der ikke er på listen, spørger assistenten i chatten.',
   'set.siteFromChat': 'tilføjet fra chatten',
+  'set.keyAdd': 'Tilføj en nøgle',
+  'set.keyAddSite': 'Tilføj et websted med nøgle',
+  'set.keySites': 'Websteder med nøgler',
+  'set.keyHeaders': 'Nøgle tilføjet: {names}',
+  'set.keyMissing': 'Nøglen mangler',
+  'set.keyWrites': 'Må ændre data',
+  'set.keyListed': 'Webstedet vises af sig selv på listen over tilladte.',
+  'set.keyHow': 'Hvordan den sendes',
+  'set.keyBearer': 'Bearer-token',
+  'set.keyCustom': 'Egen header',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Gemt',
+  'set.keyReplace': 'Skriv en ny for at erstatte den.',
+  'set.keyPrivate': 'Assistenten ser ikke nøglen. Den sendes kun til {host}.',
+  'set.keyPrivateSite': 'Assistenten ser ikke nøglen. Den sendes kun til dette websted.',
+  'set.keyCors': 'Her virker kun tjenester, der tager imod forespørgsler fra en browser.',
+  'set.keyCorsAccess':
+    'Til en tjeneste, der ikke tager imod forespørgsler fra en browser: Åbn dens websted i en fane, og tillad udvidelsen der.',
+  'set.keyMoreHeader': 'Tilføj endnu en header',
+  'set.keyRemoveHeader': 'Fjern header',
+  'set.keyWrite': 'Tillad ændring af data',
+  'set.keyWriteNote':
+    'Ellers kan assistenten kun læse. Ændringer bekræftes efter chattens sædvanlige regler.',
+  'set.keyDeleteSite': 'Slet websted',
+  'set.keyDelete': 'Slet nøgle',
+  'set.keyDeleteAsk': 'Slet {host}? Nøglen slettes også.',
+  'set.keyDeleteLast':
+    '{host} er det eneste tilladte websted og bliver derfor på listen. Kun nøglen slettes.',
+  'set.keyBadHost': 'Skriv én nøjagtig adresse, f.eks. api.example.com, uden *.',
+  'set.keyHasOne': '{host} har allerede en nøgle.',
+  'set.keyTooMany': 'Højst {max} websteder kan have nøgler.',
+  'set.keyNoToken': 'Skriv tokenet.',
+  'set.keyNoName': 'Skriv headerens navn.',
+  'set.keyBadName': '{name} er ikke et headernavn.',
+  'set.keyRefusedName': 'En browser tillader ikke, at {name} sættes.',
+  'set.keyTwice': '{name} står der to gange.',
+  'set.keyNoValue': 'Skriv headerens værdi.',
+  'set.keyBadValue': 'En værdi er én linje med latinske bogstaver, tal og tegn.',
+  'set.keyManyHeaders': 'Højst {max} headere til ét websted.',
+  'set.keyNotSaved': 'Nøglen kunne ikke gemmes.',
+  'chat.siteBlocked':
+    '{host} svarede ikke browseren. Her virker kun tjenester, der tager imod forespørgsler fra en browser; webstedet kan også være nede.',
+  'chat.siteBlockedAccess':
+    '{host} svarede ikke. Hvis den ikke tager imod forespørgsler fra en browser, så åbn den i en fane, og tillad udvidelsen der; webstedet kan også være nede.',
+  'chat.siteBlockedWrite':
+    'Ændringen kan alligevel være sket: tjek det på webstedet, før du prøver igen.',
   'set.siteListFull':
     'Listen over websteder er fuld, så {host} blev ikke gemt. Assistenten kan læse det indtil videre og spørger igen senere.',
   'set.siteNotSaved':
@@ -656,6 +691,8 @@ const da: Catalog = {
   'legal.terms': 'Vilkår for brug',
   'legal.support': 'Støt projektet',
   'set.deleteAllGo': 'Slet alt',
+  'set.deleteHeld':
+    'Ikke alt er slettet endnu: dine data er stadig i brug. Luk appens andre faner og vinduer, så bliver sletningen færdig af sig selv.',
   'bk.backUpFirst': 'Tag en sikkerhedskopi først',
   'bk.title': 'Sikkerhedskopi',
   'bk.lead':
@@ -696,6 +733,7 @@ const da: Catalog = {
   'bk.made': 'Lavet {date}.',
   'bk.part.chats': 'Chats: {count}',
   'bk.part.settings': 'Indstillinger (dine erstattes)',
+  'bk.part.settingsOver': 'Indstillinger (dem i sikkerhedskopien erstatter dine)',
   'bk.part.models': 'Valgte modeller: {count}',
   'bk.part.skills': 'Færdigheder: {count}',
   'bk.part.mcp': 'MCP-servere: {count}',
@@ -772,8 +810,7 @@ const da: Catalog = {
   'own.errTaken': 'Du har allerede en stemme med det navn.',
   'own.consent':
     'Brug kun din egen stemme eller en, hvis ejer har givet dig lov til at kopiere den.',
-  'own.chatHint':
-    'Eller i chatten: optag en talebesked eller vedhæft en lydfil, og bed om »lav min stemme ud fra dette«.',
+  'own.chatHint': 'Eller i chatten: vedhæft en lydfil, og bed om »lav min stemme ud fra dette«.',
   'own.madeRecord': 'Stemmen {name} lavet ud fra din optagelse på {server}.',
   'own.record': 'Optag',
   'own.stop': 'Stop',
@@ -1088,8 +1125,6 @@ const da: Catalog = {
   'od.sttModel': 'Model på denne enhed',
   'od.sttNote':
     'Din stemme gøres til tekst af Whisper på denne enhed: optagelsen sendes ikke, og det er gratis; teksten går derefter til chattens model som alt, hvad du skriver. Whisper får appens sprog ({language}) og genkender ikke andre: vil du diktere på et andet sprog, så skift appens sprog ({where}) eller vælg en udbyder. Whisper base er hurtigere; Whisper small laver færre fejl (på russisk omkring halvt så mange), men er tre gange så stor at hente og at køre.',
-  'od.messagesNote':
-    'En talebesked gemmes som en fil i dit arbejdsområde og transskriberes på denne enhed, før assistenten planlægger sit svar: optagelsen bliver her, dens tekst går til chattens model.',
   'od.sttMissing': 'modellen er ikke på denne enhed (hent den under Indstillinger → Stemme)',
   'od.sttFailed': 'modellen på denne enhed kunne ikke køre (browseren mangler måske hukommelse)',
   'od.sttTimeout': 'modellen på denne enhed tog for lang tid og blev stoppet',

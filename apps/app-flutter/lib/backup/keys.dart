@@ -49,14 +49,24 @@ class KeyCipher {
 /// The shortest passphrase taken (the app's `PASSPHRASE_MIN`).
 const passphraseMin = 12;
 
-/// What is under the passphrase: each provider key (by its ref: provider, origin, key) and each
-/// MCP server's headers (by the server's name in the backup).
+/// What is under the passphrase: each provider key (by its ref: provider, origin, key), each
+/// MCP server's headers (by the server's name in the backup) and the header values of the sites
+/// with keys (by host; the field is there only when there are any).
 class KeysPlain {
-  const KeysPlain({this.providers = const {}, this.mcpHeaders = const {}});
+  const KeysPlain({
+    this.providers = const {},
+    this.mcpHeaders = const {},
+    this.siteHeaders = const {},
+  });
   final Map<String, Map<String, String>> providers;
   final Map<String, Map<String, String>> mcpHeaders;
+  final Map<String, Map<String, String>> siteHeaders;
 
-  Map<String, Object?> toJson() => {'providers': providers, 'mcpHeaders': mcpHeaders};
+  Map<String, Object?> toJson() => {
+    'providers': providers,
+    'mcpHeaders': mcpHeaders,
+    if (siteHeaders.isNotEmpty) 'siteHeaders': siteHeaders,
+  };
 }
 
 class KeysError implements Exception {
@@ -187,16 +197,22 @@ KeysEnvelope parseKeysEnvelope(Object? value, {required String backupFormat}) {
   return KeysEnvelope(iterations, salt, iv, sealed);
 }
 
-Map<String, Map<String, String>> _stringMaps(Object? v, int maxValue) {
+Map<String, Map<String, String>> _stringMaps(
+  Object? v,
+  int maxValue, {
+  // The longest of the outer and of the inner names.
+  int maxKey = 64,
+  int maxName = 64,
+}) {
   const damaged = KeysError('damaged', 'not the keys of a backup');
   if (v is! Map) throw damaged;
   final out = <String, Map<String, String>>{};
   for (final e in v.entries) {
     final inner = e.value;
-    if (e.key is! String || (e.key as String).length > 64 || inner is! Map) throw damaged;
+    if (e.key is! String || (e.key as String).length > maxKey || inner is! Map) throw damaged;
     final m = <String, String>{};
     for (final f in inner.entries) {
-      if (f.key is! String || (f.key as String).length > 64) throw damaged;
+      if (f.key is! String || (f.key as String).length > maxName) throw damaged;
       if (f.value is! String || (f.value as String).length > maxValue) throw damaged;
       m[f.key as String] = f.value as String;
     }
@@ -239,7 +255,9 @@ Future<KeysPlain> decryptKeys(
   } on FormatException {
     throw const KeysError('damaged', 'not JSON');
   }
-  if (value is! Map || !_exactly(value, const {'providers', 'mcpHeaders'})) {
+  final siteHeaders = value is Map && value.containsKey('siteHeaders');
+  if (value is! Map ||
+      !_exactly(value, {'providers', 'mcpHeaders', if (siteHeaders) 'siteHeaders'})) {
     throw const KeysError('damaged', 'not the keys of a backup');
   }
   return KeysPlain(
@@ -248,6 +266,10 @@ Future<KeysPlain> decryptKeys(
     // `checkKeys`'.
     providers: _stringMaps(value['providers'], 131072),
     mcpHeaders: _stringMaps(value['mcpHeaders'], 8192),
+    // By host (at most 253 characters) and header name (at most 100).
+    siteHeaders: siteHeaders
+        ? _stringMaps(value['siteHeaders'], 8192, maxKey: 253, maxName: 100)
+        : const {},
   );
 }
 

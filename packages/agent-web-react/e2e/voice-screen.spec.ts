@@ -10,12 +10,9 @@ import { expect, test } from './test.ts'
 // (fixtures/voice-page.ts); no provider and no audio of it.
 
 const PREINSTALLED_CHROMIUM = '/opt/pw-browsers/chromium'
-// The fake microphone is for the message box's recording alone.
 test.use({
-  permissions: ['microphone'],
   launchOptions: {
     ...(existsSync(PREINSTALLED_CHROMIUM) ? { executablePath: PREINSTALLED_CHROMIUM } : {}),
-    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
   },
 })
 
@@ -292,6 +289,7 @@ test('a conversation starts from the tap alone: the dialog, then Start inside it
 
   await entry(page).click()
   await dialog(page).getByText('Recognition and speech').click()
+  await page.waitForTimeout(750)
   await dialog(page).getByRole('button', { name: L.beginAsking }).click()
   await expect(dialog(page)).toBeHidden()
   await expect(chip(page)).toBeVisible()
@@ -302,6 +300,7 @@ test('a conversation starts from the tap alone: the dialog, then Start inside it
 test('Start turns autopilot on; the badge switches it off', async ({ page }) => {
   await open(page, { options: { warnAutopilot: true } })
   await entry(page).click()
+  await page.waitForTimeout(750)
   await dialog(page).getByRole('button', { name: L.begin, exact: true }).click()
   await page.getByRole('button', { name: L.autopilotOff }).click()
   await expect(page.locator('.awr-voiceauto')).toHaveCount(0)
@@ -309,14 +308,13 @@ test('Start turns autopilot on; the badge switches it off', async ({ page }) => 
   await expect(chip(page)).toBeVisible()
 })
 
-test('without a dialog the header’s button starts inside its own tap, and Retry too', async ({
-  page,
-}) => {
+test('without a dialog the button starts inside its own tap, and Retry too', async ({ page }) => {
   await open(page, { options: { confirm: false } })
   await entry(page).click()
   await expect(chip(page)).toBeVisible()
   await set(page, { microphone: 'off', status: 'idle', problem: 'network' })
   await expect(chip(page)).toHaveCount(0)
+  await page.waitForTimeout(750)
   await page.getByRole('button', { name: L.retry }).click()
   await expect(chip(page)).toBeVisible()
   await set(page, { microphone: 'off', status: 'idle', problem: 'lost' })
@@ -324,6 +322,53 @@ test('without a dialog the header’s button starts inside its own tap, and Retr
   await expect(bar(page)).toHaveCount(0)
   await expect(box(page)).toBeVisible()
   expect(await calls(page)).toEqual(['start - false in click', 'start - false in click', 'dismiss'])
+})
+
+test('guard: the second tap of a double one starts nothing and allows nothing', async ({
+  page,
+}) => {
+  // Twice where the button is: at once, and after the moment is over.
+  const middle = async (button: Locator): Promise<[number, number]> => {
+    const at = (await button.boundingBox())!
+    return [at.x + at.width / 2, at.y + at.height / 2]
+  }
+  const tapsOnce = async (button: Locator, call: string) => {
+    await expect(button).toBeVisible()
+    const [x, y] = await middle(button)
+    const before = await calls(page)
+    await page.mouse.click(x, y)
+    expect(await calls(page)).toEqual(before)
+    await page.waitForTimeout(800)
+    await page.mouse.click(x, y)
+    await expect.poll(() => calls(page)).toEqual([...before, call])
+  }
+  await open(page, { options: { warnAutopilot: true } })
+  await entry(page).click()
+  await tapsOnce(
+    dialog(page).getByRole('button', { name: L.begin, exact: true }),
+    'start - true in click',
+  )
+  await set(page, { approval: APPROVAL })
+  await tapsOnce(page.getByRole('button', { name: L.allow, exact: true }), 'answer a1 allow')
+  await set(page, { overheard: { id: 'o1', text: 'not for it' } })
+  await tapsOnce(
+    page.locator('.awr-voiceoverheard').getByRole('button', { name: defaultLabels.send }),
+    'send o1',
+  )
+  await set(page, { overheard: undefined, microphone: 'off', status: 'idle', problem: 'network' })
+  await tapsOnce(page.getByRole('button', { name: L.retry }), 'start - true in click')
+})
+
+test('guard: a double tap on Close, after a conversation failed, begins none', async ({ page }) => {
+  await open(page, { options: { confirm: false } })
+  const at = (await entry(page).boundingBox())!
+  await set(page, { microphone: 'off', status: 'idle', problem: 'lost' })
+  // Long after it failed: the message box waited under the bar.
+  await page.waitForTimeout(1000)
+  await page.getByRole('button', { name: defaultLabels.close, exact: true }).click()
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2)
+  await page.waitForTimeout(100)
+  expect(await calls(page)).toEqual(['dismiss'])
 })
 
 test('a dialog open when a conversation begins does not come back after it', async ({ page }) => {
@@ -380,9 +425,337 @@ test('the focus follows the views, never into the message box by itself', async 
   await expect.poll(() => focused(page)).toContain('awr-voiceentry')
 })
 
+const talkSend = (page: Page) => page.locator('.awr-composer2 .awr-toolbar > .awr-sendbtn')
+const sendButton = (page: Page) =>
+  page.getByRole('button', { name: defaultLabels.send, exact: true })
+const voiceCommand = (page: Page) => page.getByRole('option', { name: /^\/voice/ })
+const FILE = { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('a note') }
+
+/** Which of the two icons shows, by what is seen: their opacity. */
+const icons = (page: Page) =>
+  page.evaluate(() =>
+    window.e2eDom
+      .all('.awr-sendswap > span')
+      .map((el) => Math.round(Number(getComputedStyle(el).opacity) * 10) / 10),
+  )
+
+test('the button at the end of an empty box starts a conversation, and is Send over anything else', async ({
+  page,
+}) => {
+  for (const [width, height] of [
+    [390, 844],
+    [1440, 900],
+  ]) {
+    await resize(page, width!, height!)
+    await open(page)
+    const button = talkSend(page)
+    await expect(button).toHaveAccessibleName(L.title)
+    await expect(button).toHaveClass(/awr-voiceentry/)
+    await expect(button).toBeEnabled()
+    await expect(sendButton(page)).toHaveCount(0)
+    await expect.poll(() => icons(page)).toEqual([0, 1])
+    // The header has no way in of its own.
+    await expect(page.locator('.awr-chat__header .awr-voiceentry')).toHaveCount(0)
+
+    // Enter in an empty box starts nothing.
+    await box(page).press('Enter')
+    await expect(dialog(page)).toBeHidden()
+    expect(await calls(page)).toEqual([])
+
+    // Typed: Send, in the same place, and nothing moved.
+    await button.evaluate((el) => el.setAttribute('data-e2e', 'the-one'))
+    const kept = ['.awr-toolbar > .awr-sendbtn', '.awr-toolbar > .awr-iconbtn']
+    const before = await places(page, kept)
+    await box(page).fill('hello')
+    await expect(button).toHaveAccessibleName(defaultLabels.send)
+    await expect(button).not.toHaveClass(/awr-voiceentry/)
+    await expect(button).toHaveAttribute('data-e2e', 'the-one')
+    await expect.poll(() => icons(page)).toEqual([1, 0])
+    expect(await places(page, kept)).toEqual(before)
+    await box(page).fill('   ')
+    await expect(button).toHaveAccessibleName(L.title)
+
+    // Attached: Send too. The focus stays on the button through both changes.
+    await button.focus()
+    await page.locator('.awr-composer2 input[type="file"]').setInputFiles(FILE)
+    await expect(button).toHaveAccessibleName(defaultLabels.send)
+    await expect.poll(() => focused(page)).toContain('awr-sendbtn')
+    await page.getByRole('button', { name: defaultLabels.remove(FILE.name) }).click()
+    await expect(button).toHaveAccessibleName(L.title)
+
+    // After a message was sent and answered it is the conversation's again.
+    await box(page).fill('take December only')
+    await box(page).press('Enter')
+    await expect(page.locator('.awr-msg--assistant').last()).toContainText('Понял')
+    await expect(button).toHaveAccessibleName(L.title)
+    expect(await calls(page)).toEqual([])
+  }
+})
+
+test('a press meant for Stop or Send never starts a conversation', async ({ page }) => {
+  await page.clock.install()
+  await page.goto(server.url)
+  await page.waitForFunction(() => Boolean(window.voice))
+  // The page's time stands still from here: it passes only as the test says.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  // The host leaves the state alone, so that each start is one more line of `calls`.
+  await page.evaluate(() => window.voice.mount({ manual: true, options: { confirm: false } }))
+  const button = talkSend(page)
+  const starts = async () => (await calls(page)).length
+  const hold = () => page.evaluate(() => window.voice.hold())
+  const release = () => page.evaluate(() => window.voice.release())
+  const run = async () => {
+    await hold()
+    await box(page).fill('take December only')
+    await box(page).press('Enter')
+    await expect(button).toHaveAccessibleName(defaultLabels.stop)
+  }
+  // The run needs the page's timers to end: they go on in small steps, so that the pause after the
+  // change has barely begun when this returns.
+  const ended = () =>
+    expect
+      .poll(async () => (await page.clock.runFor(10), button.getAttribute('aria-label')))
+      .toBe(L.title)
+  const over = async () => {
+    await release()
+    await ended()
+  }
+
+  // An empty box at page load: at once.
+  await button.click()
+  expect(await starts()).toBe(1)
+
+  // Stop, pressed just as the run ended by itself: nothing, and the button is as ever.
+  await run()
+  await over()
+  await button.click()
+  await button.focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press(' ')
+  expect(await starts()).toBe(1)
+  await expect(button).toBeEnabled()
+  await expect(button).toBeFocused()
+  await page.clock.runFor(600)
+  await button.click()
+  expect(await starts()).toBe(1)
+  await page.clock.runFor(100)
+  await button.click()
+  expect(await starts()).toBe(2)
+  await button.press('Enter')
+  expect(await starts()).toBe(3)
+
+  // Send pressed twice, the run over at once.
+  await box(page).fill('take December only')
+  await button.click()
+  await ended()
+  await button.click()
+  expect(await starts()).toBe(3)
+
+  // A press begun on Stop never counts, however late it is let go: a pointer's, then a key's.
+  for (const [down, up] of [
+    [() => page.mouse.down(), () => page.mouse.up()],
+    [() => page.keyboard.down(' '), () => page.keyboard.up(' ')],
+  ]) {
+    await run()
+    await button.hover()
+    await button.focus()
+    await down!()
+    await over()
+    await page.clock.runFor(1000)
+    await up!()
+    expect(await starts()).toBe(3)
+  }
+
+  // Enter held down on Stop repeats on the button it turned into: nothing.
+  await run()
+  await button.focus()
+  await page.keyboard.down('Enter')
+  await over()
+  await page.clock.runFor(1000)
+  await page.keyboard.down('Enter')
+  await page.keyboard.up('Enter')
+  expect(await starts()).toBe(3)
+
+  // "/voice" is a command of its own, not a press on the button: at once.
+  await run()
+  await over()
+  await box(page).fill('/voice')
+  await box(page).press('Enter')
+  expect(await starts()).toBe(4)
+})
+
+test('"toolbar": a button of its own beside the turn by turn button; Send stays Send', async ({
+  page,
+}) => {
+  await open(page, { options: { buttonPlace: 'toolbar' }, turns: true })
+  const own = page.locator('.awr-toolbar > .awr-voiceentry')
+  await expect(own).toHaveAccessibleName(L.title)
+  await expect(talkSend(page)).toHaveAccessibleName(defaultLabels.send)
+  await expect(talkSend(page)).toBeDisabled()
+  expect(await own.evaluate((el) => el.previousElementSibling?.getAttribute('aria-label'))).toBe(
+    defaultLabels.turns.title,
+  )
+  await box(page).fill('hello')
+  await expect(own).toBeVisible()
+  await own.click()
+  await expect(dialog(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect.poll(() => focused(page)).toContain('awr-voiceentry')
+})
+
+/** The model's name on the toolbar: what it says, and whether it is cut. */
+const chipOf = (page: Page) =>
+  page.evaluate(() => {
+    const el = window.e2eDom.all('.awr-popwrap--model .awr-tchip__label')[0]!
+    return { said: el.textContent, cut: el.scrollWidth > el.clientWidth + 1 }
+  })
+
+test('the button cuts no name on the toolbar: narrow, large text, long model names', async ({
+  page,
+}) => {
+  test.slow()
+  const long = 'A model with a very long name'
+  const models = [
+    { label: 'Example AI · Auto', shortLabel: 'Auto', options: [], value: '' },
+    { label: `Example AI · ${long} 2.5`, shortLabel: long, options: [], value: '' },
+  ]
+  // A step of 20 px: whatever the font, some width is where one more button would cut the name.
+  const sizes: [number, number][] = [320, 340, 360, 380, 400, 420, 440, 460].map((w) => [w, 844])
+  sizes.push([568, 320], [844, 390])
+  let movedIntoSend = 0
+  for (const model of models)
+    for (const font of ['', '28px']) {
+      const chip: Record<string, { said: string | null; cut: boolean }[]> = {}
+      // 'header' is the message box without the button: the measure of the other two.
+      for (const buttonPlace of ['header', 'send', 'toolbar'] as const) {
+        await resize(page, ...sizes[0]!)
+        await open(page, {
+          dictation: true,
+          options: { buttonPlace },
+          turns: true,
+          chat: {
+            composer: { model },
+            ...(font ? { style: { '--awr-font-size': font } as never } : {}),
+          },
+        })
+        chip[buttonPlace] = []
+        for (const [width, height] of sizes) {
+          await resize(page, width, height)
+          await settle(page)
+          chip[buttonPlace]!.push(await chipOf(page))
+          if (buttonPlace === 'header') continue
+          await expect(page.locator('.awr-composer2 .awr-voiceentry')).toHaveCount(1)
+          if (buttonPlace === 'toolbar')
+            movedIntoSend += await page
+              .locator('.awr-composer2 .awr-sendbtn.awr-voiceentry')
+              .count()
+        }
+      }
+      expect(chip.send, `${model.shortLabel} ${font}`).toEqual(chip.header)
+      sizes.forEach(([width, height], n) => {
+        const at = `${model.shortLabel}, ${width}x${height} ${font}`
+        if (!chip.header![n]!.cut) expect(chip.toolbar![n]!.cut, at).toBe(false)
+      })
+    }
+  expect(movedIntoSend).toBeGreaterThan(0)
+})
+
+test('"/voice" starts it inside the person’s own Enter, pick or tap', async ({ page }) => {
+  await open(page, { options: { confirm: false } })
+  const end = () => page.getByRole('button', { name: L.end, exact: true }).click()
+
+  // The list names it, with the words of the language.
+  await box(page).fill('/')
+  await expect(voiceCommand(page)).toContainText(defaultLabels.commandDescriptions.voice)
+  await box(page).fill('/voi')
+  await box(page).press('Enter')
+  await expect(chip(page)).toBeVisible()
+  expect(await calls(page)).toEqual(['start - false in keydown'])
+  await end()
+  await expect(box(page)).toHaveValue('')
+
+  await box(page).fill('/voi')
+  await voiceCommand(page).click()
+  await expect(chip(page)).toBeVisible()
+  await end()
+
+  // Typed whole, the list closed by the space, and sent with the button.
+  await box(page).fill('/voice ')
+  await sendButton(page).click()
+  await expect(chip(page)).toBeVisible()
+  await end()
+  expect((await calls(page)).filter((c) => c.startsWith('start'))).toEqual([
+    'start - false in keydown',
+    'start - false in click',
+    'start - false in click',
+  ])
+  // Not a message of the chat.
+  await expect(page.locator('.awr-msg--user')).toHaveCount(0)
+})
+
+test('"/voice" is offered only while the button is', async ({ page }) => {
+  // Talking, with the message box brought back: no command, and Send is Send.
+  await open(page, { state: { microphone: 'on', status: 'listening' } })
+  await page.getByRole('button', { name: L.text, exact: true }).click()
+  await expect(talkSend(page)).toHaveAccessibleName(defaultLabels.send)
+  await box(page).fill('/')
+  await expect(page.getByRole('option', { name: /^\/compact/ })).toBeVisible()
+  await expect(voiceCommand(page)).toHaveCount(0)
+
+  // Put off by the host: the button is off and the command is not there.
+  await open(page, { options: { disabled: true } })
+  await expect(talkSend(page)).toHaveAccessibleName(L.title)
+  await expect(talkSend(page)).toBeDisabled()
+  await box(page).fill('/')
+  await expect(voiceCommand(page)).toHaveCount(0)
+})
+
+test('the focus goes to the conversation from the button and from "/voice", and back', async ({
+  page,
+}) => {
+  const end = page.getByRole('button', { name: L.end, exact: true })
+  for (const [width, height, view] of [
+    [390, 844, 'awr-voicescreen'],
+    [1440, 900, 'awr-voicebar'],
+  ] as const) {
+    await resize(page, width, height)
+    await open(page)
+    // By keyboard: the button, the dialog, Start.
+    await talkSend(page).focus()
+    await page.keyboard.press('Enter')
+    await dialog(page).getByRole('button', { name: L.begin, exact: true }).press('Enter')
+    await expect.poll(() => focused(page)).toContain(view)
+    await end.press('Enter')
+    await expect.poll(() => focused(page)).toContain('awr-voiceentry')
+
+    // By the command.
+    await box(page).fill('/voice')
+    await box(page).press('Enter')
+    await dialog(page).getByRole('button', { name: L.begin, exact: true }).press('Enter')
+    await expect.poll(() => focused(page)).toContain(view)
+    await end.press('Enter')
+    await expect.poll(() => focused(page)).toContain('awr-voiceentry')
+  }
+})
+
+test('with a draft the focus comes back beside Send, never onto it', async ({ page }) => {
+  await open(page, { options: { confirm: false } })
+  await box(page).fill('/voice')
+  await box(page).press('Enter')
+  await expect(bar(page)).toBeVisible()
+  await page.getByRole('button', { name: L.text, exact: true }).click()
+  await box(page).fill('half a thought')
+  await page.getByRole('button', { name: L.end, exact: true }).press('Enter')
+  await expect
+    .poll(() => page.evaluate(() => window.e2eDom.active()?.getAttribute('aria-label')))
+    .toBe(defaultLabels.attach)
+  await expect(page.locator('.awr-msg--user')).toHaveCount(0)
+})
+
 test('the draft is kept through the screen, the text view and the end', async ({ page }) => {
   await resize(page, 390, 844)
-  await open(page, { options: { confirm: false } })
+  // With a draft in the box the button in Send's place is Send: its own button here.
+  await open(page, { options: { confirm: false, buttonPlace: 'toolbar' } })
   await box(page).fill('half a thought')
   await entry(page).click()
   await expect(screen(page)).toBeVisible()
@@ -407,7 +780,7 @@ test('the draft is kept through the screen, the text view and the end', async ({
 test('on a wide chat the bar stands in the message box’s place; "Text" brings the box back', async ({
   page,
 }) => {
-  await open(page, { options: { confirm: false } })
+  await open(page, { options: { confirm: false, buttonPlace: 'toolbar' } })
   await box(page).fill('a draft')
   await entry(page).click()
   await expect(bar(page)).toBeVisible()
@@ -432,6 +805,7 @@ test('a request for approval is answered by its own buttons', async ({ page }) =
   await open(page, { state: { microphone: 'on', status: 'listening' } })
   await set(page, { approval: APPROVAL })
   await expect(screen(page).getByText('yes, create it')).toBeVisible()
+  await page.waitForTimeout(750)
   await page.getByRole('button', { name: L.allow, exact: true }).click()
   await expect(page.locator('.awr-voiceask')).toHaveCount(0)
   await set(page, { approval: { ...APPROVAL, id: 'a2' } })
@@ -526,42 +900,16 @@ test('the indicator stays in view over a side panel and with a header of the hos
   }
 })
 
-test('the message box’s own microphones stop when a conversation starts', async ({
-  page,
-  context,
-}) => {
-  await context.addInitScript(() => {
-    const tracks: MediaStreamTrack[] = []
-    const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
-    navigator.mediaDevices.getUserMedia = async (c) => {
-      const stream = await real(c)
-      tracks.push(...stream.getTracks())
-      return stream
-    }
-    Object.defineProperty(window, 'e2eTracks', { value: tracks })
-  })
-  const live = () =>
-    page.evaluate(
-      () =>
-        (window as unknown as { e2eTracks: MediaStreamTrack[] }).e2eTracks.filter(
-          (t) => t.readyState === 'live',
-        ).length,
-    )
+test('the message box’s own dictation stops when a conversation starts', async ({ page }) => {
   await open(page, {
     dictation: true,
-    chat: { composer: { voiceMessage: true } },
-    options: { confirm: false },
+    // Over the box's own microphone the button in Send's place is Send: its own button here.
+    options: { confirm: false, buttonPlace: 'toolbar' },
   })
   await page.getByRole('button', { name: defaultLabels.dictate }).click()
   await expect.poll(() => calls(page)).toEqual(['dictation on'])
   await entry(page).click()
   await expect.poll(() => calls(page)).toContain('dictation off')
-  await page.getByRole('button', { name: L.end, exact: true }).click()
-
-  await page.getByRole('button', { name: defaultLabels.recordVoiceMessage }).click()
-  await expect.poll(live).toBe(1)
-  await entry(page).click()
-  await expect.poll(live).toBe(0)
 })
 
 for (const theme of ['dark', 'light'] as const) {
@@ -1151,8 +1499,11 @@ test.describe('touch', () => {
       await resize(page, width!, height!)
       const at = `${width}x${height}`
       expect(await small(), `entry ${at}`).toEqual([])
+      // The button stands where End was a moment ago.
+      await page.waitForTimeout(750)
       await entry(page).click()
       expect(await small(), `dialog ${at}`).toEqual([])
+      await page.waitForTimeout(750)
       await dialog(page).getByRole('button', { name: L.begin, exact: true }).click()
       expect(await small(), `talking ${at}`).toEqual([])
       await set(page, { approval: APPROVAL })

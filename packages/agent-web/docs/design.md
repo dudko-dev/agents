@@ -332,6 +332,17 @@ It waits a little
 for a stopped run (`stopWaitMs`), because "stopped, and this was already done" is the answer the
 person needs. It keeps no timer beyond that wait: when to speak of the news is the host's decision.
 
+Schedules (`createSchedules`) are a layer over the board too. The engine is one source in both cores and
+knows neither: a board, a store and a clock are handed in. A firing is claimed before it is done, so a
+crash loses one instead of doing it twice: a mail not sent is noticed, a mail sent twice cannot be taken
+back. For the same reason what was missed is told and not caught up. A report is a template over the
+board, since it is asked for every few minutes and must cost nothing. The rights of a run are a list of
+tools beside the chat's own rules (`toolGrant`), not a mode: it can only narrow, so a mistake in it asks
+too often instead of too rarely. The one widening is said apart and by the host (`toolGrantApproved`): a
+person who read the card with that list said yes, so asking them again each time would be asking what
+they answered. It reaches no rule, no card that must be shown and no tool beyond the list, and it is made
+by running the call past autopilot's own decision, so a new reason to ask holds without being listed.
+
 A message to a graph is read by several models: each node at work and the graph editor. Told "it wins
 over the goal and the plan", each did what it asked - one "also mail Bob" was two mails, three with
 the editor's node. So a node has wording of its own (change your own task, start nothing new) and the
@@ -524,6 +535,15 @@ compaction is decided on all three together against `thresholdRatio`
 (default **85%**) of the window - late enough not to throw away context early,
 early enough that the answer and a step's growth still fit; a host-set
 `thresholdTokens` wins but is never allowed past 95% of the model's own window.
+The share alone does not say that the answer fits: in a small window, or with
+deep thinking, the next call's output is most of what is left. So the automatic
+threshold is also held to the window minus the stages' output cap and thoughts
+(at most half the window), and compaction, which rewrites the cached prefix,
+starts no earlier than that needs. A summariser that writes nothing does not
+leave a run without compaction: the older part is cut to a short text that says
+so, without a model (`memory/compaction-shared.ts`, shared with the Node
+package). That text is for what the run sends: the store keeps the whole, and a
+later run summarises it.
 Under tool search only a few definitions are sent at a time, so the tools count
 as a bounded allowance instead of the whole catalogue. The summariser's own input
 is capped at 60% of the window, so compacting can never itself overflow.
@@ -1072,12 +1092,12 @@ on test data" writes a file and claims an output; with it the run is a visible t
   forget to remove. The alternatives all start from a full environment and subtract:
   `node:vm` shares the heap and intrinsics with the host and is documented as not a
   security mechanism; `isolated-vm` is a native addon (a build step per platform, no
-  browser, and it has needed maintenance rescue more than once); a sandboxed `<iframe>`
+  browser); a sandboxed `<iframe>`
   or a bare Web Worker runs the browser's real engine with `fetch`, timers and
   same-origin storage to be stripped one by one, differs from Node's semantics, and has
   no memory limit at all; a child process is Node-only and inherits the user's file
   system and network unless an OS sandbox is added. QuickJS-in-wasm is the same engine,
-  the same language level and the same limits in Node and in every browser, in one MIT
+  the same language level and the same limits in Node and in every browser, in one
   package (`quickjs-emscripten`) of about 0.5 MB of wasm.
 - **Why a worker as well.** The interrupt handler stops JavaScript at loop edges and
   calls; it cannot stop one long native call (a loop of `indexOf` over a large string
@@ -1920,19 +1940,20 @@ So the runner appends its own account, `[done: …]`, to the stored answer. Why 
 ## Whose call a model request is: a mark on the options
 
 A host watches its model with middleware around ONE object that every run shares, and needs the run
-of each failed call (to tell the right chat). The ways that were considered:
+of each failed call (to tell the right chat). The agent puts a mark on the call's options. Other
+ways do not work:
 
 - **`providerOptions` or a header** - both travel: a gateway forwards the options of providers it
   does not know, so the ids would leave the page unless every provider stripped them.
 - **A model object per run** - the host owns the model and wraps it itself; the agent cannot give it
   another one without the host's knowledge.
 - **A context that follows asynchronous code** (`AsyncLocalStorage`) - the browser has none.
-- **A mark on the call's options** (`Symbol.for`, in `model-run.ts`) - chosen. Each call site hands
-  the SDK the same model in a wrapper made for that one call, whose `transformParams` adds the
-  symbol to the options; the host's middleware, inside, sees it. A symbol key is not written by
-  `JSON.stringify` or `structuredClone` and no provider reads it, and it survives the SDK's retries
-  because every attempt goes through the same wrapper. Each provider's requests are tested to
-  carry nothing of the run.
+
+**The mark** is a symbol (`Symbol.for`, in `model-run.ts`). Each call site hands the SDK the same
+model in a wrapper made for that one call, whose `transformParams` adds the symbol to the options;
+the host's middleware, inside, sees it. A symbol key is not written by `JSON.stringify` or
+`structuredClone` and no provider reads it, and it survives the SDK's retries because every attempt
+goes through the same wrapper. Each provider's requests are tested to carry nothing of the run.
 
 The wrapper is made at the call, never stored: the run's model objects stay the ones the host gave,
 so what compares them or reads their settings (a tier's model, a WebLLM model's window) is

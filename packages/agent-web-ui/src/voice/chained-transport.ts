@@ -7,6 +7,7 @@ import {
   type VoiceFrame,
 } from './endpointer.js'
 import type { TranscribeAudio } from './recognizer.js'
+import { createOpeningGuard, OPENING_GUARD_MS } from './opening.js'
 import { MicError, startRecording, type RecordedAudio, type Recording } from './record.js'
 import { createSentenceSegmenter } from './sentences.js'
 import { languageOfText, speakableText } from './speak.js'
@@ -45,7 +46,14 @@ export interface VoiceInput {
 
 export interface ChainedTransportOptions extends Pick<
   SpeechQueueOptions,
-  'synthesize' | 'speak' | 'createAudio' | 'objectUrl' | 'bargeInMs'
+  | 'synthesize'
+  | 'speak'
+  | 'createAudio'
+  | 'objectUrl'
+  | 'bargeInMs'
+  | 'bargeInVoicedMs'
+  | 'fadeOutMs'
+  | 'setTimer'
 > {
   inputs: VoiceInput | readonly VoiceInput[]
   /** The speech-to-text call. */
@@ -60,10 +68,41 @@ export interface ChainedTransportOptions extends Pick<
   ) => AsyncIterable<string>
   /** The person's language (BCP-47): a hint for recognition, and the voice for texts in its script. */
   lang?: string
+  /**
+   * What stops what is being said when somebody speaks over it: their sound, once it is long enough
+   * (`'sound'`, the default), or nothing by itself (`'words'`): every utterance over it is written
+   * down, and the host stops it (`interrupt`) when the words say so - an echo that the recognizer
+   * makes nothing of stops nothing. For a host that reads texts (`say`).
+   */
+  stopOn?: 'sound' | 'words'
   /** When an utterance ends. */
   endpointer?: EndpointerOptions
+  /**
+   * The first this many ms the assistant is heard in a conversation, its own sound cannot
+   * interrupt it: the browser's echo canceller has not settled yet. What the owner's microphone
+   * hears meanwhile is not taken for speech (default 2500; 0: none).
+   */
+  openingGuardMs?: number
   /** A monotonic clock in ms (default `performance.now`; tests). */
   now?: () => number
+}
+
+/** After the microphone was opened again (`mute(false)`) the echo canceller settles anew. */
+const REOPEN_GUARD_MS = 800
+/** With `stopOn: 'words'`: a sentence that ended this long before an utterance began is "just before". */
+const JUST_BEFORE_MS = 1500
+
+/** A chained transport whose microphone can be closed for a while. */
+export interface ChainedTransport extends VoiceTransport {
+  /**
+   * Close the microphone, or open it again: while closed nothing is heard, recorded or kept, and
+   * what was heard of an utterance that had not ended is dropped. Of an open session. A detector
+   * with `pause`/`resume` lets the device's microphone go meanwhile. Rejects when it cannot be had
+   * again.
+   */
+  mute(on: boolean): Promise<void>
+  /** `fade`: what is being said dies away (`fadeOutMs`), as when somebody speaks over it. */
+  interrupt(options?: { fade?: boolean }): void
 }
 
 /** In quiet a new recording is started this often: how much of it an utterance can bring along. */
@@ -93,11 +132,14 @@ const microphone = () => {
   }
   return {
     record: () => startRecording({ getUserMedia: async () => (await (stream ??= open())).clone() }),
-    close: () =>
+    close: () => {
+      // The next recording asks for the microphone anew.
       void stream?.then(
         (s) => s.getTracks().forEach((t) => t.stop()),
         () => {},
-      ),
+      )
+      stream = undefined
+    },
   }
 }
 
@@ -114,13 +156,14 @@ interface Turn {
  * `respond` -> its sentences -> `synthesize` (or a browser voice, `speak`). Works with any
  * provider of each; the answer starts after its first sentence, not after its last.
  */
-export const createChainedTransport = (options: ChainedTransportOptions): VoiceTransport => {
+export const createChainedTransport = (options: ChainedTransportOptions): ChainedTransport => {
   const inputs = [options.inputs].flat() as VoiceInput[]
   // Nobody is taken for the owner by an omission.
   if (inputs.length > 1 && inputs.some((i) => i.source !== 'owner' && i.source !== 'other'))
     throw new TypeError('createChainedTransport: with several inputs each needs its source')
   const now = options.now ?? (() => performance.now())
   const bargeInMs = options.bargeInMs ?? BARGE_IN_MS
+  const byWords = options.stopOn === 'words'
   let session: ReturnType<typeof listen> | undefined
 
   const listen = (handlers: VoiceTransportHandlers, echoGuardMs: number) => {
@@ -131,9 +174,13 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
     let ids = 0
     let held = false
     let turn: Turn | undefined
+    let openingGuard = createOpeningGuard(options.openingGuardMs)
+    let muted = false
     /** Utterances of others waiting for their answer. */
     const waiting: { text: string; source: VoiceSource }[] = []
     const closed = () => closing.signal.aborted
+    /** With `byWords`: the last sentences that sounded, and when each was last heard. */
+    let sounded: { text: string; at: number }[] = []
 
     const queue = createSpeechQueue({
       ...options,
@@ -244,7 +291,7 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
       const source: VoiceSource = (input.source ?? 'owner') === 'owner' ? 'owner' : 'other'
       const mic = input.record ? undefined : microphone()
       const record = input.record ?? mic!.record
-      const endpointer = createEndpointer(options.endpointer)
+      let endpointer = createEndpointer(options.endpointer)
       /** What runs now, the oldest first: in quiet two for a moment, so that none begins too late. */
       let takes: Take[] = []
       /** The recordings of utterances that ended, until they have stopped: `close` lets them go. */
@@ -255,7 +302,18 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
       /** Sound before this must not be read with an utterance that began after it. */
       let clean = -Infinity
       let utterance:
-        | { id: string; at: number; take?: Take; over: boolean; turn?: Turn; bargedIn: boolean }
+        | {
+            id: string
+            at: number
+            take?: Take
+            over: boolean
+            turn?: Turn
+            bargedIn: boolean
+            /** It was long enough to stop the agent, and had no voice in it. */
+            doubted: boolean
+            /** With `byWords`: the sentences that sounded while it was heard, or just before. */
+            under: Set<string>
+          }
         | undefined
       /** Recognition in order: the second utterance never answers before the first. */
       let reading: Promise<void> = Promise.resolve()
@@ -276,8 +334,8 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
             take.from = now()
           },
           (err) => {
-            // While it opens, `open` rejects with it.
-            if (opened && !closed()) handlers.onError(err, { fatal: true })
+            // While it opens, `open` rejects with it. A take that was let go may fail.
+            if (opened && !closed() && takes.includes(take)) handlers.onError(err, { fatal: true })
           },
         )
       }
@@ -304,10 +362,13 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
         )
       }
 
+      /** `confirm`: it has not stopped the agent; words in it do. */
       const read = async (
         id: string,
         audio: Promise<RecordedAudio> | undefined,
         clipped: boolean,
+        confirm: boolean,
+        under: string,
       ) => {
         let text = ''
         let incomplete = clipped || !audio
@@ -316,11 +377,13 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
           if (recorded && !closed() && recorded.blob.size > 0)
             text = (await options.transcribe(recorded, { lang, signal: closing.signal })).trim()
         } catch (err) {
-          if (!closed()) handlers.onError(err, { fatal: false })
+          if (!closed()) handlers.onError(err, { fatal: false, utterance: id })
           text = ''
           incomplete = true
         }
-        if (!closed()) handlers.onTranscript(id, text, { incomplete })
+        if (closed()) return
+        if (confirm && /[\p{L}\p{N}]/u.test(text)) queue.bargeIn()
+        handlers.onTranscript(id, text, { incomplete, ...(under ? { over: under } : {}) })
       }
 
       const begin = (agoMs: number) => {
@@ -335,19 +398,39 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
           over: source === 'owner' && queue.interruptible,
           turn,
           bargedIn: false,
+          doubted: false,
+          under: new Set(sounded.filter((s) => s.at >= at - JUST_BEFORE_MS).map((s) => s.text)),
         }
         talking.add(utterance.id)
         handlers.onUtteranceStart({ id: utterance.id, source, agoMs: now() - at })
       }
 
+      /** What the agent is heard to say now. */
+      const noteSounding = () => {
+        const text = queue.speaking ? queue.current?.text : undefined
+        if (text === undefined) return
+        const last = sounded.at(-1)
+        if (last?.text === text) last.at = now()
+        else sounded = [...sounded.slice(-2), { text, at: now() }]
+        utterance?.under.add(text)
+      }
+
       const finish = (durationMs: number) => {
-        const { id, at, take, over, turn: under, bargedIn } = utterance!
+        const { id, at, take, over, turn: under, bargedIn, doubted } = utterance!
+        const heardOver = [...utterance!.under].join(' ')
         // Said under the agent's voice and too short to stop it - its echo, an "uh-huh": not a
         // question, also when the sentence it was said under has ended since. Not so when it did
         // stop the agent, went on for long, or the answer is over.
         const goesOn = under ? turn === under : queue.pending
+        // Long enough, but no voice in it (a breath, or a whisper): the recognizer says which.
+        const confirm = over && !bargedIn && goesOn && doubted
+        // By words, what may be spoken over is written down too: only a click or an "uh" is not.
         const ignored =
-          over && !bargedIn && goesOn && (queue.interruptible || durationMs < bargeInMs)
+          !confirm &&
+          over &&
+          !bargedIn &&
+          goesOn &&
+          ((queue.interruptible && !byWords) || durationMs < bargeInMs)
         // The recording began after the words did, or too close to tell.
         const clipped = take?.from === undefined || take.from > at - ONSET_MS
         utterance = undefined
@@ -370,13 +453,20 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
         } else drop([take])
         handlers.onUtteranceEnd(id)
         if (ignored) handlers.onTranscript(id, '')
-        else reading = reading.then(() => read(id, audio, clipped))
+        else reading = reading.then(() => read(id, audio, clipped, confirm, heardOver))
         queue.kick()
       }
 
       const push = (frame: VoiceFrame) => {
-        if (closed()) return
-        if (source === 'owner') queue.hear(frame)
+        if (closed() || muted) return
+        // The first words come back before the echo canceller has settled: not speech.
+        if (source === 'owner' && openingGuard.covers(frame.ms, queue.speaking))
+          frame = { ...frame, speech: false }
+        if (byWords) noteSounding()
+        else if (source === 'owner') {
+          queue.hear(frame)
+          if (utterance && queue.doubted) utterance.doubted = true
+        }
         // When the frame was heard, not when it came.
         const end = now() - lagOf(frame)
         if (endpointer.state === 'quiet') began = end - (frame.ms > 0 ? frame.ms : 0)
@@ -397,6 +487,22 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
         },
         bargedIn() {
           if (utterance) utterance.bargedIn = true
+        },
+        mute() {
+          if (utterance) talking.delete(utterance.id)
+          utterance = undefined
+          endpointer = createEndpointer(options.endpointer)
+          drop([...takes])
+          mic?.close()
+          input.detector.pause?.()
+        },
+        async unmute() {
+          await input.detector.resume?.()
+          // Closed again, or for good, while the microphone was asked for.
+          if (muted || closed() || takes.length) return
+          clean = now()
+          start()
+          await takes.at(-1)!.recording
         },
         async open() {
           input.partials?.((text) => {
@@ -472,10 +578,25 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
         held = on
         queue.kick()
       },
-      interrupt() {
+      async mute(on: boolean) {
+        if (closed() || on === muted) return
+        muted = on
+        if (on) {
+          for (const channel of channels) channel.mute()
+          return
+        }
+        openingGuard = createOpeningGuard(
+          Math.max(
+            openingGuard.left,
+            Math.min(options.openingGuardMs ?? OPENING_GUARD_MS, REOPEN_GUARD_MS),
+          ),
+        )
+        await Promise.all(channels.map((c) => c.unmute()))
+      },
+      interrupt(fade?: boolean) {
         waiting.length = 0
         stopTurn()
-        queue.interrupt()
+        queue.interrupt(fade)
       },
     }
   }
@@ -504,6 +625,7 @@ export const createChainedTransport = (options: ChainedTransportOptions): VoiceT
     say: (text) => running().say(text),
     ask: (text, context) => running().ask(text, context),
     hold: (on) => session?.hold(on),
-    interrupt: () => session?.interrupt(),
+    mute: (on) => running().mute(on),
+    interrupt: (how) => session?.interrupt(how?.fade),
   }
 }

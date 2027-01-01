@@ -161,6 +161,36 @@ void main() {
     expect(find.byType(AwrSpinner), findsNothing);
   });
 
+  testWidgets('drafts taken away while a file is read: it lands in the one box', (tester) async {
+    final read = Completer<ConvertedFile?>();
+    var each = true;
+    final host = _Host(
+      tester,
+      (chat, drafts) => AgentComposer(
+        chat: chat,
+        drafts: each ? drafts : null,
+        running: false,
+        onSend: (_, _) => null,
+        attachmentOptions: const ComposerAttachmentOptions(),
+        convert: 'always',
+        convertFile: (_) => read.future,
+      ),
+    );
+    await host.show();
+    await host.type('typed');
+    final added = host.state.addFiles([_file('paper.pdf', 'application/pdf')]);
+    await tester.pump();
+    each = false;
+    await host.go('a');
+    expect(_box, 'typed');
+    expect(find.byType(AwrSpinner), findsOneWidget, reason: 'still being read');
+    read.complete(const ConvertedFile(text: 'the words', name: 'paper.md'));
+    await added;
+    await tester.pump();
+    expect(find.text('paper.md'), findsOneWidget);
+    expect(find.byType(AwrSpinner), findsNothing);
+  });
+
   testWidgets('a file picked after another chat is shown goes to the one it was picked for', (
     tester,
   ) async {
@@ -480,17 +510,18 @@ void main() {
         ],
         undelivered: const ['left over'],
         onSendUndelivered: () => ran.add('undelivered'),
-        refusalOf: (command) => command == null ? 'Not now.' : 'Not ${command.name} now.',
+        refusalOf: (command) =>
+            command == null ? const TooManyChatsRefusal(3) : const DeviceBusyRefusal(),
       ),
     );
     await host.show();
     await tester.tap(find.text('Send now'));
     await tester.pump();
-    expect(find.text('Not now.'), findsOneWidget);
+    expect(find.textContaining('3 chats are answering'), findsOneWidget);
     // Typed whole, and taken from the palette.
     await host.type('/compact');
     await host.send();
-    expect(find.text('Not compact now.'), findsOneWidget);
+    expect(find.textContaining('with the model on this device'), findsOneWidget);
     expect(_box, '/compact');
     await host.type('/comp');
     await host.send();

@@ -15,6 +15,9 @@ export 'package:dudko_agent/dudko_agent.dart'
 
 export 'src/canvas/geometry.dart';
 export 'src/canvas/labels.dart';
+// For a host's own model picker: the rows as the chat's lists them, and the pinned and recent.
+export 'src/composer/model_search.dart'
+    show PickerModel, PickerRow, pickerRows, pinnedMax, recentMax, togglePin, withRecent;
 export 'src/controller/controller.dart';
 export 'src/controller/hidden_chats.dart' show ChatActivity, HiddenChatFollower;
 export 'src/controller/local_controller.dart';
@@ -64,6 +67,7 @@ export 'src/vault/vault.dart';
 export 'src/theme/theme.dart';
 export 'src/voice/read_aloud.dart';
 export 'src/voice/recognizer.dart';
+export 'src/voice/session/read_position.dart';
 export 'src/widgets/agent_chat.dart';
 export 'src/widgets/composer.dart';
 export 'src/widgets/device_models.dart';
@@ -95,5 +99,7 @@ export 'src/widgets/page_context_chip.dart';
 export 'src/widgets/parts.dart' hide UsagePart, usageParts;
 export 'src/widgets/prompts.dart';
 export 'src/widgets/reveal.dart' show MessageReveal;
+export 'src/widgets/site_write.dart';
 export 'src/widgets/steps.dart';
 export 'src/widgets/subagents.dart';
+export 'src/widgets/voice_slot.dart';

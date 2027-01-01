@@ -52,6 +52,8 @@ import {
   AgentComposer,
   type AgentComposerProps,
   type ComposerThinkingChip,
+  type ComposerVoiceEntry,
+  type ComposerVoiceTurns,
 } from './AgentComposer.js'
 import { ChatHistoryList, type ChatHistoryListProps } from './ChatHistoryList.js'
 import { ContextMeter } from './ContextMeter.js'
@@ -60,7 +62,7 @@ import { FilesPanel, type FilesPanelProps } from './FilesPanel.js'
 import { HostChangeNote } from './HostSettings.js'
 import { AlertIcon, FileIcon, HistoryIcon, XIcon } from './icons.js'
 import { ImageViewerProvider, type RenderImageViewer } from './ImageViewer.js'
-import { MessageList, type MessageListProps } from './MessageList.js'
+import { MessageList, type ChatTurnsReading, type MessageListProps } from './MessageList.js'
 import { ModelLoadBar } from './ModelLoadBar.js'
 import { QuestionPrompt, type QuestionPromptProps } from './QuestionPrompt.js'
 import { ResizeHandle } from './ResizeHandle.js'
@@ -120,6 +122,8 @@ export interface AgentChatVoice {
 export interface AgentChatVoiceShape {
   /** A narrow or low chat: a conversation takes its whole column. */
   compact: boolean
+  /** The chat draws the message box: the way in can stand in it. */
+  composer?: boolean
 }
 
 export interface AgentChatVoiceParts {
@@ -127,13 +131,43 @@ export interface AgentChatVoiceParts {
   active: boolean
   /** The request the view itself asks about: the transcript leaves its card out. */
   approvalId?: string
-  /** In the header: the way in, or the indicator. */
+  /** In the header: the indicator, or the way in where it is not the message box's. */
   header: ReactNode
+  /** The way in for the message box (`<AgentComposer voiceEntry>`): its button and "/voice". */
+  entry?: ComposerVoiceEntry
   /** Over the transcript and the footer. */
   screen: ReactNode
   /** Right before the message box. */
   dock: ReactNode
   /** Beside the column: the dialog, what screen readers are told, the host's tasks. */
+  extra: ReactNode
+}
+
+/** What `voiceTurns` of `<AgentChat>` takes: `useVoiceTurns` of the `./voice` entry makes it. */
+export interface AgentChatTurns {
+  parts: (shape: AgentChatTurnsShape) => AgentChatTurnsParts
+}
+
+export interface AgentChatTurnsShape {
+  compact: boolean
+  /** The chat shown (the mode asks before it is first switched on in one). */
+  chatId: string
+  /** The chat draws the message box: the mode's button and face can stand in it. */
+  composer?: boolean
+}
+
+export interface AgentChatTurnsParts {
+  /** The mode is on. */
+  active: boolean
+  /** In the header: the indicator. */
+  header: ReactNode
+  /** For the message box (`<AgentComposer voiceTurns>`). */
+  composer?: ComposerVoiceTurns
+  /** For the transcript (`<MessageList turns>`). */
+  reading?: ChatTurnsReading
+  /** Right before the message box. */
+  dock: ReactNode
+  /** Beside the column: the dialogs and what screen readers are told. */
   extra: ReactNode
 }
 
@@ -229,6 +263,8 @@ export interface AgentChatProps {
   showRunRefusal?: boolean
   /** Draw that notice yourself (`<AgentComposer renderRunRefusal>`). */
   renderRunRefusal?: AgentComposerProps['renderRunRefusal']
+  /** A chat not shown holds typed text or files, or no longer does (`<AgentComposer>`). */
+  onHiddenDrafts?: AgentComposerProps['onHiddenDrafts']
   /**
    * Context meter (tokens by kind, budget bar, Compact) above the composer
    * (default false). A number draws the bar against that budget.
@@ -439,6 +475,12 @@ export interface AgentChatProps {
   slots?: AgentChatSlots
   /** A conversation by voice (off by default): `useVoiceChat` of the `./voice` entry. */
   voice?: AgentChatVoice
+  /**
+   * Voice turn by turn (off by default): `useVoiceTurns` of the `./voice` entry. The waveform
+   * button of the message box switches it on in the ordinary chat: speech is sent as a message,
+   * the answer is read aloud. Not with `composer.textOnly`.
+   */
+  voiceTurns?: AgentChatTurns
   /**
    * How a picture in the transcript opens: in the image viewer over the chat (default true),
    * or - `false` - as a link in a new tab, as it used to.
@@ -727,6 +769,7 @@ const AgentChatInner = ({
   showStopAll = true,
   showRunRefusal = true,
   renderRunRefusal,
+  onHiddenDrafts,
   activityOpen = false,
   showElicitation = true,
   showQuestions = true,
@@ -768,6 +811,7 @@ const AgentChatInner = ({
   narrowWidth = 760,
   composer,
   voice,
+  voiceTurns,
   showThinking = false,
   renderContent,
   renderMessage,
@@ -1329,7 +1373,21 @@ const AgentChatInner = ({
     ) : undefined
 
   // A conversation by voice: its own entry draws it, these are the places.
-  const talk = voice?.parts({ compact: narrow === true || low !== undefined })
+  const talk = voice?.parts({
+    compact: narrow === true || low !== undefined,
+    // A message box of the host's own may not draw the button: it stays in the header then.
+    composer: composer !== false && !components.Composer,
+  })
+
+  // Voice turn by turn: the same, for the mode that stays in the chat.
+  const turns = voiceTurns?.parts({
+    compact: narrow === true || low !== undefined,
+    chatId: agent.sessionId,
+    composer: composer !== false && !components.Composer && !textOnly,
+  })
+  const markHeard = agent.agentController?.markHeard
+  // One microphone, one mode: while turn by turn is on, no way into a conversation.
+  const talkHeader = turns?.active && !talk?.active ? null : talk?.header
 
   // Asked of the user, in this order: tool calls (the agent's and an app's), the model's own
   // questions, what an app asks besides (a link, a message), then a server's questions.
@@ -1443,7 +1501,8 @@ const AgentChatInner = ({
             <UsageBadge usage={agent.totalUsage} compact={narrow !== false} />
           </span>
         )}
-        {talk?.header}
+        {talkHeader}
+        {turns?.header}
         {panelFiles && (
           <button
             type="button"
@@ -1467,6 +1526,7 @@ const AgentChatInner = ({
         'awr-chat',
         narrow && 'awr-chat--narrow',
         low && 'awr-chat--short',
+        turns?.active && 'awr-chat--turns',
         low === 'tiny' && 'awr-chat--tiny',
         className,
         classNames.root,
@@ -1548,7 +1608,8 @@ const AgentChatInner = ({
       <div ref={mainRef} className={cx('awr-chat__main', classNames.main)}>
         {header}
         {/* A header of the host's own, or none: the indicator still has its row. */}
-        {slots.header !== undefined && talk?.header}
+        {slots.header !== undefined && talkHeader}
+        {slots.header !== undefined && turns?.header}
         {talk?.screen}
 
         <div
@@ -1619,6 +1680,8 @@ const AgentChatInner = ({
               renderMessage={renderMessage}
               renderAttachment={renderAttachment}
               readAloud={readAloud}
+              {...(turns?.reading ? { turns: turns.reading } : {})}
+              {...(markHeard ? { onHeard: markHeard } : {})}
               renderToolCall={renderToolCall}
               renderToolCard={renderToolCard}
               showToolCards={showToolCards}
@@ -1674,6 +1737,7 @@ const AgentChatInner = ({
             />
           )}
           {talk?.dock}
+          {turns?.dock}
           {composer === false ? (
             agent.error &&
             agent.status === 'error' && (
@@ -1696,6 +1760,8 @@ const AgentChatInner = ({
               {...(showThinking && thinkingChip ? { thinking: thinkingChip } : {})}
               {...(chatOpening !== undefined ? { chatOpening } : {})}
               {...(startNewChat ? { onNewChat: startNewChat } : {})}
+              {...(talk?.entry ? { voiceEntry: talk.entry } : {})}
+              {...(turns?.composer && !talk?.active ? { voiceTurns: turns.composer } : {})}
               {...(lanes
                 ? {
                     answering: elsewhere.answering,
@@ -1703,10 +1769,12 @@ const AgentChatInner = ({
                     ...(showStopAll ? {} : { showStopAll }),
                     ...(showRunRefusal ? {} : { showRunRefusal }),
                     ...(renderRunRefusal ? { renderRunRefusal } : {}),
+                    ...(onHiddenDrafts ? { onHiddenDrafts } : {}),
+                    ...(chats && !chats.loading ? { chatIds: chats.chats.map((c) => c.id) } : {}),
                   }
                 : {})}
               {...composer}
-              {...(talk?.active ? { speech: false, voiceMessage: false } : {})}
+              {...(talk?.active ? { speech: false } : {})}
             />
           )}
         </div>
@@ -1808,6 +1876,7 @@ const AgentChatInner = ({
         </aside>
       )}
       {talk?.extra}
+      {turns?.extra}
     </div>
   )
 }

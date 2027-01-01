@@ -10,6 +10,7 @@ import { XIcon } from '../components/icons.js'
 import { MicControl, Overheard, waveModeOf, type VoiceViewProps } from './controls.js'
 import { HeadphonesIcon, KeyboardIcon } from './icons.js'
 import { Reserved } from './Reserved.js'
+import { SettledButton } from './SettledButton.js'
 import { VoiceWave } from './VoiceOrb.js'
 import { cx } from './shared.js'
 
@@ -46,20 +47,24 @@ export const VoiceBar = forwardRef<HTMLDivElement, VoiceBarProps>(
       name: 'text' | 'voice' | 'end' | 'retry' | 'close',
       word: string,
       onClick: () => void,
-    ) => (
-      <button
-        type="button"
-        className={`awr-voicebar__action awr-voicebar__${name}`}
-        aria-label={word}
-        title={word}
-        onClick={onClick}
-      >
-        {name === 'text' && <KeyboardIcon size={20} />}
-        {name === 'voice' && <HeadphonesIcon size={20} />}
-        {name === 'end' && <XIcon size={20} />}
-        <span className="awr-voicebar__word">{word}</span>
-      </button>
-    )
+    ) => {
+      // It opens the microphone, where End or Start was a moment ago.
+      const Button = name === 'retry' ? SettledButton : 'button'
+      return (
+        <Button
+          type="button"
+          className={`awr-voicebar__action awr-voicebar__${name}`}
+          aria-label={word}
+          title={word}
+          onClick={onClick}
+        >
+          {name === 'text' && <KeyboardIcon size={20} />}
+          {name === 'voice' && <HeadphonesIcon size={20} />}
+          {name === 'end' && <XIcon size={20} />}
+          <span className="awr-voicebar__word">{word}</span>
+        </Button>
+      )
+    }
     return (
       <div
         ref={ref}

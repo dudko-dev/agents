@@ -160,7 +160,13 @@ EgressTransport? createPinnedTransport(ResolvedEgressPolicy Function() policyOf)
         req.headers.removeAll(HttpHeaders.userAgentHeader);
         req.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
         request.headers.forEach((name, value) => req.headers.set(name, value));
-        if (request.body != null) req.write(request.body);
+        if (request.body != null) {
+          // As a browser sends a text body: UTF-8, its length declared. `req.write` would take
+          // the header's charset, and Latin-1 without one.
+          final bytes = utf8.encode(request.body!);
+          req.contentLength = bytes.length;
+          req.add(bytes);
+        }
         final res = await req.close();
         final headers = <String, String>{};
         res.headers.forEach((name, values) => headers[name.toLowerCase()] = values.join(', '));

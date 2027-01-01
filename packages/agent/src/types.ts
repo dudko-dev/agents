@@ -1,3 +1,4 @@
+import type { Schedules } from './schedules.ts'
 import type { FetchLike, OAuthClientProvider } from '@modelcontextprotocol/client'
 import type { LanguageModel, ToolSet } from 'ai'
 import type { RunControl } from './control.ts'
@@ -14,6 +15,8 @@ import type {
   IOrchestratorConfig,
 } from './orchestrator-shared.ts'
 import type { IEgressPolicy } from './safe-fetch.ts'
+import type { EgressSite } from './site-consent.ts'
+import type { EgressSiteWrite } from './site-keys.ts'
 import type { ISearchConfig } from './web-search.ts'
 import type { ISandboxConfig } from './sandbox-engine.ts'
 import type { IMediaConfig, IRunFile } from './media.ts'
@@ -169,6 +172,8 @@ export interface ILimitBreach {
   kind: TokenLimitKind
   tokens: number
   cap: number
+  // Set when it is the budget the tasks of a board share (`createTaskBoard`), not the run's own.
+  scope?: 'tasks'
 }
 
 // Context compaction. Everything has a default; pass `{ auto: false }` to
@@ -182,7 +187,8 @@ export interface ICompactionConfig {
   contextWindowTokens?: number
   // Compact when the estimated context - the fixed prompt (system, tool
   // definitions, skills), the history and the run's trace together - exceeds
-  // this. Default: thresholdRatio of the window.
+  // this. Default: thresholdRatio of the window, or less where the next answer
+  // would not fit after it (compactionThresholdTokens).
   thresholdTokens?: number
   // The same threshold as a share of the window, 0 < ratio <= 1 (default
   // 0.85). thresholdTokens wins when both are set.
@@ -191,7 +197,8 @@ export interface ICompactionConfig {
   keepRecentTurns?: number
   // Trace steps kept verbatim (default 3).
   keepRecentSteps?: number
-  // Output cap of a summary call (default 1024).
+  // Output cap of a summary call (default 1024; none for a model that reasons,
+  // whose thoughts count against it).
   summaryMaxTokens?: number
   // Per tool result the MODEL sees (default 20_000; 0 = unlimited). The raw
   // output still lands in the trace and the events.
@@ -305,12 +312,27 @@ export interface IToolApprovalRequest {
   // request is asked EVERY time - no remembered "always allow" answers a rule - so a UI should not
   // offer "always allow" on it.
   rule?: string
+  // The call is outside the run's `toolGrant`: a run nobody watches wants more than it was given.
+  // Asked every time and without a time limit; a UI offers no "always allow" on it.
+  beyondGrant?: true
   // The model's id of the call (the AI SDK's `toolCallId`, as the tool's execute gets it): ties an
   // answer to the call that then runs.
   toolCallId?: string
   // The tool's own summary of the call (withApprovalSummary): plain text for the consent card, in
   // place of the raw input. Cleaned of control characters, capped.
   summary?: string
+  // Set when the question is about a site that is not on the `egress.allow` list (`egress.ask`):
+  // the host and the full address `web_fetch` would request (`inputSanitizer` applies to it as to
+  // `input.url`). Show these, not `input`. No mode, rule or "always allow" of a tool answers it;
+  // approve with `remember: true` for "Always" - that host, exactly, for the agent's life. A "no"
+  // is kept for the run.
+  site?: EgressSite
+  // Set when the question is about a write by `web_fetch` to a site with access set up
+  // (`egress.siteHeaders`): the method, the full address, the host, the body and the NAMES of the
+  // headers that hold a key (never their values); `inputSanitizer` applies to the address and the
+  // body as to the input's. Approve with `remember: true` for "Always" - writes to this host, for
+  // the agent's life, and nothing else.
+  siteWrite?: EgressSiteWrite
   // Set when the call can be undone: the run is a task of a board with `undo`, the tool says so
   // (`withUndo`) and there is room for what it takes. Absent: take it as one that cannot be. If it
   // no longer can be once you allowed it, the call fails with nothing done.
@@ -610,6 +632,10 @@ export interface IAgentConfig {
   // network, no files, no process and no host modules. A run is a write for tool approval.
   // See src/sandbox.ts.
   sandbox?: boolean | ISandboxConfig
+  // Let the agent set schedules for the person (`schedule_set`, `schedule_list`, `schedule_cancel`):
+  // what `createSchedules` made, which also carries them out. Off unless set. The tools follow the
+  // approval mode and the rules as any other; they work only in a run with `personWords`.
+  schedules?: Schedules
   // Image generation, speech and transcription, each as a tool that exists only when its model
   // is set: `imageModel` -> generate_image, `speechModel` -> generate_speech,
   // `transcriptionModel` -> transcribe_audio and audio attachments (`run({ files })`, transcribed
@@ -1087,13 +1113,16 @@ type AgentEventBody =
     }
   // A run-level cap was crossed; the run stops executing steps and
   // synthesizes. For kind 'tool-calls', `tokens` is the tool-call count.
-  | { type: 'budget.exceeded'; kind: BudgetKind; tokens: number; cap: number }
+  // `scope: 'tasks'`: the budget the tasks of a board share (`createTaskBoard`), not the run's own.
+  | { type: 'budget.exceeded'; kind: BudgetKind; tokens: number; cap: number; scope?: 'tasks' }
   | {
       type: 'context.compacted'
       // tool-results = stale results inside a step's tool loop.
       scope: 'history' | 'trace' | 'tool-results'
       beforeTokens: number
       afterTokens: number
+      // No summary could be written: the older part was shortened without one.
+      fallback?: true
     }
   // `server`: the MCP server the skill came from (a skill served with `skills: true`).
   | { type: 'skill.activated'; name: string; by: 'plan' | 'tool'; server?: string }
@@ -1115,8 +1144,15 @@ type AgentEventBody =
       skill?: McpSkillConsentView
       // See IToolApprovalRequest.rule: an explicit 'ask' rule asked (its name or pattern).
       rule?: string
+      // See IToolApprovalRequest.beyondGrant.
+      beyondGrant?: true
       // See IToolApprovalRequest.summary: the tool's own words about the call, for the card.
       summary?: string
+      // See IToolApprovalRequest.site: the request is about a site off the allow list.
+      site?: EgressSite
+      // See IToolApprovalRequest.siteWrite: a write to a site with access set up - method,
+      // address, body and header names.
+      siteWrite?: EgressSiteWrite
       // See IToolApprovalRequest.undoable: the call can be undone.
       undoable?: true
     }
@@ -1318,6 +1354,25 @@ export interface IAgentRunOptions {
   signal?: AbortSignal
   onEvent?: EventHandler
   onStepStart?: (info: IStepStartInfo) => void
+  // What the PERSON said that began this run, word for word: their message, never text of a page, a
+  // file, a task or a schedule. Only a run with it may set, change or cancel a schedule
+  // (`config.schedules`). When it is not the whole input, or text of others reaches the model
+  // (a tool's result, a page context, an attachment), the person is asked first. Not kept: give it
+  // again on a resume.
+  personWords?: string
+  // The tools this run may use without the person, by name. It never widens anything: a call must
+  // pass the mode, the rules and the catalogue as they are now, and one outside this list is asked in
+  // EVERY mode, whatever a rule or an "always allow" says (the request has `beyondGrant`), without a
+  // time limit. Its helpers share it; a subagent the host defined keeps its own config - the call to
+  // it is what is judged. Kept in the snapshot: a resume cannot lose it. For runs nobody watches (a
+  // schedule's).
+  toolGrant?: readonly string[]
+  /**
+   * The person said yes to this `toolGrant`: the approval mode's own question is not asked for its
+   * tools. Rules (`ask`, `deny`), `read-only`, what is asked every time, a question about a site
+   * and a write with a site's key still hold. Not kept for a resume.
+   */
+  toolGrantApproved?: boolean
   // Resume a previously persisted run. Requires config.persistence.loadRun
   // to be implemented and the snapshot to be in a non-terminal state (i.e.
   // not 'complete'). The runner re-uses the saved runId, plan, trace, and
@@ -1476,6 +1531,8 @@ export interface IRunSnapshot {
   activeSkills?: string[]
   // Tool calls made so far (counts against maxToolCalls on resume).
   toolCallCount?: number
+  // IAgentRunOptions.toolGrant, if the run had one: it wins over the option of the resume.
+  toolGrant?: string[]
   // What the user said while the run was going (RunControl.send), in order, and whether the
   // replanner has already weighed each. A resumed run keeps them: otherwise it would forget a
   // correction the user had already made. The last ones may still be waiting for the graph editor
@@ -1611,6 +1668,9 @@ export interface IJournalPendingEntry extends IJournalEntryBase {
   parent: string
   hash: string
   item: ParkedItem
+  // What a tool with a preflight showed on the card of this question (`schedule_set`): the
+  // answer is to that card, whenever it comes.
+  card?: string
 }
 
 // The answer to a question of the approval gate (from `onRequest`, or from `answers`).
@@ -1619,6 +1679,8 @@ export interface IJournalAnswerEntry extends IJournalEntryBase {
   parent: string
   hash: string
   itemId: string
+  // IJournalPendingEntry.card, of the question this answers.
+  card?: string
   answer: { approved: boolean; reason?: string; remember?: boolean }
 }
 

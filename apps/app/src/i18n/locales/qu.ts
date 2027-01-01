@@ -223,6 +223,8 @@ const qu: Catalog = {
   'tiers.single':
     'Chatqa {model} nisqata tukuy imapaq llamk’achin. Kay kimsaqa wakmanta llamk’anku chatpi “Kikillanmanta” nisqata akllaptiyki.',
   'tiers.cheapHint': 'Pisi ruraykuna, aswan pisi chaniyuq.',
+  'tiers.thinkingHint': 'Chatpi akllasqaqa ñawpaqmi.',
+  'tiers.thinkingDevice': 'Kay antapi: modelo churan, mana kaypichu.',
   'tiers.acrossHint':
     'Sapa llamk’ayqa tukuy quqniykikunamanta akllasqa: aswan kallpayuqta "Yachayniyuq"paq, aswan allin chaniyuqta "Tupachisqa"paq, aswan pisi chaniyuqta "Utqaylla"paq. Sapa mañakuyqa kikin quqninmanmi rin, kikin llavenwan.',
   'tiers.fallback':
@@ -281,6 +283,7 @@ const qu: Catalog = {
   'chat.voiceMessage': 'Kunka willakuy',
   'chat.notHere':
     'Kay rimanakuyqa manam kay antachapichu kachkan. Rimanakuykunaqa paqarisqan maskanapim waqaychasqa kachkan: huk tinkiqa chaypi chullallam kicharin.',
+  'chats.stops': 'Kutichiykunaqa qillqakuchkanraqmi. Kayqa sayachinqa.',
   'chat.emptyLead':
     'Ima simipipas tapuy. Chiqan kutichiykunapaq, yapaykuna, p’unchawkuna utaq huk listata allichay hina, huk huch’uy programata purichiyta atini.',
   'chat.try1': '¿Hayk’a p’unchawtaq watapa tukukunankama puchun?',
@@ -453,8 +456,8 @@ const qu: Catalog = {
   'voice.sttNone':
     'Mana mayqin proveedorniykipas kaypi rimayta qillqaman tikranchu (Google, OpenAI, OpenRouter, Cloudflare AI Gateway ima tikran).',
   'voice.sttModel': 'Rimay qillqaman modelo',
-  'voice.sttSends':
-    'Huñusqa rimayqa {provider}-man llavekiwan rin, micrófonota llamk’achiptiyki chayllam. Kay dispositivopi mana waqaychakunchu, kunka willakuy hina mana kachaptiykiqa.',
+  'voice.sttSound':
+    'Kunkaqa {provider}-man llavekiwan rin, micrófonota llamk’achiptiyki utaq grabacionta k’askachiptiyki chayllam. Micrófono uyarisqanqa kay dispositivopi mana waqaychakunchu.',
   'voice.sttCostOpenai': 'OpenAI sapa minuto audiomanta cobran: yaqa $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google audiota modelopa yaykuq tokenninkunahina cobran (yaqa 25 sapa segundo); mana qullqiyuq llaveqa sapa p’unchaw limiteyuq.',
@@ -467,9 +470,6 @@ const qu: Catalog = {
   'voice.engineBrowser': 'Navegadorpa kikin rimay servicion',
   'voice.engineBrowserNote':
     'Navegadorpa servicionwanqa kunkaykiqa ruraqninmanmi rin — Chrome-pi Google, Safari-pi Apple —, mana tinkichisqayki proveedormanchu.',
-  'voice.messages': 'Kunka willakuykuna',
-  'voice.messagesNote':
-    '{provider} kunka willakuyta qillqaman tikran yanapaq ñawinchananpaq ñawpaqta; huñusqa rimayqa archivoykikunawan waqaychakun.',
   'voice.readTitle': 'Kunkawan ñawinchay',
   'voice.read': 'Sapa kutichiypi Uyariy botón',
   'voice.readBy': 'Pi ñawinchan',
@@ -493,8 +493,8 @@ const qu: Catalog = {
     'Kutichiypa qillqanqa servidorniykiman {provider} rin, Uyariyta ñit’iptiyki sapa kuti.',
   'voice.readSendsGateway':
     'Kutichiypa qillqanqa Cloudflare AI Gatewayniykinta rin, Uyariyta ñit’iptiyki sapa kuti.',
-  'voice.sttSendsGateway':
-    'Grabasqaqa Cloudflare AI Gatewayniykinta rin, micrófonota llamk’achiptiykilla. Manam kay dispositivopi waqaychasqachu, mana kunkamanta willakuy hina kachaptiykiqa.',
+  'voice.sttSoundGateway':
+    'Kunkaqa Cloudflare AI Gatewayniykinta rin, micrófonota llamk’achiptiyki utaq grabacionta k’askachiptiyki chayllam. Micrófono uyarisqanqa kay dispositivopi mana waqaychakunchu.',
   'voice.sttCostCloudflare':
     'Workers AI nisqaqa audiopa sapa minutonmanta cobran: yaqa $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -522,7 +522,7 @@ const qu: Catalog = {
   'voice.unreadable': 'Kay navegadorqa manam grabacionta ñawinchayta atirqanchu.',
   'voice.tooLong': 'Grabacionqa 5 minutomanta aswan unaymi.',
   'voice.pendingStt':
-    "Rimaymanta qillqaman {model} nisqawan churasqa, kay antachapitaq manaraq kanchu: dictado, rimay willakuykunapas wisq'asqa kanku uraykachinaykikama.",
+    'Rimaymanta qillqaman {model} nisqawan churasqa, kay antachapitaq manaraq kanchu: dictado, «Kuti kutimanta» nisqapas wisq’asqa kanku uraykachinaykikama.',
   'voice.pendingRead':
     'Kunkawan ñawinchayqa {model} nisqawan churasqa, kay antachapitaq manaraq kanchu: uraykachinaykikama antachaq kunkankuna ñawinchanqa.',
   'voice.pendingSetup':
@@ -554,9 +554,19 @@ const qu: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Rimasqa “arí” nisqaqa yupaytapas munan',
   'talk.strictHint': 'Kunkaykiwan ruwayta saqillanaykipaq, “arí” nispa uyarisqayki yupayta niy.',
+  'talk.bargeIn': 'Ñawinchayta kunkawan sayachiy',
+  'talk.bargeInHint': 'Audífonowan. Parlantepiqa yanapaq kikinta uyarin.',
+  'talk.tasks': 'Achka ruwaykuna kuska',
+  'talk.tasksHint':
+    '3 ruwaykama qhipapi llamkʼan rimanaykikama. Sapa huk tapun manaraq imatapas tikrachkaptin; imaynataq purichkan tapuyta otaq sayachiyta atinki. Wañusqa: hukmanta huk.',
+  'talk.taskTokens': 'Ruwaykunapa token qullqin',
+  'talk.taskTokensHint':
+    'Huk rimanakuypa tukuy ruwayninkunapaq kuska. Tukukuptinqa tapusunki qatinachu manachu.',
+  'talk.tokens': '{tokens} token',
+  'talk.tokensNone': 'Mana saywayuq',
   'talk.autopilot': 'Rimanakuypi piloto automático',
   'talk.autopilotHint':
-    'Ruwaykunaqa mana tapuspa purin; mana kutichiy atiqkunaqa ñawpaqta willakun. Huk kutilla yuyampay rikurin.',
+    'Ruwaykunaqa mana tapuspa purin, mana kutichiy atiqkunapas. Huk kutilla yuyampay rikurin.',
   'talk.consentTitle': '{provider}-man kunkata apachisunchu?',
   'talk.consentKept': 'Kunkaqa mana waqaychakunchu. Nisqaqa chatpa sapa kuti willakuynin tukun.',
   'talk.consentAllow': 'Saqilly hinaspa qallariy',
@@ -568,32 +578,9 @@ const qu: Catalog = {
     '{provider} llaveqa mana kanchu utaq mana chaskisqachu. “Quqkuna” nisqapi qhaway.',
   'talk.errorOffline': 'Manam internetniyki kanchu. Rimanakuyqa tinkiyta munan.',
   'talk.errorStart': 'Rimanakuyqa manam qallariyta atirqanchu.',
-  'talk.sayWrite': '{path} willañiqita qillqay',
-  'talk.sayDelete': '{path} willañiqita qichuy',
-  'talk.saySkill': '{server} servidorpa {name} yachayninta ñawinchay',
-  'talk.saySetting': '{label} allichayta {from}-manta {to}-man tikray',
-  'talk.saySettingTo': '{label} allichayta {to}-man tikray',
-  'talk.sayAction': '{label} ruway',
-  'talk.sayAddress': '{url}-pi',
-  'talk.sayTool': '{tool} llamk’anata llamk’achiy',
-  'talk.sayServerTool': '{server}-pa {tool} llamk’ananta llamk’achiy',
-  'talk.sayMore': 'hinaspa aswan, pantallapi',
-  'talk.sayOn': 'kichasqa',
-  'talk.sayOff': 'wichqasqa',
-  'talk.saySilence': 'Unayña upallalla, chayrayku manaña uyarisaqchu.',
-  'talk.sayTime': 'Pacha tukurqun, chayrayku manaña uyarisaqchu.',
-  'talk.sayStopped': 'Sayasqa.',
-  'talk.sayAutopilotOff': 'Piloto automático wichqasqa. Sapa saqillay mañakuy suyasunki.',
-  'talk.sayNotReady': 'Manaraqmi listochu kani.',
-  'talk.sayFailed': 'Chayqa mana llamk’arqanchu.',
-  'talk.sayAnnounce': 'Kunan ruwasaq: {action}. Ñawpaqta tapunayta munaspaqa rimay.',
-  'talk.sayMayI': 'Ruwayta atiymanchu: {action}?',
-  'talk.sayMayICode': 'Ruwayta atiymanchu: {action}? Saqillanaykipaq “arí” nispa {code} niy.',
-  'talk.sayOnScreen': 'Ama hina kaspa pantallapi kutichiy.',
-  'talk.sayQuestion': '{question} Akllanakuna: {options}.',
-  'talk.sayChoose': 'Hukta akllay: {options}.',
-  'talk.stopPhrases': 'sayay, sayachiy, saqiy, ama',
-  'talk.askPhrases': 'tapuway, piloto automático wichqay',
+  'talk.modes':
+    'Sapa kunka modoqa willakuy cajap uranpi kaq kikin botonwan kicharikun. Kaypin rikukun imawan llamk’asqanta.',
+  'talk.change': 'Tikray',
   'set.title': 'Kamachinakuna',
   'set.back': 'Chatman kutiy',
   'set.closeConfirm': '¿Mana waqaychaspa wichqankichu? Formulariopi qillqasqayki chinkanqa.',
@@ -635,6 +622,8 @@ const qu: Catalog = {
   'set.hosts': 'Sitio tiyasqan',
   'set.hostsNote':
     '{wildcard} subdominiokunatapas hap’in. Navegadormantaqa chayta saqiq sitiokunallatam ñawinchay atikun.',
+  'set.hostsNoteAccess':
+    '{wildcard} subdominiokunatapas hap’in. Chayta saqiq sitiokunallatam, utaq extensionta saqisqaykitam ñawinchay atikun.',
   'set.hostsSecret': 'Kayqa contraseña utaq llave hinam.',
   'set.onlyAllowed': 'Saqisqallakuna',
   'set.anySite': 'Mayqinpas',
@@ -647,6 +636,52 @@ const qu: Catalog = {
     'Qhipa sitioqa listapim qhipan. Mana sitiokunata ñawinchananpaq, ñawinchayta wañuchiy.',
   'set.hostsAsk': 'Listapi mana kaq sitio necesitakuqtinqa, yanapaqqa rimanakuypi tapunqa.',
   'set.siteFromChat': 'rimanakuymanta yapasqa',
+  'set.keyAdd': 'Huk clave yapay',
+  'set.keyAddSite': 'Clavewan sitiota yapay',
+  'set.keySites': 'Clavewan sitiokuna',
+  'set.keyHeaders': 'Clave yapasqa: {names}',
+  'set.keyMissing': 'Clave faltan',
+  'set.keyWrites': 'Willakuykunata tikrayta atin',
+  'set.keyListed': 'Sitioqa kikillanmanta rikhurinqa saqillasqa listapi.',
+  'set.keyHow': 'Imaynata apachiy',
+  'set.keyBearer': 'Bearer token',
+  'set.keyCustom': 'Kikiyki cabecera',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Waqaychasqa',
+  'set.keyReplace': 'Huchantinpaq, musuqta qillqay.',
+  'set.keyPrivate': 'Yanapaqqa manan clave rikunchu. {host} nisqallamanmi apachisqa.',
+  'set.keyPrivateSite': 'Yanapaqqa manan clave rikunchu. Kay sitiollamanmi apachisqa.',
+  'set.keyCors': 'Kaypiqa navegadormanta mañakuykunata chaskiq serviciokunallan llamk’an.',
+  'set.keyCorsAccess':
+    'Navegadormanta mañakuykunata mana chaskiq servicio kaptinqa, sitionta huk pestañapi kichay, chaypitaq extensionta saqiy.',
+  'set.keyMoreHeader': 'Huk cabecerata yapay',
+  'set.keyRemoveHeader': 'Cabecerata qichuy',
+  'set.keyWrite': 'Willakuy tikrayta saqillay',
+  'set.keyWriteNote':
+    'Mana chayqa yanapaqqa ñawinchallanman. Tikraykunaqa rimanakuypa sapa kuti kamachinwanmi takyachisqa.',
+  'set.keyDeleteSite': 'Sitiota pichay',
+  'set.keyDelete': 'Clavetan pichay',
+  'set.keyDeleteAsk': '{host} pichanapaqchu? Clavenpas pichakunqa.',
+  'set.keyDeleteLast':
+    '{host} huklla saqillasqa sitiomi, chayrayku listapi qhipan. Clavellan pichakun.',
+  'set.keyBadHost': 'Huk chiqaq tiyayllata qillqay, ahinataq api.example.com, mana *-niyuq.',
+  'set.keyHasOne': '{host} ñam clavetayuq.',
+  'set.keyTooMany': '{max} sitiollam clavetayuq kanman.',
+  'set.keyNoToken': 'Tokenta qillqay.',
+  'set.keyNoName': 'Cabecerapa sutinta qillqay.',
+  'set.keyBadName': '{name} manan cabecerapa sutinchu.',
+  'set.keyRefusedName': 'Navegadorqa manan {name} churayta saqinchu.',
+  'set.keyTwice': '{name} iskay kuti qillqasqa.',
+  'set.keyNoValue': 'Cabecerapa valornintan qillqay.',
+  'set.keyBadValue': 'Valorqa huk línea latín qillqakuna, yupaykuna, unanchakunam.',
+  'set.keyManyHeaders': 'Huk sitiopaq {max} cabecerakama.',
+  'set.keyNotSaved': 'Manan clave waqaychayta atisqachu.',
+  'chat.siteBlocked':
+    '{host} manan navegadorman kutichirqanchu. Kaypiqa navegadormanta mañakuykunata chaskiq serviciokunallan llamk’an; sitio mana llamk’anmanpas.',
+  'chat.siteBlockedAccess':
+    '{host} manan kutichirqanchu. Navegadormanta mañakuykunata mana chaskiqtin, huk pestañapi kichay, chaypitaq extensionta saqiy; sitio mana llamk’anmanpas.',
+  'chat.siteBlockedWrite':
+    'Tikrayqa ichapas ruwasqaña: manaraq huktawan ruwachkaspa sitiopi qhaway.',
   'set.siteListFull':
     'Sitiokunap listanqa hunt’asqam, chayrayku {host} mana waqaychasqachu. Kunanpaqqa yanapaqqa ñawinchayta atin, qhipamanñataq hukmanta tapunqa.',
   'set.siteNotSaved':
@@ -669,6 +704,8 @@ const qu: Catalog = {
   'legal.terms': "Llamk'achinapaq kamachikuykuna",
   'legal.support': "Llamk'ayta yanapay",
   'set.deleteAllGo': 'Tukuyta pichay',
+  'set.deleteHeld':
+    'Manaraqmi tukuyta pichanraqchu: datosniykikuna llamk’achkanraqmi. Aplicacionpa huk pestañankunata, ventanankunatapas wisqay, pichayqa kikinmanta tukukunqa.',
   'bk.backUpFirst': 'Ñawpaqta waqaychana copiata ruway',
   'bk.title': 'Waqaychana copia',
   'bk.lead':
@@ -709,6 +746,7 @@ const qu: Catalog = {
   'bk.made': 'Ruwasqa {date}.',
   'bk.part.chats': 'Chatkuna: {count}',
   'bk.part.settings': 'Kamachinakuna (qampaqkuna rantikunqa)',
+  'bk.part.settingsOver': 'Kamachinakuna (copiapi kaqkuna qampaqta rantinqa)',
   'bk.part.models': 'Akllasqa modelokuna: {count}',
   'bk.part.skills': 'Yachaykuna: {count}',
   'bk.part.mcp': 'MCP servidorkuna: {count}',
@@ -792,7 +830,7 @@ const qu: Catalog = {
   'own.errTaken': 'Kay sutiyuq kunkayki kapunña.',
   'own.consent': 'Kikiykiq kunkaykillata llamk’achiy, utaq copianaykipaq saqisuqniykiq kunkanta.',
   'own.chatHint':
-    'Utaq chatpi: huk kunka willayta grabay utaq audio willañiqita yapay, hinaspa mañakuy “kaymanta kunkayta ruway”.',
+    'Utaq chatpi: audio willañiqita yapay, hinaspa mañakuy “kaymanta kunkayta ruway”.',
   'own.madeRecord': '{name} kunka grabacionniykimanta {server}-pi ruwasqa.',
   'own.record': 'Grabay',
   'own.stop': 'Sayachiy',
@@ -1116,8 +1154,6 @@ const qu: Catalog = {
   'od.sttModel': 'Kay antawapi modelo',
   'od.sttNote':
     'Kunkaykiqa qillqaman tukun Whisper nisqawan kay antawapi: grabacionqa manam kachakunchu, mana qullqiyuqmi; chaymantataq qillqaqa rimanakuypa modelonman rin qillqasqaykihina. Whisperqa aplicacionpa siminta ({language}) chaskin, manataq huk simita riqsinchu: huk simipi rimanaykipaq, aplicacionpa siminta tikray ({where}) utaq huk qukuqta akllay. Whisper base aswan utqaymi; Whisper small aswan pisita pantan (runasimi rusopi kuskan hina), ichaqa kinsa kuti aswan hatunmi uraykachiypi llamk’aypipas.',
-  'od.messagesNote':
-    'Kunka willakuyqa llamk’anaykipa willañiqinhinam waqaychakun, kay antawapitaq qillqakun yanapaq kutichiyninta yuyaymanachkaptin: grabacionqa kaypim qhepan, qillqantaq rimanakuypa modelonman rin.',
   'od.sttMissing': 'modeloqa manam kay antawapichu (Kamachinakuna → Kunka nisqapi uraykachiy)',
   'od.sttFailed':
     'kay antawapi modeloqa manam llamk’ayta atirqanchu (maskanaqa yuyayninta pisichkanmanmi)',

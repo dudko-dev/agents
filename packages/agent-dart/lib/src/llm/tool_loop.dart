@@ -309,7 +309,7 @@ Future<ToolLoopResult> _runNative(
         if (problem != null) {
           error = InvalidToolInputError(c.toolName, problem);
         } else {
-          input = stripUnknown(tool.inputSchema, input);
+          input = strippedInput(tool, input);
         }
       }
       parsedCalls.add((call: c, input: input, error: error));

@@ -1,7 +1,12 @@
 import '../zod-config.ts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { entryOf, type TuneFocus } from '../nav.ts'
-import { thresholdRatioOf, type AgentPrefs, type ModelTunings } from '../agent/tuning.ts'
+import {
+  thresholdRatioOf,
+  type AgentPrefs,
+  type ModelTunings,
+  type RoleTuning,
+} from '../agent/tuning.ts'
 import { chatThinkingOf } from '../agent/thinking-levels.ts'
 import type { ThinkingChoice } from '@dudko.dev/agent-web-ui'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
@@ -10,12 +15,16 @@ import { useAppAgent, type ImageChoice } from '../agent/use-app-agent.ts'
 import type { SiteRefusal } from '../agent/egress.ts'
 import { useSelfSettings, type SelfSettings } from '../agent/use-self-settings.ts'
 import { useFitHistory } from '../agent/use-fit-history.ts'
+import { knownRunWindow, thresholdShare } from '../agent/fit-history.ts'
 import type { SearchChoice } from '../agent/search.ts'
 import type { DecisionChoice } from '../agent/decision.ts'
 import type { ChatVoice } from '../state/use-voice.ts'
 import type { TalkSettings } from './settings/ConversationBlock.tsx'
 import type { Pending } from '../capabilities/route.ts'
 import { useUnavailableRun } from '../agent/use-unavailable.ts'
+import { marksWithQuestions, questionsOf } from '../agent/runs.ts'
+import { holdReload } from '../state/reload-safety.ts'
+import { registerWork, until } from '../state/work.ts'
 import { LOCALE_META } from '../i18n/meta.ts'
 import { useI18n } from '../i18n/react.tsx'
 import type { ProviderListing, RolePicks } from '../models/rank.ts'
@@ -24,10 +33,12 @@ import {
   isFrozen,
   isKeeping,
   keepBeforeRestart,
+  onDiscard,
   restartKept,
   watchKeeping,
 } from '../state/other-tabs.ts'
-import { approvalModeToSave, type PictureChoice } from '../state/settings.ts'
+import type { AppSettings, PictureChoice } from '../state/settings.ts'
+import { setVoiceTaskBudget, voiceTasksGo, watchVoiceTasks } from '../state/voice-tasks.ts'
 import { getChats, type AppChats } from '../state/stores.ts'
 import { guardUnsavedChats } from '../state/unsaved-chats.ts'
 import type { ProviderId } from '../providers/types.ts'
@@ -94,12 +105,12 @@ export default function ChatRoute(props: {
   search: SearchChoice | undefined
   /** The Decisions role (Settings → Models), or undefined: off. */
   decision?: DecisionChoice | undefined
-  /** Dictation, voice messages and read aloud as Settings: Voice has them. */
+  /** Dictation, speech to text and read aloud as Settings: Voice has them. */
   voice: ChatVoice
   /** A voice backend Settings chose that cannot run yet (the registry's state): the chat offers it. */
   voicePending: readonly Pending[]
   /** What Settings → Voice switched on (whatever can run now: the registry says that). */
-  voiceOn: { speechToText: boolean; readAloud: boolean }
+  voiceOn: { readAloud: boolean }
   /** Settings, on Voice (where a model not downloaded yet is downloaded). */
   onVoiceSettings: () => void
   /** The skills switched off in Settings, by name. */
@@ -116,6 +127,8 @@ export default function ChatRoute(props: {
   egress: readonly string[] | undefined
   /** "Always" on a site the chat asked about: adds it to the list; why not, when it could not. */
   onAllowSite: (host: string) => Exclude<SiteRefusal, 'duplicate'> | undefined
+  /** The sites with a key (Settings → Tools): names and permissions, never a value. */
+  siteKeys?: AppSettings['siteKeys']
   /** Questions to the person (`ask_user`), on or off. */
   askUser: boolean
   approvalMode: ToolApprovalMode
@@ -123,8 +136,15 @@ export default function ChatRoute(props: {
   /** The chat's thinking level (`settings.thinking`; absent: 'auto'), and where a pick goes. */
   thinking: ThinkingChoice | undefined
   onThinking: (level: ThinkingChoice) => void
-  /** The fine settings: each model's (`settings.modelTuning`) and the agent's (`agentPrefs`). */
-  tuning: { models: ModelTunings | undefined; prefs: AgentPrefs | undefined }
+  /**
+   * The fine settings: each model's (`settings.modelTuning`), the roles' thinking (`roleTuning`)
+   * and the agent's (`agentPrefs`).
+   */
+  tuning: {
+    models: ModelTunings | undefined
+    roles: RoleTuning | undefined
+    prefs: AgentPrefs | undefined
+  }
   /** One model's fine settings, a field focused (a run error, the picker's row). */
   onTune: (provider: ProviderId, model: string, focus?: TuneFocus) => void
   onSettings: () => void
@@ -133,8 +153,10 @@ export default function ChatRoute(props: {
   onModels: () => void
   /** One of the person's servers' choice of models in use. */
   onChooseModels: (provider: ProviderId) => void
-  /** A run is going (the update notice waits for it). */
+  /** An answer in any chat, or a conversation by voice, goes on (the update notice waits for it). */
   onRunning: (running: boolean) => void
+  /** Something is typed or attached in a chat that is not shown: only this page holds it. */
+  onHiddenDrafts: (held: boolean) => void
   /**
    * Another screen (Settings, the models) is over the chat, which is kept under it: a run goes on
    * and a draft stays. Nothing of it is shown, and the address is the screen's.
@@ -226,9 +248,11 @@ export default function ChatRoute(props: {
     buildOne,
     overhead,
     runs,
+    taskRuns,
     helpers,
     siteNotSaved,
     dismissSiteNotSaved,
+    config: runConfig,
   } = useAppAgent({
     versions: props.versions,
     // With memory on, the agent is built once the facts were read: a first message sent at
@@ -238,7 +262,7 @@ export default function ChatRoute(props: {
     listings: props.listings,
     repick: props.repick,
     image: props.image,
-    transcription: props.voice.voiceMessages,
+    transcription: props.voice.transcription,
     search: props.search,
     decision: props.decision,
     skills,
@@ -248,12 +272,14 @@ export default function ChatRoute(props: {
     ownServer: props.voice.ownServer,
     voiceOn: props.voiceOn,
     approvalMode: props.approvalMode,
+    onApprovalMode: props.onApprovalMode,
     tuning: props.tuning,
     thinking: thinking.level,
     subagents: props.subagents,
     features: props.features,
     egress: props.egress,
     onAllowSite: props.onAllowSite,
+    siteKeys: props.siteKeys,
     askUser: props.askUser,
     pictures: props.pictures,
     self,
@@ -261,27 +287,38 @@ export default function ChatRoute(props: {
     languageName: LOCALE_META[locale].name,
   })
 
-  // The consent mode the user picks in the composer outlives the page. One changed in another tab
-  // comes in through the settings (`props.approvalMode`) and is the agent's to take, not to undo.
-  const { onApprovalMode, onRunning, covered } = props
-  const shownMode = useRef(agent.approvalMode as ToolApprovalMode)
-  useEffect(() => {
-    const now = agent.approvalMode as ToolApprovalMode
-    const save = approvalModeToSave(shownMode.current, now, props.approvalMode)
-    shownMode.current = now
-    if (save) onApprovalMode(save)
-  }, [agent.approvalMode, props.approvalMode, onApprovalMode])
+  const { onRunning, onHiddenDrafts, covered } = props
+  // Answers of THIS tab under way: the chat shown - a run of another tab followed here is not
+  // this tab's - and those answered while another chat is shown (`backgroundRuns`).
+  const mine =
+    agent.isRunning && (agent.remote?.running !== true || agent.sessionBusy !== undefined)
+  const unseen = Object.values(agent.chats).some((c) => c === 'working' || c === 'waiting')
+  const answering = mine || unseen
   // A conversation by voice is work going on, as a run is: no update loads the page under it.
   const [talking, setTalking] = useState(false)
-  useEffect(() => onRunning(agent.isRunning || talking), [agent.isRunning, talking, onRunning])
+  // Nor under what it started in the background, which goes on without it.
+  const working = useSyncExternalStore(watchVoiceTasks, voiceTasksGo)
+  useEffect(
+    () => onRunning(agent.isRunning || unseen || talking || working),
+    [agent.isRunning, unseen, talking, working, onRunning],
+  )
   useEffect(() => () => onRunning(false), [onRunning])
+  const taskTokens = props.talk?.taskTokens
+  useEffect(() => {
+    if (taskTokens !== undefined) setVoiceTaskBudget(taskTokens)
+  }, [taskTokens])
+  // What is typed in a chat not shown is only in this page: no update loads the page over it.
+  const [drafts, setDrafts] = useState(false)
+  useEffect(() => onHiddenDrafts(drafts), [drafts, onHiddenDrafts])
+  useEffect(() => () => onHiddenDrafts(false), [onHiddenDrafts])
+  useEffect(() => (drafts ? holdReload(() => true) : undefined), [drafts])
 
   // Not once the tab is going away (`isFrozen`: another tab deleted everything or restored a
   // backup, or this one wipes): a write of what this tab read before would bring it back - and the
   // chats' database, which no longer waits for this tab to close (the libraries close on
-  // `versionchange`), would be made again with it. Read at each render: the one after the stop
-  // already has it. But for a restore with something unsaved here (`keeping`): the chats' saves go
-  // on, merged into the restored chats like another tab's, until the page may load again.
+  // `versionchange`), would be made again with it. But for a restore with something unsaved here
+  // (`keeping`): the chats' saves go on, merged into the restored chats like another tab's, until
+  // the page may load again.
   const keeping = useSyncExternalStore(watchKeeping, isKeeping)
   // A chat begun by a voice message is titled by its transcript once the run has it, else
   // "Voice message" in the UI language (the React package's `chatTitle`).
@@ -298,7 +335,8 @@ export default function ChatRoute(props: {
     // Only the app's own address (and the voice one) opens the latest chat; one that names a chat
     // opens that one.
     resumeLatest: startAt.kind === 'home' || startAt.kind === 'voice',
-    enabled: !isFrozen() || keeping,
+    // Asked at every write: shut as the tab freezes, before the next render.
+    enabled: () => !isFrozen() || isKeeping(),
     labels: titleLabels,
     // Saved while it is answered, whichever store the chats are in.
     drafts: true,
@@ -320,11 +358,13 @@ export default function ChatRoute(props: {
   // while the save made when it was sent keeps it.
   const agentRef = useRef(agent)
   agentRef.current = agent
+  const unseenRef = useRef(unseen)
+  unseenRef.current = unseen
   useEffect(
     () =>
       keepBeforeRestart(() => {
         const { submitted, sessionBusy } = agentRef.current
-        return !chatsRef.current.loading && !submitted && !sessionBusy
+        return !chatsRef.current.loading && ((!submitted && !sessionBusy) || unseenRef.current)
       }),
     [],
   )
@@ -336,7 +376,60 @@ export default function ChatRoute(props: {
     void chatsRef.current.saveNow?.().then((saved) => {
       if (saved) restartKept()
     })
-  }, [keeping, chats0.loading, chats0.revision, unsavedCount, agent.messages])
+  }, [keeping, chats0.loading, chats0.revision, unsavedCount, agent.messages, agent.chats])
+  // ── What ends the answers ───────────────────────────────────────────────────
+  // Whatever would end them asks first, then stops them all and has each chat saved
+  // (`state/work.ts`: a key or a server removed, a sign-out, a restore).
+  const answeringRef = useRef(answering)
+  answeringRef.current = answering
+  useEffect(
+    () =>
+      registerWork({
+        working: () => answeringRef.current,
+        stop: async () => {
+          agentRef.current.stopAll()
+          await until(() => !answeringRef.current)
+          await chatsRef.current.saveNow?.()
+        },
+        save: async () => chatsRef.current.saveNow?.(),
+      }),
+    [],
+  )
+  // The device's data deleted, here or in another tab: nothing of this page is the person's to
+  // keep, and nothing is asked before it goes.
+  const discarded = useRef(false)
+  useEffect(() => onDiscard(() => (discarded.current = true)), [])
+  // Closing or reloading the page ends the answers, and loses what is typed in a chat not shown:
+  // the browser asks first. A tab that is to start again (another tab restored a backup) has
+  // stopped its answers, and asks only for those words.
+  useEffect(() => {
+    if (!answering && !drafts) return
+    const ask = (event: BeforeUnloadEvent) => {
+      if (discarded.current || (isFrozen() && !drafts)) return
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', ask)
+    return () => window.removeEventListener('beforeunload', ask)
+  }, [answering, drafts])
+  // The page hidden or going: what has been answered so far is saved at once, in every chat. A
+  // draft otherwise waits its turn, and a page a phone ends waits for nothing.
+  useEffect(() => {
+    const save = () => {
+      // (Nothing is written by a tab that is to start again, except what it keeps for a restore.)
+      if (isFrozen() && !isKeeping()) return
+      void chatsRef.current.saveNow?.()
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') save()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', save)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', save)
+    }
+  }, [])
   /** Open a saved chat this address named; false when it is not on this device. */
   const openNamed = async (id: string): Promise<boolean> => {
     const c = chatsRef.current
@@ -353,6 +446,7 @@ export default function ChatRoute(props: {
         setNotHere(true)
         // The address says what is shown: a new chat.
         address.write(undefined, 'replace')
+        leftAt.current = undefined
       }
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -372,15 +466,19 @@ export default function ChatRoute(props: {
   }, [covered])
   const runningRef = useRef(agent.isRunning)
   runningRef.current = agent.isRunning
+  // The address as the effect below left it; undefined once something else may have moved it.
+  const leftAt = useRef<string | undefined>(undefined)
   // Back / Forward between chats (the screens' entries are App's).
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
+      leftAt.current = undefined
       // To a screen over the chat, not to a chat.
       if ((entryOf(e.state)?.screen.name ?? 'home') !== 'home') return
       const c = chatsRef.current
-      // An answer is on its way: the chats cannot be left for now (the list and "New chat" are off
-      // too), and this Back would stop it. The address goes back to the chat that is shown.
-      if (runningRef.current && !uncovering.current) {
+      // An answer is on its way and leaving its chat would stop it (no `backgroundRuns`): the list
+      // and "New chat" are off then, and this Back would stop it too. The address goes back to the
+      // chat that is shown.
+      if (runningRef.current && !uncovering.current && !agentRef.current.backgroundRuns) {
         const now = address.read()
         const saved = c.chats.some((x) => x.id === c.currentId) ? c.currentId : undefined
         if (now.kind === 'unknown' || (now.kind === 'chat' ? now.id : undefined) !== saved)
@@ -423,8 +521,14 @@ export default function ChatRoute(props: {
   const savedHere = chats0.chats.some((x) => x.id === chats0.currentId)
   const shownId = savedHere ? chats0.currentId : undefined
   useEffect(() => {
+    if (covered) leftAt.current = undefined
     if (covered || chats0.loading || opening !== undefined) return
     const now = address.read()
+    // A Back on its way: the browser has changed the address and `onPop` is still to be told.
+    // Written now (a chat saved at this moment), it would take the place of the chat Back went to.
+    const at = now.kind === 'chat' ? now.id : now.kind
+    if (leftAt.current !== undefined && leftAt.current !== at) return
+    leftAt.current = at
     const nowId = now.kind === 'chat' ? now.id : undefined
     const asked = intent.current
     intent.current = undefined
@@ -434,6 +538,7 @@ export default function ChatRoute(props: {
     if (now.kind === 'voice' && !asked && !talking && !agent.isRunning) return
     const how = asked && asked.to === (shownId ?? 'new') ? asked.how : 'replace'
     address.write(shownId, how)
+    leftAt.current = shownId ?? 'home'
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shownId, chats0.loading, opening, covered, talking, agent.isRunning])
   // What the chat screen gets: the hook's chats, with the person's own moves noted for the
@@ -471,6 +576,13 @@ export default function ChatRoute(props: {
   // another name than was asked (another message's file had it), the message that goes says so.
   // The composer's own attachments are named where they are already (`forComposer`).
   // The conversation fitted to a smaller window the chat moved to (`agent/fit-history.ts`).
+  const ratio = thresholdShare(
+    runConfig,
+    knownRunWindow(props.picks),
+    thinking.level,
+    thresholdRatioOf(props.tuning.prefs),
+    overhead,
+  )
   const fit = useFitHistory({
     store: memory,
     sessionId: agent.sessionId,
@@ -479,10 +591,20 @@ export default function ChatRoute(props: {
     overhead,
     running: agent.isRunning,
     build: buildOne,
-    ratio: thresholdRatioOf(props.tuning.prefs),
+    ratio,
     summariser: props.tuning.prefs?.summariser,
     off: props.tuning.prefs?.compaction === false,
   })
+  // A server's question is shown in the chat whose run asked it.
+  const questions = useMemo(
+    () => questionsOf(mcp.elicitations, agent.sessionId),
+    [mcp.elicitations, agent.sessionId],
+  )
+  // A chat not shown whose server asks is marked as waiting, as one with a consent card.
+  const marks = useMemo(
+    () => marksWithQuestions(agent.chats, mcp.elicitations),
+    [agent.chats, mcp.elicitations],
+  )
   const prepareFit = fit.prepare
   const agentRun = agent.run
   // The person's own recordings and audio files of this message, noted by their chat, path and
@@ -491,17 +613,25 @@ export default function ChatRoute(props: {
   const chatId = chats.currentId
   const run = useMemo<typeof agentRun>(
     () => async (goal, options) => {
-      const moved = applyMoves(goal, options?.attachments, files.takeMoves())
+      const paths = (options?.attachments ?? []).flatMap((a) => (a.path ? [a.path] : []))
+      const moved = applyMoves(goal, options?.attachments, files.takeMoves(paths))
       const clips = getPersonClips()
-      for (const a of moved.attachments ?? []) {
-        if (!a.path || !isAudioType(a.mediaType)) continue
-        const file = await readBytes(files, a.path).catch(() => undefined)
-        if (file) await clips.note(chatId, a.path, file.bytes)
-      }
-      return agentRun(
-        moved.goal,
-        moved.attachments ? { ...options, attachments: moved.attachments } : options,
-      )
+      // Noted beside the run, not before it: a wait here would let the message go to a chat
+      // opened meanwhile.
+      void (async () => {
+        for (const a of moved.attachments ?? []) {
+          if (!a.path || !isAudioType(a.mediaType)) continue
+          const file = await readBytes(files, a.path).catch(() => undefined)
+          if (file) await clips.note(chatId, a.path, file.bytes)
+        }
+      })().catch((err: unknown) => console.error(err))
+      // A message right after a switch of models waits for the conversation to be fitted to the
+      // run's window - shown, and held for the chat it was written in (the controller's `before`).
+      return agentRun(moved.goal, {
+        ...options,
+        ...(moved.attachments ? { attachments: moved.attachments } : {}),
+        before: prepareFit,
+      })
     },
     [agentRun, files, chatId, prepareFit],
   )
@@ -537,10 +667,13 @@ export default function ChatRoute(props: {
         offerTalk={props.offerTalk}
         onTalkOffered={props.onTalkOffered}
         onTalking={setTalking}
+        taskRuns={taskRuns}
+        tasksGo={working}
+        onHiddenDrafts={setDrafts}
         voice={props.voice}
         voicePending={props.voicePending}
         onVoiceSettings={props.onVoiceSettings}
-        agent={agent}
+        agent={marks === agent.chats ? agent : { ...agent, chats: marks }}
         files={files}
         workspace={props.features.workspace}
         runJs={props.features.runJs}
@@ -557,7 +690,7 @@ export default function ChatRoute(props: {
         onTune={props.onTune}
         thinking={thinking}
         onThinking={props.onThinking}
-        ratio={thresholdRatioOf(props.tuning.prefs)}
+        ratio={ratio}
         chatModel={props.chatModel}
         onChatModel={props.onChatModel}
         onAuto={props.onAuto}
@@ -578,7 +711,7 @@ export default function ChatRoute(props: {
         kept={kept.facts}
         lessons={lessonStore}
         learned={learned}
-        elicitations={mcp.elicitations}
+        elicitations={questions}
         onElicitationAnswer={mcpManager?.answerElicitation}
         mcpApps={mcp.apps}
         hostSettings={self.host}

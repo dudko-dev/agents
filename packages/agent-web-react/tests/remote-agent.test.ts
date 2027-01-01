@@ -206,9 +206,17 @@ const controller = (over: Record<string, unknown> = {}) =>
     ...over,
   }) as unknown as Parameters<typeof AgentChat>[0]['controller']
 
-test('AgentComposer textOnly: no "+", no voice message, no mic - whatever the props say', () => {
+test('AgentComposer textOnly: no "+", no voice turn by turn, no mic - whatever the props say', () => {
+  const voiceTurns = {
+    status: 'off' as const,
+    label: 'Turn by turn',
+    onToggle: () => '',
+    register: () => () => {},
+    onPause: () => '',
+    onSent: () => {},
+  }
   const full = renderToStaticMarkup(
-    createElement(AgentComposer, { controller: controller(), voiceMessage: true }),
+    createElement(AgentComposer, { controller: controller(), voiceTurns }),
   )
   assert.match(full, /aria-label="Attach files"/)
   assert.match(full, /Ctrl\+V to paste an image/)
@@ -217,7 +225,7 @@ test('AgentComposer textOnly: no "+", no voice message, no mic - whatever the pr
       controller: controller(),
       textOnly: true,
       attachments: true,
-      voiceMessage: true,
+      voiceTurns,
       speech: true,
     }),
   )
@@ -226,7 +234,8 @@ test('AgentComposer textOnly: no "+", no voice message, no mic - whatever the pr
   assert.match(text, /placeholder="Ask the agent to do something…  \( \/ for commands \)"/)
   assert.doesNotMatch(text, /type="file"/)
   assert.doesNotMatch(text, /awr-mic/)
-  assert.doesNotMatch(text, /Record a voice message/)
+  assert.match(full, /awr-turnsbtn/)
+  assert.doesNotMatch(text, /awr-turnsbtn/)
 })
 
 test('AgentChat textOnly reaches the composer; composer.textOnly wins; allowRemember={false} offers no "Always allow"', () => {

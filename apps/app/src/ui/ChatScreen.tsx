@@ -10,8 +10,10 @@ import {
 } from 'react'
 import { stopDeviceImage, useDeviceImageProgress } from '../device-models/client.ts'
 import { DEVICE_MODELS } from '../device-models/models.ts'
+import { blockedSite } from '../agent/site-keys.ts'
 import { deviceSpeakerOf } from '../agent/speaker.ts'
 import type {
+  AgentChatTurns,
   AgentChatVoice,
   ComposerModelOption,
   HostSettingsHandle,
@@ -52,9 +54,11 @@ import {
   type LessonEvent,
   type MemoryEvent,
 } from '../memory/cards.ts'
+import type { TaskRuns } from '../agent/runs.ts'
 import type { Fact } from '../memory/facts.ts'
 import type { LessonsSnapshot, LessonsStore } from '../memory/lesson-store.ts'
 import type { FactsStore } from '../memory/store.ts'
+import { readSettings } from '../state/settings.ts'
 import { getCredential } from '../state/vault.ts'
 import type { ChatVoice } from '../state/use-voice.ts'
 import type { TalkSettings } from './settings/ConversationBlock.tsx'
@@ -103,7 +107,7 @@ import { formatTokens, type Translate } from '../i18n/format.ts'
 import { runWindow } from '../models/tiers.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import { host } from '#app-host'
-import type { Conversation } from '../voice-chat/index.ts'
+import type { Conversation, TurnMode } from '../voice-chat/index.ts'
 import { InstallButton } from './Install.tsx'
 import { GearIcon, InfoIcon, Mark } from './Mark.tsx'
 import { HTML_PREVIEW } from './html-preview.ts'
@@ -478,9 +482,10 @@ const DeviceImageLine = () => {
   )
 }
 
-const ScanReadingLine = ({ readings }: { readings: ScanReadings }) => {
+const ScanReadingLine = ({ readings, chat }: { readings: ScanReadings; chat: string }) => {
   const { t } = useI18n()
-  const state = useSyncExternalStore(readings.subscribe, readings.snapshot)
+  const snapshot = useCallback(() => readings.snapshot(chat), [readings, chat])
+  const state = useSyncExternalStore(readings.subscribe, snapshot)
   if (!state) return null
   return (
     <p className="notice notice--bar" role="status" data-testid="scan-reading">
@@ -492,7 +497,7 @@ const ScanReadingLine = ({ readings }: { readings: ScanReadings }) => {
           total: state.total,
         })}
       </span>
-      <button type="button" className="btn btn--small" onClick={() => readings.stop()}>
+      <button type="button" className="btn btn--small" onClick={() => readings.stop(chat)}>
         {t('pdf.scanStop')}
       </button>
     </p>
@@ -739,6 +744,9 @@ export const ChatScreen = ({
   offerTalk = false,
   onTalkOffered,
   onTalking,
+  taskRuns,
+  tasksGo = false,
+  onHiddenDrafts,
   voice,
   voicePending,
   onVoiceSettings,
@@ -794,6 +802,11 @@ export const ChatScreen = ({
   onTalkOffered?: () => void
   /** A conversation holds the microphone. */
   onTalking?: (talking: boolean) => void
+  /** Where the runs of its background tasks are told, and whether one goes. */
+  taskRuns: TaskRuns
+  tasksGo?: boolean
+  /** Something is typed or attached in a chat that is not shown. */
+  onHiddenDrafts?: (held: boolean) => void
   /** Dictation, voice messages and read aloud (Settings: Voice). */
   voice: ChatVoice
   /** A chosen voice backend that cannot run yet (the registry): offered, never run. */
@@ -889,12 +902,14 @@ export const ChatScreen = ({
   latest.current = agent
   const track = useCallback(async <T,>(go: () => Promise<T>): Promise<T> => {
     const now = latest.current
+    // A chat being answered takes no second run: what is asked meanwhile is not counted as one.
+    if (thisRun.current.get(now.sessionId)?.done === false) return go()
     const r = {
       before: new Set(now.messages.filter((m) => m.role === 'assistant').map((m) => m.id)),
       compactions: now.compactions.length,
       done: false,
     }
-    thisRun.current = r
+    thisRun.current.set(now.sessionId, r)
     try {
       return await go()
     } finally {
@@ -1119,27 +1134,32 @@ export const ChatScreen = ({
   // core's `context.compacted` during that run). Kept for this page only.
   const runWin = picks ? runWindow(picks) : undefined
   const [runCtx, setRunCtx] = useState<Record<string, { window: number; compacted: boolean }>>({})
+  // By the chat and the answer: two chats count their messages alike. (A run's question and
+  // answer share its id, so the message's own is part of the key.)
+  const ctxKey = (m: { id: string; runId?: string }) =>
+    `${agent.sessionId}|${m.runId ?? ''}|${m.id}`
   // A run of this page: the answers there were and the compactions counted when it began; once it
   // has ended, its answer gets the line.
-  const thisRun = useRef<{ before: Set<string>; compactions: number; done: boolean } | undefined>(
-    undefined,
+  // (One per chat: several are answered at once.)
+  const thisRun = useRef(
+    new Map<string, { before: Set<string>; compactions: number; done: boolean }>(),
   )
   const [runEnded, setRunEnded] = useState(0)
   useEffect(() => {
-    const r = thisRun.current
+    const r = thisRun.current.get(agent.sessionId)
     if (!r || !r.done || agent.isRunning || !runWin) return
     const answer = [...agent.messages]
       .reverse()
       .find((m) => m.role === 'assistant' && !m.pending && !r.before.has(m.id))
     if (!answer) return
-    thisRun.current = undefined
+    thisRun.current.delete(agent.sessionId)
     setRunCtx((c) => ({
       ...c,
-      [answer.id]: { window: runWin, compacted: agent.compactions.length > r.compactions },
+      [ctxKey(answer)]: { window: runWin, compacted: agent.compactions.length > r.compactions },
     }))
     // The window is read when the answer is done.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agent.messages, agent.isRunning, agent.compactions.length, runEnded])
+  }, [agent.sessionId, agent.messages, agent.isRunning, agent.compactions.length, runEnded])
   // A run's failed models, as the chat says them: "not available to this key" always; a refused
   // key or an empty balance per role only with several providers (with one, the run's own error
   // says it already, for the one provider there is).
@@ -1167,28 +1187,46 @@ export const ChatScreen = ({
       fallback
     )
   }
-  // A conversation by voice: its code is loaded once it is switched on, so that the button is
-  // there only when a tap can start it at once.
-  const loadTalk = talk?.on ? host.voiceConversation?.load : undefined
+  // The voice modes (the conversation, and turn by turn): their code is loaded with the chat, so
+  // that a button is there only when a tap can start it at once. The conversation's stays for the
+  // list of what still goes on when it is switched off.
+  const talks = Boolean(talk && (talk.on || tasksGo))
+  const loadModes = talk ? host.voiceConversation?.load : undefined
   const [Talk, setTalk] = useState<typeof Conversation>()
+  const [Turns, setTurns] = useState<typeof TurnMode>()
   useEffect(() => {
     let live = true
-    void loadTalk?.().then(
-      (m) => live && setTalk(() => m.Conversation),
+    void loadModes?.().then(
+      (m) => {
+        if (!live) return
+        setTalk(() => m.Conversation)
+        setTurns(() => m.TurnMode)
+      },
       // No connection, or an update took the file: offered at the next start.
       () => {},
     )
     return () => {
       live = false
     }
-  }, [loadTalk])
+  }, [loadModes])
+  const [turnsVoice, setTurnsVoice] = useState<AgentChatTurns>()
   const [talkVoice, setTalkVoice] = useState<AgentChatVoice>()
   // While one goes, nothing else reads aloud or records.
   const [talking, setTalking] = useState(false)
+  // Either mode holding the microphone counts as running (no update loads the page under it).
+  const microphones = useRef({ talk: false, turns: false })
   const talkActive = useCallback(
     (active: boolean) => {
+      microphones.current.talk = active
       setTalking(active)
-      onTalking?.(active)
+      onTalking?.(microphones.current.talk || microphones.current.turns)
+    },
+    [onTalking],
+  )
+  const turnsActive = useCallback(
+    (active: boolean) => {
+      microphones.current.turns = active
+      onTalking?.(microphones.current.talk || microphones.current.turns)
     },
     [onTalking],
   )
@@ -1196,7 +1234,8 @@ export const ChatScreen = ({
   const chatController = agent.agentController
   const chat = (
     <AgentChat
-      {...(talk?.on && talkVoice ? { voice: talkVoice } : {})}
+      {...(talks && talkVoice ? { voice: talkVoice } : {})}
+      {...(turnsVoice ? { voiceTurns: turnsVoice } : {})}
       controller={controller}
       files={composerFiles}
       components={{ FilesPanel: WorkspacePanel }}
@@ -1230,6 +1269,7 @@ export const ChatScreen = ({
       skin={appearanceSkin(appearance)}
       labels={chatLabels}
       history={chats}
+      {...(onHiddenDrafts ? { onHiddenDrafts } : {})}
       // A host that draws its own title (Chrome's side panel names the extension) shows the mark
       // alone: one "Agent" on the screen, not two.
       title={
@@ -1292,7 +1332,7 @@ export const ChatScreen = ({
       // failed on their provider - also when the run went on and answered -, the pictures a
       // provider refused and the web searches that did not run.
       renderMessage={(m, shown) => {
-        const ctx = runCtx[m.id]
+        const ctx = runCtx[ctxKey(m)]
         const node = ctx ? (
           <>
             {shown}
@@ -1347,6 +1387,23 @@ export const ChatScreen = ({
       // in the answer, with its text and Undo. (The activity's "learned: …" line is off: the card
       // says it, in the UI's language.)
       renderToolCard={(call) => {
+        // A site with a key that the browser let nothing through of: said in the person's words.
+        const blocked =
+          call.name === 'web_fetch' && call.ok === false
+            ? blockedSite(call, readSettings().siteKeys)
+            : undefined
+        if (blocked)
+          return (
+            <p className="notice site-blocked" role="status" data-testid="site-blocked">
+              <InfoIcon />
+              <span>
+                {t(host.siteAccess ? 'chat.siteBlockedAccess' : 'chat.siteBlocked', {
+                  host: blocked.host,
+                })}
+                {blocked.write ? ` ${t('chat.siteBlockedWrite')}` : ''}
+              </span>
+            </p>
+          )
         // A voice made from the person's recording: the chat keeps the record of it.
         const voiceMade =
           call.name === MAKE_VOICE_TOOL && call.status === 'done' && call.ok !== false
@@ -1473,8 +1530,6 @@ export const ChatScreen = ({
           voice.dictation && !talking
             ? { lang: locale, ...(createRecognizer ? { createRecognizer } : {}) }
             : false,
-        // A voice message only with a speech-to-text model the core transcribes it with.
-        voiceMessage: Boolean(voice.voiceMessages) && !talking,
         skillCommands: false,
         // The agents chip: the run's agents (helpers, a graph's nodes) with Stop, and its graph.
         showAgents: true,
@@ -1482,11 +1537,11 @@ export const ChatScreen = ({
       slots={{
         footerStart: (
           <>
-            {HostBar && <HostBar />}
+            {HostBar && <HostBar chat={agent.sessionId} />}
             {/* Why nothing can be sent: the chat's server waits for its models to be chosen. */}
             {!picks && <ChooseModelsNote provider={operator} onChoose={onChooseModels} bar />}
             {!picks && <UnreadModelsNote provider={operator} />}
-            <ScanReadingLine readings={readings} />
+            <ScanReadingLine readings={readings} chat={agent.sessionId} />
             <FitLine fit={fit} />
             {picking && (
               <ModelPicker
@@ -1590,21 +1645,37 @@ export const ChatScreen = ({
   return (
     <>
       {chat}
-      {talk?.on && Talk && chatController && (
+      {talk && talks && Talk && chatController && (
         <Talk
           controller={chatController}
           run={tracked}
+          taskRuns={taskRuns}
           talk={talk}
           mode={agent.approvalMode}
           labels={labels}
           questions={agent.pendingQuestions.length + elicitations.length}
-          disabled={!agent.isReady || keeping}
+          disabled={!talk.on || !agent.isReady || keeping}
           covered={covered}
           offer={offerTalk}
           onOffered={talkOffered}
           onNoWay={onVoiceSettings}
           onVoice={setTalkVoice}
           onActive={talkActive}
+        />
+      )}
+      {talk && Turns && chatController && (
+        <Turns
+          controller={chatController}
+          run={tracked}
+          talk={talk}
+          mode={agent.approvalMode}
+          labels={labels}
+          disabled={!agent.isReady || keeping}
+          covered={covered}
+          talking={talking}
+          onSettings={onVoiceSettings}
+          onTurns={setTurnsVoice}
+          onActive={turnsActive}
         />
       )}
     </>

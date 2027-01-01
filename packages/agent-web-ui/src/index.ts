@@ -68,6 +68,7 @@ export * from './html-preview.js'
 export * from './voice/record.js'
 export * from './voice/recognizer.js'
 export * from './voice/speak.js'
+export * from './voice/read-position.js'
 
 // ── Structural types of the core's optional `./mcp` subpath (types only) ─────
 export type * from './mcp-types.js'

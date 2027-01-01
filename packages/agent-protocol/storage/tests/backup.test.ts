@@ -82,7 +82,7 @@ test('the schema is valid, its formats are the ones the code names, every defini
     BACKUP_SCHEMA['x-readable'].map((r) => [r.format, r.versions]),
     [
       [BACKUP_FORMAT, [1]],
-      [WEB_FORMAT, [1, 2, 3]],
+      [WEB_FORMAT, [1, 2, 3, 4]],
       [FLUTTER_FORMAT, [1]],
     ],
   )
@@ -102,7 +102,7 @@ test('the committed fixtures are what the index froze, and the generator agrees'
 
 test("an old fixture is the app's own file, byte for byte (while the app still has it)", () => {
   const old = index.archives.filter((a) => a.group === 'old')
-  assert.equal(old.length, 10)
+  assert.equal(old.length, 13)
   for (const a of old) {
     const own = join(REPO_ROOT, a.source!)
     if (existsSync(own))
@@ -206,11 +206,33 @@ test('the old manifests are held to what the old writers could make', () => {
   )
   assert.deepEqual(backupOutcome(withNotes), { error: 'damaged', guard: 'entryCounts' })
   // A version this reader does not have is said to be newer, before anything else is read.
-  const four = edit('manifest.json', (m) => {
-    m.version = 4
+  const five = edit('manifest.json', (m) => {
+    m.version = 5
     m.contents.nonsense = true
   })
-  assert.deepEqual(backupOutcome(four), { error: 'newer', guard: 'newer' })
+  assert.deepEqual(backupOutcome(five), { error: 'newer', guard: 'newer' })
+  assert.deepEqual(backupOutcome(bytesOf('old/web-newer5.zip')), {
+    error: 'newer',
+    guard: 'newer',
+  })
+})
+
+test("the web app's version 4: the headers of a site are among its keys, and only its own", () => {
+  const r = readBackup(bytesOf('old/web-v4-sites.zip'), { app: 'web' })
+  assert.equal(r.manifest.version, 4)
+  assert.deepEqual(leftOut(r), [])
+  // The sites are settings of the web app: names only, handed on as the rest of them are.
+  assert.deepEqual((part(r.settings).data as { siteKeys?: unknown }).siteKeys, [
+    { host: 'api.example.test', headers: ['Authorization'], bearer: true, write: true },
+  ])
+  const keys = openKeys(r, 'fake passphrase for tests only')
+  assert.deepEqual(keys.siteHeaders, {
+    'api.example.test': { Authorization: 'Bearer FAKE-site-token-not-real-0006' },
+  })
+  assert.ok(Object.keys(keys.providers).length > 0)
+  // The shared format has no sites: keys that say otherwise are not its keys.
+  const shared = readBackup(written({ keys: { plain: keys, passphrase: SAMPLE_PASSPHRASE } }))
+  assert.throws(() => openKeys(shared, SAMPLE_PASSPHRASE), { code: 'damaged' })
 })
 
 // ---- the shared format

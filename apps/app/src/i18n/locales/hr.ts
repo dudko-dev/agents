@@ -218,6 +218,8 @@ const hr: Catalog = {
   'tiers.single':
     'Razgovor koristi {model} za sve. Ova tri ponovno vrijede kada u razgovoru odaberete „Automatski“.',
   'tiers.cheapHint': 'Jednostavni koraci po najnižoj cijeni.',
+  'tiers.thinkingHint': 'Odabir u samom razgovoru ima prednost.',
+  'tiers.thinkingDevice': 'Na ovom uređaju: određuje ga model, ne ovdje.',
   'tiers.acrossHint':
     'Svaka se uloga bira među svim vašim pružateljima: najjači model za „Pametni”, najisplativiji za „Uravnoteženi”, najjeftiniji za „Brzi”. Svaki poziv ide svojem pružatelju, s njegovim vlastitim ključem.',
   'tiers.fallback':
@@ -282,6 +284,7 @@ const hr: Catalog = {
   'chat.voiceMessage': 'Glasovna poruka',
   'chat.notHere':
     'Ovaj razgovor nije na ovom uređaju. Razgovori se čuvaju u pregledniku u kojem su nastali: poveznica na razgovor otvara ga samo ondje.',
+  'chats.stops': 'Odgovori se još pišu. Ovo ih zaustavlja.',
   'chat.emptyLead':
     'Pitajte na bilo kojem jeziku. Za točne odgovore — zbrojeve, datume, sređivanje popisa — mogu pokrenuti mali program.',
   'chat.try1': 'Koliko je dana ostalo do kraja godine?',
@@ -450,8 +453,8 @@ const hr: Catalog = {
   'voice.sttNone':
     'Nijedan vaš pružatelj ovdje ne pretvara govor u tekst (Google, OpenAI, OpenRouter i Cloudflare AI Gateway to rade).',
   'voice.sttModel': 'Model govora u tekst',
-  'voice.sttSends':
-    'Snimka ide na {provider} s vašim ključem, samo kad koristite mikrofon. Ne čuva se na ovom uređaju osim ako je ne pošaljete kao glasovnu poruku.',
+  'voice.sttSound':
+    'Zvuk ide na {provider} s vašim ključem, samo kad koristite mikrofon ili priložite snimku. Ono što mikrofon čuje ne čuva se na ovom uređaju.',
   'voice.sttCostOpenai': 'OpenAI naplaćuje po minuti zvuka: oko $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google naplaćuje zvuk kao ulazne tokene modela (oko 25 u sekundi); besplatni ključ ima dnevno ograničenje.',
@@ -464,9 +467,6 @@ const hr: Catalog = {
   'voice.engineBrowser': 'Vlastita govorna usluga preglednika',
   'voice.engineBrowserNote':
     'S uslugom preglednika vaš glas ide proizvođaču preglednika – Googleu u Chromeu, Appleu u Safariju – a ne pružatelju kojeg ste povezali.',
-  'voice.messages': 'Glasovne poruke',
-  'voice.messagesNote':
-    '{provider} pretvara glasovnu poruku u tekst prije nego što je asistent pročita; snimka se čuva s vašim datotekama.',
   'voice.readTitle': 'Čitanje naglas',
   'voice.read': 'Gumb Poslušaj uz svaki odgovor',
   'voice.readBy': 'Čita',
@@ -490,8 +490,8 @@ const hr: Catalog = {
     'Tekst odgovora ide na vaš poslužitelj {provider} svaki put kad pritisnete Poslušaj.',
   'voice.readSendsGateway':
     'Tekst odgovora prolazi kroz vaš Cloudflare AI Gateway svaki put kad pritisnete Poslušaj.',
-  'voice.sttSendsGateway':
-    'Snimka prolazi kroz vaš Cloudflare AI Gateway, samo kada koristite mikrofon. Ne čuva se na ovom uređaju, osim ako je pošaljete kao glasovnu poruku.',
+  'voice.sttSoundGateway':
+    'Zvuk prolazi kroz vaš Cloudflare AI Gateway, samo kad koristite mikrofon ili priložite snimku. Ono što mikrofon čuje ne čuva se na ovom uređaju.',
   'voice.sttCostCloudflare':
     'Workers AI naplaćuje po minuti zvuka: oko $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -519,7 +519,7 @@ const hr: Catalog = {
   'voice.unreadable': 'Ovaj preglednik nije mogao pročitati snimku.',
   'voice.tooLong': 'Snimka je dulja od 5 minuta.',
   'voice.pendingStt':
-    'Pretvaranje govora u tekst postavljeno je na {model}, kojeg još nema na ovom uređaju: diktiranje i glasovne poruke isključeni su dok se ne preuzme.',
+    'Pretvaranje govora u tekst postavljeno je na {model}, kojeg još nema na ovom uređaju: diktiranje i način „Naizmjence” isključeni su dok se ne preuzme.',
   'voice.pendingRead':
     'Čitanje naglas postavljeno je na {model}, kojeg još nema na ovom uređaju: dok se ne preuzme, čitaju glasovi uređaja.',
   'voice.pendingSetup':
@@ -551,9 +551,19 @@ const hr: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Uz izgovoreno „da” treba i broj',
   'talk.strictHint': 'Da biste glasom dopustili radnju, recite „da” i broj koji čujete.',
+  'talk.bargeIn': 'Prekidanje čitanja glasom',
+  'talk.bargeInHint': 'Sa slušalicama. Na zvučniku asistent čuje sam sebe.',
+  'talk.tasks': 'Više stvari odjednom',
+  'talk.tasksHint':
+    'Do 3 zadatka rade u pozadini dok razgovarate. Svaki pita prije nego što nešto promijeni, a možete pitati kako ide ili ga zaustaviti. Isključeno: jedna po jedna stvar.',
+  'talk.taskTokens': 'Proračun tokena za zadatke',
+  'talk.taskTokensHint':
+    'Za sve zadatke jednog razgovora zajedno. Kad se potroši, pitat ćemo vas treba li nastaviti.',
+  'talk.tokens': '{tokens} tokena',
+  'talk.tokensNone': 'Bez ograničenja',
   'talk.autopilot': 'Autopilot u razgovorima',
   'talk.autopilotHint':
-    'Radnje se izvršavaju bez pitanja, a nepovratne se najavljuju unaprijed. Upozorenje se prikazuje jednom.',
+    'Radnje se izvršavaju bez pitanja, i one nepovratne. Upozorenje se prikazuje jednom.',
   'talk.consentTitle': 'Slati zvuk u {provider}?',
   'talk.consentKept': 'Zvuk se ne pohranjuje. Izgovoreno postaje obične poruke razgovora.',
   'talk.consentAllow': 'Dopusti i pokreni',
@@ -565,32 +575,9 @@ const hr: Catalog = {
     'Ključ za {provider} nedostaje ili je odbijen. Provjerite ga u odjeljku „Pružatelji”.',
   'talk.errorOffline': 'Izvan mreže ste. Za razgovor treba veza.',
   'talk.errorStart': 'Razgovor nije mogao započeti.',
-  'talk.sayWrite': 'zapisati datoteku {path}',
-  'talk.sayDelete': 'izbrisati datoteku {path}',
-  'talk.saySkill': 'pročitati vještinu {name} poslužitelja {server}',
-  'talk.saySetting': 'promijeniti postavku {label} s {from} na {to}',
-  'talk.saySettingTo': 'promijeniti postavku {label} na {to}',
-  'talk.sayAction': 'izvršiti {label}',
-  'talk.sayAddress': 'na adresi {url}',
-  'talk.sayTool': 'upotrijebiti alat {tool}',
-  'talk.sayServerTool': 'upotrijebiti alat {tool} poslužitelja {server}',
-  'talk.sayMore': 'i još na zaslonu',
-  'talk.sayOn': 'uključeno',
-  'talk.sayOff': 'isključeno',
-  'talk.saySilence': 'Već je neko vrijeme tiho pa prestajem slušati.',
-  'talk.sayTime': 'Vrijeme razgovora je isteklo pa prestajem slušati.',
-  'talk.sayStopped': 'Zaustavljeno.',
-  'talk.sayAutopilotOff': 'Autopilot je isključen. Svaki zahtjev za dopuštenje čeka vas.',
-  'talk.sayNotReady': 'Još nisam spreman.',
-  'talk.sayFailed': 'Nije uspjelo.',
-  'talk.sayAnnounce': 'Upravo ću {action}. Recite nešto ako prvo trebam pitati.',
-  'talk.sayMayI': 'Smijem li {action}?',
-  'talk.sayMayICode': 'Smijem li {action}? Da dopustite, recite „da” i {code}.',
-  'talk.sayOnScreen': 'Odgovorite na zaslonu.',
-  'talk.sayQuestion': '{question} Mogućnosti su: {options}.',
-  'talk.sayChoose': 'Odaberite jednu od mogućnosti: {options}.',
-  'talk.stopPhrases': 'stop, stani, otkaži, prekini',
-  'talk.askPhrases': 'pitaj me, isključi autopilot',
+  'talk.modes':
+    'Svaki glasovni način uključuje se vlastitim gumbom ispod polja za poruku. Ovdje se vidi na čemu koji radi.',
+  'talk.change': 'Promijeni',
   'set.title': 'Postavke',
   'set.back': 'Natrag na razgovor',
   'set.closeConfirm': 'Zatvoriti bez spremanja? Ono što ste upisali u obrazac bit će izgubljeno.',
@@ -632,6 +619,8 @@ const hr: Catalog = {
   'set.hosts': 'Adresa web-mjesta',
   'set.hostsNote':
     '{wildcard} obuhvaća poddomene. Iz preglednika se mogu čitati samo mjesta koja to dopuštaju.',
+  'set.hostsNoteAccess':
+    '{wildcard} obuhvaća poddomene. Mogu se čitati samo mjesta koja to dopuštaju ili na kojima ste dopustili proširenje.',
   'set.hostsSecret': 'Ovo izgleda kao lozinka ili ključ.',
   'set.onlyAllowed': 'Samo dopuštena',
   'set.anySite': 'Bilo koja',
@@ -643,6 +632,52 @@ const hr: Catalog = {
   'set.hostLast': 'Posljednje mjesto ostaje na popisu. Da se ne čita nijedno, isključite čitanje.',
   'set.hostsAsk': 'Ako zatreba web-mjesto koje nije na popisu, asistent će pitati u razgovoru.',
   'set.siteFromChat': 'dodano iz razgovora',
+  'set.keyAdd': 'Dodaj ključ',
+  'set.keyAddSite': 'Dodaj web-mjesto s ključem',
+  'set.keySites': 'Web-mjesta s ključevima',
+  'set.keyHeaders': 'Ključ dodan: {names}',
+  'set.keyMissing': 'Ključ nedostaje',
+  'set.keyWrites': 'Smije mijenjati podatke',
+  'set.keyListed': 'Web-mjesto samo će se pojaviti na popisu dopuštenih.',
+  'set.keyHow': 'Kako se šalje',
+  'set.keyBearer': 'Bearer token',
+  'set.keyCustom': 'Vlastito zaglavlje',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Spremljen',
+  'set.keyReplace': 'Za zamjenu upišite novi.',
+  'set.keyPrivate': 'Asistent ne vidi ključ. Šalje se samo na {host}.',
+  'set.keyPrivateSite': 'Asistent ne vidi ključ. Šalje se samo na ovo web-mjesto.',
+  'set.keyCors': 'Ovdje rade samo usluge koje primaju zahtjeve iz preglednika.',
+  'set.keyCorsAccess':
+    'Za uslugu koja ne prima zahtjeve iz preglednika otvorite njezino web-mjesto na kartici i ondje dopustite proširenje.',
+  'set.keyMoreHeader': 'Dodaj još jedno zaglavlje',
+  'set.keyRemoveHeader': 'Ukloni zaglavlje',
+  'set.keyWrite': 'Dopusti mijenjanje podataka',
+  'set.keyWriteNote':
+    'Inače asistent smije samo čitati. Promjene se potvrđuju prema uobičajenim pravilima razgovora.',
+  'set.keyDeleteSite': 'Izbriši web-mjesto',
+  'set.keyDelete': 'Izbriši ključ',
+  'set.keyDeleteAsk': 'Izbrisati {host}? Briše se i ključ.',
+  'set.keyDeleteLast':
+    '{host} je jedino dopušteno web-mjesto pa ostaje na popisu. Briše se samo ključ.',
+  'set.keyBadHost': 'Upišite jednu točnu adresu, npr. api.example.com, bez *.',
+  'set.keyHasOne': '{host} već ima ključ.',
+  'set.keyTooMany': 'Ključeve može imati najviše {max} web-mjesta.',
+  'set.keyNoToken': 'Upišite token.',
+  'set.keyNoName': 'Upišite naziv zaglavlja.',
+  'set.keyBadName': '{name} nije naziv zaglavlja.',
+  'set.keyRefusedName': 'Preglednik ne dopušta postaviti {name}.',
+  'set.keyTwice': '{name} je navedeno dvaput.',
+  'set.keyNoValue': 'Upišite vrijednost zaglavlja.',
+  'set.keyBadValue': 'Vrijednost je jedan redak latiničnih slova, znamenki i znakova.',
+  'set.keyManyHeaders': 'Najviše {max} zaglavlja za jedno web-mjesto.',
+  'set.keyNotSaved': 'Ključ nije bilo moguće spremiti.',
+  'chat.siteBlocked':
+    '{host} nije odgovorio pregledniku. Ovdje rade samo usluge koje primaju zahtjeve iz preglednika; moguće je i da web-mjesto ne radi.',
+  'chat.siteBlockedAccess':
+    '{host} nije odgovorio. Ako ne prima zahtjeve iz preglednika, otvorite ga na kartici i ondje dopustite proširenje; moguće je i da web-mjesto ne radi.',
+  'chat.siteBlockedWrite':
+    'Promjena je ipak možda izvršena: provjerite na web-mjestu prije novog pokušaja.',
   'set.siteListFull':
     'Popis web-mjesta je pun, pa {host} nije spremljen. Asistent ga zasad može čitati, a kasnije će ponovno pitati.',
   'set.siteNotSaved':
@@ -665,6 +700,8 @@ const hr: Catalog = {
   'legal.terms': 'Uvjeti korištenja',
   'legal.support': 'Podrška projektu',
   'set.deleteAllGo': 'Izbriši sve',
+  'set.deleteHeld':
+    'Još nije sve izbrisano: vaši se podaci i dalje koriste. Zatvorite ostale kartice i prozore aplikacije i brisanje će se dovršiti samo.',
   'bk.backUpFirst': 'Najprije sigurnosna kopija',
   'bk.title': 'Sigurnosna kopija',
   'bk.lead':
@@ -705,6 +742,7 @@ const hr: Catalog = {
   'bk.made': 'Napravljeno {date}.',
   'bk.part.chats': 'Razgovori: {count}',
   'bk.part.settings': 'Postavke (vaše se zamjenjuju)',
+  'bk.part.settingsOver': 'Postavke (one iz kopije zamjenjuju vaše)',
   'bk.part.models': 'Odabrani modeli: {count}',
   'bk.part.skills': 'Vještine: {count}',
   'bk.part.mcp': 'MCP poslužitelji: {count}',
@@ -784,7 +822,7 @@ const hr: Catalog = {
   'own.consent':
     'Koristite samo vlastiti glas ili glas osobe koja vam je dopustila da ga kopirate.',
   'own.chatHint':
-    'Ili u razgovoru: snimite glasovnu poruku ili priložite zvučnu datoteku i zatražite „napravi moj glas od ovoga”.',
+    'Ili u razgovoru: priložite zvučnu datoteku i zatražite „napravi moj glas od ovoga”.',
   'own.madeRecord': 'Glas {name} izrađen iz vaše snimke na {server}.',
   'own.record': 'Snimi',
   'own.stop': 'Zaustavi',
@@ -1101,8 +1139,6 @@ const hr: Catalog = {
   'od.sttModel': 'Model na ovom uređaju',
   'od.sttNote':
     'Vaš glas u tekst pretvara Whisper na ovom uređaju: snimka se ne šalje i besplatno je; tekst zatim ide modelu razgovora kao sve što utipkate. Whisper dobiva jezik aplikacije ({language}) i ne prepoznaje drugi: za diktiranje na drugom jeziku promijenite jezik aplikacije ({where}) ili odaberite pružatelja. Whisper base je brži; Whisper small griješi rjeđe (na ruskom otprilike upola), ali je tri puta veći za preuzimanje i za rad.',
-  'od.messagesNote':
-    'Glasovna poruka sprema se kao datoteka vašeg radnog prostora i transkribira na ovom uređaju prije nego što asistent isplanira odgovor: snimka ostaje ovdje, njezin tekst ide modelu razgovora.',
   'od.sttMissing': 'model nije na ovom uređaju (preuzmite ga u Postavke → Glas)',
   'od.sttFailed':
     'model na ovom uređaju nije se mogao pokrenuti (pregledniku možda nedostaje memorije)',

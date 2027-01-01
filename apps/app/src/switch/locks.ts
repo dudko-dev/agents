@@ -89,6 +89,20 @@ export const letGoWhenAsked = (
 /** One tab at a time answers a start's question. */
 export const ANSWER_QUESTION_LOCK = 'agent-app-answer'
 
+/**
+ * A lock like an answer's, held until the returned function is called (or the page goes): for a
+ * conversation by voice, which writes to the chat also between its answers.
+ */
+export const holdAsAnswer = (
+  locks: LockManager | undefined = globalThis.navigator?.locks,
+): (() => void) => {
+  if (!locks) return () => {}
+  let release = (): void => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  locks.request(`${ANSWER_LOCKS}voice:${crypto.randomUUID()}`, () => held).catch(() => {})
+  return release
+}
+
 export const answerRunning = async (locks: LockManager): Promise<boolean> => {
   const { held } = await locks.query()
   return (held ?? []).some((l) => l.name?.startsWith(ANSWER_LOCKS) && l.mode !== 'shared')

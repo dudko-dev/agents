@@ -1,0 +1,1253 @@
+// Voice turn by turn, in the ordinary chat: a port of agent-web-ui's `voice/turns.ts`
+// (`createVoiceTurns`). The microphone listens, a pause ends the phrase, after a short countdown
+// what was said goes as the person's text message, the agent works with the microphone closed, and
+// the answer is read aloud, with the microphone closed too unless `bargeIn` says that the person's
+// voice may stop the reading. No model talks here: speech to text, the chat's own run, text to
+// speech, in strict order.
+//
+// The listening, the recording, the echo guards and the sentence-by-sentence reading are those of
+// the chained transport; this file decides only whose turn it is. No widgets.
+
+import 'dart:async';
+import 'dart:convert' show jsonEncode;
+import 'dart:math' as math;
+
+import 'package:dudko_agent/dudko_agent.dart'
+    show AbortController, AbortSignal, ClosedQuestion, DecisionOption;
+import 'package:flutter/foundation.dart';
+
+import '../../controller/controller.dart';
+import '../../state/types.dart';
+import '../recognizer.dart' show TranscribeAudio;
+import '../speak.dart';
+import 'approvals.dart';
+import 'autopilot.dart';
+import 'chained_transport.dart';
+import 'chat_words.dart';
+import 'clock.dart';
+import 'endpointer.dart';
+import 'opening.dart';
+import 'own_words.dart';
+import 'read_position.dart';
+import 'reply_question.dart';
+import 'speech_queue.dart' show bargeInAfterMs, bargeInAfterVoicedMs;
+import 'transport.dart';
+import 'wake_lock.dart';
+
+/// The pause before what was said is sent.
+const voiceTurnsCountdownMs = 2000;
+
+/// A dictated message has pauses of its own: the phrase ends a little later than in a talk.
+const _turnEndpointer = EndpointerOptions(silenceMs: 900, minSilenceMs: 600);
+const _echoGuardMs = 250;
+
+/// With [VoiceTurnsBargeIn.off]: the wait after a reading before the microphone is opened again.
+const voiceTurnsEchoTailMs = 600;
+const _decideTimeoutMs = 4000;
+
+enum VoiceTurnsStatus {
+  off,
+  opening,
+
+  /// The microphone is open and it is the person's turn.
+  listening,
+
+  /// What was said is about to be sent.
+  countdown,
+
+  /// The agent's turn: the microphone is closed.
+  working,
+
+  /// A request for approval: the microphone is open for a yes or a no.
+  asking,
+
+  /// The answer is read aloud (`bargeIn`: what stops it).
+  reading,
+
+  /// The person writes in the message box: the microphone is closed until they send or go on.
+  paused,
+}
+
+/// What the person's voice does to a reading.
+enum VoiceTurnsBargeIn {
+  /// Nothing: the microphone is closed while an answer is read, and `stopReading` ends it.
+  off,
+
+  /// Recognised words stop it. For headphones: sound alone stops nothing, and words of the
+  /// sentences being read are taken for its echo and dropped.
+  confirmed,
+
+  /// Any speech stops it at once.
+  instant,
+}
+
+enum VoiceTurnsCloseReason { stopped, silence, time, left, error }
+
+/// What did not work last.
+enum VoiceTurnsProblem { transcribe, speech }
+
+/// What the agent waits for that only a card can answer.
+enum VoiceTurnsWaiting { card, question }
+
+/// How a request for approval may be answered.
+enum VoiceTurnsApprovals {
+  /// By a spoken yes or no (once), or by the card.
+  voice,
+
+  /// By the card only.
+  card,
+}
+
+/// The answer being read: the offset it was begun at, and whether a phrase asked for it.
+@immutable
+class VoiceTurnsReading {
+  const VoiceTurnsReading({required this.messageId, required this.from, required this.byVoice});
+  final String messageId;
+  final int from;
+  final bool byVoice;
+
+  @override
+  bool operator ==(Object other) =>
+      other is VoiceTurnsReading &&
+      other.messageId == messageId &&
+      other.from == from &&
+      other.byVoice == byVoice;
+
+  @override
+  int get hashCode => Object.hash(messageId, from, byVoice);
+}
+
+@immutable
+class VoiceTurnsSnapshot {
+  const VoiceTurnsSnapshot({
+    this.status = VoiceTurnsStatus.off,
+    this.words = '',
+    this.hearing = false,
+    this.countdown,
+    this.reading,
+    this.bargeIn,
+    this.unfinished = false,
+    this.waiting,
+    this.approvalId,
+    this.autopilot = false,
+    this.seconds = 0,
+    this.problem,
+    this.closed,
+  });
+  final VoiceTurnsStatus status;
+
+  /// The person's words so far that are not sent yet.
+  final String words;
+
+  /// Somebody is speaking.
+  final bool hearing;
+
+  /// With `countdown`: how long it runs, and the whole seconds left.
+  final ({int ms, int secondsLeft})? countdown;
+
+  /// With `reading`.
+  final VoiceTurnsReading? reading;
+
+  /// The person's voice can stop a reading ([VoiceTurns.bargeIn]); null: only `stopReading` does.
+  final VoiceTurnsBargeIn? bargeIn;
+
+  /// The last answer's reading stopped before its end (`ChatMessageView.heardUpTo`).
+  final bool unfinished;
+  final VoiceTurnsWaiting? waiting;
+
+  /// With `asking`: the request the voice may answer.
+  final String? approvalId;
+  final bool autopilot;
+
+  /// Seconds since it was switched on.
+  final int seconds;
+
+  /// Gone at the next words.
+  final VoiceTurnsProblem? problem;
+
+  /// Why it was switched off.
+  final ({VoiceTurnsCloseReason reason, Object? error})? closed;
+
+  @override
+  bool operator ==(Object other) =>
+      other is VoiceTurnsSnapshot &&
+      other.status == status &&
+      other.words == words &&
+      other.hearing == hearing &&
+      other.countdown == countdown &&
+      other.reading == reading &&
+      other.bargeIn == bargeIn &&
+      other.unfinished == unfinished &&
+      other.waiting == waiting &&
+      other.approvalId == approvalId &&
+      other.autopilot == autopilot &&
+      other.seconds == seconds &&
+      other.problem == problem &&
+      other.closed == closed;
+
+  @override
+  int get hashCode => Object.hash(
+    status,
+    words,
+    hearing,
+    countdown,
+    reading,
+    bargeIn,
+    unfinished,
+    waiting,
+    approvalId,
+    autopilot,
+    seconds,
+    problem,
+    closed,
+  );
+}
+
+/// Whether an utterance after or over a reading asks for the rest of it, only to stop, or more.
+ClosedQuestion turnIntentQuestion(String words) => ClosedQuestion(
+  question:
+      'An assistant was reading its last answer aloud to the person, and was interrupted or stopped before its end. The person now said the words below. What do they want?',
+  options: const [
+    DecisionOption(
+      id: 'finish',
+      description: 'To hear the rest of that answer: go on, finish reading it.',
+    ),
+    DecisionOption(
+      id: 'stop',
+      description: 'Only that the reading stops: quiet, enough, wait. Nothing else.',
+    ),
+    DecisionOption(
+      id: 'message',
+      description:
+          'Anything else: a question, a request or a remark for the assistant, also about that answer.',
+    ),
+  ],
+  context: 'The words (JSON): ${jsonEncode(words)}',
+);
+
+/// Whether what was heard over a reading is that reading, come back through the microphone: four
+/// words or more, nearly all of them found close together and in order in what was being read.
+bool isOwnReading(String said, String read) {
+  final heard = wordsOf(said);
+  if (heard.length < 4) return false;
+  final text = wordsOf(read);
+  final span = (heard.length * 1.25).ceil();
+  for (var start = 0; start < text.length; start++) {
+    final end = math.min(text.length, start + span);
+    var at = start;
+    var found = 0;
+    for (final w in heard) {
+      var k = at;
+      while (k < end && !isSameWord(text[k].word, w.word)) {
+        k++;
+      }
+      if (k == end) continue;
+      found++;
+      at = k + 1;
+    }
+    if (found >= heard.length * 0.8) return true;
+  }
+  return false;
+}
+
+final _digit = RegExp(r'\p{N}', unicode: true);
+
+/// The same word as an echo may give it back: another form, or a short one with an ending.
+bool _isEchoWord(String a, String b) {
+  if (isSameWord(a, b)) return true;
+  if (_digit.hasMatch('$a$b')) return false;
+  final (short, long) = a.length < b.length ? (a, b) : (b, a);
+  return short.length == 3 && long.startsWith(short) && long.length - short.length < 3;
+}
+
+/// The tolerant test of [VoiceTurnsBargeIn.confirmed], against the sentences being read: a
+/// recognizer gives an echo back with other endings and with words of its own, so half of the
+/// words found there is enough. It takes half of all the words and half of the telling ones: the
+/// little words any sentence has are not enough by themselves, and one telling word does not claim
+/// a phrase.
+bool isReadingEcho(String said, String read) {
+  final heard = wordsOf(said);
+  final text = wordsOf(read);
+  bool half(List<VoiceWord> words) {
+    final found = words.where((h) => text.any((t) => _isEchoWord(t.word, h.word))).length;
+    return found > 0 && found * 2 >= words.length;
+  }
+
+  return half(heard) && half(heard.where((w) => w.telling).toList());
+}
+
+class _Segment {
+  _Segment(this.text);
+  final String text;
+
+  /// Being decided: nothing is sent before it is.
+  Future<void>? intent;
+}
+
+/// Voice turn by turn over a chat. Its [value] is the snapshot; it changes only when something in
+/// it does. It listens only between [start] and its end.
+class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSnapshot> {
+  /// [input]: the microphone (its detector and `record`); a [PausableVoiceDetector] lets it go
+  /// while the agent works. [transcribe] is the speech-to-text call, [lang] the person's language
+  /// (BCP-47). [synthesize] with [createPlayer], or [speak], reads the answers.
+  ///
+  /// [bargeIn]: what the person's voice does to a reading (default: nothing - the microphone is
+  /// closed while an answer is read, as while the agent works). [echoTailMs]: how long after a
+  /// reading its tail (the loudspeaker's, the room's) may still be heard: with
+  /// [VoiceTurnsBargeIn.off] the microphone opens after it; with [VoiceTurnsBargeIn.confirmed]
+  /// what begins within it is judged as heard over the reading. [bargeInMs] with
+  /// [VoiceTurnsBargeIn.instant]: speech this long stops a reading, which dies away over
+  /// [fadeOutMs] when the person's voice stops it.
+  ///
+  /// [countdownMs]: the wait before a phrase is sent. [autopilot]: the calls the agent asks about
+  /// run without a question, as in a conversation (off by default). [approvals]:
+  /// [VoiceTurnsApprovals.card] makes every request take a press. [words]: the phrases and how a
+  /// call is described, in the person's language. [silenceTimeoutMs] switches it off after this
+  /// long with nothing said while it listens, [maxDurationMs] after this long in all.
+  ///
+  /// [send]: send the words another way (the message box's, with what is attached to it) instead of
+  /// `chat.run(words, byVoice: true)`; false, now or later, when they did not go - it then waits for
+  /// the person. [wakeLock] keeps the screen on while the mode is and gives the release (default:
+  /// the browser's on the web, none elsewhere). [now] and [setTimer]: a monotonic clock in ms and
+  /// its timers (tests).
+  VoiceTurns({
+    required this.chat,
+    required this.input,
+    required this.transcribe,
+    this.lang,
+    this.endpointer,
+    this.openingGuardMs = voiceOpeningGuardMs,
+    this.countdownMs = voiceTurnsCountdownMs,
+    bool autopilot = false,
+    this.approvals = VoiceTurnsApprovals.voice,
+    this.words = const VoiceChatWords(),
+    this.silenceTimeoutMs,
+    this.maxDurationMs,
+    this.send,
+    this.wakeLock = platformWakeLock,
+    this.synthesize,
+    this.createPlayer,
+    this.speak,
+    this.bargeInMs = bargeInAfterMs,
+    this.bargeInVoicedMs = bargeInAfterVoicedMs,
+    this.bargeIn = VoiceTurnsBargeIn.off,
+    this.echoTailMs = voiceTurnsEchoTailMs,
+    this.fadeOutMs = voiceFadeOutMs,
+    this.now = voiceNow,
+    this.setTimer = voiceTimer,
+  }) : _wantsAutopilot = autopilot;
+
+  final AgentController chat;
+  final VoiceInput input;
+  final TranscribeAudio transcribe;
+  final String? lang;
+
+  /// Default: a phrase ends a little later than in a conversation.
+  final EndpointerOptions? endpointer;
+  final num openingGuardMs;
+  final int countdownMs;
+  final bool _wantsAutopilot;
+  final VoiceTurnsApprovals approvals;
+  final VoiceChatWords words;
+  final num? silenceTimeoutMs;
+  final num? maxDurationMs;
+  final FutureOr<bool> Function(String words)? send;
+  final Future<void Function()?> Function() wakeLock;
+  final SynthesizeSpeech? synthesize;
+  final SpeechAudioPlayer Function()? createPlayer;
+  final SpeakText? speak;
+  final num bargeInMs;
+  final num bargeInVoicedMs;
+  final VoiceTurnsBargeIn bargeIn;
+  final num echoTailMs;
+  final num fadeOutMs;
+  final num Function() now;
+  final VoiceSetTimer setTimer;
+
+  final _meters = <void Function(double level)>{};
+
+  var _status = VoiceTurnsStatus.off;
+  var _segments = <_Segment>[];
+  var _partial = '';
+  final _talking = <String>{};
+
+  /// Utterances that began while an answer was read, with what of it was being read.
+  final _overReading = <String, String>{};
+  ({int secondsLeft, void Function() clear})? _countdown;
+
+  /// The countdown ran out while an intent was still being decided.
+  var _due = false;
+  VoiceTurnsReading? _reading;
+  var _readingText = '';
+
+  /// Completes once the last reading's place is marked.
+  Future<void> _marked = Future.value();
+
+  /// When the last reading's sound ended.
+  num _soundEnded = double.negativeInfinity;
+
+  /// The microphone waits out that sound's tail ([VoiceTurnsBargeIn.off]).
+  void Function()? _opening;
+  VoiceTurnsWaiting? _waiting;
+  String? _asked;
+  var _autopilot = false;
+  num _startedAt = 0;
+  var _seconds = 0;
+  VoiceTurnsProblem? _problem;
+  ({VoiceTurnsCloseReason reason, Object? error})? _closed;
+  var _disposed = false;
+  var _snapshot = const VoiceTurnsSnapshot();
+
+  // What one switched-on period holds; a later one must not be touched by an earlier one.
+  var _session = 0;
+  ChainedTransport? _transport;
+  VoiceApprovals? _approvals;
+  var _decisions = AbortController();
+  void Function()? _release;
+  Future<void Function()?>? _lock;
+  var _chatId = '';
+  var _running = false;
+  final _handled = <String>{};
+  final _earlier = <String>{};
+
+  /// Answers that are not to be read again by themselves.
+  final _seen = <String>{};
+  void Function()? _silence;
+  void Function()? _ending;
+  void Function()? _ticking;
+
+  @override
+  VoiceTurnsSnapshot get value => _snapshot;
+
+  /// How loud the microphone is, 0 to 1, frame by frame. Returns what stops it.
+  VoidCallback subscribeLevel(void Function(double level) listener) {
+    _meters.add(listener);
+    return () => _meters.remove(listener);
+  }
+
+  bool get _on => _status != VoiceTurnsStatus.off;
+
+  String _wordsNow() => [
+    for (final s in _segments) s.text,
+    _partial,
+  ].where((s) => s.isNotEmpty).join(' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+
+  void _publish() {
+    if (_disposed) return;
+    final countdown = _countdown;
+    final next = VoiceTurnsSnapshot(
+      status: _status,
+      words: _wordsNow(),
+      hearing: _talking.isNotEmpty,
+      autopilot: _autopilot,
+      seconds: _seconds,
+      countdown: countdown == null ? null : (ms: countdownMs, secondsLeft: countdown.secondsLeft),
+      reading: _reading,
+      bargeIn: _on && bargeIn != VoiceTurnsBargeIn.off ? bargeIn : null,
+      unfinished: _on && _lastAnswer()?.heardUpTo != null,
+      waiting: _waiting,
+      approvalId: _asked,
+      problem: _problem,
+      closed: _closed,
+    );
+    if (next == _snapshot) return;
+    _snapshot = next;
+    notifyListeners();
+  }
+
+  void _to(VoiceTurnsStatus next) {
+    _status = next;
+    _watchSilence();
+    _publish();
+  }
+
+  void _watchSilence() {
+    _silence?.call();
+    _silence = null;
+    final ms = silenceTimeoutMs;
+    if (ms == null ||
+        ms <= 0 ||
+        _status != VoiceTurnsStatus.listening ||
+        _talking.isNotEmpty ||
+        _segments.isNotEmpty) {
+      return;
+    }
+    _silence = setTimer(() => _end(VoiceTurnsCloseReason.silence), ms);
+  }
+
+  void _tick() {
+    _ticking?.call();
+    _ticking = setTimer(() {
+      _seconds = ((now() - _startedAt) / 1000).floor();
+      _publish();
+      _tick();
+    }, 1000);
+  }
+
+  // ── the microphone ──
+
+  void _stopOpening() {
+    _opening?.call();
+    _opening = null;
+  }
+
+  void _mute() {
+    _stopOpening();
+    _transport?.mute(true).ignore();
+    _talking.clear();
+    // (`_overReading` stays: a recognition still going is judged when it comes.)
+    _partial = '';
+  }
+
+  Future<void> _unmute() async {
+    _stopOpening();
+    // With nothing heard over a reading, its tail is not heard either: the microphone waits.
+    final wait = bargeIn == VoiceTurnsBargeIn.off ? _soundEnded + echoTailMs - now() : 0;
+    if (wait > 0) {
+      _opening = setTimer(() {
+        _opening = null;
+        unawaited(_unmute());
+      }, wait);
+      return;
+    }
+    final mine = _session;
+    try {
+      await _transport?.mute(false);
+    } catch (err) {
+      if (mine == _session) _end(VoiceTurnsCloseReason.error, err);
+    }
+  }
+
+  // ── what is sent ──
+
+  void _stopCountdown() {
+    _countdown?.clear();
+    _countdown = null;
+    _due = false;
+  }
+
+  void _startCountdown() {
+    _stopCountdown();
+    if (_segments.isEmpty || _talking.isNotEmpty) return _to(VoiceTurnsStatus.listening);
+    void Function() clear = () {};
+    void second(int left) {
+      _countdown = (secondsLeft: left, clear: () => clear());
+      clear = setTimer(() {
+        if (left > 1) {
+          second(left - 1);
+          _publish();
+        } else {
+          _sendNow();
+        }
+      }, left > 1 ? 1000 : countdownMs - ((countdownMs / 1000).ceil() - 1) * 1000);
+    }
+
+    second(math.max(1, (countdownMs / 1000).ceil()));
+    _to(VoiceTurnsStatus.countdown);
+  }
+
+  void _sendNow() {
+    if (!_on ||
+        _status == VoiceTurnsStatus.working ||
+        _status == VoiceTurnsStatus.asking ||
+        _status == VoiceTurnsStatus.paused) {
+      return;
+    }
+    if (_segments.any((s) => s.intent != null)) {
+      _due = true;
+      return;
+    }
+    final text = _segments.map((s) => s.text).join(' ').trim();
+    _stopCountdown();
+    _segments = [];
+    if (text.isEmpty) return _to(VoiceTurnsStatus.listening);
+    _mute();
+    _reading = null;
+    _to(VoiceTurnsStatus.working);
+    final mine = _session;
+    // Refused: the chat says why and has the words; the person has to act.
+    void refused() {
+      if (mine == _session &&
+          _status == VoiceTurnsStatus.working &&
+          !chat.value.isRunning &&
+          !_running) {
+        _to(VoiceTurnsStatus.paused);
+      }
+    }
+
+    final send = this.send;
+    if (send == null) {
+      unawaited(chat.run(text, byVoice: true).then<void>((_) {}, onError: (Object _) {}));
+      return refused();
+    }
+    final sent = send(text);
+    if (sent is Future<bool>) {
+      unawaited(
+        sent.then<void>((went) {
+          if (!went) refused();
+        }, onError: (Object _) => refused()),
+      );
+    } else if (!sent) {
+      refused();
+    }
+  }
+
+  // ── reading aloud ──
+
+  ChatMessageView? _messageOf(String id) =>
+      chat.value.messages.where((m) => m.id == id).firstOrNull;
+
+  ChatMessageView? _lastAnswer() =>
+      chat.value.messages.reversed.where((m) => m.role == 'assistant').firstOrNull;
+
+  /// [fade]: the person's words stop it, so it dies away ([fadeOutMs]).
+  void _stopSound([bool fade = false]) {
+    if (_reading == null) return;
+    _reading = null;
+    _soundEnded = now();
+    _transport?.interrupt(fade: fade);
+  }
+
+  Future<void> _read(String messageId, int from, bool byVoice) async {
+    final message = _messageOf(messageId);
+    final content = message?.content ?? '';
+    final text = from < content.length ? content.substring(from) : '';
+    final over = _transport;
+    // Nothing to say: a reading that goes on is left as it is, and its microphone with it.
+    if (over == null || message == null || speakableText(text).trim().isEmpty) {
+      if (_reading == null) _listen();
+      return;
+    }
+    _stopSound();
+    _stopCountdown();
+    final mine = VoiceTurnsReading(messageId: messageId, from: from, byVoice: byVoice);
+    final sessionId = chat.value.sessionId;
+    _reading = mine;
+    _readingText = speakableText(text);
+    _seen.add(messageId);
+    if (bargeIn == VoiceTurnsBargeIn.off) _mute();
+    _to(VoiceTurnsStatus.reading);
+    if (bargeIn != VoiceTurnsBargeIn.off) {
+      await _unmute();
+      if (!identical(_reading, mine)) return;
+    }
+    chat.markHeard(messageId, null);
+    final marked = _marked = over.say(text).then((result) {
+      // Where it stopped is kept, whatever stopped it.
+      if (!result.completed) {
+        chat.markHeard(
+          messageId,
+          resumeOffset(content, from + result.spoken.length),
+          sessionId: sessionId,
+        );
+      }
+    });
+    await marked;
+    if (!identical(_reading, mine)) return;
+    _reading = null;
+    _soundEnded = now();
+    _listen();
+  }
+
+  /// The person's turn.
+  void _listen() {
+    if (!_on || _status == VoiceTurnsStatus.paused) return;
+    if (_running) return _work();
+    _waiting = null;
+    _asked = null;
+    unawaited(_unmute());
+    if (_segments.isNotEmpty) {
+      _startCountdown();
+    } else {
+      _to(VoiceTurnsStatus.listening);
+    }
+  }
+
+  // ── the agent's turn ──
+
+  void _work() {
+    if (_status != VoiceTurnsStatus.working && _status != VoiceTurnsStatus.asking) {
+      _stopSound();
+      _stopCountdown();
+      _mute();
+      _to(VoiceTurnsStatus.working);
+    }
+    _approvalsStep(chat.value);
+  }
+
+  bool _byVoiceAllowed(ApprovalView request) =>
+      approvals != VoiceTurnsApprovals.card &&
+      request.skill == null &&
+      request.app == null &&
+      request.change == null;
+
+  void _approvalsStep(AgentSnapshot s) {
+    if (!_on || _status == VoiceTurnsStatus.paused) return;
+    final pending = s.pendingApprovals;
+    if (_asked case final gone? when !pending.any((a) => a.id == gone)) {
+      _asked = null;
+      _approvals?.cancel(gone);
+    }
+    // Another card came while one is asked about: a yes would no longer say which, so the asking ends.
+    if (_asked case final gone? when pending.any((a) => a.id != gone && !_handled.contains(a.id))) {
+      _asked = null;
+      _handled.remove(gone);
+      _approvals?.cancel(gone);
+    }
+    for (final request in pending) {
+      if (_handled.contains(request.id)) continue;
+      final step = voiceAutopilotStep(
+        request,
+        autopilot: _autopilot,
+        mode: s.approvalMode,
+        undoable: voiceUndoableTools.contains(request.name),
+        earlier: _earlier.contains(request.id),
+      );
+      if (step != VoiceAutopilotStep.run) continue;
+      _handled.add(request.id);
+      final mine = _session;
+      // Not from inside the chat's own notification.
+      scheduleMicrotask(() {
+        if (mine != _session) return;
+        if (chat.value.pendingApprovals.any((a) => a.id == request.id)) chat.approve(request.id);
+      });
+    }
+    // A spoken yes answers the one card on the screen. With several the person cannot say which,
+    // so each waits for its buttons.
+    final open = pending.where((a) => !_handled.contains(a.id)).toList();
+    final next = open.length == 1 && _byVoiceAllowed(open.single) ? open.single : null;
+    if (_asked == null && next != null) unawaited(_ask(next));
+    _waiting = s.pendingQuestions.isNotEmpty
+        ? VoiceTurnsWaiting.question
+        : _asked == null && pending.any((a) => !_handled.contains(a.id) || !_byVoiceAllowed(a))
+        ? VoiceTurnsWaiting.card
+        : null;
+    if (_asked != null) {
+      _to(VoiceTurnsStatus.asking);
+    } else if (_status == VoiceTurnsStatus.asking) {
+      _mute();
+      _to(VoiceTurnsStatus.working);
+    } else {
+      _publish();
+    }
+  }
+
+  Future<void> _ask(ApprovalView request) async {
+    final mine = _session;
+    _asked = request.id;
+    _handled.add(request.id);
+    _to(VoiceTurnsStatus.asking);
+    await _unmute();
+    final approvals = _approvals;
+    if (mine != _session || _asked != request.id || approvals == null) return;
+    final result = await approvals.request(
+      VoiceApprovalRequest(
+        id: request.id,
+        // Never said aloud: the card shows it, the mode only listens for the answer.
+        question: words.mayI(words.describe(request), null),
+      ),
+    );
+    if (mine != _session) return;
+    if (result.reason == VoiceApprovalReason.spoken) {
+      if (result.decision == VoiceApprovalDecision.allow) {
+        // Once: a spoken yes never remembers.
+        chat.approve(request.id);
+      } else {
+        chat.deny(request.id, 'denied by voice');
+      }
+    }
+  }
+
+  Future<VoiceApprovalVerdict> _readReply({
+    required String question,
+    required String reply,
+    required AbortSignal signal,
+  }) async {
+    final verdict = await chat.decide(
+      approvalReplyQuestion(question: question, reply: reply),
+      signal: signal,
+    );
+    switch (verdict) {
+      case 'allow':
+        return VoiceApprovalVerdict.allow;
+      case 'deny':
+        return VoiceApprovalVerdict.deny;
+      case 'none':
+        return VoiceApprovalVerdict.none;
+      case null:
+        // No model to ask: a plain yes, a plain no or a stop, and nothing else.
+        if (isMadeOfVoicePhrases(reply, words.allowPhrases)) return VoiceApprovalVerdict.allow;
+        return isMadeOfVoicePhrases(reply, [...words.denyPhrases, ...words.stopPhrases])
+            ? VoiceApprovalVerdict.deny
+            : VoiceApprovalVerdict.unclear;
+      default:
+        return VoiceApprovalVerdict.unclear;
+    }
+  }
+
+  // ── what was heard ──
+
+  /// [interrupting]: these words are what stops the reading going on
+  /// ([VoiceTurnsBargeIn.confirmed]).
+  void _heard(String text, bool interrupting) {
+    // The answer whose reading these words stop, or the last one where its reading stopped.
+    final answer = _lastAnswer();
+    final unfinished = interrupting
+        ? _reading?.messageId
+        : answer?.heardUpTo != null
+        ? answer!.id
+        : null;
+    if (isVoicePhrase(text, words.stopPhrases)) {
+      _stopSound(true);
+      _stopCountdown();
+      _segments = [];
+      return _listen();
+    }
+    final segment = _Segment(text);
+    _segments.add(segment);
+    if (unfinished != null) {
+      final mine = _session;
+      segment.intent = chat
+          .decide(turnIntentQuestion(text), signal: _decisions.signal, timeoutMs: _decideTimeoutMs)
+          .then<String?>((v) => v, onError: (Object _) => null)
+          .then((intent) async {
+            // The place of the reading these words stopped.
+            await _marked;
+            segment.intent = null;
+            if (mine != _session || !_segments.contains(segment)) return;
+            if (intent == 'finish' || intent == 'stop') {
+              _segments.remove(segment);
+              if (_segments.isEmpty) {
+                _stopCountdown();
+                if (intent == 'finish') return _finish(unfinished, true);
+                return _listen();
+              }
+            }
+            if (_due) {
+              _sendNow();
+            } else {
+              _publish();
+            }
+          });
+    }
+    if (_status == VoiceTurnsStatus.listening ||
+        _status == VoiceTurnsStatus.countdown ||
+        _status == VoiceTurnsStatus.reading) {
+      // Said over the reading, or heard just before it was to sound: it does not sound over what
+      // is to be sent. A reading stopped so leaves the microphone open: the countdown is held by
+      // speaking.
+      final stopped = _reading != null;
+      _stopSound(true);
+      _startCountdown();
+      if (stopped) unawaited(_unmute());
+    } else {
+      _publish();
+    }
+  }
+
+  void _finish(String? messageId, bool byVoice) {
+    if (!_on || _status == VoiceTurnsStatus.working || _status == VoiceTurnsStatus.asking) return;
+    final message = messageId != null ? _messageOf(messageId) : _lastAnswer();
+    final from = message?.heardUpTo;
+    if (message == null || from == null) return;
+    if (_status == VoiceTurnsStatus.paused) _status = VoiceTurnsStatus.listening;
+    unawaited(_read(message.id, from, byVoice));
+  }
+
+  /// Whether what was heard over a reading ([read], [near] its sentences then) is the reading.
+  bool _isOwn(String said, String read, String? near) {
+    if (bargeIn != VoiceTurnsBargeIn.confirmed || near == null) return isOwnReading(said, read);
+    // "Stop" must stop: it is the reading's only where the very word is being read.
+    if (isVoicePhrase(said, words.stopPhrases)) {
+      final text = {for (final w in wordsOf(near)) w.word};
+      return wordsOf(said).every((w) => text.contains(w.word));
+    }
+    return isOwnReading(said, read) || isReadingEcho(said, near);
+  }
+
+  // ── the chat ──
+
+  void _onChat() {
+    if (!_on) return;
+    if (chat.disposed || chat.value.sessionId != _chatId) {
+      _end(VoiceTurnsCloseReason.left);
+      return;
+    }
+    final s = chat.value;
+    final was = _running;
+    _running = s.isRunning;
+    // (Looked at again once the microphone is open.)
+    if (_status == VoiceTurnsStatus.opening || _status == VoiceTurnsStatus.paused) return;
+    if (_running) return _work();
+    if (!was) return _publish();
+    // The agent's turn is over: its answer is read, unless it was stopped or failed.
+    final answer = _lastAnswer();
+    final fresh = answer != null && !_seen.contains(answer.id);
+    for (final message in s.messages) {
+      if (!message.pending) _seen.add(message.id);
+    }
+    _waiting = null;
+    if (_asked case final asked?) {
+      _approvals?.cancel(asked);
+      _asked = null;
+    }
+    _status = VoiceTurnsStatus.listening;
+    if (fresh &&
+        !answer.pending &&
+        !answer.error &&
+        !answer.stopped &&
+        answer.content.trim().isNotEmpty) {
+      unawaited(_read(answer.id, 0, false));
+    } else {
+      _listen();
+    }
+  }
+
+  // ── on and off ──
+
+  void _hold() {
+    _lock = wakeLock().then<void Function()?>((v) => v, onError: (Object _) => null);
+  }
+
+  void _letGo() {
+    _lock?.then((release) => release?.call()).ignore();
+    _lock = null;
+  }
+
+  String _end(VoiceTurnsCloseReason reason, [Object? error]) {
+    if (!_on) return '';
+    final left = _wordsNow();
+    _session++;
+    _status = VoiceTurnsStatus.off;
+    _closed = (reason: reason, error: error);
+    _stopCountdown();
+    _stopOpening();
+    _silence?.call();
+    _ending?.call();
+    _ticking?.call();
+    _segments = [];
+    _partial = '';
+    _talking.clear();
+    _overReading.clear();
+    _reading = null;
+    _waiting = null;
+    _asked = null;
+    _autopilot = false;
+    _decisions.abort();
+    _approvals?.close();
+    _approvals = null;
+    // Stops the reading first, which tells where it stopped.
+    final transport = _transport;
+    _transport = null;
+    try {
+      transport?.close();
+    } catch (_) {
+      // What the host's own parts throw: it is off all the same.
+    }
+    chat.removeListener(_onChat);
+    _release?.call();
+    _release = null;
+    _letGo();
+    _publish();
+    return left;
+  }
+
+  /// Switch on: call it inside the person's tap. Fails when it cannot listen.
+  Future<void> start() async {
+    if (_disposed) throw StateError('The voice mode is disposed');
+    if (_on) return;
+    final mine = ++_session;
+    final s = chat.value;
+    _chatId = s.sessionId;
+    _running = s.isRunning;
+    _segments = [];
+    _closed = null;
+    _problem = null;
+    _seconds = 0;
+    _soundEnded = double.negativeInfinity;
+    _startedAt = now();
+    _decisions = AbortController();
+    _handled.clear();
+    _earlier.clear();
+    for (final a in s.pendingApprovals) {
+      _earlier.add(a.id);
+    }
+    _seen.clear();
+    for (final message in s.messages) {
+      if (!message.pending) _seen.add(message.id);
+    }
+    final writes = chat.askAboutWrites();
+    _release = writes;
+    _autopilot = _wantsAutopilot && writes != null;
+    _approvals = VoiceApprovals(
+      // The card waits as long as it likes; an unclear reply is no answer.
+      VoiceApprovalOptions(
+        read: _readReply,
+        timeoutMs: double.infinity,
+        maxAsks: 1 << 30,
+        echoGuardMs: _echoGuardMs,
+      ),
+      ask: (_, {required signal, required onStart}) {
+        onStart();
+        return Future.value(true);
+      },
+      now: now,
+      setTimer: (run, ms) => ms.isFinite ? setTimer(run, ms) : () {},
+    );
+    final mic = ChainedTransport(
+      inputs: [
+        VoiceInput(
+          detector: _metered(input.detector),
+          record: input.record,
+          source: input.source,
+          partials: input.partials,
+        ),
+      ],
+      transcribe: transcribe,
+      respondTo: (_, {required source, required signal}) => const Stream.empty(),
+      synthesize: synthesize,
+      createPlayer: createPlayer,
+      speak: speak,
+      bargeInMs: bargeInMs,
+      bargeInVoicedMs: bargeInVoicedMs,
+      stopOn: bargeIn == VoiceTurnsBargeIn.confirmed ? VoiceStopOn.words : VoiceStopOn.sound,
+      fadeOutMs: fadeOutMs,
+      lang: lang,
+      endpointer: endpointer ?? _turnEndpointer,
+      openingGuardMs: openingGuardMs,
+      now: now,
+    );
+    _transport = mic;
+    _status = VoiceTurnsStatus.opening;
+    _publish();
+    _hold();
+    chat.addListener(_onChat);
+    if (maxDurationMs case final ms? when ms > 0) {
+      _ending = setTimer(() => _end(VoiceTurnsCloseReason.time), ms);
+    }
+    _tick();
+    try {
+      // Inside the tap: nothing was awaited before this.
+      await mic.open(_Handlers(this), echoGuardMs: _echoGuardMs);
+    } catch (err) {
+      if (mine == _session) _end(VoiceTurnsCloseReason.error, err);
+      rethrow;
+    }
+    if (mine != _session || _status != VoiceTurnsStatus.opening) return;
+    _status = VoiceTurnsStatus.listening;
+    if (_running) {
+      _work();
+    } else {
+      _to(VoiceTurnsStatus.listening);
+    }
+  }
+
+  VoiceActivityDetector _metered(VoiceActivityDetector inner) {
+    void level(num value) {
+      for (final meter in [..._meters]) {
+        meter(value.toDouble());
+      }
+    }
+
+    return inner is PausableVoiceDetector ? _PausableMetered(inner, level) : _Metered(inner, level);
+  }
+
+  /// Switch off; gives back the words not sent.
+  String stop() => _end(VoiceTurnsCloseReason.stopped);
+
+  /// The countdown: drop what was said.
+  void cancel() {
+    if (_status != VoiceTurnsStatus.countdown) return;
+    _stopCountdown();
+    _segments = [];
+    _to(VoiceTurnsStatus.listening);
+  }
+
+  /// The countdown: send at once.
+  void sendNow() {
+    if (_status == VoiceTurnsStatus.countdown || _status == VoiceTurnsStatus.listening) _sendNow();
+  }
+
+  /// The person taps the message box; gives back the words not sent, to put there.
+  String pause() {
+    if (!_on || _status == VoiceTurnsStatus.paused) return '';
+    final left = _wordsNow();
+    _stopCountdown();
+    _segments = [];
+    _status = VoiceTurnsStatus.paused;
+    _stopSound();
+    if (_asked case final gone?) {
+      _asked = null;
+      _handled.remove(gone);
+      _approvals?.cancel(gone);
+    }
+    _waiting = null;
+    _mute();
+    _to(VoiceTurnsStatus.paused);
+    return left;
+  }
+
+  /// They sent what they wrote, or go on.
+  void resume() {
+    if (_status != VoiceTurnsStatus.paused) return;
+    _running = chat.value.isRunning;
+    _status = VoiceTurnsStatus.listening;
+    _listen();
+  }
+
+  /// Stop the reading; where it stopped is kept. The microphone then listens.
+  void stopReading() {
+    if (_status != VoiceTurnsStatus.reading) return;
+    _stopSound();
+    _listen();
+  }
+
+  /// From here on the calls the agent asks about wait for the person.
+  void autopilotOff() {
+    if (!_autopilot) return;
+    _autopilot = false;
+    _publish();
+  }
+
+  /// Read an answer aloud, from its start.
+  void read(String messageId) {
+    if (!_on ||
+        _status == VoiceTurnsStatus.working ||
+        _status == VoiceTurnsStatus.asking ||
+        _status == VoiceTurnsStatus.opening) {
+      return;
+    }
+    if (_status == VoiceTurnsStatus.paused) _status = VoiceTurnsStatus.listening;
+    _segments = [];
+    unawaited(_read(messageId, 0, false));
+  }
+
+  /// Read on from where the reading stopped (`ChatMessageView.heardUpTo`).
+  void finishReading([String? messageId]) => _finish(messageId, false);
+
+  /// Stop, and take nothing more.
+  @override
+  void dispose() {
+    if (_disposed) return;
+    _end(VoiceTurnsCloseReason.stopped);
+    _disposed = true;
+    _meters.clear();
+    super.dispose();
+  }
+}
+
+/// Hands the microphone's level on beside its frames.
+class _Metered extends VoiceActivityDetector {
+  _Metered(this.inner, this.onLevel);
+  final VoiceActivityDetector inner;
+  final void Function(num level) onLevel;
+
+  @override
+  FutureOr<void> start(
+    void Function(VoiceFrame frame) onFrame,
+    void Function(Object error) onError,
+  ) => inner.start((frame) {
+    onLevel(frame.level ?? 0);
+    onFrame(frame);
+  }, onError);
+
+  @override
+  void stop() => inner.stop();
+}
+
+class _PausableMetered extends _Metered implements PausableVoiceDetector {
+  _PausableMetered(PausableVoiceDetector super.inner, super.onLevel);
+
+  @override
+  void pause() => (inner as PausableVoiceDetector).pause();
+
+  @override
+  Future<void> resume() => (inner as PausableVoiceDetector).resume();
+}
+
+class _Handlers extends VoiceTransportHandlers {
+  _Handlers(this.t);
+  final VoiceTurns t;
+
+  @override
+  void onUtteranceStart({required String id, required VoiceSource source, required num agoMs}) {
+    t._talking.add(id);
+    final tail =
+        t.bargeIn == VoiceTurnsBargeIn.confirmed && t.now() - agoMs < t._soundEnded + t.echoTailMs;
+    if (t._reading != null || tail) t._overReading[id] = t._readingText;
+    t._problem = null;
+    t._approvals?.utteranceStarted(id: id, source: source, at: t.now() - agoMs);
+    if (t._status == VoiceTurnsStatus.countdown) {
+      t._stopCountdown();
+      t._status = VoiceTurnsStatus.listening;
+    }
+    t._watchSilence();
+    t._publish();
+  }
+
+  @override
+  void onUtteranceEnd(String id) {}
+
+  @override
+  void onPartialTranscript(String id, String text) {
+    t._partial = text;
+    t._publish();
+  }
+
+  @override
+  void onTranscript(String id, String raw, {bool incomplete = false, String? over}) {
+    t._talking.remove(id);
+    t._partial = '';
+    final read = t._overReading.remove(id);
+    // Its own voice through the loudspeaker is nobody's message.
+    final text = read != null && t._isOwn(raw, read, over) ? '' : raw.trim();
+    // A yes or a no belongs to the request; nothing said meanwhile becomes a message.
+    if (t._status == VoiceTurnsStatus.asking) {
+      t._approvals?.utteranceEnded(id, text, incomplete: incomplete);
+      return t._publish();
+    }
+    t._approvals?.utteranceEnded(id, '');
+    final interrupting =
+        t.bargeIn == VoiceTurnsBargeIn.confirmed &&
+        t._status == VoiceTurnsStatus.reading &&
+        read != null;
+    if (text.isNotEmpty && t._status != VoiceTurnsStatus.paused) {
+      return t._heard(text, interrupting);
+    }
+    if (t._status == VoiceTurnsStatus.listening && t._segments.isNotEmpty) {
+      return t._startCountdown();
+    }
+    t._watchSilence();
+    t._publish();
+  }
+
+  @override
+  void onAgentSpeech(bool speaking) => t._approvals?.agentSpeaking(speaking);
+
+  // The reading ends by itself then: `say` returns what was said, and `_read` takes the turn back.
+  @override
+  void onBargeIn() {}
+  @override
+  void onTurnStart(String id) {}
+  @override
+  void onTurnEnd(VoiceTurn turn) {}
+  @override
+  void onFunctionCall({required String id, required String name, required Object? arguments}) {}
+  @override
+  void onFunctionCallCancelled(String id) {}
+  @override
+  void onReconnecting(bool reconnecting) {}
+
+  @override
+  void onError(Object error, {required bool fatal, String? utterance}) {
+    if (fatal) {
+      t._end(VoiceTurnsCloseReason.error, error);
+      return;
+    }
+    // A recognition that failed says nothing of a reading: it goes on.
+    final speech = utterance == null && t._reading != null;
+    t._problem = speech ? VoiceTurnsProblem.speech : VoiceTurnsProblem.transcribe;
+    if (speech) t._transport?.interrupt();
+    t._publish();
+  }
+}

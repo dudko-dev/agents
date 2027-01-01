@@ -4,6 +4,7 @@ import { QWEN_REGIONS } from '../providers/qwen.ts'
 import type { Region } from '../providers/def.ts'
 import { MCP_LIMITS, serverNameOf, type McpServerRecord } from '../mcp/servers.ts'
 import { APPEARANCES, type Appearance } from '../state/settings.ts'
+import type { SiteKeyRecord } from '../agent/site-keys.ts'
 import { EGRESS_ALLOW_MAX } from '../agent/egress.ts'
 import { DECISION_MODELS } from '../agent/decision-models.ts'
 import { BOUNDS } from '../agent/tuning.ts'
@@ -14,7 +15,7 @@ import {
   parseModelUse,
   type ModelUse,
 } from '../providers/servers.ts'
-import { SERVER_ID } from '../providers/types.ts'
+import { SERVER_ID, type ProviderId } from '../providers/types.ts'
 import { BACKUP_FORMAT, BACKUP_LIMITS, type Manifest } from './format.ts'
 import { checkKeys, type CheckedKeys } from './read.ts'
 import { KeysError, type KeysPlain } from './keys.ts'
@@ -78,12 +79,21 @@ export interface FlutterNotes {
   serverIds: Record<string, string>
   /** Its servers left out here (over SSE): their header values are left out with them. */
   sseServers: Set<string>
+  /**
+   * The settings of the mapping that the file does not set itself (the Flutter app's default of a
+   * model its choice needs): a restore takes one only where this device has none.
+   */
+  defaulted: string[]
+  /** The person's skills the file's list of switched-on skills is about. */
+  skillNames: string[]
 }
 
 export const flutterNotes = (): FlutterNotes => ({
   leftOut: {},
   serverIds: {},
   sseServers: new Set(),
+  defaulted: [],
+  skillNames: [],
 })
 
 const note = (notes: FlutterNotes, kind: FlutterLeftOut, n = 1) => {
@@ -223,8 +233,8 @@ const FLUTTER_DEFAULTS: Record<string, unknown> = {
   theme: 'dark',
   deviceImageModel: 'lcm-dreamshaper-v7',
   readModel: 'kokoro-82m-en',
-  decision: true,
   decisionBy: 'google',
+  decisionModel: '',
 }
 
 /** The gateway's provider id in both apps, and the names its two secrets are kept under there. */
@@ -244,6 +254,7 @@ const KINDS: Record<string, 'string' | 'boolean' | 'int' | 'strings' | 'hosts'> 
   deviceImageModel: 'string',
   decision: 'boolean',
   decisionBy: 'string',
+  decisionModel: 'string',
   approvalMode: 'string',
   thinking: 'string',
   lang: 'string',
@@ -286,6 +297,44 @@ const KINDS: Record<string, 'string' | 'boolean' | 'int' | 'strings' | 'hosts'> 
   preset: 'string',
   theme: 'string',
   enabledSkills: 'strings',
+  voiceChat: 'boolean',
+  voiceChatWay: 'string',
+  voiceChatName: 'string',
+  voiceChatSilenceMinutes: 'int',
+  voiceChatMaxMinutes: 'int',
+  voiceChatStrict: 'boolean',
+  voiceChatAutopilot: 'boolean',
+  voiceChatAutopilotSeenVersion: 'int',
+  voiceChatConsent: 'strings',
+  voiceChatTasks: 'boolean',
+  voiceChatTaskTokens: 'int',
+  voiceTurnsBargeIn: 'boolean',
+}
+
+/**
+ * A conversation by voice: the same setting names and way ids in both apps. A cloud provider's
+ * permission for its sound means the same here (`provider:<id>` there); a server's is bound to its
+ * address there and is asked again.
+ */
+const flutterVoiceChat = (s: Record<string, unknown>, out: Record<string, unknown>): void => {
+  for (const k of [
+    'voiceChat',
+    'voiceChatName',
+    'voiceChatSilenceMinutes',
+    'voiceChatMaxMinutes',
+    'voiceChatStrict',
+    'voiceChatAutopilot',
+    'voiceChatAutopilotSeenVersion',
+    'voiceChatTasks',
+    'voiceChatTaskTokens',
+    'voiceTurnsBargeIn',
+  ])
+    if (Object.hasOwn(s, k)) out[k] = s[k]
+  // Empty there is its default: nothing was chosen.
+  if (s.voiceChatWay) out.voiceChatWay = s.voiceChatWay
+  const agreed = s.voiceChatConsent
+  if (Array.isArray(agreed))
+    out.voiceChatConsent = CLOUD.filter((id) => agreed.includes(`provider:${id}`))
 }
 
 const ofKind = (kind: (typeof KINDS)[string], v: unknown): boolean => {
@@ -428,6 +477,10 @@ const hostOf = (url: string): string => {
  * settings (version 5), for `checkSettings`. `skillNames`: the person's skills of the backup.
  * Undefined: not the Flutter app's settings (another shape, a newer version, a field of another
  * kind) - the part fails.
+ *
+ * The result NAMES what the file sets, and nothing else: a restore writes those settings and
+ * leaves the others as they are on the device (`restore.ts`). A name with `undefined` is a choice
+ * of "none" there.
  */
 export const flutterSettings = (
   raw: unknown,
@@ -507,15 +560,14 @@ export const flutterSettings = (
   if (text('approvalMode')) out.approvalMode = text('approvalMode')
   // The chat's thinking: the Flutter `off` is the provider's default (absent here), its `none` no
   // thinking (`off` here).
-  const thinking = text('thinking') ?? (FLUTTER_DEFAULTS.thinking as string)
-  if (thinking === 'none') out.thinking = 'off'
-  else if (thinking !== 'off') out.thinking = thinking
-  out.language = text('lang') ?? 'auto'
+  const thinking = text('thinking')
+  if (thinking)
+    out.thinking = thinking === 'none' ? 'off' : thinking === 'off' ? undefined : thinking
+  if (Object.hasOwn(s, 'lang')) out.language = text('lang') ?? 'auto'
   for (const k of [
     'imageGeneration',
     'webSearch',
     'dictation',
-    'voiceMessages',
     'readAloud',
     'localSearch',
     'runJs',
@@ -531,7 +583,10 @@ export const flutterSettings = (
   // Empty is a choice too: any public host.
   if (typeof s.egressAllow === 'string') out.egressAllow = s.egressAllow
   if (Array.isArray(s.egressFromChat)) out.egressFromChat = s.egressFromChat
+  // The sites with keys: the same record (`checkSettings` holds it to this app's rules).
+  if (Array.isArray(s.siteKeys) && s.siteKeys.length) out.siteKeys = s.siteKeys
   if (Array.isArray(s.selfSettingsOff)) out.selfSettingsOff = s.selfSettingsOff
+  flutterVoiceChat(s, out)
   if (flag('helpers') !== undefined) out.subagents = flag('helpers')
   if (flag('learning') !== undefined) out.memory = flag('learning')
   if (text('pictures')) out.pictures = text('pictures')
@@ -549,11 +604,21 @@ export const flutterSettings = (
   capability('ttsProvider', 'ttsModel', 'speech', 'speechModel')
   if (text('ttsVoice')) out.speechVoice = text('ttsVoice')
   // Pictures from the model on the device are a choice of their own here, not a provider.
+  // A model the choice needs and the file does not name: the Flutter app's default, for a device
+  // that has none of its own.
+  const orDefault = (key: 'deviceImageModel' | 'readModel') => {
+    const own = text(key)
+    if (!own) notes.defaulted.push(key)
+    out[key] = own ?? (FLUTTER_DEFAULTS[key] as string)
+  }
   if (text('imageProvider') === 'device') {
     out.imageEngine = 'device'
-    out.deviceImageModel = text('deviceImageModel') ?? (FLUTTER_DEFAULTS.deviceImageModel as string)
+    orDefault('deviceImageModel')
   } else {
-    if (text('imageProvider')) roles.image = text('imageProvider') as string
+    if (text('imageProvider')) {
+      out.imageEngine = 'provider'
+      roles.image = text('imageProvider') as string
+    }
     if (text('deviceImageModel')) out.deviceImageModel = text('deviceImageModel')
   }
 
@@ -561,53 +626,75 @@ export const flutterSettings = (
   if (dictation) out.dictationEngine = dictation === 'platform' ? 'browser' : dictation
   for (const k of ['sttEngine', 'deviceSttModel', 'readAloudEngine', 'readModel', 'readModelVoice'])
     if (text(k)) out[k] = text(k)
-  if (text('readAloudEngine') === 'model') out.readModel ??= FLUTTER_DEFAULTS.readModel
+  if (text('readAloudEngine') === 'model') orDefault('readModel')
 
   // Search by meaning: its provider (or the device) and model, on or off.
   const semantic = text('semanticProvider')
   if (semantic === 'device') out.semanticEngine = 'device'
   else if (semantic) {
+    out.semanticEngine = 'provider'
     roles.embeddings = semantic
     const id = text('semanticModel')
     if (id) out.embeddingModel = { provider: semantic, id }
   }
   if (semantic && flag('semanticSearch') !== undefined) out.semanticSearch = flag('semanticSearch')
-  // The fine settings of a run this app has (`agentPrefs`), within this app's bounds; 0 is "no
-  // cap" there, none here.
-  const prefs: Record<string, number | false> = {}
+  /** A model of its choices, when its provider is here. */
+  const choice = (v: unknown): { provider: string; id: string } | undefined => {
+    if (!isRecord(v) || typeof v.provider !== 'string' || typeof v.id !== 'string') return undefined
+    const { provider, id } = v
+    const here =
+      CLOUD.includes(provider) ||
+      (provider === GATEWAY && !!notes.gateway) ||
+      servers.some((x) => `local:${x.id}` === provider)
+    return here && id && id.length <= 200 ? { provider, id } : undefined
+  }
+  // The fine settings of a run (`agentPrefs`), within this app's bounds; 0 is "no cap" for the
+  // tool calls and the tokens there, and none for the revisions and the helpers.
+  const prefs: Record<string, number | false | { provider: string; id: string }> = {}
   for (const k of ['maxIterations', 'maxToolCalls', 'maxTotalTokens'] as const) {
     const n = s[k]
     if (typeof n === 'number' && n > 0)
       prefs[k] = Math.min(BOUNDS[k].max, Math.max(BOUNDS[k].min, n))
   }
+  for (const k of ['maxPlanSteps', 'maxRevisions', 'helpersPerRun', 'stepTimeoutSec'] as const) {
+    const n = s[k]
+    if (typeof n === 'number') prefs[k] = Math.min(BOUNDS[k].max, Math.max(BOUNDS[k].min, n))
+  }
+  if (typeof s.compactionThreshold === 'number')
+    prefs.threshold = Math.min(
+      BOUNDS.threshold.max,
+      Math.max(BOUNDS.threshold.min, s.compactionThreshold),
+    )
+  const summariser = choice(s.summariser)
+  if (summariser) prefs.summariser = summariser
   if (flag('autoCompact') === false) prefs.compaction = false
-  if (Object.keys(prefs).length) out.agentPrefs = prefs
+  // On there is Auto here: named without a value.
+  const compacts = flag('autoCompact') === true ? { compaction: undefined } : {}
+  // Its '' is the Auto summariser, named the same way.
+  const answers = s.summariser === '' ? { summariser: undefined } : {}
+  const named = { ...prefs, ...compacts, ...answers }
+  if (Object.keys(named).length) out.agentPrefs = named
   // The look: one of the Flutter app's four is one of this app's four; any other stays standard.
-  const look = Object.fromEntries(
-    (['preset', 'skin', 'theme'] as const).map((k) => [k, text(k) ?? FLUTTER_DEFAULTS[k]]),
-  )
-  const appearance = APPEARANCES.find((a) =>
-    (['preset', 'skin', 'theme'] as const).every((k) => LOOKS[a][k] === look[k]),
-  )
-  if (appearance) out.appearance = appearance
-  else note(notes, 'look')
+  const parts = ['preset', 'skin', 'theme'] as const
+  if (parts.some((k) => text(k))) {
+    const look = Object.fromEntries(parts.map((k) => [k, text(k) ?? FLUTTER_DEFAULTS[k]]))
+    const appearance = APPEARANCES.find((a) => parts.every((k) => LOOKS[a][k] === look[k]))
+    if (appearance) out.appearance = appearance
+    else note(notes, 'look')
+  }
   // The person's own skills that are switched off there are off here.
   const enabled = Array.isArray(s.enabledSkills) ? (s.enabledSkills as string[]) : undefined
-  out.skillsOff = enabled ? skillNames.filter((n) => !enabled.includes(n)) : []
+  if (enabled) out.skillsOff = skillNames.filter((n) => !enabled.includes(n))
+  notes.skillNames = [...skillNames]
   out.roles = roles
+  // The picker's pinned and recent models.
+  for (const key of ['pinnedModels', 'recentModels'] as const) {
+    const list = s[key]
+    if (Array.isArray(list)) out[key] = list.flatMap((m) => choice(m) ?? [])
+  }
   // The role choices (its `modelRoles`, from version 0.0.8): of the providers that are here.
   if (isRecord(s.modelRoles)) {
     const { roles: tiers, across, chat } = s.modelRoles
-    const choice = (v: unknown): { provider: string; id: string } | undefined => {
-      if (!isRecord(v) || typeof v.provider !== 'string' || typeof v.id !== 'string')
-        return undefined
-      const { provider, id } = v
-      const here =
-        CLOUD.includes(provider) ||
-        (provider === GATEWAY && !!notes.gateway) ||
-        servers.some((x) => `local:${x.id}` === provider)
-      return here && id && id.length <= 200 ? { provider, id } : undefined
-    }
     const roleModels: Record<string, { provider: string; id: string }> = {}
     for (const tier of ['smart', 'medium', 'cheap']) {
       const model = choice(isRecord(tiers) ? tiers[tier] : undefined)
@@ -618,23 +705,20 @@ export const flutterSettings = (
     const one = choice(chat)
     if (one) out.chatModel = one
   }
-  // Decisions: on by default in the Flutter app, where the default does something only for a run
-  // on Google's models; off here until chosen. Carried where it was chosen there, or did something.
-  const chosen = Object.hasOwn(s, 'decision') || Object.hasOwn(s, 'decisionBy')
-  const runsOn = [
-    roles.chat,
-    (out.chatModel as { provider: string } | undefined)?.provider,
-    ...Object.values((out.roleModels ?? {}) as Record<string, { provider: string }>).map(
-      (m) => m.provider,
-    ),
-  ]
-  const onGoogle = runsOn.includes('google')
-  if ((flag('decision') ?? FLUTTER_DEFAULTS.decision) && (chosen || onGoogle)) {
-    out.decisionRole =
-      (text('decisionBy') ?? FLUTTER_DEFAULTS.decisionBy) === 'device'
-        ? { engine: 'device' }
-        : { engine: 'provider', model: { provider: 'google', id: DECISION_MODELS.google!.model } }
+  // Decisions: off by default in both apps. Carried only where the switch was set there: who
+  // answers, picked without it, switches nothing on or off. A cloud provider with its decision
+  // model, a server of the backup with the model chosen there, or the device.
+  if (Object.hasOwn(s, 'decision')) {
+    const by = (text('decisionBy') ?? FLUTTER_DEFAULTS.decisionBy) as string
+    const id = servers.some((x) => `local:${x.id}` === by)
+      ? text('decisionModel')
+      : DECISION_MODELS[by as ProviderId]?.model
+    if (!flag('decision')) out.decisionRole = undefined
+    else if (by === 'device') out.decisionRole = { engine: 'device' }
+    else if (id) out.decisionRole = { engine: 'provider', model: { provider: by, id } }
   }
+  // The roles' thinking levels: the same name and shape (`parseSettings` checks them).
+  if (isRecord(s.roleTuning)) out.roleTuning = s.roleTuning
   // The models' fine settings (`modelTunings`): the same shape, under the providers as here.
   if (isRecord(s.modelTunings)) {
     const tunings: Record<string, unknown> = {}
@@ -687,10 +771,11 @@ const FLUTTER_SERVER_OPTIONAL = ['transport', 'skills', 'skillsDynamic', 'apps',
 
 /**
  * The Flutter MCP list as this app's records, for `checkMcp`: exactly the Flutter record's
- * fields; a tool's rule under the server's name there (`<server>__<tool>`) is the tool's here
- * (a rule for another server's tool, or a tool name with `__` in it: the part fails); a server
- * over the older HTTP+SSE transport (this app has none) left out, counted. Undefined: the part
- * fails. Sets `notes.serverIds`.
+ * fields; a tool's rule under the server's name there (`<server>__<tool>`) is kept under what
+ * follows it, and moves to the server's own name for the tool when the server is listed
+ * (`adoptKeyChoices`); a rule for another server's tool: the part fails; a server over the older
+ * HTTP+SSE transport (this app has none) left out, counted. Undefined: the part fails. Sets
+ * `notes.serverIds`.
  */
 export const flutterMcp = (value: unknown, notes: FlutterNotes): unknown[] | undefined => {
   if (!Array.isArray(value) || value.length > MCP_LIMITS.maxServers + 8) return undefined
@@ -711,7 +796,7 @@ export const flutterMcp = (value: unknown, notes: FlutterNotes): unknown[] | und
     for (const [key, permission] of Object.entries(toolPermissions)) {
       const prefix = `${name}__`
       const tool = key.startsWith(prefix) ? key.slice(prefix.length) : ''
-      if (!tool || tool.includes('__')) return undefined
+      if (!tool) return undefined
       // Its value: `checkMcp` (this app's `parseRecords`) refuses anything but allow / ask / deny.
       rules[tool] = permission as string
     }
@@ -795,6 +880,7 @@ export const checkFlutterKeys = (
   plain: KeysPlain,
   servers: readonly McpServerRecord[],
   notes: FlutterNotes,
+  sites: readonly SiteKeyRecord[] = [],
 ): { keys: CheckedKeys; leftOut: number } => {
   const damaged = () => new KeysError('damaged', 'the keys do not fit this backup')
   const providers: KeysPlain['providers'] = {}
@@ -876,5 +962,6 @@ export const checkFlutterKeys = (
     if (!id) throw damaged()
     mcpHeaders[id] = headers
   }
-  return { keys: checkKeys({ providers, mcpHeaders }, servers), leftOut }
+  const { siteHeaders } = plain
+  return { keys: checkKeys({ providers, mcpHeaders, siteHeaders }, servers, sites), leftOut }
 }

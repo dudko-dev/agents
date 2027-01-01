@@ -172,4 +172,6 @@ found on the next save:
 - The test hooks (`clock.*`, `conformance.*`) are not in the production store: they are refused.
   They live in `package:dudko_agent_store_indexeddb/conformance.dart` for tests.
 
+## License
+
 MIT. See `NOTICE`.

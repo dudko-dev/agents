@@ -199,6 +199,8 @@ type AgentEventBody =
       scope: 'history' | 'trace' | 'tool-results'
       beforeTokens: number
       afterTokens: number
+      /** No summary could be written: the older part was shortened without one. */
+      fallback?: true
     }
   /** A skill's instructions entered the context (picked by the planner, or loaded by a tool call). */
   /** `server`: the MCP server the skill came from (a skill served with `skills: true`). */
@@ -284,6 +286,8 @@ type AgentEventBody =
        * `ToolApprovalRequest.rule`). No remembered "always allow" answers it.
        */
       rule?: string
+      /** The call is outside the run's `toolGrant` (see `ToolApprovalRequest.beyondGrant`). */
+      beyondGrant?: true
       /** The tool's own words about the call, for the card (see `ToolApprovalRequest.summary`). */
       summary?: string
       /**

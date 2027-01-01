@@ -446,23 +446,31 @@ void main() {
     expect(await tester.runAsync(vfs.list), isEmpty);
   });
 
-  testWidgets('showFiles false: no Files button or panel, the chips stay, a link opens nothing', (
-    tester,
-  ) async {
-    final vfs = (await tester.runAsync(workspace))!;
-    final c = FakeController()..events(run('See `/notes/a.md`.'));
-    await pumpChat(tester, AgentChat(controller: c, files: vfs, title: 'A', showFiles: false));
-    await settle(tester);
-    expect(find.byKey(const ValueKey('files-open')), findsNothing);
-    expect(find.byType(FilesPanel), findsNothing);
-    expect(find.text('Files written in this answer: 1'), findsOneWidget);
-    expect(find.byKey(const ValueKey('file-chip-/notes/a.md')), findsOneWidget);
-    for (final m in tester.widgetList<MessageList>(find.byType(MessageList))) {
-      expect(m.onOpenFile, isNull);
-    }
-  });
+  for (final earlier in [false, true]) {
+    final name = earlier ? 'showFiles (the earlier name)' : 'showFilesPanel';
+    testWidgets('$name false: no Files button or panel, the chips stay, a link opens nothing', (
+      tester,
+    ) async {
+      final vfs = (await tester.runAsync(workspace))!;
+      final c = FakeController()..events(run('See `/notes/a.md`.'));
+      final chat = earlier
+          // ignore: deprecated_member_use_from_same_package
+          ? AgentChat(controller: c, files: vfs, title: 'A', showFiles: false)
+          : AgentChat(controller: c, files: vfs, title: 'A', showFilesPanel: false);
+      expect(chat.showFilesPanel, isFalse);
+      await pumpChat(tester, chat);
+      await settle(tester);
+      expect(find.byKey(const ValueKey('files-open')), findsNothing);
+      expect(find.byType(FilesPanel), findsNothing);
+      expect(find.text('Files written in this answer: 1'), findsOneWidget);
+      expect(find.byKey(const ValueKey('file-chip-/notes/a.md')), findsOneWidget);
+      for (final m in tester.widgetList<MessageList>(find.byType(MessageList))) {
+        expect(m.onOpenFile, isNull);
+      }
+    });
+  }
 
-  testWidgets('showFiles on: a workspace link of an answer opens the panel at that file', (
+  testWidgets('the Files panel on: a workspace link of an answer opens the panel at that file', (
     tester,
   ) async {
     final vfs = (await tester.runAsync(workspace))!;

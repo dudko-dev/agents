@@ -49,6 +49,8 @@ export type AgentAction =
       maxEvents?: number
       at?: number
       attachments?: ChatAttachment[]
+      /** With the run's own `run.start`: its words were recognized from the person's voice. */
+      byVoice?: boolean
       /** The event is another tab's run of this conversation (`watchSession`), relayed here. */
       remote?: boolean
       /** With `session.busy`: the goal that waits (shown as queued until the run starts). */
@@ -95,11 +97,23 @@ export type AgentAction =
    * The user sent a goal and this tab's run is getting going: its turn is shown at once (a
    * user message and a pending answer), until the run's `run.start` takes its place.
    */
-  | { type: 'submitted'; goal: string; runId?: string; attachments?: ChatAttachment[] }
+  | {
+      type: 'submitted'
+      goal: string
+      runId?: string
+      attachments?: ChatAttachment[]
+      byVoice?: boolean
+    }
+  /**
+   * Reading this answer aloud was stopped at `offset` of its text (`undefined`: it is not, any
+   * more): kept on the message, for the view to show and to read on from.
+   */
+  | { type: 'heard'; id: string; offset: number | undefined }
 
 interface EventContext {
   at?: number
   attachments?: ChatAttachment[]
+  byVoice?: boolean
   remote?: boolean
   /** With `session.busy`: what the user sent, waiting with the run. */
   goal?: string
@@ -264,6 +278,10 @@ const changeOf = (event: object): { change?: ApprovalChange } => {
     typeof c.label === 'string'
   return whole ? { change: c as ApprovalChange } : {}
 }
+
+// The core's `beyondGrant`: read as data, for the cores whose event does not declare it.
+const beyondGrantOf = (event: object): Pick<ApprovalView, 'beyondGrant'> =>
+  (event as { beyondGrant?: unknown }).beyondGrant === true ? { beyondGrant: true } : {}
 
 // The core's `site` (`egress.ask`): taken whole or not at all.
 const siteOf = (event: object): { site?: { host: string; url: string } } => {
@@ -766,6 +784,7 @@ const applySubagent = (
                 ...(inner.skill ? { skill: inner.skill } : {}),
                 ...(inner.rule ? { rule: inner.rule } : {}),
                 ...(inner.mcpSkills?.length ? { mcpSkills: inner.mcpSkills } : {}),
+                ...beyondGrantOf(inner),
                 ...summaryOf(inner.summary),
                 ...siteOf(inner),
                 ...siteWriteOf(inner),
@@ -1255,6 +1274,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
         ...began,
         ...of,
         ...(ctx.attachments?.length ? { attachments: ctx.attachments } : {}),
+        ...(ctx.byVoice ? { byVoice: true as const } : {}),
       }
       const assistant: ChatMessage = {
         id: assistantId,
@@ -1280,6 +1300,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
                 ? {
                     ...user,
                     ...(!user.attachments && m.attachments ? { attachments: m.attachments } : {}),
+                    ...(m.byVoice ? { byVoice: true as const } : {}),
                   }
                 : m.id === assistantId
                   ? assistant
@@ -1715,6 +1736,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
             ...(event.skill ? { skill: event.skill } : {}),
             ...(event.rule ? { rule: event.rule } : {}),
             ...(event.mcpSkills?.length ? { mcpSkills: event.mcpSkills } : {}),
+            ...beyondGrantOf(event),
             ...summaryOf(event.summary),
             ...changeOf(event),
             ...siteOf(event),
@@ -1815,7 +1837,12 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
         ...state,
         compactions: [
           ...state.compactions,
-          { scope: event.scope, beforeTokens: event.beforeTokens, afterTokens: event.afterTokens },
+          {
+            scope: event.scope,
+            beforeTokens: event.beforeTokens,
+            afterTokens: event.afterTokens,
+            ...(event.fallback ? { fallback: true as const } : {}),
+          },
         ],
       }
 
@@ -2017,6 +2044,7 @@ export const agentStateReducer = (state: AgentUiState, action: AgentAction): Age
             pending: false,
             ...of,
             ...(action.attachments?.length ? { attachments: action.attachments } : {}),
+            ...(action.byVoice ? { byVoice: true as const } : {}),
           },
           { id: assistantId, role: 'assistant', content: '', pending: true, ...of },
         ],
@@ -2055,6 +2083,7 @@ export const agentStateReducer = (state: AgentUiState, action: AgentAction): Age
         applyEvent(state, event, {
           at: action.at,
           attachments: action.attachments,
+          ...(action.byVoice ? { byVoice: true } : {}),
           ...(action.remote ? { remote: true } : {}),
           ...(action.goal ? { goal: action.goal } : {}),
         }),
@@ -2120,17 +2149,35 @@ export const agentStateReducer = (state: AgentUiState, action: AgentAction): Age
       ]
       return added.length ? { ...state, messages: [...state.messages, ...added], seq } : state
     }
+    case 'heard': {
+      const messages = mapped(state.messages, (m) => {
+        if (m.id !== action.id || m.role !== 'assistant' || m.pending) return m
+        const at =
+          action.offset === undefined
+            ? undefined
+            : Math.max(0, Math.min(Math.floor(action.offset), m.content.length))
+        if (m.heardUpTo === at) return m
+        const { heardUpTo: _was, ...rest } = m
+        void _was
+        return at === undefined ? rest : { ...rest, heardUpTo: at }
+      })
+      return messages === state.messages ? state : { ...state, messages }
+    }
     case 'spoken': {
-      const messages = mapped(state.messages, (m) =>
-        m.id === action.id &&
-        m.role === 'assistant' &&
-        !m.pending &&
-        action.spoken.trim() &&
-        action.spoken.length < m.content.length &&
-        m.content.startsWith(action.spoken)
-          ? { ...m, content: action.spoken, written: m.written ?? m.content }
-          : m,
-      )
+      const messages = mapped(state.messages, (m): ChatMessage => {
+        if (m.id !== action.id || m.role !== 'assistant' || m.pending) return m
+        // Nothing of it was heard: it stays as it is, not an empty message, and the agent is told.
+        if (!action.spoken)
+          return m.unheard || m.written !== undefined ? m : { ...m, unheard: true }
+        if (
+          !action.spoken.trim() ||
+          action.spoken.length >= m.content.length ||
+          !m.content.startsWith(action.spoken)
+        )
+          return m
+        const { unheard: _, ...rest } = m
+        return { ...rest, content: action.spoken, written: m.written ?? m.content }
+      })
       return messages === state.messages ? state : { ...state, messages }
     }
     default:

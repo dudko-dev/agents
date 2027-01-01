@@ -27,6 +27,8 @@ import 'parts.dart';
 import 'select.dart';
 import 'steps.dart';
 
+part 'mcp_tools.dart';
+
 /// Opens a link of URL mode (the host's: `url_launcher`, a browser tab). Called only from the
 /// person's tap on "Open", and only for an address [elicitationLink] says may be opened.
 typedef OpenElicitationLink = Future<void> Function(Uri url);
@@ -671,6 +673,9 @@ class McpServersPanel extends StatefulWidget {
     this.prefill,
     this.onPrefillUsed,
     this.scrolls = true,
+    this.confirmRemove,
+    this.confirmClose,
+    this.approvalMode,
   });
   final McpServers servers;
   final bool showAdd;
@@ -700,6 +705,20 @@ class McpServersPanel extends StatefulWidget {
   /// focused, ready for a key. Taken once: [onPrefillUsed] says so, and the host forgets it.
   final McpPrefill? prefill;
   final VoidCallback? onPrefillUsed;
+
+  /// Asks before a server is removed, with its headers and sign-in; true removes it. The panel
+  /// asks by itself: a host gives this to ask in its own way (to stop what is answering first).
+  final Future<bool> Function(BuildContext context, McpServerSpec server)? confirmRemove;
+
+  /// Asked before a change here that closes a server's connection, which answers being written may
+  /// be using: it is switched off, its skills or apps are switched off, or it is signed out. True
+  /// makes the change. Null: it is made at once.
+  final Future<bool> Function(BuildContext context, McpServerSpec server)? confirmClose;
+
+  /// The chat's consent mode: with it, each tool and group also says what happens to a call now,
+  /// under the person's rules and this mode (a host's own rules are not counted). Null: it says
+  /// nothing of it.
+  final ToolApprovalMode? approvalMode;
 
   @override
   State<McpServersPanel> createState() => _McpServersPanelState();
@@ -796,7 +815,14 @@ class _McpServersPanelState extends State<McpServersPanel> {
                 // Keyed: a server added or removed moves the others, and each keeps what is open.
                 key: ValueKey('mcp-card-${s.spec.name}'),
                 padding: const EdgeInsets.only(bottom: 10),
-                child: _ServerCard(servers: widget.servers, view: s, offerApps: widget.offerApps),
+                child: _ServerCard(
+                  servers: widget.servers,
+                  view: s,
+                  offerApps: widget.offerApps,
+                  confirmRemove: widget.confirmRemove,
+                  confirmClose: widget.confirmClose,
+                  approvalMode: widget.approvalMode,
+                ),
               ),
             if (formOpen && _prefill == null)
               _form()
@@ -821,7 +847,43 @@ class _McpServersPanelState extends State<McpServersPanel> {
 }
 
 class _ServerCard extends StatelessWidget {
-  const _ServerCard({required this.servers, required this.view, required this.offerApps});
+  const _ServerCard({
+    required this.servers,
+    required this.view,
+    required this.offerApps,
+    this.confirmRemove,
+    this.confirmClose,
+    this.approvalMode,
+  });
+  final Future<bool> Function(BuildContext context, McpServerSpec server)? confirmRemove;
+  final Future<bool> Function(BuildContext context, McpServerSpec server)? confirmClose;
+  final ToolApprovalMode? approvalMode;
+
+  /// [change], which closes the server's connection, once the host has no objection.
+  Future<void> _closing(BuildContext context, Future<void> Function() change) async {
+    if (confirmClose != null && !await confirmClose!(context, view.spec)) return;
+    await change();
+  }
+
+  /// A switch of the server: off closes what it uses, on only adds to the next run.
+  void _switch(BuildContext context, bool on, Future<void> Function(bool on) set) =>
+      unawaited((on ? set(true) : _closing(context, () => set(false))).catchError((Object _) {}));
+
+  Future<void> _remove(BuildContext context) async {
+    final spec = view.spec;
+    final l = AgentLabels.of(context);
+    final sure = confirmRemove != null
+        ? await confirmRemove!(context, spec)
+        : await chatConfirm(
+            context,
+            key: const ValueKey('mcp-remove'),
+            words: l.t('mcpRemoveConfirm', {'name': spec.name}),
+            confirm: l.t('mcpRemove'),
+            confirmKey: const ValueKey('mcp-remove-yes'),
+          );
+    if (sure) await servers.remove(spec.name).catchError((Object _) {});
+  }
+
   final McpServers servers;
   final McpServerView view;
   final bool offerApps;
@@ -860,8 +922,7 @@ class _ServerCard extends StatelessWidget {
                 value: s.enabled,
                 label: l.t('mcpEnabled'),
                 // A refusal of the vault is the server's error, drawn below.
-                onChanged: (v) =>
-                    unawaited(servers.setEnabled(s.name, v).catchError((Object _) {})),
+                onChanged: (v) => _switch(context, v, (on) => servers.setEnabled(s.name, on)),
               ),
             ],
           ),
@@ -906,16 +967,17 @@ class _ServerCard extends StatelessWidget {
               key: ValueKey('mcp-skills-${s.name}'),
               label: l.t('mcpSkills'),
               value: s.skills,
-              onChanged: (v) => unawaited(servers.setSkills(s.name, v)),
+              onChanged: (v) => _switch(context, v, (on) => servers.setSkills(s.name, on)),
             ),
           if (offerApps)
             _McpSwitchRow(
               key: ValueKey('mcp-apps-${s.name}'),
               label: l.t('mcpApps'),
               value: s.apps,
-              onChanged: (v) => unawaited(servers.setApps(s.name, v)),
+              onChanged: (v) => _switch(context, v, (on) => servers.setApps(s.name, on)),
             ),
-          if (connected && view.tools.isNotEmpty) ...[
+          if (connected &&
+              (view.tools.isNotEmpty || servers.unlistedChoices(s.name).isNotEmpty)) ...[
             SizedBox(height: t.gap(6)),
             ChatDisclosure(
               key: ValueKey('mcp-tools-${s.name}'),
@@ -923,12 +985,7 @@ class _ServerCard extends StatelessWidget {
                 l.n('mcpTools', view.tools.length),
                 style: t.text(weight: FontWeight.w600),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final tool in view.tools) _ToolRow(servers: servers, spec: s, tool: tool),
-                ],
-              ),
+              child: _ToolsPanel(servers: servers, spec: s, tools: view.tools, mode: approvalMode),
             ),
           ],
           SizedBox(height: t.gap(8)),
@@ -964,89 +1021,17 @@ class _ServerCard extends StatelessWidget {
                   label: l.t('mcpSignOut'),
                   minHeight: 36,
                   fontSize: 14,
-                  onPressed: () => unawaited(servers.signOut(s.name)),
+                  onPressed: () => unawaited(_closing(context, () => servers.signOut(s.name))),
                 ),
               ChatButton(
                 label: l.t('mcpRemove'),
                 danger: true,
                 minHeight: 36,
                 fontSize: 14,
-                onPressed: () => unawaited(servers.remove(s.name).catchError((Object _) {})),
+                onPressed: () => unawaited(_remove(context)),
               ),
             ],
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ToolRow extends StatelessWidget {
-  const _ToolRow({required this.servers, required this.spec, required this.tool});
-  final McpServers servers;
-  final McpServerSpec spec;
-  final McpListedTool tool;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AgentChatTheme.of(context);
-    final l = AgentLabels.of(context);
-    final rule = spec.toolPermissions[tool.key];
-    final value = rule == null
-        ? 'default'
-        : switch (rule) {
-            ToolPermission.allow => 'allow',
-            ToolPermission.ask => 'ask',
-            ToolPermission.deny => 'deny',
-          };
-    final small = t.fontSize * 0.86;
-    // `.mcp-tool`: the tool's key (mono) with its badges, its title and words, its rule.
-    return Padding(
-      key: ValueKey('mcp-tool-${tool.key}'),
-      padding: EdgeInsets.only(top: t.gap(10)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              // The server's name and words for its tool: plain text.
-              Text(tool.key, style: t.text(mono: true, size: small)),
-              if (tool.readOnly) _Pill(l.t('mcpReadOnly')),
-              if (tool.destructive) _Pill(l.t('mcpDestructive'), color: t.danger),
-            ],
-          ),
-          if (tool.title != null && tool.title != tool.name)
-            Text(tool.title!, style: t.text(size: small)),
-          if (tool.description.isNotEmpty)
-            Text(
-              tool.description,
-              style: t.text(size: small, color: t.muted),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-            ),
-          if (tool.mounted) ...[
-            SizedBox(height: t.gap(6)),
-            ChatSelect<String>(
-              key: ValueKey('mcp-permission-${tool.key}'),
-              label: l.t('mcpPermission'),
-              value: value,
-              options: [
-                for (final v in const ['default', 'allow', 'ask', 'deny'])
-                  (v, l.t('mcpPermission.$v')),
-              ],
-              onChanged: (v) => unawaited(
-                servers.setToolPermission(spec.name, tool.key, switch (v) {
-                  'allow' => ToolPermission.allow,
-                  'ask' => ToolPermission.ask,
-                  'deny' => ToolPermission.deny,
-                  _ => null,
-                }),
-              ),
-            ),
-          ],
         ],
       ),
     );

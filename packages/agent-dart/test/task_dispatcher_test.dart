@@ -117,6 +117,7 @@ class _SetUp {
     int maxResultChars = 2000,
     int maxTasks = 10,
     int stopWaitMs = 5000,
+    List<TaskDispatcherOpenTask> Function()? openTasks,
     String? agentName,
     int maxConcurrent = 3,
     int maxQueued = 20,
@@ -143,6 +144,7 @@ class _SetUp {
       maxResultChars: maxResultChars,
       maxTasks: maxTasks,
       stopWaitMs: stopWaitMs,
+      openTasks: openTasks,
     );
   }
   final _Fake agent;
@@ -579,6 +581,59 @@ void main() {
     }
     // Arguments that are not known are other arguments.
     expect((await after(null, [null]))['trouble'], ['failed-calls']);
+    // What JSON cannot show is not known either.
+    for (final (a, b) in <(Object, Object)>[
+      ({'bob'}, {'ann'}),
+      (RegExp('bob'), RegExp('ann')),
+      (() => 'bob', () => 'ann'),
+      (double.nan, double.nan),
+      (double.infinity, double.infinity),
+      ({RegExp('bob'): 1}, {RegExp('bob'): 1}),
+    ]) {
+      final task = await after(
+        {
+          'to': [a],
+        },
+        [
+          {
+            'to': [b],
+          },
+        ],
+      );
+      expect(task['trouble'], ['failed-calls'], reason: '$a');
+    }
+  });
+
+  test('digest: an answer is of the call with its id and its name', () async {
+    final s = _SetUp();
+    const made = {
+      'type': 'step.tool-call',
+      'step': _step,
+      'name': 'mail',
+      'input': {'to': 'x'},
+    };
+    const found = {
+      'type': 'step.tool-result',
+      'step': _step,
+      'name': 'look',
+      'output': 'x',
+      'ok': true,
+    };
+    final task = await s.played(
+      (run) => run
+        ..json({...made, 'callId': 'x'})
+        ..json({...found, 'callId': 'x'}),
+    );
+    expect(task['trouble'], ['unanswered-calls']);
+    // Also of a call the board no longer lists.
+    final next = await s.start();
+    for (var i = 0; i < 201; i += 1) {
+      s.runs[1].json({...made, 'callId': 'm$i'});
+    }
+    s.runs[1].json({...found, 'callId': 'm0'});
+    expect(s.board.get(next)!.progress.dropped, (succeeded: 0, failed: 0, unanswered: 1));
+    s.runs[1].json({...found, 'name': 'mail', 'callId': 'm0'});
+    expect(s.board.get(next)!.progress.dropped, (succeeded: 1, failed: 0, unanswered: 0));
   });
 
   test('digest: a lookup is made good by any later one of the tool', () async {
@@ -868,6 +923,45 @@ void main() {
     // The words alone, without the gate's event, are an error like any other.
     final words = await s.played((run) => run.use('mail', false, {'output': denied}));
     expect(words['trouble'], ['failed-calls']);
+  });
+
+  test("digest: a site the person kept out is theirs, by the gate's own event", () async {
+    final s = _SetUp(
+      catalog: const [
+        ToolCatalogEntry(name: 'web_fetch', readOnly: true),
+        ToolCatalogEntry(name: 'wiki', readOnly: true),
+      ],
+    );
+    const input = {'url': 'https://a.example/1'};
+    const site = {
+      'site': {'host': 'a.example', 'url': 'https://a.example/1'},
+    };
+    const again = 'egress denied: the person already declined a.example in this run.';
+    Future<_Json> read(bool automatic, String name, String output, [_Json asked = site]) =>
+        s.played(
+          (run) => run
+            ..json({..._ask('s', 'web_fetch'), 'input': input, ...asked})
+            ..json({
+              'type': 'tool.approval-resolved',
+              'id': 's',
+              'name': 'web_fetch',
+              'approved': false,
+              'automatic': automatic,
+            })
+            ..use(name, false, {'input': input, 'output': output}),
+        );
+    final theirs = await read(false, 'web_fetch', again);
+    expect(theirs['trouble'], isNull);
+    expect(theirs['summary'], '| Finished. The person refused 1 call (web_fetch).');
+    // Nobody said no; another tool's words; another failure; another question than a site's.
+    for (final task in [
+      await read(true, 'web_fetch', again),
+      await read(false, 'wiki', again),
+      await read(false, 'web_fetch', 'The page said: $again'),
+      await read(false, 'web_fetch', again, const {}),
+    ]) {
+      expect(task['trouble'], ['failed-lookups']);
+    }
   });
 
   test('digest: a refusal is of its own call, not of a later one', () async {
@@ -1735,6 +1829,81 @@ void main() {
       return _say('${(c.results[0]! as Map)['ok']} ${stopped['state']}');
     });
     expect(last, 'true stopped');
+  });
+
+  test('openTasks: the declarations, the same words as the browser core', () {
+    final wire = jsonDecode(File('test/fixtures/task_dispatcher_open.json').readAsStringSync());
+    final d = _SetUp(openTasks: () => const []).dispatcher;
+    expect({
+      'prompt': d.prompt,
+      'note': taskDispatcherNote,
+      'tools': [for (final t in d.tools) t.toJson()],
+    }, wire);
+  });
+
+  test('guard: with openTasks nothing is started beside an open task without "separate"', () async {
+    var open = <TaskDispatcherOpenTask>[];
+    final s = _SetUp(openTasks: () => open, maxTasks: 2);
+    final mail = await s.start('Mail Bob');
+    const again = {'title': 'Send it', 'instructions': 'send the mail to Bob'};
+    expect((await s.call('task_start', {'title': 'Free', 'instructions': 'free'}))['ok'], true);
+
+    open = [
+      TaskDispatcherOpenTask(id: mail, asked: 'mail Bob\nthe report'),
+      const TaskDispatcherOpenTask(id: 'gone', state: 'unfinished'),
+    ];
+    final refused = await s.call('task_start', again);
+    expect(refused, {
+      'ok': false,
+      'error': 'open-tasks',
+      'message':
+          'Nothing was started: these tasks are not over with. If this is the rest of one of them, another try at it or a change to it, call task_steer with its id. Only if it is other work, call task_start again with "separate": true.',
+      'note': taskDispatcherNote,
+      'open': [
+        {
+          'id': mail,
+          'title': '| Mail Bob',
+          'state': 'running',
+          'asked': '| mail Bob\n| the report',
+        },
+      ],
+    });
+    expect(s.board.list(), hasLength(2), reason: 'nothing was started');
+    expect((await s.call('task_steer', {'id': mail, 'message': 'send it now'}))['ok'], true);
+
+    final other = await s.call('task_start', {...again, 'separate': true});
+    expect([other['ok'], other['state']], [true, 'running']);
+    await _tick();
+    expect(s.runs, hasLength(3));
+
+    s.runs[0].end();
+    await _tick();
+    open = [
+      TaskDispatcherOpenTask(id: mail, state: 'unfinished'),
+      TaskDispatcherOpenTask(id: other['id']! as String),
+      TaskDispatcherOpenTask(id: s.board.list()[1].id),
+    ];
+    final over = await s.call('task_start', {...again, 'separate': false});
+    expect(over['error'], 'open-tasks');
+    expect(
+      [
+        for (final t in over['open']! as List) [(t as Map)['id'], t['state']],
+      ],
+      [
+        [mail, 'unfinished'],
+        [other['id'], 'running'],
+      ],
+    );
+    expect(over['omitted'], 1);
+  });
+
+  test('guard: without openTasks a task_start starts, and "separate" is no argument', () async {
+    final s = _SetUp();
+    await s.start('Mail Bob');
+    expect((await s.call('task_start', {'title': 'a', 'instructions': 'a'}))['ok'], true);
+    final no = await s.call('task_start', {'title': 'b', 'instructions': 'b', 'separate': true});
+    expect(no['error'], 'invalid-arguments');
+    expect(s.dispatcher.prompt, taskDispatcherPrompt);
   });
 }
 

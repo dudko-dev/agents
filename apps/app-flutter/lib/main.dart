@@ -28,6 +28,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'decisions/classifier.dart';
 import 'app/i18n.dart' show deviceLanguage, loadAppLanguage, setAppLanguage;
+import 'app/leave.dart';
 import 'demo_app.dart';
 import 'ondevice/parts_platform.dart';
 import 'pictures/pictures.dart';
@@ -191,7 +192,7 @@ Future<void> runAgentApp({
     // Dictation: the platform's own speech recognition where the plugin has one; null leaves
     // the composer its default.
     recognizer: pluginRecognizerFactory(),
-    // The microphone for a voice message and dictation through a provider: `record` on
+    // The microphone for dictation through a provider: `record` on
     // every platform (Linux through PulseAudio's parecord).
     capture: pluginAudioCapture,
     // Read aloud: the device's voices (the browser's speechSynthesis, dudko_agent_flutter_tts, or
@@ -199,6 +200,7 @@ Future<void> runAgentApp({
     // played through audioplayers.
     speechEngine: platformSpeechEngine(),
     audioPlayer: platformAudioPlayer,
+    talkPlayer: platformTalkPlayer,
     voiceWords: kIsWeb
         ? browserVoiceWords
         : defaultTargetPlatform == TargetPlatform.linux
@@ -211,6 +213,8 @@ Future<void> runAgentApp({
     updater: platformUpdateInstaller(),
     // The web build looks for a newer deployment of the site by itself.
     webBuild: platformWebBuild(),
+    // The browser's question before the page goes while something would be lost.
+    askBeforeLeaving: askBeforeLeaving,
     pickSkillFile: pickSkillFile,
     saveBackup: saveBackupFile,
     pickBackup: pickBackupFile,

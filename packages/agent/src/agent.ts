@@ -1,7 +1,13 @@
 import type { LanguageModel, ToolSet } from 'ai'
 import { resolveDecisionModel } from './decision-provider.ts'
 import { createApprovalController, isReadOnlyTool } from './approval.ts'
-import { compactionMaxTokens, noteStageModels, withRunThinking } from './call-options.ts'
+import {
+  compactionThresholdTokens,
+  noteStageModels,
+  historyThreshold,
+  summaryCallOptions,
+  withRunThinking,
+} from './call-options.ts'
 import { compactHistory, resolveCompaction } from './compaction.ts'
 import { assertContextStore, DEFAULT_SESSION_ID, SessionLog, sessionIdOf } from './context-store.ts'
 import type { IAgentInternalContext, IExecutorTiers } from './internal.ts'
@@ -16,6 +22,7 @@ import { checkJournal } from './journal.ts'
 import { createLearning } from './learning.ts'
 import { MODEL_TIERS, resolveEscalation } from './tiers.ts'
 import { createSandboxTools, RUN_JS_TOOL } from './sandbox.ts'
+import { createScheduleTools } from './schedule-tools.ts'
 import { createDynamicSubagentTool } from './subagent-dynamic.ts'
 import { resolveAgentMode, resolveOrchestrator } from './orchestrator-shared.ts'
 import {
@@ -124,6 +131,9 @@ export interface IAgent {
   readonly usage: IUsage
   // Zero the counter.
   resetUsage: () => void
+  // The estimated size of a prompt past which a run compacts it (compactionThresholdTokens): it can
+  // come down once a model is seen to reason.
+  readonly compactionThresholdTokens: number
   // Skills (name + description); `learned` marks the ones the agent wrote itself, `server` the
   // ones an MCP server serves (`skills: true` on its config).
   listSkills: () => { name: string; description: string; learned?: true; server?: string }[]
@@ -320,6 +330,8 @@ export const createAgent = async (
   const egressTools = createEgressTools(config.egress)
   // What config.sandbox switches on (run_js). Off = nothing is created: no tool, no engine, no worker.
   const sandboxTools = createSandboxTools(config.sandbox)
+  // What config.schedules switches on (schedule_set / _list / _cancel).
+  const scheduleTools = createScheduleTools(config.schedules)
   // What config.search switches on (web_search): its own request is pinned to the search API.
   const searchTools = createSearchTools(config.search, config.egress)
   // What config.subagents.dynamic switches on (spawn_subagent). Off = nothing is created.
@@ -344,11 +356,18 @@ export const createAgent = async (
   // the tools whose model is configured; nothing at all without one.
   const media = await createMedia(config)
   const nativeTools: ToolSet | undefined =
-    egressTools || searchTools || learning || sandboxTools || media || subagentTools
+    egressTools ||
+    searchTools ||
+    learning ||
+    sandboxTools ||
+    scheduleTools ||
+    media ||
+    subagentTools
       ? {
           ...egressTools,
           ...searchTools,
           ...sandboxTools,
+          ...scheduleTools,
           ...media?.tools,
           ...learning?.tools,
           ...subagentTools,
@@ -897,6 +916,9 @@ export const createAgent = async (
     get usage() {
       return { ...spent }
     },
+    get compactionThresholdTokens() {
+      return compactionThresholdTokens(config)
+    },
     resetUsage: () => {
       Object.assign(spent, normalizeUsage(undefined))
     },
@@ -917,9 +939,9 @@ export const createAgent = async (
         turns,
         stageModel(ctx, 'compaction', ctx.config.compaction?.model ?? ctx.synthesizerModel),
         {
-          thresholdTokens: compaction.thresholdTokens,
+          thresholdTokens: historyThreshold(config, turns, 0),
           keepRecentTurns: compaction.keepRecentTurns,
-          summaryMaxTokens: compactionMaxTokens(config, compaction.summaryMaxTokens),
+          ...summaryCallOptions(config),
           maxInputTokens: Math.floor(compaction.contextWindowTokens * 0.6),
           force: options.force ?? (session ? true : undefined),
           signal: options.signal,
@@ -930,8 +952,9 @@ export const createAgent = async (
           },
         },
       )
-      // A session that moved while it was summarised is left as it is.
-      if (r.compacted && stored && !(await session?.rewrite(stored, r.history))) {
+      // A fallback would drop turns for good: without a summary nothing was compacted. And a
+      // session that moved while it was summarised is left as it is.
+      if (r.compacted && (r.fallback || (stored && !(await session?.rewrite(stored, r.history))))) {
         return {
           history: turns,
           beforeTokens: r.beforeTokens,

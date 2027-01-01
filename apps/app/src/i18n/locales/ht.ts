@@ -215,6 +215,8 @@ const ht: Catalog = {
   'tiers.single':
     'Chat la sèvi ak {model} pou tout bagay. Twa sa yo aplike ankò lè ou chwazi “Otomatik” nan chat la.',
   'tiers.cheapHint': 'Etap senp yo, pou pi ba pri a.',
+  'tiers.thinkingHint': 'Chwa ou fè nan chat la gen priyorite.',
+  'tiers.thinkingDevice': 'Sou aparèy sa a: se modèl la ki fikse li, pa isit la.',
   'tiers.acrossHint':
     'Chak wòl chwazi nan tout founisè ou yo: pi fò a pou "Entèlijan", pi bon valè a pou "Balanse", pi bon mache a pou "Rapid". Chak apèl ale kay pwòp founisè li, ak pwòp kle li.',
   'tiers.fallback':
@@ -273,6 +275,7 @@ const ht: Catalog = {
   'chat.voiceMessage': 'Mesaj vokal',
   'chat.notHere':
     'Konvèsasyon sa a pa sou aparèy sa a. Konvèsasyon yo rete nan navigatè kote yo te kreye yo: yon lyen pou youn louvri l sèlman la.',
+  'chats.stops': 'Repons yo ap ekri toujou. Sa ap kanpe yo.',
   'chat.emptyLead':
     'Poze kesyon nan nenpòt lang. Pou repons egzak, tankou adisyon, dat oswa ranje yon lis, mwen ka lanse yon ti pwogram.',
   'chat.try1': 'Konbyen jou ki rete anvan ane a fini?',
@@ -435,8 +438,8 @@ const ht: Catalog = {
   'voice.sttNone':
     'Okenn nan founisè ou yo pa fè vwa vin tèks isit la (Google, OpenAI, OpenRouter ak Cloudflare AI Gateway fè l).',
   'voice.sttModel': 'Modèl vwa an tèks',
-  'voice.sttSends':
-    'Yon anrejistreman ale kay {provider} ak kle ou, sèlman lè ou sèvi ak mikwofòn nan. Li pa rete sou aparèy sa a sof si ou voye l kòm mesaj vokal.',
+  'voice.sttSound':
+    'Son an ale kay {provider} ak kle ou, sèlman lè ou sèvi ak mikwofòn nan oswa ou tache yon anrejistreman. Sa mikwofòn nan tande pa rete sou aparèy sa a.',
   'voice.sttCostOpenai': 'OpenAI fè peye pa minit odyo: anviwon $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google fè peye odyo a kòm token antre modèl la (anviwon 25 pa segonn); yon kle gratis gen yon limit chak jou.',
@@ -449,9 +452,6 @@ const ht: Catalog = {
   'voice.engineBrowser': 'Sèvis vwa navigatè a menm',
   'voice.engineBrowserNote':
     'Avèk sèvis navigatè a, vwa ou ale kay moun ki fè navigatè a — Google nan Chrome, Apple nan Safari — pa kay yon founisè ou konekte.',
-  'voice.messages': 'Mesaj vokal',
-  'voice.messagesNote':
-    '{provider} fè yon mesaj vokal tounen tèks anvan asistan an li l; anrejistreman an rete ak fichye ou yo.',
   'voice.readTitle': 'Li awotvwa',
   'voice.read': 'Yon bouton Koute sou chak repons',
   'voice.readBy': 'Ki li li',
@@ -472,8 +472,8 @@ const ht: Catalog = {
   'voice.readSendsServer': 'Tèks repons lan ale sou sèvè ou, {provider}, chak fwa ou peze Koute.',
   'voice.readSendsGateway':
     'Tèks repons lan pase nan Cloudflare AI Gateway ou chak fwa ou peze Koute.',
-  'voice.sttSendsGateway':
-    'Yon anrejistreman pase nan Cloudflare AI Gateway ou, sèlman lè ou sèvi ak mikwofòn nan. Yo pa kenbe l sou aparèy sa a sof si ou voye l kòm mesaj vokal.',
+  'voice.sttSoundGateway':
+    'Son an pase nan Cloudflare AI Gateway ou, sèlman lè ou sèvi ak mikwofòn nan oswa ou tache yon anrejistreman. Sa mikwofòn nan tande pa rete sou aparèy sa a.',
   'voice.sttCostCloudflare':
     'Workers AI fè w peye pa minit odyo: anviwon $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -499,7 +499,7 @@ const ht: Catalog = {
   'voice.unreadable': 'Navigatè sa a pa t ka li anrejistreman an.',
   'voice.tooLong': 'Anrejistreman an pi long pase 5 minit.',
   'voice.pendingStt':
-    'Vwa an tèks se {model}, ki poko sou aparèy sa a: dikte ak mesaj vokal yo fèmen jiskaske ou telechaje l.',
+    'Vwa an tèks se {model}, ki poko sou aparèy sa a: dikte ak mòd «Youn apre lòt» fèmen jiskaske ou telechaje l.',
   'voice.pendingRead':
     'Li awotvwa se {model}, ki poko sou aparèy sa a: jiskaske ou telechaje l, se vwa aparèy la ki li.',
   'voice.pendingSetup':
@@ -531,9 +531,19 @@ const ht: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Yon wi ak vwa bezwen yon nimewo tou',
   'talk.strictHint': 'Pou pèmèt yon aksyon ak vwa, di “wi” ak nimewo ou tande a.',
+  'talk.bargeIn': 'Koupe lekti a ak vwa',
+  'talk.bargeInHint': 'Ak kas ekoutè. Sou oparlè, asistan an tande tèt li.',
+  'talk.tasks': 'Plizyè bagay an menm tan',
+  'talk.tasksHint':
+    'Jiska 3 travay ap fèt nan background pandan w ap pale. Chak mande anvan li chanje yon bagay, epi ou ka mande kijan sa ap mache oswa kanpe l. Etenn: yon sèl bagay alafwa.',
+  'talk.taskTokens': 'Bidjè token pou travay yo',
+  'talk.taskTokensHint':
+    'Pou tout travay yon konvèsasyon ansanm. Lè li fini, yo mande w si pou yo kontinye.',
+  'talk.tokens': '{tokens} token',
+  'talk.tokensNone': 'San limit',
   'talk.autopilot': 'Pilòt otomatik nan konvèsasyon',
   'talk.autopilotHint':
-    'Aksyon yo fèt san kesyon; sa ki pa ka defèt yo anonse anvan. Yon avètisman parèt yon fwa.',
+    'Aksyon yo fèt san kesyon, menm sa ki pa ka defèt. Yon avètisman parèt yon fwa.',
   'talk.consentTitle': 'Voye son an bay {provider}?',
   'talk.consentKept': 'Son an pa sere. Sa ki te di vin mesaj òdinè nan chat la.',
   'talk.consentAllow': 'Pèmèt epi kòmanse',
@@ -544,32 +554,9 @@ const ht: Catalog = {
   'talk.errorKey': 'Kle {provider} a manke oswa yo refize l. Verifye l nan “Founisè”.',
   'talk.errorOffline': 'Ou pa sou entènèt. Yon konvèsasyon bezwen koneksyon.',
   'talk.errorStart': 'Konvèsasyon an pa t ka kòmanse.',
-  'talk.sayWrite': 'ekri fichye {path}',
-  'talk.sayDelete': 'efase fichye {path}',
-  'talk.saySkill': 'li konpetans {name} sou sèvè {server}',
-  'talk.saySetting': 'chanje reglaj {label} soti {from} pou {to}',
-  'talk.saySettingTo': 'chanje reglaj {label} pou {to}',
-  'talk.sayAction': 'fè {label}',
-  'talk.sayAddress': 'nan {url}',
-  'talk.sayTool': 'sèvi ak zouti {tool}',
-  'talk.sayServerTool': 'sèvi ak zouti {tool} sou {server}',
-  'talk.sayMore': 'ak plis toujou, sou ekran an',
-  'talk.sayOn': 'limen',
-  'talk.sayOff': 'etenn',
-  'talk.saySilence': 'Sa fè yon ti tan pa gen bri, kidonk m ap sispann koute.',
-  'talk.sayTime': 'Nou rive nan limit tan an, kidonk m ap sispann koute.',
-  'talk.sayStopped': 'Sispann.',
-  'talk.sayAutopilotOff': 'Pilòt otomatik la etenn. Chak demann pèmisyon ap tann ou.',
-  'talk.sayNotReady': 'Mwen poko pare.',
-  'talk.sayFailed': 'Sa pa mache.',
-  'talk.sayAnnounce': 'Mwen pral {action}. Pale si m dwe mande anvan.',
-  'talk.sayMayI': 'Èske m ka {action}?',
-  'talk.sayMayICode': 'Èske m ka {action}? Pou pèmèt li, di “wi” ak {code}.',
-  'talk.sayOnScreen': 'Tanpri reponn sou ekran an.',
-  'talk.sayQuestion': '{question} Chwa yo se: {options}.',
-  'talk.sayChoose': 'Tanpri chwazi youn nan: {options}.',
-  'talk.stopPhrases': 'sispann, kanpe, anile, anile l',
-  'talk.askPhrases': 'mande mwen, etenn pilòt otomatik la',
+  'talk.modes':
+    'Chak mòd vwa limen ak pwòp bouton pa l anba bwat mesaj la. Men sou kisa chak ap mache.',
+  'talk.change': 'Chanje',
   'set.title': 'Paramèt',
   'set.back': 'Retounen nan chat la',
   'set.closeConfirm': 'Fèmen san anrejistre? Sa ou te tape nan fòm nan ap pèdi.',
@@ -610,6 +597,8 @@ const ht: Catalog = {
   'set.hosts': 'Adrès sit la',
   'set.hostsNote':
     '{wildcard} kouvri soudomèn yo. Nan yon navigatè, se sèlman sit ki pèmèt sa a ou ka li.',
+  'set.hostsNoteAccess':
+    '{wildcard} kouvri soudomèn yo. Se sèlman sit ki pèmèt sa a, oswa kote ou bay ekstansyon an pèmisyon, ou ka li.',
   'set.hostsSecret': 'Sa sanble ak yon modpas oswa yon kle.',
   'set.onlyAllowed': 'Sèlman sa ki otorize',
   'set.anySite': 'Nenpòt',
@@ -621,6 +610,51 @@ const ht: Catalog = {
   'set.hostLast': 'Dènye sit la rete nan lis la. Pou pa li okenn sit, etenn lekti a.',
   'set.hostsAsk': 'Si w bezwen yon sit ki pa nan lis la, asistan an ap mande nan chat la.',
   'set.siteFromChat': 'ajoute apati chat la',
+  'set.keyAdd': 'Ajoute yon kle',
+  'set.keyAddSite': 'Ajoute yon sit ak kle',
+  'set.keySites': 'Sit ki gen kle',
+  'set.keyHeaders': 'Kle ajoute: {names}',
+  'set.keyMissing': 'Kle a manke',
+  'set.keyWrites': 'Ka chanje done',
+  'set.keyListed': 'Sit la ap parèt poukont li nan lis sit yo otorize yo.',
+  'set.keyHow': 'Kijan pou voye l',
+  'set.keyBearer': 'Jeton Bearer',
+  'set.keyCustom': 'Antèt pèsonèl',
+  'set.keyToken': 'Jeton',
+  'set.keySaved': 'Anrejistre',
+  'set.keyReplace': 'Pou ranplase l, tape yon nouvo.',
+  'set.keyPrivate': 'Asistan an pa wè kle a. Li ale sèlman sou {host}.',
+  'set.keyPrivateSite': 'Asistan an pa wè kle a. Li ale sèlman sou sit sa a.',
+  'set.keyCors': 'Isit la se sèlman sèvis ki aksepte demann ki soti nan yon navigatè ki mache.',
+  'set.keyCorsAccess':
+    'Pou yon sèvis ki pa aksepte demann ki soti nan yon navigatè, louvri sit li nan yon onglè epi bay ekstansyon an pèmisyon la.',
+  'set.keyMoreHeader': 'Ajoute yon lòt antèt',
+  'set.keyRemoveHeader': 'Retire antèt la',
+  'set.keyWrite': 'Pèmèt chanje done',
+  'set.keyWriteNote':
+    'Sinon asistan an ka li sèlman. Chanjman yo konfime selon règ abityèl chat la.',
+  'set.keyDeleteSite': 'Efase sit la',
+  'set.keyDelete': 'Efase kle a',
+  'set.keyDeleteAsk': 'Efase {host}? Kle li a ap efase tou.',
+  'set.keyDeleteLast':
+    '{host} se sèl sit ki otorize, kidonk li rete nan lis la. Se sèlman kle a ki efase.',
+  'set.keyBadHost': 'Tape yon sèl adrès egzak, tankou api.example.com, san *.',
+  'set.keyHasOne': '{host} gen yon kle deja.',
+  'set.keyTooMany': 'Pa plis pase {max} sit ki ka gen kle.',
+  'set.keyNoToken': 'Tape jeton an.',
+  'set.keyNoName': 'Tape non antèt la.',
+  'set.keyBadName': '{name} se pa yon non antèt.',
+  'set.keyRefusedName': 'Yon navigatè pa kite ou mete {name}.',
+  'set.keyTwice': '{name} parèt de fwa.',
+  'set.keyNoValue': 'Tape valè antèt la.',
+  'set.keyBadValue': 'Yon valè se yon sèl liy lèt laten, chif ak siy.',
+  'set.keyManyHeaders': 'Pa plis pase {max} antèt pou yon sit.',
+  'set.keyNotSaved': 'Nou pa t kapab anrejistre kle a.',
+  'chat.siteBlocked':
+    '{host} pa reponn navigatè a. Isit la se sèlman sèvis ki aksepte demann ki soti nan yon navigatè ki mache; sit la ka an pàn tou.',
+  'chat.siteBlockedAccess':
+    '{host} pa reponn. Si li pa aksepte demann ki soti nan yon navigatè, louvri l nan yon onglè epi bay ekstansyon an pèmisyon la; sit la ka an pàn tou.',
+  'chat.siteBlockedWrite': 'Chanjman an ka fèt kanmenm: verifye sou sit la anvan ou eseye ankò.',
   'set.siteListFull':
     'Lis sit yo plen, kidonk {host} pa sove. Pou kounye a asistan an ka li l, epi l ap mande ankò pita.',
   'set.siteNotSaved':
@@ -643,6 +677,8 @@ const ht: Catalog = {
   'legal.terms': 'Kondisyon itilizasyon',
   'legal.support': 'Sipòte pwojè a',
   'set.deleteAllGo': 'Efase tout',
+  'set.deleteHeld':
+    'Poko tout efase: done ou yo toujou ap sèvi. Fèmen lòt onglè ak fenèt aplikasyon an, epi efasman an ap fini poukont li.',
   'bk.backUpFirst': 'Fè yon sovgad anvan',
   'bk.title': 'Sovgad',
   'bk.lead':
@@ -683,6 +719,7 @@ const ht: Catalog = {
   'bk.made': 'Fèt {date}.',
   'bk.part.chats': 'Chat: {count}',
   'bk.part.settings': 'Paramèt (pa ou yo ap ranplase)',
+  'bk.part.settingsOver': 'Paramèt (sa ki nan sovgad la ranplase pa ou yo)',
   'bk.part.models': 'Modèl chwazi: {count}',
   'bk.part.skills': 'Konpetans: {count}',
   'bk.part.mcp': 'Sèvè MCP: {count}',
@@ -754,8 +791,7 @@ const ht: Catalog = {
   'own.nameHint': 'Lèt, chif, espas, pwen, tirè oswa soulinyen; jiska 40.',
   'own.errTaken': 'Ou gen yon vwa ak non sa a deja.',
   'own.consent': 'Sèvi ak pwòp vwa ou sèlman, oswa vwa yon moun ki ba w pèmisyon kopye l.',
-  'own.chatHint':
-    'Oswa nan chat la: anrejistre yon mesaj vokal oswa tache yon fichye odyo, epi mande “fè vwa mwen ak sa a”.',
+  'own.chatHint': 'Oswa nan chat la: tache yon fichye odyo epi mande “fè vwa mwen ak sa a”.',
   'own.madeRecord': 'Vwa {name} fèt ak anrejistreman ou sou {server}.',
   'own.record': 'Anrejistre',
   'own.stop': 'Kanpe',
@@ -1067,8 +1103,6 @@ const ht: Catalog = {
   'od.sttModel': 'Modèl sou aparèy sa a',
   'od.sttNote':
     'Whisper sou aparèy sa a fè vwa w tounen tèks: yo pa voye anrejistreman an, epi li gratis; apre sa tèks la ale bay modèl chat la tankou tout sa ou tape. Whisper resevwa lang aplikasyon an ({language}) epi li pa rekonèt yon lòt: pou dikte nan yon lòt lang, chanje lang aplikasyon an ({where}) oswa chwazi yon founisè. Whisper base pi rapid; Whisper small fè mwens erè (an ris anviwon mwatye), men li twa fwa pi gwo pou telechaje ak pou travay.',
-  'od.messagesNote':
-    'Yon mesaj vokal rete kòm yon fichye nan espas travay ou epi yo transkri l sou aparèy sa a anvan asistan an planifye repons li: anrejistreman an rete isit la, tèks li ale bay modèl chat la.',
   'od.sttMissing': 'modèl la pa sou aparèy sa a (telechaje l nan Paramèt → Vwa)',
   'od.sttFailed': 'modèl ki sou aparèy sa a pa t ka mache (petèt navigatè a manke memwa)',
   'od.sttTimeout': 'modèl ki sou aparèy sa a pran twòp tan epi yo kanpe l',

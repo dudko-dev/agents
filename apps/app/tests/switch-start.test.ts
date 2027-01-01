@@ -388,6 +388,24 @@ describe('a start of a build with the storage switch', () => {
     assert.deepEqual(log, ['alone', 'delete everything'])
   })
 
+  test('"Delete everything" from a screen that cannot delete it all yet: said, and asked again', async () => {
+    const d = device({ flag: 'moved', store: null, old: RAISED })
+    const { env: it, log } = env(d)
+    it.deleteEverything = async (held) => {
+      log.push('delete everything')
+      held?.()
+    }
+    let shown: Screen | undefined
+    void start(it, (screen) => (shown = screen))
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    assert.ok(shown?.kind === 'error')
+    shown.remove()
+    const then = shown as Screen
+    assert.ok(then.kind === 'delete-held', then.kind)
+    then.retry()
+    assert.deepEqual(log, ['delete everything', 'delete everything'])
+  })
+
   test('a question another tab answered meanwhile: what it did stands', async () => {
     const d = device({ flag: 'moved', old: RAISED })
     const { env: it, log } = env(d)

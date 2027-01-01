@@ -11,6 +11,7 @@ import {
   type PageToolDeps,
   pageCardSummary,
 } from '../src/page-tools.ts'
+import { modeOfCall } from '../../app/src/agent/runs.ts'
 import type { BrowserRequest } from '../src/protocol.ts'
 import type { SiteRules } from '../src/site-rules.ts'
 
@@ -40,6 +41,8 @@ const BUTTON = {
 const setup = (opts: {
   rules?: SiteRules
   mode?: ToolApprovalMode
+  /** The mode of the run that calls, told by the call's run context (the app's `modeOfCall`). */
+  runMode?: ToolApprovalMode | 'no-run'
   access?: boolean
   element?: typeof BUTTON
   sees?: boolean
@@ -112,7 +115,7 @@ const setup = (opts: {
   const deps: PageToolDeps = {
     send,
     rules: () => opts.rules ?? {},
-    mode: () => opts.mode ?? 'ask-writes',
+    mode: opts.runMode ? modeOfCall : () => opts.mode ?? 'ask-writes',
     seesPictures: () => opts.sees ?? true,
     prepare: async () => ({
       picture: {
@@ -137,6 +140,8 @@ const setup = (opts: {
     toolCallId: 't',
     messages: [],
     agentRun: {
+      sessionId: 'chat-a',
+      ...(opts.runMode && opts.runMode !== 'no-run' ? { approvalMode: () => opts.runMode } : {}),
       approve: async (
         name: string,
         input: Record<string, unknown>,
@@ -801,4 +806,32 @@ test('pictures: a few tabs’ are kept, the oldest and the closed ones are dropp
   tabClosed(2)
   assert.deepEqual(closed, [0, 2])
   await assert.rejects(zoom(2), /page_screenshot first/)
+})
+
+// The panel shows one chat while another answers: what a tool may do is the CALLING run's mode.
+test('guard: a Read-only run acts on no page, on a site set to Allow too, and a call that names no run is read-only (mutation: the mode of the chat on screen → fails)', async () => {
+  const rules: SiteRules = { 'shop.example': 'allow' }
+  for (const runMode of ['read-only', 'no-run'] as const) {
+    const { tools, asked, options, ops } = setup({ rules, runMode })
+    await assert.rejects(
+      tools.page_click.execute({ tabId: 3, ref: 'e1' }, options),
+      /read-only mode: no action on pages/,
+      runMode,
+    )
+    assert.deepEqual([asked, ops()], [[], ['page_target']], runMode)
+  }
+  const auto = setup({ rules, runMode: 'autopilot' })
+  await auto.tools.page_click.execute({ tabId: 3, ref: 'e1' }, auto.options)
+  assert.ok(auto.ops().length > 1, 'the run that may act does')
+})
+
+test('a card on an Ask site tells the panel the chat that asks', async () => {
+  const told: unknown[] = []
+  const onAsk = (site: string, chat?: string) => {
+    told.push([site, chat])
+    return () => {}
+  }
+  const { tools, options } = setup({ onAsk })
+  await tools.page_click.execute({ tabId: 3, ref: 'e1' }, options)
+  assert.deepEqual(told, [['shop.example', 'chat-a']])
 })

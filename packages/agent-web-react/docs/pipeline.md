@@ -68,8 +68,7 @@ The entry also re-exports the core's pipeline API (`createPipeline`, `nodeResolv
 types), so a page imports everything about pipelines from one place.
 
 It has **no dependency of its own**: the canvas is this package's code (Pointer Events, a
-`ResizeObserver`, SVG and CSS), MIT like the rest - no canvas, graph or drag library, and nobody
-else's mark on it. It needs a core that has `createPipeline`; the main entry (`useAgent`, the
+`ResizeObserver`, SVG and CSS). It needs a core that has `createPipeline`; the main entry (`useAgent`, the
 chat) does not, and never loads any of this.
 
 ## `PipelineEditor`

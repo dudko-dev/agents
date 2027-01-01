@@ -20,7 +20,9 @@ import type {
   Agent,
   AgentEvent,
   AgentEventHandler,
+  AskUserContext,
   AskUserHandler,
+  AskUserRequest,
   AppSamplingRequest,
   AppSamplingResult,
   AppSamplingView,
@@ -40,6 +42,7 @@ import type {
 } from '@dudko.dev/agent-web'
 import { createApprovalQueue, type ApprovalQueue } from './approval-queue.js'
 import { newChatId } from './chat-history.js'
+import { heardTail } from './voice/read-position.js'
 import {
   askUserWith,
   createQuestionQueue,
@@ -189,14 +192,30 @@ export interface AgentControllerOptions {
    * while the delete is under way).
    */
   backgroundRuns?: boolean | { maxRuns?: number }
+  /**
+   * The person picked a consent mode (`setApprovalMode`: the composer's menu and commands): the
+   * place to keep the choice. Not told of a change that came otherwise - a new config, or another
+   * chat shown, whose run has a mode of its own.
+   */
+  onApprovalModeChosen?: (mode: ToolApprovalMode) => void
+  /**
+   * While it answers `true`, no run starts: `run` is refused (`{ reason: 'not-ready' }`). For a
+   * host that is ending the runs before it changes what they run on. Asked at each run.
+   */
+  runsHeld?: () => boolean
 }
 
-/** Why something was refused while other chats are answered (`backgroundRuns`). */
+/** Why a run (or a compaction) was refused. */
 export type RunRefusal =
   /** `limit` chats are being answered already. */
   | { reason: 'too-many-chats'; limit: number }
   /** Another chat is being answered by the model on this device. */
   | { reason: 'device-busy' }
+  /**
+   * The agent takes no run now: it is being built again, the chat's run began meanwhile, or the
+   * host holds runs (`runsHeld`).
+   */
+  | { reason: 'not-ready' }
 
 export interface ApproveOptions {
   /** Also allow this tool for the rest of the agent's life ("always allow"). */
@@ -217,6 +236,11 @@ export interface RunGoalOptions {
   /** What the transcript shows as attached to this turn (thumbnails, chips). */
   attachments?: ChatAttachment[]
   /**
+   * The words were recognized from the person's voice: the message keeps it, and the agent is told
+   * that this is their spoken request, which speech to text may have misheard.
+   */
+  byVoice?: boolean
+  /**
    * The page context for this message: given (the composer collected it), `false` (the person
    * turned sharing off for this message), or absent - collected now from `options.pageContext`.
    */
@@ -227,10 +251,52 @@ export interface RunGoalOptions {
    */
   mode?: 'plan' | 'orchestrator' | 'auto'
   /**
-   * Told when a limit refuses the run (`backgroundRuns`), before `run` returns: nothing was sent,
-   * and nothing of it is shown.
+   * Told when the run is refused (a limit of `backgroundRuns`, or an agent that takes none now),
+   * before `run` returns: nothing was sent, and nothing of it is shown.
    */
   onRefused?: (refusal: RunRefusal) => void
+  /**
+   * What must be done before the agent is given this message (the chat's history fitted to a
+   * smaller window, say). The message is shown in its chat meanwhile and the run is that chat's,
+   * whichever chat is open by then. Stop ends the wait and gives the message back. An agent on a
+   * server (`createRemoteAgentController`) has its own history: not called there.
+   */
+  before?: () => Promise<unknown>
+}
+
+/**
+ * What runs of this agent that are not the chat's - background tasks - need of the chat they
+ * belong to (`createVoiceChat`'s tasks). Only an agent in the page has it.
+ */
+export interface ChatTaskHost {
+  /** The core and the config of the agent in use; undefined while there is none. */
+  current: () => { core: AgentCoreModule; agent: Agent; config: BrowserAgentConfig } | undefined
+  /**
+   * A task asks the person: `event` announced the request or the question `id`, and has not
+   * reached the controller's handler yet. It joins `pendingApprovals` / `pendingQuestions` of
+   * whatever chat is shown, is answered with `approve` / `deny` / `answerQuestion`, and the end of
+   * the chat's own run, its Stop or another chat do not answer it. Returns what takes it back.
+   */
+  hold: (id: string, event: AgentEvent) => () => void
+  /** Aborted when that conversation is cleared or deleted, or the controller disposed. */
+  signal: (sessionId: string) => AbortSignal
+  /**
+   * A task of that chat goes: left for another one, the chat is kept until this is taken back (the
+   * function returned), so that what is recorded in it meanwhile is saved then, not when it is
+   * opened again.
+   */
+  keep: (sessionId: string) => () => void
+  /** The chats a task goes in now. */
+  chats: () => string[]
+  /**
+   * That chat was deleted by somebody else (another tab): its tasks end and nothing of them is
+   * kept, as after `forgetSession`. Its own run is not touched.
+   */
+  deleted: (sessionId: string) => void
+  /** What a run that is not the chat's spent, counted in that chat's `totalUsage`. */
+  spent: (sessionId: string, usage: IUsage) => void
+  /** The host's own question, in `pendingQuestions` until it is answered or `signal` aborts. */
+  ask: (request: AskUserRequest, signal: AbortSignal) => Promise<AskUserAnswer>
 }
 
 /** An exchange no run made, as `record` takes it: what was said, and what was answered aloud. */
@@ -239,6 +305,8 @@ export interface ChatExchange {
   assistant?: string
   /** Added under the answer in the agent's MEMORY only, never shown ("no tool ran for this"). */
   note?: string
+  /** For the agent alone: kept in its memory, and not shown in the transcript. */
+  unseen?: boolean
 }
 
 /** `send`'s options. */
@@ -482,10 +550,19 @@ export interface AgentController extends AgentControllerActions {
    */
   followHiddenChats: (follower: HiddenChatFollower) => () => void
   /**
+   * Tell `follower` of a `run` refused without an `onRefused` of its own - a command, a
+   * suggestion, a button of the host's - with the words it would have shown (`label`, else the
+   * goal), before `run` returns. Not of one refused because the chat is being answered already.
+   * `<AgentComposer>` puts the words back into its box and says why. Returns the unsubscribe.
+   */
+  followRefusals: (follower: (refusal: RunRefusal, words: string) => void) => () => void
+  /**
    * Call `listener` after every change (never at once on subscribing). Returns the unsubscribe.
    * After `dispose` nothing is called and subscribing does nothing.
    */
   subscribe: (listener: () => void) => () => void
+  /** For background tasks beside the chat's runs; absent with an agent on a server. */
+  readonly taskHost?: ChatTaskHost
   /** Take a new config (and options): see {@link AgentControllerUpdate}. */
   update: (config: BrowserAgentConfig, how?: AgentControllerUpdate) => void
   /**
@@ -522,6 +599,12 @@ export interface AgentController extends AgentControllerActions {
    */
   showSpoken: (messageId: string, spoken: string, sessionId?: string) => void
   /**
+   * Reading this answer aloud was stopped at `offset` of its text, or (`undefined`) no longer is:
+   * the message shows it (`ChatMessage.heardUpTo`), and the run after it is told how far the
+   * person heard. `sessionId`: the chat the message is of (default: the one shown).
+   */
+  markHeard: (messageId: string, offset: number | undefined, sessionId?: string) => void
+  /**
    * A closed question to a quick model of the agent's (`Agent.decide`), outside any run: nothing of
    * it is a message or memory; its tokens count in the conversation's total. Resolves with the id
    * of the chosen option, or undefined: no answer in time, or an agent that cannot be asked (a
@@ -540,8 +623,8 @@ export interface AgentController extends AgentControllerActions {
 /**
  * Every method a binding forwards to its caller: the actions, and what runs in several chats add.
  * A binding typed by it does not compile while one is missing. What a voice conversation needs
- * (`askAboutWrites`, `record`, `showSpoken`, `decide`) is not among them: it drives the
- * controller itself.
+ * (`askAboutWrites`, `record`, `showSpoken`, `markHeard`, `decide`) is not among them: it drives
+ * the controller itself.
  */
 export type AgentControllerMethods = Omit<
   AgentController,
@@ -554,7 +637,9 @@ export type AgentControllerMethods = Omit<
   | 'askAboutWrites'
   | 'record'
   | 'showSpoken'
+  | 'markHeard'
   | 'decide'
+  | 'followRefusals'
 >
 
 // ── helpers ──────────────────────────────────────────────────────────────
@@ -642,6 +727,8 @@ const snapshotOf = (
   extra: {
     sessionId: string
     pendingQuestions: PendingQuestion[]
+    /** Of background tasks. */
+    taskApprovals?: ApprovalView[]
     approvalMode: ToolApprovalMode
     thinking: ThinkingChoice
     thinkingLevels: ThinkingChoice[]
@@ -659,7 +746,7 @@ const snapshotOf = (
     isRunning: state.status === 'running' || remoteRunning,
     isReady: state.status === 'ready' && !remoteRunning,
     // Another tab's consent requests are answered there, never here.
-    pendingApprovals: pendingApprovalsOf(state),
+    pendingApprovals: [...pendingApprovalsOf(state), ...(extra.taskApprovals ?? [])],
     pendingQuestions: extra.pendingQuestions,
     approvalMode: extra.approvalMode,
     thinking: extra.thinking,
@@ -691,6 +778,15 @@ export const createInitialAgentSnapshot = (
 }
 
 // ── the controller ───────────────────────────────────────────────────────
+
+/** `work`, or an earlier abort of `signal` (what `work` then does is nobody's to wait for). */
+const unlessAborted = (work: Promise<unknown>, signal: AbortSignal): Promise<unknown> =>
+  new Promise((resolve, reject) => {
+    const stop = () => resolve(undefined)
+    if (signal.aborted) stop()
+    else signal.addEventListener('abort', stop, { once: true })
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop))
+  })
 
 /**
  * Build the agent from `config` and keep its UI state: see {@link AgentController}. The agent is
@@ -773,6 +869,43 @@ export const createAgentController = (
   // (or stopped) does not answer them.
   const appApprovals = createApprovalQueue()
 
+  // ── background tasks (`taskHost`) ──
+  // Runs of the agent that are not a chat's: what they ask waits in queues of their own, so no
+  // chat's run, Stop or switch answers it.
+  const taskApprovals = createApprovalQueue()
+  const taskQuestions = createQuestionQueue({
+    timeoutMs: () => questionTimeoutOf(config.askUser),
+    onChange: () => {
+      if (!disposed) changed()
+    },
+  })
+  /** The host's own (`ask`): the core has no time limit for them. */
+  const hostQuestions = createQuestionQueue({
+    onChange: () => {
+      if (!disposed) changed()
+    },
+  })
+  const taskHeld = new Map<string, ApprovalView | undefined>()
+  /** The chats a task goes in, with how many (`keep`): one that is left stays a lane. */
+  const working = new Map<string, number>()
+  const taskSignals = new Map<string, AbortController>()
+  const endTasksOf = (session: string): void => {
+    taskSignals.get(session)?.abort()
+    taskSignals.delete(session)
+    working.delete(session)
+    letLaneGo(session)
+  }
+  /** The lane of a chat that was left, and that no run and no task needs. */
+  // (With nobody to save it a chat left is let go of: what is recorded shows when it is back.)
+  const keeps = (session: string): boolean => feed.followed() && working.has(session)
+  const letLaneGo = (session: string): void => {
+    for (const lane of lanes) {
+      if (lane.sessionId !== session || lane === shown || lane.run || lane.detached) continue
+      lanes.delete(lane)
+      feed.release(session)
+    }
+  }
+
   // How the chats that were answered unseen ended, until they are shown or deleted.
   const unseen = new Map<string, 'unseen' | 'failed'>()
   let chats: Readonly<Record<string, ChatActivity>> = Object.freeze({})
@@ -781,7 +914,8 @@ export const createAgentController = (
   const syncMarks = (): boolean => {
     const next = new Map<string, ChatActivity>(unseen)
     for (const lane of lanes) {
-      if (lane === shown || lane.detached) continue
+      // (One kept for its tasks is answered by nobody: no mark.)
+      if (lane === shown || lane.detached || (!lane.run && keeps(lane.sessionId))) continue
       next.set(lane.sessionId, waitsForPerson(lane.state) ? 'waiting' : 'working')
     }
     const same =
@@ -820,6 +954,7 @@ export const createAgentController = (
   const cleared = new Map<string, number>()
   const clearedNow = (session: string): void => {
     cleared.set(session, (cleared.get(session) ?? 0) + 1)
+    endTasksOf(session)
   }
   // What the person told a run whose chat was left and never took, by session: offered in
   // `undelivered` whenever that chat is in view, until they send or discard it.
@@ -874,8 +1009,33 @@ export const createAgentController = (
   // `backgroundRuns`, none while a run of a chat that was left winds down.
   const occupied = (session: string): boolean =>
     [...lanes].some((l) => l.run && (l.sessionId === session || (!background() && l.detached)))
-  /** The limit that refuses a run of `session` by `of` now. */
+  const refusalFollowers = new Set<(refusal: RunRefusal, words: string) => void>()
+  const followRefusals = (follower: (refusal: RunRefusal, words: string) => void) => {
+    if (disposed) return () => {}
+    refusalFollowers.add(follower)
+    return () => void refusalFollowers.delete(follower)
+  }
+  // A refused run is said to whoever asked for it, else to the views that follow refusals.
+  const refused = (
+    refusal: RunRefusal,
+    goal: string,
+    runOptions: RunGoalOptions | undefined,
+    quiet = false,
+  ): void => {
+    if (disposed) return
+    if (runOptions?.onRefused) return runOptions.onRefused(refusal)
+    if (quiet) return
+    for (const follower of refusalFollowers) {
+      try {
+        follower(refusal, runOptions?.label ?? goal)
+      } catch {
+        /* a bad view must not break the others */
+      }
+    }
+  }
+  /** What refuses a run of `session` by `of` now: the host holding runs, or a limit. */
   const refusalOf = (session: string, of: Agent): RunRefusal | undefined => {
+    if (options.runsHeld?.()) return { reason: 'not-ready' }
     const others = [...lanes].filter((l) => l.run && l.sessionId !== session)
     const limit = maxRuns()
     if (others.length >= limit) return { reason: 'too-many-chats', limit }
@@ -910,9 +1070,14 @@ export const createAgentController = (
   // (the host ran the agent itself) is the shown chat's.
   const askerOf = (id: string): Lane => [...lanes].find((l) => l.run?.asked.has(id)) ?? shown
   const uiOnRequest = (req: ToolApprovalRequest, ctx?: ToolApprovalContext) =>
-    (req.app ? appApprovals : askerOf(req.id).approvals).handler(req, ctx)
+    (req.app
+      ? appApprovals
+      : taskHeld.has(req.id)
+        ? taskApprovals
+        : askerOf(req.id).approvals
+    ).handler(req, ctx)
   const uiOnQuestion: AskUserHandler = (request, ctx) =>
-    askerOf(request.id).questions.handler(request, ctx)
+    (taskHeld.has(request.id) ? taskQuestions : askerOf(request.id).questions).handler(request, ctx)
 
   const settle = (lane: Lane, reason: string): void => {
     lane.approvals.settleAll({ approved: false, reason })
@@ -928,7 +1093,14 @@ export const createAgentController = (
   const policy = (): ToolApprovalMode =>
     background() && shown.run?.perRunMode ? shown.run.mode : mode
 
-  const setApprovalMode = (next: ToolApprovalMode): void => {
+  // A looser choice is for the chat's run: a lone background task, whose changes a voice announces,
+  // would take it for its own (`choose` in the core: no run named, one going).
+  const tellAgent = (next: ToolApprovalMode): void => {
+    const tasks = taskSignals.size > 0 || taskHeld.size > 0
+    agent?.setToolApprovalMode(next, tasks ? { runId: shown.run?.info.runId } : undefined)
+  }
+
+  const applyApprovalMode = (next: ToolApprovalMode): void => {
     if (disposed) return
     const before = policy()
     mode = next
@@ -954,7 +1126,7 @@ export const createAgentController = (
         if (info.runId) of.setToolApprovalMode(next, { runId: info.runId })
       }
       // (Else the agent hears of it when that run is over: `runIn`.)
-    } else if (!keeps) agent?.setToolApprovalMode(next)
+    } else if (!keeps) tellAgent(next)
     if (policy() !== before) changed()
   }
 
@@ -1157,7 +1329,7 @@ export const createAgentController = (
       for (let busy = runs(); busy.length; busy = runs()) await Promise.allSettled(busy)
       // Cleared or deleted meanwhile (`reset`, `forgetSession`).
       if ((cleared.get(of) ?? 0) !== generation) return
-      landIn(of, { type: 'exchange', user, assistant, at })
+      if (!exchange.unseen) landIn(of, { type: 'exchange', user, assistant, at })
       const memory = config.memory
       if (!memory) return
       // Only the runner writes a "[done: ...]": a model's look-alike is made harmless.
@@ -1165,7 +1337,8 @@ export const createAgentController = (
       if (user) await memory.append(of, { role: 'user', content: plain(user) })
       if (assistant) {
         const kept = plain(assistant)
-        const content = exchange.note ? `${kept}\n${exchange.note}` : kept
+        // (A note may quote what the model wrote.)
+        const content = exchange.note ? `${kept}\n${plain(exchange.note)}` : kept
         await memory.append(of, { role: 'assistant', content })
       }
     })
@@ -1185,13 +1358,34 @@ export const createAgentController = (
   const showSpoken = (messageId: string, spoken: string, session: string = shown.sessionId): void =>
     landIn(session, { type: 'spoken', id: messageId, spoken })
 
+  const markHeard: AgentController['markHeard'] = (messageId, offset, session = shown.sessionId) =>
+    landIn(session, { type: 'heard', id: messageId, offset })
+
+  /**
+   * What the last answer of a chat was heard up to, when it was not heard to its end: its reading
+   * was stopped, or the person spoke over it in a conversation (the message shows what was said,
+   * the agent's memory has all of it).
+   */
+  const heardOf = (messages: readonly ChatMessage[]): string | undefined => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i]!
+      if (m.role !== 'assistant') continue
+      if (m.heardUpTo !== undefined) return heardTail(m.content, m.heardUpTo)
+      if (m.written !== undefined) return heardTail(m.content, m.content.length)
+      return m.unheard ? '' : undefined
+    }
+    return undefined
+  }
+
   // ── the methods ──
   /** A lane not shown whose run is over is let go of: the saved chat is what is left of it. */
   const retire = (lane: Lane, ended: LaneRun): void => {
-    lanes.delete(lane)
+    // (Unless a task of it goes: `keep`.)
+    const kept = !lane.detached && keeps(lane.sessionId)
+    if (!kept) lanes.delete(lane)
     if (!lane.detached) {
       unseen.set(lane.sessionId, ended.failed ? 'failed' : 'unseen')
-      feed.release(lane.sessionId)
+      if (!kept) feed.release(lane.sessionId)
     }
     if (syncMarks()) changed()
   }
@@ -1207,11 +1401,14 @@ export const createAgentController = (
     // An agent was built: the core is loaded.
     const core = agentCoreIfLoaded()
     const session = lane.sessionId
-    // Not ready, or already running.
-    if (disposed || !current || !core || occupied(session)) return undefined
-    const refused = refusalOf(session, current)
-    if (refused) {
-      runOptions?.onRefused?.(refused)
+    // Not ready, or already running (the answer shows that: no view is told).
+    if (disposed || !current || !core || occupied(session)) {
+      refused({ reason: 'not-ready' }, goal, runOptions, occupied(session))
+      return undefined
+    }
+    const no = refusalOf(session, current)
+    if (no) {
+      refused(no, goal, runOptions)
       return undefined
     }
     // A view answers this chat's requests (`askAboutWrites`), or did when the run that this one
@@ -1252,6 +1449,8 @@ export const createAgentController = (
     // Whether it began (its run.start): a run stopped while it only waited began nothing.
     let began = false
     const shownGoal = runOptions?.label ?? goal
+    // (Read before this message's turn is there.)
+    const cut = heardOf(lane.state.messages)
     // A chat that was left without its run going on hears nothing more.
     const say = (action: AgentAction): void => {
       if (!lane.detached) dispatchTo(lane, action)
@@ -1266,6 +1465,7 @@ export const createAgentController = (
         goal: shownGoal,
         ...(runId ? { runId } : {}),
         ...(runOptions?.attachments?.length ? { attachments: runOptions.attachments } : {}),
+        ...(runOptions?.byVoice ? { byVoice: true } : {}),
       })
     }
     let over = () => {}
@@ -1279,6 +1479,62 @@ export const createAgentController = (
           : (runOptions?.context ?? (await pageContexts.collect({ ask: true })))
       // The person's pick for this run (`setThinking`); 'auto' sends nothing.
       running.thinking = carried ? carried.thinking : thinking.runLevel()
+      const heard = (event: AgentEvent): void => {
+        const start = event.type === 'run.start'
+        // Without WebCrypto the core names the run.
+        if (event.type === 'run.start') info.runId ??= event.runId
+        const asked = requestIdOf(event)
+        if (asked !== undefined) running.asked.add(asked)
+        if (event.type === 'error' && event.phase === 'run') {
+          running.failed = true
+          running.error = event.error
+        }
+        // From here the session is this run's: whatever the run before it still sends is late.
+        // (Of a chat that has left the view, a start heard only now is nothing that chat saw.)
+        if (start && !lane.detached) {
+          running.started = true
+          began = true
+        }
+        const seen =
+          start && runOptions?.label !== undefined ? { ...event, goal: runOptions.label } : event
+        say({
+          type: 'event',
+          event: seen,
+          maxEvents: options.maxEvents,
+          at: Date.now(),
+          // What the user sent waits with the run: shown as queued meanwhile.
+          ...(event.type === 'session.busy' && shownAtAll
+            ? {
+                goal:
+                  shownGoal.trim() || (runOptions?.attachments ?? []).map((a) => a.name).join(', '),
+              }
+            : {}),
+          ...(start && runOptions?.attachments?.length
+            ? { attachments: runOptions.attachments }
+            : {}),
+          ...(start && runOptions?.byVoice ? { byVoice: true } : {}),
+        })
+        try {
+          options.onEvent?.(event)
+        } catch {
+          /* a bad host handler must not break the run */
+        }
+        try {
+          options.onRunEvent?.(event, info)
+        } catch {
+          /* a bad host handler must not break the run */
+        }
+      }
+      if (runOptions?.before) {
+        await unlessAborted(runOptions.before(), controller.signal)
+        // Stopped (or its chat let go of) while it waited: the run never began.
+        if (controller.signal.aborted) {
+          heard({ type: 'stopped' })
+          left = runControl.pending()
+          stopped = true
+          return undefined
+        }
+      }
       const result = await current.run(goal, {
         signal: controller.signal,
         control: runControl,
@@ -1288,57 +1544,15 @@ export const createAgentController = (
         ...(runOptions?.images?.length ? { images: runOptions.images } : {}),
         ...(runOptions?.files?.length ? { files: runOptions.files } : {}),
         ...(runOptions?.mode ? { mode: runOptions.mode } : {}),
+        ...(runOptions?.byVoice ? { byVoice: true } : {}),
+        ...(cut === undefined ? {} : { readAloudUpTo: cut }),
         ...(running.thinking ? { thinking: running.thinking } : {}),
         // Its chat's mode among several; a run a view answers never begins on 'autopilot'.
-        ...((background() || asks) && running.perRunMode
+        // With tasks beside the chat the agent's own mode only ever gets stricter (`tellAgent`).
+        ...((background() || asks || taskSignals.size > 0) && running.perRunMode
           ? { toolApprovalMode: gateOf(running) }
           : {}),
-        onEvent: (event) => {
-          const start = event.type === 'run.start'
-          // Without WebCrypto the core names the run.
-          if (event.type === 'run.start') info.runId ??= event.runId
-          const asked = requestIdOf(event)
-          if (asked !== undefined) running.asked.add(asked)
-          if (event.type === 'error' && event.phase === 'run') {
-            running.failed = true
-            running.error = event.error
-          }
-          // From here the session is this run's: whatever the run before it still sends is late.
-          // (Of a chat that has left the view, a start heard only now is nothing that chat saw.)
-          if (start && !lane.detached) {
-            running.started = true
-            began = true
-          }
-          const seen =
-            start && runOptions?.label !== undefined ? { ...event, goal: runOptions.label } : event
-          say({
-            type: 'event',
-            event: seen,
-            maxEvents: options.maxEvents,
-            at: Date.now(),
-            // What the user sent waits with the run: shown as queued meanwhile.
-            ...(event.type === 'session.busy' && shownAtAll
-              ? {
-                  goal:
-                    shownGoal.trim() ||
-                    (runOptions?.attachments ?? []).map((a) => a.name).join(', '),
-                }
-              : {}),
-            ...(start && runOptions?.attachments?.length
-              ? { attachments: runOptions.attachments }
-              : {}),
-          })
-          try {
-            options.onEvent?.(event)
-          } catch {
-            /* a bad host handler must not break the run */
-          }
-          try {
-            options.onRunEvent?.(event, info)
-          } catch {
-            /* a bad host handler must not break the run */
-          }
-        },
+        onEvent: heard,
       })
       left = result.undelivered ?? []
       stopped = result.stopped
@@ -1360,7 +1574,7 @@ export const createAgentController = (
       settle(lane, 'the run ended')
       // The 'autopilot' the agent was not told of while this run went. Without `backgroundRuns`
       // only: there no other run goes, which a choice with no run named would loosen.
-      if (asks && !background() && mode === 'autopilot') agent?.setToolApprovalMode(mode)
+      if (asks && !background() && mode === 'autopilot') tellAgent(mode)
       // Whatever the agent did meanwhile: rebuilt, still building, or gone.
       if (!lane.detached) say({ type: 'status', ...buildStatus })
       else if (!shown.run) dispatch({ type: 'status', ...buildStatus })
@@ -1459,8 +1673,9 @@ export const createAgentController = (
     const texts = shown.state.undelivered
     // A run under way or still winding down takes no other, and one over a limit is refused: the
     // words stay offered (`runRefusal` says why).
-    if (disposed || texts.length === 0 || occupied(shown.sessionId)) return
-    if (agent && refusalOf(shown.sessionId, agent)) return
+    // (With no agent - it is being built - they stay offered too.)
+    if (disposed || texts.length === 0 || occupied(shown.sessionId) || !agent) return
+    if (refusalOf(shown.sessionId, agent)) return
     owed.delete(shown.sessionId)
     dispatch({ type: 'undelivered', texts: [], settle: true })
     return run(texts.join('\n\n'))
@@ -1481,12 +1696,14 @@ export const createAgentController = (
   }
 
   const answerQuestion = (id: string, answer: AskUserAnswer): boolean =>
+    taskQuestions.answer(id, answer) ||
+    hostQuestions.answer(id, answer) ||
     [...lanes].some((lane) => lane.questions.answer(id, answer))
 
   // The shown chat is about to give way. With `backgroundRuns` its run goes on; else it is
   // stopped, since nobody could answer or stop it from here on, and nothing more is said to it.
   const leave = (): void => {
-    if (goesOn(shown)) return
+    if (goesOn(shown) || (!shown.run && keeps(shown.sessionId))) return
     shown.run?.abort.abort()
     shown.detached = true
   }
@@ -1497,7 +1714,8 @@ export const createAgentController = (
     shown = next
     snapshot = undefined
     unseen.delete(next.sessionId)
-    if (left !== next && !left.run) lanes.delete(left)
+    const kept = !left.detached && keeps(left.sessionId) && left.sessionId !== next.sessionId
+    if (left !== next && !left.run && !kept) lanes.delete(left)
     syncMarks()
     if (left === next) return
     feed.release(next.sessionId)
@@ -1592,7 +1810,10 @@ export const createAgentController = (
     if (disposed) return
     // A chat that is being answered is shown as it is: what was stored of it is older.
     const live = [...lanes].find(
-      (l) => l.sessionId === chat.sessionId && l.run && !l.detached && (l !== shown || goesOn(l)),
+      (l) =>
+        l.sessionId === chat.sessionId &&
+        !l.detached &&
+        (l.run ? l !== shown || goesOn(l) : l !== shown),
     )
     leave()
     if (live) show(live)
@@ -1631,6 +1852,7 @@ export const createAgentController = (
   const consentQueues = (): ApprovalQueue[] => [
     ...[...lanes].map((lane) => lane.approvals),
     appApprovals,
+    taskApprovals,
   ]
   const approve = (id: string, opts?: ApproveOptions): void => {
     consentQueues().some((queue) => queue.approve(id, { remember: opts?.remember }))
@@ -1672,7 +1894,9 @@ export const createAgentController = (
       {
         remembered: options.appToolGrants ?? pageAppToolGrants,
         // Judged by the mode of the chat the app is shown in.
-        ...(background() ? { runId: shown.run?.info.runId, mode: shown.run?.mode ?? mode } : {}),
+        ...(background() || taskSignals.size > 0
+          ? { runId: shown.run?.info.runId, mode: shown.run?.mode ?? mode }
+          : {}),
       },
     )
   }
@@ -1761,7 +1985,7 @@ export const createAgentController = (
     const nextMode = modeOf(next)
     if (nextMode !== configMode) {
       configMode = nextMode
-      if (nextMode !== mode) setApprovalMode(nextMode)
+      if (nextMode !== mode) applyApprovalMode(nextMode)
     }
     if (how.rebuild !== false || !Object.is(options.autoStart, autoStartBefore)) build()
     syncWatch()
@@ -1778,6 +2002,10 @@ export const createAgentController = (
       lane.questions.dispose()
     }
     appApprovals.settleAll({ approved: false, reason: 'the view was closed' })
+    for (const session of [...taskSignals.keys()]) endTasksOf(session)
+    taskApprovals.settleAll({ approved: false, reason: 'the view was closed' })
+    taskQuestions.dispose()
+    hostQuestions.dispose()
     disposed = true
     cancelBuild?.()
     cancelBuild = undefined
@@ -1786,6 +2014,61 @@ export const createAgentController = (
     unfollowSkills?.()
     unfollowSkills = undefined
     listeners.clear()
+    refusalFollowers.clear()
+  }
+
+  const taskHost: ChatTaskHost = {
+    current: () => {
+      const core = agentCoreIfLoaded()
+      return !disposed && agent && core ? { core, agent, config } : undefined
+    },
+    hold: (id, event) => {
+      taskHeld.set(
+        id,
+        pendingApprovalsOf(
+          agentStateReducer(createInitialAgentState(), { type: 'event', event }),
+        )[0],
+      )
+      if (!disposed) changed()
+      return () => {
+        if (taskHeld.delete(id) && !disposed) changed()
+      }
+    },
+    signal: (session) => {
+      const controller = taskSignals.get(session) ?? new AbortController()
+      if (disposed) controller.abort()
+      else taskSignals.set(session, controller)
+      return controller.signal
+    },
+    keep: (session) => {
+      working.set(session, (working.get(session) ?? 0) + 1)
+      const { signal } = taskSignals.get(session) ?? new AbortController()
+      let held = true
+      return () => {
+        if (!held) return
+        held = false
+        // What was recorded last lands first. (Of a cleared chat nothing is left to let go of.)
+        void recording.then(() => {
+          const left = (working.get(session) ?? 0) - 1
+          if (signal.aborted || disposed) return
+          if (left > 0) return void working.set(session, left)
+          working.delete(session)
+          letLaneGo(session)
+        })
+      }
+    },
+    chats: () => [...working.keys()],
+    deleted: (session) => {
+      if (!disposed) clearedNow(session)
+    },
+    spent: (session, usage) =>
+      landIn(session, {
+        type: 'event',
+        event: { type: 'usage', phase: 'app', usage },
+        maxEvents: options.maxEvents,
+        at: Date.now(),
+      }),
+    ask: (request, signal) => hostQuestions.handler(request, { signal } as AskUserContext),
   }
 
   // ── start ──
@@ -1797,7 +2080,11 @@ export const createAgentController = (
     getSnapshot: () =>
       (snapshot ??= snapshotOf(shown.state, {
         sessionId: shown.sessionId,
-        pendingQuestions: shown.pendingQuestions,
+        pendingQuestions:
+          taskQuestions.pending().length || hostQuestions.pending().length
+            ? [...shown.pendingQuestions, ...taskQuestions.pending(), ...hostQuestions.pending()]
+            : shown.pendingQuestions,
+        taskApprovals: [...taskHeld.values()].flatMap((view) => view ?? []),
         approvalMode: policy(),
         thinking: thinking.current,
         thinkingLevels: thinking.levels,
@@ -1829,6 +2116,7 @@ export const createAgentController = (
     },
     run,
     runRefusal,
+    followRefusals,
     stop,
     stopAll,
     stopChat,
@@ -1847,7 +2135,15 @@ export const createAgentController = (
     approve,
     deny,
     answerQuestion,
-    setApprovalMode,
+    setApprovalMode: (next) => {
+      if (disposed) return
+      applyApprovalMode(next)
+      try {
+        options.onApprovalModeChosen?.(next)
+      } catch {
+        /* a bad host handler must not undo the choice */
+      }
+    },
     setThinking: (level) => !disposed && thinking.set(level),
     setThinkingLevels: (levels) => {
       if (!disposed) thinking.offer({ thinkingLevels: levels })
@@ -1860,6 +2156,8 @@ export const createAgentController = (
     askAboutWrites,
     record,
     showSpoken,
+    markHeard,
+    taskHost,
   }
 }
 

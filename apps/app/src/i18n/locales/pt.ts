@@ -222,6 +222,8 @@ const pt: Catalog = {
   'tiers.single':
     'O chat usa {model} para tudo. Estes três voltam a aplicar-se quando escolher «Automático» no chat.',
   'tiers.cheapHint': 'Passos simples, ao custo mais baixo.',
+  'tiers.thinkingHint': 'A escolha feita no chat tem prioridade.',
+  'tiers.thinkingDevice': 'Neste dispositivo: definido pelo modelo, não aqui.',
   'tiers.acrossHint':
     'Cada papel é escolhido entre todos os seus fornecedores: o mais forte para «Inteligente», o de melhor relação qualidade-preço para «Equilibrado», o mais barato para «Rápido». Cada chamada vai para o seu próprio fornecedor, com a sua própria chave.',
   'tiers.fallback':
@@ -286,6 +288,7 @@ const pt: Catalog = {
   'chat.voiceMessage': 'Mensagem de voz',
   'chat.notHere':
     'Esta conversa não está neste dispositivo. As conversas ficam no navegador em que foram criadas: uma ligação para uma conversa só a abre lá.',
+  'chats.stops': 'Ainda há respostas a ser escritas. Isto interrompe-as.',
   'chat.emptyLead':
     'Pergunte em qualquer língua. Para respostas exatas, como somas, datas ou arrumar uma lista, posso executar um pequeno programa.',
   'chat.try1': 'Quantos dias faltam para o fim do ano?',
@@ -454,8 +457,8 @@ const pt: Catalog = {
   'voice.sttNone':
     'Nenhum dos seus fornecedores transforma aqui a fala em texto (a Google, a OpenAI, o OpenRouter e o Cloudflare AI Gateway sim).',
   'voice.sttModel': 'Modelo de fala para texto',
-  'voice.sttSends':
-    'Uma gravação vai para {provider} com a sua chave, só quando usa o microfone. Não fica neste dispositivo, a menos que a envie como mensagem de voz.',
+  'voice.sttSound':
+    'O som vai para {provider} com a sua chave, só quando usa o microfone ou anexa uma gravação. O que o microfone ouve não fica neste dispositivo.',
   'voice.sttCostOpenai': 'A OpenAI cobra ao minuto de áudio: cerca de $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'A Google cobra o áudio como tokens de entrada do modelo (cerca de 25 por segundo); uma chave gratuita tem um limite diário.',
@@ -468,9 +471,6 @@ const pt: Catalog = {
   'voice.engineBrowser': 'O serviço de voz do próprio navegador',
   'voice.engineBrowserNote':
     'Com o serviço do navegador a sua voz vai para o fabricante do navegador — Google no Chrome, Apple no Safari —, não para um fornecedor que tenha ligado.',
-  'voice.messages': 'Mensagens de voz',
-  'voice.messagesNote':
-    '{provider} transforma a mensagem de voz em texto antes de o assistente a ler; a gravação fica com os seus ficheiros.',
   'voice.readTitle': 'Leitura em voz alta',
   'voice.read': 'Um botão Ouvir em cada resposta',
   'voice.readBy': 'Lido por',
@@ -494,8 +494,8 @@ const pt: Catalog = {
     'O texto da resposta vai para o seu servidor, {provider}, sempre que carrega em Ouvir.',
   'voice.readSendsGateway':
     'O texto da resposta passa pelo seu Cloudflare AI Gateway sempre que carrega em Ouvir.',
-  'voice.sttSendsGateway':
-    'A gravação passa pelo seu Cloudflare AI Gateway, só quando usa o microfone. Não fica neste dispositivo, a não ser que a envie como mensagem de voz.',
+  'voice.sttSoundGateway':
+    'O som passa pelo seu Cloudflare AI Gateway, só quando usa o microfone ou anexa uma gravação. O que o microfone ouve não fica neste dispositivo.',
   'voice.sttCostCloudflare':
     'O Workers AI cobra por minuto de áudio: cerca de $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -523,7 +523,7 @@ const pt: Catalog = {
   'voice.unreadable': 'Este navegador não conseguiu ler a gravação.',
   'voice.tooLong': 'A gravação tem mais de 5 minutos.',
   'voice.pendingStt':
-    'A conversão de voz em texto usa {model}, que ainda não está neste dispositivo: o ditado e as mensagens de voz ficam desligados até ser transferido.',
+    'A conversão de voz em texto usa {model}, que ainda não está neste dispositivo: o ditado e o modo «À vez» ficam desligados até ser transferido.',
   'voice.pendingRead':
     'A leitura em voz alta usa {model}, que ainda não está neste dispositivo: até ser transferido, leem as vozes do dispositivo.',
   'voice.pendingSetup':
@@ -558,9 +558,19 @@ const pt: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Um «sim» falado precisa também de um número',
   'talk.strictHint': 'Para permitir uma ação por voz, diga «sim» e o número que ouvir.',
+  'talk.bargeIn': 'Interromper a leitura com a voz',
+  'talk.bargeInHint': 'Com auscultadores. Num altifalante, o assistente ouve-se a si próprio.',
+  'talk.tasks': 'Várias coisas ao mesmo tempo',
+  'talk.tasksHint':
+    'Até 3 tarefas trabalham em segundo plano enquanto fala. Cada uma pergunta antes de alterar algo, e pode perguntar como está a correr ou pará-la. Desativado: uma coisa de cada vez.',
+  'talk.taskTokens': 'Orçamento de tokens das tarefas',
+  'talk.taskTokensHint':
+    'Para todas as tarefas de uma conversa em conjunto. Quando se esgota, é-lhe perguntado se é para continuar.',
+  'talk.tokens': '{tokens} tokens',
+  'talk.tokensNone': 'Sem limite',
   'talk.autopilot': 'Piloto automático nas conversas',
   'talk.autopilotHint':
-    'As ações correm sem perguntas; as irreversíveis são anunciadas antes. É mostrado um aviso uma vez.',
+    'As ações correm sem perguntas, incluindo as irreversíveis. É mostrado um aviso uma vez.',
   'talk.consentTitle': 'Enviar o som para {provider}?',
   'talk.consentKept':
     'O som não é guardado. O que foi dito passa a ser mensagens normais da conversa.',
@@ -573,33 +583,9 @@ const pt: Catalog = {
     'A chave de {provider} está em falta ou foi recusada. Verifique-a em «Fornecedores».',
   'talk.errorOffline': 'Está offline. Uma conversa precisa de ligação.',
   'talk.errorStart': 'Não foi possível iniciar a conversa.',
-  'talk.sayWrite': 'escrever o ficheiro {path}',
-  'talk.sayDelete': 'eliminar o ficheiro {path}',
-  'talk.saySkill': 'ler a competência {name} do servidor {server}',
-  'talk.saySetting': 'mudar a definição {label} de {from} para {to}',
-  'talk.saySettingTo': 'mudar a definição {label} para {to}',
-  'talk.sayAction': 'fazer {label}',
-  'talk.sayAddress': 'em {url}',
-  'talk.sayTool': 'usar a ferramenta {tool}',
-  'talk.sayServerTool': 'usar a ferramenta {tool} de {server}',
-  'talk.sayMore': 'e mais, no ecrã',
-  'talk.sayOn': 'ativado',
-  'talk.sayOff': 'desativado',
-  'talk.saySilence': 'Há algum tempo que está em silêncio, por isso vou deixar de ouvir.',
-  'talk.sayTime': 'Chegámos ao limite de tempo, por isso vou deixar de ouvir.',
-  'talk.sayStopped': 'Parado.',
-  'talk.sayAutopilotOff':
-    'O piloto automático está desativado. Cada pedido de autorização espera por si.',
-  'talk.sayNotReady': 'Ainda não estou pronto.',
-  'talk.sayFailed': 'Não resultou.',
-  'talk.sayAnnounce': 'Vou {action}. Fale se eu dever perguntar primeiro.',
-  'talk.sayMayI': 'Posso {action}?',
-  'talk.sayMayICode': 'Posso {action}? Para permitir, diga «sim» e {code}.',
-  'talk.sayOnScreen': 'Responda no ecrã, por favor.',
-  'talk.sayQuestion': '{question} As opções são: {options}.',
-  'talk.sayChoose': 'Escolha uma destas: {options}.',
-  'talk.stopPhrases': 'para, pare, cancela, cancelar',
-  'talk.askPhrases': 'pergunta-me, desativa o piloto automático',
+  'talk.modes':
+    'Cada modo de voz é ligado pelo seu próprio botão por baixo da caixa de mensagem. Aqui vê-se com que funciona cada um.',
+  'talk.change': 'Alterar',
   'set.title': 'Definições',
   'set.back': 'Voltar à conversa',
   'set.closeConfirm': 'Fechar sem guardar? O que escreveu no formulário será perdido.',
@@ -641,6 +627,8 @@ const pt: Catalog = {
   'set.hosts': 'Endereço do site',
   'set.hostsNote':
     '{wildcard} inclui os subdomínios. Num navegador, só é possível ler os sites que o permitem.',
+  'set.hostsNoteAccess':
+    '{wildcard} inclui os subdomínios. Só é possível ler os sites que o permitem ou nos quais permitiu a extensão.',
   'set.hostsSecret': 'Isto parece uma palavra-passe ou uma chave.',
   'set.onlyAllowed': 'Só os permitidos',
   'set.anySite': 'Qualquer um',
@@ -653,6 +641,52 @@ const pt: Catalog = {
   'set.hostsAsk':
     'Se for preciso um site que não está na lista, o assistente pergunta na conversa.',
   'set.siteFromChat': 'adicionado a partir da conversa',
+  'set.keyAdd': 'Adicionar uma chave',
+  'set.keyAddSite': 'Adicionar um site com chave',
+  'set.keySites': 'Sites com chaves',
+  'set.keyHeaders': 'Chave adicionada: {names}',
+  'set.keyMissing': 'Falta a chave',
+  'set.keyWrites': 'Pode alterar dados',
+  'set.keyListed': 'O site aparece sozinho na lista dos permitidos.',
+  'set.keyHow': 'Como enviar',
+  'set.keyBearer': 'Token Bearer',
+  'set.keyCustom': 'Cabeçalho próprio',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Guardado',
+  'set.keyReplace': 'Para o substituir, escreva um novo.',
+  'set.keyPrivate': 'O assistente não vê a chave. Só é enviada para {host}.',
+  'set.keyPrivateSite': 'O assistente não vê a chave. Só é enviada para este site.',
+  'set.keyCors': 'Aqui só funcionam os serviços que aceitam pedidos a partir de um navegador.',
+  'set.keyCorsAccess':
+    'Para um serviço que não aceita pedidos a partir de um navegador, abra o site dele num separador e permita aí a extensão.',
+  'set.keyMoreHeader': 'Adicionar outro cabeçalho',
+  'set.keyRemoveHeader': 'Remover o cabeçalho',
+  'set.keyWrite': 'Permitir alterar dados',
+  'set.keyWriteNote':
+    'Caso contrário, o assistente só pode ler. As alterações são confirmadas pelas regras habituais da conversa.',
+  'set.keyDeleteSite': 'Eliminar site',
+  'set.keyDelete': 'Eliminar chave',
+  'set.keyDeleteAsk': 'Eliminar {host}? A chave também é eliminada.',
+  'set.keyDeleteLast':
+    '{host} é o único site permitido, por isso fica na lista. Só a chave é eliminada.',
+  'set.keyBadHost': 'Escreva um só endereço exato, como api.example.com, sem *.',
+  'set.keyHasOne': '{host} já tem uma chave.',
+  'set.keyTooMany': 'No máximo {max} sites podem ter chaves.',
+  'set.keyNoToken': 'Escreva o token.',
+  'set.keyNoName': 'Escreva o nome do cabeçalho.',
+  'set.keyBadName': '{name} não é um nome de cabeçalho.',
+  'set.keyRefusedName': 'O navegador não permite definir {name}.',
+  'set.keyTwice': '{name} aparece duas vezes.',
+  'set.keyNoValue': 'Escreva o valor do cabeçalho.',
+  'set.keyBadValue': 'Um valor é uma linha de letras latinas, algarismos e sinais.',
+  'set.keyManyHeaders': 'No máximo {max} cabeçalhos por site.',
+  'set.keyNotSaved': 'Não foi possível guardar a chave.',
+  'chat.siteBlocked':
+    '{host} não respondeu ao navegador. Aqui só funcionam os serviços que aceitam pedidos a partir de um navegador; o site também pode estar em baixo.',
+  'chat.siteBlockedAccess':
+    '{host} não respondeu. Se não aceitar pedidos a partir de um navegador, abra-o num separador e permita aí a extensão; o site também pode estar em baixo.',
+  'chat.siteBlockedWrite':
+    'A alteração pode ter sido feita mesmo assim: verifique no site antes de tentar de novo.',
   'set.siteListFull':
     'A lista de sites está cheia, por isso {host} não foi guardado. Por agora o assistente pode lê-lo e volta a perguntar mais tarde.',
   'set.siteNotSaved':
@@ -675,6 +709,8 @@ const pt: Catalog = {
   'legal.terms': 'Termos de utilização',
   'legal.support': 'Apoiar o projeto',
   'set.deleteAllGo': 'Apagar tudo',
+  'set.deleteHeld':
+    'Ainda não foi tudo apagado: os seus dados ainda estão a ser usados. Feche os outros separadores e janelas da aplicação, e a eliminação termina sozinha.',
   'bk.backUpFirst': 'Fazer primeiro uma cópia',
   'bk.title': 'Cópia de segurança',
   'bk.lead':
@@ -715,6 +751,7 @@ const pt: Catalog = {
   'bk.made': 'Feita em {date}.',
   'bk.part.chats': 'Conversas: {count}',
   'bk.part.settings': 'Definições (as suas são substituídas)',
+  'bk.part.settingsOver': 'Definições (as da cópia substituem as suas)',
   'bk.part.models': 'Modelos escolhidos: {count}',
   'bk.part.skills': 'Competências: {count}',
   'bk.part.mcp': 'Servidores MCP: {count}',
@@ -794,8 +831,7 @@ const pt: Catalog = {
   'own.nameHint': 'Letras, algarismos, espaços, pontos, hífenes ou sublinhados; até 40.',
   'own.errTaken': 'Já tem uma voz com este nome.',
   'own.consent': 'Use apenas a sua própria voz, ou a de quem lhe deu autorização para a copiar.',
-  'own.chatHint':
-    'Ou no chat: grave uma mensagem de voz ou anexe um ficheiro de áudio e peça «faz a minha voz a partir disto».',
+  'own.chatHint': 'Ou no chat: anexe um ficheiro de áudio e peça «faz a minha voz a partir disto».',
   'own.madeRecord': 'Voz {name} criada a partir da sua gravação em {server}.',
   'own.record': 'Gravar',
   'own.stop': 'Parar',
@@ -1121,8 +1157,6 @@ const pt: Catalog = {
   'od.sttModel': 'Modelo neste dispositivo',
   'od.sttNote':
     'A sua voz é transformada em texto pelo Whisper neste dispositivo: a gravação não é enviada e é gratuito; o texto segue depois para o modelo da conversa como tudo o que escreve. O Whisper recebe o idioma da aplicação ({language}) e não deteta outro: para ditar noutro idioma, mude o idioma da aplicação ({where}) ou escolha um fornecedor. O Whisper base é mais rápido; o Whisper small erra menos (em russo, cerca de metade), mas é três vezes maior na transferência e no trabalho.',
-  'od.messagesNote':
-    'Uma mensagem de voz é guardada como ficheiro do seu espaço de trabalho e transcrita neste dispositivo antes de o assistente planear a resposta: a gravação fica aqui, o texto vai para o modelo da conversa.',
   'od.sttMissing': 'o modelo não está neste dispositivo (transfira-o em Definições → Voz)',
   'od.sttFailed':
     'o modelo deste dispositivo não conseguiu correr (talvez falte memória ao navegador)',

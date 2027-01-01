@@ -33,6 +33,7 @@ import 'package:dudko_agent_app/backup/web.dart';
 import 'package:dudko_agent_app/servers/in_use.dart';
 import 'package:dudko_agent_app/servers/own_server.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
+import 'package:dudko_agent_app/settings/site_keys.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -155,7 +156,7 @@ void _tests() {
       expect(s['imageProvider'], 'openai');
       expect(s['imageModel'], 'gpt-image-fake-1');
       expect(s['dictationEngine'], 'platform');
-      expect(s['voiceMessages'], false);
+      expect(s.containsKey('voiceMessages'), isFalse, reason: 'no such setting');
       expect(s['sttProvider'], 'openai');
       expect(s['sttModel'], 'whisper-fake-1');
       expect(s['ttsVoice'], 'Kore');
@@ -410,11 +411,58 @@ void _tests() {
 
     test('a damaged file and a newer one are refused in words, a stranger is no backup', () {
       refused(fixture('damaged.zip'), 'damaged');
-      refused(fixture('newer.zip'), 'newer');
+      refused(fixture('newer5.zip'), 'newer');
       refused(
         manifestEdited(fixture('v3.zip'), (m) => m['format'] = 'agent.dudko.dev/other'),
         'not-backup',
       );
+    });
+  });
+
+  group('a web backup with a site that has headers of its own (version 4)', () {
+    test('is read; its sites with keys come back, the values from under the passphrase', () async {
+      final b = open(fixture('v4_sites.zip'));
+      expect(b.web!.version, 4);
+      expect(b.settings!.ok, isTrue);
+      // Restored: nothing of them is said to be left out.
+      expect(b.web!.leftOut['siteKeys'], isNull);
+      final sites = parseSiteKeys(b.settings!.value!['siteKeys'])!;
+      expect(
+        [for (final s in sites) s.toJson()],
+        [
+          {
+            'host': 'api.example.test',
+            'headers': ['Authorization'],
+            'bearer': true,
+            'write': true,
+          },
+        ],
+      );
+      final plain = await decryptKeys(
+        b.keys!.value,
+        webPassphrase,
+        b.manifest.id,
+        backupFormat: keysFormatFor(true),
+      );
+      final values = checkSiteValues(plain.siteHeaders, sites);
+      expect(values, {
+        'api.example.test': {'Authorization': 'Bearer FAKE-site-token-not-real-0006'},
+      });
+      // Never among the keys of a provider or a server.
+      final checked = checkWebKeys(plain, b.mcp!.value!, b.web!);
+      expect(
+        jsonEncode([for (final k in checked.keys) k.key, ...checked.headers.values]),
+        isNot(contains('FAKE-site-token')),
+      );
+      final w = await world();
+      final result = await restoreBackup(
+        b,
+        RestoreChoice(keys: (keys: checked.keys, headers: checked.headers), siteHeaders: values),
+        w.io,
+      );
+      expect(result['keys']!.ok, isTrue);
+      expect([for (final s in await w.io.siteKeys()) s.host], ['api.example.test']);
+      expect(await readSiteHeaders(w.vault, sites.single), values['api.example.test']);
     });
   });
 
@@ -571,17 +619,6 @@ void _tests() {
           withServer(
             (s) => {
               ...s,
-              'toolPermissions': {'a__b': 'allow'},
-            },
-          ),
-        ).mcp!.ok,
-        isFalse,
-      );
-      expect(
-        open(
-          withServer(
-            (s) => {
-              ...s,
               'toolPermissions': {'show': 'always'},
             },
           ),
@@ -593,6 +630,50 @@ void _tests() {
         isFalse,
       );
       expect(open(withServer((s) => {...s, 'name': 'bad name!'})).mcp!.ok, isFalse);
+    });
+
+    test('guard: a rule for a tool with special characters in its name is kept, under the key '
+        'this app mounts the tool by; names that meet in one key take the strictest', () {
+      final b = open(
+        edited(
+          fixture('v3.zip'),
+          Entry.mcp,
+          (v) => [
+            {
+              ...Map<String, Object?>.from((v! as List).first as Map),
+              'toolPermissions': {
+                'read.all': 'deny',
+                'list (x)': 'ask',
+                'get__one': 'allow',
+                'é🙂': 'ask',
+                // Three pairs that are one key each.
+                'x.y': 'allow',
+                'x y': 'deny',
+                'm.n': 'allow',
+                'm n': 'ask',
+                'p.q': 'allow',
+                'p q': 'allow',
+                // A name that is what the second of a pair is mounted as.
+                'x_y_2': 'allow',
+              },
+            },
+            ...(v as List).skip(1),
+          ],
+        ),
+      );
+      expect(b.mcp!.ok, isTrue);
+      expect(b.mcp!.value!.firstWhere((s) => s.spec.name == 'maps').spec.toolPermissions, {
+        'maps__read_all': ToolPermission.deny,
+        'maps__list__x_': ToolPermission.ask,
+        'maps__get__one': ToolPermission.allow,
+        'maps_____': ToolPermission.ask,
+        'maps__x_y': ToolPermission.deny,
+        'maps__x_y_2': ToolPermission.deny,
+        'maps__m_n': ToolPermission.ask,
+        'maps__m_n_2': ToolPermission.ask,
+        'maps__p_q': ToolPermission.allow,
+        'maps__p_q_2': ToolPermission.allow,
+      });
     });
 
     test(

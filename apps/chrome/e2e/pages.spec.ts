@@ -613,3 +613,49 @@ test('DevTools: what one site printed and asked for is not read on the next', as
   // The load that took the tab there is listed: it is the new site's own.
   expect(second).toContain(`${other}/page/form`)
 })
+
+// The panel shows one chat while another answers: what a tool may do is its own chat's mode.
+test('a Read-only answer acts on no page after "Auto" is picked in another chat', async () => {
+  await start()
+  const { page, tabId } = await openFixture('form')
+  await setSiteRule(ext, SITE, 'allow')
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  const steps = callsInTurn(
+    [
+      { name: 'page_snapshot', args: () => ({ tabId }) },
+      {
+        name: 'page_click',
+        args: (r) => ({ tabId, ref: refIn(r[0].response, 'button "Add to cart"') }),
+      },
+    ],
+    () => 'I could not add it.',
+  )
+  // Held after the page was read: the click is made once the other chat has its mode.
+  const calls = await scripted(ext, (c) =>
+    c.stage === 'executor' && c.functionResponses.length === 1
+      ? { ...steps(c), waitFor: held }
+      : steps(c),
+  )
+  const panel = await openPanel(ext)
+  const mode = async (name: RegExp) => {
+    await panel.locator('.awr-mode').first().click()
+    await panel.getByRole('menuitemradio', { name }).click()
+  }
+  await mode(/^Read only/)
+  await expect(panel.locator('.awr-mode--read-only').first()).toBeVisible()
+  await send(panel, 'Order it')
+  await expect
+    .poll(() => calls.filter((c) => c.stage === 'executor' && c.functionResponses.length).length)
+    .toBe(1)
+  // A narrow panel keeps New chat in the chats' panel.
+  const newChat = panel.getByRole('button', { name: 'New chat' }).locator('visible=true')
+  if ((await newChat.count()) === 0) await panel.getByRole('button', { name: 'Show chats' }).click()
+  await newChat.first().click()
+  await mode(/^Auto Never ask/)
+  await expect(panel.locator('.awr-mode--autopilot').first()).toBeVisible()
+  release()
+  await expect.poll(() => toolResponse(calls, 'page_click')).toBeDefined()
+  expect(JSON.stringify(toolResponse(calls, 'page_click'))).toContain('read-only mode')
+  await expect(page.locator('#result')).toHaveText('Nothing yet')
+})

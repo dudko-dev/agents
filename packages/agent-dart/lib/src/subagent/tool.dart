@@ -20,6 +20,7 @@ import '../events.dart';
 import '../json.dart';
 import '../loop_types.dart';
 import '../providers/registry.dart';
+import '../tools/approval.dart' show callConsentSourceOf;
 import '../tools/ask_user.dart';
 import '../tools/consent_mark.dart';
 import '../tools/tool.dart';
@@ -228,6 +229,8 @@ AgentTool createSubagentTool(
                       : null;
                   // A tool that asks for sites is asked by the parent too: the copy made here
                   // does not carry that mark, so the child never asks about it itself.
+                  final own = callConsentSourceOf(e.value)?.call(input);
+                  final readOnly = own?.readOnly ?? e.value.readOnly;
                   final consent = siteConsentOf(e.value);
                   ({bool covered, SiteVerdict? verdict})? site;
                   try {
@@ -236,12 +239,15 @@ AgentTool createSubagentTool(
                         e.key,
                         consent,
                         input,
-                        e.value.readOnly,
+                        readOnly,
                         signal: o.abortSignal,
                       );
                     }
                     if (!(site?.covered ?? false)) {
-                      await run.approve(e.key, input, e.value.readOnly);
+                      final asked = run.approveCall;
+                      await (own != null && asked != null
+                          ? asked(e.key, input, readOnly, own)
+                          : run.approve(e.key, input, readOnly));
                     }
                   } finally {
                     unfollow?.call();
@@ -493,6 +499,7 @@ Future<List<Map<String, Object?>>> _proxiedSpecs(ToolSet tools) async => [
       description: e.value.description ?? '',
       inputSchema: toCloneable(e.value.inputSchema),
       readOnly: e.value.readOnly,
+      keptKeys: e.value.keptKeys,
     ).toJson(),
 ];
 

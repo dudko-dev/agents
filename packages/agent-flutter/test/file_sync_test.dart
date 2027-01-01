@@ -4,7 +4,9 @@
 // a plain Dart process) holds, tries, posts and is killed. The guards - two holders never at once,
 // a dead holder's lock freed, notices carry no data - are named `guard:` and mutation-checked.
 
+// The first test that needs another process compiles it: a minute on a busy machine.
 @TestOn('vm')
+@Timeout(Duration(minutes: 5))
 library;
 
 import 'dart:async';
@@ -16,6 +18,8 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_flutter/src/sync/file_sync.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/sembast_memory.dart';
+
+import 'helpers/compiled.dart';
 
 /// A model whose answer waits for [gate] (when set); counts the calls going at once in [live].
 class GateModel extends LanguageModel {
@@ -55,19 +59,9 @@ class GateModel extends LanguageModel {
 
 Future<void> pump([int ms = 50]) => Future<void>.delayed(Duration(milliseconds: ms));
 
-String get _dart {
-  final root = Platform.environment['FLUTTER_ROOT'];
-  if (root != null) {
-    final exe = File('$root/bin/cache/dart-sdk/bin/dart${Platform.isWindows ? '.exe' : ''}');
-    if (exe.existsSync()) return exe.path;
-  }
-  return 'dart';
-}
-
 /// Another instance of the app: a Dart process on the same directory.
-Future<Process> instance(Directory dir, List<String> args) => Process.start(_dart, [
-  '--packages=${File('.dart_tool/package_config.json').absolute.path}',
-  'test/helpers/lock_holder.dart',
+Future<Process> instance(Directory dir, List<String> args) async => Process.start(dartExecutable, [
+  await compiled('test/helpers/lock_holder.dart'),
   dir.path,
   ...args,
 ]);
@@ -79,6 +73,7 @@ Future<String> firstLine(Process p) => p.stdout
     .timeout(const Duration(seconds: 60));
 
 void main() {
+  tearDownAll(deleteCompiled);
   late Directory dir;
   setUp(() async => dir = await Directory.systemTemp.createTemp('file-sync-'));
   tearDown(() async {

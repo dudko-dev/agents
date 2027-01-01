@@ -118,10 +118,18 @@ void main() {
     expect(app.screens, ['settings']);
 
     final chat = chatOf(tester).controller;
-    final before = chat.value.sessionId;
+    // (An empty chat is a new one already: it stays.)
+    chat.loadChat(
+      'with-words',
+      messages: [
+        {'id': 'm1', 'role': 'user', 'content': 'Hello', 'pending': false},
+      ],
+    );
+    await settle(tester);
     await _pick(tester, 'newChat');
     expect(app.screens, isEmpty);
-    expect(chat.value.sessionId, isNot(before));
+    expect(chat.value.sessionId, isNot('with-words'));
+    expect(chat.value.messages, isEmpty);
 
     for (final id in ['help', 'contact', 'privacy', 'terms']) {
       await _pick(tester, id);

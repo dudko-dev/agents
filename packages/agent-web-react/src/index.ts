@@ -298,6 +298,9 @@ export type {
   AgentChatSlots,
   AgentChatComponents,
   AgentChatClassNames,
+  AgentChatTurns,
+  AgentChatTurnsParts,
+  AgentChatTurnsShape,
   AgentChatVoice,
   AgentChatVoiceShape,
   AgentChatVoiceParts,
@@ -308,6 +311,8 @@ export type {
   ComposerModelChip,
   ComposerModelOption,
   ComposerThinkingChip,
+  ComposerVoiceEntry,
+  ComposerVoiceTurns,
   ConvertedFile,
   ConvertedImage,
 } from './components/AgentComposer.js'
@@ -317,7 +322,11 @@ export {
   settleAudioDuration,
   usageLine,
 } from './components/MessageList.js'
-export type { MessageListProps, ReadAloudOptions } from './components/MessageList.js'
+export type {
+  ChatTurnsReading,
+  MessageListProps,
+  ReadAloudOptions,
+} from './components/MessageList.js'
 export { ChatHistoryList } from './components/ChatHistoryList.js'
 export type { ChatHistoryListProps } from './components/ChatHistoryList.js'
 export { LearnedSkills } from './components/LearnedSkills.js'

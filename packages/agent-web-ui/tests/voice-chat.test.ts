@@ -4,6 +4,7 @@
 import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { loadVoiceWords } from '../dist/locales/voice.js'
 import { ANSWER, chained, chatOf, fakeChat, until } from './helpers/voice-chat.ts'
 
 const words = (messages: string[]) => messages.join('\n')
@@ -17,6 +18,36 @@ const rest = async (h: Ctx, chat: Awaited<ReturnType<typeof chatOf>>['chat']) =>
 }
 const asked = (h: Ctx, chat: Awaited<ReturnType<typeof chatOf>>['chat']) =>
   until(() => chat.getSnapshot().pendingApprovals.length > 0, 'a request')
+
+test('guard: a run of another chat asks the conversation nothing and changes nothing of it', async () => {
+  const c = await chatOf({ askUser: true }, undefined, { backgroundRuns: true })
+  const other = (sessionId: string, goal: string) => {
+    c.chat.loadChat({ sessionId, messages: [] })
+    void c.chat.run(goal)
+  }
+  c.chat.setApprovalMode('ask-writes')
+  other('writes', 'write it')
+  other('asks', 'choose one')
+  await until(() => c.chat.getSnapshot().pendingQuestions.length === 1, 'its question')
+  c.chat.loadChat({ sessionId: c.sessionId, messages: [] })
+  c.chat.setApprovalMode('autopilot')
+  const h = chained(c.chat)
+  await h.voice.start()
+  await until(() => c.chat.getSnapshot().chats.writes === 'waiting', 'its request')
+  await h.tick(10_000)
+  const now = c.chat.getSnapshot()
+  assert.equal(now.approvalMode, 'autopilot')
+  assert.deepEqual(now.pendingApprovals, [])
+  assert.deepEqual(now.pendingQuestions, [])
+  assert.deepEqual(h.spoken, [])
+  assert.deepEqual(c.kit.ran, [], 'guard: the other chat’s call still waits')
+  assert.deepEqual({ ...now.chats }, { writes: 'waiting', asks: 'waiting' })
+  // Another chat opened: the conversation is over, it does not go along.
+  c.chat.loadChat({ sessionId: 'writes', messages: [] })
+  assert.equal(h.voice.getSnapshot().closed?.reason, 'left')
+  h.voice.dispose()
+  c.chat.dispose()
+})
 
 test('nothing happens before start: no microphone, no hold, no request', async () => {
   const c = await chatOf()
@@ -94,7 +125,41 @@ test('autopilot: a change of the workspace just runs; the chat’s mode is as it
   c.chat.dispose()
 })
 
-test('autopilot: what cannot be undone is said aloud first, and runs after the wait', async () => {
+test('autopilot by default: what cannot be undone runs at once, nothing read out or asked', async () => {
+  const c = await chatOf()
+  const h = chained(c.chat, { announce: undefined })
+  await h.voice.start()
+  await h.say('mail Bob')
+  await until(() => c.kit.ran.length === 1, 'the send')
+  await rest(h, c.chat)
+  assert.deepEqual(c.kit.ran, ['mail__send to Bob'])
+  assert.equal(h.snapshot().approval, undefined)
+  assert.deepEqual(h.spoken, ['It is done.', 'Anything else?'])
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
+test('autopilot by default: switched off by the phrase, what comes after is asked', async () => {
+  const c = await chatOf()
+  const h = chained(c.chat, { announce: undefined })
+  await h.voice.start()
+  c.kit.hold()
+  await h.say('write the notes')
+  await until(() => c.kit.ran.length === 1, 'the write')
+  await h.say('ask me first')
+  assert.equal(h.snapshot().autopilot, false)
+  c.kit.release()
+  await rest(h, c.chat)
+  await h.say('mail Bob')
+  await asked(h, c.chat)
+  await h.tick()
+  await until(() => h.snapshot().session.approval?.waiting === true, 'the question')
+  assert.deepEqual(c.kit.ran, ['fs_write notes.md'])
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
+test('autopilot, announcing: what cannot be undone is said aloud first, and runs after the wait', async () => {
   const c = await chatOf()
   const h = chained(c.chat)
   await h.voice.start()
@@ -102,7 +167,7 @@ test('autopilot: what cannot be undone is said aloud first, and runs after the w
   await asked(h, c.chat)
   await h.tick()
   await until(() => h.snapshot().approval?.stage === 'waiting', 'the wait')
-  assert.equal(h.spoken[0], 'I am about to use send of mail: text to Bob.')
+  assert.equal(h.spoken[0], 'I am about to use send of mail, details on the screen.')
   assert.equal(h.spoken[1], 'Speak now if I should ask first.')
   assert.deepEqual(h.snapshot().approval, {
     id: c.chat.getSnapshot().pendingApprovals[0].id,
@@ -353,6 +418,72 @@ test('an answer spoken over shows what was said; the whole is kept', async () =>
   c.chat.dispose()
 })
 
+test('the agent is told how far an answer spoken over was heard', async () => {
+  const chat = async (heardMs: number) => {
+    const c = await chatOf({}, () => 'One thing. Two things. Three things.')
+    const h = chained(c.chat)
+    h.audio.state.manual = true
+    await h.voice.start()
+    await h.say('count')
+    await until(() => h.audio.state.playing, 'the first sentence')
+    await until(() => !c.chat.getSnapshot().isRunning, 'the run')
+    if (heardMs) {
+      h.audio.end()
+      await until(() => h.audio.state.playing, 'the second')
+      h.audio.element.currentTime = heardMs
+    }
+    await h.feed(true, 600)
+    await h.tick()
+    const answer = c.chat.getSnapshot().messages.at(-1)!
+    const from = c.calls.length
+    h.audio.state.manual = false
+    await h.say('go on')
+    await until(() => c.calls.length > from && !c.chat.getSnapshot().isRunning, 'the next run')
+    const told = c.calls
+      .slice(from)
+      .map((call) => call.user)
+      .join('\n')
+    h.voice.dispose()
+    c.chat.dispose()
+    return { told, answer }
+  }
+  const cut = await chat(6)
+  assert.match(cut.told, /last words they heard[^"]*"One thing\. Two"/)
+  assert.match(cut.told, /They have not heard what follows/)
+  // Spoken over before a word of it was heard: the message stays as it is.
+  const none = await chat(0)
+  assert.equal(none.answer.content, 'One thing. Two things. Three things.')
+  assert.equal(none.answer.unheard, true)
+  assert.match(none.told, /stopped it before they heard any of it/)
+})
+
+test('a voice that failed stopped nothing: the answer stays whole, and no stop is told', async () => {
+  // Not a word of it made into sound, and its second sentence on.
+  for (const broken of [/./, /Two/]) {
+    const c = await chatOf({}, () => 'One thing. Two things. Three things.')
+    const h = chained(c.chat)
+    h.broken.matches = broken
+    await h.voice.start()
+    await h.say('count')
+    await until(() => !c.chat.getSnapshot().isRunning, 'the run')
+    await h.tick()
+    const answer = c.chat.getSnapshot().messages.at(-1)!
+    assert.equal(answer.content, 'One thing. Two things. Three things.', String(broken))
+    assert.equal(answer.unheard, undefined, String(broken))
+    h.broken.matches = undefined
+    const from = c.calls.length
+    await h.say('go on')
+    await until(() => c.calls.length > from && !c.chat.getSnapshot().isRunning, 'the next run')
+    const told = c.calls
+      .slice(from)
+      .map((call) => call.user)
+      .join('\n')
+    assert.doesNotMatch(told, /stopped it|They have not heard/, String(broken))
+    h.voice.dispose()
+    c.chat.dispose()
+  }
+})
+
 test('ending the conversation while an answer is said leaves it whole', async () => {
   const c = await chatOf({}, () => 'One thing. Two things. Three things.')
   const h = chained(c.chat)
@@ -391,6 +522,207 @@ test('a question of the model is said, and the words that follow answer it', asy
   assert.ok(c.said().at(-1)!.startsWith('assistant: It is done.'))
   h.voice.dispose()
   c.chat.dispose()
+})
+
+test('guard: an option is answered by its own words, accents and all', async () => {
+  const words = { stopPhrases: ['stop', 'annule'], takeBackPhrases: ['oublie'] }
+  // [options, said, the answer; none: asked again]
+  const cases: [string[], string, string?][] = [
+    [['Dùng', 'Hủy'], 'Dừng'],
+    [['Läs', 'Radera'], 'Lås'],
+    [['Avó', 'Avô'], 'Avó', 'Avó'],
+    [['Avó', 'Avô'], 'avô.', 'Avô'],
+    [['Drucken', 'Drücken'], 'Drücken', 'Drücken'],
+    [['Drucken', 'Drücken'], 'drucken', 'Drucken'],
+    [['Läs', 'Lås'], 'Läs', 'Läs'],
+    // Written without accents: the one option it can be, or a question again.
+    [['Sí', 'No'], 'si', 'Sí'],
+    [['Avó', 'Avô'], 'avo'],
+    [['是', '取消'], '不是'],
+    // A command as it is written is no option without its accents.
+    [['Annulé', 'Livré'], 'annule'],
+    [['Annulé', 'Livré'], 'annulé', 'Annulé'],
+    [['Oublié', 'Livré'], 'oublie'],
+    [['Oublie', 'Livré'], 'oublie', 'Oublie'],
+    [['Annulé', 'Livré'], 'livre', 'Livré'],
+    // "ё" and "е" are one letter, unless both are offered.
+    [['Все', 'Ничего'], 'всё', 'Все'],
+    [['Еще', 'Все'], 'ещё', 'Еще'],
+    [['Все', 'Всё'], 'всё', 'Всё'],
+  ]
+  for (const [labels, said, answer] of cases) {
+    const f = fakeChat()
+    const answers: unknown[] = []
+    f.chat.answerQuestion = (_id, given) => void answers.push(given)
+    const h = chained(f.chat, { words })
+    await h.voice.start()
+    const options = labels.map((label) => ({ label }))
+    const question = { id: 'q', question: 'Which?', options, multiple: false, allowOther: false }
+    f.set({ isRunning: true, pendingQuestions: [question] as never })
+    await h.tick()
+    await h.say(said)
+    await h.tick()
+    assert.deepEqual(answers, answer ? [{ choice: [answer] }] : [], `${labels}: ${said}`)
+    h.voice.dispose()
+  }
+})
+
+test('guard: an option that is a command answers the question; no option of it stops', async () => {
+  // [language, options, said, the answer; none: the run is stopped]
+  const cases: [string, string[], string, object?][] = [
+    ['ru', ['Ещё', 'Хватит'], 'Хватит', { choice: ['Хватит'] }],
+    ['it', ['Altri', 'Basta così'], 'Basta così.', { choice: ['Basta così'] }],
+    ['pt-BR', ['Mais', 'Chega'], 'Chega!', { choice: ['Chega'] }],
+    ['en', ['Keep', 'Cancel'], 'Cancel', { choice: ['Cancel'] }],
+    ['en', ['Go on', 'Stop'], 'stop', { choice: ['Stop'] }],
+    ['en', ['Keep it', 'Forget it'], 'Forget it', { choice: ['Forget it'] }],
+    ['en', ['Ask me', 'Go on'], 'Ask me', { choice: ['Ask me'] }],
+    ['en', ['Paris', 'London'], 'Cancel'],
+    ['ru', ['Ещё', 'Дальше'], 'Хватит'],
+    // The person's own words: "that is enough" is one of them, a command is not.
+    ['fi', [], 'Riittää.', { other: 'Riittää.' }],
+    ['nb', [], 'Det holder.', { other: 'Det holder.' }],
+    ['sv', [], 'Det räcker.', { other: 'Det räcker.' }],
+    ['hu', [], 'Elég volt.', { other: 'Elég volt.' }],
+    ['da', [], 'Det er nok.', { other: 'Det er nok.' }],
+    ['de', [], 'Es reicht.', { other: 'Es reicht.' }],
+    ['nl', [], 'Zo is het genoeg.', { other: 'Zo is het genoeg.' }],
+    ['en', [], 'Stop.'],
+  ]
+  for (const [lang, labels, said, answer] of cases) {
+    const f = fakeChat()
+    const done: unknown[] = []
+    f.chat.answerQuestion = (_id, given) => void done.push(given)
+    f.chat.stop = () => void done.push('stopped')
+    const h = chained(f.chat, { tasks: false, words: await loadVoiceWords(lang) })
+    await h.voice.start()
+    const options = labels.map((label) => ({ label }))
+    const question = {
+      id: 'q',
+      question: '?',
+      options,
+      multiple: false,
+      allowOther: !labels.length,
+    }
+    f.set({ isRunning: true, pendingQuestions: [question] as never })
+    await h.tick()
+    await h.say(said)
+    await h.tick()
+    assert.deepEqual(done, [answer ?? 'stopped'], `${lang} ${labels}: ${said}`)
+    h.voice.dispose()
+  }
+})
+
+/** A run whose questions have stop phrases among their options, and what came of each. */
+const stopOptions = async (over: Parameters<typeof chained>[1] = {}) => {
+  const f = fakeChat({ isRunning: true })
+  const done: string[] = []
+  f.chat.answerQuestion = (id, given) => {
+    done.push(`${id}: ${(given as { choice: string[] }).choice[0]}`)
+    f.set({ pendingQuestions: [] })
+    return true
+  }
+  f.chat.stop = () => {
+    done.push('stopped')
+    f.set({ isRunning: false, pendingQuestions: [] })
+  }
+  const h = chained(f.chat, { tasks: false, ...over })
+  await h.voice.start()
+  const ask = (id: string) => {
+    const options = ['Go on', 'Ask me first', 'Stop', 'Cancel'].map((label) => ({ label }))
+    const question = { id, question: `${id}?`, options, multiple: false, allowOther: false }
+    f.set({ pendingQuestions: [question] as never })
+  }
+  return { f, h, done, ask }
+}
+
+test('guard: a stop phrase answers one question: said again it stops, whatever is asked', async () => {
+  const cases: [said: string[], done: string[]][] = [
+    [
+      ['stop', 'cancel'],
+      ['q1: Stop', 'stopped'],
+    ],
+    // Other words between them: it is an answer again, once.
+    [
+      ['stop', 'go on', 'stop', 'stop'],
+      ['q1: Stop', 'q2: Go on', 'q3: Stop', 'stopped'],
+    ],
+    // These are no answer, and no other matter.
+    [
+      ['stop', 'I said stop!', 'stop'],
+      ['q1: Stop', 'stopped'],
+    ],
+  ]
+  for (const [said, expected] of cases) {
+    const { f, h, done, ask } = await stopOptions()
+    for (const [i, words] of said.entries()) {
+      if (!f.chat.getSnapshot().pendingQuestions.length) ask(`q${i + 1}`)
+      await h.tick()
+      await h.say(words)
+      await h.tick()
+    }
+    assert.deepEqual(done, expected, said.join(', '))
+    h.voice.dispose()
+  }
+})
+
+test('guard: a stop phrase begun before its question was read out stops', async () => {
+  const cases: [said: string, when: 'before' | 'over' | 'after' | 'unread', done: string][] = [
+    ['stop', 'before', 'stopped'],
+    ['stop', 'over', 'stopped'],
+    ['stop', 'unread', 'stopped'],
+    ['stop', 'after', 'q: Stop'],
+    ['go on', 'before', 'q: Go on'],
+    ['go on', 'over', 'q: Go on'],
+    ['ask me first', 'before', 'q: Ask me first'],
+  ]
+  for (const [said, when, expected] of cases) {
+    const { h, done, ask } = await stopOptions()
+    if (when === 'unread') h.broken.matches = /./
+    if (when === 'before') {
+      await h.feed(true, 200)
+      h.mic.say(said)
+      ask('q')
+      await h.feed(true, 400)
+      await h.feed(false, 800)
+    } else {
+      h.audio.state.manual = when === 'over'
+      ask('q')
+      await h.tick()
+      if (when === 'over') {
+        // The question was heard, and its options are being read.
+        h.audio.end()
+        await h.tick()
+      }
+      assert.equal(h.snapshot().session.status, when === 'over' ? 'speaking' : 'listening')
+      h.audio.element.currentTime = 9
+      await h.say(said)
+    }
+    await h.tick()
+    assert.deepEqual(done, [expected], `${said}, ${when}`)
+    h.voice.dispose()
+  }
+})
+
+test('guard: of several options said at once, each must be clear', async () => {
+  for (const [said, choice] of [
+    ['avó, pai', ['Avó', 'Pai']],
+    ['avo, pai', undefined],
+  ] as const) {
+    const f = fakeChat()
+    const answers: unknown[] = []
+    f.chat.answerQuestion = (_id, given) => void answers.push(given)
+    const h = chained(f.chat)
+    await h.voice.start()
+    const options = ['Avó', 'Avô', 'Pai'].map((label) => ({ label }))
+    const question = { id: 'q', question: 'Who?', options, multiple: true, allowOther: false }
+    f.set({ isRunning: true, pendingQuestions: [question] as never })
+    await h.tick()
+    await h.say(said)
+    await h.tick()
+    assert.deepEqual(answers, choice ? [{ choice }] : [], said)
+    h.voice.dispose()
+  }
 })
 
 test('silence closes it with the host’s words; a run under way is not silence', async () => {
@@ -998,7 +1330,7 @@ test('words over it read on from what was heard, and then nothing is trimmed', a
 // ── several chats at once (`backgroundRuns`) ──
 
 test('lanes: opening another chat ends the conversation; its run goes on there and still asks', async () => {
-  const c = await chatOf({}, undefined, { backgroundRuns: true })
+  const c = await chatOf({ askUser: true }, undefined, { backgroundRuns: true })
   const h = chained(c.chat)
   await h.voice.start()
   await h.say('mail Bob')
@@ -1036,6 +1368,92 @@ test('lanes: a run refused because another chat is answered keeps what was said'
   await until(() => c.said().length === 2, 'the words')
   assert.deepEqual(c.said(), ['user: mail Bob', 'assistant: That did not work.'])
   c.kit.release()
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
+test('a yes after the question was given up is no word for the run: it is asked once more', async () => {
+  const c = await chatOf()
+  const h = chained(c.chat, { autopilot: false })
+  await h.voice.start()
+  await h.say('mail Bob')
+  await asked(h, c.chat)
+  await h.tick()
+  await until(() => h.snapshot().session.approval?.waiting === true, 'the question')
+  // Nobody answers in time.
+  await h.tick(31_000)
+  await h.tick()
+  assert.equal(h.spoken.at(-1), 'Please answer on the screen.')
+  assert.equal(h.snapshot().session.approval, undefined)
+
+  await h.say('yes, send it')
+  await h.tick()
+  await until(() => h.snapshot().session.approval?.waiting === true, 'asked again')
+  assert.deepEqual(c.kit.ran, [], 'guard: the yes before the question allowed nothing')
+  await h.tick(31_000)
+  await h.tick()
+  // Once: after that only the card, and it is said.
+  const questions = () => h.spoken.filter((s) => s.startsWith('May I')).length
+  assert.equal(questions(), 2)
+  const reminders = () => h.spoken.filter((s) => s === 'Please answer on the screen.').length
+  const before = reminders()
+  await h.say('yes')
+  await h.tick()
+  await h.tick()
+  assert.equal(questions(), 2)
+  assert.equal(reminders(), before + 1)
+  assert.equal(h.snapshot().session.approval, undefined)
+  assert.deepEqual(c.kit.ran, [])
+
+  c.chat.approve(c.chat.getSnapshot().pendingApprovals[0].id)
+  await rest(h, c.chat)
+  const sent = c.calls.map((call) => call.user).join('\n')
+  assert.ok(!sent.includes('send it'), 'no yes reached the run')
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
+test('a yes while an action is announced is no word for the run, anything else is', async () => {
+  for (const [said, steered] of [
+    ['yes, send it', false],
+    ['yes, and copy Ann', true],
+  ] as const) {
+    const c = await chatOf()
+    const h = chained(c.chat)
+    await h.voice.start()
+    await h.say('mail Bob')
+    await asked(h, c.chat)
+    await h.tick()
+    await until(() => h.snapshot().approval?.stage === 'waiting', 'the wait')
+    await h.say(said)
+    await h.tick()
+    await until(() => h.snapshot().session.approval?.waiting === true, 'the question')
+    assert.deepEqual(c.kit.ran, [], said)
+    await h.tick(1000)
+    await h.say('yes')
+    await h.tick()
+    await rest(h, c.chat)
+    assert.deepEqual(c.kit.ran, ['mail__send to Bob'], said)
+    const sent = c.calls.map((call) => call.user).join('\n')
+    assert.equal(sent.includes(said), steered, said)
+    h.voice.dispose()
+    c.chat.dispose()
+  }
+})
+
+test('the question is one short sentence, by the tool’s title; the card has all of it', async () => {
+  const c = await chatOf()
+  const h = chained(c.chat, {
+    autopilot: false,
+    toolTitle: (name) => (name === 'mail__send' ? 'Send an e-mail' : undefined),
+  })
+  await h.voice.start()
+  await h.say('mail Bob')
+  await asked(h, c.chat)
+  await h.tick()
+  await until(() => h.snapshot().session.approval?.waiting === true, 'the question')
+  assert.ok(h.spoken.includes('May I use Send an e-mail of mail, details on the screen?'))
+  assert.equal(h.snapshot().session.approval?.detail, 'Use send of mail: text to Bob')
   h.voice.dispose()
   c.chat.dispose()
 })

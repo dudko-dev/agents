@@ -337,13 +337,26 @@ const _outputSchemaErrorMaxChars = 200;
 
 String _sanitize(String s) => s.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
 
+String _numbered(String key, int n) {
+  final max = key.length > _maxToolNameLength ? key.length : _maxToolNameLength;
+  final suffix = '_$n';
+  final cut = max - suffix.length;
+  return (key.length > cut ? key.substring(0, cut) : key) + suffix;
+}
+
+/// The key a tool of [server] is mounted under, and a rule or a person's choice about it is filed
+/// under: `<server>__<tool>`, every character but letters, digits, `_` and `-` as `_`. [nth] above
+/// 1: the key of the nth name of the server that comes out the same (`…_2`, cut to fit), in the
+/// order the server lists them.
+String mcpToolKey(String server, String tool, {int nth = 1}) {
+  final key = '${_sanitize(server)}__${_sanitize(tool)}';
+  return nth > 1 ? _numbered(key, nth) : key;
+}
+
 String _uniqueKey(String base, bool Function(String key) taken) {
   if (!taken(base)) return base;
-  final max = base.length > _maxToolNameLength ? base.length : _maxToolNameLength;
   for (var n = 2; n < 100; n++) {
-    final suffix = '_$n';
-    final cut = max - suffix.length;
-    final candidate = (base.length > cut ? base.substring(0, cut) : base) + suffix;
+    final candidate = _numbered(base, n);
     if (!taken(candidate)) return candidate;
   }
   return '';
@@ -804,7 +817,6 @@ Future<ConnectedMcp> connectMcpHttp(
 
   void mount(String name, McpTransport transport, List<Map<String, Object?>> descriptors) {
     mountedListings[name] = jsonEncode(descriptors);
-    final prefix = '${_sanitize(name)}__';
     for (final k in mountedKeys[name] ?? const <String>[]) {
       tools.remove(k);
     }
@@ -824,7 +836,7 @@ Future<ConnectedMcp> connectMcpHttp(
     var mounted = 0;
     for (final t in descriptors) {
       final toolName = t['name'] as String;
-      final prefixed = prefix + _sanitize(toolName);
+      final prefixed = mcpToolKey(name, toolName);
       final annotations = t['annotations'] is Map ? t['annotations'] as Map : const {};
       final readOnly = annotations['readOnlyHint'] == true;
       final titled = t['title'] is String ? t['title'] as String : annotations['title'];

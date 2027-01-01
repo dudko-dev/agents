@@ -102,6 +102,10 @@ void main() {
       await runOut(tester);
       expect(find.byKey(const ValueKey('consent-dialog')), findsNothing);
       expect(rec.calls.length, greaterThan(before));
+      // Left here, so that the chat's last save ends before the test does.
+      await tester.pumpWidget(const SizedBox());
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 5));
     });
 
     for (final scale in [1.0, 1.5, 2.0]) {

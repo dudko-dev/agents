@@ -47,14 +47,57 @@ export type {
   TaskCallDigest,
   TaskDispatcher,
   TaskDispatcherError,
+  TaskDispatcherOpenReport,
+  TaskDispatcherOpenTask,
   TaskDispatcherEvent,
   TaskDispatcherOptions,
   TaskDispatcherResult,
+  TaskDispatcherSchedules,
   TaskDispatcherTool,
   TaskReport,
   TaskTrouble,
   TaskUndoAnswer,
 } from './agent/task-dispatcher.js'
+// Schedules: what the person asked for later, again, or when a task is over.
+export {
+  createMemoryScheduleStore,
+  createSchedules,
+  SCHEDULE_GRACE_MS,
+  SCHEDULE_LEASE_MS,
+  SCHEDULE_MAX_ACTIVE,
+  SCHEDULE_TOKENS_PER_RUN,
+  SCHEDULE_TOKENS_TOTAL,
+} from './agent/schedules.js'
+export type {
+  ScheduleBoard,
+  ScheduleCaller,
+  ScheduleClock,
+  ScheduleEndReason,
+  ScheduleEvent,
+  SchedulePrepared,
+  ScheduleReport,
+  Schedules,
+  SchedulesOptions,
+  ScheduleStore,
+  ScheduleTask,
+} from './agent/schedules.js'
+export {
+  readScheduleRecord,
+  SCHEDULE_CANCEL_TOOL,
+  SCHEDULE_DEFAULT_LIFE_MS,
+  SCHEDULE_LIST_TOOL,
+  SCHEDULE_MIN_STEP_MS,
+  SCHEDULE_SET_TOOL,
+} from './agent/schedules-shared.js'
+export type {
+  ScheduleAction,
+  ScheduleError,
+  ScheduleOutcome,
+  ScheduleRecord,
+  ScheduleToolResult,
+  ScheduleView,
+} from './agent/schedules-shared.js'
+export type { ScheduleWhen } from './agent/schedule-time-shared.js'
 // Undoing what a background task did.
 export {
   renderTaskUndo,
@@ -353,6 +396,7 @@ export type { Learning, LearningConfig, SaveSkillInput, SkillStore } from './lea
 
 // ── Config ───────────────────────────────────────────────────────────────────
 export {
+  compactionThresholdTokens,
   outputCapNotice,
   resolveBudgets,
   resolveConfig,
@@ -463,9 +507,18 @@ export type {
   IResolvedEgressPolicy,
   IWebFetchOptions,
 } from './tools/egress.js'
-export type { EgressSite } from './tools/site-consent.js'
+export type { EgressSite, SiteRunSource } from './tools/site-consent.js'
 // A site's own headers (`egress.siteHeaders`): access the library sends and the model never sees.
 export type { EgressSiteWrite, IEgressSiteHeaders, SiteHeadersSource } from './tools/site-keys.js'
+// Its rules, judged without throwing: for a settings form (also `./site-headers`, without the agent).
+export {
+  SITE_HEADERS_MAX,
+  SITE_HEADER_MAX_CHARS,
+  siteEntryProblem,
+  siteHeaderNameProblem,
+  siteHeaderValueProblem,
+  type SiteEntryProblem,
+} from './tools/site-keys.js'
 // Search: the web_search tool (the host's function, or Google Search via Gemini grounding through the guarded fetch).
 export {
   askDecisionModel,

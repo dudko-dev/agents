@@ -15,6 +15,8 @@ List<SlashCommand> chatCommands(AgentController controller, {Object? onDevice}) 
       args: 'required',
       argsHint: tr('chat.orchestrateHint'),
       examples: [tr('fl.cmd.example')],
+      // It sends a message: refused where one is (too many chats answering), the words kept.
+      startsRun: true,
       run: (task) async => controller.run(task, mode: 'orchestrator'),
     ),
 ];

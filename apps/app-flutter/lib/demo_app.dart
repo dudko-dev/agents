@@ -13,12 +13,16 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
 import 'dart:math' as math;
+import 'dart:ui' show AppExitResponse;
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent/host_settings.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:dudko_agent_flutter/voice_session.dart';
 import 'package:dudko_agent_sqlite/sql_tools.dart';
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb, visibleForTesting;
+import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -26,6 +30,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'app/about.dart';
 import 'app/controls.dart';
 import 'app/empty_state.dart';
+import 'app/fit_history.dart';
 import 'app/gateway_model.dart';
 import 'app/helpers.dart';
 import 'app/images.dart';
@@ -39,18 +44,31 @@ import 'app/roles_screen.dart';
 import 'app/runs.dart';
 import 'app/search.dart';
 import 'app/search_ui.dart';
+import 'app/thinking_levels.dart';
+import 'app/summariser.dart';
+import 'app/site_key_form.dart';
 import 'app/tools_ui.dart';
 import 'app/screens.dart';
 import 'app/solid.dart';
 import 'app/tune_screen.dart';
+import 'app/unwritten_claim.dart';
 import 'app/tuning.dart';
 import 'app/unavailable.dart';
 import 'app/unsaved.dart';
 import 'app/version_line.dart';
 import 'app/voice.dart';
 import 'app/voice_ui.dart';
+import 'engines/live_audio/live_audio.dart';
+import 'voice_chat/consent_dialog.dart';
+import 'voice_chat/conversation.dart';
+import 'voice_chat/logic.dart';
+import 'voice_chat/session.dart';
+import 'voice_chat/settings_block.dart';
+import 'voice_chat/turns.dart';
+import 'voice_chat/words.dart';
 import 'app/words.dart';
 import 'memory/cards.dart';
+import 'memory/lessons.dart';
 import 'memory/memory_section.dart';
 import 'memory/store.dart';
 import 'memory/tools.dart';
@@ -76,10 +94,12 @@ import 'search/device/platform.dart';
 import 'decisions/classifier.dart';
 import 'device_chat/built_in.dart';
 import 'device_chat/web_chat.dart';
+import 'decisions/decision_models.dart';
 import 'decisions/decision_ui.dart';
 import 'ondevice/device_option_picker.dart';
 import 'pictures/device_image_line.dart';
 import 'pictures/pictures.dart';
+import 'pictures/refused.dart';
 import 'pictures/pictures_ui.dart';
 import 'search/tools.dart';
 import 'self_settings.dart';
@@ -96,6 +116,7 @@ import 'settings/demo_settings.dart';
 import 'settings/look.dart';
 import 'settings/model_panel.dart';
 import 'settings/models.dart';
+import 'settings/site_keys.dart';
 import 'settings/sites.dart';
 import 'skills/import.dart';
 import 'skills/skills_section.dart';
@@ -142,6 +163,8 @@ class DemoDeps {
     this.capture,
     this.speechEngine,
     this.audioPlayer,
+    this.liveAudio,
+    this.talkPlayer,
     this.voiceWords,
     this.options = const {},
     this.linked = const {},
@@ -163,6 +186,7 @@ class DemoDeps {
     this.pictureModel,
     this.updater,
     this.webBuild,
+    this.askBeforeLeaving,
     this.appVersion,
     Distribution? distribution,
   }) : distribution = distribution ?? Distribution.current;
@@ -231,8 +255,8 @@ class DemoDeps {
   /// Dictation through the platform's speech recognition (null: the chat's default).
   final SpeechRecognizerLike Function()? recognizer;
 
-  /// The microphone for a voice message and for dictation through a provider (null: none here -
-  /// no voice-message button, dictation only by the platform's recognition).
+  /// The microphone for dictation through a provider (null: none here - dictation only by the
+  /// platform's recognition).
   final CreateAudioCapture? capture;
 
   /// Read aloud with the device's voices (null: none here - the chat offers a provider's voice).
@@ -240,6 +264,14 @@ class DemoDeps {
 
   /// Plays a provider's voice, one player per reading (null: no provider's voice here).
   final SpeechAudioPlayer Function()? audioPlayer;
+
+  /// The microphone and loudspeaker of a conversation by voice (null: the platform's,
+  /// `engines/live_audio/`).
+  final GeminiLiveAudio Function()? liveAudio;
+
+  /// Plays a provider's voice in a conversation, beside the open microphone (null:
+  /// [audioPlayer]).
+  final SpeechAudioPlayer Function()? talkPlayer;
 
   /// The words about the device's voices on this platform (null: the browser's).
   final DeviceVoiceWords? voiceWords;
@@ -250,6 +282,10 @@ class DemoDeps {
 
   /// The web build's page, for the look for a newer deployment (null off the web; a test's own).
   final WebBuild? webBuild;
+
+  /// The browser's question before the page goes (`app/leave.dart`): asked while the function
+  /// given says something would be lost. Null: none (a test's own).
+  final void Function()? Function(bool Function() losing)? askBeforeLeaving;
 
   /// The running version, for [updater] (a test's; null: the package's own).
   final Future<String> Function()? appVersion;
@@ -399,7 +435,6 @@ class DemoAppState extends State<DemoApp> {
   /// SQL tables (`run_sql`, `sql_tables`, `sql_load_file` on the workspace): one in-memory
   /// database per run, ended when the run ends (the app's `SqlSessions.closeAll`).
   late final SqlToolSet _sql = createSqlTools(worker: sqlWorker(), files: _files);
-  bool _wasRunning = false;
 
   /// The runs going on: what is one run's is kept there, not here.
   late final _runs = AppRuns(ended: _runEnded);
@@ -456,6 +491,10 @@ class DemoAppState extends State<DemoApp> {
   /// The screens open above home, the top one last.
   List<AppScreenEntry> _stack = const [];
   late final AppLifecycleListener _lifecycle;
+  void Function()? _stopAskingToLeave;
+
+  /// The chats being answered when the controller last told.
+  int _wasAnswering = 0;
 
   /// Settings' tab.
   String _tab = 'providers';
@@ -465,6 +504,9 @@ class DemoAppState extends State<DemoApp> {
 
   /// The searches that did not run, per run: said under its answer.
   final Map<String, List<SearchFailure>> _searchFailures = {};
+
+  /// By run: why its pictures were not made.
+  final Map<String, Set<String>> _imageRefusals = {};
 
   /// The models the key could not use, per run (`useUnavailableRun`).
   final Map<String, List<UnavailableModel>> _unavailable = {};
@@ -483,7 +525,30 @@ class DemoAppState extends State<DemoApp> {
   Set<String>? _savedKeys;
   bool _loaded = false;
 
-  AgentController? _controller;
+  AgentController? _agent;
+  AgentController? get _controller => _agent;
+  set _controller(AgentController? next) {
+    // Another chat's agent, or none: a voice mode held with this one ends first.
+    if (!identical(next, _agent)) {
+      _endTalk();
+      _endTurns();
+    }
+    _agent = next;
+  }
+
+  /// The model's memory with its view for a small window, and the chats' fitting to the run's
+  /// window (`app/fit_history.dart`).
+  late final FittingStore _memory = FittingStore(_deps.storage.context);
+  late final ChatFit _fit = ChatFit(_memory)..addListener(_fitChanged);
+
+  /// The roles the chat was last fitted for, and the ones before them: their Smart model is the
+  /// first to summarise.
+  RolePicks? _fitRoles, _fitBefore;
+
+  /// The config the agent was last given; the chat and whether it answered when last looked at.
+  AgentConfig? _lastConfig;
+  String? _fitChat;
+  bool _fitRunning = false;
 
   /// The chat's host of MCP Apps (`mcp_apps.dart`), for [_appHostOf] - an agent on this device.
   McpAppHost? _appHost;
@@ -529,6 +594,8 @@ class DemoAppState extends State<DemoApp> {
     builtinSkills: [for (final s in builtinSkills) s.name],
     readLast: () => readLastBackup(_deps.storage.settings),
     writeLast: (at) => writeLastBackup(_deps.storage.settings, at),
+    flush: _chatActions.save,
+    hold: _holdChats,
     onRestored: _restart,
     derive: _deps.backupDerive ?? deriveBackupKey,
   );
@@ -577,6 +644,14 @@ class DemoAppState extends State<DemoApp> {
   ModelChoice get choice => _choice;
   AgentController? get controller => _controller;
 
+  /// The conversation by voice of the chat shown, once it was offered (a test reads it).
+  @visibleForTesting
+  Conversation? get talk => _talk;
+
+  /// Voice turn by turn of the chat shown (a test reads it).
+  @visibleForTesting
+  TurnMode? get turns => _turns;
+
   ModelOption get _model =>
       _options.firstWhere((m) => m.id == _choice.id, orElse: () => _options.first);
 
@@ -587,11 +662,16 @@ class DemoAppState extends State<DemoApp> {
     super.initState();
     _stopHearingStorageFull = StorageFull.listen(_tellStorageFull);
     _lifecycle = AppLifecycleListener(
+      // Left for another app, or minimized: nothing goes on listening where the person cannot see
+      // it. A browser shows its own mark on a tab in the background, as for the web app.
+      onHide: kIsWeb ? null : _letMicrophoneGo,
       onResume: () {
         if (_loaded && _deps.listOnOpen) _refreshOld();
         if (_loaded) unawaited(_deps.mcp.retryFailed());
       },
+      onExitRequested: _quitAsked,
     );
+    _stopAskingToLeave = _deps.askBeforeLeaving?.call(_browserWouldAsk);
     _deps.mcp.addListener(_changed);
     if (_deps.mcp case final AppMcpServers mcp) mcp.askPlainHttp = _askPlainHttp;
     _deps.device?.addListener(_changed);
@@ -632,6 +712,7 @@ class DemoAppState extends State<DemoApp> {
     final moved = await migrateOwnServer(choice, keys: _keys, save: _store.saveModel);
     choice = moved?.choice ?? choice;
     final saved = await _readKeys();
+    final sites = await _readSiteKeys();
     await _listings.load();
     _listings
       ..useServers(choice.servers)
@@ -666,6 +747,7 @@ class DemoAppState extends State<DemoApp> {
       _settings = settings;
       _choice = choice;
       _savedKeys = saved;
+      _siteKeyHosts = sites;
       _loaded = true;
     });
     final mcpLoaded = _loadMcp();
@@ -1116,14 +1198,21 @@ class DemoAppState extends State<DemoApp> {
   /// helpers' (`ask_model`), web search's, your own server, the MCP servers switched on. A model
   /// on this device sends to nobody. The consent gate asks about each one not yet allowed.
   List<Recipient> _recipients() {
-    // Voice messages: an attached recording goes to the speech-to-text provider during the run -
-    // whatever the chat runs on, a model on this device too.
-    final stt = _settings.voiceMessages ? _sttChoice : null;
+    // An attached recording goes to the speech-to-text provider during the run - whatever the
+    // chat runs on, a model on this device too.
+    final stt = _sttChoice;
     if (_stage is OnDeviceLanguageModel) {
       return [if (stt != null) ?_recipientOf(stt.provider), if (_settings.mcp) ..._mcpRecipients()];
     }
     final m = _model;
     final providers = <String>{};
+    // A provider's decision model reads the message, the plan and the results so far.
+    if (_effect.decision) providers.add(_settings.decisionBy);
+    // Whoever writes the summaries reads the conversation.
+    if (_settings.summariser case final pick?
+        when _chatLists?.connected.contains(pick.provider) ?? false) {
+      providers.add(pick.provider);
+    }
     final roles = _roles;
     if (roles != null) {
       for (final t in tiers) {
@@ -1211,11 +1300,14 @@ class DemoAppState extends State<DemoApp> {
     return transcribeWith(model)(audio, lang: lang, signal: signal);
   }
 
+  // While a conversation by voice asks: its dialogs open under the finger that pressed Start.
+  bool _consentHeld = false;
+
   /// The consent dialog for [r] over whatever is open.
   Future<bool> _askConsent(Recipient r) async {
     final context = _navigator.currentContext;
     if (context == null || !mounted) return false;
-    return askConsent(context, r, openLink: _openLink);
+    return askConsent(context, r, openLink: _openLink, held: _consentHeld);
   }
 
   /// The saved MCP servers read and connected, and the build's own added. False when what was
@@ -1358,8 +1450,12 @@ class DemoAppState extends State<DemoApp> {
 
   Future<void> _keysChanged() async {
     final saved = await _readKeys();
+    final sites = await _readSiteKeys();
     if (!mounted) return;
-    setState(() => _savedKeys = saved);
+    setState(() {
+      _savedKeys = saved;
+      _siteKeyHosts = sites;
+    });
     _leaveKeyless();
     // A new key under the same ref: the agent is built again with it.
     _built = '';
@@ -1403,6 +1499,121 @@ class DemoAppState extends State<DemoApp> {
     old.dispose();
   }
 
+  // ── the chats being answered ──────────────────────────────────────────────
+
+  /// The chats answered on this device now, one waiting for the person among them: the one shown
+  /// and the ones left. (An agent on a server goes on without the app.)
+  int get _chatsAnswering {
+    final c = _controller;
+    if (c is! LocalAgentController) return 0;
+    return (c.value.isRunning ? 1 : 0) + c.value.chats.values.where(_goesOn).length;
+  }
+
+  static bool _goesOn(ChatActivity a) => a == ChatActivity.working || a == ChatActivity.waiting;
+
+  /// Every chat answered on this device is stopped; the chat hears what each had answered, and
+  /// saves it. (A controller's disposal does the same.) An agent on a server is not stopped: it
+  /// goes on without the app. The background tasks are stopped with them.
+  void _stopAllChats() {
+    _turns?.stop();
+    _talk?.stopTasks();
+    final c = _controller;
+    if (c is LocalAgentController) c.stopAll();
+  }
+
+  /// Every run of the chats on this device stopped, and waited for, the background tasks among
+  /// them: nothing of theirs is written after. (A tool that does not end by itself is not waited
+  /// for.)
+  Future<void> _stopChats() async {
+    final c = _controller;
+    if (c is! LocalAgentController) return;
+    final going = [
+      c.value.sessionId,
+      for (final e in c.value.chats.entries)
+        if (_goesOn(e.value)) e.key,
+    ];
+    final tasks = _talk?.taskBoard.ended();
+    _stopAllChats();
+    await Future.wait([
+      for (final id in going) c.stopSession(id),
+      ?tasks,
+    ]).timeout(const Duration(seconds: 10), onTimeout: () => const []);
+  }
+
+  /// Asks before the answers being written are stopped. True: go on.
+  Future<bool> _askToStop(String confirm, {String? title, String? text}) async {
+    final context = _navigator.currentContext;
+    if (context == null || !context.mounted) return false;
+    return confirmDialog(
+      context,
+      title: title ?? tr('fl.stop.title'),
+      text: text ?? tr('fl.stop.text'),
+      confirm: confirm,
+      danger: true,
+    );
+  }
+
+  /// A chat is answered on this device, or a background task goes.
+  bool get _working => _chatsAnswering > 0 || _tasksGo;
+
+  /// [text] of a dialog that stops the answers, saying so while one is being written.
+  String _andStops(String text) => _working ? '$text ${tr('fl.stop.also')}' : text;
+
+  /// Before a restore writes: asks while a chat is answered; then every chat is saved with what
+  /// it has, nothing of them is written any more, and every run is stopped. Returns what takes the
+  /// saves back, for a restore that wrote nothing; null when the person said no.
+  Future<void Function()?> _holdChats() async {
+    if (_working && !await _askToStop(tr('bk.restoreNow'))) return null;
+    await _chatActions.save();
+    final back = _chatActions.freeze();
+    await _stopChats();
+    return back;
+  }
+
+  /// A quit the system asks about (the window closed, the app's Quit): the person is asked while
+  /// something would be lost, and what the chats hold is saved before the app goes.
+  Future<AppExitResponse> _quitAsked() async {
+    // Already asking: that dialog's answer decides.
+    if (_askingToQuit) return AppExitResponse.cancel;
+    if (mounted && _loaded && _wouldLoseSomething()) {
+      _askingToQuit = true;
+      try {
+        final go = await _askToStop(
+          tr('fl.storage.quit'),
+          title: tr('fl.quit.title'),
+          text: tr('fl.quit.text'),
+        );
+        if (!go) return AppExitResponse.cancel;
+      } finally {
+        _askingToQuit = false;
+      }
+    }
+    await _endAndSave();
+    return AppExitResponse.exit;
+  }
+
+  /// The app is left: what answers is stopped, and every chat is written with what it has.
+  Future<void> _endAndSave() async {
+    _stopAllChats();
+    await _chatActions.save();
+  }
+
+  bool _askingToQuit = false;
+
+  /// "Delete everything" is under way.
+  bool _erasing = false;
+
+  /// The system's Back: a screen up; from the chat, out of the app - asked while a chat is
+  /// answered, since leaving ends it.
+  Future<void> _back() async {
+    if (_erasing) return;
+    if (_stack.isNotEmpty) return _leave();
+    if (await _askToStop(tr('fl.storage.quit'), title: tr('fl.leave.title'))) {
+      await _endAndSave();
+      await SystemNavigator.pop();
+    }
+  }
+
   void _embeddingModelChanged() {
     if (!mounted || !_loaded) return;
     setState(_settleSemantic);
@@ -1436,11 +1647,94 @@ class DemoAppState extends State<DemoApp> {
     _savedKeys ?? const {},
     modelWindow: _model.runtime == ModelRuntime.device ? _loader?.contextWindow : null,
     deviceDecisions: _deps.decisionModel?.status.ready ?? false,
-    stageProviders: switch (_roles) {
-      final roles? => {for (final t in tiers) roles[t].provider},
-      null => null,
-    },
+    decisionConnected: _decisionModelOf(_settings.decisionBy) != null,
   );
+
+  /// The decision model of [provider] here: its Decisions API's, or the model chosen of one of the
+  /// person's servers' listing. Null: not connected, or it offers none.
+  String? _decisionModelOf(String provider) {
+    if (!_cloudConnected.contains(provider)) return null;
+    if (decisionModels[provider] case final model?) return model;
+    if (!isServerProvider(provider)) return null;
+    final chosen = _settings.decisionModel;
+    final listed = _listings.of(provider)?.models ?? const <ModelInfo>[];
+    return listed.any((m) => m.id == chosen && canDecide(m)) ? chosen : null;
+  }
+
+  /// The chosen provider's decision model, asked only where the person allowed that provider to
+  /// receive their text (`_recipients` asks before a run). Null: none connected.
+  DecisionModel? _providerDecisions() {
+    final provider = _settings.decisionBy;
+    final model = _decisionModelOf(provider);
+    final to = model == null ? null : _recipientOf(provider);
+    if (model == null || to == null) return null;
+    return ProviderDecisions(
+      name: '$provider:$model',
+      allowed: () => _consent.has(to),
+      build: () => _buildDecisions(provider, model),
+    );
+  }
+
+  /// The core's decision model of [provider], with its key as the vault holds it now.
+  Future<DecisionModel> _buildDecisions(String provider, String model) async {
+    final spec = _specOn(provider, model);
+    if (spec == null) throw StateError('decisionModel: the provider is not connected');
+    if (_serverOn(provider) != null) {
+      // The person's own server: its key and headers are added at the call (`ServerCalls`).
+      return (await resolveDecisionModel(
+        DecisionModelSpec(
+          providerType: 'openai-compatible',
+          model: model,
+          baseURL: spec.baseURL,
+          headers: spec.headers,
+          allowPrivateNetwork: true,
+          httpClient: _decisionClient,
+        ),
+      ))!;
+    }
+    final ref = spec.credentialRef!;
+    final key = await _keys.keyFor(ref, providerType: spec.providerType, baseURL: spec.baseURL);
+    if (key == null) throw StateError('decisionModel: the provider is not connected');
+    return (await resolveDecisionModel(
+      DecisionModelSpec(
+        providerType: provider,
+        model: model,
+        credentialRef: ref,
+        // OpenRouter's Decisions API is on another path of its host than its chat models.
+        baseURL: spec.baseURL?.replaceFirst(RegExp(r'/api/v1/?$'), '/api/alpha'),
+        headers: spec.headers,
+        httpClient: _decisionClient,
+      ),
+      MapCredentialStore({ref: key}),
+    ))!;
+  }
+
+  late final http.Client _decisionClient = _serverCalls(_deps.modelClient ?? http.Client());
+
+  /// Who answers the decisions, chosen in Settings. A provider receives what it is asked about, so
+  /// it is allowed first - a no changes nothing. A server's model is one of its listing.
+  Future<void> _chooseDecisions(String by) async {
+    if (by != 'device') {
+      final to = _recipientOf(by);
+      if (to == null || !await _consentTo(to) || !mounted) return;
+    }
+    var model = '';
+    if (isServerProvider(by)) {
+      final listed = [for (final o in _serverDecisionModels(by)) o.value];
+      model = listed.contains(_settings.decisionModel)
+          ? _settings.decisionModel
+          : listed.firstOrNull ?? '';
+    }
+    _update({'decisionBy': by, 'decisionModel': model});
+  }
+
+  /// A server's models that can answer the decisions.
+  List<SelectOption<String>> _serverDecisionModels(String provider) => !isServerProvider(provider)
+      ? const []
+      : [
+          for (final m in _listings.of(provider)?.models ?? const <ModelInfo>[])
+            if (canDecide(m)) SelectOption(m.id, m.label),
+        ];
 
   /// The model as the core takes it - or null while there is nothing to talk to (no key yet, no
   /// model loaded, no address).
@@ -1476,7 +1770,7 @@ class DemoAppState extends State<DemoApp> {
       base: AgentConfig(
         model: stage,
         credentials: _keys,
-        memory: _deps.storage.context,
+        memory: _memory,
         httpClient: _modelClient,
         // The workspace's tools: the agent reads what was attached and writes reports, pages
         // and data the person opens from the chat. Files off (Settings → Tools):
@@ -1488,30 +1782,46 @@ class DemoAppState extends State<DemoApp> {
           // SQL tables, unless switched off in Settings → Tools.
           if (_settings.runSql) ..._sql.tools,
           // Search my files and chats (read-only, on this device; the chat this run is in left out).
-          if (_settings.localSearch) ...createLocalSearchTools(_searchIndex),
+          if (_settings.localSearch)
+            ...createLocalSearchTools(_searchIndex, chatOf: () => _runs.current?.chat),
         }, on: _settings.workspace),
       ),
       settings: _settings,
       effect: _effect,
       choice: _choice,
-      notebook: _deps.storage.notebook,
+      notebook: _notebook,
       onDevice: onDevice,
       userSkills: _skills.skills,
       deviceDecisionModel: _deps.decisionModel?.decisionModel(),
       onAllowHost: _allowSite,
+      summariser: onDevice ? null : _summariserModel(),
+      providerDecisions: onDevice ? null : _providerDecisions(),
+      siteHeaders: [
+        for (final site in _sitesInUse)
+          siteHeadersOf(
+            site,
+            settings: () => (egress: _settings.egress, sites: _settings.siteKeys),
+            vault: _deps.vault,
+          ),
+      ],
     );
     // The classifier asked from now on: loaded at once, so the first question finds it ready.
     if (config.decision != null) _deps.decisionModel?.warm();
     if (!_settings.localSearch) unawaited(_searchIndex.clear());
     final noted = _settings.learning ? _withMemory(config) : config;
+    // The window the run is held to, known before its instructions are written: a small one gets
+    // the short ones (`forWindow`).
+    final roles = _roles;
+    final compact = isSmallWindow(_windowOf(config, onDevice ? null : roles));
     // The app's order: "How you compute" (only while the tools are there), the pictures (what
     // generate_image is, the drawing, the rules of Settings → Images), the line about searching
     // the files and chats, then the notes.
-    final searched = _withImages(_withLocalSearch(_withSiteQuestion(noted)));
+    final searched = _withImages(_withLocalSearch(compact ? noted : _withSiteQuestion(noted)));
     final compute = computeInstruction(
       runJs: _settings.runJs,
       runSql: _settings.runSql,
       files: _settings.workspace,
+      compact: compact,
     );
     final memory = _withFiles(
       _withSandbox(
@@ -1520,7 +1830,6 @@ class DemoAppState extends State<DemoApp> {
             : searched.copyWith(systemPrompt: [compute, ?searched.systemPrompt].join('\n')),
       ),
     );
-    final roles = _roles;
     // A model of the person's server answering alone calls tools as its form says.
     final single = !onDevice && _model.server?.nativeTools == false
         ? memory.copyWith(toolMode: 'prompted')
@@ -1529,11 +1838,108 @@ class DemoAppState extends State<DemoApp> {
     final withRoles = onDevice
         ? picked
         : ownServerConfig(picked, picks: roles, server: _model.server != null);
-    final withMcp = _settings.mcp ? _deps.mcp.applyTo(withRoles) : withRoles;
-    final full = onDevice ? withMcp : _withSearch(withMcp);
+    final withMcp = _settings.mcp ? _withoutBlocked(_deps.mcp.applyTo(withRoles)) : withRoles;
+    final full = forWindow(onDevice ? withMcp : _withSearch(withMcp));
     // The assistant changes the app's settings, each change asked (`self_settings.dart`); the
     // core keeps these tools from helpers.
-    return _settings.selfSettings ? full.copyWith(tools: {...?full.tools, ..._host.tools}) : full;
+    return _lastConfig = _settings.selfSettings
+        ? full.copyWith(tools: {...?full.tools, ..._host.tools})
+        : full;
+  }
+
+  /// What fitting the open chat to the run's window takes; null: nothing here to fit.
+  FitRequest? _fitRequest() {
+    final c = _controller;
+    final config = _lastConfig;
+    if (c is! LocalAgentController || config == null || c.value.sessionId.isEmpty) return null;
+    final roles = _roles;
+    if (_fitRoles case final was? when was.smart.key != roles?.smart.key) _fitBefore = was;
+    _fitRoles = roles;
+    final window = !_settings.autoCompact
+        ? null
+        : _settings.contextWindowTokens > 0
+        ? _settings.contextWindowTokens
+        : switch (_stage) {
+            final OnDeviceLanguageModel model => model.contextWindowTokens,
+            _ => knownRunWindow(roles),
+          };
+    final overhead = overheadTokens(config.systemPrompt ?? '');
+    final lists = _chatLists;
+    // Who may write the summary: a model of a known window whose provider the person allowed to
+    // receive their text.
+    Summariser? may(String provider, String id) {
+      final to = _recipientOf(provider);
+      if (to == null || !_consent.has(to)) return null;
+      final info = _listings.of(provider)?.models.where((m) => m.id == id).firstOrNull;
+      final window = info == null ? null : knownWindow(info);
+      if (window == null) return null;
+      return (
+        label: info!.label,
+        window: window,
+        model: () async {
+          final spec = _specOn(provider, id);
+          if (spec == null) return null;
+          return isGatewayProvider(provider)
+              ? _gatewayModel(spec, byHand: true, role: 'smart')
+              : await _modelOf(spec);
+        },
+      );
+    }
+
+    Summariser? largest(String provider) {
+      final models = eligibleModels(
+        provider,
+        _listings.of(provider)?.models ?? const [],
+      ).where((m) => !m.gone && knownWindow(m) != null);
+      if (models.isEmpty) return null;
+      final best = models.reduce((a, b) => knownWindow(b)! > knownWindow(a)! ? b : a);
+      return may(provider, best.id);
+    }
+
+    final before = _fitBefore?.smart;
+    final chosen = _settings.summariser;
+    return (
+      sessionId: c.value.sessionId,
+      window: window,
+      overhead: overhead,
+      ratio: window == null
+          ? defaultCompactionThresholdRatio
+          : thresholdShare(
+              config.copyWith(thinking: thinkingRunLevelOf(_thinkingLevel)),
+              window,
+              overhead,
+            ),
+      model: roles?.smart.model.label ?? _model.label,
+      onDevice: _model.runtime == ModelRuntime.device,
+      previous: before == null ? null : may(before.provider, before.model.id),
+      others: [for (final p in lists?.connected ?? const <String>[]) ?largest(p)],
+      chosen: chosen == null ? null : may(chosen.provider, chosen.id),
+    );
+  }
+
+  Future<void> _prepareFit() {
+    final request = _fitRequest();
+    return request == null ? Future.value() : _fit.prepare(request);
+  }
+
+  /// The open chat fitted once nothing answers in it (a switch of the models, a chat opened, a
+  /// run ended).
+  void _fitSoon() => scheduleMicrotask(() {
+    if (mounted && !(_controller?.value.isRunning ?? true)) unawaited(_prepareFit());
+  });
+
+  void _fitChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// The words "too small for this chat" for a model whose window cannot hold the open one.
+  bool _tooSmall(String provider, String id) {
+    final info = _listings.of(provider)?.models.where((m) => m.id == id).firstOrNull;
+    final window = info == null ? null : knownWindow(info);
+    final config = _lastConfig;
+    if (window == null || _fit.size <= 0 || config == null) return false;
+    final overhead = overheadTokens(config.systemPrompt ?? '');
+    return !historyFits(_fit.size, window, overhead, thresholdShare(config, window, overhead));
   }
 
   /// The app as the declaration reads and changes it (`self_settings.dart`).
@@ -1608,6 +2014,13 @@ class DemoAppState extends State<DemoApp> {
     final run = _runs.current?.id;
     if (!mounted || run == null) return;
     setState(() => (_searchFailures[run] ??= []).add(failure));
+  }
+
+  /// A picture a provider did not make: under the answer of the run that asked for it.
+  void _imageRefused(String reason) {
+    final run = _runs.current?.id;
+    if (!mounted || run == null) return;
+    setState(() => (_imageRefusals[run] ??= {}).add(reason));
   }
 
   /// The connected provider a model call goes to, by the origin of its endpoint (its region's).
@@ -1805,10 +2218,18 @@ class DemoAppState extends State<DemoApp> {
       }
     }
     if (model == null) image = null;
-    // Voice messages: an audio attachment transcribed by the speech-to-text model first
+    // A provider's refusal is said under the answer; this device's model says its own.
+    if (model is ImageModel && !onDevice) {
+      model = WatchedImageModel(
+        model,
+        ownServer: isServerProvider(image!.provider),
+        onRefused: _imageRefused,
+      );
+    }
+    // Attached audio is transcribed by the speech-to-text model first
     // (`media.transcriptionModel`), its key read from the vault bound to its provider at each call.
-    final stt = _settings.voiceMessages ? _sttChoice : null;
-    final deviceStt = _settings.voiceMessages ? _deviceStt : null;
+    final stt = _sttChoice;
+    final deviceStt = _deviceStt;
     final transcription = deviceStt != null
         ? deviceStt.transcriptionModel(() => _settings.lang)
         : stt == null
@@ -1905,8 +2326,8 @@ class DemoAppState extends State<DemoApp> {
   }
 
   String _sttKey() {
-    if (_settings.voiceMessages && _deviceStt != null) return 'device/${_deviceStt!.model.id}';
-    final t = _settings.voiceMessages ? _sttChoice : null;
+    if (_deviceStt case final device?) return 'device/${device.model.id}';
+    final t = _sttChoice;
     return t == null ? 'off' : '${t.provider}/${t.modelId}';
   }
 
@@ -2039,6 +2460,49 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
+  /// The hosts that have their values in the vault (a site restored without its key has none).
+  Set<String> _siteKeyHosts = const {};
+
+  /// The sites whose headers an agent is given: reading on, the values here.
+  List<SiteKeyRecord> get _sitesInUse => _settings.egress
+      ? [
+          for (final k in _settings.siteKeys)
+            if (_siteKeyHosts.contains(k.host)) k,
+        ]
+      : const [];
+
+  Future<Set<String>> _readSiteKeys() =>
+      siteKeyHosts(_deps.vault).catchError((Object _) => <String>{});
+
+  /// A site the person set up: its values first, so that the settings never name a key that is
+  /// not there, then what of it is not secret. A run that goes on keeps its agent.
+  Future<void> _saveSite(SiteKeyRecord record, Map<String, String> values) async {
+    await setSiteHeaders(_deps.vault, record.host, values);
+    if (!mounted) return;
+    final now = _settings.siteKeys;
+    final there = now.any((k) => k.host == record.host);
+    _siteKeyHosts = {..._siteKeyHosts, record.host};
+    _update({
+      'siteKeys': [
+        for (final k in now) (k.host == record.host ? record : k).toJson(),
+        if (!there) record.toJson(),
+      ],
+    });
+  }
+
+  /// A site's access taken away: the record first - from then on nothing is sent, also by a run
+  /// that goes on -, then the values.
+  Future<void> _removeSite(String host) async {
+    _siteKeyHosts = {..._siteKeyHosts}..remove(host);
+    _update({
+      'siteKeys': [
+        for (final k in _settings.siteKeys)
+          if (k.host != host) k.toJson(),
+      ],
+    });
+    await deleteSiteHeaders(_deps.vault, host);
+  }
+
   /// The hosts "Always" saved in this app's life: see [_takenBack].
   final _allowedHere = <String>{};
 
@@ -2101,6 +2565,107 @@ class DemoAppState extends State<DemoApp> {
   }
 
   /// A note the assistant kept, changed or forgot: the package's card with Undo.
+  /// On the web only: what a site that lets no browser in looks like, said in words.
+  Widget? _siteBlockedNote(ToolCallView call) {
+    if (!kIsWeb) return null;
+    final blocked = blockedSite(
+      name: call.name,
+      input: call.input,
+      output: call.output,
+      ok: call.ok,
+      keys: _settings.siteKeys,
+    );
+    return blocked == null
+        ? null
+        : SiteBlockedNote(
+            key: ValueKey('site-blocked-${blocked.host}'),
+            host: blocked.host,
+            write: blocked.write,
+          );
+  }
+
+  /// An MCP tool set to "Block" is not offered to the model at all (the web app's
+  /// `withoutBlocked`); its rule stays in the consent gate, for an MCP App's calls.
+  AgentConfig _withoutBlocked(AgentConfig config) {
+    final mcp = _deps.mcp;
+    final offered = mcp.tools;
+    final blocked = {
+      for (final MapEntry(:key, :value) in mcp.toolRules.entries)
+        if (value == ToolPermission.deny && offered.containsKey(key)) key,
+    };
+    if (blocked.isEmpty) return config;
+    return config.copyWith(
+      tools: {
+        for (final MapEntry(:key, :value) in (config.tools ?? const {}).entries)
+          if (!blocked.contains(key)) key: value,
+      },
+    );
+  }
+
+  UndoSkillStore? _lessonStore;
+
+  /// The notebook the agent writes to, with what the chat's lesson cards need.
+  UndoSkillStore get _notebook {
+    final under = _deps.storage.notebook;
+    final made = _lessonStore;
+    if (made != null && identical(made.notebook, under)) return made;
+    return _lessonStore = UndoSkillStore(
+      under,
+      _deps.storage.settings,
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+  }
+
+  /// A lesson the assistant wrote down, wrote again or forgot: the card of a note, under the
+  /// lessons' own words, with Undo.
+  Widget? _lessonCard(BuildContext context, AgentController c, ToolCallView call) {
+    final event = lessonEventOf(call);
+    if (event == null) return null;
+    final notebook = _notebook..read();
+    final state = notebook.stateOf(event);
+    final key = 'lesson:${event.kind.name}:${event.name}:${event.content}';
+    return AgentLabelsScope(
+      key: ValueKey('lesson-card-${event.kind.name}:${event.name}'),
+      labels: AgentLabels.of(context).withOverrides({
+        'memorySaved': tr('mem.lessonSaved'),
+        'memoryUpdated': tr('mem.lessonUpdated'),
+        'memoryForgotten': tr('mem.lessonForgotten'),
+      }),
+      child: MemoryCard(
+        kind: event.kind,
+        text: notebook.textOf(event),
+        undone: state == UndoState.undone,
+        problem: _undoProblems[key],
+        onUndo: state != UndoState.can
+            ? null
+            : () async {
+                String? problem;
+                try {
+                  problem = switch (await notebook.undo(event)) {
+                    LessonUndo.done => null,
+                    LessonUndo.full => tr('mem.err.lessonsFull'),
+                    LessonUndo.gone => tr('mem.err.lessonChanged'),
+                  };
+                  if (c is LocalAgentController) await c.reloadLearnedSkills();
+                } catch (_) {
+                  problem = tr('mem.err.failed');
+                }
+                if (!mounted) return null;
+                setState(() {
+                  if (problem == null) {
+                    _undoProblems.remove(key);
+                  } else {
+                    _undoProblems[key] = problem;
+                  }
+                });
+                return null;
+              },
+      ),
+    );
+  }
+
   Widget? _memoryCard(ToolCallView call) {
     final event = memoryEventOf(call);
     if (event == null) return null;
@@ -2226,6 +2791,15 @@ class DemoAppState extends State<DemoApp> {
     }
   }
 
+  /// The window a run of [config] is held to: the person's own, else the smallest of the roles'
+  /// models ([_withRoles]).
+  int? _windowOf(AgentConfig config, RolePicks? roles) {
+    final window = roles == null || _settings.contextWindowTokens > 0
+        ? 0
+        : windowOfModels([roles.smart.model, roles.medium.model, roles.cheap.model]);
+    return window > 0 ? window : config.compaction?.contextWindowTokens;
+  }
+
   /// The roles as the app gives them to the core (`agent/build.ts`): Balanced runs the steps,
   /// Smart plans and answers; with more than one model, Fast is the light executor and Smart the
   /// strong one, with escalation. Each model with ITS provider's key, bound to its endpoint.
@@ -2237,8 +2811,9 @@ class DemoAppState extends State<DemoApp> {
       config,
       picks: roles,
       tunings: _listings.tunings,
+      roleTuning: _settings.roleTuning,
       window: window > 0 ? window : null,
-      chatThinking: _settings.thinking != 'off',
+      chatThinking: _thinkingLevel != 'auto',
     );
     // A role that calls tools through instructions makes the run prompted: the core's tool mode
     // is one per run (`runFacts().prompted`).
@@ -2256,6 +2831,8 @@ class DemoAppState extends State<DemoApp> {
           : CompactionConfig(
               auto: _settings.autoCompact,
               contextWindowTokens: window,
+              thresholdRatio: config.compaction?.thresholdRatio,
+              model: config.compaction?.model,
               keepRecentTurns: 4,
             ),
       clear: {if (roles.distinct <= 1) 'executorTiers'},
@@ -2267,6 +2844,54 @@ class DemoAppState extends State<DemoApp> {
   List<HelperProfile> get _helperProfiles {
     final input = _rolesInput;
     return input == null ? const [] : helperProfiles(input.listings, _nameOf);
+  }
+
+  /// The model of Settings → Models → Advanced that writes the summaries; null: the answering one
+  /// (Auto), also when the chosen one's provider is not connected any more. It is asked only
+  /// where the person allowed that provider to receive their text (`_recipients` asks before a
+  /// run).
+  LanguageModel? _summariserModel() {
+    final pick = _settings.summariser;
+    if (pick == null || !(_chatLists?.connected.contains(pick.provider) ?? false)) return null;
+    final spec = _specOn(pick.provider, pick.id);
+    final to = _recipientOf(pick.provider);
+    if (spec == null || to == null) return null;
+    return SummaryModel(
+      spec: spec,
+      allowed: () => _consent.has(to),
+      build: () async => isGatewayProvider(pick.provider)
+          ? _gatewayModel(spec, byHand: true, role: 'smart')
+          : await _modelOf(spec),
+    );
+  }
+
+  /// The connected chat models, as the roles list them.
+  List<SummariserOption> get _summarisers {
+    final lists = _chatLists;
+    if (lists == null) return const [];
+    final chosen = _settings.summariser;
+    return [
+      for (final p in lists.connected)
+        for (final row in chatListOf(
+          p,
+          _listings.of(p)!.models,
+          showAll: false,
+          keep: [if (chosen?.provider == p) chosen!.id],
+        ))
+          (model: (provider: p, id: row.model.id), label: row.model.label, provider: _nameOf(p)),
+    ];
+  }
+
+  /// The summariser chosen in Settings; null: Auto. Its provider receives the conversation, so it
+  /// is allowed first - a no changes nothing.
+  Future<void> _chooseSummariser(RoleModel? model) async {
+    if (model != null) {
+      final to = _recipientOf(model.provider);
+      if (to == null || !await _consentTo(to) || !mounted) return;
+    }
+    _update({
+      'summariser': model == null ? '' : storedModels([model]).first,
+    });
   }
 
   /// [config] with `ask_model`: the run's workspace tools as the helpers' host tools (each call
@@ -2282,6 +2907,7 @@ class DemoAppState extends State<DemoApp> {
         ...createFileTools(_files),
         if (_settings.runSql) ..._sql.tools,
       }, on: _settings.workspace),
+      perRun: _settings.helpersPerRun,
       httpClient: _modelClient,
     );
     if (tool == null) return config;
@@ -2428,7 +3054,7 @@ class DemoAppState extends State<DemoApp> {
     // None of the server's models in use can answer (not chosen yet, or switched off): the agent
     // built on one of them before is not asked again.
     if (stage == null && _activeId == model.id && _chatWaitsOn != null) {
-      if (_controller?.value.isRunning ?? false) {
+      if ((_controller?.value.isRunning ?? false) || _working) {
         _pending = true;
         return;
       }
@@ -2448,6 +3074,7 @@ class DemoAppState extends State<DemoApp> {
               '|search${_searchKey()}'
               '|js${_settings.runJs}|sql${_settings.runSql}|files${_settings.workspace}'
               '|not$_takenBack'
+              '|keys${[for (final k in _sitesInUse) '${k.host}${k.write ? '*' : ''}'].join(',')}'
               '|self${_settings.selfSettings ? '$appLanguage/${_settings.selfSettingsOff.join(',')}' : 'off'}'
               '|img${_imageKey()}|stt${_sttKey()}'
               '|${identityHashCode(stage is OnDeviceLanguageModel ? stage : model.id)}';
@@ -2460,6 +3087,7 @@ class DemoAppState extends State<DemoApp> {
           _pending = false;
           current.update(_configFor(stage));
           if (_activeId != model.id) setState(() => _activeId = model.id);
+          _fitSoon();
         }
       }
     } else {
@@ -2476,10 +3104,13 @@ class DemoAppState extends State<DemoApp> {
         autoStart: stage != null,
         createAgentWith: _deps.createAgentWith,
         pageContextOptions: _pageContext,
+        // A chat goes on answering while another is read.
+        backgroundRuns: const BackgroundRuns(),
       );
       _built = stage == null ? '' : key;
       _activeId = stage == null ? null : model.id;
       _swap(created, source: null);
+      _fitSoon();
     }
     _live();
   }
@@ -2495,12 +3126,29 @@ class DemoAppState extends State<DemoApp> {
     old?.dispose();
   }
 
+  /// The chat's thinking by the roles' models; null where they say nothing (an agent on a
+  /// server, a list not read yet): every level is offered.
+  ChatThinking? get _chatThinking {
+    final stored = controllerThinkingOf(_settings.thinking);
+    if (_model.runtime == ModelRuntime.device) return chatThinkingOf(const [], stored);
+    final roles = _roles;
+    return roles == null ? null : chatThinkingOf(chatThinkingLevels(roles), stored);
+  }
+
+  /// The level the next run is given.
+  ThinkingChoice get _thinkingLevel =>
+      _chatThinking?.level ?? controllerThinkingOf(_settings.thinking);
+
+  /// The level the controller was last given: a change from it is the chat's own.
+  String? _liveThinking;
+
   /// The consent mode and the thinking level: applied at once, mid-run even.
   void _live() {
     final c = _controller;
     if (c == null) return;
     if (c.value.approvalMode != _settings.approvalMode) c.setApprovalMode(_settings.approvalMode);
-    final thinking = controllerThinkingOf(_settings.thinking);
+    final thinking = _thinkingLevel;
+    _liveThinking = thinking;
     if (c.value.thinking != thinking) c.setThinking(thinking);
   }
 
@@ -2514,31 +3162,85 @@ class DemoAppState extends State<DemoApp> {
     if (mode != _settings.approvalMode && approvalModes.contains(mode)) {
       patch['approvalMode'] = mode;
     }
-    final thinking = switch (c.value.thinking) {
-      'auto' => 'off',
-      'off' => 'none',
-      final level => level,
-    };
-    if (thinking != _settings.thinking && settingsThinkingChoices.contains(thinking)) {
+    final thinking = settingsThinkingOf(c.value.thinking);
+    // Only a level the chat itself chose: the level kept is not overwritten by the one a run
+    // fell back to.
+    if (_liveThinking != null &&
+        c.value.thinking != _liveThinking &&
+        thinking != _settings.thinking &&
+        settingsThinkingChoices.contains(thinking)) {
+      _liveThinking = c.value.thinking;
       patch['thinking'] = thinking;
     }
     if (patch.isNotEmpty) _update(patch, apply: false);
     _drawMenu();
-    if (_pending && !c.value.isRunning) scheduleMicrotask(_apply);
+    final running = c.value.isRunning;
+    if (c.value.sessionId != _fitChat || (_fitRunning && !running)) _fitSoon();
+    _fitChat = c.value.sessionId;
+    _fitRunning = running;
+    // A new level of the chip rebuilds too: the config carries the roles' and the models' own
+    // thinking only while the chip is at its default.
+    if (patch.containsKey('thinking') || (_pending && !c.value.isRunning)) {
+      scheduleMicrotask(_apply);
+    }
+    final answering = (c.value.isRunning ? 1 : 0) + c.value.chats.values.where(_goesOn).length;
     // A run ended. A chat saved, a file written: search by meaning makes the vectors of what
     // changed. (What was the run's own is taken up in `_runEnded`.)
-    if (_wasRunning && !c.value.isRunning) _searchIndex.kick();
-    _wasRunning = c.value.isRunning;
+    if (answering < _wasAnswering) _searchIndex.kick();
+    // The system's Back is the app's to answer while a chat is answered (`build`).
+    if ((answering > 0) != (_wasAnswering > 0)) setState(() {});
+    _wasAnswering = answering;
   }
 
-  void _update(Map<String, Object?> patch, {bool apply = true}) {
+  void _update(Map<String, Object?> patch, {bool apply = true, bool asked = false}) {
+    // Without saved chats no other chat can be opened: what goes on there, its background tasks
+    // too, and what is typed there, is asked about first.
+    final others =
+        (_controller?.value.chats.values.any(_goesOn) ?? false) ||
+        (_talk?.tasksElsewhere.isNotEmpty ?? false);
+    if (patch['history'] == false &&
+        _settings.history &&
+        !asked &&
+        (others || _chatActions.hiddenDrafts)) {
+      unawaited(_updateAfterAsking(patch, apply: apply, stops: others));
+      return;
+    }
     // The index off turns search by meaning off too (the app's rule).
     if (patch['localSearch'] == false) patch = {...patch, 'semanticSearch': false};
     final lang = _settings.lang;
     setState(() => _settings = _settings.update(patch));
     if (_settings.lang != lang) _rebuildAll();
     unawaited(_store.save(_settings));
+    // Switched off in Settings: what goes on ends - but its tasks, listed until they are over.
+    if (!_settings.voiceChat) {
+      if (_tasksGo) {
+        _talk?.stop();
+      } else {
+        _endTalk();
+      }
+    }
     if (apply) _apply();
+  }
+
+  Future<void> _updateAfterAsking(
+    Map<String, Object?> patch, {
+    required bool apply,
+    required bool stops,
+  }) async {
+    final go = stops
+        ? await _askToStop(tr('device.continue'), text: tr('fl.stop.history'))
+        // Nothing answers elsewhere: only what is typed there goes.
+        : await _askToStop(
+            tr('device.continue'),
+            title: tr('fl.drop.title'),
+            text: tr('fl.drop.text'),
+          );
+    if (!go || !mounted) return;
+    // The list is still there: each chat left is told what its run has answered, and saves it.
+    // The one shown goes on.
+    _controller?.stopHiddenChats();
+    _talk?.stopTasksElsewhere();
+    _update(patch, apply: apply, asked: true);
   }
 
   /// The old database could not be moved to the new store on this launch: the app runs on the old
@@ -2586,6 +3288,8 @@ class DemoAppState extends State<DemoApp> {
         if (!mounted || tag != _settings.lang || !appLanguageLoaded(tag)) return;
         setState(() {});
         _rebuildAll();
+        // The agent too: its cards of "App settings" speak the language that was just read.
+        _apply();
       }),
     );
   }
@@ -2608,15 +3312,27 @@ class DemoAppState extends State<DemoApp> {
       installer: installer,
       records: _deps.storage.settings,
       currentVersion: _deps.appVersion ?? () async => (await PackageInfo.fromPlatform()).version,
-      busy: _wouldLoseSomething,
+      busy: _wouldInterrupt,
       quit: _quitForUpdate,
     );
   }
 
-  /// Whether quitting now would lose something: a run, a model half downloaded, anything typed or
-  /// attached and not sent.
+  /// A conversation by voice, or voice turn by turn, holds the microphone.
+  bool get _talking => (_talk?.active ?? false) || (_turns?.active ?? false);
+
+  /// Whether what the app does by itself - an update, a newer web build - has to wait: something
+  /// would be lost, a voice mode is on, or an answer is on the screen as it comes from a server.
+  bool _wouldInterrupt() =>
+      _talking || (_controller?.value.isRunning ?? false) || _wouldLoseSomething();
+
+  /// Whether the browser asks before the page goes: not after the person's own Reload.
+  bool _browserWouldAsk() => !(_webUpdate?.leaving ?? false) && (_talking || _wouldLoseSomething());
+
+  /// Whether quitting now would lose something: a chat being answered on this device (any of
+  /// them; an agent on a server goes on without the app), a background task, a model half
+  /// downloaded, anything typed or attached and not sent (in any chat).
   bool _wouldLoseSomething() {
-    if (_controller?.value.isRunning ?? false) return true;
+    if (_working) return true;
     if (_unsaved.any) return true;
     if (_deps.models?.device.loading ?? false) return true;
     for (final c in <DeviceFilesController?>[
@@ -2646,7 +3362,7 @@ class DemoAppState extends State<DemoApp> {
   /// Whether loading the web page again would lose something: what quitting would
   /// ([_wouldLoseSomething]), a dialog or a menu that is open, or anything typed in any field.
   bool _reloadWouldLose() {
-    if (_wouldLoseSomething()) return true;
+    if (_wouldInterrupt()) return true;
     if (_navigator.currentState?.canPop() ?? false) return true;
     // A field no form tells of ([_unsaved]): asked where it is, as the message box is.
     var typed = false;
@@ -2665,10 +3381,9 @@ class DemoAppState extends State<DemoApp> {
     return typed;
   }
 
-  /// The chat's saves go one behind another, so reading the chat waits for the last of them.
+  /// Every chat written, the ones answered unseen among them.
   Future<void> _chatSaved() async {
-    final chat = _controller?.value.sessionId ?? '';
-    if (chat.isNotEmpty) await _chats.get(chat);
+    await _chatActions.save();
   }
 
   /// Quits for an update: the chat saved, then the helper is told to go on, the storage is closed
@@ -2836,11 +3551,18 @@ class DemoAppState extends State<DemoApp> {
             }
           case 'model':
             final roles = row.tiers ?? const [];
+            // What is known to be missing for this chat (the web app's `caveats`).
+            final notes = [
+              ...roles.map(tierName),
+              if (unfitReason(row.provider!, row.model!) case final why?) whyText(why),
+              if (_tooSmall(row.provider!, row.model!.id)) tr('chat.tooSmall'),
+              if (!row.model!.tools) tr('chat.noToolCalls'),
+            ];
             options.add(
               ComposerModelOption(
                 id: row.id,
                 label: row.model!.label,
-                group: roles.isEmpty ? null : roles.map(tierName).join(' · '),
+                group: notes.isEmpty ? null : notes.join(' · '),
                 section: several ? _nameOf(row.provider!) : null,
               ),
             );
@@ -2905,16 +3627,28 @@ class DemoAppState extends State<DemoApp> {
       case 'auto' || 'across':
         _useAuto(across: q.kind == 'across');
       case 'model':
+        _usedModel(q.choice!);
         _useChatModel(q.choice!);
       default:
         return;
     }
   }
 
+  /// A model the person chose, for the chat or for a role: the picker's recent ones, it first.
+  void _usedModel(RoleModel model) => _update({
+    'recentModels': storedModels(withRecent(_settings.recentModels, model, recentMax)),
+  }, apply: false);
+
   /// Auto, or Auto across providers.
   void _useAuto({required bool across}) {
     unawaited(_listings.setAuto(across: across));
     _toListed(null);
+  }
+
+  /// A role's model picked on the roles' screen; null: Automatic.
+  void _chooseRole(String tier, RoleModel? model) {
+    if (model != null) _usedModel(model);
+    unawaited(_listings.choose(tier, model));
   }
 
   /// One model for everything.
@@ -2935,6 +3669,33 @@ class DemoAppState extends State<DemoApp> {
   /// Connect to an agent on a server at [address] (a test calls it: a store build never does).
   @visibleForTesting
   void connectServer(String address) => _connectServer(address);
+
+  /// The person picks a server to answer: the agent on this device goes, and with it what it
+  /// answers and what is typed in the chats not shown - asked first. (Neither: all at once.)
+  Future<void> _useServer(String address) async {
+    final url = address.trim();
+    final stops = _working;
+    final drops = _chatActions.hiddenDrafts;
+    if ((stops || drops) && serverOriginOf(url) != null) {
+      final go = await _askToStop(
+        tr('set.connect'),
+        title: stops ? null : tr('fl.drop.title'),
+        text: [if (stops) tr('fl.stop.text'), if (drops) tr('fl.drop.text')].join(' '),
+      );
+      if (!go || !mounted) return;
+    }
+    if (_choice.id != serverModelOptionId) _selectModel(serverModelOptionId);
+    if (url.isNotEmpty) _connectServer(url);
+  }
+
+  /// The server form's Connect: its screens close once the server is there.
+  Future<void> _serverPressed(String address) async {
+    // The person's own press: the address is theirs now, a link's too.
+    _link = null;
+    unawaited(_store.saveModel(_choice));
+    await _useServer(address);
+    if (mounted && _source != null) setState(() => _stack = []);
+  }
 
   void _connectServer(String address, {String? ask}) {
     // A store build never connects to an agent on a server (`distribution.dart`).
@@ -3003,8 +3764,12 @@ class DemoAppState extends State<DemoApp> {
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _screensKey.currentState?.push(
         MaterialPageRoute<void>(
-          builder: (_) =>
-              McpScreen(servers: _deps.mcp, tryAtStart: 'demo__$tryTool', callAtStart: call),
+          builder: (_) => McpScreen(
+            servers: _deps.mcp,
+            tryAtStart: 'demo__$tryTool',
+            callAtStart: call,
+            asks: (id) => _controller?.asksShownChat(id) ?? true,
+          ),
         ),
       ),
     );
@@ -3037,11 +3802,14 @@ class DemoAppState extends State<DemoApp> {
 
   @override
   void dispose() {
+    _endTalk(now: true);
+    _endTurns(now: true);
     _stopHearingStorageFull?.call();
     for (final t in _readTimers.values) {
       t.cancel();
     }
     _searchIndex.dispose();
+    _fit.dispose();
     _deps.mcp.removeListener(_changed);
     if (_deps.mcp case final AppMcpServers mcp when mcp.askPlainHttp == _askPlainHttp) {
       mcp.askPlainHttp = null;
@@ -3058,6 +3826,7 @@ class DemoAppState extends State<DemoApp> {
     }
     _deps.models?.device.removeListener(_changed);
     _lifecycle.dispose();
+    _stopAskingToLeave?.call();
     _updates?.removeListener(_drawMenu);
     _updates?.dispose();
     _webUpdate?.dispose();
@@ -3109,11 +3878,17 @@ class DemoAppState extends State<DemoApp> {
 
   Future<void> _menuPicked(String id) async {
     // A dialog waits for its answer: the menu does nothing under it.
-    if (!mounted || !_loaded || (_navigator.currentState?.canPop() ?? true)) return;
+    if (!mounted || !_loaded || _erasing || (_navigator.currentState?.canPop() ?? true)) return;
     switch (id) {
       case 'newChat':
         await _leave(all: true);
-        if (mounted && _stack.isEmpty) _chatActions.newChat();
+        if (mounted && _stack.isEmpty) {
+          // With no saved chats there is no way back to this one: its answer is stopped.
+          if (!_settings.history) _controller?.stop();
+          _chatActions.newChat();
+          // And its background tasks, for the same reason.
+          if (!_settings.history) _talk?.stopTasksElsewhere();
+        }
       case 'stop':
         _controller?.stop();
       case 'settings':
@@ -3358,11 +4133,12 @@ class DemoAppState extends State<DemoApp> {
     final go = await confirmDialog(
       context,
       title: tr('common.delete'),
-      text: tr('srv.removeConfirm', {'server': server.name}),
+      text: _andStops(tr('srv.removeConfirm', {'server': server.name})),
       confirm: tr('common.delete'),
       danger: true,
     );
     if (!go || !mounted) return;
+    _stopAllChats();
     try {
       await deleteServerSecrets(_keys, server);
     } catch (e) {
@@ -3412,8 +4188,7 @@ class DemoAppState extends State<DemoApp> {
   void _useProvider(DemoProvider p) {
     if (p.modelsIn(_options).any((m) => m.id == _choice.id)) return;
     if (p.kind == ProviderKind.backend) {
-      _selectModel(serverModelOptionId);
-      if (_choice.backend.trim().isNotEmpty) _connectServer(_choice.backend);
+      unawaited(_useServer(_choice.backend));
       return;
     }
     _selectModel(p.modelId);
@@ -3459,11 +4234,13 @@ class DemoAppState extends State<DemoApp> {
     final go = await confirmDialog(
       context,
       title: tr('set.remove'),
-      text: tr(gateway ? 'set.removeConfirm' : 'fl.removeKeyText', {'provider': p.name}),
+      text: _andStops(tr(gateway ? 'set.removeConfirm' : 'fl.removeKeyText', {'provider': p.name})),
       confirm: tr('set.remove'),
       danger: true,
     );
     if (!go || !mounted) return;
+    // A run keeps the agent it started with: none of them goes on with what is being removed.
+    _stopAllChats();
     if (gateway) return _removeGateway();
     if (p.kind == ProviderKind.backend) _disconnectServer();
     final ref = p.credentialRef;
@@ -3478,6 +4255,7 @@ class DemoAppState extends State<DemoApp> {
   Future<void> _restart() async {
     _disconnectServer();
     _link = null;
+    _lessonStore = null;
     await _facts.reload();
     await _skills.reload();
     if (!mounted) return;
@@ -3501,13 +4279,13 @@ class DemoAppState extends State<DemoApp> {
   /// The stored data goes FIRST, the keys and the MCP servers after it: what can fail halfway is
   /// the data (files that will not go), and a failure then leaves the keys where they are, the
   /// page as it was, and a question - not a page that looks emptied over data that is not. The
-  /// agent is let go before anything is removed: a run that was going cannot save its chat again
-  /// into what was just emptied.
+  /// chats' saves are stopped, every run is over and the agent is let go before anything is
+  /// removed: a run that was going cannot save its chat again into what was just emptied.
   Future<void> _deleteEverything(BuildContext context) async {
     final go = await confirmDialog(
       context,
       title: tr('set.deleteAll'),
-      text: tr('fl.deleteAllText'),
+      text: _andStops(tr('fl.deleteAllText')),
       confirm: tr('set.deleteAllGo'),
       danger: true,
       first: _deps.saveBackup == null
@@ -3518,6 +4296,20 @@ class DemoAppState extends State<DemoApp> {
             ),
     );
     if (!go || !mounted) return;
+    // No second press and no message from here on: a tool that does not end is waited for.
+    setState(() => _erasing = true);
+    try {
+      await _erase(context);
+    } finally {
+      if (mounted) setState(() => _erasing = false);
+    }
+  }
+
+  Future<void> _erase(BuildContext context) async {
+    // No chat is written from here on, and every run is over before anything is removed.
+    _chatActions.freeze();
+    await _stopChats();
+    if (!mounted) return;
     _disconnectServer();
     // A frame, so that what the agent held up (the chat and its binding) is let go too.
     await WidgetsBinding.instance.endOfFrame;
@@ -3625,6 +4417,7 @@ class DemoAppState extends State<DemoApp> {
   /// The page after everything was deleted: every store read again (empty), the settings back to
   /// their defaults.
   Future<void> _afterDeleteEverything() async {
+    _lessonStore = null;
     await _facts.reload();
     await _skills.reload();
     await _consent.load();
@@ -3646,6 +4439,7 @@ class DemoAppState extends State<DemoApp> {
       _stack = [];
       _tab = 'providers';
       _searchFailures.clear();
+      _imageRefusals.clear();
       _unavailable.clear();
     });
     await _store.save(_settings);
@@ -3702,7 +4496,16 @@ class DemoAppState extends State<DemoApp> {
       builder: (context, child) => Directionality(
         textDirection: appTextDirection(appLanguage),
         child: AgentLabelsScope(
-          labels: AgentLabels.forLocale(s.lang),
+          // The MCP panel in the web app's words.
+          labels: AgentLabels.forLocale(s.lang).withOverrides({
+            'mcpRemove': tr('mcp.remove'),
+            'mcpReadOnly': tr('mcp.readOnly'),
+            'mcpDestructive': tr('mcp.tool.destructive'),
+            'mcpPermission.default': tr('mcp.perm.mode'),
+            'mcpPermission.allow': tr('mcp.perm.allow'),
+            'mcpPermission.ask': tr('mcp.perm.ask'),
+            'mcpPermission.deny': tr('mcp.perm.deny'),
+          }),
           child: AgentChatThemeScope(
             theme: chat,
             child: DemoLookScope(
@@ -3718,24 +4521,37 @@ class DemoAppState extends State<DemoApp> {
       theme: ThemeData(colorScheme: colors, brightness: chat.brightness),
       // The system's Back (the Android gesture) goes one level up, as the Back button does.
       home: PopScope(
-        canPop: _stack.isEmpty,
+        canPop: _stack.isEmpty && !_working,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) unawaited(_leave());
+          if (!didPop) unawaited(_back());
         },
         child: Scaffold(
           backgroundColor: look.bg,
           body: !_loaded
               ? Center(child: CircularProgressIndicator(color: look.accent))
-              : Builder(builder: (context) => _screens(context, tokens)),
+              // Nothing is pressed or typed while everything is deleted.
+              : AbsorbPointer(
+                  absorbing: _erasing,
+                  child: ExcludeFocus(
+                    excluding: _erasing,
+                    child: Builder(builder: (context) => _screens(context, tokens)),
+                  ),
+                ),
         ),
       ),
     );
   }
 
+  Widget _legal() => LegalLinks(openLink: _openLink, support: !_deps.distribution.store);
+
   /// Home (the chat, or the start screen while nothing is connected) and the screens above it,
   /// one page each: the system's Back (the Android gesture, the iOS swipe) goes one level up, as
   /// the Back button does.
   Widget _screens(BuildContext context, Map<String, String> tokens) {
+    // A screen over the chat: a voice mode ends, its indicator would be hidden.
+    if (_stack.isNotEmpty && (_talk != null || _turns != null)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _letMicrophoneGo());
+    }
     final connected = _connected;
     final home = connected.isEmpty && _controller is! RemoteAgentController
         ? StartScreen(
@@ -3744,8 +4560,9 @@ class DemoAppState extends State<DemoApp> {
             onPick: _openConnect,
             tools: [_language(compact: true)],
             restore: _deps.pickBackup == null ? null : RestoreStart(deps: _backup),
+            legal: _legal(),
           )
-        : _chat(context, tokens);
+        : _talkLabels(context, _chat(context, tokens));
     final screens = Navigator(
       key: _screensKey,
       pages: [
@@ -3769,6 +4586,7 @@ class DemoAppState extends State<DemoApp> {
                     'models' => _rolesScreen(context, provider: e.provider),
                     'inuse' => _inUseScreen(context, e.provider!),
                     'pick' => _pickScreen(context),
+                    'role-pick' => _rolePickScreen(context, e.provider!),
                     'tune' => _tuneScreen(context, e.provider!),
                     _ => _connectScreen(context, e.provider!),
                   },
@@ -3788,7 +4606,9 @@ class DemoAppState extends State<DemoApp> {
     width: compact ? 132 : null,
     child: LanguageSelect(
       key: ValueKey(compact ? 'bar-lang' : 'select-lang'),
-      value: _settings.lang,
+      // Automatic: nothing kept, the device's language followed.
+      value: _settings.overrides['lang'] as String?,
+      detected: deviceLanguage(),
       names: appLocaleNames,
       onChanged: (v) => _update({'lang': v}),
     ),
@@ -3885,14 +4705,7 @@ class DemoAppState extends State<DemoApp> {
             deviceModels: _deps.models,
             onDeviceStart: _apply,
             serverConnected: _controller is RemoteAgentController,
-            onConnectServer: (address) {
-              // The person's own press: the address is theirs now, a link's too.
-              _link = null;
-              unawaited(_store.saveModel(_choice));
-              if (_choice.id != serverModelOptionId) _selectModel(serverModelOptionId);
-              _connectServer(address);
-              if (_source != null) setState(() => _stack = []);
-            },
+            onConnectServer: (address) => unawaited(_serverPressed(address)),
             onDisconnectServer: _disconnectServer,
             onOpenLink: _openLink,
             problem: _problem,
@@ -3999,26 +4812,10 @@ class DemoAppState extends State<DemoApp> {
       onClose: () => unawaited(_leave(all: true)),
       fill: input == null
           ? null
-          : ChatModelPicker(
-              sections: [
-                for (final p in input.connected)
-                  (
-                    provider: p,
-                    name: _nameOf(p),
-                    models: chatListOf(
-                      p,
-                      _listings.of(p)!.models,
-                      showAll: _showAll,
-                      keep: [if (chosen?.provider == p) chosen!.id],
-                    ),
-                  ),
-              ],
+          : _picker(
+              input.connected,
               value: chosen,
-              hidden: [
-                for (final p in input.connected) hiddenCountOf(p, _listings.of(p)!.models),
-              ].fold<int>(0, (a, b) => a + b),
-              showAll: _showAll,
-              onShowAll: (v) => setState(() => _showAll = v),
+              keep: {if (chosen != null) chosen.id},
               onPick: (choice) {
                 _quickSelect(quickModelId(choice));
                 setState(() => _stack = []);
@@ -4027,6 +4824,66 @@ class DemoAppState extends State<DemoApp> {
       children: [if (input == null) Lead(tr('fl.rolesNoProvider'))],
     );
   }
+
+  /// A role's model from the picker: [entry] is `tier|provider` (no provider: every connected
+  /// one). The pick is the role's choice, and one of the recent models.
+  Widget _rolePickScreen(BuildContext context, String entry) {
+    final [tier, only] = entry.split('|');
+    final input = _rolesInput;
+    final providers = [
+      for (final p in input?.connected ?? const <String>[])
+        if (only.isEmpty || p == only) p,
+    ];
+    final keep = {for (final c in input?.choices.values ?? const <RoleModel>[]) c.id};
+    return AppScreen(
+      key: ValueKey('role-pick-$tier'),
+      title: tierName(tier),
+      onBack: () => unawaited(_leave()),
+      onClose: () => unawaited(_leave(all: true)),
+      fill: providers.isEmpty
+          ? null
+          : _picker(
+              providers,
+              value: input!.choices[tier],
+              keep: keep,
+              onPick: (choice) {
+                _chooseRole(tier, choice);
+                unawaited(_leave());
+              },
+            ),
+      children: [if (providers.isEmpty) Lead(tr('fl.rolesNoProvider'))],
+    );
+  }
+
+  /// The picker over [providers]' models, [keep] listed whatever "Show all models" says.
+  Widget _picker(
+    List<String> providers, {
+    required RoleModel? value,
+    required Set<String> keep,
+    required ValueChanged<RoleModel> onPick,
+  }) => ChatModelPicker(
+    sections: [
+      for (final p in providers)
+        (
+          provider: p,
+          name: _nameOf(p),
+          models: chatListOf(p, _listings.of(p)!.models, showAll: _showAll, keep: keep),
+        ),
+    ],
+    value: value,
+    pinned: _settings.pinnedModels,
+    recent: _settings.recentModels,
+    onPin: (model) => _update({
+      'pinnedModels': storedModels(togglePin(_settings.pinnedModels, model, pinnedMax)),
+    }, apply: false),
+    hidden: [
+      for (final p in providers) hiddenCountOf(p, _listings.of(p)!.models),
+    ].fold<int>(0, (a, b) => a + b),
+    showAll: _showAll,
+    onShowAll: (v) => setState(() => _showAll = v),
+    onTune: _openTune,
+    onPick: onPick,
+  );
 
   /// [provider]: one provider's models; else every role, [about] the server whose models in use
   /// are shown there (the one just connected, else the chat's).
@@ -4056,11 +4913,15 @@ class DemoAppState extends State<DemoApp> {
             inUse: inUse,
             showAll: _showAll,
             onShowAll: (v) => setState(() => _showAll = v),
-            onChoice: (tier, c) => unawaited(_listings.choose(tier, c)),
+            onChoice: _chooseRole,
             onAcross: (v) => unawaited(_listings.setAcross(v)),
             listingLines: _listingLines(input),
             onContinue: done,
             onTune: _openTune,
+            onSearch: (tier) => _open2((name: 'role-pick', provider: '$tier|')),
+            roleTuning: _settings.roleTuning,
+            onThinking: (role, level) =>
+                _update({'roleTuning': withRoleThinking(_settings.roleTuning, role, level)}),
           )
         else
           ...providerModelsScreen(
@@ -4069,11 +4930,12 @@ class DemoAppState extends State<DemoApp> {
             input: input,
             inUse: inUse,
             showAll: _showAll,
-            onChoice: (tier, c) => unawaited(_listings.choose(tier, c)),
+            onChoice: _chooseRole,
             onRoles: () => _open2(const (name: 'tiers', provider: null)),
             listingLines: _listingLines(input, only: provider),
             onContinue: done,
             onTune: _openTune,
+            onSearch: (tier) => _open2((name: 'role-pick', provider: '$tier|$provider')),
           ),
       ],
     );
@@ -4084,15 +4946,17 @@ class DemoAppState extends State<DemoApp> {
   void _openTune(String provider, ModelInfo model) =>
       _open2((name: 'tune', provider: '$provider|${model.id}'));
 
-  /// What of the fine settings is baked into the agent: the roles' models' overrides, and
-  /// whether the chat's thinking chip overrides theirs.
+  /// What of the fine settings is baked into the agent: the roles' thinking, their models'
+  /// overrides, and whether the chat's thinking chip overrides both.
   String _tuneKey() {
     final roles = _roles;
-    if (roles == null || _listings.tunings.isEmpty) return '';
+    final levels = _settings.roleTuning;
+    if (roles == null || (_listings.tunings.isEmpty && levels.isEmpty)) return '';
     return [
       for (final t in tiers)
         jsonEncode(_listings.tunings[tuningKey(roles[t].provider, roles[t].model.id)]?.toJson()),
-      _settings.thinking != 'off',
+      jsonEncode(levels),
+      _thinkingLevel != 'auto',
     ].join(',');
   }
 
@@ -4321,6 +5185,31 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
+  /// Removing an MCP server asks, in the app's words; what answers is stopped with it.
+  Future<bool> _askRemoveMcp(BuildContext context, McpServerSpec server) async {
+    final go = await confirmDialog(
+      context,
+      title: tr('mcp.remove'),
+      text: _andStops(tr('mcp.removeConfirm', {'name': server.name})),
+      confirm: tr('mcp.remove'),
+      danger: true,
+    );
+    if (!go || !mounted) return false;
+    // A run keeps the agent it started with: none goes on with the server's tools.
+    _stopAllChats();
+    return true;
+  }
+
+  /// A server switched off or signed out closes its connection as removing it does: asked about
+  /// while something is answered, then every run is stopped, the background tasks by voice among
+  /// them.
+  Future<bool> _askCloseMcp(BuildContext context, McpServerSpec server) async {
+    if (_working && !await _askToStop(tr('device.continue'))) return false;
+    if (!mounted) return false;
+    _stopAllChats();
+    return true;
+  }
+
   Widget _mcpPanel(BuildContext context) {
     final look = DemoLook.read(context);
     final labels = AgentLabels.of(context);
@@ -4334,6 +5223,10 @@ class DemoAppState extends State<DemoApp> {
       onPrefillUsed: () => _mcpPrefill = null,
       // The whole Settings screen scrolls, not a list under fixed tabs and switches.
       scrolls: false,
+      confirmRemove: _askRemoveMcp,
+      confirmClose: _askCloseMcp,
+      // Each tool says what happens to a call now, under the chat's mode.
+      approvalMode: ToolApprovalMode.parse(s.approvalMode),
       // A server's apps switch (off until the person turns it on), where this build draws them.
       offerApps: s.mcp && s.mcpApps && _deps.distribution.mcpApps,
       lead: [
@@ -4388,6 +5281,406 @@ class DemoAppState extends State<DemoApp> {
   }
 
   /// Settings → Voice (always shown, as the app's tab).
+  // ── a conversation by voice (Settings → Voice → Conversation) ─────────────
+
+  /// The conversation of the shown chat, made when the chat is first drawn with one offered.
+  Conversation? _talk;
+
+  Conversation _talkOf(AgentController chat) {
+    if (_talk case final talk?) return talk;
+    final talk = Conversation(
+      chat: chat,
+      host: ConversationHost(
+        settings: () => _talkSettings,
+        save: (patch) {
+          if (mounted) _update(patch, apply: false);
+        },
+        route: () => _talkRoute,
+        nameOf: _nameOf,
+        approvalModeName: _modeName,
+        allowed: _talkAllowed,
+        allow: _allowTalk,
+        soundKey: _soundKey,
+        askSound: _askSound,
+        transport: _talkTransport,
+        toolTitle: (name) => _deps.mcp.servers
+            .expand((server) => server.tools)
+            .where((tool) => tool.key == name)
+            .firstOrNull
+            ?.title,
+        // A conversation is offered only over such a controller (`build`).
+        taskAgent: (chat as ConsentedAgentController).taskAgent,
+        onTaskEvent: (event, task) => _runs.observe(event, chat: task.sessionId),
+      ),
+    );
+    talk.kind.addListener(_changed);
+    talk.taskBoard.going.addListener(_tasksChanged);
+    // One voice mode at a time.
+    talk.addListener(() {
+      if (talk.active) _turns?.stop();
+    });
+    return _talk = talk;
+  }
+
+  // ── voice turn by turn (the waveform button of the message box) ────────────
+
+  /// The mode of the shown chat, made when the chat is first drawn.
+  TurnMode? _turns;
+
+  TurnMode _turnsOf(AgentController chat) {
+    if (_turns case final turns?) return turns;
+    return _turns = TurnMode(
+      chat: chat,
+      host: TurnsHost(
+        settings: () => _talkSettings,
+        save: (patch) {
+          if (mounted) _update(patch, apply: false);
+        },
+        route: () => _talkRoute,
+        nameOf: _nameOf,
+        approvalModeName: _modeName,
+        soundKey: _soundKey,
+        askSound: _askSound,
+        allowed: _talkAllowed,
+        allow: _allowTalk,
+        audio: _turnsAudio,
+        onSettings: () => openSettings('voice'),
+      ),
+    );
+  }
+
+  /// The mode switched off and let go. [now] for the app's own end, as [_endTalk].
+  void _endTurns({bool now = false}) {
+    final turns = _turns;
+    if (turns == null) return;
+    _turns = null;
+    turns.stop();
+    if (now) return turns.dispose();
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => turns.dispose())
+      ..scheduleFrame();
+  }
+
+  /// The chat left, covered or hidden: nothing goes on listening where it cannot be seen.
+  void _letMicrophoneGo() {
+    _talk?.stop();
+    _turns?.stop();
+  }
+
+  /// A background task goes (a conversation by voice started it).
+  bool get _tasksGo => _talk?.tasksGo ?? false;
+
+  /// The first task began, or the last one is over.
+  void _tasksChanged() {
+    if (!mounted) return;
+    // Switched off: the conversation was kept only for the tasks that went.
+    if (!_settings.voiceChat && !_tasksGo) _endTalk();
+    // A build that waited for them.
+    if (_pending) scheduleMicrotask(_apply);
+    setState(() {});
+  }
+
+  /// What a conversation says where the chat's own words are a browser's, or too vague. [child]
+  /// is built before the call: it makes the conversation.
+  Widget _talkLabels(BuildContext context, Widget child) {
+    final labels = AgentLabels.of(context);
+    final talk = _talk;
+    return AgentLabelsScope(
+      labels: talk == null ? labels : labels.withOverrides(talk.labelOverrides),
+      child: child,
+    );
+  }
+
+  /// The chat's words with voice turn by turn's for a device, handed to `AgentChat` itself: it
+  /// draws in a scope of its own. Null on the web: the chat's own.
+  AgentLabels? _turnsLabels(BuildContext context) {
+    final overrides = turnsLabelOverrides();
+    if (overrides.isEmpty) return null;
+    return AgentLabels.forLocale(
+      Localizations.maybeLocaleOf(context)?.toLanguageTag() ?? 'en',
+    ).withOverrides(overrides);
+  }
+
+  /// The conversation closed, its microphone with it. [now] for the app's own end, when the chat
+  /// that drew it is gone already.
+  void _endTalk({bool now = false}) {
+    final talk = _talk;
+    if (talk == null) return;
+    _talk = null;
+    talk.kind.removeListener(_changed);
+    talk.taskBoard.going.removeListener(_tasksChanged);
+    talk.close();
+    if (now) return talk.dispose();
+    // The chat that draws it lets go of it first.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => talk.dispose())
+      ..scheduleFrame();
+  }
+
+  ConversationSettings get _talkSettings => (
+    on: _settings.voiceChat,
+    way: _settings.voiceChatWay,
+    name: _settings.voiceChatName,
+    silenceMinutes: _settings.voiceChatSilenceMinutes,
+    maxMinutes: _settings.voiceChatMaxMinutes,
+    strict: _settings.voiceChatStrict,
+    autopilot: _settings.voiceChatAutopilot,
+    autopilotSeenVersion: _settings.voiceChatAutopilotSeenVersion,
+    consent: _settings.voiceChatConsent,
+    approvalMode: _settings.approvalMode,
+    tasks: _settings.voiceChatTasks,
+    taskTokens: _settings.voiceChatTaskTokens,
+    turnsBargeIn: _settings.voiceTurnsBargeIn,
+  );
+
+  /// The ways of a conversation that can work with what is connected now.
+  List<String> get _talkWays {
+    final route = _talkRoute;
+    return waysFor(googleKey: route.googleKey, chain: route.chain, canSpeak: route.canSpeak);
+  }
+
+  /// What a conversation can run on now: Google's key for the streamed way, else the speech to
+  /// text and the voice chosen above it.
+  ConversationRoute get _talkRoute => (
+    googleKey: _cloudConnected.contains('google'),
+    chain: (stt: _talkHearing, tts: _talkReading),
+    canSpeak: _deps.speechEngine != null,
+  );
+
+  Hearing? get _talkHearing {
+    if (_deviceStt case final device?) {
+      final phase = device.status.phase;
+      return phase == 'missing' || phase == 'downloading' ? null : (provider: null, own: false);
+    }
+    final stt = _sttChoice;
+    return stt == null ? null : (provider: stt.provider, own: isServerProvider(stt.provider));
+  }
+
+  SpeechAudioPlayer Function()? get _talkPlayer => _deps.talkPlayer ?? _deps.audioPlayer;
+
+  Reading? get _talkReading {
+    if (_talkPlayer != null) {
+      if (_ttsChoice case final tts?) {
+        return (engine: 'provider', provider: tts.provider, own: isServerProvider(tts.provider));
+      }
+      if (_readModel != null) return (engine: 'model', provider: null, own: false);
+    }
+    return _deps.speechEngine == null ? null : (engine: 'device', provider: null, own: false);
+  }
+
+  String _modeName() {
+    final key = switch (_settings.approvalMode) {
+      'ask-writes' => 'askWrites',
+      'ask-all' => 'askAll',
+      'read-only' => 'readOnly',
+      _ => 'autopilot',
+    };
+    return AgentLabels.forLocale(_settings.lang).t('mode.$key');
+  }
+
+  /// Who gets the answers' text to read it in a conversation this way; none: nobody new.
+  Recipient? _talkReader(String way) {
+    final reading = way == voiceWayChain ? _talkReading : null;
+    return reading?.engine == 'provider' ? _recipientOf(reading!.provider!) : null;
+  }
+
+  /// What a permission for [provider]'s getting sound is kept under: the person's server or
+  /// gateway by its address, as the consent for messages is.
+  String _soundKey(String provider) => _recipientOf(provider)?.key ?? provider;
+
+  /// A consent withdrawn in Settings: the background tasks stop (they would go on sending with
+  /// nobody asked again), and the permission for that one's sound goes with it.
+  void _withdrawn(String key) {
+    _talk?.stopTasks();
+    final kept = _settings.voiceChatConsent;
+    if (kept.contains(key)) {
+      _update({
+        'voiceChatConsent': [
+          for (final k in kept)
+            if (k != key) k,
+        ],
+      }, apply: false);
+    }
+  }
+
+  bool _talkAllowed(String way) => [..._recipients(), ?_talkReader(way)].every(_consent.has);
+
+  /// Everything a conversation sends text to, allowed before its microphone opens: the run's
+  /// recipients and a provider's voice. A conversation takes a run that waits for one as refused.
+  Future<bool> _allowTalk(String way) async {
+    // Asked from a conversation's Start: a double tap on it accepts nothing.
+    _consentHeld = true;
+    try {
+      if (!await _gate.ensure()) return false;
+      final reader = _talkReader(way);
+      return reader == null || await _consentTo(reader);
+    } finally {
+      _consentHeld = false;
+    }
+  }
+
+  /// What a conversation's own gates give, for their tests: each refuses what was not allowed,
+  /// whatever called it.
+  @visibleForTesting
+  Future<String?> talkKey() => _liveKey();
+  @visibleForTesting
+  Future<String> talkHeard(RecordedAudio audio) =>
+      _transcribeTalk(audio, lang: 'en-US', signal: AbortController().signal, onProblem: (_) {});
+  @visibleForTesting
+  SynthesizeSpeech? talkVoice() => _talkSynthesize((_) {});
+
+  /// The question before the first sound goes to a provider.
+  Future<bool> _askSound(String way, List<String> providers) async {
+    final context = _navigator.currentContext;
+    if (context == null || !mounted) return false;
+    final chain = _talkRoute.chain;
+    return askVoiceSound(
+      context,
+      to: providers.map(_nameOf).join(', '),
+      lines: [soundSentence(way, chain, _nameOf), readSentence(way, chain, _nameOf)],
+    );
+  }
+
+  VoiceChatTransport _talkTransport(
+    String way,
+    bool Function() agentSpeaks,
+    void Function(String? words) onProblem,
+  ) {
+    final lang = _spokenLang(way);
+    final audio = _deps.liveAudio ?? platformLiveAudio;
+    if (way == voiceWayLive) {
+      return liveTransport(
+        apiKey: _liveKey,
+        lang: lang,
+        providerName: _nameOf('google'),
+        audio: audio,
+      );
+    }
+    final synthesize = _talkReading?.engine == 'provider' ? _talkSynthesize(onProblem) : null;
+    return chainTransport(
+      transcribe: (recording, {required lang, required signal}) =>
+          _transcribeTalk(recording, lang: lang, signal: signal, onProblem: onProblem),
+      synthesize: synthesize,
+      createPlayer: synthesize == null ? null : _talkPlayer,
+      speak: synthesize == null ? _talkSpeaker() : null,
+      lang: lang,
+      agentSpeaks: agentSpeaks,
+      audio: audio,
+    );
+  }
+
+  /// The person's language as it is spoken (BCP-47), for a way of talking.
+  String _spokenLang(String way) => speechLang(_settings.lang, [
+    for (final l in WidgetsBinding.instance.platformDispatcher.locales) l.toLanguageTag(),
+  ], way);
+
+  /// What voice turn by turn hears and speaks with: the chain's.
+  TurnsAudio _turnsAudio(bool Function() reading, void Function(String? words) onProblem) {
+    final synthesize = _talkReading?.engine == 'provider' ? _talkSynthesize(onProblem) : null;
+    return (
+      input: turnsInput(audio: _deps.liveAudio ?? platformLiveAudio, reading: reading),
+      transcribe: (recording, {required lang, required signal}) =>
+          _transcribeTalk(recording, lang: lang, signal: signal, onProblem: onProblem),
+      synthesize: synthesize,
+      createPlayer: synthesize == null ? null : _talkPlayer,
+      speak: synthesize == null ? _talkSpeaker() : null,
+      lang: _spokenLang(voiceWayChain),
+    );
+  }
+
+  /// Google's key for the streamed way, from the vault at each connection - and only while its
+  /// sound is allowed.
+  Future<String?> _liveKey() async {
+    if (!_settings.voiceChatConsent.contains(_soundKey('google'))) return null;
+    final spec = _specOn('google', 'live');
+    final ref = spec?.credentialRef;
+    if (spec == null || ref == null) return null;
+    return _keys.keyFor(ref, providerType: spec.providerType, baseURL: spec.baseURL);
+  }
+
+  /// The chain's speech to text: on this device, or a provider's - which gets no sound the person
+  /// did not allow it.
+  Future<String> _transcribeTalk(
+    RecordedAudio audio, {
+    required String lang,
+    required AbortSignal signal,
+    required void Function(String? words) onProblem,
+  }) async {
+    try {
+      final String text;
+      if (_deviceStt case final device?) {
+        text = await device.transcribe(audio.bytes, locale: _settings.lang, signal: signal);
+      } else {
+        final stt = _sttChoice;
+        final model = stt == null ? null : _transcriptionOf(stt.provider, stt.modelId);
+        if (stt == null || model == null) throw Exception(dictationNoProvider);
+        if (!_settings.voiceChatConsent.contains(_soundKey(stt.provider))) {
+          throw Exception(dictationNotAllowed(_nameOf(stt.provider)));
+        }
+        text = await transcribeWith(model)(audio, lang: lang, signal: signal);
+      }
+      onProblem(null);
+      return text;
+    } catch (error) {
+      if (!signal.aborted) onProblem('$error'.replaceFirst('Exception: ', ''));
+      rethrow;
+    }
+  }
+
+  /// A provider's voice for the chain; null when it cannot be built (the device's voices read).
+  SynthesizeSpeech? _talkSynthesize(void Function(String? words) onProblem) {
+    final tts = _ttsChoice;
+    final spec = tts == null ? null : _specOn(tts.provider, tts.modelId);
+    final to = tts == null ? null : _recipientOf(tts.provider);
+    if (tts == null || spec == null || to == null) return null;
+    final synthesize = synthesizeWith(
+      tts,
+      spec,
+      _keys,
+      client: _imageClient,
+      build: isGatewayProvider(tts.provider) ? _gatewaySpeech : null,
+      models: _voiceModels,
+    );
+    return (text, {lang, required signal}) async {
+      // The answer's text goes to the provider only once the person allowed it (before the
+      // start).
+      if (!_consent.has(to)) throw SpeechFailure(readNotAllowed(to.name));
+      try {
+        final audio = await synthesize(text, lang: lang, signal: signal);
+        onProblem(null);
+        return audio;
+      } catch (error) {
+        if (!signal.aborted) onProblem('$error');
+        rethrow;
+      }
+    };
+  }
+
+  /// The device's voices, or the voice model on this device, for the chain.
+  SpeakText _talkSpeaker() {
+    final engine = _deps.speechEngine;
+    SpeakText device() => createDeviceSpeaker(
+      engine!,
+      voice: _settings.deviceVoice.isEmpty ? null : _settings.deviceVoice,
+    );
+    final reader = _readModel;
+    final player = _talkPlayer;
+    if (reader == null || player == null) return device();
+    final own = createAudioSpeaker(
+      synthesize: reader.synthesize(
+        reader.model.voiceOf(_settings.readModelVoice),
+        locale: _settings.lang,
+      ),
+      player: player,
+    );
+    return byModelLanguage(reader.model, own, engine == null ? own : device(), _settings.lang, () {
+      if (mounted && _readOther == null) setState(() => _readOther = reader.model.label);
+    });
+  }
+
+  /// Where Settings → Voice is, for the way to it from the block under it.
+  final _voiceSectionKey = GlobalKey();
+
   Widget _voiceSection() {
     final s = _settings;
     final stt = resolveVoiceProvider(
@@ -4429,8 +5722,6 @@ class DemoAppState extends State<DemoApp> {
         dictationEngine: s.dictationEngine,
         onDictationEngine: (e) => _update({'dictationEngine': e}),
         canRecord: _deps.capture != null,
-        voiceMessages: s.voiceMessages,
-        onVoiceMessages: (on) => _update({'voiceMessages': on}),
         readAloud: s.readAloud,
         onReadAloud: (on) => _update({'readAloud': on}),
         // No player here: a provider's voice cannot be offered.
@@ -4489,6 +5780,9 @@ class DemoAppState extends State<DemoApp> {
       onReset: _reset,
       model: _model,
       effect: _effect,
+      summarisers: group == SettingsGroup.advanced && !remote ? _summarisers : const [],
+      onSummariser: remote ? null : (model) => unawaited(_chooseSummariser(model)),
+      answering: _roles?.smart.model.label ?? _model.label,
       runWindow: switch (_roles) {
         final r? => switch (windowOfModels([r.smart.model, r.medium.model, r.cheap.model])) {
           > 0 && final window => window,
@@ -4509,12 +5803,27 @@ class DemoAppState extends State<DemoApp> {
       pickSkillFile: _deps.pickSkillFile,
       onOpenLink: _openLink,
       semantic: remote || group != SettingsGroup.memory ? null : _semanticSection(),
-      decisions: remote || group != SettingsGroup.abilities || _deps.decisionModel == null
+      decisionName: _nameOf(_settings.decisionBy),
+      decisionOffered: _cloudConnected.any(
+        (p) => decisionModels.containsKey(p) || isServerProvider(p),
+      ),
+      decisions: remote || group != SettingsGroup.abilities
           ? null
           : DecisionPicker(
-              device: _deps.decisionModel!,
+              device: _deps.decisionModel,
               by: _settings.decisionBy,
-              onBy: (by) => _update({'decisionBy': by}),
+              name: _nameOf(_settings.decisionBy),
+              providers: [
+                for (final p in _cloudConnected)
+                  if (decisionModels[p] case final model?)
+                    SelectOption(p, '${_nameOf(p)} · $model')
+                  else if (isServerProvider(p))
+                    SelectOption(p, _nameOf(p)),
+              ],
+              onBy: (by) => unawaited(_chooseDecisions(by)),
+              models: _serverDecisionModels(_settings.decisionBy),
+              model: _settings.decisionModel,
+              onModel: (id) => _update({'decisionModel': id}),
               runtimeNote: deviceRuntimeNote,
               keptWhere: deviceKeptWhere,
               onOpenLink: _openLink,
@@ -4844,7 +6153,22 @@ class DemoAppState extends State<DemoApp> {
           ),
         ];
       case 'voice':
-        return [_voiceSection()];
+        return [
+          KeyedSubtree(key: _voiceSectionKey, child: _voiceSection()),
+          // The voice modes are held by an agent on this device, with the app's own keys.
+          if (_controller is! RemoteAgentController)
+            ConversationBlock(
+              settings: _talkSettings,
+              route: _talkRoute,
+              nameOf: _nameOf,
+              onChange: (patch) => _update(patch, apply: false),
+              onVoiceSettings: () {
+                if (_voiceSectionKey.currentContext case final section?) {
+                  unawaited(Scrollable.ensureVisible(section));
+                }
+              },
+            ),
+        ];
       case 'tools':
         return [
           ToolsSection(
@@ -4860,6 +6184,13 @@ class DemoAppState extends State<DemoApp> {
                     on: _settings.egress,
                     hosts: _settings.egressAllow,
                     fromChat: _settings.egressFromChat,
+                    access: (
+                      sites: _settings.siteKeys,
+                      present: _siteKeyHosts,
+                      read: (record) => readSiteHeaders(_deps.vault, record),
+                      save: _saveSite,
+                      remove: _removeSite,
+                    ),
                     before: _sitesBefore,
                     onSwitch: (on) => _update({'egress': on}),
                     onHosts: (text) => _update({
@@ -4935,6 +6266,9 @@ class DemoAppState extends State<DemoApp> {
                   );
                 },
               ),
+              // A browser says when it is asked for less transparency; a device says only more
+              // contrast (`app/solid.dart`), so that is all the apps say.
+              Note(kIsWeb ? tr('set.appearanceNote') : tr('fl.appearanceNote')),
             ],
           ),
           _group(SettingsGroup.chatUi, snapshot, remote),
@@ -4943,7 +6277,7 @@ class DemoAppState extends State<DemoApp> {
           AppSection(
             title: tr('set.data'),
             children: [
-              PrivacyParts(consent: _consent, openLink: _openLink),
+              PrivacyParts(consent: _consent, openLink: _openLink, onWithdraw: _withdrawn),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -4965,6 +6299,7 @@ class DemoAppState extends State<DemoApp> {
                   ),
                 ],
               ),
+              _legal(),
               const AppVersionLine(key: ValueKey('app-version')),
             ],
           ),
@@ -5009,6 +6344,21 @@ class DemoAppState extends State<DemoApp> {
           ),
         ],
       ],
+    );
+  }
+
+  /// The chat's thinking chip with the levels the roles' models take; null: the package's own.
+  ComposerThinkingChip? _thinkingChip(BuildContext context) {
+    final thinking = _chatThinking;
+    if (thinking == null || thinking.offered.length < 2) return null;
+    final l = AgentLabels.of(context);
+    return ComposerThinkingChip(
+      value: thinking.level,
+      options: [
+        for (final id in thinking.offered)
+          (id: id, label: thinkingChoiceLabel(l, id, fellBack: thinking.fellBack)),
+      ],
+      onChange: (level) => _update({'thinking': settingsThinkingOf(level)}),
     );
   }
 
@@ -5074,27 +6424,54 @@ class DemoAppState extends State<DemoApp> {
     }
     final route = _dictationRoute;
     final recognizer = route == 'provider' ? _providerRecognizer : _deps.recognizer;
-    final capture = _deps.capture;
     final waits = c is RemoteAgentController
         ? null
         : switch (_chatWaitsOn) {
             final server? => _chooseNote(server, at: 'chat', bar: true),
             null => null,
           };
+    // A conversation by voice with an agent on this device, where one of its ways can work here
+    // and Settings → Voice has not switched it off. Its button only offers: a tap starts it.
+    // While its background tasks go it stays, whatever the settings say now: they are listed.
+    final talk =
+        c is ConsentedAgentController &&
+            (_tasksGo || _settings.voiceChat && (_talk?.active == true || _talkWays.isNotEmpty))
+        ? _talkOf(c)
+        : null;
+    // Voice turn by turn with an agent on this device, whether a conversation is on or not.
+    final turns = c is ConsentedAgentController ? _turnsOf(c) : null;
+    // What the settings and the chat say now: after this frame, as it draws the chat again.
+    if (talk != null || turns != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (talk != null && identical(_talk, talk)) talk.refresh();
+        if (turns != null && identical(_turns, turns)) turns.refresh();
+      });
+    }
     return Builder(
       builder: (context) => AgentChat(
         key: ValueKey(c),
+        voice: talk,
+        voiceTurns: turns,
+        labels: turns == null ? null : _turnsLabels(context),
         actions: _chatActions,
         // The app's readable column on a wide screen (`.app .awr-chat__body`: 52rem).
         columnMaxWidth: 832,
         // The consent asked before the box lets the message go: Cancel keeps it there. The send
-        // path asks again (`ConsentedAgentController`), answered at once once it is given.
-        beforeSend: c is ConsentedAgentController ? (_) => _gate.ensure() : null,
+        // path asks again (`ConsentedAgentController`), answered at once once it is given. Then
+        // the chat fitted to the run's window, when a switch to a smaller model left it too long.
+        beforeSend: c is ConsentedAgentController
+            ? (_) async {
+                if (!await _gate.ensure()) return false;
+                await _prepareFit();
+                return true;
+              }
+            : null,
         // A link of an answer opens in the platform's browser (a new tab on the web), as the
         // app's `target="_blank"`: only http(s) and mailto, on the person's tap.
         onOpenLink: (href) => _openLink(href, mail: true),
         // The assistant's notes: each change a card with Undo (the app's memory cards).
-        toolCardBuilder: (context, call, _) => _memoryCard(call),
+        toolCardBuilder: (context, call, _) =>
+            _memoryCard(call) ?? _lessonCard(context, c, call) ?? _siteBlockedNote(call),
         // A change the assistant made to the app: a line with Undo.
         hostSettings: c is RemoteAgentController ? null : _host,
         // A run that failed says so in the app's words (`RunError`), never the provider's text;
@@ -5126,14 +6503,38 @@ class DemoAppState extends State<DemoApp> {
               : (unavailable ?? _runError(context, c, m));
           final above = m.error ? null : unavailable;
           final failed = _searchFailures[run];
-          if ((failed == null || failed.isEmpty) && above == null) return content;
+          final refused = _imageRefusals[run];
+          // It says it saved a file this answer never wrote (`app/unwritten_claim.dart`).
+          final claimed =
+              !m.isUser &&
+              !m.pending &&
+              !m.error &&
+              unwrittenClaims(m.content, writtenPaths(m)).isNotEmpty;
+          if (failed == null && refused == null && above == null && !claimed) return content;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
               if (above != null) ...[above, const SizedBox(height: 8)],
               content,
-              if (failed != null && failed.isNotEmpty) ...[
+              if (claimed) ...[
+                const SizedBox(height: 8),
+                Note(tr('chat.noFileWritten'), key: const ValueKey('no-file-written')),
+              ],
+              if (refused != null) ...[
+                const SizedBox(height: 8),
+                Semantics(
+                  key: const ValueKey('image-refused'),
+                  liveRegion: true,
+                  child: Gapped(
+                    gap: 8,
+                    children: [
+                      for (final reason in refused) AppNote(tr('img.refused', {'reason': reason})),
+                    ],
+                  ),
+                ),
+              ],
+              if (failed != null) ...[
                 const SizedBox(height: 8),
                 SearchFailedNotice(
                   failures: failed,
@@ -5166,7 +6567,7 @@ class DemoAppState extends State<DemoApp> {
         emptyState: ValueListenableBuilder<AgentSnapshot>(
           valueListenable: c,
           builder: (context, v, _) => ChatEmptyState(
-            enabled: v.isReady && !v.isRunning,
+            enabled: v.isReady && !v.isRunning && c.runRefusal() == null,
             onPick: (words) => unawaited(c.run(words)),
           ),
         ),
@@ -5180,7 +6581,9 @@ class DemoAppState extends State<DemoApp> {
         model: c is RemoteAgentController ? null : _modelChip(model),
         // The thinking chip: the controller's level for the NEXT run - the same setting as
         // Settings → Models → Advanced.
-        showThinking: s.thinkingChip,
+        // No chip where no model can be told to think (on this device).
+        showThinking: s.thinkingChip && _chatThinking?.offered.isEmpty != true,
+        thinking: s.thinkingChip ? _thinkingChip(context) : null,
         showCommands: s.commands,
         commands: s.orchestrate
             ? chatCommands(c, onDevice: c is LocalAgentController ? c.config.model : null)
@@ -5198,7 +6601,11 @@ class DemoAppState extends State<DemoApp> {
         // `DeviceImageLine`). A piece the model on this device could not read (another
         // language): said above the composer until dismissed.
         composerBuilder:
-            _readOther == null && _readReplaced == null && _devicePictures == null && waits == null
+            _readOther == null &&
+                _readReplaced == null &&
+                _devicePictures == null &&
+                waits == null &&
+                _fit.notice == null
             ? null
             : (context, _, fallback) => Column(
                 mainAxisSize: MainAxisSize.min,
@@ -5206,6 +6613,14 @@ class DemoAppState extends State<DemoApp> {
                 children: [
                   // A server's models have to be chosen before it answers.
                   ?waits,
+                  // The chat summarised to fit a smaller window, or too long for it.
+                  if (_fit.notice case final notice?)
+                    ComposerNotice(
+                      boxKey: const ValueKey('fit-notice'),
+                      dismissKey: const ValueKey('fit-notice-dismiss'),
+                      text: fitWords(notice),
+                      onDismiss: _fit.dismiss,
+                    ),
                   if (_devicePictures case final pictures?) DeviceImageLine(device: pictures),
                   if (_readOther != null)
                     ReadOtherNotice(
@@ -5223,12 +6638,6 @@ class DemoAppState extends State<DemoApp> {
         speech: recognizer == null || route == null
             ? null
             : ComposerSpeechOptions(createRecognizer: recognizer),
-        // A voice message (Settings → Voice): recorded here, attached, and turned into text by
-        // the speech-to-text provider when the message is sent (asked first, as every provider).
-        voiceMessage:
-            capture != null && s.voiceMessages && (_sttChoice != null || _deviceStt != null)
-            ? ComposerVoiceMessageOptions(capture: capture)
-            : null,
         files: c is LocalAgentController ? _files : null,
         // Every PDF read as text, as the app's (`convert: 'always'`): short whole in the message,
         // long kept whole in the workspace with its beginning in the message (`files/pdf.dart`).
@@ -5239,7 +6648,7 @@ class DemoAppState extends State<DemoApp> {
         convert: 'always',
         // Files off (Settings → Tools): no Files panel nor its button, and an
         // attachment goes with its message only; the pictures an answer made still show.
-        showFiles: s.filesPanel && s.workspace,
+        showFilesPanel: s.filesPanel && s.workspace,
         showChatSearch: s.chatSearch,
         showFileSearch: s.fileSearch,
         keepAttachments: s.workspace,
@@ -5263,6 +6672,8 @@ class DemoAppState extends State<DemoApp> {
           showThoughts: s.showThoughts,
           showToolCalls: s.showToolCalls,
           showUsage: s.showUsage,
+          // The lesson cards say it.
+          showLearned: false,
         ),
         showTotalUsage: s.showUsage,
         showContext: s.contextMeter && s.maxTotalTokens > 0 ? s.maxTotalTokens : null,

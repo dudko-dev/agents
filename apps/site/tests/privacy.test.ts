@@ -78,6 +78,14 @@ test('it holds the key statements', () => {
     'in IndexedDB for this site',
     'stays in your browser for three more releases',
     'Nothing of this goes to us',
+    // A site's own key: stored as the other secrets are, sent to that site alone.
+    'header values of MCP servers and of sites you add - encrypted',
+    'If you add a key for a site, it is sent only to that site',
+    'The assistant can change data there only if you allow it',
+    // The extension, allowed on a site, reads it whether or not the site lets other pages.
+    'or, in the Chrome extension, where you allowed the extension on that site',
+    'header values of MCP servers and of sites you add), encrypted in the extension',
+    'are sent only to the provider, server or site they belong to, over HTTPS',
     // What does reach a server of ours, said as it is.
     'support chat',
     'under our account and our key',
@@ -95,6 +103,11 @@ test('it holds the key statements', () => {
     'web_fetch',
     'Hugging Face',
     'Dictation',
+    // A conversation by voice: in which apps, what goes on after it, and that it ends when the
+    // app is left.
+    'A conversation by voice (the web app and the mobile app; it starts only when you start it',
+    'tasks at once, which go on after the conversation while the app is open',
+    'nothing listens in the background',
     // Store sections.
     'Microphone',
     'Files and photos',

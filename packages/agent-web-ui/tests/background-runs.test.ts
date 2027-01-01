@@ -1609,3 +1609,199 @@ test('a chat deleted elsewhere while answered unseen: the host, told of its end,
   assert.equal(gone.get('a'), true)
   assert.equal(await store.get('a'), undefined, 'and it stays deleted')
 })
+
+// ── what a host and its views are told ───────────────────────────────────
+
+test('a refused run nobody asked about is told to the followers, with its words', async (t) => {
+  const note = notes()
+  const c = await chatsOf(t, config(tagged().model, note), { backgroundRuns: { maxRuns: 1 } })
+  note.hold('a')
+  const run = ask(c, 'a')
+  await until(() => note.written.includes('a'), 'a’s call')
+  open(c, 'b')
+  const told: [string, string][] = []
+  const off = c.followRefusals((refusal, words) => told.push([refusal.reason, words]))
+  assert.equal(await c.run('[b] a suggestion'), undefined)
+  await c.run('[b] the whole text the model gets', { label: 'what was typed' })
+  // Whoever asks is told itself, and nobody else.
+  let own: RunRefusal | undefined
+  await c.run('[b] mine', { onRefused: (r) => (own = r) })
+  assert.deepEqual(own, { reason: 'too-many-chats', limit: 1 })
+  assert.deepEqual(told, [
+    ['too-many-chats', '[b] a suggestion'],
+    ['too-many-chats', 'what was typed'],
+  ])
+  off()
+  await c.run('[b] unheard')
+  assert.equal(told.length, 2)
+  note.release('a')
+  await run
+})
+
+test('runsHeld: no run starts, asked before or with the run, and undelivered words stay', async (t) => {
+  const note = notes()
+  let held = false
+  const c = await chatsOf(t, config(tagged().model, note), {
+    backgroundRuns: true,
+    runsHeld: () => held,
+  })
+  open(c, 'a')
+  c.loadChat({
+    sessionId: 'a',
+    messages: [
+      { id: 'u', role: 'user', content: 'old', pending: false },
+      {
+        id: 'v',
+        role: 'assistant',
+        content: 'answer',
+        pending: false,
+        queued: [{ id: 'q', text: '[a] kept' }],
+      },
+    ] as never,
+  })
+  held = true
+  assert.deepEqual(c.runRefusal(), { reason: 'not-ready' })
+  let own: RunRefusal | undefined
+  await c.run('[a] no', { onRefused: (r) => (own = r) })
+  assert.deepEqual(own, { reason: 'not-ready' })
+  await c.sendUndelivered()
+  assert.deepEqual(c.getSnapshot().undelivered, ['[a] kept'])
+  assert.deepEqual(note.written, [])
+  held = false
+  assert.equal(c.runRefusal(), undefined)
+  await c.sendUndelivered()
+  assert.deepEqual(note.written, ['a'])
+})
+
+test('a run asked while the agent is built again is refused in words, never dropped', async (t) => {
+  const note = notes()
+  const model = tagged().model
+  const c = await chatsOf(t, config(model, note))
+  c.loadChat({
+    sessionId: 'a',
+    messages: [
+      { id: 'u', role: 'user', content: 'old', pending: false },
+      {
+        id: 'v',
+        role: 'assistant',
+        content: 'answer',
+        pending: false,
+        queued: [{ id: 'q', text: '[a] kept' }],
+      },
+    ] as never,
+  })
+  c.update(config(model, note), { rebuild: true })
+  assert.equal(c.agent, undefined)
+  let own: RunRefusal | undefined
+  assert.equal(await c.run('[a] go', { onRefused: (r) => (own = r) }), undefined)
+  assert.deepEqual(own, { reason: 'not-ready' })
+  await c.sendUndelivered()
+  assert.deepEqual(c.getSnapshot().undelivered, ['[a] kept'], 'still offered')
+  await ready(c)
+  await c.sendUndelivered()
+  assert.deepEqual(note.written, ['a'])
+})
+
+test('a run of a chat being answered is said to its caller alone', async (t) => {
+  const note = notes()
+  const c = await chatsOf(t, config(tagged().model, note))
+  note.hold('a')
+  const run = ask(c, 'a')
+  await until(() => note.written.includes('a'), 'a’s call')
+  const told: string[] = []
+  c.followRefusals((_refusal, words) => told.push(words))
+  await c.run('[a] again')
+  let own: RunRefusal | undefined
+  await c.run('[a] again', { onRefused: (r) => (own = r) })
+  assert.deepEqual([told, own], [[], { reason: 'not-ready' }])
+  note.release('a')
+  await run
+})
+
+test('the mode a person picks is told; a mode that changed otherwise is not', async (t) => {
+  const note = notes()
+  const chosen: string[] = []
+  const built = config(tagged().model, note, askWrites)
+  const c = await chatsOf(t, built, {
+    backgroundRuns: true,
+    onApprovalModeChosen: (mode) => chosen.push(mode),
+  })
+  note.hold('a')
+  const run = ask(c, 'a')
+  await until(() => c.getSnapshot().pendingApprovals.length === 1, 'a asks')
+  open(c, 'b')
+  c.setApprovalMode('autopilot')
+  assert.deepEqual(chosen, ['autopilot'])
+  // The chat left keeps its own mode: showing it changes the snapshot's, which is no choice.
+  open(c, 'a')
+  assert.equal(c.getSnapshot().approvalMode, 'ask-writes')
+  open(c, 'b')
+  assert.equal(c.getSnapshot().approvalMode, 'autopilot')
+  // Nor is a mode that came with a new config.
+  c.update({ ...built, toolApproval: { mode: 'read-only' } }, { rebuild: false })
+  assert.equal(c.getSnapshot().approvalMode, 'read-only')
+  assert.deepEqual(chosen, ['autopilot'])
+  c.stopAll()
+  note.release('a')
+  await run
+})
+
+// ── what a message waits for (`before`) ──────────────────────────────────
+
+/** A wait the test ends by hand. */
+const gate = () => {
+  let done = () => {}
+  const wait = new Promise<void>((resolve) => (done = resolve))
+  return { wait, done: () => done() }
+}
+
+test('before: the message is shown at once and runs in its own chat, another one opened', async (t) => {
+  const note = notes()
+  const model = tagged()
+  const c = await chatsOf(t, config(model.model, note))
+  const fit = gate()
+  open(c, 'a')
+  const run = c.run('[a] go', { before: () => fit.wait })
+  assert.deepEqual(said(c), ['[a] go', ''], 'in its chat before the wait is over')
+  await breathe()
+  assert.equal(model.calls.length, 0, 'the agent is not asked yet')
+  open(c, 'b')
+  assert.deepEqual(c.getSnapshot().chats, { a: 'working' })
+  fit.done()
+  assert.equal((await run)?.stopped, false)
+  assert.deepEqual(said(c), [], 'nothing of it in the chat opened meanwhile')
+  assert.deepEqual(note.written, ['a'])
+})
+
+test('before: Stop ends the wait, the agent is not asked and the message is given back', async (t) => {
+  const note = notes()
+  const model = tagged()
+  const c = await chatsOf(t, config(model.model, note))
+  open(c, 'a')
+  const run = c.run('[a] go', { before: () => new Promise<void>(() => {}) })
+  await breathe()
+  c.stop()
+  assert.equal(await run, undefined)
+  assert.equal(model.calls.length, 0)
+  assert.deepEqual(said(c), [])
+  assert.deepEqual(c.getSnapshot().undelivered, ['[a] go'])
+  assert.equal(c.getSnapshot().isRunning, false)
+})
+
+test('before: leaving a chat that cannot go on keeps the message for that chat', async (t) => {
+  const note = notes()
+  const model = tagged()
+  const c = await chatsOf(t, config(model.model, note), {})
+  const fit = gate()
+  open(c, 'a')
+  const run = c.run('[a] go', { before: () => fit.wait })
+  await breathe()
+  open(c, 'b')
+  assert.equal(await run, undefined, 'ended without waiting for what it waited for')
+  fit.done()
+  await breathe()
+  assert.equal(model.calls.length, 0)
+  assert.deepEqual([said(c), c.getSnapshot().undelivered], [[], []])
+  open(c, 'a')
+  assert.deepEqual(c.getSnapshot().undelivered, ['[a] go'])
+})

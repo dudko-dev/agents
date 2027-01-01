@@ -67,6 +67,8 @@ export type GeminiReply =
   ) & {
     /** The answer is held until this settles (a run that is still going, for another tab to see). */
     waitFor?: Promise<unknown>
+    /** What the call is said to have cost, where it matters (`USAGE` else). */
+    tokens?: number
   }
 
 type Part = {
@@ -420,7 +422,10 @@ export const mockGemini = async (
       finishReason: 'STOP',
       index: 0,
     }
-    const chunk = { candidates: [candidate], usageMetadata: USAGE }
+    const usageMetadata = reply.tokens
+      ? { ...USAGE, promptTokenCount: reply.tokens, totalTokenCount: reply.tokens + 30 }
+      : USAGE
+    const chunk = { candidates: [candidate], usageMetadata }
     const streaming = req.url().includes(':streamGenerateContent')
     return route
       .fulfill(

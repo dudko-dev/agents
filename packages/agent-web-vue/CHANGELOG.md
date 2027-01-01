@@ -1,6 +1,17 @@
-# Unreleased
+# 1.10.1 / 2027-01-01
+
+### :bug: Fixes
+- Built over `@dudko.dev/agent-web-ui` 1.18.0 and `@dudko.dev/agent-web-react` 1.16.0: the dialog a voice mode starts with opens with nothing ringed, a voice spoken over dies away, and voice turn by turn closes the microphone while an answer is read
+
+# 1.10.0 / 2026-12-31
 
 ### :tada: Enhancements
+- The controller underneath also has `markHeard(messageId, offset)` of `@dudko.dev/agent-web-ui`: where a reading aloud of an answer stopped, its text left whole
+
+# 1.9.0 / 2026-12-31
+
+### :tada: Enhancements
+- **The controller underneath is exposed:** `useAgent` returns `controller` (a ref), for what the methods do not cover - a voice conversation's `askAboutWrites`, `record`, `showSpoken` and `decide`; the types `AgentController` and `ChatExchange` are exported
 - **Several chats answered at once:** `useAgent` takes `backgroundRuns` and has `runRefusal`, `stopChat`, `stopAll` and `followHiddenChats`; the types `RunRefusal`, `ChatActivity`, `HiddenChatFollower`, `ChatView`, `RunGoalOptions` and `AgentControllerMethods` are exported (on the next `@dudko.dev/agent-web-ui`)
 - `useAgent` takes `onRunEvent(event, run)` (each event with the run it is of) and `onRunEnd(run)` (a run is over, however it ended), for what a page keeps per run; the type `AgentRunInfo` is exported (on the next `@dudko.dev/agent-web-ui`)
 

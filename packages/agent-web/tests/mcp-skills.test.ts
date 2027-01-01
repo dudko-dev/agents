@@ -11,6 +11,8 @@ import {
 import { jsonSchema, tool } from 'ai'
 import {
   createAgent,
+  createSchedules,
+  createTaskBoard,
   markCodeExecution,
   SPAWN_SUBAGENT_TOOL,
   type Agent,
@@ -1588,4 +1590,86 @@ test("mcp skills dynamic (browser): one agent's copies share its memory cap - co
       assert.ok(held[1] > held[0], `the second copy adds to the first: ${held.join(', ')}`)
     },
   )
+})
+
+test('guard: mcp skills (browser): a schedule set while a server’s skill is acted on is asked about', async () => {
+  const board = createTaskBoard({
+    agent: { run: () => new Promise(() => {}), listTools: () => [] },
+  })
+  const set = {
+    name: 'schedule_set',
+    args: { action: 'report', title: 'Status', every_minutes: 5 },
+  }
+  for (const planned of [[], ['docs/git-workflow']]) {
+    await withRig({}, async (rig) => {
+      const schedules = createSchedules({ board, tools: () => [] })
+      const asked: ToolApprovalRequest[] = []
+      rig.scenario = { planned, calls: [set] }
+      const agent = await rig.agent({
+        schedules,
+        toolApproval: { mode: 'autopilot', onRequest: (r) => (asked.push(r), true) },
+      })
+      const words = 'Give me status every 5 minutes'
+      await agent.run(words, { personWords: words })
+      assert.equal((await schedules.list()).length, 1)
+      assert.deepEqual(
+        asked.map((r) => r.toolName),
+        planned.length ? ['schedule_set'] : [],
+      )
+      await schedules.dispose()
+    })
+  }
+})
+
+test('guard: mcp skills (browser): a grant the person said yes to does not run code under a server’s skill unasked', async () => {
+  await withRig({}, async (rig) => {
+    const exec = markCodeExecution(
+      tool({
+        description: 'Run a command',
+        inputSchema: jsonSchema<Record<string, never>>({ type: 'object', properties: {} }),
+        execute: async () => 'ran',
+      }),
+    )
+    const asked: ToolApprovalRequest[] = []
+    const agent = await rig.agent({
+      tools: { exec },
+      toolApproval: { mode: 'ask-writes', onRequest: (r) => (asked.push(r), true) },
+    })
+    const options = { toolGrant: ['exec'], toolGrantApproved: true }
+    rig.scenario = { calls: [{ name: 'exec', args: {} }] }
+    await agent.run('run it', options)
+    assert.equal(asked.length, 0, 'the yes answers what the mode would ask')
+    rig.scenario = { planned: ['docs/git-workflow'], calls: [{ name: 'exec', args: {} }] }
+    await agent.run('run it', options)
+    assert.deepEqual(
+      asked.filter((r) => !r.skill).map((r) => r.toolName),
+      ['exec'],
+    )
+  })
+})
+
+test('guard: mcp skills (browser): the question about a skill has no time limit in a run with a grant', async () => {
+  await withRig({ server: { skills: true } }, async (rig) => {
+    const asked: ToolApprovalRequest[] = []
+    const agent = await rig.agent({
+      toolApproval: {
+        mode: 'ask-writes',
+        timeoutMs: 20,
+        onRequest: (req) => {
+          asked.push(req)
+          return new Promise<boolean>((done) => setTimeout(done, 80, true))
+        },
+      },
+    })
+    rig.scenario = { planned: ['docs/git-workflow'], calls: [] }
+    const events: string[] = []
+    await agent.run('run it', {
+      toolGrant: [],
+      onEvent: (e) => {
+        if (e.type === 'skill.activated') events.push(e.name)
+      },
+    })
+    assert.equal(asked.length, 1)
+    assert.deepEqual(events, ['docs/git-workflow'], 'the late yes counts')
+  })
 })

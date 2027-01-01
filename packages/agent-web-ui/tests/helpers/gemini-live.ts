@@ -49,6 +49,14 @@ export const fakeLive = (clock: ReturnType<typeof fakeClock>) => {
     get messages() {
       return this.sent.slice(1).filter((m) => !m.realtimeInput?.audio)
     }
+    /** How much of the sound it was sent was not silence, in ms. */
+    get loudMs() {
+      return this.sent
+        .filter((m) => m.realtimeInput?.audio)
+        .map((m) => Buffer.from(m.realtimeInput.audio.data, 'base64'))
+        .filter((bytes) => bytes.some((b) => b !== 0))
+        .reduce((ms, bytes) => ms + bytes.length / 2 / 16, 0)
+    }
     get audioMs() {
       return this.sent
         .filter((m) => m.realtimeInput?.audio)
@@ -104,6 +112,8 @@ export const fakeLive = (clock: ReturnType<typeof fakeClock>) => {
     /** Every sound that was given, in ms. */
     given: [] as number[],
     silences: 0,
+    /** The times the sound was let die away, in ms each. */
+    fades: [] as number[],
     refuse: (err: unknown) => {
       allowed = Promise.reject(err)
       allowed.catch(() => {})
@@ -134,6 +144,11 @@ export const fakeLive = (clock: ReturnType<typeof fakeClock>) => {
       played = []
       next = 0
     },
+    fadeOut(ms) {
+      audio.fades.push(ms)
+      played = []
+      next = 0
+    },
     decode: async (blob) => new Int16Array(blob.size * 24).fill(9000),
     close() {
       audio.closed++
@@ -148,10 +163,10 @@ export const fakeLive = (clock: ReturnType<typeof fakeClock>) => {
     audio,
     createAudio,
     /** The microphone hears `ms` of something, while the clock runs. */
-    async hear(ms: number) {
+    async hear(ms: number, level = 0) {
       for (let t = 0; t < ms; t += 40) {
         await clock.advance(40)
-        onAudio?.(new Int16Array(640))
+        onAudio?.(new Int16Array(640).fill(level))
       }
       await settled()
     },

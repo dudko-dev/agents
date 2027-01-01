@@ -380,7 +380,8 @@ fn under_ceiling_a_stage_that_thinks_gets_its_largest_default_cap() {
     let mut config = AgentConfig::new(ProviderModelSpec::new("openai-compatible", "m"));
     config.thinking = Some(ThinkingConfig::level("high"));
     let none = HashSet::new();
-    let cap = |c: &AgentConfig, stage| stage_output_cap(c, stage, 4096, &none).tokens;
+    let at = |c: &AgentConfig, stage, window| stage_output_cap(c, stage, window, &none).tokens;
+    let cap = |c: &AgentConfig, stage| at(c, stage, 128_000);
     // The default: nothing is sent, the provider's own limit applies.
     assert_eq!(cap(&config, Stage::Planner), None);
     config.limits = Some(ceiling());
@@ -388,9 +389,13 @@ fn under_ceiling_a_stage_that_thinks_gets_its_largest_default_cap() {
     assert_eq!(cap(&config, Stage::Executor), Some(8192));
     assert_eq!(cap(&config, Stage::Replanner), Some(1500));
     assert_eq!(cap(&config, Stage::Synthesizer), Some(8192));
-    let capped = stage_output_cap(&config, Stage::Planner, 4096, &none);
+    // Never more than half the window: a server refuses a request that cannot fit.
+    assert_eq!(at(&config, Stage::Executor, 8192), Some(4096));
+    assert_eq!(at(&config, Stage::Planner, 8192), Some(2000));
+    assert_eq!(at(&config, Stage::Executor, 4096), Some(2048));
+    let capped = stage_output_cap(&config, Stage::Planner, 128_000, &none);
     assert_eq!(
-        output_cap_notice(capped, Stage::Planner, 4096, Some("length")).unwrap(),
+        output_cap_notice(capped, Stage::Planner, 128_000, Some("length")).unwrap(),
         "[planner] the model's output was cut off at 2000 tokens, the cap for a stage that thinks (limits.whenThinking); set limits.perCall.planner to raise it"
     );
     // What the host set still wins.

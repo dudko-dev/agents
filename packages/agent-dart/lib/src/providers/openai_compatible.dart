@@ -3,7 +3,8 @@
 // llama.cpp, vLLM). The wire is what `@ai-sdk/openai-compatible` sends: `messages` with
 // `tool_calls` / `tool` turns, `tools` as functions, `response_format: json_schema` for
 // structured output, `stream_options.include_usage`, and the streamed `tool_calls` deltas
-// accumulated by index.
+// accumulated by index. A thinking level for DeepSeek and Kimi goes as their own packages
+// send it.
 
 import 'dart:convert';
 
@@ -65,21 +66,23 @@ class OpenAICompatibleModel extends LanguageModel {
   Map<String, Object?> requestBody(ModelCallOptions o, {required bool stream}) {
     final opts = o.providerOptions?[providerName] ?? o.providerOptions?['openai'] ?? const {};
     // OpenAI itself: the effort this model has (the AI SDK's table - a level it lacks becomes the
-    // nearest one it has). Any other endpoint: the level as it is, nothing for 'none'.
-    // The options' own `reasoningEffort` wins, unchanged (the AI SDK's option of that name).
+    // nearest one it has). Another provider: see [_reasoningOfRequest].
+    // The options' own `reasoningEffort` wins (the AI SDK's option of that name).
     // OpenAI's models that refuse function tools together with reasoning get 'none' when the
     // request has a tool (every tool here is a function tool; an empty list is no tools).
-    final own = opts['reasoningEffort'];
-    final effort = providerName == 'openai'
-        ? resolveOpenAIChatReasoningEffort(
-            modelId: modelId,
-            reasoning: o.reasoning,
-            ownEffort: own is String ? own : null,
-            hasFunctionTools: o.tools?.isNotEmpty ?? false,
+    final own = opts['reasoningEffort'] is String ? opts['reasoningEffort']! as String : null;
+    final sent = providerName == 'openai'
+        ? (
+            effort: resolveOpenAIChatReasoningEffort(
+              modelId: modelId,
+              reasoning: o.reasoning,
+              ownEffort: own,
+              hasFunctionTools: o.tools?.isNotEmpty ?? false,
+            ),
+            thinking: null,
           )
-        : own is String
-        ? own
-        : (isCustomReasoning(o.reasoning) && o.reasoning != 'none' ? o.reasoning : null);
+        : _reasoningOfRequest(o.reasoning, own, opts['thinking']);
+    final effort = sent.effort;
     // OpenAI's reasoning models take the output cap as `max_completion_tokens` and refuse
     // `max_tokens`; a temperature only where the model takes one (the AI SDK's rules).
     final reasons = providerName == 'openai' && openaiReasoningEfforts(modelId) != null;
@@ -91,6 +94,7 @@ class OpenAICompatibleModel extends LanguageModel {
       reasons ? 'max_completion_tokens' : 'max_tokens': o.maxOutputTokens,
       'temperature': noTemperature ? null : o.temperature,
       'reasoning_effort': effort,
+      'thinking': sent.thinking == null ? null : {'type': sent.thinking},
       // OpenAI's cache routing key (`promptCaching`): OpenAI's own API only - another endpoint
       // may refuse a field it does not know.
       'prompt_cache_key': providerName == 'openai'
@@ -129,12 +133,69 @@ class OpenAICompatibleModel extends LanguageModel {
         for (final e in opts.entries)
           if (e.key != 'reasoningEffort' &&
               e.key != 'reasoningSummary' &&
-              e.key != 'promptCacheKey')
+              e.key != 'promptCacheKey' &&
+              !(e.key == 'thinking' && _ownThinking))
             e.key: e.value,
       },
     });
     return transformRequestBody?.call(body) ?? body;
   }
+
+  /// The providers whose `thinking` option is read into the request, not copied into it.
+  bool get _ownThinking => providerName == 'deepseek' || providerName == 'moonshotai';
+
+  /// What a level is in the request of a provider that is not OpenAI, as its AI SDK package says
+  /// it (copies: `@ai-sdk/deepseek` 3.0.105, `@ai-sdk/moonshotai` 3.0.111,
+  /// `@ai-sdk/openai-compatible` 3.0.112). [own] is the call's `reasoningEffort` option and
+  /// [asked] its `thinking` option: both win over the level. `effort` goes out as
+  /// `reasoning_effort`, `thinking` as `thinking: {type}`.
+  ({String? effort, String? thinking}) _reasoningOfRequest(
+    String? level,
+    String? own,
+    Object? asked,
+  ) {
+    final custom = isCustomReasoning(level);
+    final toggle = custom ? (level == 'none' ? 'disabled' : 'enabled') : null;
+    final type = asked is Map && asked['type'] is String ? asked['type'] as String : null;
+    String? mapped() => level == 'none' ? null : mapReasoningToProviderEffort(level, _lowHighMax);
+    switch (providerName) {
+      case 'deepseek':
+        final thinking = type == 'adaptive' ? 'enabled' : type ?? toggle;
+        final effort = switch (own) {
+          'medium' => 'high',
+          'xhigh' => 'max',
+          null => mapped(),
+          _ => own,
+        };
+        return (effort: thinking == 'disabled' ? null : effort, thinking: thinking);
+      case 'moonshotai':
+        // Its catalog: how each model's thinking is asked for.
+        if (modelId.startsWith('moonshot-v1-')) return (effort: null, thinking: null);
+        return switch (modelId) {
+          'kimi-k2.5' || 'kimi-k2.6' => (effort: null, thinking: type ?? toggle),
+          // Always thinks, and takes no 'disabled'.
+          'kimi-k2.7-code' ||
+          'kimi-k2.7-code-highspeed' => (effort: null, thinking: type == 'enabled' ? type : null),
+          // Always reasons: 'none' is the lowest effort.
+          'kimi-k3' || 'kimi-k3.1-pro' || 'kimi-k3.1-pro-highspeed' => (
+            effort: own ?? mapReasoningToProviderEffort(level, _lowHighMax),
+            thinking: null,
+          ),
+          // Not listed: the API decides.
+          _ => (effort: own ?? mapped(), thinking: type ?? (level == 'none' ? 'disabled' : null)),
+        };
+      // No Chat Completions rule to copy (their SDKs ask these another way): the level as it
+      // is, nothing for 'none'.
+      case 'openrouter' || 'xai' || 'gateway':
+        return (effort: own ?? (custom && level != 'none' ? level : null), thinking: null);
+      // `@ai-sdk/openai-compatible` (Qwen, the Cloudflare gateway, your server): the level as it
+      // is, 'none' included.
+      default:
+        return (effort: own ?? (custom ? level : null), thinking: null);
+    }
+  }
+
+  static const _lowHighMax = ['low', 'high', 'max'];
 
   Object? _toolChoice(String? c) => switch (c) {
     null => null,

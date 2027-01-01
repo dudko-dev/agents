@@ -15,6 +15,7 @@ import '../state/json.dart';
 import '../state/types.dart';
 import '../theme/theme.dart';
 import '../voice/read_aloud.dart';
+import '../voice/session/read_position.dart';
 import 'direction.dart';
 import 'follow_scroll.dart';
 import 'format.dart';
@@ -26,6 +27,7 @@ import 'motion.dart';
 import 'parts.dart';
 import 'reveal.dart';
 import 'steps.dart';
+import 'voice_slot.dart';
 
 /// Builds one message yourself; [fallback] is the default.
 typedef MessageBuilder =
@@ -170,6 +172,8 @@ class MessageList extends StatefulWidget {
     this.mediaBuilder,
     this.contentBuilder,
     this.readAloud,
+    this.turns,
+    this.onHeard,
     this.reveal,
     this.place,
     this.onPlace,
@@ -190,6 +194,14 @@ class MessageList extends StatefulWidget {
 
   /// A Listen button under each finished answer's text (none without it).
   final ReadAloudOptions? readAloud;
+
+  /// Voice turn by turn (`AgentChat(voiceTurns: ...)`): the answer it reads, where a reading
+  /// stopped, Listen through the mode while it is on.
+  final ChatTurnsReading? turns;
+
+  /// "Finish reading" outside the mode takes the mark away (`controller.markHeard`). Without it
+  /// no such button stands there, and the mark is only shown.
+  final void Function(String messageId, int? offset)? onHeard;
 
   /// An answer's text, the host's way (`AgentChat.contentBuilder`).
   final AnswerContentBuilder? contentBuilder;
@@ -502,6 +514,8 @@ class _MessageListState extends State<MessageList> with SingleTickerProviderStat
                     contentBuilder: widget.contentBuilder,
                     reader: reader,
                     readText: widget.readAloud?.textOf,
+                    turns: widget.turns,
+                    onHeard: widget.onHeard,
                     onOpenLink: widget.onOpenLink,
                     onOpenFile: widget.onOpenFile,
                     onStopSubagent: widget.onStopSubagent,
@@ -881,6 +895,8 @@ class _AssistantMessage extends StatefulWidget {
     this.contentBuilder,
     this.reader,
     this.readText,
+    this.turns,
+    this.onHeard,
     this.onOpenLink,
     this.onOpenFile,
     this.onOpenGraph,
@@ -889,6 +905,8 @@ class _AssistantMessage extends StatefulWidget {
   final AnswerContentBuilder? contentBuilder;
   final ReadAloudController? reader;
   final String Function(ChatMessageView message)? readText;
+  final ChatTurnsReading? turns;
+  final void Function(String messageId, int? offset)? onHeard;
   final bool phone;
   final void Function(String id)? onStopSubagent;
   final ToolCardBuilder? toolCardBuilder;
@@ -926,15 +944,34 @@ class _AssistantMessageState extends State<_AssistantMessage> {
     if (durationMs != null) formatDuration(durationMs),
   ].join(' · ');
 
-  Widget _markdown(AgentChatTheme t, ChatMessageView m) => DefaultTextStyle.merge(
+  Widget _markdown(AgentChatTheme t, ChatMessageView m, {Color? color}) => DefaultTextStyle.merge(
     style: TextStyle(color: m.error ? t.danger : null),
     child: AgentMarkdown(
       m.content,
+      style: color == null ? null : t.text(color: color),
       streaming: m.pending,
       onOpenLink: widget.onOpenLink,
       onOpenFile: widget.onOpenFile,
     ),
   );
+
+  String _spoken(ChatMessageView m, AgentLabels l) => widget.readText != null
+      ? widget.readText!(m)
+      : speakableText(m.content, code: l.t('readAloudCode'));
+
+  /// From where the reading stopped to the end: through the mode while it is on, else by the
+  /// Listen button's own voice, and the mark is taken away.
+  void _finishReading(AgentLabels l) {
+    final m = widget.message;
+    final turns = widget.turns;
+    if (turns != null && turns.on) return turns.finish(m.id);
+    final from = m.heardUpTo;
+    final reader = widget.reader;
+    if (reader == null || from == null) return;
+    final rest = m.content.substring(math.min(from, m.content.length));
+    reader.start(m.id, _spoken(ChatMessageView({...m.json, 'content': rest}), l));
+    widget.onHeard?.call(m.id, null);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -975,10 +1012,41 @@ class _AssistantMessageState extends State<_AssistantMessage> {
             m.subagents.isNotEmpty ||
             (o.showPlan && plan != null && plan.steps.length > 1));
     final content = m.content;
+    final turns = widget.turns;
+    final inMode = turns?.on ?? false;
+    // A finished answer that can be read aloud.
+    final readable =
+        (widget.reader != null || inMode) && content.isNotEmpty && !m.pending && !m.error;
+    final playing = inMode && turns!.current?.messageId == m.id;
+    // The mark: where the reading stopped, or - read on now - where it went on from.
+    final from = playing && turns.current!.from > 0 ? turns.current!.from : null;
+    final mark = turns?.showReadMark == false ? null : from ?? m.heardUpTo;
+    // Where the reading stopped. The text is whole: only the voice stopped.
+    final (read, unread) = mark != null && content.isNotEmpty
+        ? splitAtHeard(content, mark)
+        : ('', '');
+    Widget answer(String text, {Color? color}) {
+      final part = text == content ? m : ChatMessageView({...m.json, 'content': text});
+      final md = _markdown(t, part, color: color);
+      return widget.contentBuilder?.call(context, part, md) ?? md;
+    }
+
     final Widget? shown = content.isNotEmpty
-        ? switch (_markdown(t, m)) {
-            final md => widget.contentBuilder?.call(context, m, md) ?? md,
-          }
+        ? read.isNotEmpty && unread.isNotEmpty
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    answer(read),
+                    _ReadMark(
+                      key: ValueKey('read-mark-${m.id}'),
+                      words: l.t(from != null ? 'turns.continuingFromHere' : 'turns.readUpToHere'),
+                    ),
+                    // Not heard: quieter, until it is read on.
+                    answer(unread, color: from != null ? null : t.muted),
+                  ],
+                )
+              : answer(content)
         : m.stopped
         ? Text(
             l.t('answerStopped'),
@@ -1170,27 +1238,46 @@ class _AssistantMessageState extends State<_AssistantMessage> {
             child: AudioTranscript(transcript: x),
           ),
       if (body != null)
-        Container(
-          padding: EdgeInsets.symmetric(horizontal: t.gap(12), vertical: t.gap(8)),
-          decoration: BoxDecoration(
-            color: t.assistantBg,
-            borderRadius: _bubbleRadius(t, user: false),
-            border: m.error ? Border.all(color: t.danger) : null,
+        _Outlined(
+          // The answer being read.
+          key: ValueKey('bubble-${m.id}'),
+          color: playing && turns.showPlayingMark ? t.turn : null,
+          radius: _bubbleRadius(t, user: false),
+          child: Container(
+            padding: EdgeInsets.symmetric(horizontal: t.gap(12), vertical: t.gap(8)),
+            decoration: BoxDecoration(
+              color: t.assistantBg,
+              borderRadius: _bubbleRadius(t, user: false),
+              border: m.error ? Border.all(color: t.danger) : null,
+            ),
+            // The bubble hugs its words (the Markdown's blocks take the width they are given).
+            child: IntrinsicWidth(child: body),
           ),
-          // The bubble hugs its words (the Markdown's blocks take the width they are given).
-          child: IntrinsicWidth(child: body),
         ),
       // Listen right under the text it reads - not under a picture, a file or an attachment of
       // the answer, where it looked like theirs.
-      if (widget.reader case final reader? when m.content.isNotEmpty && !m.pending && !m.error)
-        ReadAloudControl(
-          key: ValueKey('read-aloud-${m.id}'),
-          id: m.id,
-          text: () => widget.readText != null
-              ? widget.readText!(m)
-              : speakableText(m.content, code: l.t('readAloudCode')),
-          reader: reader,
-        ),
+      if (readable)
+        if (inMode)
+          _TurnsReadControl(
+            key: ValueKey('read-aloud-${m.id}'),
+            playing: playing,
+            onRead: () => turns.read(m.id),
+            onStop: turns!.stop,
+            onFinish: !playing && m.heardUpTo != null && turns.showFinishReading
+                ? () => _finishReading(l)
+                : null,
+          )
+        else
+          ReadAloudControl(
+            key: ValueKey('read-aloud-${m.id}'),
+            id: m.id,
+            text: () => _spoken(m, l),
+            reader: widget.reader!,
+            onFinish:
+                m.heardUpTo != null && widget.onHeard != null && (turns?.showFinishReading ?? true)
+                ? () => _finishReading(l)
+                : null,
+          ),
       // `.awr-msg__media`: what the run generated, after the Listen button, 6 px apart.
       if (o.showMedia && m.media.isNotEmpty)
         Wrap(
@@ -1240,12 +1327,21 @@ class _AssistantMessageState extends State<_AssistantMessage> {
 /// An answer's Listen button, and Pause / Resume / Stop while it is the one read
 /// (`.awr-readaloud`: a wrapping row, 4 / 14 px apart, 12 px, muted).
 class ReadAloudControl extends StatelessWidget {
-  const ReadAloudControl({super.key, required this.id, required this.text, required this.reader});
+  const ReadAloudControl({
+    super.key,
+    required this.id,
+    required this.text,
+    required this.reader,
+    this.onFinish,
+  });
   final String id;
 
   /// Read at the tap, not at every build.
   final String Function() text;
   final ReadAloudController reader;
+
+  /// "Finish reading", beside Listen: an answer whose reading stopped before its end.
+  final VoidCallback? onFinish;
 
   @override
   Widget build(BuildContext context) {
@@ -1253,31 +1349,8 @@ class ReadAloudControl extends StatelessWidget {
     final l = AgentLabels.of(context);
     // `.awr-readaloud__btn`: 28 px high, 40 for a finger.
     final height = ChatPointerScope.coarseOf(context) ? 40.0 : 28.0;
-    Widget button(AwrIconData icon, String label, VoidCallback onPressed) => ChatPressable(
-      onPressed: onPressed,
-      semanticLabel: label,
-      excludeSemantics: true,
-      builder: (context, state) => Container(
-        constraints: BoxConstraints(minHeight: height),
-        foregroundDecoration: chatFocusRing(t, state.focused, 2),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AwrIcon(icon, size: 14, color: t.link),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: t
-                  .text(size: 12, color: t.link)
-                  .copyWith(
-                    decoration: state.hovered ? TextDecoration.underline : null,
-                    decorationColor: t.link,
-                  ),
-            ),
-          ],
-        ),
-      ),
-    );
+    Widget button(AwrIconData icon, String label, VoidCallback onPressed) =>
+        _ReadButton(icon: icon, label: label, height: height, onPressed: onPressed);
     return ListenableBuilder(
       listenable: reader,
       builder: (context, _) {
@@ -1288,6 +1361,9 @@ class ReadAloudControl extends StatelessWidget {
           runSpacing: 4,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            if (!mine)
+              if (onFinish case final finish?)
+                button(AwrIcons.play, l.t('turns.finishReading'), finish),
             if (!mine)
               button(AwrIcons.speaker, l.t('readAloud'), () => reader.start(id, text()))
             else ...[
@@ -1325,4 +1401,178 @@ class ReadAloudControl extends StatelessWidget {
       },
     );
   }
+}
+
+class _ReadButton extends StatelessWidget {
+  const _ReadButton({
+    required this.icon,
+    required this.label,
+    required this.height,
+    required this.onPressed,
+  });
+  final AwrIconData icon;
+  final String label;
+  final double height;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    return ChatPressable(
+      onPressed: onPressed,
+      semanticLabel: label,
+      excludeSemantics: true,
+      builder: (context, state) => Container(
+        constraints: BoxConstraints(minHeight: height),
+        foregroundDecoration: chatFocusRing(t, state.focused, 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AwrIcon(icon, size: 14, color: t.link),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                style: t
+                    .text(size: 12, color: t.link)
+                    .copyWith(
+                      decoration: state.hovered ? TextDecoration.underline : null,
+                      decorationColor: t.link,
+                    ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Listen while voice turn by turn is on: the mode reads, there is no pause, only stop (and on
+/// from there). 44 px: the mode is used from a step away.
+class _TurnsReadControl extends StatelessWidget {
+  const _TurnsReadControl({
+    super.key,
+    required this.playing,
+    required this.onRead,
+    required this.onStop,
+    this.onFinish,
+  });
+  final bool playing;
+  final VoidCallback onRead;
+  final VoidCallback onStop;
+  final VoidCallback? onFinish;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AgentLabels.of(context);
+    Widget button(AwrIconData icon, String key, VoidCallback onPressed) =>
+        _ReadButton(icon: icon, label: l.t(key), height: minTarget, onPressed: onPressed);
+    return Wrap(
+      spacing: 14,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (playing)
+          button(AwrIcons.stop, 'readAloudStop', onStop)
+        else ...[
+          if (onFinish case final finish?) button(AwrIcons.play, 'turns.finishReading', finish),
+          button(AwrIcons.speaker, 'readAloud', onRead),
+        ],
+      ],
+    );
+  }
+}
+
+/// A 2 px line 2 px outside the bubble (`outline`, `outline-offset`): it takes no room.
+class _Outlined extends StatelessWidget {
+  const _Outlined({super.key, required this.color, required this.radius, required this.child});
+  final Color? color;
+  final BorderRadius radius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    foregroundPainter: color == null ? null : _OutlinePainter(color!, radius),
+    child: child,
+  );
+}
+
+class _OutlinePainter extends CustomPainter {
+  const _OutlinePainter(this.color, this.radius);
+  final Color color;
+  final BorderRadius radius;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawRRect(
+    radius.toRRect(Offset.zero & size).inflate(3),
+    Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2,
+  );
+
+  @override
+  bool shouldRepaint(_OutlinePainter old) => old.color != color || old.radius != radius;
+}
+
+/// "Read up to here", between a line on each side (`.awr-readmark`).
+class _ReadMark extends StatelessWidget {
+  const _ReadMark({super.key, required this.words});
+  final String words;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final style = t.text(size: t.fontSize * 0.8, color: t.muted).copyWith(height: 1.4);
+    return CustomPaint(
+      painter: _MarkLines(
+        words: words,
+        style: style,
+        color: t.turn,
+        scaler: MediaQuery.textScalerOf(context),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+        child: Text(words, textAlign: TextAlign.center, style: style),
+      ),
+    );
+  }
+}
+
+class _MarkLines extends CustomPainter {
+  const _MarkLines({
+    required this.words,
+    required this.style,
+    required this.color,
+    required this.scaler,
+  });
+  final String words;
+  final TextStyle style;
+  final Color color;
+  final TextScaler scaler;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final measure = TextPainter(
+      text: TextSpan(text: words, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+      textWidthBasis: TextWidthBasis.longestLine,
+    )..layout(maxWidth: math.max(0, size.width - 40));
+    // Each side: from the edge to 8 px before the words.
+    final line = (size.width - measure.width) / 2 - 8;
+    measure.dispose();
+    if (line <= 0) return;
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2;
+    final y = size.height / 2;
+    canvas.drawLine(Offset(0, y), Offset(line, y), paint);
+    canvas.drawLine(Offset(size.width - line, y), Offset(size.width, y), paint);
+  }
+
+  @override
+  bool shouldRepaint(_MarkLines old) =>
+      old.words != words || old.style != style || old.color != color || old.scaler != scaler;
 }

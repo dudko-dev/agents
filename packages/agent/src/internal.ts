@@ -1,8 +1,9 @@
 import type { CleanPageContext } from './page-context-shared.ts'
 import type { LanguageModel, ToolSet } from 'ai'
-import type { IApprovalController } from './approval.ts'
+import type { IApprovalController, PersonTurn } from './approval.ts'
 import type { IAskUserChannel } from './ask-user.ts'
 import type { QueuedMessage, RunControlPort } from './control.ts'
+import type { ISharedRunBudget } from './limits.ts'
 import type { ISpawnReservation } from './subagent-dynamic-shared.ts'
 import type { McpSkillConsent, McpSkillRunConsent } from './mcp-skills.ts'
 import type { IMedia } from './media.ts'
@@ -56,11 +57,18 @@ export interface ISpawnScope {
 export interface IRunState {
   // Live usage accumulator of the run (the object the result returns).
   usage: IUsage
+  // The budget this run shares with others (a task board's): a helper's is its caller's.
+  sharedBudget?: ISharedRunBudget
   // The run's own thinking (IAgentRunOptions.thinking), when it set one: the helpers it starts
   // think as it does.
   thinking?: ThinkingSetting
   // Tool calls made so far (maxToolCalls).
   toolCalls: number
+  // Whose turn it is (personWords), and whether text of others has reached the model in it.
+  turn?: PersonTurn
+  // IAgentRunOptions.toolGrant: a helper's is its caller's (approval.ts walks up).
+  toolGrant?: ReadonlySet<string>
+  toolGrantApproved?: boolean
   strategy: EffectiveToolStrategy
   // Tools find_tools activated, oldest first (search strategy).
   discovered: string[]
@@ -77,6 +85,8 @@ export interface IRunState {
   // Running summary of trace[0, traceSummaryUpTo).
   traceSummary?: string
   traceSummaryUpTo: number
+  // Without a summary the older steps are shortened for this run's calls alone, never saved.
+  traceShortened?: { summary: string; upTo: number }
   // What the user said while the run was going (RunControl.send), oldest first, and whether
   // the replanner has weighed each. Reconciled ones always precede the unreconciled ones.
   userUpdates: { text: string; reconciled: boolean }[]
@@ -104,6 +114,10 @@ export interface IRunState {
   // of a subagent below it - waits for a person (a tool approval, an MCP elicitation).
   clock?: IWaitClock
 }
+
+/** The trace as this run's calls are shown it: the shortened view while there is one. */
+export const traceViewOf = (run: IRunState): { summary: string | undefined; upTo: number } =>
+  run.traceShortened ?? { summary: run.traceSummary, upTo: run.traceSummaryUpTo }
 
 // The executor models by tier, when config.executorTiers is on. `standard` is always there (it
 // is ctx.executorModel).

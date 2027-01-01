@@ -76,6 +76,8 @@ The Studio opens straight into work - no executor, no account:
   with its severity, so the run reaches the deliverable and you see what was not fixed.
   Each example is laid out to read at **Fit** on a laptop (three columns, no edge over a card).
   The canvas, saved or not, is kept across a reload.
+  A tab left open while the site was updated says so when a part of it does not load, with a
+  **Reload** button (off while a run goes); Studio does not reload by itself.
 - **Pipelines and versions on this device**: IndexedDB, in the repository's shared storage
   (database `agent-studio-store`, through `@dudko.dev/agent-store-indexeddb`), with the runs, the
   workspace and your skills. Save version writes the canvas as the next version

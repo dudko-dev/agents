@@ -4,6 +4,7 @@
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_app/app/helpers.dart';
 import 'package:dudko_agent_app/app/tuning.dart';
+import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 ModelInfo m(String id, {int? window, bool tools = true, bool assumed = false}) =>
@@ -120,7 +121,9 @@ void main() {
       expect(c.stageThinking!['planner'], 'high');
       expect(c.stageThinking!['synthesizer'], 'high');
       expect(c.stageThinking!['executor'], 'none');
-      expect(c.stageThinking!['replanner'], 'none');
+      // The replanner runs on the planner's model (both cores): Smart's.
+      expect(c.stageThinking!['replanner'], 'high');
+      expect(c.limits!.perCall!.replanner, 8000);
       expect(c.limits!.perCall!.planner, 8000);
       expect(c.limits!.perCall!.executor, isNull);
       // The chat's own thinking chip wins over the models'.
@@ -133,6 +136,112 @@ void main() {
       );
       expect(identical(chip, base), isTrue);
       expect(identical(tuneConfig(base, picks: picks, tunings: const {}, window: 1), base), isTrue);
+    });
+
+    group('a role\'s thinking', () {
+      final base = AgentConfig(model: spec('b'), limits: const TokenLimits(maxTotalTokens: 9000));
+      final picks = picksOf(m('a'), m('b'));
+      AgentConfig tune(
+        Map<String, String> roles, {
+        Map<String, ModelTuning> tunings = const {},
+        bool chat = false,
+        RolePicks? on,
+      }) => tuneConfig(
+        base,
+        picks: on ?? picks,
+        tunings: tunings,
+        roleTuning: roles,
+        window: 100000,
+        chatThinking: chat,
+      );
+
+      test('only the stages of its role, and nothing else moves', () {
+        final smart = tune({'smart': 'low'});
+        expect(smart.stageThinking, {'planner': 'low', 'synthesizer': 'low', 'replanner': 'low'});
+        expect(identical(smart.limits, base.limits), isTrue);
+        final medium = tune({'medium': 'off'});
+        expect(medium.stageThinking, {'executor': 'none'});
+      });
+
+      test('over its model\'s setting; the other role keeps its model\'s', () {
+        final c = tune(
+          {'smart': 'low'},
+          tunings: {
+            'google|a': const ModelTuning(thinking: 'budget', budget: 4000),
+            'google|b': const ModelTuning(thinking: 'medium'),
+          },
+        );
+        expect(c.stageThinking!['planner'], 'low');
+        expect(c.stageThinking!['executor'], 'medium');
+      });
+
+      test('under the chat\'s chip', () {
+        expect(identical(tune({'smart': 'low', 'medium': 'high'}, chat: true), base), isTrue);
+      });
+
+      test('nothing set: the config itself', () {
+        expect(identical(tune(const {}), base), isTrue);
+      });
+
+      test('clamped to what the role\'s model takes; the stored level stays', () {
+        const roles = {'smart': 'max'};
+        expect(tune(roles).stageThinking!['planner'], 'high');
+        final claude = RolePicks(
+          RolePick(m('claude-x'), const PickReason('r'), 'anthropic'),
+          RolePick(m('b'), const PickReason('r'), 'google'),
+          RolePick(m('b'), const PickReason('r'), 'google'),
+        );
+        expect(tune(roles, on: claude).stageThinking!['planner'], 'max');
+        expect(roles, {'smart': 'max'});
+      });
+
+      test('stored: levels of the two roles only', () {
+        expect(parseRoleTuning(null), isEmpty);
+        expect(parseRoleTuning('high'), isEmpty);
+        expect(
+          parseRoleTuning({
+            'smart': {'thinking': 'high'},
+            'medium': {'thinking': 'budget'},
+            'cheap': {'thinking': 'low'},
+          }),
+          {'smart': 'high'},
+        );
+        expect(
+          parseRoleTuning({
+            'smart': 'high',
+            'medium': {'thinking': 'off'},
+          }),
+          {'medium': 'off'},
+        );
+        expect(withRoleThinking({'smart': 'high'}, 'medium', 'low'), {
+          'smart': {'thinking': 'high'},
+          'medium': {'thinking': 'low'},
+        });
+        expect(withRoleThinking({'smart': 'high'}, 'smart', null), isEmpty);
+        expect(
+          DemoSettings({
+            'roleTuning': {
+              'smart': {'thinking': 'high'},
+              'cheap': {'thinking': 'low'},
+            },
+          }).roleTuning,
+          {'smart': 'high'},
+        );
+        // Nothing else is written to the database.
+        expect(
+          storableSettings({
+            'roleTuning': {
+              'smart': {'thinking': 'high', 'key': 'sk-fake'},
+              'cheap': {'thinking': 'low'},
+            },
+          }),
+          {
+            'roleTuning': {
+              'smart': {'thinking': 'high'},
+            },
+          },
+        );
+      });
     });
 
     test('your own server: the ceiling for a thinking stage, the other limits kept', () {

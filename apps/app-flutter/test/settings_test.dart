@@ -5,13 +5,33 @@
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_app/servers/own_server.dart';
 import 'package:dudko_agent_app/servers/server_calls.dart' show serverMarkOf;
+import 'package:dudko_agent_app/app/summariser.dart';
 import 'package:dudko_agent_app/settings/agent_config.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_app/settings/models.dart';
 import 'package:dudko_agent_app/settings/sites.dart';
+import 'package:dudko_agent_app/storage/records.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sembast/sembast_memory.dart';
+
+class _Summarises extends LanguageModel {
+  @override
+  String get provider => 'test.chat';
+  @override
+  String get modelId => 'test';
+  @override
+  Stream<StreamPart> doStream(ModelCallOptions options) => const Stream.empty();
+  @override
+  Future<ModelResponse> doGenerate(ModelCallOptions options) async =>
+      ModelResponse(text: 'short', finishReason: 'stop', usage: const Usage());
+}
 
 ModelOption _model(String id) => modelOptions(device: true).firstWhere((m) => m.id == id);
+
+final _decisions = FunctionDecisionModel(
+  (question, options) async => throw StateError('not asked here'),
+  name: 'google:gemini-decision-1',
+);
 
 AgentConfig _config(
   Map<String, Object?> set, {
@@ -21,6 +41,8 @@ AgentConfig _config(
   List<Skill> userSkills = const [],
   void Function(String host)? onAllowHost,
 }) {
+  // The provider's decision model, as the app would give it.
+  final providerDecisions = set['decision'] == true ? _decisions : null;
   final s = DemoSettings(set);
   final m = _model(model);
   return configOf(
@@ -31,6 +53,7 @@ AgentConfig _config(
     ),
     settings: s,
     effect: effectOf(s, m, keys),
+    providerDecisions: providerDecisions,
     onDevice: onDevice,
     userSkills: userSkills,
     onAllowHost: onAllowHost,
@@ -41,8 +64,12 @@ void main() {
   test('the defaults: the web demo\'s, with consent asked before a change', () {
     final c = _config(const {});
     expect(c.toolApproval?.mode, ToolApprovalMode.askWrites);
-    expect(c.maxIterations, 6);
+    // The web app's "Auto" limits.
+    expect(c.maxIterations, 8);
     expect(c.maxStepsPerTask, 4);
+    expect((c.maxPlanSteps, c.maxRevisions, c.chatTimeoutMs), (8, 2, 120000));
+    expect(c.compaction?.thresholdRatio, isNull, reason: 'the core\'s own share');
+    expect(c.compaction?.model, isNull, reason: 'the model that answers summarises');
     expect(c.limits, isNull, reason: 'no token budget');
     expect(c.maxToolCalls, isNull);
     expect(c.compaction?.auto, isTrue);
@@ -50,13 +77,43 @@ void main() {
     expect(c.planning, isNull, reason: 'planning as the core decides');
     expect(c.replan, isNull);
     expect(c.synthesize, isNull);
-    expect(c.subagents?.dynamic, isTrue);
+    // Helpers with the web app's bounds, not the core's 8 and 3.
+    expect(c.subagents?.dynamic, same(dynamicHelperLimits));
     expect(c.askUser, isTrue);
     expect(c.learning, isNotNull);
     expect(c.skills?.map((s) => s.name), ['precise-answers']);
-    expect((c.decisionModel! as DecisionModelSpec).model, decisionModelId);
+    expect(c.decisionModel, isNull, reason: 'off until turned on');
+    // The connected provider's decision model, and the triage it answers, as in the web app.
+    final decides = _config({'decision': true});
+    expect(decides.decisionModel, same(_decisions));
+    expect(decides.planning, 'auto');
     expect(c.executorTiers, isNull, reason: 'the roles come from the listings (the app)');
   });
+
+  test(
+    'guard: the decision model is off until turned on; a record saved before keeps it',
+    () async {
+      final records = SembastRecords.main(await databaseFactoryMemory.openDatabase('decision'));
+      final store = SettingsStore(records);
+      Future<bool> read() async => (await store.load()).decision;
+      Future<void> before(Map<String, Object?> set) =>
+          records.put('settings', {'v': settingsVersion, 'set': set});
+
+      expect(await read(), isFalse, reason: 'nothing saved yet');
+      // Saved while the model was on by default: what was in force stays, also once saved again.
+      await before({'maxIterations': 4});
+      expect(await read(), isTrue);
+      await store.save((await store.load()).update({'showUsage': false}));
+      expect(await read(), isTrue);
+      await before({'decision': false});
+      expect(await read(), isFalse, reason: 'turned off there');
+      // Saved from now on: on only where it was turned on.
+      await store.save(DemoSettings({'maxIterations': 4}));
+      expect(await read(), isFalse);
+      await store.save(DemoSettings({'decision': true}));
+      expect(await read(), isTrue);
+    },
+  );
 
   test('tool consent', () {
     for (final (mode, parsed) in [
@@ -65,6 +122,22 @@ void main() {
       ('read-only', ToolApprovalMode.readOnly),
     ]) {
       expect(_config({'approvalMode': mode}).toolApproval?.mode, parsed);
+    }
+  });
+
+  test('a window of 16k or less: no helpers, no lessons, no web_fetch', () {
+    AgentConfig at(int window) => forWindow(_config({'contextWindowTokens': window}));
+    expect((dynamicHelperLimits.maxChildren, dynamicHelperLimits.maxConcurrent), (4, 2));
+    for (final window in [4096, compactWindow]) {
+      final c = at(window);
+      expect((c.subagents, c.learning, c.egress), (null, null, null), reason: '$window');
+      expect(c.askUser, isTrue, reason: 'the rest stays');
+    }
+    for (final window in [compactWindow + 1, 128000]) {
+      final c = at(window);
+      expect(c.subagents, isNotNull);
+      expect(c.learning, isNotNull);
+      expect(c.egress, isNotNull);
     }
   });
 
@@ -199,13 +272,20 @@ void main() {
     }
   });
 
-  test('the decision model needs a Google key and a Google model in use', () {
-    expect(_config(const {}, keys: const {}).decisionModel, isNull, reason: 'no key');
-    final s = DemoSettings();
-    final other = effectOf(s, _model('anthropic'), {'anthropic', 'google'});
-    expect(other.decision, isFalse);
-    expect(other.decisionNeedsGoogleModel, isTrue);
-    expect(effectOf(s, _model('google'), {'google'}).decision, isTrue);
+  test('a decision model of any connected provider, whatever model the chat is on', () {
+    expect(_config({'decision': true}, keys: const {}).decisionModel, isNull, reason: 'no key');
+    final s = DemoSettings({'decision': true});
+    expect(effectOf(s, _model('anthropic'), {'anthropic', 'google'}).decision, isTrue);
+    final openai = DemoSettings({'decision': true, 'decisionBy': 'openai'});
+    expect(effectOf(openai, _model('anthropic'), {'anthropic', 'google'}).decision, isFalse);
+    expect(effectOf(openai, _model('anthropic'), {'anthropic', 'openai'}).decision, isTrue);
+    // A server's model is chosen from its listing: the app says whether it is here.
+    final server = DemoSettings({'decision': true, 'decisionBy': 'local:srv00001'});
+    expect(effectOf(server, _model('google'), {}).decision, isFalse);
+    expect(effectOf(server, _model('google'), {}, decisionConnected: true).decision, isTrue);
+    // Skipping the replanner leaves the triage to ask.
+    final fast = DemoSettings({'decision': true, 'fastAnswers': true});
+    expect(effectOf(fast, _model('google'), {'google'}).decision, isTrue);
   });
 
   test('the cloud entries are the app\'s providers, in its order, models from their listings', () {
@@ -253,6 +333,10 @@ void main() {
       'maxToolCalls': 20,
       'maxIterations': 9,
       'maxStepsPerTask': 2,
+      'maxPlanSteps': 5,
+      'maxRevisions': 0,
+      'stepTimeoutSec': 300,
+      'compactionThreshold': 70,
       'contextWindowTokens': 32000,
       'autoCompact': false,
       'fastAnswers': true,
@@ -261,6 +345,8 @@ void main() {
     expect(c.maxToolCalls, 20);
     expect(c.maxIterations, 9);
     expect(c.maxStepsPerTask, 2);
+    expect((c.maxPlanSteps, c.maxRevisions, c.chatTimeoutMs), (5, 0, 300000));
+    expect(c.compaction?.thresholdRatio, 0.7);
     expect(c.compaction?.contextWindowTokens, 32000);
     expect(c.compaction?.auto, isFalse);
     expect(c.replan, isFalse);
@@ -319,9 +405,17 @@ void main() {
       {'learning': false},
       {'localSearch': false},
       {'askUser': false},
-      {'decision': false},
+      {'decision': true},
       {'fastAnswers': true},
       {'autoCompact': false},
+      {'compactionThreshold': 60},
+      {
+        'summariser': {'provider': 'google', 'id': 'gemini-2.5-flash'},
+      },
+      {'maxPlanSteps': 3},
+      {'maxRevisions': 0},
+      {'helpersPerRun': 0},
+      {'stepTimeoutSec': 600},
       {'contextWindowTokens': 8000},
       {'enabledSkills': <String>[]},
     ]) {
@@ -339,7 +433,45 @@ void main() {
     });
     expect(s.overrides, isEmpty);
     expect(s.approvalMode, 'ask-writes');
-    expect(s.maxIterations, 6);
+    expect(s.maxIterations, 8);
+    // Each limit within the web app's bounds; what a person chose before stays.
+    final out = DemoSettings({
+      'maxIterations': 51,
+      'compactionThreshold': 49,
+      'maxPlanSteps': 0,
+      'maxRevisions': 11,
+      'helpersPerRun': -1,
+      'stepTimeoutSec': 29,
+      'summariser': 'gemini',
+    });
+    expect((out.maxIterations, out.compactionThreshold, out.maxPlanSteps), (8, 85, 8));
+    expect((out.maxRevisions, out.helpersPerRun, out.stepTimeoutSec), (2, 4, 120));
+    expect(out.summariser, isNull);
+    expect(DemoSettings({'maxIterations': 6}).maxIterations, 6);
+  });
+
+  test('guard: a summariser is asked only where its provider is allowed', () async {
+    var allowed = false;
+    var builds = 0;
+    final model = SummaryModel(
+      spec: const ProviderModelSpec(providerType: 'google', model: 'gemini-2.5-flash'),
+      allowed: () => allowed,
+      build: () async {
+        builds++;
+        return _Summarises();
+      },
+    );
+    expect((model.provider, model.modelId), ('google.generative-ai', 'gemini-2.5-flash'));
+    await expectLater(model.doGenerate(ModelCallOptions(messages: const [])), throwsStateError);
+    await expectLater(
+      model.doStream(ModelCallOptions(messages: const [])),
+      emitsError(isStateError),
+    );
+    expect(builds, 0, reason: 'nothing built, nothing sent');
+    allowed = true;
+    expect((await model.doGenerate(ModelCallOptions(messages: const []))).text, 'short');
+    await model.doGenerate(ModelCallOptions(messages: const []));
+    expect(builds, 1);
   });
 
   test('the thinking level as the controller names it', () {

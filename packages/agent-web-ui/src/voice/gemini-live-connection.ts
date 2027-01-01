@@ -198,18 +198,4 @@ export const connectGeminiLive = (
   }
 }
 
-/** 16-bit little-endian PCM, as the API has it both ways. */
-export const encodePcm = (pcm: Int16Array): string => {
-  const bytes = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength)
-  let text = ''
-  for (let i = 0; i < bytes.length; i += 0x8000)
-    text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return btoa(text)
-}
-
-export const decodePcm = (base64: string): Int16Array<ArrayBuffer> => {
-  const text = atob(base64)
-  const bytes = new Uint8Array(text.length & ~1)
-  for (let i = 0; i < bytes.length; i++) bytes[i] = text.charCodeAt(i)
-  return new Int16Array(bytes.buffer)
-}
+export { decodePcm, encodePcm } from './realtime-audio.js'

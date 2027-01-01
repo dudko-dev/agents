@@ -14,13 +14,17 @@ import {
   decideToolPermission,
   gateToolCall,
   ToolDeniedError,
+  isBeyondGrant,
   isCodeExecutionTool,
+  preflightOf,
   isReadOnlyTool,
   type ApprovalEvents,
   type ApprovalState,
   type ApprovalSummarizer,
   type CallConsent,
   type ConsentEveryTime,
+  type ToolApprovalMode,
+  type PersonTurn,
   type ToolChangeView,
 } from './approval.js'
 import {
@@ -44,6 +48,8 @@ import type { IGeneratedPictures } from './media-shared.js'
  * charge their usage to the parent run.
  */
 export interface ToolRunContext {
+  /** Whose turn the call is made in (`RunOptions.personWords`). */
+  turn?: PersonTurn
   emit: (event: AgentEvent) => void
   /** The plan step being executed, when there is one. */
   step?: IPlanStep
@@ -79,6 +85,12 @@ export interface ToolRunContext {
     input: unknown,
     readOnly: boolean,
   ) => Promise<{ undoable?: true } | void>
+  /**
+   * The approval mode of THIS run for a call that only reads (or not), for a tool that decides by
+   * it inside: with several runs at once each has its own (`RunOptions.toolApprovalMode`), and a
+   * helper's calls have the one of the run that started it.
+   */
+  approvalMode?: (readOnly: boolean) => ToolApprovalMode
   /** The run's control, when the host passed one: subagents register here so they can be listed and stopped. */
   control?: RunControlPort
   /** The run's id (for provenance). */
@@ -268,6 +280,8 @@ export interface WrapToolsOptions {
   askUser?: AskUserChannel
   /** The run's pictures for its model (`media.viewGenerated`), handed to tools through their run context. */
   pictures?: IGeneratedPictures
+  /** Whose turn it is (`RunOptions.personWords`); `foreign` is set here as the tools are called. */
+  turn?: PersonTurn
 }
 
 /**
@@ -336,6 +350,8 @@ const consented =
     }
     // Refused by the policy: the gate says so, and nothing is looked up.
     if (permission === 'deny') return refused()
+    // Whatever the app answers is not the person's words.
+    if (o.turn) o.turn.foreign = true
     const prepared = await consent.prepare(input)
     if ('answer' in prepared) return prepared.answer
     if (refusals.count >= MAX_REFUSALS)
@@ -428,6 +444,12 @@ const recording = (out: unknown, done: (value: unknown) => void, failed: () => v
 export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet => {
   const out: ToolSet = {}
   const refusals: Refusals = { asked: new Set(), count: 0 }
+  const turnNow = (): PersonTurn => ({
+    chat: o.sessionId ?? '',
+    ...o.turn,
+    // A server's skill the run acts on is text of others too.
+    foreign: o.turn?.foreign !== false || Boolean(o.mcpSkills?.().length),
+  })
   const sites = o.sites ?? createSiteRun()
   const approvalEvents: ApprovalEvents = {
     requested: (req) =>
@@ -441,6 +463,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         ...(req.subagent ? { subagent: req.subagent } : {}),
         ...(req.mcpSkills ? { mcpSkills: req.mcpSkills } : {}),
         ...(req.rule ? { rule: req.rule } : {}),
+        ...(req.beyondGrant ? { beyondGrant: req.beyondGrant } : {}),
         ...(req.summary ? { summary: req.summary } : {}),
         ...(req.change ? { change: req.change } : {}),
         ...(req.site ? { site: req.site } : {}),
@@ -470,9 +493,14 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
       remembered: o.approval.remembered,
     })
     if (permission === 'deny') return { covered: false }
+    // "Always" names the chat whose run asked: with several runs at once the app cannot tell.
+    const from = {
+      ...(o.sessionId !== undefined ? { sessionId: o.sessionId } : {}),
+      ...(o.runId ? { runId: o.runId } : {}),
+    }
     const { verdict, asked } = await settleSite({
       run: sites,
-      consent,
+      consent: { question: consent.question, allow: (host) => consent.allow(host, from) },
       input,
       signal: signal ?? o.signal,
       ...(o.clock ? { wait: o.clock.pause } : {}),
@@ -505,12 +533,16 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
     codeExecution?: boolean,
     toolCallId?: string,
     summarize?: ApprovalSummarizer,
-    every?: { change?: ToolChangeView; size: number | undefined },
+    every?: { change?: ToolChangeView; size?: number | undefined },
     call?: CallConsent,
-    /** The caller tells the journal of what it changes: without that nothing is called undoable. */
-    records = false,
+    extra: {
+      /** Called when a person was asked about this call and said yes. */
+      approvedByPerson?: () => void
+      /** The caller tells the journal of what it changes: without that nothing is called undoable. */
+      records?: boolean
+    } = {},
   ) => {
-    const journal = readOnly || !records ? undefined : o.control?.undo
+    const journal = readOnly || !extra.records ? undefined : o.control?.undo
     const check = journal && undoCheckOf(tools[toolName])
     const size = every?.size
     const canUndo =
@@ -534,6 +566,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         ...(canUndo ? { canUndo } : {}),
         ...(call?.grant !== undefined ? { grant: call.grant } : {}),
         ...(call?.siteWrite ? { describeWrite: call.siteWrite } : {}),
+        ...(extra.approvedByPerson ? { approvedByPerson: extra.approvedByPerson } : {}),
       },
       approvalEvents,
       signal ?? o.signal,
@@ -551,6 +584,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
       wrapped.toModelOutput = limitModelOutput(t.toModelOutput, o.maxToolOutputChars)
     }
     const consent = consentEveryTimeOf(t)
+    const preflight = builtin ? undefined : preflightOf(t)
     if (consent) {
       wrapped.execute = consented(
         o,
@@ -568,7 +602,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
             undefined,
             { ...(change ? { change } : {}), size },
             undefined,
-            true,
+            { records: true },
           ),
         refusals,
       )
@@ -587,8 +621,13 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         // Before the consent gate and the budget: a call that is not made costs neither.
         const earlier = replayedWrite(writes, name, input)
         if (earlier) return replayOutput(earlier.output)
+        // The consent gate's word that a person said yes to this call, never the model's: the
+        // card they said it to.
+        let approvedCard: string | undefined
         const call = (told?: boolean): unknown => {
           if (!builtin) o.countCall()
+          // Whatever it returns, or fails with, is not the person's words.
+          if (!builtin && !preflight && o.turn) o.turn.foreign = true
           const journal = reads ? undefined : o.control?.undo
           const kept = journal?.begin(name, undoCheckOf(t) !== undefined, told)
           const agentRun: ToolRunContext = {
@@ -622,10 +661,11 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
                       undefined,
                       undefined,
                       undefined,
-                      true,
+                      { records: true },
                     ),
                 }
               : {}),
+            approvalMode: (ro) => approvalModeOf(o.approval, ro),
             ...(o.control ? { control: o.control } : {}),
             ...(o.runId ? { runId: o.runId } : {}),
             ...(o.modelRun ? { modelRun: o.modelRun } : {}),
@@ -644,6 +684,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
             ...(o.askUser ? { askUser: o.askUser } : {}),
             ...(o.pictures ? { pictures: o.pictures } : {}),
             ...(kept ? { undo: kept } : {}),
+            turn: approvedCard === undefined ? turnNow() : { ...turnNow(), approved: approvedCard },
           }
           const execution = (): unknown =>
             execute.call(t, input, {
@@ -674,6 +715,32 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
           }
         }
         if (builtin) return run()
+        if (preflight) {
+          const { abortSignal, toolCallId } = (options ?? {}) as {
+            abortSignal?: AbortSignal
+            toolCallId?: string
+          }
+          return preflight(input, turnNow()).then((asked) => {
+            if ('answer' in asked) return asked.answer
+            const { ask, summary, shown } = asked
+            return gate(
+              name,
+              input,
+              readOnly,
+              abortSignal,
+              codeExecution,
+              toolCallId,
+              () => summary,
+              ask ? {} : undefined,
+              undefined,
+              {
+                approvedByPerson: () => {
+                  approvedCard = shown
+                },
+              },
+            ).then(() => run())
+          })
+        }
         const permission = decideToolPermission({
           toolName: name,
           readOnly: reads,
@@ -682,8 +749,12 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
           remembered: o.approval.remembered,
           ...(own?.grant !== undefined ? { grant: own.grant } : {}),
           ...(codeExecution ? { codeExecution, mcpSkills: o.mcpSkills?.() ?? [] } : {}),
+          ...(isBeyondGrant(o.approval, name) ? { beyondGrant: true } : {}),
         })
-        if (permission === 'allow' || site?.covered) return run()
+        // A call the tool refuses anyway is left to it: a question about it would promise it.
+        if (permission === 'allow' || site?.covered || (permission === 'ask' && own?.refused)) {
+          return run()
+        }
         return gate(
           name,
           input,
@@ -694,7 +765,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
           approvalSummaryOf(t),
           undefined,
           own,
-          true,
+          { records: true },
         ).then(({ undoable }) => run(undoable))
       }
       const consentOfSite = builtin ? undefined : siteConsentOf(t)

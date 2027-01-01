@@ -34,8 +34,12 @@ export type { ChatBase }
 export interface UseChatHistoryOptions {
   /** Where chats are saved (default: a ChatHistoryStore on IndexedDB; or any `ChatRecordStore` of yours). */
   store?: ChatRecordStore
-  /** Switch the hook off (keeps hook order stable in components). Default true. */
-  enabled?: boolean
+  /**
+   * Switch the hook off (keeps hook order stable in components). Default true. A function is asked
+   * again at every write: for a host that must stop writing at once, before the next render (its
+   * data was just deleted or replaced).
+   */
+  enabled?: boolean | (() => boolean)
   /** Open the most recent chat on mount (default true). */
   resumeLatest?: boolean
   /**
@@ -206,7 +210,9 @@ export const useChatHistory = (
   agent: UseAgentReturn,
   options: UseChatHistoryOptions = {},
 ): UseChatHistoryReturn => {
-  const enabled = options.enabled !== false
+  const enabledNow = () =>
+    typeof options.enabled === 'function' ? options.enabled() : options.enabled !== false
+  const enabled = enabledNow()
   // The title words, read at each save (a new language is used from the next save on).
   const textsRef = useRef(options.labels)
   textsRef.current = options.labels
@@ -241,8 +247,8 @@ export const useChatHistory = (
   const storeRef = useRef(store)
   storeRef.current = store
   // Read at each write: a history switched off writes nothing, also what was asked before.
-  const enabledRef = useRef(enabled)
-  enabledRef.current = enabled
+  const enabledRef = useRef(enabledNow)
+  enabledRef.current = enabledNow
   const onSaveErrorRef = useRef(options.onSaveError)
   onSaveErrorRef.current = options.onSaveError
   const onDeleteErrorRef = useRef(options.onDeleteError)
@@ -378,7 +384,7 @@ export const useChatHistory = (
           agentRef.current.loadChat(chat)
         },
         texts: () => textsRef.current,
-        enabled: () => enabledRef.current,
+        enabled: () => enabledRef.current(),
         drafts: () => draftsRef.current,
         listed: relist,
         // Its own line, from what was written: no draft reads all the chats again.
@@ -425,7 +431,11 @@ export const useChatHistory = (
   }, [newChat])
 
   const retrySave = useCallback(() => saver.retryAll(), [saver])
-  const saveNow = useCallback(() => saver.saveNow(), [saver])
+  const saveNow = useCallback(() => {
+    // Each chat answered unseen as it is now, not as it was last told: following again tells.
+    if (enabledRef.current()) agentRef.current.followHiddenChats?.(saver)
+    return saver.saveNow()
+  }, [saver])
   const select = useCallback(
     (id: string, how?: { onMissing?: () => void }) => saver.open(id, how),
     [saver],
@@ -537,6 +547,20 @@ export const useChatHistory = (
     // a draft only moves its line, until the list is read again.
     const drafted = new Set<string>()
     const read = new Set<string>()
+    // Chats another tab deleted, one by one or all: their background tasks end, as with a delete
+    // here.
+    const deleted = new Set<string>()
+    let cleared = false
+    const endTasks = async (gone: string[], every: boolean) => {
+      const tasks = agentRef.current.agentController?.taskHost
+      for (const id of tasks?.chats() ?? []) {
+        // (Of all the chats: one that is not saved yet is not a deleted one.)
+        if (!gone.includes(id) && !(every && saver.storedIn(id) === store)) continue
+        // Put back since, or nobody can say: they go on.
+        const found = await store.get(id).catch(() => true)
+        if (!found && active) tasks!.deleted(id)
+      }
+    }
     let active = true
     const moveUp = async (id: string) => {
       const line = read.has(id) ? chatsRef.current.find((c) => c.id === id) : undefined
@@ -576,6 +600,8 @@ export const useChatHistory = (
         }
         if (change.kind !== 'chats') return false
         if (change.op === 'put' && change.key !== undefined) keptRef.current.restored(change.key)
+        if (change.op === 'delete' && change.key !== undefined) deleted.add(change.key)
+        if (change.op === 'clear') cleared = true
         if (change.op === 'put' && change.key === agentRef.current.sessionId) openSaved = change.key
         if (change.op !== 'clear' && change.key !== undefined && keepsLines(store)) {
           named.add(change.key)
@@ -587,6 +613,9 @@ export const useChatHistory = (
         drafted.clear()
         const lines = [...named]
         named.clear()
+        if (cleared || deleted.size > 0) void endTasks([...deleted], cleared)
+        deleted.clear()
+        cleared = false
         if (all) {
           all = false
           read.clear()

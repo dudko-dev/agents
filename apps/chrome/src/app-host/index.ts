@@ -61,7 +61,7 @@ const useRunTools = (context: HostRunContext): HostRunTools => {
       ...createPageTools({
         send: sendToWorker,
         rules: currentRules,
-        mode: () => at.current.mode(),
+        mode: (options, readOnly) => at.current.mode(options, readOnly),
         seesPictures: () => at.current.seesPictures(),
         prepare: preparePicture,
         onAsk: askingOn,
@@ -75,7 +75,7 @@ const useRunTools = (context: HostRunContext): HostRunTools => {
     createSiteTools({
       send: sendToWorker,
       rules: currentRules,
-      mode: () => at.current.mode(),
+      mode: (options, readOnly) => at.current.mode(options, readOnly),
       enabled: webmcpOn,
       onAsk: askingOn,
     }),
@@ -124,6 +124,8 @@ export const host: AppHost = {
     // One page in the side panel (`app/index.html`): no path per chat - the chat goes in the
     // history entry's state (the app's `chatAddress(false)`).
     paths: false,
+    // The page's tools act on the person's tabs: one chat at a time answers. A chat left goes on.
+    chatsAtOnce: 1,
   },
   // Models on this device (search by meaning, speech to text): the app's worker, transformers.js
   // and onnxruntime-web's WebAssembly bundled into the extension (the worker sets `wasmPaths` to
@@ -149,6 +151,8 @@ export const host: AppHost = {
   usePageContext,
   settingsTab: { label: 'Browser', Component: BrowserTab },
   ChatBar: SiteBar,
+  // "Allow on <site>": a site allowed so is reached without the browser's cross-origin rule.
+  siteAccess: true,
   chatLabels: CHAT_LABELS,
   // The move to the new storage says "panel" where the web app says "tab".
   switchTexts: (locale) => import('./switch-texts.ts').then((m) => m.PANEL_SWITCH_TEXTS[locale]),

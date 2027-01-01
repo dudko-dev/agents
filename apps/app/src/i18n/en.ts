@@ -234,6 +234,8 @@ export const en = {
   'tiers.single':
     'The chat is set to {model} for everything. These three apply again when you choose Auto in the chat.',
   'tiers.cheapHint': 'Simple steps, at the lowest cost.',
+  'tiers.thinkingHint': 'A level picked in the chat wins.',
+  'tiers.thinkingDevice': 'On this device: set by the model, not here.',
   'tiers.acrossHint':
     'Each role is picked from all your providers: the strongest for Smart, the best value for Balanced, the lowest cost for Fast. Every call goes to its own provider, with its own key.',
   'tiers.fallback':
@@ -294,6 +296,7 @@ export const en = {
   'chat.voiceMessage': 'Voice message',
   'chat.notHere':
     'This chat is not on this device. Chats are kept in the browser they were made in: a link to one opens it only there.',
+  'chats.stops': 'Answers are still being written. This stops them.',
   'chat.emptyLead':
     'Ask in any language. For exact answers, like sums, dates or tidying a list, I can run a small program.',
   'chat.try1': 'How many days are left until the end of the year?',
@@ -461,8 +464,8 @@ export const en = {
   'voice.sttNone':
     'None of your providers turns speech into text here (Google, OpenAI, OpenRouter and Cloudflare AI Gateway do).',
   'voice.sttModel': 'Speech-to-text model',
-  'voice.sttSends':
-    'A recording goes to {provider} with your key, only when you use the microphone. It is not kept on this device unless you send it as a voice message.',
+  'voice.sttSound':
+    'Sound goes to {provider} with your key, only when you use the microphone or attach a recording. What the microphone hears is not kept on this device.',
   'voice.sttCostOpenai': 'OpenAI bills by the minute of audio: about $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google bills the audio as input tokens of the model (about 25 a second); a free-tier key has a daily limit.',
@@ -475,9 +478,6 @@ export const en = {
   'voice.engineBrowser': "The browser's own speech service",
   'voice.engineBrowserNote':
     "With the browser's service your voice goes to the browser's maker - Google in Chrome, Apple in Safari - not to a provider you connected.",
-  'voice.messages': 'Voice messages',
-  'voice.messagesNote':
-    '{provider} turns a voice message into text before the assistant reads it; the recording is kept with your files.',
   'voice.readTitle': 'Read aloud',
   'voice.read': 'A Listen button on each answer',
   'voice.readBy': 'Read by',
@@ -501,8 +501,8 @@ export const en = {
     "The answer's text goes to your server, {provider}, each time you press Listen.",
   'voice.readSendsGateway':
     'The answer’s text goes through your Cloudflare AI Gateway each time you press Listen.',
-  'voice.sttSendsGateway':
-    'A recording goes through your Cloudflare AI Gateway, only when you use the microphone. It is not kept on this device unless you send it as a voice message.',
+  'voice.sttSoundGateway':
+    'Sound goes through your Cloudflare AI Gateway, only when you use the microphone or attach a recording. What the microphone hears is not kept on this device.',
   'voice.sttCostCloudflare':
     'Workers AI bills by the minute of audio: about $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -530,7 +530,7 @@ export const en = {
   'voice.unreadable': 'This browser could not read the recording.',
   'voice.tooLong': 'The recording is longer than 5 minutes.',
   'voice.pendingStt':
-    'Speech to text is set to {model}, which is not on this device yet: dictation and voice messages are off until it is downloaded.',
+    'Speech to text is set to {model}, which is not on this device yet: dictation and voice turn by turn are off until it is downloaded.',
   'voice.pendingRead':
     'Read aloud is set to {model}, which is not on this device yet: the device’s voices read until it is downloaded.',
   'voice.pendingSetup':
@@ -562,9 +562,19 @@ export const en = {
   'talk.minutes': '{count} min',
   'talk.strict': 'A spoken yes needs a number too',
   'talk.strictHint': 'To allow an action by voice, you say yes and the number you hear.',
+  'talk.bargeIn': 'Interrupt the reading by voice',
+  'talk.bargeInHint': 'With headphones. On a loudspeaker the assistant hears itself.',
+  'talk.tasks': 'Several things at once',
+  'talk.tasksHint':
+    'Up to 3 tasks work in the background while you talk. Each asks before it changes something, and you can ask how it is going or stop it. Off: one thing at a time.',
+  'talk.taskTokens': 'Token budget of the tasks',
+  'talk.taskTokensHint':
+    'For all tasks of one conversation together. When it is used up, you are asked whether to go on.',
+  'talk.tokens': '{tokens} tokens',
+  'talk.tokensNone': 'No limit',
   'talk.autopilot': 'Autopilot in conversations',
   'talk.autopilotHint':
-    'Actions run without questions; ones that cannot be undone are announced first. A warning is shown once.',
+    'Actions run without questions, also ones that cannot be undone. A warning is shown once.',
   'talk.consentTitle': 'Send the sound to {provider}?',
   'talk.consentKept':
     'The sound is not stored. What was said becomes ordinary messages of the chat.',
@@ -576,32 +586,9 @@ export const en = {
   'talk.errorKey': 'The {provider} key is missing or was refused. Check it under Providers.',
   'talk.errorOffline': 'You are offline. A conversation needs a connection.',
   'talk.errorStart': 'The conversation could not start.',
-  'talk.sayWrite': 'write the file {path}',
-  'talk.sayDelete': 'delete the file {path}',
-  'talk.saySkill': 'read the skill {name} of the server {server}',
-  'talk.saySetting': 'change the setting {label} from {from} to {to}',
-  'talk.saySettingTo': 'change the setting {label} to {to}',
-  'talk.sayAction': 'do {label}',
-  'talk.sayAddress': 'at {url}',
-  'talk.sayTool': 'use the tool {tool}',
-  'talk.sayServerTool': 'use the tool {tool} of {server}',
-  'talk.sayMore': 'and more, on the screen',
-  'talk.sayOn': 'on',
-  'talk.sayOff': 'off',
-  'talk.saySilence': 'It has been quiet for a while, so I will stop listening.',
-  'talk.sayTime': 'We have reached the time limit, so I will stop listening.',
-  'talk.sayStopped': 'Stopped.',
-  'talk.sayAutopilotOff': 'Autopilot is off. Every request for approval waits for you.',
-  'talk.sayNotReady': 'I am not ready yet.',
-  'talk.sayFailed': 'That did not work.',
-  'talk.sayAnnounce': 'I am about to {action}. Speak now if I should ask first.',
-  'talk.sayMayI': 'May I {action}?',
-  'talk.sayMayICode': 'May I {action}? To allow it, say yes and {code}.',
-  'talk.sayOnScreen': 'Please answer on the screen.',
-  'talk.sayQuestion': '{question} The options are: {options}.',
-  'talk.sayChoose': 'Please choose one of: {options}.',
-  'talk.stopPhrases': 'stop, stop it, cancel, cancel it',
-  'talk.askPhrases': 'ask me, ask me first, autopilot off, turn off autopilot',
+  'talk.modes':
+    'Each voice mode is switched on by its own button under the message box. Here is what each one runs on.',
+  'talk.change': 'Change',
 
   // ── settings ──
   'set.title': 'Settings',
@@ -645,6 +632,8 @@ export const en = {
   'set.hosts': 'Site address',
   'set.hostsNote':
     '{wildcard} covers subdomains. In a browser, only sites that allow it can be read.',
+  'set.hostsNoteAccess':
+    '{wildcard} covers subdomains. Only sites that allow it, or where you have allowed the extension, can be read.',
   'set.hostsSecret': 'This looks like a password or a key.',
   'set.onlyAllowed': 'Only allowed',
   'set.anySite': 'Any',
@@ -656,6 +645,52 @@ export const en = {
   'set.hostLast': 'The last site stays on the list. To read no sites, switch reading off.',
   'set.hostsAsk': 'For a site that is not on the list, the assistant asks in the chat.',
   'set.siteFromChat': 'added from chat',
+  'set.keyAdd': 'Add a key',
+  'set.keyAddSite': 'Add a site with a key',
+  'set.keySites': 'Sites with keys',
+  'set.keyHeaders': 'Key added: {names}',
+  'set.keyMissing': 'Key missing',
+  'set.keyWrites': 'Can change data',
+  'set.keyListed': 'The site appears in the allowed list by itself.',
+  'set.keyHow': 'How to send it',
+  'set.keyBearer': 'Bearer token',
+  'set.keyCustom': 'Custom header',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Saved',
+  'set.keyReplace': 'To replace it, type a new one.',
+  'set.keyPrivate': 'The assistant does not see the key. It is sent only to {host}.',
+  'set.keyPrivateSite': 'The assistant does not see the key. It is sent only to this site.',
+  'set.keyCors': 'Only services that accept requests from a browser work here.',
+  'set.keyCorsAccess':
+    'For a service that does not accept requests from a browser, open its site in a tab and allow the extension there.',
+  'set.keyMoreHeader': 'Add another header',
+  'set.keyRemoveHeader': 'Remove header',
+  'set.keyWrite': 'Allow changing data',
+  'set.keyWriteNote':
+    'Otherwise the assistant can only read. Changes are confirmed by the chat’s usual rules.',
+  'set.keyDeleteSite': 'Delete site',
+  'set.keyDelete': 'Delete key',
+  'set.keyDeleteAsk': 'Delete {host}? Its key is deleted too.',
+  'set.keyDeleteLast':
+    '{host} is the only allowed site, so it stays on the list. Its key is deleted.',
+  'set.keyBadHost': 'Enter one exact site address, such as api.example.com, without *.',
+  'set.keyHasOne': '{host} already has a key.',
+  'set.keyTooMany': 'No more than {max} sites can have keys.',
+  'set.keyNoToken': 'Type the token.',
+  'set.keyNoName': 'Type the header name.',
+  'set.keyBadName': '{name} is not a header name.',
+  'set.keyRefusedName': 'A browser does not let {name} be set.',
+  'set.keyTwice': '{name} is named twice.',
+  'set.keyNoValue': 'Type the header’s value.',
+  'set.keyBadValue': 'A value is one line of Latin letters, digits and signs.',
+  'set.keyManyHeaders': 'No more than {max} headers for one site.',
+  'set.keyNotSaved': 'The key could not be saved.',
+  'chat.siteBlocked':
+    '{host} did not answer the browser. Only services that accept requests from a browser work here; the site may also be down.',
+  'chat.siteBlockedAccess':
+    '{host} did not answer. If it does not accept requests from a browser, open it in a tab and allow the extension there; the site may also be down.',
+  'chat.siteBlockedWrite':
+    'The change may still have been made: check on the site before trying again.',
   'set.siteListFull':
     'The list of sites is full, so {host} was not saved. The assistant can read it for now and asks again later.',
   'set.siteNotSaved':
@@ -678,6 +713,8 @@ export const en = {
   'legal.terms': 'Terms of use',
   'legal.support': 'Support the project',
   'set.deleteAllGo': 'Delete everything',
+  'set.deleteHeld':
+    'Not everything is deleted yet: your data is still in use. Close the other tabs and windows of the app, and the deletion finishes by itself.',
   'bk.backUpFirst': 'Back up first',
   'bk.title': 'Backup',
   'bk.lead':
@@ -717,6 +754,7 @@ export const en = {
   'bk.made': 'Made on {date}.',
   'bk.part.chats': 'Chats: {count}',
   'bk.part.settings': 'Settings (yours are replaced)',
+  'bk.part.settingsOver': 'Settings (those in the backup replace yours)',
   'bk.part.models': 'Model choices: {count}',
   'bk.part.skills': 'Skills: {count}',
   'bk.part.mcp': 'MCP servers: {count}',
@@ -790,8 +828,7 @@ export const en = {
   'own.nameHint': 'Letters, digits, spaces, dots, dashes or underscores; up to 40.',
   'own.errTaken': 'You already have a voice of this name.',
   'own.consent': 'Use only your own voice, or one whose speaker has allowed you to copy it.',
-  'own.chatHint':
-    'Or in the chat: record a voice message or attach an audio file, and ask “make my voice from this”.',
+  'own.chatHint': 'Or in the chat: attach an audio file and ask “make my voice from this”.',
   'own.madeRecord': 'Made voice {name} from your recording on {server}.',
   'own.record': 'Record',
   'own.stop': 'Stop',
@@ -1110,8 +1147,6 @@ export const en = {
   'od.sttModel': 'Model on this device',
   'od.sttNote':
     'Your voice is turned into text by Whisper on this device: the recording is not sent, and it is free; the text then goes to the chat’s model like anything you type. Whisper is told the app’s language ({language}) and does not detect another: to dictate in another language, switch the app’s language ({where}) or choose a provider. Whisper base is quicker; Whisper small makes fewer mistakes (in Russian about half as many) but is three times the download and the work.',
-  'od.messagesNote':
-    'A voice message is kept as a file of your workspace and transcribed on this device before the assistant plans its answer: the recording stays here, its text goes to the chat’s model.',
   'od.sttMissing': 'the model is not on this device (download it in Settings → Voice)',
   'od.sttFailed': 'the model on this device could not run (the browser may be short of memory)',
   'od.sttTimeout': 'the model on this device took too long and was stopped',

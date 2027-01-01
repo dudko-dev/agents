@@ -32,7 +32,6 @@ String odSttNoteEnglish(String model) => tr('od.sttNoteEnglish', {'model': model
 String odSttNoteGiven(String model, String language) =>
     tr('od.sttNoteGiven', {'model': model, 'language': language, 'where': _where});
 String odSttNoteAuto(String model) => tr('od.sttNoteAuto', {'model': model});
-String get odMessagesNote => tr('od.messagesNote');
 String odDeleteAskVoice(String model, String size) =>
     tr('od.deleteAskVoice', {'model': model, 'size': size});
 

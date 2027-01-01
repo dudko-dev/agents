@@ -13,6 +13,16 @@ import {
   type McpSkillConsentView,
   type McpSkillGrants,
 } from './mcp-skills.ts'
+import {
+  createSiteRun,
+  settleSite,
+  type EgressSite,
+  type SiteConsent,
+  type SiteDecision,
+  type SiteRun,
+  type SiteVerdict,
+} from './site-consent.ts'
+import { SITE_MASK, type EgressSiteWrite } from './site-keys.ts'
 import type {
   EventHandler,
   IToolApprovalConfig,
@@ -64,6 +74,39 @@ export const markReadOnly = <T extends object>(tool: T, readOnly = true): T => {
 export const isReadOnlyTool = (tool: unknown): boolean =>
   Boolean(tool) && typeof tool === 'object' && (tool as { readOnly?: unknown }).readOnly === true
 
+/**
+ * What one call of a tool means for the gate, where that depends on the input (internal:
+ * `web_fetch` with a site it can write to). The tool's own `readOnly` mark says `false` then.
+ */
+export interface CallConsent {
+  /** This call changes nothing. Absent: the tool's mark says. */
+  readOnly?: boolean
+  /** The tool refuses this call whatever anybody says, and does nothing for it: nobody is asked. */
+  refused?: boolean
+  /** What "Always" is remembered under, in place of the tool's name. */
+  grant?: string
+  /**
+   * What the request says of the call (`IToolApprovalRequest.siteWrite`). Throws when the call
+   * cannot be made, and then nobody is asked.
+   */
+  siteWrite?: (signal?: AbortSignal) => Promise<EgressSiteWrite>
+}
+
+export type CallConsentSource = (input: unknown) => CallConsent
+
+/** Give a tool a per-call consent. Not enumerable, so a spread copy has to carry it over. */
+export const withCallConsent = <T extends object>(tool: T, of: CallConsentSource): T =>
+  Object.defineProperty(tool, 'callConsent', { value: of, configurable: true })
+
+export const callConsentSourceOf = (tool: unknown): CallConsentSource | undefined => {
+  const f = (tool as { callConsent?: unknown } | undefined)?.callConsent
+  return typeof f === 'function' ? (f as CallConsentSource) : undefined
+}
+
+/** Whether this call of `tool` changes nothing: what the tool says of it, else its mark. */
+export const isReadOnlyCall = (tool: unknown, input: unknown): boolean =>
+  callConsentSourceOf(tool)?.(input).readOnly ?? isReadOnlyTool(tool)
+
 // Code-execution metadata on a tool object: the call runs code (the sandbox's run_js has it; a
 // host marks its own with markCodeExecution). While a run acts on skills an MCP server served,
 // such a call is always asked (decideToolPermission).
@@ -94,6 +137,47 @@ export const approvalSummaryOf = (tool: unknown): ApprovalSummarizer | undefined
       : undefined
   return typeof f === 'function' ? (f as ApprovalSummarizer) : undefined
 }
+/** Whose turn a tool is called in, as the host stated it (`personWords`). */
+export interface PersonTurn {
+  /** The chat (session) of the run. */
+  chat: string
+  /** What the person said that began the turn; only in the run the host started, never a helper's. */
+  words?: string
+  /** Text the person did not write has reached the model in this run. */
+  foreign: boolean
+  /** The model has earlier turns of the chat in front of it. */
+  earlier?: boolean
+  /** The person read the card of the call being made and said yes: that card's `shown`. */
+  approved?: string
+}
+
+/**
+ * What a tool says of a call before the consent gate: the answer (nothing is asked, nothing runs),
+ * or whether a person must be asked even where the mode or a rule would let it through, and the
+ * words of the card. It never loosens anything: a refusal of the gate stays one.
+ */
+export type Preflight = (
+  input: unknown,
+  turn: PersonTurn,
+) => Promise<{ answer: unknown } | { ask: boolean; summary?: string; shown?: string }>
+export const withPreflight = <T extends object>(tool: T, preflight: Preflight): T => {
+  ;(tool as { preflight?: Preflight }).preflight = preflight
+  return tool
+}
+export const preflightOf = (tool: unknown): Preflight | undefined => {
+  const f = (tool as { preflight?: unknown } | undefined)?.preflight
+  return typeof f === 'function' ? (f as Preflight) : undefined
+}
+
+/** `toolGrant` as a set; a value that is no list of names is a mistake, said at once. */
+export const toolGrantOf = (value: unknown): ReadonlySet<string> | undefined => {
+  if (value === undefined) return undefined
+  if (!Array.isArray(value) || !value.every((name) => typeof name === 'string')) {
+    throw new Error('toolGrant must be a list of tool names')
+  }
+  return new Set(value as string[])
+}
+
 /** Characters of a summary shown. */
 export const APPROVAL_SUMMARY_CHARS = 4000
 // Control characters (newlines and tabs kept) out, capped.
@@ -160,17 +244,23 @@ export interface IToolDecisionInput {
   mode: ToolApprovalMode
   rules?: Record<string, ToolPermission>
   remembered?: ReadonlySet<string>
+  // What `remembered` holds for this call, when not the tool's name (CallConsent.grant).
+  grant?: string
   // Built-in tools (load_skill, read_skill_file, find_tools) are always allowed.
   builtIn?: boolean
   // The tool runs code (isCodeExecutionTool).
   codeExecution?: boolean
   // The run (or a run above it) acts on skills an MCP server served: their names.
   mcpSkills?: readonly string[]
+  // The call is outside the run's toolGrant.
+  beyondGrant?: boolean
+  // The tool itself wants a person asked about this call (withPreflight).
+  everyTime?: boolean
 }
 
 export interface IToolDecision {
   permission: ToolPermission
-  source: 'builtin' | 'remembered' | 'rule' | 'mode' | 'mcp-skill'
+  source: 'builtin' | 'remembered' | 'rule' | 'mode' | 'mcp-skill' | 'grant' | 'tool'
   // The matched rule pattern (source 'rule').
   rule?: string
 }
@@ -181,7 +271,8 @@ export interface IToolDecision {
  * the call (read-only, a tool that may write: no grant outranks it) -> a remembered "always
  * allow" -> the mode's default (autopilot: allow; read-only: allow if readOnly else deny;
  * ask-writes: allow if readOnly else ask; ask-all: ask). The browser sibling's order.
- * Then one rule that only ever tightens: a call that runs code while the run acts on an MCP
+ * Then rules that only ever tighten: a call outside the run's `toolGrant`, or one its tool wants a
+ * person asked about, is asked when it would have been allowed; and a call that runs code while the run acts on an MCP
  * server's skill is asked when it would have been allowed - by the mode, a rule or an "always
  * allow" alike (the Skills extension: no code runs here on a server's skill without a person's
  * approval). A deny stays a deny.
@@ -194,6 +285,9 @@ export const decideToolPermission = (input: IToolDecisionInput): IToolDecision =
   if (decision.permission === 'allow' && input.codeExecution && input.mcpSkills?.length) {
     return { permission: 'ask', source: 'mcp-skill' }
   }
+  if (decision.permission === 'allow' && (input.beyondGrant || input.everyTime)) {
+    return { permission: 'ask', source: input.beyondGrant ? 'grant' : 'tool' }
+  }
   return decision
 }
 
@@ -203,7 +297,7 @@ const decideByPolicy = (input: IToolDecisionInput): IToolDecision => {
     return { permission: rule.permission, source: 'rule', rule: rule.pattern }
   }
   const byMode = modeDecision(input.mode, input.readOnly)
-  if (byMode !== 'deny' && input.remembered?.has(input.name)) {
+  if (byMode !== 'deny' && input.remembered?.has(input.grant ?? input.name)) {
     return { permission: 'allow', source: 'remembered' }
   }
   return { permission: byMode, source: 'mode' }
@@ -223,6 +317,13 @@ const modeDecision = (mode: ToolApprovalMode, readOnly: boolean): ToolPermission
 }
 
 export interface IApprovalGateOptions {
+  /**
+   * Called when a person was asked about this call and said yes. `earlier`: the answer is to a
+   * question put on an earlier attempt, with the card that one had (none: it had none).
+   */
+  approvedByPerson?: (earlier?: { card: string | undefined }) => void
+  // What the tool's preflight showed on this call's card: kept with a question that parks.
+  card?: string
   readOnly: boolean
   builtIn?: boolean
   // The tool runs code (isCodeExecutionTool): asked while the run acts on an MCP server's skill.
@@ -235,6 +336,27 @@ export interface IApprovalGateOptions {
   summarize?: ApprovalSummarizer
   // Can the call be undone? Asked only when a person is.
   canUndo?: () => boolean | Promise<boolean>
+  // "Always" is remembered under this, not under the tool's name (CallConsent).
+  grant?: string
+  // What the request says of a write to a site with access set up (CallConsent).
+  describeWrite?: CallConsent['siteWrite']
+  // The tool refuses the call anyway (CallConsent): a rule may deny it, and nobody is asked.
+  refused?: boolean
+  // The question is not one of this run's tool calls (a write made for a subagent): it is not
+  // journaled, and cannot park.
+  unjournaled?: boolean
+  // The tool wants a person asked about this call (withPreflight).
+  everyTime?: boolean
+}
+
+// The grant of the run of this call: a helper's is its caller's.
+const grantOf = (
+  state: IRunState | undefined,
+): { names: ReadonlySet<string>; approved: boolean } | undefined => {
+  for (let s = state; s; s = s.spawn?.parent) {
+    if (s.toolGrant) return { names: s.toolGrant, approved: s.toolGrantApproved === true }
+  }
+  return undefined
 }
 
 // The MCP skills the run of this call acts on - its own and those of every run above it (a
@@ -270,12 +392,19 @@ export interface IApprovalController {
     input: unknown,
     skill: McpSkillConsentView,
     opts: { signal?: AbortSignal },
-  ) => Promise<{
-    approved: boolean
-    remember?: boolean
-    reason?: string
-    by: 'person' | 'no-handler' | 'no-answer'
-  }>
+  ) => Promise<SiteDecision>
+  // `egress.ask`: settle the site a tool call needs (`consent`), asking the person when it is one
+  // nobody answered for in this run. The question is the same `onRequest`, with `site` in the
+  // request; the mode, the rules and "always allow" never answer it - "Always" is the tool's, for
+  // that host. A tool a rule or the mode denies is left to the gate, and nobody is asked.
+  // `covered`: this call's own question was shown, or the site is refused - the gate is not put
+  // on top of it.
+  askSite: (
+    name: string,
+    consent: SiteConsent,
+    input: unknown,
+    opts: { readOnly: boolean; signal?: AbortSignal; toolCallId?: string },
+  ) => Promise<{ covered: boolean; verdict?: SiteVerdict }>
 }
 
 // What the events say of a question the run parks on.
@@ -399,6 +528,30 @@ export const createApprovalController = (
   const timeoutMs = resolveApprovalTimeout(config?.timeoutMs)
   const remembered = new Set<string>()
 
+  // The write as a request shows it: what inputSanitizer takes out of an input's `url` or `body`
+  // is taken out of it too. The method, the host and the header names are always the real ones.
+  const shownWrite = async (
+    name: string,
+    input: unknown,
+    write: EgressSiteWrite,
+  ): Promise<EgressSiteWrite> => {
+    if (!deps.sanitize) {
+      return write
+    }
+    const clean = (await deps.sanitize(name, {
+      ...(input as object),
+      url: write.url,
+      ...(write.body !== undefined ? { body: write.body } : {}),
+    })) as { url?: unknown; body?: unknown } | null | undefined
+    return {
+      ...write,
+      url: typeof clean?.url === 'string' ? clean.url : `${new URL(write.url).origin}/`,
+      ...(write.body !== undefined
+        ? { body: typeof clean?.body === 'string' ? clean.body : SITE_MASK }
+        : {}),
+    }
+  }
+
   const gate = async (
     name: string,
     input: unknown,
@@ -406,26 +559,54 @@ export const createApprovalController = (
   ): Promise<{ undoable?: true }> => {
     const store = runContext.getStore()
     const mcpSkills = opts.codeExecution && !opts.builtIn ? mcpSkillsActing(store?.state) : []
-    const decision = decideToolPermission({
+    const grant = opts.builtIn ? undefined : grantOf(store?.state)
+    const beyondGrant = grant !== undefined && !grant.names.has(name)
+    const asked: IToolDecisionInput = {
       name,
       readOnly: opts.readOnly,
       mode,
       rules: config?.rules,
       remembered,
+      ...(opts.grant !== undefined ? { grant: opts.grant } : {}),
       builtIn: opts.builtIn,
       ...(opts.codeExecution ? { codeExecution: true } : {}),
       ...(mcpSkills.length ? { mcpSkills } : {}),
-    })
-    if (decision.permission === 'allow') {
+      ...(beyondGrant ? { beyondGrant } : {}),
+      ...(opts.everyTime ? { everyTime: true } : {}),
+    }
+    const decision = decideToolPermission(asked)
+    // A call the tool refuses anyway is left to it: a question about it would promise it.
+    if (decision.permission === 'allow' || (decision.permission === 'ask' && opts.refused)) {
+      return {}
+    }
+    // The person said yes to this grant: what only the mode would ask is answered. A rule, a
+    // question asked every time, a server's skill, a write with a site's key and a mode that
+    // refuses still hold.
+    if (
+      decision.permission === 'ask' &&
+      grant?.approved &&
+      // A write with a site's key shows what it sends, each time: the list named a tool, not that.
+      !opts.describeWrite &&
+      // Autopilot would run it: nothing but the mode holds it - a call beyond the grant included.
+      decideToolPermission({ ...asked, mode: 'autopilot' }).permission === 'allow'
+    ) {
       return {}
     }
     const emit: EventHandler = store?.emit ?? deps.fallbackEmit ?? (() => {})
     // persistence.journal: a question has a stable id (its place in the run) and may be on
     // record already - answered, or parked on - from an earlier attempt.
     const { q, refusal } =
-      decision.permission === 'ask'
-        ? questionOf({ kind: 'tool', toolName: name, input })
-        : { q: undefined, refusal: '' }
+      decision.permission === 'ask' && !opts.unjournaled
+        ? questionOf({
+            kind: 'tool',
+            toolName: name,
+            input,
+            ...(opts.card !== undefined ? { card: opts.card } : {}),
+          })
+        : {
+            q: undefined,
+            refusal: opts.unjournaled ? 'a call made for a subagent cannot wait' : '',
+          }
     const id = q?.id ?? randomUUID()
     const deny = (reason: string, automatic: boolean): never => {
       emit({ type: 'tool.approval-resolved', id, name, approved: false, reason, automatic })
@@ -476,6 +657,10 @@ export const createApprovalController = (
     } catch {
       // Not known: it cannot be.
     }
+    // Unlike the summary, part of what is decided: without it the call is not put at all.
+    const siteWrite = opts.describeWrite
+      ? await shownWrite(name, input, await opts.describeWrite(opts.signal))
+      : undefined
     emit({
       type: 'tool.approval-requested',
       id,
@@ -486,8 +671,10 @@ export const createApprovalController = (
       ...(subagent ? { subagent } : {}),
       ...(decision.source === 'mcp-skill' ? { mcpSkills } : {}),
       ...(askedByRule ? { rule: askedByRule } : {}),
+      ...(beyondGrant ? { beyondGrant } : {}),
       ...(summary ? { summary } : {}),
       ...(undoable ? { undoable: true as const } : {}),
+      ...(siteWrite ? { siteWrite } : {}),
     })
     const request: IToolApprovalRequest = {
       id,
@@ -502,6 +689,8 @@ export const createApprovalController = (
       ...(decision.source === 'mcp-skill' ? { mcpSkills } : {}),
       ...(askedByRule ? { rule: askedByRule } : {}),
       ...(undoable ? { undoable: true as const } : {}),
+      ...(beyondGrant ? { beyondGrant } : {}),
+      ...(siteWrite ? { siteWrite } : {}),
     }
     // The run parks at the end of the tool round with this question (journal.ts).
     const park = async (question: IJournalQuestion): Promise<never> => {
@@ -534,7 +723,8 @@ export const createApprovalController = (
       try {
         raw = await awaitDecision(
           Promise.resolve().then(() => (onRequest as NonNullable<typeof onRequest>)(request, ctx)),
-          timeoutMs,
+          // Nobody may be watching a run with a grant: it stands still until the person comes.
+          grant ? 0 : timeoutMs,
           opts.signal,
         )
       } catch (err) {
@@ -576,7 +766,7 @@ export const createApprovalController = (
     // An "always allow" given to a call asked because of an MCP skill is remembered as usual; it
     // does not lift the rule above, which asks again next time.
     if (d.approved && d.remember) {
-      remembered.add(name)
+      remembered.add(opts.grant ?? name)
     }
     emit({
       type: 'tool.approval-resolved',
@@ -589,19 +779,34 @@ export const createApprovalController = (
     if (!d.approved) {
       throw new ToolDeniedError(d.reason)
     }
+    // From the journal or the resume's answers: to the card of then, not to what is shown now.
+    opts.approvedByPerson?.(known !== undefined ? { card: q?.card } : undefined)
     return undoable ? { undoable: true } : {}
   }
 
   const mcpSkillGrants = createMcpSkillGrants()
 
-  // The same question as a tool call's, about a skill: no mode, no rule, no "always allow" of
-  // the tools' (a yes with remember is "Always for this server", kept by the caller).
-  const askSkill: IApprovalController['askSkill'] = async (input, skill, opts) => {
+  // The same question as a tool call's, about something else (a skill, a site): no mode, no
+  // rule, no "always allow" of the tools' answers it, and a yes with remember is the caller's to
+  // keep.
+  const askPerson = async (
+    what: {
+      name: string
+      // As the request and the event show it.
+      input: unknown
+      readOnly: boolean
+      toolCallId?: string
+      about: { skill: McpSkillConsentView } | { site: EgressSite }
+      // What the journal knows the question by.
+      question: Parameters<typeof journalQuestion>[0]
+    },
+    signal: AbortSignal | undefined,
+  ): Promise<SiteDecision> => {
     const store = runContext.getStore()
     const emit: EventHandler = store?.emit ?? deps.fallbackEmit ?? (() => {})
-    const name = 'load_skill'
+    const { name, input, readOnly, about } = what
     // persistence.journal: the question's stable id, and what is on record for it.
-    const { q, refusal } = questionOf({ kind: 'skill', toolName: name, input, skill })
+    const { q, refusal } = questionOf(what.question)
     const id = q?.id ?? randomUUID()
     const known = q?.recorded ?? q?.given
     const onRequest = config?.onRequest
@@ -613,25 +818,31 @@ export const createApprovalController = (
     const step = store?.currentStep
     const scope = store?.state?.spawn
     const subagent = scope?.id ? { id: scope.id, depth: scope.depth } : undefined
+    // A site for a tool a run was not given is said to be beyond its grant, as the call would be.
+    const grant = 'site' in about ? grantOf(store?.state) : undefined
+    const beyondGrant = grant !== undefined && !grant.names.has(name)
     emit({
       type: 'tool.approval-requested',
       id,
       name,
       input,
-      readOnly: true,
+      readOnly,
       ...(step ? { step } : {}),
       ...(subagent ? { subagent } : {}),
-      skill,
+      ...(beyondGrant ? { beyondGrant } : {}),
+      ...about,
     })
     const request: IToolApprovalRequest = {
       id,
       toolName: name,
       input,
-      readOnly: true,
+      readOnly,
+      ...(what.toolCallId ? { toolCallId: what.toolCallId } : {}),
       ...(step ? { step } : {}),
       ...(store?.runId ? { runId: store.runId } : {}),
       ...(subagent ? { subagent } : {}),
-      skill,
+      ...(beyondGrant ? { beyondGrant } : {}),
+      ...about,
     }
     const park = async (question: IJournalQuestion): Promise<never> => {
       await question.park(request)
@@ -660,12 +871,13 @@ export const createApprovalController = (
           Promise.resolve().then(() =>
             (onRequest as NonNullable<typeof onRequest>)(request, { signal: asked.signal }),
           ),
-          timeoutMs,
-          opts.signal,
+          // A run with a grant waits for its person, whatever it asks.
+          grantOf(store?.state) ? 0 : timeoutMs,
+          signal,
         )
       } catch (err) {
         asked.abort(err)
-        if (opts.signal?.aborted) {
+        if (signal?.aborted) {
           emit({
             type: 'tool.approval-resolved',
             id,
@@ -721,9 +933,96 @@ export const createApprovalController = (
     }
   }
 
+  const askSkill: IApprovalController['askSkill'] = (input, skill, opts) =>
+    askPerson(
+      {
+        name: 'load_skill',
+        input,
+        readOnly: true,
+        about: { skill },
+        question: { kind: 'skill', toolName: 'load_skill', input, skill },
+      },
+      opts.signal,
+    )
+
+  // The address as a request shows it: what inputSanitizer takes out of an input's `url` is taken
+  // out of this one too (with no `url` left, the origin is all that is shown). The host is
+  // always the real one.
+  const shownSite = async (name: string, input: unknown, site: EgressSite): Promise<EgressSite> => {
+    if (!deps.sanitize) {
+      return site
+    }
+    const clean = await deps.sanitize(name, { ...(input as object), url: site.url })
+    const url = (clean as { url?: unknown } | null | undefined)?.url
+    return { host: site.host, url: typeof url === 'string' ? url : `${new URL(site.url).origin}/` }
+  }
+
+  // One run's answers with no question shared between calls (persistence.journal).
+  const unshared = (run: SiteRun): SiteRun => ({
+    refused: run.refused,
+    pending: new Map(),
+    get declined() {
+      return run.declined
+    },
+    set declined(n) {
+      run.declined = n
+    },
+  })
+
+  const askSite: IApprovalController['askSite'] = async (name, consent, input, opts) => {
+    if (!consent.question(input)) {
+      return { covered: false }
+    }
+    const { permission } = decideToolPermission({
+      name,
+      readOnly: opts.readOnly,
+      mode,
+      rules: config?.rules,
+      remembered,
+    })
+    if (permission === 'deny') {
+      return { covered: false }
+    }
+    const store = runContext.getStore()
+    const run = store?.sites ?? createSiteRun()
+    const { verdict, asked } = await settleSite({
+      // Under the journal each call asks its own question, so that a parked one gets its own
+      // answer back; the refusals are the run's all the same.
+      run: store?.journal ? unshared(run) : run,
+      // "Always" names the run that asked: with several runs at once the host cannot tell.
+      consent: {
+        question: consent.question,
+        allow: (host) => consent.allow(host, store ? { runId: store.runId } : undefined),
+      },
+      input,
+      ...(opts.signal ? { signal: opts.signal } : {}),
+      wait: () => store?.state?.clock?.pause() ?? (() => {}),
+      ask: async (site) =>
+        askPerson(
+          {
+            name,
+            input: deps.sanitize ? await deps.sanitize(name, input) : input,
+            readOnly: opts.readOnly,
+            ...(opts.toolCallId ? { toolCallId: opts.toolCallId } : {}),
+            about: { site: await shownSite(name, input, site) },
+            // Bound to the site: an answer about one is never taken for another.
+            question: { kind: 'tool', toolName: name, input, site },
+          },
+          opts.signal,
+        ),
+    })
+    if (!verdict) {
+      return { covered: false }
+    }
+    // Answered by this call's own question, or refused: no other card. A yes given to another
+    // call's question is for the site alone, and this call still passes the gate.
+    return { covered: asked || 'refused' in verdict, verdict }
+  }
+
   return {
     mcpSkillGrants,
     askSkill,
+    askSite,
     getMode: () => mode,
     setMode: (next) => {
       if (!isToolApprovalMode(next)) {

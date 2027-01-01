@@ -1,5 +1,5 @@
 // A recording as the speech models take it: 16 kHz mono samples between -1 and 1. The demo records
-// 16 kHz mono 16-bit WAV (`engines/recorder.dart`); a voice message of the person's own may be any
+// 16 kHz mono 16-bit WAV (`engines/recorder.dart`); a recording of the person's own may be any
 // PCM or float WAV - its channels averaged and its rate brought to 16 kHz (linear interpolation).
 // Any other format is refused ([UnsupportedAudio]): the demo has no decoder of compressed audio
 // (the app has the browser's).

@@ -220,6 +220,8 @@ const fi: Catalog = {
   'tiers.single':
     'Keskustelu käyttää kaikkeen mallia {model}. Nämä kolme ovat taas käytössä, kun valitset keskustelussa ”Automaattinen”.',
   'tiers.cheapHint': 'Yksinkertaiset vaiheet edullisimmin.',
+  'tiers.thinkingHint': 'Keskustelussa tehty valinta on etusijalla.',
+  'tiers.thinkingDevice': 'Tällä laitteella: mallin asettama, ei täällä.',
   'tiers.acrossHint':
     'Jokainen rooli valitaan kaikista tarjoajistasi: vahvin malli rooliin ”Älykäs”, edullisin laatuunsa nähden rooliin ”Tasapainoinen”, halvin rooliin ”Nopea”. Jokainen kutsu menee omalle tarjoajalleen sen omalla avaimella.',
   'tiers.fallback':
@@ -278,6 +280,7 @@ const fi: Catalog = {
   'chat.voiceMessage': 'Ääniviesti',
   'chat.notHere':
     'Tätä keskustelua ei ole tällä laitteella. Keskustelut säilyvät selaimessa, jossa ne aloitettiin: linkki keskusteluun avaa sen vain siellä.',
+  'chats.stops': 'Vastauksia kirjoitetaan vielä. Tämä pysäyttää ne.',
   'chat.emptyLead':
     'Kysy millä kielellä tahansa. Tarkkoja vastauksia varten, kuten summia, päivämääriä tai luettelon siistimistä, voin ajaa pienen ohjelman.',
   'chat.try1': 'Montako päivää on vuoden loppuun?',
@@ -443,8 +446,8 @@ const fi: Catalog = {
   'voice.sttNone':
     'Mikään palveluntarjoajistasi ei muuta täällä puhetta tekstiksi (Google, OpenAI, OpenRouter ja Cloudflare AI Gateway muuttavat).',
   'voice.sttModel': 'Puhe tekstiksi -malli',
-  'voice.sttSends':
-    'Äänitys menee palveluun {provider} avaimellasi vain, kun käytät mikrofonia. Sitä ei säilytetä laitteella, ellet lähetä sitä ääniviestinä.',
+  'voice.sttSound':
+    'Ääni menee palveluun {provider} avaimellasi vain, kun käytät mikrofonia tai liität äänitteen. Mikrofonin kuulemaa ei säilytetä tällä laitteella.',
   'voice.sttCostOpenai': 'OpenAI laskuttaa äänen minuuttien mukaan: noin $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google laskuttaa äänen mallin syötetokeneina (noin 25 sekunnissa); ilmaisella avaimella on päiväraja.',
@@ -457,9 +460,6 @@ const fi: Catalog = {
   'voice.engineBrowser': 'Selaimen oma puhepalvelu',
   'voice.engineBrowserNote':
     'Selaimen palvelua käytettäessä äänesi menee selaimen valmistajalle – Googlelle Chromessa, Applelle Safarissa – eikä yhdistämällesi palveluntarjoajalle.',
-  'voice.messages': 'Ääniviestit',
-  'voice.messagesNote':
-    '{provider} muuttaa ääniviestin tekstiksi ennen kuin avustaja lukee sen; äänitys säilytetään tiedostojesi kanssa.',
   'voice.readTitle': 'Ääneen lukeminen',
   'voice.read': 'Kuuntele-painike jokaisessa vastauksessa',
   'voice.readBy': 'Lukija',
@@ -482,8 +482,8 @@ const fi: Catalog = {
     'Vastauksen teksti menee palvelimellesi {provider} aina, kun painat Kuuntele.',
   'voice.readSendsGateway':
     'Vastauksen teksti kulkee Cloudflare AI Gatewaysi kautta aina, kun painat Kuuntele.',
-  'voice.sttSendsGateway':
-    'Äänite kulkee Cloudflare AI Gatewaysi kautta vain, kun käytät mikrofonia. Sitä ei säilytetä tällä laitteella, ellet lähetä sitä ääniviestinä.',
+  'voice.sttSoundGateway':
+    'Ääni kulkee Cloudflare AI Gatewaysi kautta vain, kun käytät mikrofonia tai liität äänitteen. Mikrofonin kuulemaa ei säilytetä tällä laitteella.',
   'voice.sttCostCloudflare':
     'Workers AI laskuttaa äänen keston mukaan: noin $0.0005 minuutilta (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -511,7 +511,7 @@ const fi: Catalog = {
   'voice.unreadable': 'Tämä selain ei pystynyt lukemaan tallennetta.',
   'voice.tooLong': 'Tallenne on yli 5 minuutin pituinen.',
   'voice.pendingStt':
-    'Puheentunnistukseksi on valittu {model}, jota ei vielä ole tällä laitteella: sanelu ja ääniviestit ovat pois päältä, kunnes se on ladattu.',
+    'Puheentunnistukseksi on valittu {model}, jota ei vielä ole tällä laitteella: sanelu ja ”Vuorotellen”-tila ovat pois päältä, kunnes se on ladattu.',
   'voice.pendingRead':
     'Ääneen lukemiseksi on valittu {model}, jota ei vielä ole tällä laitteella: kunnes se on ladattu, laitteen äänet lukevat.',
   'voice.pendingSetup':
@@ -543,9 +543,19 @@ const fi: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Puhuttu kyllä vaatii myös luvun',
   'talk.strictHint': 'Salli toiminto äänellä sanomalla ”kyllä” ja kuulemasi luku.',
+  'talk.bargeIn': 'Keskeytä luenta äänellä',
+  'talk.bargeInHint': 'Kuulokkeilla. Kaiuttimesta avustaja kuulee itsensä.',
+  'talk.tasks': 'Useita asioita yhtä aikaa',
+  'talk.tasksHint':
+    'Enintään 3 tehtävää toimii taustalla, kun puhut. Jokainen kysyy ennen kuin muuttaa jotain, ja voit kysyä, miten se etenee, tai pysäyttää sen. Pois: yksi asia kerrallaan.',
+  'talk.taskTokens': 'Tehtävien tokenibudjetti',
+  'talk.taskTokensHint':
+    'Yhden keskustelun kaikille tehtäville yhteensä. Kun se on käytetty, sinulta kysytään, jatketaanko.',
+  'talk.tokens': '{tokens} tokenia',
+  'talk.tokensNone': 'Ei rajaa',
   'talk.autopilot': 'Autopilotti keskusteluissa',
   'talk.autopilotHint':
-    'Toiminnot tehdään kysymättä; peruuttamattomat ilmoitetaan ensin. Varoitus näytetään kerran.',
+    'Toiminnot tehdään kysymättä, myös peruuttamattomat. Varoitus näytetään kerran.',
   'talk.consentTitle': 'Lähetetäänkö ääni palveluun {provider}?',
   'talk.consentKept': 'Ääntä ei säilytetä. Sanotusta tulee keskustelun tavallisia viestejä.',
   'talk.consentAllow': 'Salli ja aloita',
@@ -558,32 +568,9 @@ const fi: Catalog = {
     'Palvelun {provider} avain puuttuu tai hylättiin. Tarkista se kohdassa ”Palveluntarjoajat”.',
   'talk.errorOffline': 'Olet offline-tilassa. Keskustelu vaatii yhteyden.',
   'talk.errorStart': 'Keskustelua ei voitu aloittaa.',
-  'talk.sayWrite': 'kirjoittaa tiedoston {path}',
-  'talk.sayDelete': 'poistaa tiedoston {path}',
-  'talk.saySkill': 'lukea palvelimen {server} taidon {name}',
-  'talk.saySetting': 'muuttaa asetuksen {label} arvosta {from} arvoon {to}',
-  'talk.saySettingTo': 'muuttaa asetuksen {label} arvoon {to}',
-  'talk.sayAction': 'tehdä toiminnon {label}',
-  'talk.sayAddress': 'osoitteessa {url}',
-  'talk.sayTool': 'käyttää työkalua {tool}',
-  'talk.sayServerTool': 'käyttää palvelimen {server} työkalua {tool}',
-  'talk.sayMore': 'ja lisää näytöllä',
-  'talk.sayOn': 'päällä',
-  'talk.sayOff': 'pois',
-  'talk.saySilence': 'On ollut hetken hiljaista, joten lopetan kuuntelun.',
-  'talk.sayTime': 'Aikaraja tuli täyteen, joten lopetan kuuntelun.',
-  'talk.sayStopped': 'Pysäytetty.',
-  'talk.sayAutopilotOff': 'Autopilotti on pois päältä. Jokainen lupapyyntö odottaa sinua.',
-  'talk.sayNotReady': 'En ole vielä valmis.',
-  'talk.sayFailed': 'Se ei onnistunut.',
-  'talk.sayAnnounce': 'Aion {action}. Sano jotain, jos kysyn ensin.',
-  'talk.sayMayI': 'Saanko {action}?',
-  'talk.sayMayICode': 'Saanko {action}? Salli sanomalla ”kyllä” ja {code}.',
-  'talk.sayOnScreen': 'Vastaa näytöllä.',
-  'talk.sayQuestion': '{question} Vaihtoehdot ovat: {options}.',
-  'talk.sayChoose': 'Valitse jokin näistä: {options}.',
-  'talk.stopPhrases': 'seis, lopeta, peruuta, keskeytä',
-  'talk.askPhrases': 'kysy minulta, autopilotti pois',
+  'talk.modes':
+    'Kumpikin äänitila kytketään omalla painikkeellaan viestikentän alta. Tässä näkyy, millä kumpikin toimii.',
+  'talk.change': 'Vaihda',
   'set.title': 'Asetukset',
   'set.back': 'Takaisin keskusteluun',
   'set.closeConfirm': 'Suljetaanko tallentamatta? Lomakkeeseen kirjoittamasi häviää.',
@@ -625,6 +612,8 @@ const fi: Catalog = {
   'set.hosts': 'Sivuston osoite',
   'set.hostsNote':
     '{wildcard} kattaa aliverkkotunnukset. Selaimessa voi lukea vain sivustoja, jotka sallivat sen.',
+  'set.hostsNoteAccess':
+    '{wildcard} kattaa aliverkkotunnukset. Lukea voi vain sivustoja, jotka sallivat sen tai joilla olet sallinut laajennuksen.',
   'set.hostsSecret': 'Tämä näyttää salasanalta tai avaimelta.',
   'set.onlyAllowed': 'Vain sallitut',
   'set.anySite': 'Kaikki',
@@ -637,6 +626,52 @@ const fi: Catalog = {
     'Viimeinen sivusto pysyy luettelossa. Jos mitään sivustoa ei saa lukea, kytke lukeminen pois.',
   'set.hostsAsk': 'Jos tarvitaan sivusto, jota ei ole luettelossa, avustaja kysyy keskustelussa.',
   'set.siteFromChat': 'lisätty keskustelusta',
+  'set.keyAdd': 'Lisää avain',
+  'set.keyAddSite': 'Lisää sivusto, jolla on avain',
+  'set.keySites': 'Sivustot, joilla on avain',
+  'set.keyHeaders': 'Avain lisätty: {names}',
+  'set.keyMissing': 'Avain puuttuu',
+  'set.keyWrites': 'Saa muuttaa tietoja',
+  'set.keyListed': 'Sivusto näkyy sallittujen luettelossa itsestään.',
+  'set.keyHow': 'Miten avain lähetetään',
+  'set.keyBearer': 'Bearer-tunniste',
+  'set.keyCustom': 'Oma otsake',
+  'set.keyToken': 'Tunniste',
+  'set.keySaved': 'Tallennettu',
+  'set.keyReplace': 'Korvaa se kirjoittamalla uusi.',
+  'set.keyPrivate': 'Avustaja ei näe avainta. Se lähetetään vain osoitteeseen {host}.',
+  'set.keyPrivateSite': 'Avustaja ei näe avainta. Se lähetetään vain tälle sivustolle.',
+  'set.keyCors': 'Tässä toimivat vain palvelut, jotka hyväksyvät pyyntöjä selaimesta.',
+  'set.keyCorsAccess':
+    'Jos palvelu ei hyväksy pyyntöjä selaimesta, avaa sen sivusto välilehteen ja salli laajennus siellä.',
+  'set.keyMoreHeader': 'Lisää toinen otsake',
+  'set.keyRemoveHeader': 'Poista otsake',
+  'set.keyWrite': 'Salli tietojen muuttaminen',
+  'set.keyWriteNote':
+    'Muuten avustaja voi vain lukea. Muutokset vahvistetaan keskustelun tavallisten sääntöjen mukaan.',
+  'set.keyDeleteSite': 'Poista sivusto',
+  'set.keyDelete': 'Poista avain',
+  'set.keyDeleteAsk': 'Poistetaanko {host}? Myös sen avain poistetaan.',
+  'set.keyDeleteLast':
+    '{host} on ainoa sallittu sivusto, joten se pysyy luettelossa. Vain avain poistetaan.',
+  'set.keyBadHost': 'Kirjoita yksi tarkka osoite, esimerkiksi api.example.com, ilman merkkiä *.',
+  'set.keyHasOne': 'Sivustolla {host} on jo avain.',
+  'set.keyTooMany': 'Avain voi olla enintään {max} sivustolla.',
+  'set.keyNoToken': 'Kirjoita tunniste.',
+  'set.keyNoName': 'Kirjoita otsakkeen nimi.',
+  'set.keyBadName': '{name} ei ole otsakkeen nimi.',
+  'set.keyRefusedName': 'Selain ei anna asettaa otsaketta {name}.',
+  'set.keyTwice': '{name} on mainittu kahdesti.',
+  'set.keyNoValue': 'Kirjoita otsakkeen arvo.',
+  'set.keyBadValue': 'Arvo on yksi rivi latinalaisia kirjaimia, numeroita ja merkkejä.',
+  'set.keyManyHeaders': 'Enintään {max} otsaketta sivustoa kohti.',
+  'set.keyNotSaved': 'Avainta ei voitu tallentaa.',
+  'chat.siteBlocked':
+    '{host} ei vastannut selaimelle. Tässä toimivat vain palvelut, jotka hyväksyvät pyyntöjä selaimesta; sivusto voi myös olla poissa käytöstä.',
+  'chat.siteBlockedAccess':
+    '{host} ei vastannut. Jos se ei hyväksy pyyntöjä selaimesta, avaa se välilehteen ja salli laajennus siellä; sivusto voi myös olla poissa käytöstä.',
+  'chat.siteBlockedWrite':
+    'Muutos on silti voinut toteutua: tarkista sivustolta ennen kuin yrität uudelleen.',
   'set.siteListFull':
     'Sivustoluettelo on täynnä, joten sivustoa {host} ei tallennettu. Avustaja voi toistaiseksi lukea sitä ja kysyy myöhemmin uudelleen.',
   'set.siteNotSaved':
@@ -659,6 +694,8 @@ const fi: Catalog = {
   'legal.terms': 'Käyttöehdot',
   'legal.support': 'Tue projektia',
   'set.deleteAllGo': 'Poista kaikki',
+  'set.deleteHeld':
+    'Kaikkea ei ole vielä poistettu: tietosi ovat yhä käytössä. Sulje sovelluksen muut välilehdet ja ikkunat, niin poisto valmistuu itsestään.',
   'bk.backUpFirst': 'Varmuuskopioi ensin',
   'bk.title': 'Varmuuskopio',
   'bk.lead':
@@ -699,6 +736,7 @@ const fi: Catalog = {
   'bk.made': 'Tehty {date}.',
   'bk.part.chats': 'Keskustelut: {count}',
   'bk.part.settings': 'Asetukset (omasi korvataan)',
+  'bk.part.settingsOver': 'Asetukset (varmuuskopiossa olevat korvaavat omasi)',
   'bk.part.models': 'Valitut mallit: {count}',
   'bk.part.skills': 'Taidot: {count}',
   'bk.part.mcp': 'MCP-palvelimet: {count}',
@@ -775,8 +813,7 @@ const fi: Catalog = {
     'Kirjaimia, numeroita, välilyöntejä, pisteitä, väliviivoja tai alaviivoja; enintään 40.',
   'own.errTaken': 'Sinulla on jo tämänniminen ääni.',
   'own.consent': 'Käytä vain omaa ääntäsi tai ääntä, jonka omistaja on antanut luvan kopioida.',
-  'own.chatHint':
-    'Tai chatissa: äänitä ääniviesti tai liitä äänitiedosto ja pyydä ”tee tästä minun ääneni”.',
+  'own.chatHint': 'Tai chatissa: liitä äänitiedosto ja pyydä ”tee tästä minun ääneni”.',
   'own.madeRecord': 'Ääni {name} tehty äänitteestäsi palvelimella {server}.',
   'own.record': 'Äänitä',
   'own.stop': 'Lopeta',
@@ -1097,8 +1134,6 @@ const fi: Catalog = {
   'od.sttModel': 'Malli tällä laitteella',
   'od.sttNote':
     'Whisper muuttaa äänesi tekstiksi tällä laitteella: tallennetta ei lähetetä, ja se on ilmaista; teksti menee sitten keskustelun mallille kuten kaikki mitä kirjoitat. Whisper saa sovelluksen kielen ({language}) eikä tunnista muuta: sanellaksesi toisella kielellä vaihda sovelluksen kieli ({where}) tai valitse tarjoaja. Whisper base on nopeampi; Whisper small tekee vähemmän virheitä (venäjäksi noin puolet), mutta on kolme kertaa suurempi ladata ja ajaa.',
-  'od.messagesNote':
-    'Ääniviesti tallennetaan työtilasi tiedostoksi ja litteroidaan tällä laitteella ennen kuin avustaja suunnittelee vastauksensa: tallenne jää tänne, sen teksti menee keskustelun mallille.',
   'od.sttMissing': 'malli ei ole tällä laitteella (lataa se kohdassa Asetukset → Ääni)',
   'od.sttFailed': 'tämän laitteen mallia ei voitu ajaa (selaimelta voi puuttua muistia)',
   'od.sttTimeout': 'tämän laitteen malli kesti liian kauan ja pysäytettiin',

@@ -14,7 +14,8 @@
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
-import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show SpeechAudio, SpeechAudioPlayer;
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
+    show FadingSound, SpeechAudio, SpeechAudioPlayer, rampVolume;
 
 /// The source of one piece, and what to do once it is over (delete its file).
 typedef AudioSourceOf =
@@ -24,15 +25,27 @@ typedef AudioSourceOf =
 Future<({Source source, Future<void> Function()? release})> bytesSource(SpeechAudio audio) async =>
     (source: BytesSource(audio.bytes, mimeType: audio.mediaType), release: null);
 
-class AudioPlayersSpeech extends SpeechAudioPlayer {
-  AudioPlayersSpeech({AudioPlayer? player, AudioSourceOf sourceOf = bytesSource})
-    : _player = player ?? AudioPlayer(),
-      _sourceOf = sourceOf;
+class AudioPlayersSpeech extends SpeechAudioPlayer implements FadingSound {
+  AudioPlayersSpeech({
+    AudioPlayer? player,
+    AudioSourceOf sourceOf = bytesSource,
+    Future<AudioContext> Function()? context,
+  }) : _player = player ?? AudioPlayer(),
+       _sourceOf = sourceOf,
+       _context = context;
   final AudioPlayer _player;
   final AudioSourceOf _sourceOf;
+
+  /// How this player stands beside what else makes and takes sound (a conversation's: see
+  /// `platformTalkPlayer`); set once, before the first piece. Null: the plugin's own.
+  Future<AudioContext> Function()? _context;
   StreamSubscription<void>? _ended;
   Future<void> Function()? _release;
   bool _stopped = false;
+
+  /// Ends the fade under way.
+  void Function()? _endFade;
+  Future<void>? _fading;
 
   Future<void> _over() async {
     await _ended?.cancel();
@@ -50,6 +63,13 @@ class AudioPlayersSpeech extends SpeechAudioPlayer {
   }) async {
     if (_stopped) return;
     await _over();
+    if (_context case final context?) {
+      _context = null;
+      // A platform that refuses it plays as it would without it.
+      try {
+        await _player.setAudioContext(await context());
+      } catch (_) {}
+    }
     final made = await _sourceOf(audio);
     _release = made.release;
     if (_stopped) {
@@ -74,10 +94,31 @@ class AudioPlayersSpeech extends SpeechAudioPlayer {
   @override
   Future<void> resume() => _player.resume();
 
+  /// The volume goes down, then it stops.
+  @override
+  Future<void>? fadeOut(num ms) {
+    if (_stopped) return null;
+    if (_fading case final under?) return under;
+    if (_ended == null || !(ms > 0)) return null;
+    final done = Completer<void>();
+    _fading = done.future;
+    _endFade = rampVolume(
+      from: 1,
+      ms: ms,
+      setVolume: (volume) => unawaited(_player.setVolume(volume).catchError((_) {})),
+      done: () {
+        done.complete();
+        unawaited(stop());
+      },
+    );
+    return done.future;
+  }
+
   @override
   Future<void> stop() async {
     if (_stopped) return;
     _stopped = true;
+    _endFade?.call();
     await _over();
     await _player.stop().catchError((_) {});
     await _player.dispose().catchError((_) {});

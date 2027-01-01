@@ -3,6 +3,7 @@
 // field of `AppSettings` is named here (the type and a test fail for one that is not): null is
 // not a permission.
 import { egressHosts } from '../agent/egress.ts'
+import type { SiteKeyRecord } from '../agent/site-keys.ts'
 import { BOUNDS, type AgentPrefs, type ModelTunings } from '../agent/tuning.ts'
 import type { AppSettings } from '../state/settings.ts'
 
@@ -18,6 +19,10 @@ const on = <T extends boolean>(stored: T, chosen: T): T => (chosen === true ? ch
 
 /** A number of which the lower is the stricter. */
 const lower = <T extends number>(stored: T, chosen: T): T => (chosen < stored ? chosen : stored)
+
+/** A budget: the lower is the stricter, and 0 is none at all. */
+const budget: Tighten<number> = (stored, chosen) =>
+  chosen > 0 && (stored === 0 || chosen < stored) ? chosen : stored
 
 /** A list of what is agreed to: the fewer, the stricter. */
 const fewer = <T>(stored: T[], chosen: T[]): T[] => {
@@ -90,6 +95,24 @@ const readHosts: Tighten<string> = (stored, chosen) => {
   return both.length === 0 || both.length === now.length ? stored : both.join(', ')
 }
 
+/**
+ * The sites with access set up: a site fewer, or one no longer written to, is the stricter. A
+ * window that does not know the field chose nothing.
+ */
+const fewerSites: Tighten<SiteKeyRecord[] | undefined> = (stored, chosen) => {
+  if (!stored || !chosen) return stored
+  let changed = false
+  const kept = stored.flatMap((site) => {
+    const now = chosen.find((one) => one.host === site.host)
+    if (now && (now.write || !site.write)) return [site]
+    changed = true
+    if (!now) return []
+    const { write: _write, ...read } = site
+    return [read]
+  })
+  return changed ? kept : stored
+}
+
 /** The fields that hold several limits, each stricter or not by itself. */
 export const BUDGETED: ReadonlySet<keyof AppSettings> = new Set(['agentPrefs', 'modelTuning'])
 
@@ -114,6 +137,7 @@ export const STRICTER: { [K in keyof AppSettings]-?: Tighten<AppSettings[K]> | n
   egressAllow: readHosts,
   // Which of them a chat added: a mark, no permission.
   egressFromChat: null,
+  siteKeys: fewerSites,
   selfSettings: off,
   selfSettingsOff: (stored, chosen) => {
     const more = chosen.filter((name) => !stored.includes(name))
@@ -141,15 +165,20 @@ export const STRICTER: { [K in keyof AppSettings]-?: Tighten<AppSettings[K]> | n
   voiceChatMaxMinutes: lower,
   voiceChatStrict: on,
   voiceChatAutopilot: off,
-  voiceChatAutopilotSeen: off,
+  voiceChatAutopilotSeenVersion: lower,
   voiceChatConsent: fewer,
+  // Several runs at once spend more than one.
+  voiceChatTasks: off,
+  voiceChatTaskTokens: budget,
+  // A microphone that stays open over a reading hears more.
+  voiceTurnsBargeIn: off,
   // More switched off is stricter.
   skillsOff: (stored, chosen) => {
     const more = chosen.filter((name) => !stored.includes(name))
     return more.length === 0 ? stored : [...stored, ...more]
   },
 
-  // The person acts each time (the mic, a voice message, Listen), or it is no permission at all.
+  // The person acts each time (the mic, a voice mode, Listen), or it is no permission at all.
   askUser: null,
   v: null,
   language: null,
@@ -162,7 +191,6 @@ export const STRICTER: { [K in keyof AppSettings]-?: Tighten<AppSettings[K]> | n
   modelUse: null,
   searchModel: null,
   dictation: null,
-  voiceMessages: null,
   transcriptionModel: null,
   deviceSttModel: null,
   readAloud: null,
@@ -184,6 +212,7 @@ export const STRICTER: { [K in keyof AppSettings]-?: Tighten<AppSettings[K]> | n
   thinking: null,
   voiceChatWay: null,
   voiceChatName: null,
+  roleTuning: null,
 }
 
 /** The output caps of the models whose cap differs between the two, as `after` has them. */

@@ -175,8 +175,13 @@ h1 {
   font-size: 15px;
 }
 
+/* The message box stands on the home indicator, and keeps off the window's edge where there is
+   none (a browser tab, a computer). */
 .app .awr-chat__footer {
-  padding-bottom: env(safe-area-inset-bottom, 0);
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px);
+}
+.app .awr-chat--short .awr-chat__footer {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 4px);
 }
 
 /* A phone on its side: the side panels (they lie over the chat, at its edges) keep clear of the
@@ -1093,6 +1098,11 @@ button.inuse__head {
   margin-bottom: 4px;
 }
 
+/* A role's thinking level, at the end of its card. */
+.tier__thinking {
+  margin-top: 6px;
+}
+
 /* The provider a role runs on (with more than one connected), and "In use" on a provider's own
    models: at the end of the role's head. */
 .tier__provider,
@@ -1528,6 +1538,21 @@ button.inuse__head {
   border-color: var(--c-focus);
   box-shadow: 0 0 0 1px var(--c-focus);
 }
+/* Voice turn by turn: the border says whose turn it is, also with the focus on a button inside.
+   The text field's own keyboard focus keeps its ring. */
+.app .awr-composer2.awr-composer2--turns:focus-within {
+  border-color: var(--awr-turn);
+  box-shadow: none;
+}
+.app .awr-composer2.awr-composer2--turns.is-turns-reading:focus-within {
+  border-color: var(--awr-turn-answer);
+}
+.app .awr-composer2.awr-composer2--turns.is-turns-working:focus-within {
+  border-color: color-mix(in srgb, var(--awr-muted) 55%, transparent);
+}
+.app .awr-composer2.awr-composer2--turns:has(.awr-composer2__input:focus-visible) {
+  box-shadow: 0 0 0 1px var(--c-focus);
+}
 
 /* ── files: the workspace panel, attachments, what an answer wrote ───────── */
 .field__label {
@@ -1868,6 +1893,46 @@ button.inuse__head {
 .talk__price {
   font-size: 0.875em;
 }
+/* What each voice mode runs on: its button's icon, the words, and the way to change it. */
+.talk__modes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.talk__mode {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: 12px;
+}
+.talk__modeicon {
+  flex: none;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  border-radius: 50%;
+  background: var(--c-surface-2);
+}
+.talk__modetext {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.talk__mode .talk__waytitle {
+  font-weight: 650;
+}
+.talk__mode .linkbtn {
+  flex: none;
+  min-height: 44px;
+}
 /* The sites `web_fetch` reads (Settings → Tools): a row each, then the field that adds one. */
 .sites {
   list-style: none;
@@ -1881,6 +1946,8 @@ button.inuse__head {
   align-items: center;
   gap: 4px 12px;
   min-height: 56px;
+  /* The same below as above: buttons gone under the name keep off the next row's line. */
+  padding-block: 8px;
   border-top: 1px solid var(--c-border);
 }
 .sites__name {
@@ -1888,7 +1955,6 @@ button.inuse__head {
   flex-direction: column;
   flex: 1 1 auto;
   min-width: 0;
-  padding-block: 6px;
 }
 .sites__host {
   overflow-wrap: anywhere;
@@ -1897,12 +1963,120 @@ button.inuse__head {
   color: var(--c-text-muted);
   font-size: 0.8125rem;
 }
-.sites__row .btn {
+.sites__missing {
+  color: var(--c-warn);
+}
+.sites__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px 12px;
   margin-inline-start: auto;
 }
-.sites__input {
-  flex: 1;
+/* A link among the buttons: 40 px to touch, without a button's frame. */
+.sites__keylink {
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--c-accent-strong);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+.sites__keylink:hover {
+  text-decoration: underline;
+}
+/* A line of its own: its words start where the text above and below does. */
+.sites__keyadd {
+  padding-inline: 0;
+  font-size: 1rem;
+}
+.sites__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+}
+/* The field, its button and the link in a row, the note of the field under it. In a narrow card
+   the note stays under the field and the link goes under the note. */
+.sites__addrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'input add keyed'
+    'note note note';
+  gap: 6px 8px;
+  align-items: center;
+}
+.sites__addrow .sites__input {
+  grid-area: input;
   min-width: 0;
+}
+.sites__addrow .btn {
+  grid-area: add;
+}
+.sites__addrow .sites__keyadd {
+  grid-area: keyed;
+  margin-inline-start: 8px;
+}
+.sites__note {
+  grid-area: note;
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .sites__addrow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'input add'
+      'note note'
+      'keyed keyed';
+  }
+  .sites__addrow .sites__keyadd {
+    justify-self: start;
+    margin-inline-start: 0;
+  }
+}
+/* The key form: under the site's row, or under the list for a new site. */
+.sitekey {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-basis: 100%;
+  gap: 12px;
+  padding-block: 8px 12px;
+}
+.sites__new {
+  border-top: 1px solid var(--c-border);
+  padding-top: 8px;
+}
+.sitekey__header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.sitekey__header + .sitekey__header {
+  border-top: 1px solid var(--c-border);
+  padding-top: 12px;
+}
+.sitekey__header .field {
+  align-self: stretch;
+}
+.sitekey__more {
+  align-self: flex-start;
+}
+.sitekey__write .hint {
+  margin: 0;
+}
+.sitekey__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sitekey__delete {
+  margin-inline-start: auto;
 }
 .header-row {
   display: grid;

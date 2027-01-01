@@ -221,6 +221,8 @@ const ro: Catalog = {
   'tiers.single':
     'Chatul folosește {model} pentru tot. Acestea trei se aplică din nou când alegeți „Automat” în chat.',
   'tiers.cheapHint': 'Pași simpli, la cel mai mic cost.',
+  'tiers.thinkingHint': 'Alegerea din chat are prioritate.',
+  'tiers.thinkingDevice': 'Pe acest dispozitiv: o stabilește modelul, nu aici.',
   'tiers.acrossHint':
     'Fiecare rol este ales dintre toți furnizorii dumneavoastră: cel mai puternic model pentru „Inteligent”, cel mai avantajos pentru „Echilibrat”, cel mai ieftin pentru „Rapid”. Fiecare apel merge la furnizorul său, cu propria cheie.',
   'tiers.fallback':
@@ -285,6 +287,7 @@ const ro: Catalog = {
   'chat.voiceMessage': 'Mesaj vocal',
   'chat.notHere':
     'Această conversație nu este pe acest dispozitiv. Conversațiile rămân în browserul în care au fost create: un link către o conversație o deschide doar acolo.',
+  'chats.stops': 'Se scriu încă răspunsuri. Aceasta le oprește.',
   'chat.emptyLead':
     'Întrebați în orice limbă. Pentru răspunsuri exacte — sume, date, ordonarea unei liste — pot rula un mic program.',
   'chat.try1': 'Câte zile au mai rămas până la sfârșitul anului?',
@@ -452,8 +455,8 @@ const ro: Catalog = {
   'voice.sttNone':
     'Niciunul dintre furnizorii dvs. nu transformă aici vorbirea în text (Google, OpenAI, OpenRouter și Cloudflare AI Gateway o fac).',
   'voice.sttModel': 'Model vorbire în text',
-  'voice.sttSends':
-    'O înregistrare merge la {provider} cu cheia dvs., doar când folosiți microfonul. Nu rămâne pe acest dispozitiv decât dacă o trimiteți ca mesaj vocal.',
+  'voice.sttSound':
+    'Sunetul ajunge la {provider} cu cheia dvs., doar când folosiți microfonul sau atașați o înregistrare. Ce aude microfonul nu este păstrat pe acest dispozitiv.',
   'voice.sttCostOpenai': 'OpenAI taxează pe minut de audio: circa $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google taxează audioul ca tokeni de intrare ai modelului (circa 25 pe secundă); o cheie gratuită are o limită zilnică.',
@@ -466,9 +469,6 @@ const ro: Catalog = {
   'voice.engineBrowser': 'Serviciul de voce al browserului',
   'voice.engineBrowserNote':
     'Cu serviciul browserului, vocea dvs. merge la producătorul browserului – Google în Chrome, Apple în Safari –, nu la un furnizor pe care l-ați conectat.',
-  'voice.messages': 'Mesaje vocale',
-  'voice.messagesNote':
-    '{provider} transformă mesajul vocal în text înainte ca asistentul să-l citească; înregistrarea rămâne cu fișierele dvs.',
   'voice.readTitle': 'Citire cu voce tare',
   'voice.read': 'Un buton Ascultă la fiecare răspuns',
   'voice.readBy': 'Citit de',
@@ -492,8 +492,8 @@ const ro: Catalog = {
     'Textul răspunsului merge la serverul dvs., {provider}, de fiecare dată când apăsați Ascultă.',
   'voice.readSendsGateway':
     'Textul răspunsului trece prin Cloudflare AI Gateway al dvs. de fiecare dată când apăsați Ascultă.',
-  'voice.sttSendsGateway':
-    'O înregistrare trece prin Cloudflare AI Gateway al dvs., doar când folosiți microfonul. Nu este păstrată pe acest dispozitiv decât dacă o trimiteți ca mesaj vocal.',
+  'voice.sttSoundGateway':
+    'Sunetul trece prin Cloudflare AI Gateway al dvs., doar când folosiți microfonul sau atașați o înregistrare. Ce aude microfonul nu este păstrat pe acest dispozitiv.',
   'voice.sttCostCloudflare':
     'Workers AI taxează la minutul de audio: circa $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -521,7 +521,7 @@ const ro: Catalog = {
   'voice.unreadable': 'Acest browser nu a putut citi înregistrarea.',
   'voice.tooLong': 'Înregistrarea depășește 5 minute.',
   'voice.pendingStt':
-    'Transcrierea vocii folosește {model}, care nu este încă pe acest dispozitiv: dictarea și mesajele vocale sunt oprite până când îl descărcați.',
+    'Transcrierea vocii folosește {model}, care nu este încă pe acest dispozitiv: dictarea și modul „Pe rând” sunt oprite până când îl descărcați.',
   'voice.pendingRead':
     'Citirea cu voce tare folosește {model}, care nu este încă pe acest dispozitiv: până când îl descărcați, citesc vocile dispozitivului.',
   'voice.pendingSetup':
@@ -559,9 +559,19 @@ const ro: Catalog = {
   'talk.strict': 'La un „da” rostit e nevoie de un număr',
   'talk.strictHint':
     'Ca să permiteți o acțiune prin voce, spuneți „da” și numărul pe care îl auziți.',
+  'talk.bargeIn': 'Întrerupe citirea cu vocea',
+  'talk.bargeInHint': 'Cu căști. Pe difuzor, asistentul se aude pe sine.',
+  'talk.tasks': 'Mai multe lucruri deodată',
+  'talk.tasksHint':
+    'Până la 3 sarcini lucrează în fundal în timp ce vorbiți. Fiecare întreabă înainte de a schimba ceva și puteți întreba cum merge sau o puteți opri. Dezactivat: câte un lucru pe rând.',
+  'talk.taskTokens': 'Bugetul de tokeni al sarcinilor',
+  'talk.taskTokensHint':
+    'Pentru toate sarcinile unei conversații la un loc. Când se termină, sunteți întrebat dacă să continue.',
+  'talk.tokens': '{tokens} tokeni',
+  'talk.tokensNone': 'Fără limită',
   'talk.autopilot': 'Pilot automat în conversații',
   'talk.autopilotHint':
-    'Acțiunile rulează fără întrebări; cele ireversibile sunt anunțate înainte. Avertismentul apare o singură dată.',
+    'Acțiunile rulează fără întrebări, inclusiv cele ireversibile. Avertismentul apare o singură dată.',
   'talk.consentTitle': 'Trimiteți sunetul către {provider}?',
   'talk.consentKept': 'Sunetul nu este păstrat. Ce s-a spus devine mesaje obișnuite ale chatului.',
   'talk.consentAllow': 'Permite și începe',
@@ -572,32 +582,9 @@ const ro: Catalog = {
   'talk.errorKey': 'Cheia {provider} lipsește sau a fost refuzată. Verificați-o la „Furnizori”.',
   'talk.errorOffline': 'Sunteți offline. O conversație are nevoie de conexiune.',
   'talk.errorStart': 'Conversația nu a putut începe.',
-  'talk.sayWrite': 'să scriu fișierul {path}',
-  'talk.sayDelete': 'să șterg fișierul {path}',
-  'talk.saySkill': 'să citesc abilitatea {name} a serverului {server}',
-  'talk.saySetting': 'să schimb setarea {label} din {from} în {to}',
-  'talk.saySettingTo': 'să schimb setarea {label} în {to}',
-  'talk.sayAction': 'să fac {label}',
-  'talk.sayAddress': 'la adresa {url}',
-  'talk.sayTool': 'să folosesc instrumentul {tool}',
-  'talk.sayServerTool': 'să folosesc instrumentul {tool} al serverului {server}',
-  'talk.sayMore': 'și altele, pe ecran',
-  'talk.sayOn': 'pornit',
-  'talk.sayOff': 'oprit',
-  'talk.saySilence': 'De ceva vreme e liniște, așa că nu mai ascult.',
-  'talk.sayTime': 'Am ajuns la limita de timp, așa că nu mai ascult.',
-  'talk.sayStopped': 'Oprit.',
-  'talk.sayAutopilotOff': 'Pilotul automat este oprit. Fiecare cerere de aprobare vă așteaptă.',
-  'talk.sayNotReady': 'Încă nu sunt gata.',
-  'talk.sayFailed': 'Nu a mers.',
-  'talk.sayAnnounce': 'Urmează {action}. Spuneți ceva dacă trebuie să întreb mai întâi.',
-  'talk.sayMayI': 'Pot {action}?',
-  'talk.sayMayICode': 'Pot {action}? Ca să permiteți, spuneți „da” și {code}.',
-  'talk.sayOnScreen': 'Răspundeți, vă rog, pe ecran.',
-  'talk.sayQuestion': '{question} Variantele sunt: {options}.',
-  'talk.sayChoose': 'Alegeți, vă rog, una dintre: {options}.',
-  'talk.stopPhrases': 'stop, oprește, anulează, renunță',
-  'talk.askPhrases': 'întreabă-mă, oprește pilotul automat',
+  'talk.modes':
+    'Fiecare mod vocal se pornește cu butonul lui de sub câmpul de mesaj. Aici se vede pe ce rulează fiecare.',
+  'talk.change': 'Modificați',
   'set.title': 'Setări',
   'set.back': 'Înapoi la conversație',
   'set.closeConfirm': 'Închideți fără a salva? Ce ați scris în formular se va pierde.',
@@ -640,6 +627,8 @@ const ro: Catalog = {
   'set.hosts': 'Adresa site-ului',
   'set.hostsNote':
     '{wildcard} include subdomeniile. Dintr-un browser pot fi citite doar site-urile care permit asta.',
+  'set.hostsNoteAccess':
+    '{wildcard} include subdomeniile. Pot fi citite doar site-urile care permit asta sau pe care ați permis extensia.',
   'set.hostsSecret': 'Pare o parolă sau o cheie.',
   'set.onlyAllowed': 'Doar cele permise',
   'set.anySite': 'Oricare',
@@ -652,6 +641,52 @@ const ro: Catalog = {
   'set.hostsAsk':
     'Dacă e nevoie de un site care nu este în listă, asistentul întreabă în conversație.',
   'set.siteFromChat': 'adăugat din conversație',
+  'set.keyAdd': 'Adăugați o cheie',
+  'set.keyAddSite': 'Adăugați un site cu cheie',
+  'set.keySites': 'Site-uri cu chei',
+  'set.keyHeaders': 'Cheie adăugată: {names}',
+  'set.keyMissing': 'Cheia lipsește',
+  'set.keyWrites': 'Poate modifica date',
+  'set.keyListed': 'Site-ul apare singur în lista celor permise.',
+  'set.keyHow': 'Cum se trimite',
+  'set.keyBearer': 'Token Bearer',
+  'set.keyCustom': 'Antet propriu',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Salvat',
+  'set.keyReplace': 'Ca să îl înlocuiți, scrieți unul nou.',
+  'set.keyPrivate': 'Asistentul nu vede cheia. Se trimite numai la {host}.',
+  'set.keyPrivateSite': 'Asistentul nu vede cheia. Se trimite numai la acest site.',
+  'set.keyCors': 'Aici merg numai serviciile care acceptă cereri dintr-un browser.',
+  'set.keyCorsAccess':
+    'Pentru un serviciu care nu acceptă cereri dintr-un browser, deschideți site-ul lui într-o filă și permiteți acolo extensia.',
+  'set.keyMoreHeader': 'Adăugați încă un antet',
+  'set.keyRemoveHeader': 'Eliminați antetul',
+  'set.keyWrite': 'Permiteți modificarea datelor',
+  'set.keyWriteNote':
+    'Altfel asistentul poate doar să citească. Modificările se confirmă după regulile obișnuite ale conversației.',
+  'set.keyDeleteSite': 'Ștergeți site-ul',
+  'set.keyDelete': 'Ștergeți cheia',
+  'set.keyDeleteAsk': 'Ștergeți {host}? Se șterge și cheia.',
+  'set.keyDeleteLast':
+    '{host} este singurul site permis, așa că rămâne în listă. Se șterge numai cheia.',
+  'set.keyBadHost': 'Scrieți o singură adresă exactă, de exemplu api.example.com, fără *.',
+  'set.keyHasOne': '{host} are deja o cheie.',
+  'set.keyTooMany': 'Cel mult {max} site-uri pot avea chei.',
+  'set.keyNoToken': 'Scrieți tokenul.',
+  'set.keyNoName': 'Scrieți numele antetului.',
+  'set.keyBadName': '{name} nu este un nume de antet.',
+  'set.keyRefusedName': 'Browserul nu permite setarea {name}.',
+  'set.keyTwice': '{name} apare de două ori.',
+  'set.keyNoValue': 'Scrieți valoarea antetului.',
+  'set.keyBadValue': 'O valoare este un singur rând de litere latine, cifre și semne.',
+  'set.keyManyHeaders': 'Cel mult {max} antete pentru un site.',
+  'set.keyNotSaved': 'Cheia nu a putut fi salvată.',
+  'chat.siteBlocked':
+    '{host} nu a răspuns browserului. Aici merg numai serviciile care acceptă cereri dintr-un browser; se poate și ca site-ul să nu funcționeze.',
+  'chat.siteBlockedAccess':
+    '{host} nu a răspuns. Dacă nu acceptă cereri dintr-un browser, deschideți-l într-o filă și permiteți acolo extensia; se poate și ca site-ul să nu funcționeze.',
+  'chat.siteBlockedWrite':
+    'Modificarea s-ar putea să fi fost totuși făcută: verificați pe site înainte de a încerca din nou.',
   'set.siteListFull':
     'Lista de site-uri este plină, așa că {host} nu a fost salvat. Deocamdată asistentul îl poate citi, iar mai târziu va întreba din nou.',
   'set.siteNotSaved':
@@ -675,6 +710,8 @@ const ro: Catalog = {
   'legal.terms': 'Condiții de utilizare',
   'legal.support': 'Susținerea proiectului',
   'set.deleteAllGo': 'Ștergeți tot',
+  'set.deleteHeld':
+    'Încă nu s-a șters totul: datele dvs. sunt încă folosite. Închideți celelalte file și ferestre ale aplicației, iar ștergerea se va încheia de la sine.',
   'bk.backUpFirst': 'Faceți întâi o copie',
   'bk.title': 'Copie de rezervă',
   'bk.lead':
@@ -715,6 +752,7 @@ const ro: Catalog = {
   'bk.made': 'Făcută pe {date}.',
   'bk.part.chats': 'Conversații: {count}',
   'bk.part.settings': 'Setări (ale dvs. sunt înlocuite)',
+  'bk.part.settingsOver': 'Setări (cele din copie le înlocuiesc pe ale dvs.)',
   'bk.part.models': 'Modele alese: {count}',
   'bk.part.skills': 'Abilități: {count}',
   'bk.part.mcp': 'Servere MCP: {count}',
@@ -791,8 +829,7 @@ const ro: Catalog = {
   'own.nameHint': 'Litere, cifre, spații, puncte, cratime sau liniuțe de subliniere; până la 40.',
   'own.errTaken': 'Ai deja o voce cu acest nume.',
   'own.consent': 'Folosește doar propria voce sau a cuiva care ți-a permis să o copiezi.',
-  'own.chatHint':
-    'Sau în chat: înregistrează un mesaj vocal sau atașează un fișier audio și cere „fă-mi vocea din asta”.',
+  'own.chatHint': 'Sau în chat: atașează un fișier audio și cere „fă-mi vocea din asta”.',
   'own.madeRecord': 'Vocea {name} făcută din înregistrarea ta pe {server}.',
   'own.record': 'Înregistrează',
   'own.stop': 'Oprește',
@@ -1112,8 +1149,6 @@ const ro: Catalog = {
   'od.sttModel': 'Model pe acest dispozitiv',
   'od.sttNote':
     'Vocea ta e transformată în text de Whisper pe acest dispozitiv: înregistrarea nu e trimisă și e gratuit; textul merge apoi la modelul conversației ca orice tastezi. Whisper primește limba aplicației ({language}) și nu recunoaște alta: ca să dictezi în altă limbă, schimbă limba aplicației ({where}) sau alege un furnizor. Whisper base e mai rapid; Whisper small greșește mai rar (în rusă cam la jumătate), dar e de trei ori mai mare la descărcare și la lucru.',
-  'od.messagesNote':
-    'Un mesaj vocal e păstrat ca fișier al spațiului tău de lucru și transcris pe acest dispozitiv înainte ca asistentul să-și planifice răspunsul: înregistrarea rămâne aici, textul ei merge la modelul conversației.',
   'od.sttMissing': 'modelul nu este pe acest dispozitiv (descărcați-l din Setări → Voce)',
   'od.sttFailed':
     'modelul de pe acest dispozitiv nu a putut rula (poate browserului îi lipsește memoria)',

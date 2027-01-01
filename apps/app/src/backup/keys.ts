@@ -1,5 +1,6 @@
 import '../zod-config.ts'
 import { z } from 'zod'
+import { SITE_VALUE_MAX } from '../agent/site-keys.ts'
 import { BACKUP_FORMAT } from './format.ts'
 
 /**
@@ -73,6 +74,8 @@ export type KeysEnvelope = Omit<z.infer<typeof KeysEnvelopeSchema>, 'format'> & 
 export interface KeysPlain {
   providers: Record<string, Record<string, string>>
   mcpHeaders: Record<string, Record<string, string>>
+  /** The headers of the sites with keys, by host (`settings.siteKeys`); version 4. */
+  siteHeaders?: Record<string, Record<string, string>> | undefined
 }
 
 export class KeysError extends Error {
@@ -160,6 +163,10 @@ export const encryptKeys = async (
 const KeysPlainSchema = z.strictObject({
   providers: z.record(z.string().max(64), z.record(z.string().max(64), z.string().max(131_072))),
   mcpHeaders: z.record(z.string().max(64), z.record(z.string().max(64), z.string().max(8192))),
+  // Version 4: there only where a site has values.
+  siteHeaders: z
+    .record(z.string().max(253), z.record(z.string().max(100), z.string().max(SITE_VALUE_MAX)))
+    .optional(),
 })
 
 /**

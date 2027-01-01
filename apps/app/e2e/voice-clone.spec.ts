@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
+import { attachAudio } from './audio-file.ts'
 import { keptClips } from './saved.ts'
 import { startLocalLlm, type LocalLlm, type LocalLlmCall } from './local-llm.ts'
 import {
@@ -19,7 +20,8 @@ import {
  * the chat, the speech API and the voice APIs of vLLM-Omni (`/v1/audio/voices`) and Chatterbox
  * TTS API (`/v1/voices`). The microphone is Chromium's fake device (a tone through the real
  * `getUserMedia` / `MediaRecorder`). Settings: one plain instruction, nothing to tick. The chat:
- * the person's own voice message, and their explicit request - `make_voice` takes only that; the clip to that server only; kept here only when chosen; Delete asks the server; and
+ * the person's own audio file, and their explicit request - `make_voice` takes only that; the clip
+ * to that server only; kept here only when chosen; Delete asks the server; and
  * the device's voice reads when the server does not answer.
  */
 
@@ -391,7 +393,7 @@ test('the section at 320 px: no sideways scroll, every control at least 40 px ta
 })
 
 /**
- * The chat on Google (it also transcribes the voice message), the person's local server connected
+ * The chat on Google (it also transcribes the audio file), the person's local server connected
  * for voices. The executor calls `make_voice` with the recording's path the message names - or,
  * for the guard, with a path the person never sent.
  */
@@ -429,15 +431,13 @@ const chatWithServer = async (page: Page, server: LocalLlm) => {
   await page.getByRole('button', { name: 'Back to the chat' }).click()
 }
 
-/** A voice message from the fake mic: record, attach, send. */
-const sendVoiceMessage = async (page: Page) => {
-  await page.getByRole('button', { name: 'Record a voice message' }).click()
-  await expect.poll(() => chunks(page)).toBeGreaterThan(0)
-  await page.getByRole('button', { name: 'Attach the recording' }).click()
+/** The person's own recording: an audio file, attached and sent. */
+const sendRecording = async (page: Page) => {
+  await attachAudio(page)
   await page.getByRole('button', { name: 'Send' }).click()
 }
 
-test('in the chat: the person\'s voice message and "make my voice from this" - make_voice makes it on their server, and the chat keeps the record', async ({
+test('in the chat: the person\'s audio file and "make my voice from this" - make_voice makes it on their server, and the chat keeps the record', async ({
   page,
   baseURL,
 }) => {
@@ -452,7 +452,7 @@ test('in the chat: the person\'s voice message and "make my voice from this" - m
     transcribe: () => 'Make my voice from this recording.',
   })
   await chatWithServer(page, server)
-  await sendVoiceMessage(page)
+  await sendRecording(page)
   await expect(page.getByTestId('voice-made')).toHaveText(
     `Made voice Me from your recording on ${server.url}.`,
   )
@@ -484,7 +484,7 @@ test('in the chat: a clip the person did not send - the tool refuses, nothing re
     transcribe: () => 'Make my voice from this recording.',
   })
   await chatWithServer(page, server)
-  await sendVoiceMessage(page)
+  await sendRecording(page)
   await expect
     .poll(() =>
       gemini.calls.some((c) =>
@@ -551,7 +551,7 @@ test.describe('renders', () => {
 test.describe('renders of the chat', () => {
   test.use({ colorScheme: 'dark', deviceScaleFactor: 2 })
   for (const width of [320, 390, 1280])
-    test(`the chat: a voice message, "make my voice from this", the record - at ${width} px`, async ({
+    test(`the chat: an audio file, "make my voice from this", the record - at ${width} px`, async ({
       page,
       baseURL,
     }) => {
@@ -569,7 +569,7 @@ test.describe('renders of the chat', () => {
       })
       await page.setViewportSize({ width, height: 900 })
       await chatWithServer(page, server)
-      await sendVoiceMessage(page)
+      await sendRecording(page)
       await expect(page.getByTestId('voice-made')).toBeVisible()
       await expect(page.locator('.awr-msg--assistant .awr-msg__bubble').last()).toContainText(
         'Your voice Me is ready',

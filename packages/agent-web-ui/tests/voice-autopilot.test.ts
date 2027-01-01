@@ -7,6 +7,7 @@ import {
   DEFAULT_VOICE_CHAT_WORDS as words,
   describeVoiceCall,
   hasVoicePhrase,
+  isMadeOfVoicePhrases,
   isVoicePhrase,
   VOICE_UNDOABLE_TOOLS,
   voiceAutopilotStep,
@@ -26,6 +27,7 @@ const on: VoiceAutopilotContext = {
   mode: 'autopilot',
   undoable: true,
   earlier: false,
+  announce: true,
 }
 const step = (context: Partial<VoiceAutopilotContext> = {}, over: Partial<ApprovalView> = {}) =>
   voiceAutopilotStep(call(over), { ...on, ...context })
@@ -35,6 +37,24 @@ test('on autopilot what can be undone runs, what cannot is announced', () => {
   assert.equal(step({ undoable: false }), 'announce')
   assert.equal(step({ mode: 'ask-writes' }), 'run')
   assert.equal(step({ mode: 'ask-writes', undoable: false }), 'announce')
+})
+
+test('by default nothing is announced: on autopilot a call runs, undoable or not', () => {
+  for (const announce of [undefined, false]) {
+    assert.equal(step({ announce }), 'run')
+    assert.equal(step({ announce, undoable: false }), 'run')
+    assert.equal(step({ announce, undoable: false, mode: 'ask-writes' }), 'run')
+    // What a person decides is asked all the same.
+    for (const context of [
+      { autopilot: false },
+      { earlier: true },
+      { mode: 'ask-all' as const },
+      { mode: 'read-only' as const },
+    ])
+      assert.equal(step({ announce, undoable: false, ...context }), 'ask')
+    for (const over of [{ rule: 'mail__*' }, { readOnly: true }, { mcpSkills: ['s/n'] }])
+      assert.equal(step({ announce, undoable: false }, over), 'ask', JSON.stringify(over))
+  }
 })
 
 test('off, from before the conversation, or a stricter chat: asked', () => {
@@ -55,6 +75,7 @@ test('what a person has to decide is asked, undoable or not', () => {
     { rule: 'mail__*' },
     { mcpSkills: ['s/n'] },
     { readOnly: true },
+    { beyondGrant: true },
   ]
   for (const over of cases) {
     assert.equal(step({}, over), 'ask', JSON.stringify(over))
@@ -67,20 +88,56 @@ test('only the workspace’s file tools count as undoable by default', () => {
   assert.deepEqual([...VOICE_UNDOABLE_TOOLS], ['fs_write', 'fs_delete'])
 })
 
-test('what is said of a call', () => {
+test('what is said of a call is short: what, the one telling argument, that there is more', () => {
   const describe = words.describe
   assert.equal(
-    describe(call({ input: { to: 'bob', body: 'hi' } })),
-    'use send of mail: to bob, body hi',
+    describe(call({ input: { body: 'hi', subject: 'News', to: 'bob@files.example' } })),
+    'use send of mail: bob@files.example, details on the screen',
   )
+  // Recipient, file, address, title: the first there is. A list is said, its names as they are.
+  assert.equal(describe(call({ input: { to: ['ann', 'bob'] } })), 'use send of mail: ann, bob')
+  assert.equal(
+    describe(call({ name: 'docs__read', input: { max: 3, filePath: '/a.md' } })),
+    'use read of docs: /a.md, details on the screen',
+  )
+  assert.equal(
+    describe(call({ name: 'docs__add', input: { subject: 'News', url: 'https://a.example' } })),
+    'use add of docs: https://a.example, details on the screen',
+  )
+  // Nothing telling: no value is read out, and it is said that there is something.
+  for (const input of [{ body: 'hi' }, { to: { name: 'bob' } }, { to: '' }])
+    assert.equal(describe(call({ input })), 'use send of mail, details on the screen')
   assert.equal(describe(call({ name: 'run_js', input: undefined })), 'use run js')
+  assert.equal(describe(call({ name: 'run_js', input: {} })), 'use run js')
+  // The tool's own title, cut, in place of its name.
+  assert.equal(
+    describe(call({ input: { to: 'bob' } }), { title: 'Send\u202e an e-mail' }),
+    'use Send an e-mail of mail: bob',
+  )
+  assert.ok(describe(call(), { title: 'T'.repeat(500) }).length < 100)
   assert.equal(
     describe(call({ name: 'fs_write', summary: 'notes.md, 3 lines' })),
     'use fs write: notes.md, 3 lines',
   )
+  assert.equal(
+    describe(
+      call({
+        name: 'web_fetch',
+        input: { url: 'https://api.example/v1', method: 'POST', body: '{}' },
+        siteWrite: {
+          method: 'POST',
+          url: 'https://api.example/v1',
+          host: 'api.example',
+          body: '{}',
+          headers: [],
+        },
+      }),
+    ),
+    'use web fetch: POST https://api.example/v1, details on the screen',
+  )
   // Nothing that hides or reorders the words, and no endless value.
-  const long = describe(call({ input: { body: `a\n\u202eb ${'x'.repeat(400)}` } }))
-  assert.match(long, /^use send of mail: body a b x+ and more, on the screen$/)
+  const long = describe(call({ input: { to: `a\n\u202eb ${'x'.repeat(400)}` } }))
+  assert.match(long, /^use send of mail: a b x+, details on the screen$/)
   assert.ok(long.length < 180)
   assert.equal(
     describe(
@@ -111,24 +168,50 @@ test('what is said of a call', () => {
     ),
     'change the setting "Search" from off to on. It costs more',
   )
+  const connect = call({
+    change: {
+      kind: 'action',
+      id: 'connect',
+      label: 'Connect a server',
+      lines: [{ label: 'Name', value: 'Docs' }],
+      url: 'https://example.com/mcp',
+    },
+  })
   assert.equal(
-    describe(
-      call({
-        change: {
-          kind: 'action',
-          id: 'connect',
-          label: 'Connect a server',
-          lines: [{ label: 'Name', value: 'Docs' }],
-          url: 'https://example.com/mcp',
-        },
-      }),
-    ),
+    describe(connect),
+    'do "Connect a server", at https://example.com/mcp, details on the screen',
+  )
+  assert.equal(
+    describe(connect, { full: true }),
     'do "Connect a server", Name Docs, at https://example.com/mcp',
   )
   assert.equal(
     describe(call({ skill: { server: 'docs', name: 'docs/pdf' } as ApprovalView['skill'] })),
     'read the skill "docs/pdf" of the server docs',
   )
+})
+
+test('in full, for a card: every argument, uncut, under the tool’s own name', () => {
+  const full = (over: Partial<ApprovalView>) =>
+    words.describe(call(over), { full: true, title: 'A friendly title' })
+  assert.equal(
+    full({ input: { to: 'bob', body: 'x'.repeat(400) } }),
+    `use send of mail: to bob, body ${'x'.repeat(400)}`,
+  )
+  assert.equal(
+    full({ name: 'fs_write', input: { path: 'notes.md', content: 'hi' } }),
+    'use fs write: path notes.md, content hi',
+  )
+  assert.equal(
+    full({ name: 'fs_delete', input: { path: 'notes.md' } }),
+    'use fs delete: path notes.md',
+  )
+  assert.equal(
+    full({ name: 'fs_write', summary: '3 lines', input: { path: 'a.md', content: 'x' } }),
+    'use fs write: 3 lines. path a.md, content x',
+  )
+  // Even here not without an end, and said to be cut.
+  assert.match(full({ input: { body: 'x'.repeat(20_000) } }), /and more, on the screen$/)
 })
 
 test('a host’s phrases: the same cleaning and cutting, and tools it says whole', () => {
@@ -143,10 +226,14 @@ test('a host’s phrases: the same cleaning and cutting, and tools it says whole
     off: 'выкл',
     tools: { fs_write: ({ path }) => path && `записать файл ${path}` },
   })
-  assert.equal(say(call({ input: { to: 'bob' } })), 'инструмент send из mail: to bob')
+  assert.equal(say(call({ input: { to: 'bob' } })), 'инструмент send из mail: bob')
+  const write = call({ name: 'fs_write', input: { path: '/a\u202e.md', content: 'x' } })
+  // Said whole, and that there is more; on a card, only when nothing is left out of it.
+  assert.equal(say(write), 'записать файл /a .md, и ещё на экране')
+  assert.equal(say(write, { full: true }), 'инструмент fs write: path /a .md, content x')
   assert.equal(
-    say(call({ name: 'fs_write', input: { path: '/a\u202e.md', content: 'x' } })),
-    'записать файл /a .md',
+    say(call({ name: 'fs_write', input: { path: '/a.md' } }), { full: true }),
+    'записать файл /a.md',
   )
   // Cut, and said to be; a tool it has no words for, and one that gives none, are said as any.
   assert.match(
@@ -155,7 +242,7 @@ test('a host’s phrases: the same cleaning and cutting, and tools it says whole
   )
   assert.equal(
     say(call({ name: 'fs_write', input: { content: 'x' } })),
-    'инструмент fs write: content x',
+    'инструмент fs write, и ещё на экране',
   )
   assert.equal(say(call({ name: 'constructor', input: {} })), 'инструмент constructor')
   const change = {
@@ -191,4 +278,23 @@ test('a phrase is all of an utterance for stop, a part of it for autopilot off',
   assert.ok(!hasVoicePhrase('anything', ['']))
   // Letters of any language, not only of English.
   assert.ok(isVoicePhrase('Стоп.', ['стоп']))
+})
+
+test('only yes: one or several of the allow phrases, and nothing else', () => {
+  const allow = words.allowPhrases
+  for (const said of ['Yes', 'yes, send it!', 'OK. Go ahead, please', 'Sure, do it'])
+    assert.ok(isMadeOfVoicePhrases(said, allow), said)
+  for (const said of [
+    'yes, but not now',
+    'send it to Bob',
+    'do not send it',
+    'no',
+    'yesterday',
+    '',
+    'please',
+  ])
+    assert.ok(!isMadeOfVoicePhrases(said, allow), said)
+  // Scripts without spaces, and letters written without their accents.
+  assert.ok(isMadeOfVoicePhrases('はい、どうぞ', ['はい', 'どうぞ']))
+  assert.ok(isMadeOfVoicePhrases('si, envia-lo', ['sí', 'envia lo']))
 })

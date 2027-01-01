@@ -95,6 +95,17 @@ class StepView extends JsonView {
   String? get replanFailed => s('replanFailed');
 }
 
+/// A change to a site with access set up, as it is asked about ([ApprovalView.siteWrite]).
+typedef SiteWriteView = ({
+  String method,
+  String url,
+  String host,
+  String? body,
+  String? contentType,
+  List<String> headers,
+  bool once,
+});
+
 /// A tool call waiting for (or decided by) the person's consent (`ApprovalView`).
 class ApprovalView extends JsonView {
   const ApprovalView(super.json);
@@ -118,6 +129,10 @@ class ApprovalView extends JsonView {
   /// An explicit `ask` rule asked: no "Always allow" (the core asks it every time).
   String? get rule => s('rule');
 
+  /// Set when the core asks because code would run while the run acts on an MCP server's skill
+  /// (the core's `ToolApprovalRequest.mcpSkills`): a person decides, whatever the mode says.
+  List<String> get mcpSkills => [for (final x in list(json, 'mcpSkills')) '$x'];
+
   /// The tool's own words about the call: shown as plain text in place of the input.
   String? get summary => s('summary');
 
@@ -138,6 +153,28 @@ class ApprovalView extends JsonView {
   ({String host, String url})? get site {
     final v = obj(json, 'site');
     return v == null ? null : (host: '${v['host']}', url: '${v['url']}');
+  }
+
+  /// Set when `web_fetch` wants to write to a site the host set up access for (the core's
+  /// `siteWrite`, `egress.siteHeaders`): the method, the full address, the host, the body and the
+  /// NAMES of the headers that hold a key - never a value. "Always" is a yes with `remember`:
+  /// writes to this host, never "always allow web_fetch". [once] is set by an agent on a server,
+  /// which keeps no "Always": a view offers none.
+  SiteWriteView? get siteWrite {
+    final v = obj(json, 'siteWrite');
+    if (v == null) return null;
+    final headers = v['headers'];
+    final body = v['body'];
+    final contentType = v['contentType'];
+    return (
+      method: '${v['method']}',
+      url: '${v['url']}',
+      host: '${v['host']}',
+      body: body is String ? body : null,
+      contentType: contentType is String ? contentType : null,
+      headers: headers is List ? [for (final h in headers) '$h'] : const [],
+      once: v['once'] == true,
+    );
   }
 
   /// Set when an MCP App asks (not the agent): `server`, `tool` (the server's own name),
@@ -389,11 +426,25 @@ class ChatMessageView extends JsonView {
   bool get pending => b('pending');
   int? get startedAt => iOrNull('startedAt');
 
+  /// The person's words of this message were recognized from their voice (voice turn by turn).
+  bool get byVoice => b('byVoice');
+
+  /// Reading this answer aloud was stopped here, an offset into [content]: "Finish reading".
+  int? get heardUpTo => iOrNull('heardUpTo');
+
   /// The run of its turn (`run.start`'s `runId`), on the user message and the answer.
   String? get runId => s('runId');
 
   /// An answer saved while it was written and read again with its run gone.
   bool get interrupted => b('interrupted');
+
+  /// An answer of a voice conversation, cut by the person speaking over it: [content] is what was
+  /// said aloud, this is the whole answer as it was written (the agent's memory has it too).
+  String? get written => s('written');
+
+  /// An answer of a voice conversation, spoken over before any of it was heard: the next run is
+  /// told so.
+  bool get unheard => b('unheard');
 
   /// Said to its run and never reached the model - yet, while the run goes (the composer shows it),
   /// or ever: a chat read again offers it as not delivered. Never drawn with the turn.
@@ -441,6 +492,9 @@ class CompactionView extends JsonView {
   String get scope => s('scope') ?? '';
   int get beforeTokens => i('beforeTokens');
   int get afterTokens => i('afterTokens');
+
+  /// No summary could be written: the older part was shortened without one.
+  bool get fallback => b('fallback');
 }
 
 /// The most recent replan decision.

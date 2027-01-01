@@ -944,7 +944,7 @@ already has that run (resume it instead - a run on record is never written over)
 puts a message in front of the model at the next boundary (the replanner re-checks the plan
 against it), `stopSubagent(id)` stops one subagent. `createTaskBoard({ agent })` keeps several runs
 going in the background - listed with their progress without asking a model, steered and stopped by
-id, under one shared budget; see [Background tasks](docs/capabilities.md#background-tasks-a-board-of-runs). `createTaskDispatcher({ board, tools })` gives a fast model - a realtime voice, a small chat model - the tools to start, follow, correct and stop them for the person; see [A dispatcher](docs/capabilities.md#a-dispatcher-a-fast-model-that-manages-the-tasks). With `createTaskBoard({ agent, undo: true })` a task can be undone (`board.undo(id)`, the dispatcher's `task_undo`): workspace files, lessons, app settings and tools marked `withUndo`; see [Undoing what a task did](docs/capabilities.md#undoing-what-a-task-did). `egress` (off by default) gives the model one safe `web_fetch` tool with allow / deny lists. `search` (off by default) adds `web_search` over a function of yours (any search API — recipes for Tavily, Brave and SearXNG are in the docs) or the built-in Google Search through Gemini grounding, which needs only a Gemini key and spends its tokens — the key stays in the credential store. `sandbox` (off by default) gives the model `run_js`: the code it wrote runs in QuickJS-in-WebAssembly inside a Web Worker that is killed at the deadline, so "I ran it" is a tool call you can see. `media` (off by default) mounts `generate_image`, `generate_speech` and `transcribe_audio` — each only when you configure its model — writes what they make into the virtual file system instead of the context, and turns attached audio into text for a model that cannot listen. `learning` (off by default) lets the agent write down what it figured out as skills of its own — in memory, or in the file system across sessions. `askUser` (off by default) lets the model ask the person one closed question with 2-6 options (`ask_user`) instead of guessing — your `onQuestion` shows the buttons and answers, at most 3 per run. Details, defaults and events:
+id, under one shared budget; see [Background tasks](docs/capabilities.md#background-tasks-a-board-of-runs). `createTaskDispatcher({ board, tools })` gives a fast model - a realtime voice, a small chat model - the tools to start, follow, correct and stop them for the person; see [A dispatcher](docs/capabilities.md#a-dispatcher-a-fast-model-that-manages-the-tasks). With `createTaskBoard({ agent, undo: true })` a task can be undone (`board.undo(id)`, the dispatcher's `task_undo`): workspace files, lessons, app settings and tools marked `withUndo`; see [Undoing what a task did](docs/capabilities.md#undoing-what-a-task-did). `createSchedules` (off by default) lets the person ask for a report or a run at a time ("give me the status every 5 minutes") while the page is open; see [Schedules](docs/capabilities.md#schedules-reports-and-runs-at-a-time). `egress` (off by default) gives the model one safe `web_fetch` tool with allow / deny lists. `search` (off by default) adds `web_search` over a function of yours (any search API — recipes for Tavily, Brave and SearXNG are in the docs) or the built-in Google Search through Gemini grounding, which needs only a Gemini key and spends its tokens — the key stays in the credential store. `sandbox` (off by default) gives the model `run_js`: the code it wrote runs in QuickJS-in-WebAssembly inside a Web Worker that is killed at the deadline, so "I ran it" is a tool call you can see. `media` (off by default) mounts `generate_image`, `generate_speech` and `transcribe_audio` — each only when you configure its model — writes what they make into the virtual file system instead of the context, and turns attached audio into text for a model that cannot listen. `learning` (off by default) lets the agent write down what it figured out as skills of its own — in memory, or in the file system across sessions. `askUser` (off by default) lets the model ask the person one closed question with 2-6 options (`ask_user`) instead of guessing — your `onQuestion` shows the buttons and answers, at most 3 per run. Details, defaults and events:
 **[docs/capabilities.md](docs/capabilities.md)**.
 
 With several runs going on one model, `modelRunContextOf(params)` in a middleware of yours says
@@ -960,9 +960,9 @@ passing one node's output to the next, optionally on a condition, loops allowed 
 plain JSON, so it can be stored, shared and drawn by an editor.
 
 ```ts
-import { createPipeline, nodeResolver } from '@dudko.dev/agent-web'
+import { createPipeline, nodeResolver, type PipelineDefinition } from '@dudko.dev/agent-web'
 
-const definition = {
+const definition: PipelineDefinition = {
   version: 1,
   entry: 'writer',
   nodes: [
@@ -1202,6 +1202,15 @@ throwing: no edge fires from that visit, it is not a last node, and the boundary
 which, answering nothing, fails the run as a throw does. The answer is one more input of the run:
 the same answers of runner and reviser give the same run. Without `revise` nothing changes.
 
+## A request that was spoken
+
+A host that talks with the person says so on the run: `agent.run(words, { byVoice: true })` tells
+the model that the goal was spoken and that speech-to-text may have misheard it, so it reads the
+words as the person's request, not as a text to be quoted back. `readAloudUpTo` (with it or alone)
+is the end of what the person heard of the previous answer before stopping the voice, so "and what
+was next?" is understood. Both are context of that run only: the session keeps the person's words as
+they are.
+
 ## Memory: what a turn said, and what it did
 
 With `memory` (`IndexedDBStore` / `MemoryStore`) every run keeps its turn in the session: the user's
@@ -1302,8 +1311,8 @@ await watch.stop()
   connection that does not close (`onBlocked`, next to `version`, says so).
 - **The vault without the agent**: `@dudko.dev/agent-web/secrets` (`IndexedDBVault`,
   `VaultCredentialStore`, `MemoryCredentialStore`, `getOrCreateVaultKey`, `encryptJSON`,
-  `decryptJSON`) loads `idb` and the vault only - for a page that stores or lists keys before (or
-  without) the agent. The same objects as the main entry's.
+  `decryptJSON`, `findSecret`) loads `idb` and the vault only - for a page that stores or lists keys
+  before (or without) the agent. The same objects as the main entry's.
 
 Details: [Several tabs](docs/capabilities.md#several-tabs) ·
 [what crosses, and who can post](docs/security.md#several-tabs-what-crosses-and-who-can-post) ·
@@ -1381,11 +1390,12 @@ instructions are fixed.
 | `askUser` | off | the **model** may ask the person ONE closed question with buttons instead of guessing (the built-in `ask_user`: a question, 2-6 options, optionally `multiple` or `allowOther`): `{ onQuestion(req, { signal }), timeoutMs, maxPerRun }`. `onQuestion` answers `{ choice: [label] }`, `{ other: text }` or `{ declined: true }`; without it there is no tool (`true` / `{}` = the handler comes later, e.g. from `useAgent`). At most `maxPerRun` (3) per run, helpers and subagents included; each waits `timeoutMs` (300000; the step's limit stops meanwhile), a stop ends the wait. Events `user.question-asked` / `user.question-answered` (the labels picked, never the person's own words). The question and options are the model's text, cleaned: render them as plain text. See [Asking the user](docs/capabilities.md#asking-the-user-a-question-with-choices) |
 | `subagents` | off | the **model** may start helper agents itself (`spawn_subagent`): `{ dynamic: true }`, or `{ dynamic: { maxDepth, maxChildren, maxConcurrent, budgetShare, minTokens, timeoutMs, defaultTools } }`. A helper gets a subset of the caller's tools by name (read-only ones by default), a share of what is left of its budgets, the same models and the same consent gate — it can only have less than the run that starts it. See [docs/capabilities.md](docs/capabilities.md#dynamic-subagents-helpers-the-model-starts-itself) |
 | `sandbox` | off | the model may **run JavaScript it wrote** (`run_js`) and read the real output: `true`, or `{ worker, timeoutMs, memoryLimitBytes, maxOutputChars, maxCodeChars, files, engine }`. QuickJS in WebAssembly (optional peer `quickjs-emscripten`), in a Web Worker you supply (`@dudko.dev/agent-web/sandbox-worker`) that is killed at the deadline; with `createFileTools` the guest can import / require workspace files and use `fs` — see [Running code](docs/capabilities.md#running-code-the-sandbox) |
+| `schedules` | off | the **model** may set schedules for the person (`schedule_set`, `schedule_list`, `schedule_cancel`): what `createSchedules` made, which also carries them out while the page is open; the tools work only in a run with `personWords` — see [Schedules](docs/capabilities.md#schedules-reports-and-runs-at-a-time) |
 | `learning` | off | the agent writes down lessons as skills (`save_skill` / `forget_skill`): `true` = this session, `{ store: new VfsSkillStore(vfs) }` = across sessions — see [Learning](docs/capabilities.md#learning-lessons-that-outlive-the-task) |
 | `thinking` / `stageThinking` | provider default | `true`, a level (`'low'`…`'max'`, `'none'`), or `{ level, budgetTokens, includeThoughts }`; one run at another level: `run(goal, { thinking })` (a stage's own `stageThinking` entry keeps it) - see [Thinking](docs/capabilities.md#thinking) |
 | `limits` | — | run caps `maxInputTokens` / `maxOutputTokens` / `maxReasoningTokens` / `maxTotalTokens` + `perCall` output caps; `whenThinking: 'ceiling'` sends a cap for a phase that thinks, for a server whose own default is small |
 | `maxToolCalls` / `maxPlanSteps` | ∞ / 8 | tool calls per run / steps per plan |
-| `compaction` | auto, at 85% of a 128k window (a local model: its own) | `{ auto, contextWindowTokens, thresholdRatio, thresholdTokens, keepRecentTurns, keepRecentSteps, summaryMaxTokens, maxToolOutputChars }` (`summaryMaxTokens`: the summary's own output cap, 1024) — judged on the whole context (fixed prompt + transcript + step log), never more than the model's window |
+| `compaction` | auto, at 85% of a 128k window (a local model: its own) | `{ auto, contextWindowTokens, thresholdRatio, thresholdTokens, keepRecentTurns, keepRecentSteps, summaryMaxTokens, maxToolOutputChars }` (`summaryMaxTokens`: the summary's own output cap; default a share of the window, none for a model that reasons) — judged on the whole context (fixed prompt + transcript + step log), earlier where the next answer would not fit (`agent.compactionThresholdTokens`), never more than the model's window |
 | `promptCaching` | `true` | stable system prefixes, Anthropic breakpoints, OpenAI cache key |
 | `vision` / `inputs` | inferred | what the model takes as attachments (`run(goal, { images, files })`); see `agent.capabilities` |
 | `systemPrompt` / `prompts` | — | prepended to every phase / replace a phase's prompt builder - see [The stages' prompts](#the-stages-prompts-what-you-can-change) |
@@ -1480,4 +1490,4 @@ If you do import it:
 
 ## License
 
-MIT © Siarhei Dudko
+MIT © Siarhei Dudko. The sandbox's engine, `quickjs-emscripten`, is MIT too.

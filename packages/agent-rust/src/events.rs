@@ -178,6 +178,10 @@ pub enum AgentEvent {
         scope: String,
         before_tokens: u64,
         after_tokens: u64,
+        /// No summary could be written: the older part was shortened without one, for what this
+        /// run sends (the store keeps it whole).
+        #[serde(default, skip_serializing_if = "is_false")]
+        fallback: bool,
     },
     /// A media tool wrote a file (`config.media`): its path, what its bytes are, its size, the
     /// model; for `generate_image` with `images`, what became of them (paths and a count only).
@@ -252,6 +256,14 @@ pub enum AgentEvent {
         /// these MCP servers' skills.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         mcp_skills: Option<Vec<String>>,
+        /// Set when the question is about a site off the allow list (`egress.ask`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        site: Option<crate::tools::site_consent::EgressSite>,
+        /// Set when the call would change something at a site with access set up
+        /// (`egress.siteHeaders`): header names only, never a value. Boxed: it is larger than
+        /// the rest of the events.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        site_write: Option<Box<crate::tools::site_keys::EgressSiteWrite>>,
     },
     #[serde(rename = "tool.approval-resolved")]
     ToolApprovalResolved {

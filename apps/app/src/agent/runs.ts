@@ -1,4 +1,4 @@
-import { toolRunContextOf, type AgentEvent } from '@dudko.dev/agent-web'
+import { toolRunContextOf, type AgentEvent, type ToolApprovalMode } from '@dudko.dev/agent-web'
 import type { AgentRunInfo } from '@dudko.dev/agent-web-react'
 import type { ElicitationQueue, PendingElicitation } from '@dudko.dev/agent-web-react/mcp'
 import { createRunLedger, type RunLedger } from '../capabilities/ledger.ts'
@@ -10,6 +10,13 @@ import type { ModelFailure } from './use-unavailable.ts'
  * nothing that belongs to a run is kept in one place for all of them: a record per run id, made
  * at the run's `run.start` and dropped when the run is over.
  */
+
+/**
+ * The consent mode of the run that makes this call (`HostRunContext.mode`): that of its chat,
+ * never of the chat on screen. A call that names no run is taken for a read-only one.
+ */
+export const modeOfCall = (toolOptions: unknown, readOnly: boolean): ToolApprovalMode =>
+  toolRunContextOf(toolOptions)?.approvalMode?.(readOnly) ?? 'read-only'
 
 /** A failure heard while runs go: a failed model, a search that did not run, a refused picture. */
 export type RunFailure =
@@ -43,8 +50,12 @@ const helperStarted = (event: AgentEvent): string | undefined => {
 }
 
 export interface AppRuns {
-  /** Every event of a run this page's controller runs (`useAgent`'s `onRunEvent`). */
-  observe: (event: AgentEvent, run: AgentRunInfo) => void
+  /**
+   * Every event of a run this page's controller runs (`useAgent`'s `onRunEvent`), and of a
+   * background task: `sessionId` is then the chat it belongs to, and `said` the person's words for
+   * it, as its events do not tell them apart (`capabilities/ledger.ts`).
+   */
+  observe: (event: AgentEvent, run: AgentRunInfo, said?: () => readonly string[]) => void
   /**
    * The run is over (`useAgent`'s `onRunEnd`): its record is dropped, and what it leaves goes to
    * the subscribers. Undefined for a run that never began. Never throws: a subscriber that does
@@ -65,6 +76,11 @@ export interface AppRuns {
   ledgerOf: (toolOptions: unknown) => RunLedger
   /** The session of a run that goes, by its id or a helper's. */
   sessionOf: (runId: string) => string | undefined
+  /**
+   * The chat a tool call belongs to: its run's session, and for a background task, which runs in a
+   * session of its own, the chat it was started from.
+   */
+  chatOf: (toolOptions: unknown) => string | undefined
   /** No run goes. */
   idle: () => boolean
 }
@@ -75,13 +91,13 @@ export const createAppRuns = (): AppRuns => {
   const byId = new Map<string, Run>()
   const listeners = new Set<(ended: EndedRun) => void>()
 
-  const observe = (event: AgentEvent, { runId, sessionId }: AgentRunInfo): void => {
+  const observe: AppRuns['observe'] = (event, { runId, sessionId }, said) => {
     if (!runId) return
     let run = going.get(runId)
     if (!run) {
       // A run that still waits for its session has not begun.
       if (event.type !== 'run.start') return
-      run = { sessionId, ids: new Set([runId]), ledger: createRunLedger(), failures: [] }
+      run = { sessionId, ids: new Set([runId]), ledger: createRunLedger(said), failures: [] }
       going.set(runId, run)
       byId.set(runId, run)
     }
@@ -136,6 +152,10 @@ export const createAppRuns = (): AppRuns => {
       return (runId ? byId.get(runId)?.ledger : undefined) ?? createRunLedger()
     },
     sessionOf: (runId) => byId.get(runId)?.sessionId,
+    chatOf: (toolOptions) => {
+      const run = toolRunContextOf(toolOptions)
+      return (run?.runId ? byId.get(run.runId)?.sessionId : undefined) ?? run?.sessionId
+    },
     idle: () => going.size === 0,
   }
 }
@@ -172,16 +192,22 @@ export const ownRuns = (
     closeDatabasesOf(sql, ended, runs.idle())
   }
   return {
-    observe: (event: AgentEvent, run: AgentRunInfo): void => {
+    observe: ((event, run, said) => {
       if (run.runId) own.add(run.runId)
-      runs.observe(event, run)
-    },
+      runs.observe(event, run, said)
+    }) as AppRuns['observe'],
     end,
     /** The controller is disposed: what it ran and has not ended goes now. */
     drop: (): void => {
       for (const runId of own) end({ runId })
     },
   }
+}
+
+/** What a run beside the chat's own - a background task - tells of itself: `ownRuns`' two hooks. */
+export interface TaskRuns {
+  observe: AppRuns['observe']
+  end: (run: AgentRunInfo) => void
 }
 
 /** A server's question, with the chat of the run whose call asks it (when a run does). */
@@ -198,6 +224,32 @@ export const routedQuestions =
     const asked = sessionId === undefined ? request : { ...request, sessionId }
     return handler(asked, context)
   }
+
+/**
+ * The servers' questions the chat `sessionId` shows: those its runs asked (a helper's too, known
+ * here by `sessionId`) and those of no run. Without their `runId`, by which the chat component
+ * would judge them again and drop a helper's.
+ */
+export const questionsOf = (all: readonly RunQuestion[], sessionId: string): PendingElicitation[] =>
+  all
+    .filter((question) => question.sessionId === undefined || question.sessionId === sessionId)
+    .map(({ runId: _run, sessionId: _chat, ...question }) => question)
+
+/**
+ * The marks of the chats not shown, with one whose server asks something as waiting for the
+ * person: such a question is kept by the app, so the chat's run does not know of it. The same
+ * object when none does.
+ */
+export const marksWithQuestions = <M extends string>(
+  chats: Readonly<Record<string, M>>,
+  all: readonly RunQuestion[],
+): Readonly<Record<string, M | 'waiting'>> => {
+  const asking = all.flatMap((question) =>
+    question.sessionId && chats[question.sessionId] === 'working' ? [question.sessionId] : [],
+  )
+  if (!asking.length) return chats
+  return { ...chats, ...Object.fromEntries(asking.map((id) => [id, 'waiting' as const])) }
+}
 
 /** The runs of the page's agent (`use-app-agent.ts`); the MCP manager asks it whose a call is. */
 export const appRuns = createAppRuns()

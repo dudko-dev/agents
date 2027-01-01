@@ -220,6 +220,8 @@ const gn: Catalog = {
   'tiers.single':
     'Chat oipuru {model} opa mba’erã. Ko’ã mbohapy oiko jey reiporavo vove “Ijeheguiete” chat-pe.',
   'tiers.cheapHint': 'Tembiapo hasy’ỹva, hepy’ive’ỹme.',
+  'tiers.thinkingHint': 'Chat-pe ojeporavóva oiko raẽ.',
+  'tiers.thinkingDevice': 'Ko mba’e’okápe: modelo omoĩ, ndaha’éi ko’ápe.',
   'tiers.acrossHint':
     'Peteĩteĩ tembiaporã ojeporavo opaite ne me’ẽhára apytégui: imbaretevéva "Arandu"-pe guarã, iporãvéva hepýpe "Ojoja"-pe guarã, ihepy’ive’ỹva "Pya’e"-pe guarã. Peteĩteĩ jehenói oho ijehegua me’ẽhárape, ijehegua clave ndive.',
   'tiers.fallback':
@@ -278,6 +280,7 @@ const gn: Catalog = {
   'chat.voiceMessage': "Ñe'ẽ marandu",
   'chat.notHere':
     "Ko ñomongeta ndaipóri ko mba'e'ápe. Ñomongeta oñeñongatu kundahárape oñemoheñói haguépe: peteĩ juajuha ombojuruja chupe upépe añoite.",
+  'chats.stops': 'Ñembohovái ojehai gueteri. Péva ombopyta.',
   'chat.emptyLead':
     'Eporandu oimeraẽ ñe’ẽme. Mbohovái hekopete hag̃ua, ñembojuaju, ára térã peteĩ lista ñemohenda, ikatu amomba’apo peteĩ programa michĩ.',
   'chat.try1': '¿Mboy ára opyta ary opa peve?',
@@ -441,8 +444,8 @@ const gn: Catalog = {
   'voice.sttNone':
     "Ni peteĩ ne proveedor ndojapói ko'ápe ñe'ẽ jehai (Google, OpenAI, OpenRouter ha Cloudflare AI Gateway ojapo).",
   'voice.sttModel': "Ñe'ẽ jehai modelo",
-  'voice.sttSends':
-    "Ñe'ẽ ñongatupy oho {provider}-pe ne clave reheve, emoporu jave micrófono añoite. Ndopytái ko dispositivo-pe nde remondóiramo ñe'ẽ marandúramo.",
+  'voice.sttSound':
+    "Ñe'ẽ oho {provider}-pe ne clave reheve, emoporu jave micrófono térã embojoaju jave peteĩ grabación añoite. Umi mba'e micrófono ohendúva ndopytái ko dispositivo-pe.",
   'voice.sttCostOpenai': "OpenAI ohepyme'ẽka audio minuto rehe: $0.0045 rupi (gpt-transcribe).",
   'voice.sttCostGoogle':
     "Google ohepyme'ẽka audio modelo token jeikeháicha (25 rupi peteĩ segundo-pe); clave gratuita oguereko límite ára ha ára.",
@@ -455,9 +458,6 @@ const gn: Catalog = {
   'voice.engineBrowser': "Kundaharaha ñe'ẽ servicio",
   'voice.engineBrowserNote':
     "Kundaharaha servicio ndive ne ñe'ẽ oho kundaharaha apohára-pe — Google Chrome-pe, Apple Safari-pe — ndaha'éi proveedor nde rembojoajúva-pe.",
-  'voice.messages': "Ñe'ẽ marandu",
-  'voice.messagesNote':
-    "{provider} omoambue ñe'ẽ marandu jehaípe pytyvõhára omoñe'ẽ mboyve; ñe'ẽ ñongatupy opyta ne archivo-kuéra ndive.",
   'voice.readTitle': "Moñe'ẽ hatã",
   'voice.read': 'Votõ Ehendu opa mbohovái-pe',
   'voice.readBy': "Omoñe'ẽ",
@@ -479,8 +479,8 @@ const gn: Catalog = {
     'Mbohovái jehai oho nde servidor {provider}-pe opa jey rejopy jave Ehendu.',
   'voice.readSendsGateway':
     'Mbohovái jehai ohasa nde Cloudflare AI Gateway rupi opa jey rejopy jave Ehendu.',
-  'voice.sttSendsGateway':
-    'Grabación ohasa nde Cloudflare AI Gateway rupi, reipuru jave añoite micrófono. Noñeñongatúi ko mba’e’okápe, nderemondóiramo ñe’ẽ marandu ramo.',
+  'voice.sttSoundGateway':
+    "Ñe'ẽ ohasa nde Cloudflare AI Gateway rupi, reipuru jave micrófono térã embojoaju jave peteĩ grabación añoite. Umi mba'e micrófono ohendúva ndopytái ko mba'e'okápe.",
   'voice.sttCostCloudflare':
     'Workers AI ombohepyme’ẽ audio aravo’i rehe: amo $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -508,7 +508,7 @@ const gn: Catalog = {
   'voice.unreadable': "Ko kundaharaha ndaikatúi omoñe'ẽ pe grabación.",
   'voice.tooLong': "Pe grabación ipukuve 5 aravo'ívagui.",
   'voice.pendingStt':
-    "Ñe'ẽ jehai {model} rupi oñemboheko, ha ndaipóri gueteri ko mba'e'ápe: dictado ha ñe'ẽ marandu oñemboguejy peve ndojapói.",
+    "Ñe'ẽ jehai {model} rupi oñemboheko, ha ndaipóri gueteri ko mba'e'ápe: dictado ha modo «Peteĩteĩ» oñemboguejy peve ndojapói.",
   'voice.pendingRead':
     "Moñe'ẽ hatã {model} rupi oñemboheko, ha ndaipóri gueteri ko mba'e'ápe: oñemboguejy peve, mba'e'apo ñe'ẽ omoñe'ẽ.",
   'voice.pendingSetup':
@@ -540,9 +540,19 @@ const gn: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Peteĩ “héẽ” ñe’ẽme oikotevẽ avei peteĩ papapy',
   'talk.strictHint': 'Emoneĩ hag̃ua tembiapo ne ñe’ẽme, ere “héẽ” ha papapy rehendúva.',
+  'talk.bargeIn': 'Ombyty moñe’ẽ ñe’ẽ rupive',
+  'talk.bargeInHint': 'Apysápe jeguareve. Parlante rupive pytyvõhára ohendu ijehe.',
+  'talk.tasks': 'Heta mbaʼe oñondive',
+  'talk.tasksHint':
+    '3 peve tembiapo ombaʼapo tapykuépe reñeʼẽ aja. Peteĩteĩ oporandu omoambue mboyve mbaʼe, ha ikatu reporandu mbaʼéichapa oho térã rejoko. Mboguepyre: peteĩ mbaʼe peteĩ jey.',
+  'talk.taskTokens': 'Token presupuesto tembiapo peg̃uarã',
+  'talk.taskTokensHint':
+    'Opaite tembiapo peteĩ ñemongeta pegua oñondive. Opávo, oñeporandúta ndéve oñemotenondépa.',
+  'talk.tokens': '{tokens} token',
+  'talk.tokensNone': 'Límite ỹre',
   'talk.autopilot': 'Piloto automático ñemongetápe',
   'talk.autopilotHint':
-    'Tembiapo ojapo porandu’ỹre; ndaikatúiva ojevy oñemombe’u raẽ. Peteĩ kyhyje’ỹrã ojehechauka peteĩ jey.',
+    'Tembiapo ojapo porandu’ỹre, avei ndaikatúiva ojevy. Peteĩ kyhyje’ỹrã ojehechauka peteĩ jey.',
   'talk.consentTitle': 'Oñemondóta ñe’ẽpu {provider}-pe?',
   'talk.consentKept': 'Ñe’ẽpu noñeñongatúi. Ojejéva oiko chat marandu katuíramo.',
   'talk.consentAllow': 'Emoneĩ ha eñepyrũ',
@@ -553,32 +563,9 @@ const gn: Catalog = {
   'talk.errorKey': '{provider} clave ndaipóri térã oñembotove. Ehecha “Me’ẽhára”-pe.',
   'talk.errorOffline': 'Nereimeihína línea-pe. Ñemongeta oikotevẽ ñanduti.',
   'talk.errorStart': 'Ndaikatúi oñepyrũ ñemongeta.',
-  'talk.sayWrite': 'ahai pe marandurenda {path}',
-  'talk.sayDelete': 'ambogue pe marandurenda {path}',
-  'talk.saySkill': 'amoñe’ẽ pe katupyry {name} servidor {server} mba’e',
-  'talk.saySetting': 'amoambue pe ñemboheko {label} {from}-gui {to}-pe',
-  'talk.saySettingTo': 'amoambue pe ñemboheko {label} {to}-pe',
-  'talk.sayAction': 'ajapo {label}',
-  'talk.sayAddress': '{url}-pe',
-  'talk.sayTool': 'aipuru pe tembiporu {tool}',
-  'talk.sayServerTool': 'aipuru pe tembiporu {tool} {server} mba’e',
-  'talk.sayMore': 'ha hetave, mba’erechahápe',
-  'talk.sayOn': 'hendy',
-  'talk.sayOff': 'ogue',
-  'talk.saySilence': 'Aréma kirirĩ, upévare ndahendumo’ãvéima.',
-  'talk.sayTime': 'Ohupyty aravo paha, upévare ndahendumo’ãvéima.',
-  'talk.sayStopped': 'Opyta.',
-  'talk.sayAutopilotOff': 'Piloto automático ogue. Opa mba’e jerure nde raarõ.',
-  'talk.sayNotReady': 'Ndaiméi gueteri ĩsyry.',
-  'talk.sayFailed': 'Upéva ndoikói.',
-  'talk.sayAnnounce': 'Ajapótama: {action}. Eñe’ẽ aporandu raẽ va’erãramo.',
-  'talk.sayMayI': 'Ikatu {action}?',
-  'talk.sayMayICode': 'Ikatu {action}? Emoneĩ hag̃ua, ere “héẽ” ha {code}.',
-  'talk.sayOnScreen': 'Embohovái mba’erechahápe, ikatúramo.',
-  'talk.sayQuestion': '{question} Ikatúva: {options}.',
-  'talk.sayChoose': 'Eiporavo peteĩ: {options}.',
-  'talk.stopPhrases': 'epyta, ejoko, anive, eheja',
-  'talk.askPhrases': 'eporandu chéve, embogue piloto automático',
+  'talk.modes':
+    "Peteĩteĩ modo ñe'ẽ rehegua ojepe'a ibotón teéva rupive marandu koty guýpe. Ko'ápe ojehecha mba'épa oiporu peteĩteĩ.",
+  'talk.change': 'Emoambue',
   'set.title': 'Ñemboheko',
   'set.back': 'Eho jey chat-pe',
   'set.closeConfirm': '¿Emboty eñongatu’ỹre? Pe ehaíva formulario-pe okañýta.',
@@ -621,6 +608,8 @@ const gn: Catalog = {
   'set.hosts': 'Tenda kundaharape',
   'set.hostsNote':
     '{wildcard} ojaho’i dominio-ra’y. Navegador guive ikatu oñemoñe’ẽ umi tenda ohejáva upéva año.',
+  'set.hostsNoteAccess':
+    '{wildcard} ojaho’i dominio-ra’y. Ikatu oñemoñe’ẽ umi tenda ohejáva upéva térã nde emoneĩhápe extensión año.',
   'set.hostsSecret': 'Kóva ojogua ñe’ẽñemi térã llave.',
   'set.onlyAllowed': 'Ñemoneĩmbyre año',
   'set.anySite': 'Oimeraẽva',
@@ -633,6 +622,51 @@ const gn: Catalog = {
   'set.hostsAsk':
     'Oñeikotevẽramo peteĩ tenda ndaipóriva tysýipe, pytyvõhára oporandúta ñemongetápe.',
   'set.siteFromChat': 'oñemoĩva ñemongetágui',
+  'set.keyAdd': 'Embojoapy peteĩ clave',
+  'set.keyAddSite': 'Embojoapy peteĩ tenda clave reheve',
+  'set.keySites': 'Tenda oguerekóva clave',
+  'set.keyHeaders': 'Clave oñemoĩ: {names}',
+  'set.keyMissing': 'Ndaipóri clave',
+  'set.keyWrites': 'Ikatu omoambue marandu',
+  'set.keyListed': 'Tenda osẽta ijeheguiete umi oñemoneĩva tysýipe.',
+  'set.keyHow': 'Mba’éichapa oñemondo',
+  'set.keyBearer': 'Token Bearer',
+  'set.keyCustom': 'Cabecera nemba’éva',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Oñeñongatu',
+  'set.keyReplace': 'Emyengovia hag̃ua, ehai peteĩ pyahu.',
+  'set.keyPrivate': 'Pytyvõhára ndohechái clave. Oñemondo {host}-pe añoite.',
+  'set.keyPrivateSite': 'Pytyvõhára ndohechái clave. Oñemondo ko tendápe añoite.',
+  'set.keyCors': 'Ko’ápe omba’apo umi servicio omoneĩva mba’ejerure navegador-gui añoite.',
+  'set.keyCorsAccess':
+    'Peteĩ servicio nomoneĩriva mba’ejerure navegador-guigua g̃uarã, eipe’a itenda peteĩ pestaña-pe ha emoneĩ upépe extensión.',
+  'set.keyMoreHeader': 'Embojoapy ambue cabecera',
+  'set.keyRemoveHeader': 'Eipe’a cabecera',
+  'set.keyWrite': 'Emoneĩ oñemoambue hag̃ua marandu',
+  'set.keyWriteNote':
+    'Ndaupéichairõ pytyvõhára ikatu omoñe’ẽ añoite. Moambue oñemoañete ñemongeta rembiapoukapy jepiguáre.',
+  'set.keyDeleteSite': 'Embogue tenda',
+  'set.keyDelete': 'Embogue clave',
+  'set.keyDeleteAsk': 'Emboguépa {host}? Oñemboguéta avei iclave.',
+  'set.keyDeleteLast':
+    '{host} ha’e tenda oñemoneĩva peteĩnte, upévare opyta tysýipe. Oñembogue clave añoite.',
+  'set.keyBadHost': 'Ehai peteĩ kundaharapetépe, techapyrã api.example.com, * ỹre.',
+  'set.keyHasOne': '{host} oguerekóma peteĩ clave.',
+  'set.keyTooMany': '{max} tendánte ikatu oguereko clave.',
+  'set.keyNoToken': 'Ehai token.',
+  'set.keyNoName': 'Ehai cabecera réra.',
+  'set.keyBadName': '{name} ndaha’éi cabecera réra.',
+  'set.keyRefusedName': 'Navegador ndohejái oñemoĩ {name}.',
+  'set.keyTwice': '{name} ojehai mokõi jey.',
+  'set.keyNoValue': 'Ehai cabecera valor.',
+  'set.keyBadValue': 'Peteĩ valor ha’e peteĩ línea tai latino, papapy ha ta’ãnga’i reheguáva.',
+  'set.keyManyHeaders': '{max} cabecera peve peteĩ tendápe g̃uarã.',
+  'set.keyNotSaved': 'Ndaikatúi oñeñongatu clave.',
+  'chat.siteBlocked':
+    '{host} ndombohováiri navegador-pe. Ko’ápe omba’apo umi servicio omoneĩva mba’ejerure navegador-gui añoite; ikatu avei tenda ndoikói.',
+  'chat.siteBlockedAccess':
+    '{host} ndombohováiri. Nomoneĩriramo mba’ejerure navegador-guigua, eipe’a peteĩ pestaña-pe ha emoneĩ upépe extensión; ikatu avei tenda ndoikói.',
+  'chat.siteBlockedWrite': 'Ikatu moambue ojejapo jepe: ehecha tendápe eha’ã jey mboyve.',
   'set.siteListFull':
     'Tenda tysýi henyhẽma, upévare {host} noñeñongatúi. Ko’ág̃a pytyvõhára ikatu omoñe’ẽ, ha upe rire oporandu jey.',
   'set.siteNotSaved':
@@ -656,6 +690,8 @@ const gn: Catalog = {
   'legal.terms': "Mba'éichapa ojeporu",
   'legal.support': 'Eipytyvõ tembiapópe',
   'set.deleteAllGo': 'Embogue opavave',
+  'set.deleteHeld':
+    'Ndoguepái gueteri opa mba’e: nde dato ojeporu gueteri. Emboty aplicación ambue tenda ha ovetã, ha pe ñembogue oñemohu’ãta ijeheguiete.',
   'bk.backUpFirst': 'Ejapo raẽ peteĩ copia',
   'bk.title': 'Copia de seguridad',
   'bk.lead':
@@ -695,6 +731,7 @@ const gn: Catalog = {
   'bk.made': 'Ojejapo {date}.',
   'bk.part.chats': 'Chat-kuéra: {count}',
   'bk.part.settings': 'Ñemboheko (nde mba’e oñemyengovéta)',
+  'bk.part.settingsOver': 'Ñemboheko (umi oĩva copia-pe omyengovia nde mba’e)',
   'bk.part.models': 'Modelo poravopyre: {count}',
   'bk.part.skills': 'Katupyrykuéra: {count}',
   'bk.part.mcp': 'Servidor MCP-kuéra: {count}',
@@ -771,7 +808,7 @@ const gn: Catalog = {
   'own.consent':
     'Eipuru ne ñe’ẽ tee añoite, térã peteĩ ñe’ẽ ijára ome’ẽva ndéve tenda ekopia hag̃ua.',
   'own.chatHint':
-    'Térã chat-pe: egrava peteĩ ñe’ẽ marandu térã emoirũ peteĩ marandurenda ñe’ẽ, ha ejerure “ejapo che ñe’ẽ kóvagui”.',
+    'Térã chat-pe: emoirũ peteĩ marandurenda ñe’ẽ ha ejerure “ejapo che ñe’ẽ kóvagui”.',
   'own.madeRecord': 'Ñe’ẽ {name} ojejapo ne ñe’ẽryrúgui {server}-pe.',
   'own.record': 'Egrava',
   'own.stop': 'Epyta',
@@ -1090,8 +1127,6 @@ const gn: Catalog = {
   'od.sttModel': 'Modelo ko mba’e’okápe',
   'od.sttNote':
     'Ne ñe’ẽ oiko moñe’ẽrãramo Whisper rupive ko mba’e’okápe: ñe’ẽ ñongatupy ndojeguerahaukái, ha ndahepýi; upéi moñe’ẽrã oho ñomongeta modelo-pe rehaiháicha. Whisper ohupyty aplicación ñe’ẽ ({language}) ha ndoikuaái ambue: remohenda hag̃ua ambue ñe’ẽme, emoambue aplicación ñe’ẽ ({where}) térã eiporavo peteĩ me’ẽhára. Whisper base pya’eve; Whisper small ojavy’ive (rusope mbytere rupi), ha katu tuichave mbohapy jey ñemboguejy ha tembiapópe.',
-  'od.messagesNote':
-    'Peteĩ ñe’ẽ marandu oñeñongatu ne rembiapoha marandurendaramo ha ojehai ko mba’e’okápe pytyvõhára oplanea mboyve imbohovái: ñe’ẽ ñongatupy opyta ko’ápe, imoñe’ẽrã oho ñomongeta modelo-pe.',
   'od.sttMissing': 'pe modelo ndaipóri ko mba’e’okápe (emboguejy Ñemboheko → Ñe’ẽ-pe)',
   'od.sttFailed':
     'pe modelo ko mba’e’okápe ndaikatúi omba’apo (ikatu kundahára oikotevẽ hetave mandu’a)',

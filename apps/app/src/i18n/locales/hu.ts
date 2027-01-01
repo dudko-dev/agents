@@ -219,6 +219,8 @@ const hu: Catalog = {
   'tiers.single':
     'A csevegés mindenre a(z) {model} modellt használja. Ez a három újra érvényes, ha a csevegésben az „Automatikus” lehetőséget választja.',
   'tiers.cheapHint': 'Egyszerű lépések a legalacsonyabb áron.',
+  'tiers.thinkingHint': 'A csevegésben választott szint az elsődleges.',
+  'tiers.thinkingDevice': 'Ezen az eszközön: a modell határozza meg, nem itt.',
   'tiers.acrossHint':
     'Minden szerepet az összes szolgáltatója közül választunk: a legerősebb modellt az „Okos”, a legjobb ár-érték arányút a „Kiegyensúlyozott”, a legolcsóbbat a „Gyors” szerephez. Minden hívás a saját szolgáltatójához megy, annak saját kulcsával.',
   'tiers.fallback':
@@ -277,6 +279,7 @@ const hu: Catalog = {
   'chat.voiceMessage': 'Hangüzenet',
   'chat.notHere':
     'Ez a beszélgetés nincs ezen az eszközön. A beszélgetések abban a böngészőben maradnak, ahol létrejöttek: egy beszélgetésre mutató hivatkozás csak ott nyitja meg.',
+  'chats.stops': 'A válaszok még készülnek. Ez leállítja őket.',
   'chat.emptyLead':
     'Kérdezzen bármilyen nyelven. Pontos válaszokhoz — összegek, dátumok, egy lista rendbetétele — egy kis programot is futtathatok.',
   'chat.try1': 'Hány nap van hátra az év végéig?',
@@ -446,8 +449,8 @@ const hu: Catalog = {
   'voice.sttNone':
     'Egyik szolgáltatója sem alakítja itt a beszédet szöveggé (a Google, az OpenAI, az OpenRouter és a Cloudflare AI Gateway igen).',
   'voice.sttModel': 'Beszédfelismerő modell',
-  'voice.sttSends':
-    'A felvétel az Ön kulcsával a(z) {provider} felé megy, csak amikor a mikrofont használja. Az eszközön nem marad meg, hacsak nem hangüzenetként küldi el.',
+  'voice.sttSound':
+    'A hang az Ön kulcsával a(z) {provider} felé megy, csak amikor a mikrofont használja, vagy felvételt csatol. Amit a mikrofon hall, nem marad meg ezen az eszközön.',
   'voice.sttCostOpenai': 'Az OpenAI a hang perce szerint számláz: kb. $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'A Google a hangot a modell bemeneti tokenjeiként számlázza (kb. 25 másodpercenként); az ingyenes kulcsnak napi korlátja van.',
@@ -460,9 +463,6 @@ const hu: Catalog = {
   'voice.engineBrowser': 'A böngésző saját beszédszolgáltatása',
   'voice.engineBrowserNote':
     'A böngésző szolgáltatásával a hangja a böngésző gyártójához kerül – Chrome-ban a Google-hoz, Safariban az Apple-höz –, nem egy Ön által csatlakoztatott szolgáltatóhoz.',
-  'voice.messages': 'Hangüzenetek',
-  'voice.messagesNote':
-    'A(z) {provider} szöveggé alakítja a hangüzenetet, mielőtt az asszisztens elolvassa; a felvétel a fájljai között marad.',
   'voice.readTitle': 'Felolvasás',
   'voice.read': 'Meghallgatás gomb minden válasznál',
   'voice.readBy': 'Felolvassa',
@@ -486,8 +486,8 @@ const hu: Catalog = {
     'A válasz szövege a szerverére ({provider}) megy minden alkalommal, amikor a Meghallgatásra nyom.',
   'voice.readSendsGateway':
     'A válasz szövege az Ön Cloudflare AI Gatewayén megy át minden alkalommal, amikor a Meghallgatásra nyom.',
-  'voice.sttSendsGateway':
-    'A felvétel az Ön Cloudflare AI Gatewayén megy át, csak amikor a mikrofont használja. Nem marad meg ezen az eszközön, hacsak nem küldi el hangüzenetként.',
+  'voice.sttSoundGateway':
+    'A hang az Ön Cloudflare AI Gatewayén megy át, csak amikor a mikrofont használja, vagy felvételt csatol. Amit a mikrofon hall, nem marad meg ezen az eszközön.',
   'voice.sttCostCloudflare':
     'A Workers AI a hanganyag percei után számláz: körülbelül $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -515,7 +515,7 @@ const hu: Catalog = {
   'voice.unreadable': 'Ez a böngésző nem tudta beolvasni a felvételt.',
   'voice.tooLong': 'A felvétel hosszabb 5 percnél.',
   'voice.pendingStt':
-    'A beszédfelismerés {model} modellre van állítva, amely még nincs ezen az eszközön: a diktálás és a hangüzenetek ki vannak kapcsolva, amíg le nem tölti.',
+    'A beszédfelismerés {model} modellre van állítva, amely még nincs ezen az eszközön: a diktálás és a „Felváltva” mód ki van kapcsolva, amíg le nem tölti.',
   'voice.pendingRead':
     'A felolvasás {model} modellre van állítva, amely még nincs ezen az eszközön: amíg le nem tölti, az eszköz hangjai olvasnak fel.',
   'voice.pendingSetup':
@@ -549,9 +549,19 @@ const hu: Catalog = {
   'talk.minutes': '{count} perc',
   'talk.strict': 'A kimondott igenhez szám is kell',
   'talk.strictHint': 'Művelet hanggal való engedélyezéséhez mondja: „igen”, és a hallott számot.',
+  'talk.bargeIn': 'A felolvasás megszakítása hanggal',
+  'talk.bargeInHint': 'Fülhallgatóval. Hangszórón az asszisztens magát is hallja.',
+  'talk.tasks': 'Több dolog egyszerre',
+  'talk.tasksHint':
+    'Beszélgetés közben legfeljebb 3 feladat dolgozik a háttérben. Mindegyik kérdez, mielőtt módosít valamit; megkérdezheti, hogy áll, vagy leállíthatja. Kikapcsolva: egyszerre egy dolog.',
+  'talk.taskTokens': 'A feladatok tokenkerete',
+  'talk.taskTokensHint':
+    'Egy beszélgetés összes feladatára együtt. Ha elfogyott, megkérdezzük, folytassuk-e.',
+  'talk.tokens': '{tokens} token',
+  'talk.tokensNone': 'Nincs korlát',
   'talk.autopilot': 'Robotpilóta a beszélgetésekben',
   'talk.autopilotHint':
-    'A műveletek kérdés nélkül futnak; a visszavonhatatlanokat előre bejelenti. Egyszer figyelmeztetés jelenik meg.',
+    'A műveletek kérdés nélkül futnak, a visszavonhatatlanok is. Egyszer figyelmeztetés jelenik meg.',
   'talk.consentTitle': 'Elküldhető a hang ide: {provider}?',
   'talk.consentKept':
     'A hangot nem tároljuk. Az elhangzottak a csevegés közönséges üzenetei lesznek.',
@@ -566,32 +576,9 @@ const hu: Catalog = {
     'A(z) {provider} kulcsa hiányzik vagy elutasították. Ellenőrizze a „Szolgáltatók” között.',
   'talk.errorOffline': 'Nincs kapcsolat. A beszélgetéshez hálózat kell.',
   'talk.errorStart': 'A beszélgetést nem sikerült elindítani.',
-  'talk.sayWrite': 'a(z) {path} fájl írása',
-  'talk.sayDelete': 'a(z) {path} fájl törlése',
-  'talk.saySkill': 'a(z) {server} kiszolgáló {name} készségének elolvasása',
-  'talk.saySetting': 'a(z) {label} beállítás módosítása erről: {from}, erre: {to}',
-  'talk.saySettingTo': 'a(z) {label} beállítás módosítása erre: {to}',
-  'talk.sayAction': '{label} végrehajtása',
-  'talk.sayAddress': 'ezen a címen: {url}',
-  'talk.sayTool': 'a(z) {tool} eszköz használata',
-  'talk.sayServerTool': 'a(z) {server} {tool} eszközének használata',
-  'talk.sayMore': 'és még több, a képernyőn',
-  'talk.sayOn': 'be',
-  'talk.sayOff': 'ki',
-  'talk.saySilence': 'Egy ideje csend van, ezért abbahagyom a figyelést.',
-  'talk.sayTime': 'Elértük az időkorlátot, ezért abbahagyom a figyelést.',
-  'talk.sayStopped': 'Leállítva.',
-  'talk.sayAutopilotOff': 'A robotpilóta ki van kapcsolva. Minden engedélykérés Önre vár.',
-  'talk.sayNotReady': 'Még nem vagyok kész.',
-  'talk.sayFailed': 'Ez nem sikerült.',
-  'talk.sayAnnounce': 'Következik: {action}. Szóljon, ha előbb kérdezzek.',
-  'talk.sayMayI': 'Szabad ez: {action}?',
-  'talk.sayMayICode': 'Szabad ez: {action}? Az engedélyezéshez mondja: „igen” és {code}.',
-  'talk.sayOnScreen': 'Kérem, a képernyőn válaszoljon.',
-  'talk.sayQuestion': '{question} A lehetőségek: {options}.',
-  'talk.sayChoose': 'Válasszon ezek közül: {options}.',
-  'talk.stopPhrases': 'stop, állj, mégse, vesd el',
-  'talk.askPhrases': 'kérdezz meg, robotpilóta ki, kapcsold ki a robotpilótát',
+  'talk.modes':
+    'Mindkét hangmódot a saját gombja kapcsolja be az üzenetmező alatt. Itt látható, melyik min fut.',
+  'talk.change': 'Módosítás',
   'set.title': 'Beállítások',
   'set.back': 'Vissza a csevegéshez',
   'set.closeConfirm': 'Bezárja mentés nélkül? Az űrlapba beírt adatok elvesznek.',
@@ -633,6 +620,8 @@ const hu: Catalog = {
   'set.hosts': 'Webhely címe',
   'set.hostsNote':
     'A {wildcard} az altartományokat is lefedi. Böngészőből csak az ezt engedő webhelyek olvashatók.',
+  'set.hostsNoteAccess':
+    'A {wildcard} az altartományokat is lefedi. Csak azok a webhelyek olvashatók, amelyek ezt engedik, vagy ahol engedélyezte a bővítményt.',
   'set.hostsSecret': 'Ez jelszónak vagy kulcsnak tűnik.',
   'set.onlyAllowed': 'Csak az engedélyezettek',
   'set.anySite': 'Bármelyik',
@@ -646,6 +635,53 @@ const hu: Catalog = {
   'set.hostsAsk':
     'Ha a listán nem szereplő webhelyre van szükség, az asszisztens rákérdez a csevegésben.',
   'set.siteFromChat': 'a csevegésből hozzáadva',
+  'set.keyAdd': 'Kulcs hozzáadása',
+  'set.keyAddSite': 'Kulccsal rendelkező webhely hozzáadása',
+  'set.keySites': 'Kulccsal rendelkező webhelyek',
+  'set.keyHeaders': 'Kulcs hozzáadva: {names}',
+  'set.keyMissing': 'Hiányzik a kulcs',
+  'set.keyWrites': 'Módosíthat adatokat',
+  'set.keyListed': 'A webhely magától megjelenik az engedélyezettek listáján.',
+  'set.keyHow': 'Hogyan küldje',
+  'set.keyBearer': 'Bearer token',
+  'set.keyCustom': 'Saját fejléc',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Elmentve',
+  'set.keyReplace': 'A cseréhez írjon be újat.',
+  'set.keyPrivate': 'Az asszisztens nem látja a kulcsot. Csak ide megy: {host}.',
+  'set.keyPrivateSite': 'Az asszisztens nem látja a kulcsot. Csak erre a webhelyre megy.',
+  'set.keyCors':
+    'Itt csak azok a szolgáltatások működnek, amelyek fogadnak böngészőből érkező kéréseket.',
+  'set.keyCorsAccess':
+    'Ha egy szolgáltatás nem fogad böngészőből érkező kéréseket, nyissa meg a webhelyét egy lapon, és ott engedélyezze a bővítményt.',
+  'set.keyMoreHeader': 'Újabb fejléc hozzáadása',
+  'set.keyRemoveHeader': 'Fejléc eltávolítása',
+  'set.keyWrite': 'Adatok módosításának engedélyezése',
+  'set.keyWriteNote':
+    'Egyébként az asszisztens csak olvashat. A módosításokat a csevegés szokásos szabályai szerint kell jóváhagyni.',
+  'set.keyDeleteSite': 'Webhely törlése',
+  'set.keyDelete': 'Kulcs törlése',
+  'set.keyDeleteAsk': 'Törli ezt: {host}? A kulcsa is törlődik.',
+  'set.keyDeleteLast':
+    'A(z) {host} az egyetlen engedélyezett webhely, ezért a listán marad. Csak a kulcsa törlődik.',
+  'set.keyBadHost': 'Egyetlen pontos címet írjon be, például api.example.com, * nélkül.',
+  'set.keyHasOne': 'Ennek már van kulcsa: {host}.',
+  'set.keyTooMany': 'Legfeljebb {max} webhelynek lehet kulcsa.',
+  'set.keyNoToken': 'Írja be a tokent.',
+  'set.keyNoName': 'Írja be a fejléc nevét.',
+  'set.keyBadName': 'A(z) {name} nem fejlécnév.',
+  'set.keyRefusedName': 'A böngésző nem engedi beállítani ezt: {name}.',
+  'set.keyTwice': 'A(z) {name} kétszer szerepel.',
+  'set.keyNoValue': 'Írja be a fejléc értékét.',
+  'set.keyBadValue': 'Az érték egyetlen sor latin betűkből, számjegyekből és jelekből.',
+  'set.keyManyHeaders': 'Egy webhelyhez legfeljebb {max} fejléc tartozhat.',
+  'set.keyNotSaved': 'A kulcsot nem sikerült elmenteni.',
+  'chat.siteBlocked':
+    'A(z) {host} nem válaszolt a böngészőnek. Itt csak azok a szolgáltatások működnek, amelyek fogadnak böngészőből érkező kéréseket; az is lehet, hogy a webhely nem elérhető.',
+  'chat.siteBlockedAccess':
+    'A(z) {host} nem válaszolt. Ha nem fogad böngészőből érkező kéréseket, nyissa meg egy lapon, és ott engedélyezze a bővítményt; az is lehet, hogy a webhely nem elérhető.',
+  'chat.siteBlockedWrite':
+    'A módosítás ettől még megtörténhetett: mielőtt újrapróbálná, ellenőrizze a webhelyen.',
   'set.siteListFull':
     'A webhelyek listája megtelt, ezért a(z) {host} nem lett elmentve. Az asszisztens egyelőre olvashatja, később pedig újra rákérdez.',
   'set.siteNotSaved':
@@ -668,6 +704,8 @@ const hu: Catalog = {
   'legal.terms': 'Felhasználási feltételek',
   'legal.support': 'A projekt támogatása',
   'set.deleteAllGo': 'Minden törlése',
+  'set.deleteHeld':
+    'Még nem törlődött minden: az adatai még használatban vannak. Zárja be az alkalmazás többi lapját és ablakát, és a törlés magától befejeződik.',
   'bk.backUpFirst': 'Előbb mentés',
   'bk.title': 'Biztonsági mentés',
   'bk.lead':
@@ -708,6 +746,7 @@ const hu: Catalog = {
   'bk.made': 'Készült: {date}.',
   'bk.part.chats': 'Csevegések: {count}',
   'bk.part.settings': 'Beállítások (az önéi lecserélődnek)',
+  'bk.part.settingsOver': 'Beállítások (a mentésben lévők felváltják az önéit)',
   'bk.part.models': 'Választott modellek: {count}',
   'bk.part.skills': 'Készségek: {count}',
   'bk.part.mcp': 'MCP-kiszolgálók: {count}',
@@ -788,7 +827,7 @@ const hu: Catalog = {
   'own.errTaken': 'Már van ilyen nevű hangod.',
   'own.consent': 'Csak a saját hangodat használd, vagy olyanét, aki engedte, hogy lemásold.',
   'own.chatHint':
-    'Vagy a csevegésben: vegyél fel egy hangüzenetet, vagy csatolj egy hangfájlt, és kérd: „készítsd el ebből a hangomat”.',
+    'Vagy a csevegésben: csatolj egy hangfájlt, és kérd: „készítsd el ebből a hangomat”.',
   'own.madeRecord': 'A(z) {name} hang elkészült a felvételedből ezen: {server}.',
   'own.record': 'Felvétel',
   'own.stop': 'Leállítás',
@@ -1111,8 +1150,6 @@ const hu: Catalog = {
   'od.sttModel': 'Modell ezen az eszközön',
   'od.sttNote':
     'A hangodat a Whisper alakítja szöveggé ezen az eszközön: a felvétel nem megy el, és ingyenes; a szöveg ezután a csevegés modelljéhez kerül, mint bármi, amit begépelsz. A Whisper az alkalmazás nyelvét kapja meg ({language}), és mást nem ismer fel: ha más nyelven diktálnál, válts nyelvet az alkalmazásban ({where}), vagy válassz szolgáltatót. A Whisper base gyorsabb; a Whisper small kevesebbet hibázik (oroszul nagyjából feleannyit), de háromszor nagyobb letöltésben és munkában.',
-  'od.messagesNote':
-    'A hangüzenet a munkaterületed fájljaként tárolódik, és ezen az eszközön íródik át, mielőtt az asszisztens megtervezi a válaszát: a felvétel itt marad, a szövege a csevegés modelljéhez kerül.',
   'od.sttMissing': 'a modell nincs ezen az eszközön (töltse le a Beállítások → Hang részben)',
   'od.sttFailed':
     'az eszközön lévő modell nem tudott futni (lehet, hogy a böngészőnek kevés a memóriája)',

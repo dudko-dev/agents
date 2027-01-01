@@ -60,6 +60,7 @@ const servers = (opened: OpenedBackup): McpServerRecord[] =>
 
 /** A notes record as `flutterSettings` / `flutterMcp` leave it for the fixture. */
 const fixtureNotes = (): FlutterNotes => ({
+  ...flutterNotes(),
   leftOut: {},
   ownServerUrl: 'https://llm.example.test/v1',
   serverIds: { maps: 'flutter-mcp-1', docs: 'flutter-mcp-2' },
@@ -327,6 +328,51 @@ describe('a backup of the Flutter app', () => {
     assert.equal(world.settings.language, 'de')
     assert.deepEqual(world.settings.servers, [{ id: 'flutter', name: 'llm.example.test' }])
     assert.deepEqual([...world.files.keys()].sort(), ['/media/dot.png', '/notes/lisbon.md'])
+  })
+
+  test('its sites with keys come back, the values from under the passphrase', async () => {
+    const opened = await open(fixture('v1_sites.zip'))
+    assert.ok(opened.keys?.ok && opened.flutter && opened.settings?.ok)
+    const sites = opened.settings.value.siteKeys ?? []
+    assert.deepEqual(sites, [
+      { host: 'api.example.test', headers: ['Authorization'], bearer: true, write: true },
+      { host: 'hooks.example.test', headers: ['X-Api-Key'] },
+    ])
+    const plain = await decryptKeys(
+      opened.keys.value,
+      PASS,
+      opened.manifest.id,
+      FLUTTER_BACKUP_FORMAT,
+    )
+    const { keys } = checkFlutterKeys(plain, servers(opened), opened.flutter, sites)
+    const world = new World()
+    const result = await restoreBackup(opened, { ...ALL, keys }, world.target())
+    assert.equal(result.keys?.ok, true)
+    assert.deepEqual(world.settings.siteKeys, sites)
+    assert.deepEqual(world.sites.get('api.example.test'), {
+      Authorization: 'Bearer FAKE-site-token-not-real-0001',
+    })
+    assert.deepEqual(world.sites.get('hooks.example.test'), {
+      'X-Api-Key': 'FAKE-hooks-key-not-real-0001',
+    })
+  })
+
+  test("guard: a site's values that do not fit the backup's own sites are refused", async () => {
+    const opened = await open(fixture('v1_sites.zip'))
+    assert.ok(opened.keys?.ok && opened.flutter && opened.settings?.ok)
+    const flutter = opened.flutter
+    const plain = await decryptKeys(
+      opened.keys.value,
+      PASS,
+      opened.manifest.id,
+      FLUTTER_BACKUP_FORMAT,
+    )
+    const [first] = opened.settings.value.siteKeys ?? []
+    for (const sites of [[first!], [first!, { host: 'hooks.example.test', headers: ['X-Other'] }]])
+      assert.throws(
+        () => checkFlutterKeys(plain, servers(opened), flutter, sites),
+        (err: unknown) => err instanceof KeysError && err.code === 'damaged',
+      )
   })
 
   test('its own servers come back as servers here: their forms, keys and extra headers', async () => {
@@ -669,14 +715,19 @@ describe('guard: a Flutter backup is somebody else’s bytes', () => {
     assert.equal(opened.chats?.ok, true)
   })
 
-  test('guard: an MCP tool name with `__` in it fails the list', async () => {
+  test('guard: a rule for a tool whose key has `__` is restored, not a reason to fail', async () => {
     const opened = await open(
       await edited('v1.zip', ENTRY.mcp, (list) => [
-        { ...list[0], toolPermissions: { maps__a__b: 'allow' } },
+        // `list (all)` as the Flutter app files it, and a name with `__` of its own.
+        { ...list[0], toolPermissions: { maps__list__all_: 'deny', maps__a__b: 'ask' } },
         ...list.slice(1),
       ]),
     )
-    assert.equal(opened.mcp?.ok, false)
+    assert.equal(opened.mcp?.ok, true)
+    const maps = (opened.mcp as { value: { name: string; toolPermissions: unknown }[] }).value.find(
+      (s) => s.name === 'maps',
+    )
+    assert.deepEqual(maps?.toolPermissions, { list__all_: 'deny', a__b: 'ask' })
   })
 
   test('guard: an MCP rule of another value fails the list', async () => {

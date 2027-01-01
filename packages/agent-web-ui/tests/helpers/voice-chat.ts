@@ -252,6 +252,8 @@ export const chained = (chat: VoiceChatOptions['chat'], { call, ...over }: Over 
     },
     createAudio: () => audio.element,
     objectUrl: { create: () => 'blob:x', revoke: () => {} },
+    // Barge-in from the first word; the guard of the opening has its own tests.
+    openingGuardMs: 0,
   }
   const voice = createVoiceChat({
     chat,
@@ -262,6 +264,10 @@ export const chained = (chat: VoiceChatOptions['chat'], { call, ...over }: Over 
       read: async ({ reply }) =>
         /\byes\b/i.test(reply) ? 'allow' : /\bno\b/i.test(reply) ? 'deny' : 'unclear',
     },
+    // One run at a time; the tests of the background tasks ask for them.
+    tasks: false,
+    // Most tests of what waits are of the announcing mode; the default has its own.
+    announce: true,
     ...over,
   })
   const feed = async (speech: boolean, ms: number) => {

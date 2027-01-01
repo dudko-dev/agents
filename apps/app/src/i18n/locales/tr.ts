@@ -219,6 +219,8 @@ const tr: Catalog = {
   'tiers.single':
     'Sohbet her şey için {model} modelini kullanıyor. Sohbette “Otomatik” seçtiğinizde bu üçü yeniden geçerli olur.',
   'tiers.cheapHint': 'Basit adımlar, en düşük maliyetle.',
+  'tiers.thinkingHint': 'Sohbette yapılan seçim önceliklidir.',
+  'tiers.thinkingDevice': 'Bu cihazda: model belirler, burada değil.',
   'tiers.acrossHint':
     'Her rol tüm sağlayıcılarınız arasından seçilir: “Akıllı” için en güçlüsü, “Dengeli” için fiyatına göre en iyisi, “Hızlı” için en ucuzu. Her çağrı kendi sağlayıcısına, kendi anahtarıyla gider.',
   'tiers.fallback':
@@ -277,6 +279,7 @@ const tr: Catalog = {
   'chat.voiceMessage': 'Sesli mesaj',
   'chat.notHere':
     'Bu sohbet bu cihazda yok. Sohbetler oluşturuldukları tarayıcıda saklanır: bir sohbetin bağlantısı onu yalnızca orada açar.',
+  'chats.stops': 'Yanıtlar hâlâ yazılıyor. Bu işlem onları durdurur.',
   'chat.emptyLead':
     'İstediğiniz dilde sorun. Toplamlar, tarihler ya da bir listeyi düzenlemek gibi kesin yanıtlar için küçük bir program çalıştırabilirim.',
   'chat.try1': 'Yılın bitmesine kaç gün kaldı?',
@@ -438,8 +441,8 @@ const tr: Catalog = {
   'voice.sttNone':
     'Sağlayıcılarınızdan hiçbiri burada konuşmayı metne çevirmiyor (Google, OpenAI, OpenRouter ve Cloudflare AI Gateway çeviriyor).',
   'voice.sttModel': 'Konuşmadan metne modeli',
-  'voice.sttSends':
-    'Kayıt, yalnızca mikrofonu kullandığınızda anahtarınızla {provider} sağlayıcısına gider. Sesli mesaj olarak göndermediğiniz sürece bu cihazda saklanmaz.',
+  'voice.sttSound':
+    'Ses, yalnızca mikrofonu kullandığınızda veya bir kayıt eklediğinizde anahtarınızla {provider} sağlayıcısına gider. Mikrofonun duyduğu bu cihazda saklanmaz.',
   'voice.sttCostOpenai':
     'OpenAI ses dakikası başına ücret alır: yaklaşık $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
@@ -453,9 +456,6 @@ const tr: Catalog = {
   'voice.engineBrowser': 'Tarayıcının kendi konuşma hizmeti',
   'voice.engineBrowserNote':
     'Tarayıcının hizmetiyle sesiniz tarayıcıyı yapana gider – Chrome’da Google, Safari’de Apple – bağladığınız bir sağlayıcıya değil.',
-  'voice.messages': 'Sesli mesajlar',
-  'voice.messagesNote':
-    '{provider}, asistan okumadan önce sesli mesajı metne çevirir; kayıt dosyalarınızla birlikte saklanır.',
   'voice.readTitle': 'Sesli okuma',
   'voice.read': 'Her yanıtta bir Dinle düğmesi',
   'voice.readBy': 'Okuyan',
@@ -477,8 +477,8 @@ const tr: Catalog = {
   'voice.readSendsServer': 'Dinle’ye her bastığınızda yanıtın metni sunucunuza ({provider}) gider.',
   'voice.readSendsGateway':
     'Dinle’ye her bastığınızda yanıtın metni Cloudflare AI Gateway’inizden geçer.',
-  'voice.sttSendsGateway':
-    'Kayıt, yalnızca mikrofonu kullandığınızda Cloudflare AI Gateway’inizden geçer. Sesli mesaj olarak göndermediğiniz sürece bu cihazda saklanmaz.',
+  'voice.sttSoundGateway':
+    'Ses, yalnızca mikrofonu kullandığınızda veya bir kayıt eklediğinizde Cloudflare AI Gateway’inizden geçer. Mikrofonun duyduğu bu cihazda saklanmaz.',
   'voice.sttCostCloudflare':
     'Workers AI ses dakikası başına ücretlendirir: yaklaşık $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -504,7 +504,7 @@ const tr: Catalog = {
   'voice.unreadable': 'Bu tarayıcı kaydı okuyamadı.',
   'voice.tooLong': 'Kayıt 5 dakikadan uzun.',
   'voice.pendingStt':
-    'Konuşmayı metne çevirme {model} olarak ayarlı ve bu model henüz bu cihazda yok: indirilene kadar dikte ve sesli mesajlar kapalı.',
+    'Konuşmayı metne çevirme {model} olarak ayarlı ve bu model henüz bu cihazda yok: indirilene kadar dikte ve “Sırayla” modu kapalı.',
   'voice.pendingRead':
     'Sesli okuma {model} olarak ayarlı ve bu model henüz bu cihazda yok: indirilene kadar cihazın sesleri okur.',
   'voice.pendingSetup':
@@ -536,9 +536,19 @@ const tr: Catalog = {
   'talk.minutes': '{count} dk',
   'talk.strict': 'Sözlü “evet” için bir sayı da gerekir',
   'talk.strictHint': 'Bir işleme sesle izin vermek için “evet” ve duyduğunuz sayıyı söyleyin.',
+  'talk.bargeIn': 'Okumayı sesle kesme',
+  'talk.bargeInHint': 'Kulaklıkla. Hoparlörde asistan kendi sesini duyar.',
+  'talk.tasks': 'Aynı anda birkaç iş',
+  'talk.tasksHint':
+    'Siz konuşurken arka planda en fazla 3 görev çalışır. Her biri bir şeyi değiştirmeden önce sorar; nasıl gittiğini sorabilir veya durdurabilirsiniz. Kapalı: her seferinde tek iş.',
+  'talk.taskTokens': 'Görevlerin token bütçesi',
+  'talk.taskTokensHint':
+    'Bir konuşmanın tüm görevleri için toplam. Bittiğinde devam edilsin mi diye sorulur.',
+  'talk.tokens': '{tokens} token',
+  'talk.tokensNone': 'Sınır yok',
   'talk.autopilot': 'Konuşmalarda otopilot',
   'talk.autopilotHint':
-    'İşlemler sorulmadan çalışır; geri alınamayanlar önce duyurulur. Bir kez uyarı gösterilir.',
+    'İşlemler, geri alınamayanlar da, sorulmadan çalışır. Bir kez uyarı gösterilir.',
   'talk.consentTitle': 'Ses {provider} hizmetine gönderilsin mi?',
   'talk.consentKept': 'Ses saklanmaz. Söylenenler sohbetin olağan iletileri olur.',
   'talk.consentAllow': 'İzin ver ve başlat',
@@ -550,32 +560,9 @@ const tr: Catalog = {
     '{provider} anahtarı yok ya da reddedildi. “Sağlayıcılar” bölümünden denetleyin.',
   'talk.errorOffline': 'Çevrimdışısınız. Konuşma için bağlantı gerekir.',
   'talk.errorStart': 'Konuşma başlatılamadı.',
-  'talk.sayWrite': '{path} dosyasını yazmak',
-  'talk.sayDelete': '{path} dosyasını silmek',
-  'talk.saySkill': '{server} sunucusunun {name} becerisini okumak',
-  'talk.saySetting': '{label} ayarını {from} yerine {to} yapmak',
-  'talk.saySettingTo': '{label} ayarını {to} yapmak',
-  'talk.sayAction': '{label} işlemini yapmak',
-  'talk.sayAddress': '{url} adresinde',
-  'talk.sayTool': '{tool} aracını kullanmak',
-  'talk.sayServerTool': '{server} sunucusunun {tool} aracını kullanmak',
-  'talk.sayMore': 've devamı ekranda',
-  'talk.sayOn': 'açık',
-  'talk.sayOff': 'kapalı',
-  'talk.saySilence': 'Bir süredir sessizlik var, bu yüzden dinlemeyi bırakıyorum.',
-  'talk.sayTime': 'Süre sınırına ulaştık, bu yüzden dinlemeyi bırakıyorum.',
-  'talk.sayStopped': 'Durduruldu.',
-  'talk.sayAutopilotOff': 'Otopilot kapalı. Her izin isteği sizi bekliyor.',
-  'talk.sayNotReady': 'Henüz hazır değilim.',
-  'talk.sayFailed': 'Bu olmadı.',
-  'talk.sayAnnounce': 'Sıradaki işim: {action}. Önce sormamı isterseniz bir şey söyleyin.',
-  'talk.sayMayI': 'Şunu yapabilir miyim: {action}?',
-  'talk.sayMayICode': 'Şunu yapabilir miyim: {action}? İzin vermek için “evet” ve {code} deyin.',
-  'talk.sayOnScreen': 'Lütfen ekrandan yanıtlayın.',
-  'talk.sayQuestion': '{question} Seçenekler: {options}.',
-  'talk.sayChoose': 'Lütfen şunlardan birini seçin: {options}.',
-  'talk.stopPhrases': 'dur, durdur, iptal, iptal et',
-  'talk.askPhrases': 'bana sor, otopilotu kapat',
+  'talk.modes':
+    'Her ses modu, mesaj kutusunun altındaki kendi düğmesiyle açılır. Her birinin neyle çalıştığı burada görünür.',
+  'talk.change': 'Değiştir',
   'set.title': 'Ayarlar',
   'set.back': 'Sohbete dön',
   'set.closeConfirm': 'Kaydetmeden kapatılsın mı? Forma yazdıklarınız kaybolacak.',
@@ -617,6 +604,8 @@ const tr: Catalog = {
   'set.hosts': 'Site adresi',
   'set.hostsNote':
     '{wildcard} alt alan adlarını kapsar. Tarayıcıda yalnızca buna izin veren siteler okunabilir.',
+  'set.hostsNoteAccess':
+    '{wildcard} alt alan adlarını kapsar. Yalnızca buna izin veren veya uzantıya izin verdiğiniz siteler okunabilir.',
   'set.hostsSecret': 'Bu bir parola ya da anahtara benziyor.',
   'set.onlyAllowed': 'Yalnızca izin verilenler',
   'set.anySite': 'Herhangi biri',
@@ -628,6 +617,52 @@ const tr: Catalog = {
   'set.hostLast': 'Son site listede kalır. Hiçbir site okunmasın istiyorsanız okumayı kapatın.',
   'set.hostsAsk': 'Listede olmayan bir site gerekirse asistan sohbette sorar.',
   'set.siteFromChat': 'sohbetten eklendi',
+  'set.keyAdd': 'Anahtar ekle',
+  'set.keyAddSite': 'Anahtarlı site ekle',
+  'set.keySites': 'Anahtarlı siteler',
+  'set.keyHeaders': 'Anahtar eklendi: {names}',
+  'set.keyMissing': 'Anahtar yok',
+  'set.keyWrites': 'Veri değiştirebilir',
+  'set.keyListed': 'Site, izin verilenler listesinde kendiliğinden görünür.',
+  'set.keyHow': 'Nasıl gönderilsin',
+  'set.keyBearer': 'Bearer belirteci',
+  'set.keyCustom': 'Özel üstbilgi',
+  'set.keyToken': 'Belirteç',
+  'set.keySaved': 'Kaydedildi',
+  'set.keyReplace': 'Değiştirmek için yenisini yazın.',
+  'set.keyPrivate': 'Asistan anahtarı görmez. Yalnızca {host} adresine gönderilir.',
+  'set.keyPrivateSite': 'Asistan anahtarı görmez. Yalnızca bu siteye gönderilir.',
+  'set.keyCors': 'Burada yalnızca tarayıcıdan gelen istekleri kabul eden hizmetler çalışır.',
+  'set.keyCorsAccess':
+    'Tarayıcıdan gelen istekleri kabul etmeyen bir hizmet için sitesini bir sekmede açın ve uzantıya orada izin verin.',
+  'set.keyMoreHeader': 'Bir üstbilgi daha ekle',
+  'set.keyRemoveHeader': 'Üstbilgiyi kaldır',
+  'set.keyWrite': 'Verilerin değiştirilmesine izin ver',
+  'set.keyWriteNote':
+    'Yoksa asistan yalnızca okuyabilir. Değişiklikler sohbetin olağan kurallarına göre onaylanır.',
+  'set.keyDeleteSite': 'Siteyi sil',
+  'set.keyDelete': 'Anahtarı sil',
+  'set.keyDeleteAsk': '{host} silinsin mi? Anahtarı da silinir.',
+  'set.keyDeleteLast':
+    '{host} izin verilen tek site olduğu için listede kalır. Yalnızca anahtarı silinir.',
+  'set.keyBadHost': 'api.example.com gibi tek bir tam adres yazın, * olmadan.',
+  'set.keyHasOne': '{host} için zaten bir anahtar var.',
+  'set.keyTooMany': 'En fazla {max} sitenin anahtarı olabilir.',
+  'set.keyNoToken': 'Belirteci yazın.',
+  'set.keyNoName': 'Üstbilgi adını yazın.',
+  'set.keyBadName': '{name} bir üstbilgi adı değil.',
+  'set.keyRefusedName': 'Tarayıcı {name} üstbilgisinin ayarlanmasına izin vermez.',
+  'set.keyTwice': '{name} iki kez yazılmış.',
+  'set.keyNoValue': 'Üstbilginin değerini yazın.',
+  'set.keyBadValue': 'Değer; Latin harfleri, rakamlar ve işaretlerden oluşan tek bir satırdır.',
+  'set.keyManyHeaders': 'Bir site için en fazla {max} üstbilgi.',
+  'set.keyNotSaved': 'Anahtar kaydedilemedi.',
+  'chat.siteBlocked':
+    '{host} tarayıcıya yanıt vermedi. Burada yalnızca tarayıcıdan gelen istekleri kabul eden hizmetler çalışır; site kapalı da olabilir.',
+  'chat.siteBlockedAccess':
+    '{host} yanıt vermedi. Tarayıcıdan gelen istekleri kabul etmiyorsa onu bir sekmede açın ve uzantıya orada izin verin; site kapalı da olabilir.',
+  'chat.siteBlockedWrite':
+    'Değişiklik yine de yapılmış olabilir: yeniden denemeden önce sitede kontrol edin.',
   'set.siteListFull':
     'Site listesi dolu olduğu için {host} kaydedilmedi. Asistan şimdilik okuyabilir, daha sonra yeniden sorar.',
   'set.siteNotSaved':
@@ -650,6 +685,8 @@ const tr: Catalog = {
   'legal.terms': 'Kullanım koşulları',
   'legal.support': 'Projeye destek',
   'set.deleteAllGo': 'Her şeyi sil',
+  'set.deleteHeld':
+    'Henüz her şey silinmedi: verileriniz hâlâ kullanımda. Uygulamanın diğer sekmelerini ve pencerelerini kapatın; silme işlemi kendiliğinden tamamlanır.',
   'bk.backUpFirst': 'Önce yedekle',
   'bk.title': 'Yedek',
   'bk.lead':
@@ -691,6 +728,7 @@ const tr: Catalog = {
   'bk.made': 'Oluşturulma: {date}.',
   'bk.part.chats': 'Sohbetler: {count}',
   'bk.part.settings': 'Ayarlar (sizinkiler değiştirilir)',
+  'bk.part.settingsOver': 'Ayarlar (yedektekiler sizinkilerin yerini alır)',
   'bk.part.models': 'Seçilen modeller: {count}',
   'bk.part.skills': 'Beceriler: {count}',
   'bk.part.mcp': 'MCP sunucuları: {count}',
@@ -769,8 +807,7 @@ const tr: Catalog = {
   'own.errTaken': 'Bu adda bir sesiniz zaten var.',
   'own.consent':
     'Yalnızca kendi sesinizi ya da sahibinin kopyalamanıza izin verdiği bir sesi kullanın.',
-  'own.chatHint':
-    'Ya da sohbette: bir sesli mesaj kaydedin veya bir ses dosyası ekleyin ve “bundan sesimi yap” deyin.',
+  'own.chatHint': 'Ya da sohbette: bir ses dosyası ekleyin ve “bundan sesimi yap” deyin.',
   'own.madeRecord': '{name} sesi, kaydınızdan {server} üzerinde yapıldı.',
   'own.record': 'Kaydet',
   'own.stop': 'Durdur',
@@ -1091,8 +1128,6 @@ const tr: Catalog = {
   'od.sttModel': 'Bu cihazdaki model',
   'od.sttNote':
     'Sesinizi bu cihazda Whisper metne çevirir: kayıt gönderilmez ve ücretsizdir; metin ardından yazdığınız her şey gibi sohbetin modeline gider. Whisper uygulamanın dilini ({language}) alır ve başka bir dili algılamaz: başka bir dilde dikte etmek için uygulamanın dilini değiştirin ({where}) ya da bir sağlayıcı seçin. Whisper base daha hızlıdır; Whisper small daha az hata yapar (Rusçada yaklaşık yarısı kadar), ama indirmesi de çalışması da üç kat büyüktür.',
-  'od.messagesNote':
-    'Sesli mesaj çalışma alanınızın bir dosyası olarak saklanır ve asistan yanıtını planlamadan önce bu cihazda dökümü çıkarılır: kayıt burada kalır, metni sohbetin modeline gider.',
   'od.sttMissing': 'model bu cihazda değil (Ayarlar → Ses bölümünden indirin)',
   'od.sttFailed': 'bu cihazdaki model çalışamadı (tarayıcının belleği yetmiyor olabilir)',
   'od.sttTimeout': 'bu cihazdaki model çok uzun sürdü ve durduruldu',

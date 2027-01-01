@@ -1,15 +1,19 @@
 import {
+  compactionThresholdTokens,
   compressHistory,
   estimateMessagesTokens,
   estimateTokens,
   resolveCompaction,
+  type BrowserAgentConfig,
   type ContextStore,
   type StoredMessage,
 } from '@dudko.dev/agent-web'
+import type { ThinkingChoice } from '@dudko.dev/agent-web-ui'
 import type { LanguageModel } from 'ai'
 import { TIERS } from '../models/families.ts'
 import type { RolePicks } from '../models/rank.ts'
 import type { ModelInfo } from '../providers/types.ts'
+import { isFrozen } from '../state/other-tabs.ts'
 
 /**
  * A chat switched to a model whose window cannot hold it (the composer's menu, Settings → Models,
@@ -28,6 +32,8 @@ import type { ModelInfo } from '../providers/types.ts'
 export const THRESHOLD_RATIO = resolveCompaction(undefined).thresholdRatio
 /** What every call carries besides the transcript and the app's instruction (the core's `BASE_PROMPT_TOKENS`). */
 export const BASE_PROMPT_TOKENS = 1500
+/** The least a fitted summary may take (`fitHistory`). */
+const MIN_SUMMARY_TOKENS = 200
 
 /** A model's window when it is the model's own (listed, or said by the person): else undefined. */
 export const knownWindow = (model: ModelInfo): number | undefined =>
@@ -45,6 +51,31 @@ export const knownRunWindow = (picks: RolePicks | undefined): number | undefined
 /** The fixed part of every call: the core's base and the app's instruction. */
 export const overheadTokens = (instruction: string): number =>
   BASE_PROMPT_TOKENS + estimateTokens(instruction)
+
+/**
+ * The share of `window` a run's prompt may fill: the core's own threshold - the person's share
+ * (`thresholdRatio`, in the config), less where the next answer, the chat's thinking level
+ * included, would not fit after it. As in the core, only where a fitted conversation can get
+ * under it: beside the fixed part (`overhead`) there is room for a summary and as much of the
+ * recent messages. Unknown window: the person's share.
+ */
+export const thresholdShare = (
+  config: BrowserAgentConfig,
+  window: number | undefined,
+  thinking: ThinkingChoice,
+  ratio = THRESHOLD_RATIO,
+  overhead = 0,
+): number => {
+  if (window === undefined) return ratio
+  const run: BrowserAgentConfig = {
+    ...config,
+    compaction: { ...config.compaction, contextWindowTokens: window },
+    // The chip's words as the run is given them ('off' is the core's 'none').
+    ...(thinking === 'auto' ? {} : { thinking: thinking === 'off' ? 'none' : thinking }),
+  }
+  const reserved = compactionThresholdTokens(run, window)
+  return reserved - overhead >= 2 * MIN_SUMMARY_TOKENS ? reserved / window : ratio
+}
 
 /**
  * How much of the window the conversation may take: the core's share of it (or the person's,
@@ -147,11 +178,15 @@ export class FittingStore implements ContextStore {
     if (!view || all.length < view.covered) return all
     return [view.summary, ...all.slice(view.covered)]
   }
-  append(sessionId: string, message: StoredMessage): Promise<void> {
-    return this.inner.append(sessionId, message)
+  // Nothing is written by a tab whose data was deleted or replaced: a run that did not stop when
+  // told would make the database again, or write into the restored one.
+  async append(sessionId: string, message: StoredMessage): Promise<void> {
+    if (isFrozen()) return
+    await this.inner.append(sessionId, message)
   }
   async replace(sessionId: string, messages: StoredMessage[]): Promise<void> {
     this.views.delete(sessionId)
+    if (isFrozen()) return
     await this.inner.replace(sessionId, messages)
   }
   async clear(sessionId: string): Promise<void> {
@@ -227,7 +262,8 @@ export const fitHistory = async (input: {
     keepRecent: keep,
     // The summariser reads what its own window holds (the newest part, when not all of it).
     maxInputTokens: Math.floor(by.window * 0.6),
-    summaryMaxTokens: Math.max(200, Math.min(1500, Math.floor(room / 3))),
+    // Not a cap for a summariser that reasons: its thoughts would leave no summary.
+    defaultMaxTokens: Math.max(MIN_SUMMARY_TOKENS, Math.min(1500, Math.floor(room / 3))),
     ...(input.signal ? { abortSignal: input.signal } : {}),
     ...(input.timeoutMs ? { timeoutMs: input.timeoutMs } : {}),
   }).catch(() => all)

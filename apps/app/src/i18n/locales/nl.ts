@@ -220,6 +220,8 @@ const nl: Catalog = {
   'tiers.single':
     'De chat gebruikt {model} voor alles. Deze drie gelden weer wanneer je in de chat ‘Automatisch’ kiest.',
   'tiers.cheapHint': 'Eenvoudige stappen, tegen de laagste prijs.',
+  'tiers.thinkingHint': 'De keuze in de chat gaat voor.',
+  'tiers.thinkingDevice': 'Op dit apparaat: bepaald door het model, niet hier.',
   'tiers.acrossHint':
     'Elke rol wordt gekozen uit al je aanbieders: het sterkste model voor ‘Slim’, de beste prijs-kwaliteit voor ‘Gebalanceerd’, het goedkoopste voor ‘Snel’. Elke aanroep gaat naar zijn eigen aanbieder, met diens eigen sleutel.',
   'tiers.fallback':
@@ -278,6 +280,7 @@ const nl: Catalog = {
   'chat.voiceMessage': 'Spraakbericht',
   'chat.notHere':
     'Dit gesprek staat niet op dit apparaat. Gesprekken blijven in de browser waarin ze zijn gemaakt: een link naar een gesprek opent het alleen daar.',
+  'chats.stops': 'Er worden nog antwoorden geschreven. Hiermee stoppen ze.',
   'chat.emptyLead':
     'Vraag het in elke taal. Voor exacte antwoorden, zoals sommen, datums of een lijst opruimen, kan ik een klein programma draaien.',
   'chat.try1': 'Hoeveel dagen is het nog tot het einde van het jaar?',
@@ -446,8 +449,8 @@ const nl: Catalog = {
   'voice.sttNone':
     'Geen van uw aanbieders zet hier spraak om in tekst (Google, OpenAI, OpenRouter en Cloudflare AI Gateway wel).',
   'voice.sttModel': 'Spraak-naar-tekstmodel',
-  'voice.sttSends':
-    'Een opname gaat met uw sleutel naar {provider}, alleen als u de microfoon gebruikt. Hij blijft niet op dit apparaat, tenzij u hem als spraakbericht verstuurt.',
+  'voice.sttSound':
+    'Het geluid gaat met uw sleutel naar {provider}, alleen als u de microfoon gebruikt of een opname bijvoegt. Wat de microfoon hoort, blijft niet op dit apparaat.',
   'voice.sttCostOpenai': 'OpenAI rekent per minuut audio: ongeveer $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google rekent de audio als invoertokens van het model (ongeveer 25 per seconde); een gratis sleutel heeft een daglimiet.',
@@ -460,9 +463,6 @@ const nl: Catalog = {
   'voice.engineBrowser': 'De eigen spraakdienst van de browser',
   'voice.engineBrowserNote':
     'Met de dienst van de browser gaat uw stem naar de maker van de browser – Google in Chrome, Apple in Safari – niet naar een aanbieder die u hebt gekoppeld.',
-  'voice.messages': 'Spraakberichten',
-  'voice.messagesNote':
-    '{provider} zet een spraakbericht om in tekst voordat de assistent het leest; de opname blijft bij uw bestanden.',
   'voice.readTitle': 'Voorlezen',
   'voice.read': 'Een knop Luisteren bij elk antwoord',
   'voice.readBy': 'Voorgelezen door',
@@ -486,8 +486,8 @@ const nl: Catalog = {
     'De tekst van het antwoord gaat naar uw server, {provider}, elke keer dat u op Luisteren drukt.',
   'voice.readSendsGateway':
     'De tekst van het antwoord gaat via uw Cloudflare AI Gateway, elke keer dat u op Luisteren drukt.',
-  'voice.sttSendsGateway':
-    'Een opname gaat via uw Cloudflare AI Gateway, alleen wanneer u de microfoon gebruikt. Ze wordt niet op dit apparaat bewaard, tenzij u ze als spraakbericht verstuurt.',
+  'voice.sttSoundGateway':
+    'Het geluid gaat via uw Cloudflare AI Gateway, alleen wanneer u de microfoon gebruikt of een opname bijvoegt. Wat de microfoon hoort, blijft niet op dit apparaat.',
   'voice.sttCostCloudflare':
     'Workers AI rekent per minuut audio: ongeveer $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -515,7 +515,7 @@ const nl: Catalog = {
   'voice.unreadable': 'Deze browser kon de opname niet lezen.',
   'voice.tooLong': 'De opname duurt langer dan 5 minuten.',
   'voice.pendingStt':
-    'Spraak naar tekst staat op {model}, dat nog niet op dit apparaat staat: dicteren en spraakberichten staan uit tot het is gedownload.',
+    'Spraak naar tekst staat op {model}, dat nog niet op dit apparaat staat: dicteren en de modus ‘Om de beurt’ staan uit tot het is gedownload.',
   'voice.pendingRead':
     'Voorlezen staat op {model}, dat nog niet op dit apparaat staat: tot het is gedownload, lezen de stemmen van het apparaat voor.',
   'voice.pendingSetup':
@@ -549,9 +549,19 @@ const nl: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Bij een gesproken ja hoort ook een getal',
   'talk.strictHint': 'Zeg „ja” en het getal dat u hoort om een actie met uw stem toe te staan.',
+  'talk.bargeIn': 'Voorlezen met je stem onderbreken',
+  'talk.bargeInHint': 'Met een koptelefoon. Via een luidspreker hoort de assistent zichzelf.',
+  'talk.tasks': 'Meerdere dingen tegelijk',
+  'talk.tasksHint':
+    'Tot 3 taken werken op de achtergrond terwijl u praat. Elke taak vraagt het voordat er iets verandert, en u kunt vragen hoe het gaat of de taak stoppen. Uit: één ding tegelijk.',
+  'talk.taskTokens': 'Tokenbudget van de taken',
+  'talk.taskTokensHint':
+    'Voor alle taken van een gesprek samen. Als het op is, wordt u gevraagd of het verder moet.',
+  'talk.tokens': '{tokens} tokens',
+  'talk.tokensNone': 'Geen limiet',
   'talk.autopilot': 'Automatische piloot in gesprekken',
   'talk.autopilotHint':
-    'Acties lopen zonder vragen; onomkeerbare worden eerst aangekondigd. Eenmaal verschijnt een waarschuwing.',
+    'Acties lopen zonder vragen, ook onomkeerbare. Eenmaal verschijnt een waarschuwing.',
   'talk.consentTitle': 'Geluid naar {provider} sturen?',
   'talk.consentKept':
     'Het geluid wordt niet bewaard. Wat gezegd is, wordt gewone berichten van de chat.',
@@ -566,33 +576,9 @@ const nl: Catalog = {
     'De sleutel van {provider} ontbreekt of is geweigerd. Controleer hem bij „Aanbieders”.',
   'talk.errorOffline': 'U bent offline. Voor een gesprek is verbinding nodig.',
   'talk.errorStart': 'Het gesprek kon niet beginnen.',
-  'talk.sayWrite': 'het bestand {path} schrijven',
-  'talk.sayDelete': 'het bestand {path} verwijderen',
-  'talk.saySkill': 'de vaardigheid {name} van de server {server} lezen',
-  'talk.saySetting': 'de instelling {label} van {from} in {to} veranderen',
-  'talk.saySettingTo': 'de instelling {label} in {to} veranderen',
-  'talk.sayAction': '{label} uitvoeren',
-  'talk.sayAddress': 'op {url}',
-  'talk.sayTool': 'het hulpmiddel {tool} gebruiken',
-  'talk.sayServerTool': 'het hulpmiddel {tool} van {server} gebruiken',
-  'talk.sayMore': 'en meer, op het scherm',
-  'talk.sayOn': 'aan',
-  'talk.sayOff': 'uit',
-  'talk.saySilence': 'Het is al een tijdje stil, dus ik stop met luisteren.',
-  'talk.sayTime': 'De tijdslimiet is bereikt, dus ik stop met luisteren.',
-  'talk.sayStopped': 'Gestopt.',
-  'talk.sayAutopilotOff':
-    'De automatische piloot staat uit. Elk verzoek om toestemming wacht op u.',
-  'talk.sayNotReady': 'Ik ben nog niet klaar.',
-  'talk.sayFailed': 'Dat is niet gelukt.',
-  'talk.sayAnnounce': 'Ik ga nu {action}. Zeg iets als ik eerst moet vragen.',
-  'talk.sayMayI': 'Mag ik {action}?',
-  'talk.sayMayICode': 'Mag ik {action}? Zeg „ja” en {code} om het toe te staan.',
-  'talk.sayOnScreen': 'Antwoord op het scherm, alstublieft.',
-  'talk.sayQuestion': '{question} De keuzes zijn: {options}.',
-  'talk.sayChoose': 'Kies een van deze: {options}.',
-  'talk.stopPhrases': 'stop, hou op, annuleer, annuleren',
-  'talk.askPhrases': 'vraag het me, automatische piloot uit',
+  'talk.modes':
+    'Elke spraakmodus heeft een eigen knop onder het berichtveld. Hier ziet u waarop elke modus draait.',
+  'talk.change': 'Wijzigen',
   'set.title': 'Instellingen',
   'set.back': 'Terug naar de chat',
   'set.closeConfirm':
@@ -635,6 +621,8 @@ const nl: Catalog = {
   'set.hosts': 'Adres van de site',
   'set.hostsNote':
     '{wildcard} omvat subdomeinen. In een browser kunnen alleen sites worden gelezen die dat toestaan.',
+  'set.hostsNoteAccess':
+    '{wildcard} omvat subdomeinen. Alleen sites die dat toestaan of waarop je de extensie hebt toegestaan, kunnen worden gelezen.',
   'set.hostsSecret': 'Dit lijkt op een wachtwoord of een sleutel.',
   'set.onlyAllowed': 'Alleen toegestane',
   'set.anySite': 'Alle',
@@ -648,6 +636,52 @@ const nl: Catalog = {
   'set.hostsAsk':
     'Is er een site nodig die niet in de lijst staat, dan vraagt de assistent het in de chat.',
   'set.siteFromChat': 'toegevoegd vanuit de chat',
+  'set.keyAdd': 'Sleutel toevoegen',
+  'set.keyAddSite': 'Site met sleutel toevoegen',
+  'set.keySites': 'Sites met sleutels',
+  'set.keyHeaders': 'Sleutel toegevoegd: {names}',
+  'set.keyMissing': 'Sleutel ontbreekt',
+  'set.keyWrites': 'Mag gegevens wijzigen',
+  'set.keyListed': 'De site verschijnt vanzelf in de lijst met toegestane sites.',
+  'set.keyHow': 'Hoe versturen',
+  'set.keyBearer': 'Bearer-token',
+  'set.keyCustom': 'Eigen header',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Opgeslagen',
+  'set.keyReplace': 'Typ een nieuwe om hem te vervangen.',
+  'set.keyPrivate': 'De assistent ziet de sleutel niet. Hij gaat alleen naar {host}.',
+  'set.keyPrivateSite': 'De assistent ziet de sleutel niet. Hij gaat alleen naar deze site.',
+  'set.keyCors': 'Hier werken alleen diensten die verzoeken uit een browser aannemen.',
+  'set.keyCorsAccess':
+    'Voor een dienst die geen verzoeken uit een browser aanneemt, open je de site in een tabblad en sta je daar de extensie toe.',
+  'set.keyMoreHeader': 'Nog een header toevoegen',
+  'set.keyRemoveHeader': 'Header verwijderen',
+  'set.keyWrite': 'Wijzigen van gegevens toestaan',
+  'set.keyWriteNote':
+    'Anders kan de assistent alleen lezen. Wijzigingen worden volgens de gewone regels van de chat bevestigd.',
+  'set.keyDeleteSite': 'Site verwijderen',
+  'set.keyDelete': 'Sleutel verwijderen',
+  'set.keyDeleteAsk': '{host} verwijderen? De sleutel wordt ook verwijderd.',
+  'set.keyDeleteLast':
+    '{host} is de enige toegestane site en blijft daarom in de lijst. Alleen de sleutel wordt verwijderd.',
+  'set.keyBadHost': 'Voer één exact adres in, zoals api.example.com, zonder *.',
+  'set.keyHasOne': '{host} heeft al een sleutel.',
+  'set.keyTooMany': 'Niet meer dan {max} sites kunnen een sleutel hebben.',
+  'set.keyNoToken': 'Typ het token.',
+  'set.keyNoName': 'Typ de headernaam.',
+  'set.keyBadName': '{name} is geen headernaam.',
+  'set.keyRefusedName': 'Een browser laat niet toe {name} in te stellen.',
+  'set.keyTwice': '{name} staat er twee keer in.',
+  'set.keyNoValue': 'Typ de waarde van de header.',
+  'set.keyBadValue': 'Een waarde is één regel met Latijnse letters, cijfers en tekens.',
+  'set.keyManyHeaders': 'Niet meer dan {max} headers per site.',
+  'set.keyNotSaved': 'De sleutel kon niet worden opgeslagen.',
+  'chat.siteBlocked':
+    '{host} gaf de browser geen antwoord. Hier werken alleen diensten die verzoeken uit een browser aannemen; de site kan ook onbereikbaar zijn.',
+  'chat.siteBlockedAccess':
+    '{host} gaf geen antwoord. Als het geen verzoeken uit een browser aanneemt, open het dan in een tabblad en sta daar de extensie toe; de site kan ook onbereikbaar zijn.',
+  'chat.siteBlockedWrite':
+    'De wijziging is misschien toch doorgevoerd: controleer het op de site voordat u het opnieuw probeert.',
   'set.siteListFull':
     'De lijst met sites is vol, dus {host} is niet opgeslagen. De assistent kan de site voorlopig lezen en vraagt het later opnieuw.',
   'set.siteNotSaved':
@@ -670,6 +704,8 @@ const nl: Catalog = {
   'legal.terms': 'Gebruiksvoorwaarden',
   'legal.support': 'Het project steunen',
   'set.deleteAllGo': 'Alles verwijderen',
+  'set.deleteHeld':
+    'Nog niet alles is verwijderd: je gegevens zijn nog in gebruik. Sluit de andere tabbladen en vensters van de app, dan wordt het verwijderen vanzelf voltooid.',
   'bk.backUpFirst': 'Eerst een back-up maken',
   'bk.title': 'Back-up',
   'bk.lead':
@@ -710,6 +746,7 @@ const nl: Catalog = {
   'bk.made': 'Gemaakt op {date}.',
   'bk.part.chats': 'Chats: {count}',
   'bk.part.settings': 'Instellingen (de jouwe worden vervangen)',
+  'bk.part.settingsOver': 'Instellingen (die in de back-up vervangen de jouwe)',
   'bk.part.models': 'Gekozen modellen: {count}',
   'bk.part.skills': 'Vaardigheden: {count}',
   'bk.part.mcp': 'MCP-servers: {count}',
@@ -788,8 +825,7 @@ const nl: Catalog = {
   'own.errTaken': 'Je hebt al een stem met deze naam.',
   'own.consent':
     'Gebruik alleen je eigen stem, of een stem waarvan de spreker je toestemming gaf om hem te kopiëren.',
-  'own.chatHint':
-    'Of in de chat: neem een spraakbericht op of voeg een audiobestand toe, en vraag „maak mijn stem hiervan”.',
+  'own.chatHint': 'Of in de chat: voeg een audiobestand toe en vraag „maak mijn stem hiervan”.',
   'own.madeRecord': 'Stem {name} gemaakt van je opname op {server}.',
   'own.record': 'Opnemen',
   'own.stop': 'Stoppen',
@@ -1113,8 +1149,6 @@ const nl: Catalog = {
   'od.sttModel': 'Model op dit apparaat',
   'od.sttNote':
     'Je stem wordt door Whisper op dit apparaat omgezet in tekst: de opname wordt niet verstuurd en het is gratis; de tekst gaat daarna naar het model van de chat zoals alles wat je typt. Whisper krijgt de taal van de app ({language}) en herkent geen andere: wil je in een andere taal dicteren, wissel dan de taal van de app ({where}) of kies een aanbieder. Whisper base is sneller; Whisper small maakt minder fouten (in het Russisch ongeveer de helft), maar is drie keer zo groot om te downloaden en om te draaien.',
-  'od.messagesNote':
-    'Een spraakbericht wordt bewaard als bestand van je werkruimte en op dit apparaat getranscribeerd voordat de assistent zijn antwoord plant: de opname blijft hier, de tekst gaat naar het model van de chat.',
   'od.sttMissing': 'het model staat niet op dit apparaat (download het in Instellingen → Spraak)',
   'od.sttFailed':
     'het model op dit apparaat kon niet draaien (de browser heeft misschien te weinig geheugen)',

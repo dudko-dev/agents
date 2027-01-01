@@ -192,7 +192,7 @@ test('summarizeTrace folds steps (and an earlier summary) into one summary; unde
     offset: 1,
   })
   assert.equal(r?.summary, 'steps 1-2 found X')
-  assert.equal(r?.usage.totalTokens, 120)
+  assert.equal(r?.usage?.totalTokens, 120)
   assert.ok(prompts[0].includes('earlier: found W'))
   assert.ok(prompts[0].includes('Step 2: do 1'), 'step numbers follow the offset')
   assert.equal(

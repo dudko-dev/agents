@@ -39,6 +39,7 @@ class EventAction extends AgentAction {
     this.maxEvents,
     this.at,
     this.attachments,
+    this.byVoice = false,
     this.remote = false,
     this.goal,
   });
@@ -50,6 +51,9 @@ class EventAction extends AgentAction {
 
   /// What the user turn a `run.start` opens shows as attached.
   final List<Json>? attachments;
+
+  /// With the run's own `run.start`: its words were recognized from the person's voice.
+  final bool byVoice;
 
   /// The event is another tab's run of this conversation.
   final bool remote;
@@ -75,6 +79,21 @@ class LoadAction extends AgentAction {
   const LoadAction(this.messages, [this.totalUsage]);
   final List<Json> messages;
   final Json? totalUsage;
+}
+
+/// Words said and answered that no run made (a live voice model): two finished messages.
+class ExchangeAction extends AgentAction {
+  const ExchangeAction({this.user = '', this.assistant = '', required this.at});
+  final String user;
+  final String assistant;
+  final int at;
+}
+
+/// The voice was cut on this answer: show [spoken], keep the whole in `written`.
+class SpokenAction extends AgentAction {
+  const SpokenAction(this.id, this.spoken);
+  final String id;
+  final String spoken;
 }
 
 /// The run is over and these messages never reached the model.
@@ -105,18 +124,28 @@ class RemoteAnswerAction extends AgentAction {
 
 /// The user sent a goal: its turn is shown at once until the run's `run.start` replaces it.
 class SubmittedAction extends AgentAction {
-  const SubmittedAction(this.goal, {this.attachments, this.runId});
+  const SubmittedAction(this.goal, {this.attachments, this.runId, this.byVoice = false});
   final String goal;
 
   /// The id the run will have (`RunOptions.runId`), when the caller names it.
   final String? runId;
   final List<Json>? attachments;
+  final bool byVoice;
+}
+
+/// Reading this answer aloud was stopped at [offset] of its text (null: it is not, any more): kept
+/// on the message, for the view to show and to read on from.
+class HeardAction extends AgentAction {
+  const HeardAction(this.id, this.offset);
+  final String id;
+  final int? offset;
 }
 
 class _Ctx {
-  const _Ctx({this.at, this.attachments, this.remote = false, this.goal});
+  const _Ctx({this.at, this.attachments, this.byVoice = false, this.remote = false, this.goal});
   final int? at;
   final List<Json>? attachments;
+  final bool byVoice;
   final bool remote;
   final String? goal;
 }
@@ -252,6 +281,23 @@ Map<String, Object?> _siteOf(Object? site) =>
         'site': {'host': site['host'], 'url': site['url']},
       }
     : const {};
+
+/// The core's `siteWrite` (`egress.siteHeaders`): taken whole or not at all.
+Map<String, Object?> _siteWriteOf(Object? write) =>
+    write is Map &&
+        write['method'] is String &&
+        write['url'] is String &&
+        write['host'] is String &&
+        write['headers'] is List &&
+        (write['headers'] as List).every((h) => h is String) &&
+        (write['body'] == null || write['body'] is String) &&
+        (write['contentType'] == null || write['contentType'] is String)
+    ? {'siteWrite': write}
+    : const {};
+
+/// The core's `beyondGrant` (a call outside what a schedule's run was allowed): read as data.
+Map<String, Object?> _beyondGrantOf(Map<Object?, Object?> event) =>
+    event['beyondGrant'] == true ? const {'beyondGrant': true} : const {};
 
 Map<String, Object?> _summaryOf(Object? summary) => summary is String && summary.trim().isNotEmpty
     ? {'summary': summary.length > 4000 ? summary.substring(0, 4000) : summary}
@@ -678,9 +724,12 @@ Json _applySubagent(Json state, Json event, List<String> ancestors, _Ctx ctx) {
                 'subagent': _helperOf(node, '${helper['id']}', _n(helper, 'depth').toInt()),
                 if (isTruthy(inner['skill'])) 'skill': inner['skill'],
                 if (isTruthy(inner['rule'])) 'rule': inner['rule'],
+                if (list(inner, 'mcpSkills').isNotEmpty) 'mcpSkills': inner['mcpSkills'],
                 ..._summaryOf(inner['summary']),
                 ..._changeOf(inner['change']),
                 ..._siteOf(inner['site']),
+                ..._siteWriteOf(inner['siteWrite']),
+                ..._beyondGrantOf(inner),
                 if (ctx.remote) 'remote': true,
                 'status': 'pending',
               }..removeWhere((_, v) => identical(v, undef)),
@@ -1158,6 +1207,7 @@ Json _applyEvent(Json state, Json event, _Ctx ctx) {
         ...began,
         ...of,
         if (hasAttachments) 'attachments': ctx.attachments,
+        if (ctx.byVoice) 'byVoice': true,
       };
       final Json assistant = {
         'id': assistantId,
@@ -1182,6 +1232,7 @@ Json _applyEvent(Json state, Json event, _Ctx ctx) {
                       ...user,
                       if (!hasAttachments && m['attachments'] != null)
                         'attachments': m['attachments'],
+                      if (m['byVoice'] == true) 'byVoice': true,
                     }
                   else if (m['id'] == assistantId)
                     assistant
@@ -1624,9 +1675,12 @@ Json _applyEvent(Json state, Json event, _Ctx ctx) {
             if (isTruthy(event['app'])) 'app': event['app'],
             if (isTruthy(event['skill'])) 'skill': event['skill'],
             if (isTruthy(event['rule'])) 'rule': event['rule'],
+            if (list(event, 'mcpSkills').isNotEmpty) 'mcpSkills': event['mcpSkills'],
             ..._summaryOf(event['summary']),
             ..._changeOf(event['change']),
             ..._siteOf(event['site']),
+            ..._siteWriteOf(event['siteWrite']),
+            ..._beyondGrantOf(event),
             if (ctx.remote) 'remote': true,
             'status': 'pending',
           }..removeWhere((_, v) => identical(v, undef)),
@@ -1732,6 +1786,7 @@ Json _applyEvent(Json state, Json event, _Ctx ctx) {
             'scope': event['scope'],
             'beforeTokens': event['beforeTokens'],
             'afterTokens': event['afterTokens'],
+            if (event['fallback'] == true) 'fallback': true,
           },
         ],
       });
@@ -1908,7 +1963,7 @@ Json agentStateReducer(Json state, AgentAction action) {
       });
     case NotebookAction(:final lessons):
       return spread(state, {'learned': lessons});
-    case SubmittedAction(:final goal, :final attachments, :final runId):
+    case SubmittedAction(:final goal, :final attachments, :final runId, :final byVoice):
       if (isTruthy(state['submitted'])) return state;
       final seq = _seq(state);
       final userId = 'msg-$seq';
@@ -1924,6 +1979,7 @@ Json agentStateReducer(Json state, AgentAction action) {
             'pending': false,
             'runId': ?runId,
             if (attachments != null && attachments.isNotEmpty) 'attachments': attachments,
+            if (byVoice) 'byVoice': true,
           },
           {'id': assistantId, 'role': 'assistant', 'content': '', 'pending': true, 'runId': ?runId},
         ],
@@ -1959,6 +2015,7 @@ Json agentStateReducer(Json state, AgentAction action) {
           _Ctx(
             at: action.at,
             attachments: action.attachments,
+            byVoice: action.byVoice,
             remote: action.remote,
             goal: isTruthy(action.goal) ? action.goal : null,
           ),
@@ -2016,5 +2073,53 @@ Json agentStateReducer(Json state, AgentAction action) {
         'seq': maxSeq,
         'learned': state['learned'],
       });
+    case ExchangeAction(:final user, :final assistant, :final at):
+      var seq = _seq(state);
+      final added = [
+        for (final (role, content) in [('user', user), ('assistant', assistant)])
+          if (content.isNotEmpty)
+            {
+              'id': 'msg-${seq++}',
+              'role': role,
+              'content': content,
+              'pending': false,
+              'startedAt': at,
+            },
+      ];
+      if (added.isEmpty) return state;
+      return spread(state, {
+        'messages': [..._l(state, 'messages'), ...added],
+        'seq': seq,
+      });
+    case SpokenAction(:final id, :final spoken):
+      final before = _l(state, 'messages');
+      final messages = _mapped(before, (m) {
+        if (m['id'] != id || m['role'] != 'assistant' || isTruthy(m['pending'])) return m;
+        // Nothing of it was heard: it stays as it is, not an empty message, and the agent is told.
+        if (spoken.isEmpty) {
+          return isTruthy(m['unheard']) || m['written'] != null ? m : spread(m, {'unheard': true});
+        }
+        final content = '${m['content'] ?? ''}';
+        if (spoken.trim().isEmpty ||
+            spoken.length >= content.length ||
+            !content.startsWith(spoken)) {
+          return m;
+        }
+        return spread(without(m, const ['unheard']), {
+          'content': spoken,
+          'written': m['written'] ?? content,
+        });
+      });
+      return identical(messages, before) ? state : spread(state, {'messages': messages});
+    case HeardAction(:final id, :final offset):
+      final before = _l(state, 'messages');
+      final messages = _mapped(before, (m) {
+        if (m['id'] != id || m['role'] != 'assistant' || isTruthy(m['pending'])) return m;
+        final at = offset?.clamp(0, '${m['content'] ?? ''}'.length);
+        if (m['heardUpTo'] == at) return m;
+        final rest = without(m, const ['heardUpTo']);
+        return at == null ? rest : spread(rest, {'heardUpTo': at});
+      });
+      return identical(messages, before) ? state : spread(state, {'messages': messages});
   }
 }

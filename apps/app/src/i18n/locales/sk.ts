@@ -220,6 +220,8 @@ const sk: Catalog = {
   'tiers.single':
     'Chat používa na všetko model {model}. Tieto tri platia znova, keď v chate zvolíte „Automaticky“.',
   'tiers.cheapHint': 'Jednoduché kroky za najnižšiu cenu.',
+  'tiers.thinkingHint': 'Voľba priamo v chate má prednosť.',
+  'tiers.thinkingDevice': 'Na tomto zariadení: určuje to model, nie tu.',
   'tiers.acrossHint':
     'Každá rola sa vyberá zo všetkých vašich poskytovateľov: najsilnejší model pre „Múdry“, najvýhodnejší pre „Vyvážený“, najlacnejší pre „Rýchly“. Každé volanie ide k svojmu poskytovateľovi, s jeho vlastným kľúčom.',
   'tiers.fallback':
@@ -287,6 +289,7 @@ const sk: Catalog = {
   'chat.voiceMessage': 'Hlasová správa',
   'chat.notHere':
     'Tento chat na tomto zariadení nie je. Chaty sa ukladajú v prehliadači, v ktorom vznikli: odkaz na chat ho otvorí len tam.',
+  'chats.stops': 'Odpovede sa ešte píšu. Týmto ich zastavíte.',
   'chat.emptyLead':
     'Pýtajte sa v akomkoľvek jazyku. Na presné odpovede — súčty, dátumy, upratanie zoznamu — viem spustiť malý program.',
   'chat.try1': 'Koľko dní zostáva do konca roka?',
@@ -451,8 +454,8 @@ const sk: Catalog = {
   'voice.sttNone':
     'Žiadny z vašich poskytovateľov tu neprevádza reč na text (Google, OpenAI, OpenRouter a Cloudflare AI Gateway áno).',
   'voice.sttModel': 'Model reči na text',
-  'voice.sttSends':
-    'Nahrávka ide do {provider} s vaším kľúčom, len keď použijete mikrofón. V zariadení sa neuchová, ak ju neodošlete ako hlasovú správu.',
+  'voice.sttSound':
+    'Zvuk ide do {provider} s vaším kľúčom, len keď použijete mikrofón alebo priložíte nahrávku. To, čo počuje mikrofón, sa v zariadení neuchováva.',
   'voice.sttCostOpenai': 'OpenAI účtuje za minútu zvuku: asi $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google účtuje zvuk ako vstupné tokeny modelu (asi 25 za sekundu); bezplatný kľúč má denný limit.',
@@ -465,9 +468,6 @@ const sk: Catalog = {
   'voice.engineBrowser': 'Vlastná rečová služba prehliadača',
   'voice.engineBrowserNote':
     'So službou prehliadača ide váš hlas k jeho výrobcovi – Googlu v Chrome, Applu v Safari – nie k poskytovateľovi, ktorého ste pripojili.',
-  'voice.messages': 'Hlasové správy',
-  'voice.messagesNote':
-    '{provider} prevedie hlasovú správu na text skôr, než ju asistent prečíta; nahrávka sa uchová s vašimi súbormi.',
   'voice.readTitle': 'Predčítanie',
   'voice.read': 'Tlačidlo Vypočuť pri každej odpovedi',
   'voice.readBy': 'Číta',
@@ -491,8 +491,8 @@ const sk: Catalog = {
     'Text odpovede ide na váš server {provider} zakaždým, keď stlačíte Vypočuť.',
   'voice.readSendsGateway':
     'Text odpovede ide cez váš Cloudflare AI Gateway zakaždým, keď stlačíte Vypočuť.',
-  'voice.sttSendsGateway':
-    'Nahrávka ide cez váš Cloudflare AI Gateway, len keď použijete mikrofón. Na tomto zariadení sa neukladá, ak ju nepošlete ako hlasovú správu.',
+  'voice.sttSoundGateway':
+    'Zvuk ide cez váš Cloudflare AI Gateway, len keď použijete mikrofón alebo priložíte nahrávku. To, čo počuje mikrofón, sa v zariadení neuchováva.',
   'voice.sttCostCloudflare':
     'Workers AI účtuje za minútu zvuku: asi $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -520,7 +520,7 @@ const sk: Catalog = {
   'voice.unreadable': 'Tento prehliadač nahrávku nedokázal prečítať.',
   'voice.tooLong': 'Nahrávka je dlhšia ako 5 minút.',
   'voice.pendingStt':
-    'Prevod reči na text je nastavený na {model}, ktorý v tomto zariadení ešte nie je: diktovanie a hlasové správy sú vypnuté, kým sa nestiahne.',
+    'Prevod reči na text je nastavený na {model}, ktorý v tomto zariadení ešte nie je: diktovanie a režim „Na striedačku“ sú vypnuté, kým sa nestiahne.',
   'voice.pendingRead':
     'Čítanie nahlas je nastavené na {model}, ktorý v tomto zariadení ešte nie je: kým sa nestiahne, čítajú hlasy zariadenia.',
   'voice.pendingSetup':
@@ -552,9 +552,18 @@ const sk: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'K vyslovenému „áno“ treba číslo',
   'talk.strictHint': 'Ak chcete akciu povoliť hlasom, povedzte „áno“ a číslo, ktoré počujete.',
+  'talk.bargeIn': 'Prerušovať čítanie hlasom',
+  'talk.bargeInHint': 'So slúchadlami. Z reproduktora asistent počuje sám seba.',
+  'talk.tasks': 'Viac vecí naraz',
+  'talk.tasksHint':
+    'Počas rozhovoru pracujú na pozadí až 3 úlohy. Každá sa opýta, skôr než niečo zmení; môžete sa opýtať, ako to ide, alebo ju zastaviť. Vypnuté: jedna vec po druhej.',
+  'talk.taskTokens': 'Rozpočet tokenov úloh',
+  'talk.taskTokensHint':
+    'Pre všetky úlohy jedného rozhovoru spolu. Keď sa minie, opýtame sa vás, či pokračovať.',
+  'talk.tokens': '{tokens} tokenov',
+  'talk.tokensNone': 'Bez obmedzenia',
   'talk.autopilot': 'Autopilot v rozhovoroch',
-  'talk.autopilotHint':
-    'Akcie bežia bez otázok, nezvratné sa vopred ohlásia. Upozornenie sa zobrazí raz.',
+  'talk.autopilotHint': 'Akcie bežia bez otázok, aj tie nezvratné. Upozornenie sa zobrazí raz.',
   'talk.consentTitle': 'Posielať zvuk do {provider}?',
   'talk.consentKept': 'Zvuk sa neukladá. Čo zaznelo, sa stane bežnými správami čatu.',
   'talk.consentAllow': 'Povoliť a začať',
@@ -566,32 +575,9 @@ const sk: Catalog = {
     'Kľúč {provider} chýba alebo bol odmietnutý. Skontrolujte ho v časti „Poskytovatelia“.',
   'talk.errorOffline': 'Ste offline. Rozhovor potrebuje pripojenie.',
   'talk.errorStart': 'Rozhovor sa nepodarilo začať.',
-  'talk.sayWrite': 'zapísať súbor {path}',
-  'talk.sayDelete': 'vymazať súbor {path}',
-  'talk.saySkill': 'prečítať zručnosť {name} servera {server}',
-  'talk.saySetting': 'zmeniť nastavenie {label} z {from} na {to}',
-  'talk.saySettingTo': 'zmeniť nastavenie {label} na {to}',
-  'talk.sayAction': 'vykonať {label}',
-  'talk.sayAddress': 'na adrese {url}',
-  'talk.sayTool': 'použiť nástroj {tool}',
-  'talk.sayServerTool': 'použiť nástroj {tool} servera {server}',
-  'talk.sayMore': 'a ďalšie, na obrazovke',
-  'talk.sayOn': 'zapnuté',
-  'talk.sayOff': 'vypnuté',
-  'talk.saySilence': 'Už chvíľu je ticho, takže prestávam počúvať.',
-  'talk.sayTime': 'Čas rozhovoru uplynul, takže prestávam počúvať.',
-  'talk.sayStopped': 'Zastavené.',
-  'talk.sayAutopilotOff': 'Autopilot je vypnutý. Každá žiadosť o povolenie čaká na vás.',
-  'talk.sayNotReady': 'Ešte nie som pripravený.',
-  'talk.sayFailed': 'Nepodarilo sa.',
-  'talk.sayAnnounce': 'Chystám sa {action}. Ozvite sa, ak sa mám najprv opýtať.',
-  'talk.sayMayI': 'Smiem {action}?',
-  'talk.sayMayICode': 'Smiem {action}? Ak to povoľujete, povedzte „áno“ a {code}.',
-  'talk.sayOnScreen': 'Odpovedzte, prosím, na obrazovke.',
-  'talk.sayQuestion': '{question} Možnosti sú: {options}.',
-  'talk.sayChoose': 'Vyberte si, prosím, jednu z možností: {options}.',
-  'talk.stopPhrases': 'stop, zastav, zrušiť, zruš to',
-  'talk.askPhrases': 'pýtaj sa ma, vypni autopilota',
+  'talk.modes':
+    'Každý hlasový režim sa zapína vlastným tlačidlom pod poľom správy. Tu vidíte, na čom ktorý beží.',
+  'talk.change': 'Zmeniť',
   'set.title': 'Nastavenia',
   'set.back': 'Späť do chatu',
   'set.closeConfirm': 'Zavrieť bez uloženia? To, čo ste zadali do formulára, sa stratí.',
@@ -632,6 +618,8 @@ const sk: Catalog = {
   'set.hosts': 'Adresa webu',
   'set.hostsNote':
     '{wildcard} zahŕňa subdomény. Z prehliadača možno čítať len weby, ktoré to povoľujú.',
+  'set.hostsNoteAccess':
+    '{wildcard} zahŕňa subdomény. Čítať možno len weby, ktoré to povoľujú alebo na ktorých ste povolili rozšírenie.',
   'set.hostsSecret': 'Vyzerá to ako heslo alebo kľúč.',
   'set.onlyAllowed': 'Len povolené',
   'set.anySite': 'Akékoľvek',
@@ -643,6 +631,52 @@ const sk: Catalog = {
   'set.hostLast': 'Posledný web v zozname zostáva. Ak sa nemá čítať žiadny, vypnite čítanie.',
   'set.hostsAsk': 'Keď bude potrebný web, ktorý v zozname nie je, asistent sa opýta v chate.',
   'set.siteFromChat': 'pridaný z chatu',
+  'set.keyAdd': 'Pridať kľúč',
+  'set.keyAddSite': 'Pridať web s kľúčom',
+  'set.keySites': 'Weby s kľúčmi',
+  'set.keyHeaders': 'Kľúč pridaný: {names}',
+  'set.keyMissing': 'Kľúč chýba',
+  'set.keyWrites': 'Môže meniť údaje',
+  'set.keyListed': 'Web sa v zozname povolených objaví sám.',
+  'set.keyHow': 'Ako posielať',
+  'set.keyBearer': 'Bearer token',
+  'set.keyCustom': 'Vlastná hlavička',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Uložené',
+  'set.keyReplace': 'Ak ho chcete nahradiť, zadajte nový.',
+  'set.keyPrivate': 'Asistent kľúč nevidí. Posiela sa len na {host}.',
+  'set.keyPrivateSite': 'Asistent kľúč nevidí. Posiela sa len na tento web.',
+  'set.keyCors': 'Fungujú tu len služby, ktoré prijímajú požiadavky z prehliadača.',
+  'set.keyCorsAccess':
+    'Pri službe, ktorá neprijíma požiadavky z prehliadača, otvorte jej web na karte a povoľte tam rozšírenie.',
+  'set.keyMoreHeader': 'Pridať ďalšiu hlavičku',
+  'set.keyRemoveHeader': 'Odstrániť hlavičku',
+  'set.keyWrite': 'Povoliť zmeny údajov',
+  'set.keyWriteNote':
+    'Inak môže asistent len čítať. Zmeny sa potvrdzujú podľa bežných pravidiel chatu.',
+  'set.keyDeleteSite': 'Vymazať web',
+  'set.keyDelete': 'Vymazať kľúč',
+  'set.keyDeleteAsk': 'Vymazať {host}? Vymaže sa aj kľúč.',
+  'set.keyDeleteLast':
+    '{host} je jediný povolený web, preto v zozname zostane. Vymaže sa len kľúč.',
+  'set.keyBadHost': 'Zadajte jednu presnú adresu webu, napríklad api.example.com, bez *.',
+  'set.keyHasOne': '{host} už kľúč má.',
+  'set.keyTooMany': 'Kľúče môže mať najviac {max} webov.',
+  'set.keyNoToken': 'Zadajte token.',
+  'set.keyNoName': 'Zadajte názov hlavičky.',
+  'set.keyBadName': '{name} nie je názov hlavičky.',
+  'set.keyRefusedName': 'Prehliadač nedovolí nastaviť {name}.',
+  'set.keyTwice': '{name} je uvedené dvakrát.',
+  'set.keyNoValue': 'Zadajte hodnotu hlavičky.',
+  'set.keyBadValue': 'Hodnota je jeden riadok z latinských písmen, číslic a znakov.',
+  'set.keyManyHeaders': 'Najviac {max} hlavičiek pre jeden web.',
+  'set.keyNotSaved': 'Kľúč sa nepodarilo uložiť.',
+  'chat.siteBlocked':
+    '{host} prehliadaču neodpovedal. Fungujú tu len služby, ktoré prijímajú požiadavky z prehliadača; web tiež môže byť nedostupný.',
+  'chat.siteBlockedAccess':
+    '{host} neodpovedal. Ak neprijíma požiadavky z prehliadača, otvorte ho na karte a povoľte tam rozšírenie; web tiež môže byť nedostupný.',
+  'chat.siteBlockedWrite':
+    'Zmena sa napriek tomu mohla vykonať: skôr než to skúsite znova, overte to na webe.',
   'set.siteListFull':
     'Zoznam webov je plný, takže {host} sa neuložil. Asistent ho zatiaľ môže čítať a neskôr sa opýta znova.',
   'set.siteNotSaved':
@@ -665,6 +699,8 @@ const sk: Catalog = {
   'legal.terms': 'Podmienky používania',
   'legal.support': 'Podporiť projekt',
   'set.deleteAllGo': 'Vymazať všetko',
+  'set.deleteHeld':
+    'Ešte nie je vymazané všetko: vaše údaje sa stále používajú. Zavrite ostatné karty a okná aplikácie a vymazávanie sa dokončí samo.',
   'bk.backUpFirst': 'Najprv zálohovať',
   'bk.title': 'Záloha',
   'bk.lead':
@@ -704,6 +740,7 @@ const sk: Catalog = {
   'bk.made': 'Vytvorené {date}.',
   'bk.part.chats': 'Chaty: {count}',
   'bk.part.settings': 'Nastavenia (vaše budú nahradené)',
+  'bk.part.settingsOver': 'Nastavenia (tie, ktoré sú v zálohe, nahradia vaše)',
   'bk.part.models': 'Zvolené modely: {count}',
   'bk.part.skills': 'Zručnosti: {count}',
   'bk.part.mcp': 'Servery MCP: {count}',
@@ -780,8 +817,7 @@ const sk: Catalog = {
   'own.errTaken': 'Hlas s týmto názvom už máte.',
   'own.consent':
     'Používajte len svoj vlastný hlas, alebo hlas toho, kto vám jeho kopírovanie dovolil.',
-  'own.chatHint':
-    'Alebo v chate: nahrajte hlasovú správu alebo pripojte zvukový súbor a požiadajte „sprav z toho môj hlas“.',
+  'own.chatHint': 'Alebo v chate: pripojte zvukový súbor a požiadajte „sprav z toho môj hlas“.',
   'own.madeRecord': 'Hlas {name} vytvorený z vašej nahrávky na {server}.',
   'own.record': 'Nahrať',
   'own.stop': 'Zastaviť',
@@ -1100,8 +1136,6 @@ const sk: Catalog = {
   'od.sttModel': 'Model v tomto zariadení',
   'od.sttNote':
     'Váš hlas prevádza na text Whisper v tomto zariadení: nahrávka sa neposiela a je to zadarmo; text potom ide modelu četu ako všetko, čo napíšete. Whisper dostáva jazyk aplikácie ({language}) a iný nerozpozná: ak chcete diktovať v inom jazyku, zmeňte jazyk aplikácie ({where}) alebo vyberte poskytovateľa. Whisper base je rýchlejší; Whisper small robí menej chýb (v ruštine zhruba polovicu), ale je trikrát väčší na stiahnutie aj na prácu.',
-  'od.messagesNote':
-    'Hlasová správa sa uloží ako súbor vášho pracovného priestoru a prepíše sa v tomto zariadení skôr, než asistent naplánuje odpoveď: nahrávka zostáva tu, jej text ide modelu četu.',
   'od.sttMissing': 'model nie je v tomto zariadení (stiahnite ho v Nastavenia → Hlas)',
   'od.sttFailed': 'model v tomto zariadení sa nepodarilo spustiť (prehliadaču možno chýba pamäť)',
   'od.sttTimeout': 'model v tomto zariadení bežal príliš dlho a bol zastavený',

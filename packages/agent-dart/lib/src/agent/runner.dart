@@ -31,6 +31,7 @@ import '../tools/media_shared.dart' show GeneratedPictures, generateImageTool;
 import '../skills.dart';
 import '../learning.dart';
 import '../memory/action_record.dart';
+import '../memory/compaction_shared.dart' show reachableThreshold;
 import '../memory/compress.dart';
 import '../memory/store.dart';
 import '../pipeline/engine.dart';
@@ -108,6 +109,8 @@ class RunOptions {
     this.thinking,
     this.context,
     this.toolApprovalMode,
+    this.byVoice,
+    this.readAloudUpTo,
   });
 
   /// This run's consent mode, its own: in place of the agent's, and without changing the agent's.
@@ -168,6 +171,15 @@ class RunOptions {
   /// This run with or without the planner (true | false | 'auto'), whatever `config.planning`
   /// says.
   final Object? planning;
+
+  /// The goal is what the person SAID, turned into text by speech recognition, not what they
+  /// typed: the stages are told so (the words may be misheard). Not kept for a resume.
+  final bool? byVoice;
+
+  /// The previous answer was being read aloud and the person stopped it: the last words they
+  /// heard ('' for none of it). The stages are told, so "what was next" means that place. Null:
+  /// it was not cut. Not kept for a resume.
+  final String? readAloudUpTo;
 }
 
 /// What [Agent.compact] did.
@@ -762,13 +774,24 @@ class Agent implements HelperAgent, TaskAgent {
     final transcript = await memory.load(id);
     final beforeTokens = estimateMessagesTokens(transcript);
     var spent = Usage.empty;
+    var fallback = false;
+    final summary = summaryCallOptions(config, _cfg.compaction.contextWindowTokens);
     final compacted = await compressHistory(
       transcript,
       summaryModel,
       CompressOptions(
-        thresholdTokens: _cfg.compaction.thresholdTokens,
+        thresholdTokens: _historyThreshold(
+          automaticThreshold(config, _cfg.compaction),
+          transcript,
+          0,
+        ),
         keepRecent: _cfg.compaction.keepRecentTurns,
-        summaryMaxTokens: _cfg.budgets.compaction,
+        summaryMaxTokens: summary.summaryMaxTokens,
+        defaultMaxTokens: summary.defaultMaxTokens,
+        thinkingMaxTokens: summary.thinkingMaxTokens,
+        reasons: summary.reasons,
+        onReasoned: summary.onReasoned,
+        onFallback: () => fallback = true,
         maxInputTokens: (_cfg.compaction.contextWindowTokens * 0.6).floor(),
         force: force,
         timeoutMs: _cfg.chatTimeoutMs,
@@ -779,7 +802,8 @@ class Agent implements HelperAgent, TaskAgent {
         },
       ),
     );
-    if (identical(compacted, transcript)) {
+    // Never a fallback in the store: without a summary nothing was compacted.
+    if (identical(compacted, transcript) || fallback) {
       return CompactResult(beforeTokens: beforeTokens, afterTokens: beforeTokens, usage: spent);
     }
     await memory.replace(id, compacted);
@@ -791,8 +815,26 @@ class Agent implements HelperAgent, TaskAgent {
     );
   }
 
+  // The threshold for a compaction of the transcript (`reachableThreshold`): the recent messages
+  // stay as they are, the rest is folded into one summary.
+  int _historyThreshold(int threshold, List<StoredMessage> messages, int fixed) {
+    final from = math.max(0, messages.length - _cfg.compaction.keepRecentTurns);
+    final kept = estimateMessagesTokens(messages.sublist(from));
+    return reachableThreshold(
+      threshold,
+      _cfg.compaction.thresholdTokens,
+      fixed + kept,
+      estimateMessagesTokens(messages) - kept,
+      summaryTokens(config, _cfg.compaction.contextWindowTokens),
+    );
+  }
+
   /// The window the agent fits its runs into.
   int get contextWindowTokens => _cfg.compaction.contextWindowTokens;
+
+  /// The estimated size of a prompt past which a run compacts it (`compactionThresholdTokens`):
+  /// it can come down once a model is seen to reason.
+  int get compactionThresholdTokens => automaticThreshold(config, _cfg.compaction);
 
   /// The effective tool selection ('auto' resolved).
   String get toolStrategy => strategy;
@@ -1632,16 +1674,32 @@ class Agent implements HelperAgent, TaskAgent {
     final fixed = _fixedPromptTokens(activeSkills());
     int minus(int a, int b) => a - b < 1 ? 1 : a - b;
     final summaryInputTokens = (cfg.compaction.contextWindowTokens * 0.6).floor();
+    // One attempt a run: once the summariser has written none, the rest of the run compacts
+    // without asking it (and without paying for it again).
+    var summaryFailed = false;
     if (memory != null && byTokens && cfg.compaction.auto && history.isNotEmpty) {
       final before = estimateMessagesTokens(history);
-      if (before + fixed > cfg.compaction.thresholdTokens) {
+      final threshold = _historyThreshold(
+        automaticThreshold(withRunThinking(config, opts.thinking), cfg.compaction),
+        history,
+        fixed,
+      );
+      if (before + fixed > threshold) {
+        var fallback = false;
+        final summary = summaryCallOptions(config, cfg.compaction.contextWindowTokens);
         final compacted = await compressHistory(
           history,
           summaryModel,
           CompressOptions(
-            thresholdTokens: minus(cfg.compaction.thresholdTokens, fixed),
+            thresholdTokens: minus(threshold, fixed),
             keepRecent: cfg.compaction.keepRecentTurns,
-            summaryMaxTokens: cfg.budgets.compaction,
+            summaryMaxTokens: summary.summaryMaxTokens,
+            defaultMaxTokens: summary.defaultMaxTokens,
+            thinkingMaxTokens: summary.thinkingMaxTokens,
+            reasons: summary.reasons,
+            onReasoned: summary.onReasoned,
+            onSummaryFailed: () => summaryFailed = true,
+            onFallback: () => fallback = true,
             maxInputTokens: summaryInputTokens,
             timeoutMs: cfg.chatTimeoutMs,
             abortSignal: opts.signal,
@@ -1650,14 +1708,19 @@ class Agent implements HelperAgent, TaskAgent {
         );
         if (!identical(compacted, history)) {
           history = compacted;
-          try {
-            await memory.replace(sessionId, compacted);
-          } catch (_) {}
+          // A fallback is for what this run sends: the stored transcript stays whole, so that a
+          // later run summarises it.
+          if (!fallback) {
+            try {
+              await memory.replace(sessionId, compacted);
+            } catch (_) {}
+          }
           emit(
             ContextCompactedEvent(
               scope: 'history',
               beforeTokens: before,
               afterTokens: estimateMessagesTokens(compacted),
+              fallback: fallback,
             ),
           );
         }
@@ -1725,12 +1788,18 @@ class Agent implements HelperAgent, TaskAgent {
               tools: learning!.tools.keys.toList(),
             ),
       images: images.isNotEmpty ? images : null,
-      // No file now, but one in an earlier turn: the model is told, or it answers about a
-      // picture it only read the name of.
-      attachmentsNote:
-          images.isEmpty && history.any((m) => m.role == 'user' && hasAttachedMark(m.content))
-          ? noAttachmentNote
-          : null,
+      messageNote: _messageNoteOf([
+        // No file now, but one in an earlier turn: the model is told, or it answers about a
+        // picture it only read the name of.
+        images.isEmpty && history.any((m) => m.role == 'user' && hasAttachedMark(m.content))
+            ? noAttachmentNote
+            : '',
+        opts.byVoice == true ? spokenRequestNote : '',
+        switch (opts.readAloudUpTo) {
+          final heard? => readAloudNote(heard),
+          null => '',
+        },
+      ]),
     );
     // Memory is text: an image is remembered by its name, not its pixels.
     if (resumed == null) {
@@ -1915,6 +1984,14 @@ class Agent implements HelperAgent, TaskAgent {
       }
 
       var done = <String>[...?resumed?.done];
+      // Without a summary the older entries are shortened for this run's calls alone: `done`, and
+      // the checkpoint with it, keeps them whole.
+      ({String entry, int from})? shortened;
+      List<String> sentLog() {
+        final s = shortened;
+        return s == null ? done : [s.entry, ...done.sublist(s.from)];
+      }
+
       final findings = <String>[...?resumed?.findings];
       var remaining = List.of(resumed?.remaining ?? planned.plan.steps);
       var iter = resumed?.iterations ?? 0;
@@ -2263,7 +2340,7 @@ class Agent implements HelperAgent, TaskAgent {
               step,
               stepNo,
               total,
-              done,
+              sentLog(),
               StepAttempt(calls: calls),
             );
             bumpUsage(out.usage, 'execute');
@@ -2295,7 +2372,7 @@ class Agent implements HelperAgent, TaskAgent {
                   step,
                   stepNo,
                   total,
-                  done,
+                  sentLog(),
                   StepAttempt(tier: tier, calls: calls, earlier: earlier.isEmpty ? null : earlier),
                 );
                 bumpUsage(out.usage, 'execute');
@@ -2365,7 +2442,8 @@ class Agent implements HelperAgent, TaskAgent {
               if (c.ok &&
                   !isReplayedToolOutput(c.output) &&
                   (c.name == spawnSubagentTool ||
-                      (!builtinNames.contains(c.name) && baseTools[c.name]?.readOnly != true)))
+                      (!builtinNames.contains(c.name) &&
+                          !isReadOnlyCall(baseTools[c.name], c.input))))
                 WriteCall(c.name, c.input),
           ], List.of(writes.open));
           stepResult = StepResult(
@@ -2418,19 +2496,41 @@ class Agent implements HelperAgent, TaskAgent {
         }
 
         if (cfg.compaction.auto) {
-          final before = estimateTokens(done.join('\n'));
+          final before = estimateTokens(sentLog().join('\n'));
+          // What the log may take: the threshold minus the fixed prompt and the transcript.
+          final around = fixed + estimateMessagesTokens(history);
+          final from = math.max(0, done.length - cfg.compaction.keepRecentSteps);
+          final kept = estimateTokens(done.sublist(from).join('\n'));
+          final most = summaryTokens(config, cfg.compaction.contextWindowTokens);
           final threshold = minus(
-            cfg.compaction.thresholdTokens,
-            fixed + estimateMessagesTokens(history),
+            reachableThreshold(
+              automaticThreshold(ctx.raw, cfg.compaction),
+              cfg.compaction.thresholdTokens,
+              // The log is folded after any step: room for the summary, and for as many new steps
+              // before the next one is due.
+              around + kept + 2 * most,
+              estimateTokens(done.join('\n')) - kept,
+              most,
+            ),
+            around,
           );
           if (before > threshold) {
+            var fallback = false;
+            final summary = summaryCallOptions(config, cfg.compaction.contextWindowTokens);
             final compacted = await compactSteps(
               done,
               summaryModel,
               threshold,
               CompressOptions(
                 keepRecent: cfg.compaction.keepRecentSteps,
-                summaryMaxTokens: cfg.budgets.compaction,
+                summaryMaxTokens: summary.summaryMaxTokens,
+                defaultMaxTokens: summary.defaultMaxTokens,
+                thinkingMaxTokens: summary.thinkingMaxTokens,
+                reasons: summary.reasons,
+                onReasoned: summary.onReasoned,
+                skipModel: summaryFailed,
+                onSummaryFailed: () => summaryFailed = true,
+                onFallback: () => fallback = true,
                 maxInputTokens: summaryInputTokens,
                 timeoutMs: cfg.chatTimeoutMs,
                 abortSignal: opts.signal,
@@ -2438,12 +2538,17 @@ class Agent implements HelperAgent, TaskAgent {
               ),
             );
             if (!identical(compacted, done)) {
-              done = compacted;
+              if (fallback) {
+                shortened = (entry: compacted.first, from: done.length - (compacted.length - 1));
+              } else {
+                done = compacted;
+              }
               emit(
                 ContextCompactedEvent(
                   scope: 'trace',
                   beforeTokens: before,
-                  afterTokens: estimateTokens(done.join('\n')),
+                  afterTokens: estimateTokens(sentLog().join('\n')),
+                  fallback: fallback,
                 ),
               );
             }
@@ -2483,7 +2588,7 @@ class Agent implements HelperAgent, TaskAgent {
           // is not a closed question.
           final quick = byUser || byAnswer
               ? null
-              : await decideReplanWithDecisionModel(ctx, text, done, [
+              : await decideReplanWithDecisionModel(ctx, text, sentLog(), [
                   for (final s in remaining) s.description,
                 ], (u) => bumpUsage(u, 'decision'));
           final decision =
@@ -2491,7 +2596,7 @@ class Agent implements HelperAgent, TaskAgent {
               await decideReplan(
                 ctx,
                 text,
-                done,
+                sentLog(),
                 [for (final s in remaining) s.description],
                 newUpdates: fresh,
                 answered: byAnswer,
@@ -2623,7 +2728,7 @@ class Agent implements HelperAgent, TaskAgent {
           final synth = await synthesizeAnswer(
             ctx,
             text,
-            done,
+            sentLog(),
             findings: findings,
             // What the run changed, from its own calls: an answer never claims a file nobody
             // wrote (a graph's nodes say what they did themselves).
@@ -2653,31 +2758,37 @@ class Agent implements HelperAgent, TaskAgent {
       await rememberTurn(summary);
       result.finalText = summary;
 
-      if (memory != null && (byTokens ? cfg.compaction.auto : cfg.compressAfterChars > 0)) {
+      // A run whose summariser wrote none has nothing to store: the next run tries again.
+      final store = byTokens ? cfg.compaction.auto : cfg.compressAfterChars > 0;
+      if (memory != null && store && !summaryFailed) {
         try {
           final transcript = await memory.load(sessionId);
           final before = estimateMessagesTokens(transcript);
+          var fallback = false;
+          final summary = summaryCallOptions(config, cfg.compaction.contextWindowTokens);
           final compacted = await compressHistory(
             transcript,
             summaryModel,
-            byTokens
-                ? CompressOptions(
-                    thresholdTokens: minus(cfg.compaction.thresholdTokens, fixed),
-                    keepRecent: cfg.compaction.keepRecentTurns,
-                    summaryMaxTokens: cfg.budgets.compaction,
-                    maxInputTokens: summaryInputTokens,
-                    timeoutMs: cfg.chatTimeoutMs,
-                    abortSignal: opts.signal,
-                    onUsage: (u) => bumpUsage(u, 'compact'),
-                  )
-                : CompressOptions(
-                    maxChars: cfg.compressAfterChars,
-                    timeoutMs: cfg.chatTimeoutMs,
-                    abortSignal: opts.signal,
-                    onUsage: (u) => bumpUsage(u, 'compact'),
-                  ),
+            CompressOptions(
+              // The share of the window, as it stands: nothing is sent now, and the next run
+              // judges what it sends at its start, with its own thinking.
+              thresholdTokens: byTokens ? minus(cfg.compaction.thresholdTokens, fixed) : null,
+              keepRecent: byTokens ? cfg.compaction.keepRecentTurns : null,
+              maxInputTokens: byTokens ? summaryInputTokens : null,
+              maxChars: byTokens ? null : cfg.compressAfterChars,
+              summaryMaxTokens: summary.summaryMaxTokens,
+              defaultMaxTokens: summary.defaultMaxTokens,
+              thinkingMaxTokens: summary.thinkingMaxTokens,
+              reasons: summary.reasons,
+              onReasoned: summary.onReasoned,
+              onFallback: () => fallback = true,
+              timeoutMs: cfg.chatTimeoutMs,
+              abortSignal: opts.signal,
+              onUsage: (u) => bumpUsage(u, 'compact'),
+            ),
           );
-          if (!identical(compacted, transcript)) {
+          // The run is over: a fallback has nothing left to shorten.
+          if (!identical(compacted, transcript) && !fallback) {
             await memory.replace(sessionId, compacted);
             emit(
               ContextCompactedEvent(
@@ -2736,7 +2847,15 @@ RunOptions _withSignal(RunOptions o, AbortSignal signal) => RunOptions(
   thinking: o.thinking,
   toolApprovalMode: o.toolApprovalMode,
   context: o.context,
+  byVoice: o.byVoice,
+  readAloudUpTo: o.readAloudUpTo,
 );
+
+/// What the stages are told of the message, a line each; null when there is nothing to tell.
+String? _messageNoteOf(List<String> notes) {
+  final note = notes.where((n) => n.isNotEmpty).join('\n');
+  return note.isEmpty ? null : note;
+}
 
 /// `splitComplexityTag` with the parse module's shape.
 ({String description, String? complexity}) splitComplexityTagOf(String step) {

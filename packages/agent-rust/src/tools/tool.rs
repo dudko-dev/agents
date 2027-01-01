@@ -93,6 +93,13 @@ pub struct AgentTool {
     pub(crate) sandbox_files: bool,
     /// Set by `create_file_tools`: what the tool does and on which file system.
     pub(crate) file_binding: Option<crate::files::FileToolBinding>,
+    /// Set on `web_fetch`: what the gate is told of one call (`CallConsent`).
+    pub(crate) call_consent: Option<crate::tools::approval::CallConsentOf>,
+    /// Set on `web_fetch` under `egress.ask`: it asks about sites.
+    pub(crate) site_consent: Option<crate::tools::site_consent::SiteConsent>,
+    /// Input keys `input_schema` does not offer but `execute` must see, so that a call that
+    /// sends them is refused rather than made without them.
+    pub(crate) keeps: &'static [&'static str],
 }
 
 impl std::fmt::Debug for AgentTool {
@@ -129,6 +136,30 @@ impl AgentTool {
         self.to_model_output = Some(Arc::new(move |args| Box::pin(f(args))));
         self.model_output_final = false;
         self
+    }
+
+    /// The input a call runs with: what the schema offers, and what the tool must still see.
+    pub(crate) fn stripped(&self, input: Value) -> Value {
+        let kept: Vec<(&str, Value)> = self
+            .keeps
+            .iter()
+            .filter_map(|key| input.get(key).map(|v| (*key, v.clone())))
+            .collect();
+        let mut out = strip_unknown(&self.input_schema, input);
+        if let Some(object) = out.as_object_mut() {
+            for (key, value) in kept {
+                object.insert(key.to_string(), value);
+            }
+        }
+        out
+    }
+
+    /// Whether this call changes nothing: the tool's word on it, else its mark.
+    pub(crate) fn reads_only(&self, input: &Value) -> bool {
+        self.call_consent
+            .as_ref()
+            .and_then(|own| own(input).read_only)
+            .unwrap_or(self.read_only)
     }
 
     /// What the model is shown of `args.output`: the tool's `to_model_output`, or the result as
@@ -190,6 +221,9 @@ where
         sandbox: false,
         sandbox_files: false,
         file_binding: None,
+        call_consent: None,
+        site_consent: None,
+        keeps: &[],
     }
 }
 
@@ -314,7 +348,7 @@ pub async fn dispatch(
                 format!("invalid args for \"{}\": {problem}", action.tool),
             );
         }
-        input = strip_unknown(&t.input_schema, input);
+        input = t.stripped(input);
     }
     let ctx = ToolCallContext {
         tool_call_id: tool_call_id.unwrap_or_else(|| format!("prompted-{}", action.tool)),

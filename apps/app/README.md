@@ -53,16 +53,18 @@ a model of your own - and ask.
   nothing new. A search sends the query only, never the conversation; the results show under the
   step and the answer cites them (see "Web search").
 - **Voice** (Settings → Voice): dictation - the mic in the message box: speak, the words land in
-  the box to edit -, voice messages (recorded, sent as audio, turned into text before the
-  assistant reads them) and a **Listen** button on each answer (this device's voices by default,
+  the box to edit -, a **Listen** button on each answer (this device's voices by default,
   or a provider's - or [a voice of your own](#a-voice-of-your-own-your-server-your-consent) on your
-  own server). Speech to text through a provider you connected that has it (Google, OpenAI,
+  own server) and two hands-free modes, each with its own button under the message box:
+  [turn by turn](#voice-turn-by-turn) (the chat, spoken: what you say is sent as your message and
+  the answer is read to you) and [a conversation](#a-conversation-by-voice) (you talk, and may
+  talk over it). Speech to text through a provider you connected that has it (Google, OpenAI,
   OpenRouter, Cloudflare AI Gateway), with its key, or [on this device](#models-on-this-device) - Whisper, up to large v3
   turbo on the graphics chip (WebGPU); see "Voice". A model you chose that is not on this device
   yet is never replaced by another: the chat says what is off until it is downloaded and leads to
   Settings → Voice. When you ask the assistant to transcribe an audio file with a model other than
   the one in Settings, it uses it only when you named it or picked it in its question.
-  A **conversation by voice** (off until you turn it on) lets you talk to the chat hands-free; see
+  A **conversation by voice** (on unless you turn it off) lets you talk to the chat hands-free; see
   "A conversation by voice".
 - **Remembers between chats** (Settings → Memory, on unless you turn it off): the assistant keeps
   its own memory on this device and writes it itself - short notes on what will help later (your
@@ -84,7 +86,8 @@ a model of your own - and ask.
   without authorization, with headers, or with a sign-in (OAuth) - see "MCP servers".
 - **Installable** (PWA): opens offline (answers need the network), in 33 languages - also on a
   connection that is up but does not answer. A new version is taken by itself; while something
-  would be lost by it (an answer being written, a draft, a typed field, a recording, a download) it
+  would be lost by it (an answer being written, a draft, a typed field, a recording, a voice mode
+  switched on, a download) it
   says "A new version of the app is ready" and waits, or goes on **Reload**.
 - **Terms and support**: the start screen and Settings → App and data say what the app is (free,
   open source, provided as is, with no warranty) and link the site's
@@ -350,7 +353,7 @@ How to start each server for the app, as each server's documentation has it:
 ### Chat on this device
 
 Settings → Providers → **Chat on this device** (also on the start screen): a chat model of
-[WebLLM](https://github.com/mlc-ai/web-llm)'s catalogue (`@mlc-ai/web-llm` 0.2.89, Apache-2.0),
+[WebLLM](https://github.com/mlc-ai/web-llm)'s catalogue (`@mlc-ai/web-llm` 0.2.89),
 run in this browser on the device's GPU through WebGPU, in a Web Worker of the app's - no key,
 no server of yours, and the model makes no request during a chat. It is not the **On this
 device** choice of search by meaning and speech to text ([Models on this
@@ -690,7 +693,8 @@ Not offered: Anthropic, DeepSeek and Kimi have no embedding API.
 
 ## Models on this device
 
-Search by meaning and speech to text (dictation, voice messages) can run **on this device**
+Search by meaning and speech to text (dictation, voice turn by turn, audio files you attach) can
+run **on this device**
 instead of at a provider (a chat model on the device is another provider: [Chat on this
 device](#chat-on-this-device)): Settings → Memory, "Provider" → **On this device**, and Settings →
 Voice, "Recognised by" → **On this device**. Your recordings and the text of your files and chats
@@ -767,8 +771,8 @@ says them). It reads 31 languages in ten voices of its own on the CPU (no phonem
 sent); choose **On this device** in Settings → Voice's "Read by" and pick it (downloaded first,
 after its consent), then one of its voices. A language it does not have is read by the device's
 voice, and the chat says so once. **Kokoro-82M** reads English only, in its 28 American and British voices; any other language is
-read by the device's voice. Its phonemes come from misaki-js (Apache-2.0, a JavaScript port of
-Kokoro's own G2P): no eSpeak NG and no GPL code anywhere. Its
+read by the device's voice. Its phonemes come from misaki-js, a JavaScript port of Kokoro's own
+G2P. Its
 phoneme data (27 MB) comes from this site with its first reading and is kept for offline use while
 Kokoro is on the device. **Qwen3-TTS 0.6B** reads ten languages (English, Chinese, Japanese,
 Korean, German, French, Russian, Portuguese, Spanish, Italian) in its nine voices; it runs on the
@@ -993,21 +997,19 @@ declaration is `src/agent/self-settings.ts`.
 
 ## Voice
 
-Settings → Voice: three switches, each on by default, and a conversation by voice, off by default;
-what each sends where.
+Settings → Voice: speech to text, dictation, read aloud and the two voice modes; what each sends
+where. The top of the conversation's block says what each mode runs on.
 
 - **Dictation** - the mic in the message box. Tap it (the browser asks for the microphone the
   first time), speak, tap again: the recording goes to the provider that turns speech into text,
   with your key, and the words land in the box to edit before you send. Nothing is recorded
   before the tap, and the microphone is let go the moment you stop (the browser's red dot goes
   away). The recording is not kept anywhere.
-- **Voice messages** - the waveform button beside "+": record, then **Attach** (or discard). The
-  recording is sent as an audio file; the same provider turns it into text before the assistant
-  reads it (the audio never reaches the chat model), the chat plays it and shows its transcript,
-  and the file is kept in your files (`/attachments/`) like any attachment. A message and its
-  pictures share the run's four media calls. The message shows the recording alone - a player with its length,
-  no text - and the chat is named by what you said once it is transcribed ("Voice message" until
-  then).
+- **Audio files** - attach one like any file: the same provider turns it into text before the
+  assistant reads it (the audio never reaches the chat model), the chat plays it and shows its
+  transcript, and the file is kept in your files (`/attachments/`) like any attachment. A message
+  and its pictures share the run's four media calls. A message of audio alone shows its player,
+  no text, and names the chat by what is said in it once that is written down.
 - **Read aloud** - a **Listen** button under each answer, with Pause / Resume / Stop; one answer
   at a time. The answer is read as words: no Markdown marks, a link as its text, and a code block
   is not spelled out (it is said that there is one). By default with **this device's voices**:
@@ -1046,17 +1048,46 @@ setting says so; it is never the default.
 
 On an iPhone Safari records AAC in MP4 (`audio/mp4`), and the app sends it as such.
 
+### Voice turn by turn
+
+The waveform button under the message box, in the ordinary chat. It needs speech to text (any of
+the above, or on this device) and a reader (the device's voices count); without speech to text it
+says what is missing and leads to the setting. It asks once per chat, naming what recognises speech
+and what reads.
+
+- You speak; a pause ends the phrase. After 2 seconds (**Cancel**, or **Send now**) it goes to the
+  chat as your message, marked for the assistant as said aloud. The assistant works as in the chat,
+  with the microphone closed.
+- The answer is read aloud, whether or not the **Listen** button is switched on. While it is read
+  the microphone is closed, so that a loudspeaker is not taken for you: the stop button ends the
+  reading, and it listens. **Interrupt the reading by voice** (Settings → Voice, off by default) is
+  for headphones: your words then stop the reading, and the words being read are taken for their
+  echo and dropped.
+- A reading you stop keeps the whole answer: a mark says where you stopped listening, and **Finish
+  reading** (or saying so) reads on from there. The next message tells the assistant how far you
+  heard.
+- A request for approval can be answered "yes" or "no" aloud, or in its card; a spoken word never
+  allows anything "always". With **Strict spoken approval** it takes a press.
+- Typing pauses the mode; sending, or **Continue**, goes on. The button switches it off; so do a
+  chat change, another screen, and the conversation's silence and length limits. Autopilot and the
+  limits are those set for conversations.
+- The screen is kept awake while it is on, where the browser can.
+
+It differs from a conversation by voice: here nothing talks but the chat's own answer, one side at
+a time, and every word you say is a message of the chat. A conversation has a voice of its own that
+answers at once, can be talked over, and tells what was said to it from other talk.
+
 ### Your voice on this device
 
 Settings → Voice → **Your voice on this device** (only where the browser gives WebGPU a graphics
-chip): download **Chatterbox** (Resemble AI's, MIT; onnx-community's ONNX, 1.4 GB; its consent says
+chip): download **Chatterbox** (Resemble AI's; onnx-community's ONNX, 1.4 GB; its consent says
 the size, where it comes from and that it speaks English only), then record or choose a short clip
 of your own voice - under the same one instruction line as below ("Use only your own voice, or one
 whose speaker has allowed you to copy it") - name it and **Make the voice**. The clip is KEPT in this
 browser (it is what the voice is made of), is never sent anywhere, and is deleted with the voice.
 Under Read aloud choose **Your voice on this device**: Listen then reads English answers in it, on
 the graphics chip, in the app's GPU worker; any other language is read by the device's voice, and
-the chat says so once. Its text tokenizer is plain character BPE - no phonemizer (no eSpeak, GPL).
+the chat says so once. Its text tokenizer is plain character BPE - no phonemizer.
 The browser path has no watermark (Resemble's own package adds its PerTh watermark; this ONNX path
 cannot). On a software WebGPU adapter it is far too slow to use. A piece of an answer is stopped after three minutes and five seconds a character.
 
@@ -1079,7 +1110,7 @@ that can):
 
 The rules, each in the code and tested:
 
-- **In the chat.** Record a voice message (or attach an audio file) and ask in so many words -
+- **In the chat.** Attach an audio file of yourself and ask in so many words -
   "make my voice from this". The assistant's `make_voice` takes ONLY a recording or audio file you
   attached or recorded in that chat, unchanged since you sent it: audio a tool made, a web page,
   an MCP server, a file the assistant fetched or wrote, a recording of another chat - all refused,
@@ -1113,7 +1144,9 @@ voices by name only.
 
 ### A conversation by voice
 
-Settings → Voice → **Conversation**, off by default: the chat gets a **Voice conversation** button.
+Settings → Voice → **Conversation**, on by default: wherever a way below can work, the message box
+has a **Voice conversation** button - the round button at its end while the box is empty, Send again
+once you type or attach something - and the command `/voice`.
 You talk, the assistant answers aloud, and what you ask for becomes ordinary messages of the chat.
 Its code is the library's controller and screen (`@dudko.dev/agent-web-ui/voice-session`,
 `@dudko.dev/agent-web-react/voice`), loaded as its own chunk once the switch is on
@@ -1135,13 +1168,30 @@ no sound.
 - **For the assistant or not**: it acts on what is said to it; a quick model tells (Google's voice
   model when streaming). Other talk shows as heard, with a button to send it, and is no message.
 - **Its name** (optional) is how you can call it.
+- **Several things at once** (on by default): up to 3 of your requests are worked on in the
+  background while you go on talking (one at a time with a chat model on the device). A list on the
+  screen shows each, with Stop. Ask how one is going, correct it or stop it by voice; asked again
+  for one that is not done, it goes on with that one. You hear of each that is over, once. A task asks before it changes something, as the autopilot below says. It
+  belongs to the chat you asked in: it goes on after the conversation ends and when you open another
+  chat, while the app is open (a conversation in that other chat asks before its changes, on
+  autopilot too), and deleting its chat, also in another tab, stops it. So does what ends an answer
+  being written: removing a key or an MCP server, switching a server off, restoring a backup and
+  deleting everything, which ask first. Closing the page asks first, and an update of the app
+  waits. Switched off: one thing at a time.
+- **Token budget of the tasks**: 1,000,000 tokens for all tasks of one conversation by default, from
+  250,000 to no limit. When it is used up they end early, and you are asked, aloud and on the
+  screen, whether to go on with a new one. The next conversation has a new one too, unless a task
+  from before still goes or that question was not answered. Another number set in Settings counts at
+  once, also for the tasks that go. What tasks use is in the chat's token count.
+- **Talking over it**: you can, except over its very first sentence, while the device learns to
+  keep its own voice out of the microphone.
 - **It ends** by the End button, a chat change, opening another screen, or after the silence limit
   (3 minutes by default) and the length limit (30 minutes). Closing the page asks first while the
   microphone is on, and an update of the app waits for the conversation to end.
-- **Autopilot in conversations** (on by default): actions run without questions, and the ones that
-  cannot be undone are announced first - "stop" holds one, and any speech pauses it. A chat that
-  asks about changes gets a warning before the first such conversation; a chat stricter than that
-  keeps its strictness. **Strict spoken approval** (off by default) asks you to say a code.
+- **Autopilot in conversations** (on by default): actions run without questions, also ones that
+  cannot be undone, such as sending a message or deleting something on a server. "Stop" stops what
+  has not run yet. A chat that asks about changes gets a warning before the first such
+  conversation; a chat stricter than that keeps its strictness. **Strict spoken approval** (off by default) asks you to say a code.
   Approvals the assistant reads aloud are answered by your voice or a tap, never by the model; the
   model that reads your answer gets your answer alone.
 - The assistant cannot change these settings (`app_settings` does not declare them).
@@ -1157,7 +1207,7 @@ one WebSocket origin is Google's, for a streamed conversation; `https:` does not
 The audio worklets of a conversation are files of the app (`src/voice-chat/worklets/`), so
 `script-src` needs no `blob:`. Everything else is strict (`script-src
 'self' 'wasm-unsafe-eval'`, `form-action 'none'`, …). `media-src blob:`: audio the app holds (a
-recording, a voice message, a provider's reading) is played from an object URL; no host, no
+recording, an audio file, a provider's reading) is played from an object URL; no host, no
 `data:`. `frame-src` has ONE source: `https://agent-demo-apps.dudko.workers.dev`, the sandbox page
 a server's app runs behind - another site, so an app never runs on agent.dudko.dev. Nothing else
 can be framed, and an HTML preview keeps its own `frame-src 'none'`.
@@ -1207,10 +1257,11 @@ left the listing, or whose provider was disconnected, falls back to Auto.
 ### How hard it thinks
 
 The same menu starts with the thinking level, shown under the model on the chip. **Default**
-changes nothing: each model thinks as its fine settings say (below), or as its provider does by
-default. Any other level - **No thinking**, **Low**, **Medium**, **High**, and where the models
-take them **Extra high** and **Max** - is used by every role of every chat until you pick Default
-again; the models' own thinking settings wait meanwhile.
+changes nothing: each role thinks as its own level says (**A thinking level per role**, below),
+else as its model's fine settings say, or as its provider does by default. Any other level -
+**No thinking**, **Low**, **Medium**, **High**, and where the models take them **Extra high** and
+**Max** - is used by every role of every chat until you pick Default again; the roles' and the
+models' own thinking settings wait meanwhile.
 
 Only levels that mean something for the models in use are offered:
 
@@ -1223,6 +1274,19 @@ Only levels that mean something for the models in use are offered:
 A level you picked that the models you switch to do not offer is not sent: the run thinks as
 with Default, and the chip says so ("Default (Max not available for these models)"). Your choice
 is kept, and comes back when you return to models that take it.
+
+### A thinking level per role
+
+The Smart and the Balanced cards (Settings → Models → the "In use" card's Models) each have
+**Thinking**: **Auto** (nothing of its own), **Off**, **Low**, **Medium**, **High**, and **Extra
+high** / **Max** where the role's model takes them. A role's level is used for its stages only
+(Smart: the plan, its revisions and the answer; Balanced: the steps), over its model's fine
+setting, and waits while the model menu's level is not Default. Off on a model that cannot stop
+thinking asks for the least it can. The level stays with the role when its model changes; one the
+new model lacks runs as High, and the card shows it. A model on this device takes none: the
+control is off and says so. Kept as `settings.roleTuning`
+(`{ smart?: { thinking }, medium?: { thinking } }`), and carried by the backups of this app and of
+the Flutter app. The assistant cannot change it.
 
 ## Models of several providers
 
@@ -1291,7 +1355,7 @@ Decisions, one picker:
 - **A model of your own server** that returns token logprobs (llama.cpp, vLLM): the question as
   a lettered choice cut to one token, the probabilities read from the letters. A server that
   returns no logprobs is said once in the run and not asked again.
-- **On this device**: a multilingual zero-shot classifier (mDeBERTa-v3 XNLI, MIT, about 340 MB),
+- **On this device**: a multilingual zero-shot classifier (mDeBERTa-v3 XNLI, about 340 MB),
   downloaded once after a consent that names its size, pinned and checked by size and SHA-256,
   run on WebAssembly in a worker - nothing is sent. Picked before it is here, it downloads in
   place and is used once it is ready; Cancel keeps what was chosen. It is a weaker judge: its
@@ -1424,21 +1488,21 @@ field focused).
 | Field | Auto | Bounds |
 | --- | --- | --- |
 | Context window (tokens) | what the provider lists ("from the provider"); for one of your servers that lists none, 4,096 ("assumed") - set the window it was started with; a model on this device: the window it is loaded with, not set here | 2,048 - 10,000,000; a cloud model is never given more than its listed window (a larger one is said and the listed one used) |
-| Thinking | nothing asked - the model's own default (Claude 5, GPT-5, Gemini 2.5+ and the like think by default); Off, Low, Medium, High, Extra high and Max where the model takes them (as in the model menu; kept from a model that did, it is sent as High), or a token budget (Anthropic and Gemini take an exact one; others think at High) - thinking is paid for as output. Used while the model menu's thinking level is Default. Not offered for a model on this device | a budget 1,024 - 128,000; one that leaves no room under the output cap is dropped for High, and said |
+| Thinking | nothing asked - the model's own default (Claude 5, GPT-5, Gemini 2.5+ and the like think by default); Off, Low, Medium, High, Extra high and Max where the model takes them (as in the model menu; kept from a model that did, it is sent as High), or a token budget (Anthropic and Gemini take an exact one; others think at High) - thinking is paid for as output. Used while the model menu's thinking level is Default and the role it plays has no level of its own. Not offered for a model on this device | a budget 1,024 - 128,000; one that leaves no room under the output cap is dropped for High, and said |
 | Output cap of one call | a share of the window (about 3,000 for an answer and 1,200 for a step at 128k), none while the model thinks | 256 - 1,000,000; above the run's window the window is used, and said |
 | Tool calls | what the provider (or your server's form) says: natively, or through instructions | - |
 
 The window and the tool way change what the roles and the chat's lists know of the model (a
 smaller window compacts sooner, and a chat moved to it is summarised to fit); thinking and the cap
-go to the stages the model runs (planner and answer: the Smart role's model; steps and revisions:
-the Balanced one's).
+go to the stages the model runs (plan, revisions and answer: the Smart role's model; steps: the
+Balanced one's).
 
 **The agent's** - Settings → Models → **Advanced** (collapsed):
 
 | Setting | Auto | Bounds |
 | --- | --- | --- |
 | Compact long conversations | on | on / off (off: a long chat stops once it no longer fits, and nothing is summarised to fit a smaller model) |
-| Compact at (% of the window) | 85 % | 50 - 95 |
+| Compact at (% of the window) | 85 %, earlier where the next answer would not fit after it (a small window, deep thinking) | 50 - 95 |
 | Who writes the summaries | the model that writes the answers | any connected chat model |
 | Steps in a plan | 8 | 1 - 30 |
 | Steps run per answer | 8 | 1 - 50 |
@@ -1501,6 +1565,29 @@ referrer and without following redirects, so only a site that allows cross-origi
 answers. A search's results are not cut to these sites. With a small context window (16,384
 tokens or fewer) the tool is left out. In the Chrome extension a site set to Deny is refused too.
 The assistant cannot turn it on or change the list.
+
+**Sites with keys** - for a service that asks for a token or an API key. On a site of the list
+tap **Add a key**, or use **Add a site with a key** (the site then appears in the list by itself).
+You give a Bearer token or headers of your own, for up to 20 sites with up to 20 headers each.
+The site's row shows the names of its headers and, when writing is on, "Can change data". A stored
+value is never shown again: an empty field keeps it, a new one replaces it. Removing such a site
+asks first and deletes its key; the only allowed site stays on the list, without the key.
+
+- Only headers are sent, with each request to that exact host over `https`: not to a subdomain or
+  another port, and a redirect is not followed.
+- The assistant does not see a value. It is told which sites it has access to, and a value of 8
+  characters or more that an answer repeats is hidden before the assistant reads it.
+- Only you set a site up: no tool, chat or settings change by asking does it.
+- The assistant only reads until you switch on **Allow changing data** for the site. Then POST,
+  PUT, PATCH and DELETE follow the approvals: "Ask" and "Ask always" ask first, with a card that
+  shows the address, what will be sent and the names of the headers; "Read only" refuses; "Auto"
+  sends without asking.
+- The browser's limit: the page makes the request itself, so the service has to accept requests
+  from a browser (CORS). When one does not answer, the chat says so. In the Chrome extension a site
+  you have allowed the extension on works too.
+
+The values are in the encrypted vault, with the model keys. With reading sites off, or with a
+small context window, nothing is sent.
 
 **Questions to you** is `ask_user`: the assistant can check with you, with buttons, when it is
 missing something. Off, it goes on with the most reasonable reading.
@@ -1569,9 +1656,11 @@ the start screen, or in Settings → App and data) and pick the file.
 | Memory | the assistant's notes and its lessons, as data - not under the passphrase (see "Memory") |
 | Files | the workspace, when "Include files" is ticked (the default); up to 512 MB together, as "Download all" |
 | Your servers | their list - each one's id and name - is in the settings; their addresses and forms with the keys (below) |
-| Keys | ONLY with a passphrase: every connected provider's key (and region), each of your servers' form with its key and extra headers, and the MCP header values |
+| Sites with keys | their list is in the settings - the site, the header names, whether changes are allowed; the values with the keys (below) |
+| Keys | ONLY with a passphrase: every connected provider's key (and region), each of your servers' form with its key and extra headers, the MCP header values and the values of the sites' headers |
 
 Not in it: the search index of your files and chats - it is built again from them after a restore.
+The Flutter app restores such a backup, its sites with keys included.
 
 - **Without a passphrase the file holds no key at all**, and the dialog says so: after a restore
   you enter the keys again.
@@ -1594,7 +1683,9 @@ A part that fails a check is left out whole and said so; the rest can still be r
 
 - **Keys** need the backup's passphrase. A wrong one is refused and nothing at all is written.
   The keys go into this copy's encrypted vault exactly as a key typed into the key form does. A
-  provider already connected here keeps its own key.
+  provider already connected here keeps its own key, and so does a site with a key. A site's
+  values go only to a site that is here with the same headers: restore the settings with them. A
+  site restored without its values says "Key missing".
 - **Chats** are merged by id: of two copies of one chat, the one updated later stays. The model
   remembers a restored chat as its transcript (what you can read).
 - **Files** never replace yours: a name that is taken gets a free one beside it
@@ -1605,7 +1696,12 @@ A part that fails a check is left out whole and said so; the rest can still be r
 - **Memory** is added to what is here: a note kept already is not added twice, a lesson of a name
   kept here stays as it is here, and when the notes or the lessons are full the rest is left out
   and counted.
-- **Settings** and **model choices** are the backup's.
+- **Settings**: every setting the backup sets replaces the one here; a setting it does not set
+  stays as it is - one added after the backup was made, one left out of the file because nothing
+  was chosen, one the Flutter app does not have - so a restore resets nothing and loosens nothing
+  the file says nothing of. The models' fine settings are laid over the ones here, a model's
+  whole, so a model the backup does not name keeps its own.
+- **Model choices** are the backup's.
 
 **A backup of the Flutter app** (AI Agent by dudko.dev on Android, iOS, the desktop and the
 web; its format `agent.dudko.dev/flutter-demo-backup`, version 1)
@@ -1617,7 +1713,8 @@ whole. A Flutter backup of a newer version is refused in words.
 | Flutter app | Here |
 | --- | --- |
 | Chats | the same records; a chat with the agent on a server comes back as a plain chat |
-| Settings | the same switches (helpers → helpers, learning → memory, its dictation by the platform → the browser's recognition), the thinking level, the language, its look (Standard, Glass, Paper, High contrast), the search, speech, read-aloud, picture and search-by-meaning providers with their models as roles, the run's limits, its skills switched off |
+| Sites with keys | the same records; their header values with the keys, under the passphrase |
+| Settings | the same switches (helpers → helpers, learning → memory, its dictation by the platform → the browser's recognition), the thinking level and the roles' own levels, the language, its look (Standard, Glass, Paper, High contrast), the search, speech, read-aloud, picture and search-by-meaning providers with their models as roles, the run's limits, its skills switched off |
 | Model choice | its cloud provider is the chat's; "Your server" becomes one of your servers (named by its host), its address and key with the keys - only an address this app may call (https, or plain http on this computer); which of a server's models are in use comes with it |
 | Skills | your own; one named as a built-in skill here is left out |
 | MCP servers | the list, a tool's rule by the tool's own name; a server over the older HTTP+SSE transport is left out |
@@ -1683,7 +1780,9 @@ without a reload:
   tab is found by the other's search. A server removed in one tab is disconnected in
   the others; its headers stay in the encrypted vault and nowhere else.
 - **"Delete everything" or "Restore from a backup"** in one tab: the other tabs start again at
-  once (and say why), so none of them writes back what was deleted or replaced.
+  once (and say why), so none of them writes back what was deleted or replaced. A deletion that a
+  tab still holds up is said after a few seconds ("Try again"), and the app starts over only once
+  everything is gone.
 
 What crosses between tabs is which thing changed, never what it changed to: no key, no header,
 no message, no file. Any page of the site could send such a notice; a tab only reads its own
@@ -1705,3 +1804,9 @@ decrypt the vault (the non-extractable key stops copying the key material, not a
   an MCP server's own UI runs on a separate sandbox host.
 - Should the app ever move to an origin of its own, you would export your data, enter your keys
   again and reinstall the app.
+
+## License
+
+MIT © Siarhei Dudko, except the two converters named at the top of this page. Third-party
+parts have licences of their own, among them `@mlc-ai/web-llm` and misaki-js (Apache-2.0). A model
+you download has a licence of its own, which its consent names.

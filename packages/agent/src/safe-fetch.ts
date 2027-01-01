@@ -4,6 +4,19 @@ import https from 'node:https'
 import { isIP } from 'node:net'
 import { Readable, Transform } from 'node:stream'
 import zlib from 'node:zlib'
+import type { EgressSite, SiteRunSource } from './site-consent.ts'
+import {
+  createSiteMasker,
+  resolveSiteKeys,
+  SITE_WRITE_METHODS,
+  SITE_WRITE_UNKNOWN,
+  siteSecrets,
+  type IEgressSiteHeaders,
+  type SiteHeaderList,
+  type SiteKeys,
+  type SiteMasker,
+  type SiteSecret,
+} from './site-keys.ts'
 
 // A fetch that is safe to hand to a model.
 //
@@ -27,6 +40,11 @@ import zlib from 'node:zlib'
 //
 // What it does not do: it is not a sandbox for what the fetched TEXT says - that is still data
 // the model reads. A host that is allowed is trusted to be reached.
+//
+// `siteHeaders` (off by default): access the operator set up for one site. The headers are added
+// to a request that passed every check, are written to the socket only after the lookup and the
+// TLS check of that very host, its redirect is never followed, an answer that repeats a value is
+// masked before anyone reads it, and a write goes only to a site set up for one (site-keys.ts).
 
 export type EgressErrorCode =
   | 'disabled'
@@ -40,6 +58,9 @@ export type EgressErrorCode =
   | 'denied-address'
   | 'dns'
   | 'bad-redirect'
+  | 'bad-request'
+  | 'site-headers'
+  | 'network'
   | 'too-many-redirects'
   | 'too-large'
   | 'timeout'
@@ -47,6 +68,8 @@ export type EgressErrorCode =
 // Thrown for every refusal, with a message the model can read and act on.
 export class EgressError extends Error {
   readonly code: EgressErrorCode
+  // A person said no to the site (IEgressPolicy.ask), now or earlier in the run.
+  declined?: true
   constructor(code: EgressErrorCode, message: string) {
     super(message)
     this.name = 'EgressError'
@@ -57,6 +80,13 @@ export class EgressError extends Error {
     return this.message
   }
 }
+
+// Internal: `web_fetch` failed with this because a person said no to the site. The prompted tool
+// mode has the error's text only.
+export const isDeclinedSite = (output: unknown): boolean =>
+  typeof output === 'string'
+    ? /^egress denied: the person (already )?declined /.test(output)
+    : output instanceof EgressError && output.declined === true
 
 export interface IResolvedAddress {
   address: string
@@ -92,6 +122,18 @@ export interface IEgressPolicy {
   // Resolver; default the system's (dns.lookup, all addresses). The seam for tests and for a
   // resolver of your own (DoH, split-horizon).
   lookup?: (hostname: string) => Promise<IResolvedAddress[]>
+  // Put a site that is not on `allow` to the person instead of refusing it (default false; with no
+  // `allow` list there is nothing to ask about). The question goes to `toolApproval.onRequest`,
+  // with `site` in the request; `web_fetch` alone asks.
+  ask?: boolean
+  // With `ask`: the person answered "Always" for this host. It is allowed for the agent's life;
+  // keep it here to have it on the `allow` list next time. `from.runId`: the run that asked.
+  onAllowHost?: (host: string, from?: SiteRunSource) => void | Promise<void>
+  // Access set up for single sites: headers (an API key, a token) sent with every https request
+  // to that exact host on port 443, and never seen by the model. The host is allowed by this
+  // alone (`deny` still wins, and an empty `allow` list stays "any site"); `write: true` permits
+  // POST, PUT, PATCH and DELETE for it. A request that carries them follows no redirect.
+  siteHeaders?: IEgressSiteHeaders[]
 }
 
 export interface IResolvedEgressPolicy {
@@ -106,6 +148,9 @@ export interface IResolvedEgressPolicy {
   timeoutMs: number
   ca?: string | string[]
   lookup: (hostname: string) => Promise<IResolvedAddress[]>
+  ask?: boolean
+  // The `siteHeaders`, checked; only when there are any. Their values are not on it.
+  sites?: SiteKeys[]
 }
 
 export const DEFAULT_MAX_RESPONSE_BYTES = 2_000_000
@@ -122,8 +167,15 @@ export const resolveEgressPolicy = (policy: IEgressPolicy = {}): IResolvedEgress
     : protocols.includes('http')
       ? [443, 80]
       : [443]
+  const allow = (policy.allow ?? []).map(normalizePattern).filter(Boolean)
+  const sites = resolveSiteKeys(policy.siteHeaders)
+  if (sites.length && !(protocols.includes('https') && ports.includes(443))) {
+    throw new Error(
+      'egress.siteHeaders needs https on port 443, which the `protocols` or `ports` of the policy leave out',
+    )
+  }
   return {
-    allow: (policy.allow ?? []).map(normalizePattern).filter(Boolean),
+    allow,
     deny: (policy.deny ?? []).map(normalizePattern).filter(Boolean),
     allowPrivateNetwork: policy.allowPrivateNetwork === true,
     protocols,
@@ -136,7 +188,18 @@ export const resolveEgressPolicy = (policy: IEgressPolicy = {}): IResolvedEgress
     timeoutMs: Math.max(1, policy.timeoutMs ?? 15_000),
     ...(policy.ca ? { ca: policy.ca } : {}),
     lookup: policy.lookup ?? systemLookup,
+    ...(policy.ask === true && allow.length > 0 ? { ask: true } : {}),
+    ...(sites.length ? { sites } : {}),
   }
+}
+
+// The site whose headers a request to `url` carries: https, port 443, that very host.
+export const siteKeysOf = (url: URL, policy: IResolvedEgressPolicy): SiteKeys | undefined => {
+  if (url.protocol !== 'https:' || url.port !== '') {
+    return undefined
+  }
+  const host = normalizeHost(url.hostname)
+  return policy.sites?.find((s) => s.host === host)
 }
 
 // ── addresses ────────────────────────────────────────────────────────────────
@@ -380,7 +443,13 @@ const assertAddress = (address: string, policy: IResolvedEgressPolicy, host: str
 
 // Everything decidable from the URL alone. Resolved addresses are judged by the lookup, at connect.
 export const checkEgressUrl = (url: URL, policy: IResolvedEgressPolicy, method = 'GET'): void => {
-  if (!policy.methods.includes(method.toUpperCase())) {
+  // A site set up with headers is allowed by that, and is written to only when it says so,
+  // whatever `methods` holds.
+  const site = siteKeysOf(url, policy)
+  const asked = method.toUpperCase()
+  const permitted =
+    site && SITE_WRITE_METHODS.includes(asked) ? site.write : policy.methods.includes(asked)
+  if (!permitted) {
     throw new EgressError('bad-method', `egress denied: method ${method} is not allowed`)
   }
   const protocol = url.protocol.replace(':', '')
@@ -415,7 +484,7 @@ export const checkEgressUrl = (url: URL, policy: IResolvedEgressPolicy, method =
       throw new EgressError('denied-host', `egress denied: ${host} is on the deny list`)
     }
   }
-  if (policy.allow.length > 0 && !policy.allow.some((p) => hostMatches(host, p))) {
+  if (!site && policy.allow.length > 0 && !policy.allow.some((p) => hostMatches(host, p))) {
     throw new EgressError('not-allowed-host', `egress denied: ${host} is not on the allow list`)
   }
   // An IP literal never reaches the lookup, so it is judged here.
@@ -425,6 +494,58 @@ export const checkEgressUrl = (url: URL, policy: IResolvedEgressPolicy, method =
     throw new EgressError('bad-url', `egress denied: ${host} is not a canonical IP address`)
   }
 }
+
+// A name of plain letters, digits, hyphens, underscores and dots, with at least one dot: what a
+// person can read and judge.
+const PLAIN_NAME = /^(?=.{1,253}$)[a-z0-9_-]+(\.[a-z0-9_-]+)+$/
+// Names of hosts inside a network, whatever they resolve to.
+const INTERNAL_NAME = /\.(localhost|local|internal|intranet|lan|home|corp|home\.arpa)$/
+
+// The question `egress.ask` puts for `input`, or `undefined` when there is none: a host that is
+// allowed already, or an address that is refused whatever a person says - not https, credentials
+// in it, a port or method the policy does not permit, a denied host, a private, loopback,
+// link-local or metadata address or an internal name (also where private networks are allowed).
+// Nothing is looked up before the yes: a name that turns out to resolve to a non-public address
+// is refused at the connection.
+export const siteToAsk = (
+  input: unknown,
+  policy: IResolvedEgressPolicy,
+): EgressSite | undefined => {
+  if (!policy.ask || typeof input !== 'string') {
+    return undefined
+  }
+  let url: URL
+  try {
+    url = new URL(input)
+  } catch {
+    return undefined
+  }
+  const host = normalizeHost(url.hostname)
+  if (url.protocol !== 'https:' || policy.allow.some((p) => hostMatches(host, p))) {
+    return undefined
+  }
+  // A site with access set up is never a question: the configuration has answered it.
+  if (policy.sites?.some((s) => s.host === host)) {
+    return undefined
+  }
+  try {
+    checkEgressUrl(url, { ...policy, allow: [], allowPrivateNetwork: false }, 'GET')
+  } catch {
+    return undefined
+  }
+  if (!parseIp(host) && (!PLAIN_NAME.test(host) || INTERNAL_NAME.test(host))) {
+    return undefined
+  }
+  url.hash = ''
+  return { host, url: url.href }
+}
+
+// With `ask`: a redirect that stopped at a host off the allow list - where it led, and how many
+// hops it took to get there. For the one who can put it to a person (web_fetch); the error itself
+// reads the same.
+const offList = new WeakMap<object, { url: string; hops: number }>()
+export const offListHopOf = (err: unknown): { url: string; hops: number } | undefined =>
+  err instanceof EgressError ? offList.get(err) : undefined
 
 // A redirect may move between hosts (each hop is checked again) but never from https to http.
 export const checkRedirect = (from: URL, to: URL): void => {
@@ -619,6 +740,74 @@ const toResponse = (
   return response
 }
 
+// Of a masked answer, for `web_fetch` alone: the masker, for what it derives from the answer (the
+// text of a page, its title), and the type as the server said it - what the answer is does not
+// depend on what was hidden in it.
+const unmasked = new WeakMap<Response, { masker?: SiteMasker; type: string }>()
+export const maskedAnswerOf = (res: Response): { masker?: SiteMasker; type: string } | undefined =>
+  unmasked.get(res)
+
+// What `decoderFor` can undo. An answer encoded any other way cannot be searched for a value.
+const READABLE_ENCODINGS = new Set(['', 'identity', 'gzip', 'x-gzip', 'deflate', 'br'])
+
+// An answer to a request that carried a site's headers. Whatever repeats a value is hidden before
+// anyone reads it - body, status text, headers -, the address is the one asked for, and a body
+// that breaks off says nothing the transport said.
+const masked = (
+  res: Response,
+  secrets: SiteSecret[],
+  url: string,
+  failure: (err: unknown) => unknown,
+): Response => {
+  const masker = createSiteMasker(secrets)
+  const hide = (value: string): string => (masker ? masker.text(value) : value)
+  let body: ReadableStream<Uint8Array> | null = null
+  if (res.body) {
+    const reader = res.body.getReader()
+    const filter = masker?.stream()
+    body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        try {
+          for (;;) {
+            const { done, value } = await reader.read()
+            if (done) {
+              const rest = filter?.end()
+              if (rest?.length) {
+                controller.enqueue(rest)
+              }
+              controller.close()
+              return
+            }
+            const settled = filter ? filter.push(value) : value
+            if (settled.length) {
+              controller.enqueue(settled)
+              return
+            }
+          }
+        } catch (err) {
+          controller.error(failure(err))
+        }
+      },
+      cancel: (reason) => reader.cancel(reason).catch(() => {}),
+    })
+  }
+  const headers = new Headers()
+  res.headers.forEach((value, name) => {
+    // A header's name comes lower-cased: one that spells a value is left out.
+    if (!secrets.some((s) => name.includes(s.bytes.toLowerCase()))) {
+      headers.append(name, hide(value))
+    }
+  })
+  const out = new Response(body, {
+    status: res.status,
+    statusText: hide(res.statusText),
+    headers,
+  })
+  Object.defineProperty(out, 'url', { value: url })
+  unmasked.set(out, { masker, type: res.headers.get('content-type') ?? '' })
+  return out
+}
+
 export type SafeFetch = (input: string | URL, init?: RequestInit) => Promise<Response>
 
 // A `fetch` bound to a policy. Drop-in for places that take a `fetch` (an MCP transport's, say).
@@ -645,20 +834,117 @@ export const createSafeFetch = (policy: IEgressPolicy = {}): SafeFetch => {
     const timeout = AbortSignal.timeout(p.timeoutMs)
     const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout
     const mode = init.redirect ?? 'follow'
+    // The site whose headers this request carries: that of the address asked for, never of one a
+    // redirect led to.
+    let site: SiteKeys | undefined
+    let secrets: SiteSecret[] = []
+    // A write whose answer is lost may have been made: the error says so.
+    let unsure = ''
+    const late = (): EgressError =>
+      new EgressError(
+        'timeout',
+        `egress failed: no complete answer within ${p.timeoutMs} ms${unsure}`,
+      )
 
     for (let hop = 0; ; hop += 1) {
-      checkEgressUrl(url, p, method)
+      try {
+        checkEgressUrl(url, p, method)
+      } catch (err) {
+        if (p.ask && hop > 0 && (err as EgressError).code === 'not-allowed-host') {
+          offList.set(err as EgressError, { url: url.href, hops: hop })
+        }
+        throw err
+      }
+      // The site's headers: read after every check of the address, for this one request. What
+      // the name resolves to is judged by the lookup, before a byte of them is written.
+      site = hop === 0 ? siteKeysOf(url, p) : undefined
+      if (site) {
+        unsure = SITE_WRITE_METHODS.includes(method) ? SITE_WRITE_UNKNOWN : ''
+        let list: SiteHeaderList
+        try {
+          list = await site.read(signal)
+        } catch (err) {
+          if (init.signal?.aborted) {
+            throw init.signal.reason
+          }
+          if (timeout.aborted) {
+            throw new EgressError(
+              'timeout',
+              `egress failed: the access headers set up for ${site.host} were not ready within ${p.timeoutMs} ms`,
+            )
+          }
+          throw new EgressError('site-headers', `egress failed: ${(err as Error).message}`)
+        }
+        for (const [name, value] of list) {
+          headers[name.toLowerCase()] = value
+        }
+        // Said for every method: without it a DELETE's body has no end the server can see.
+        if (body) {
+          headers['content-length'] = String(body.byteLength)
+        }
+        secrets = siteSecrets(list)
+      }
       let res: IncomingMessage
       try {
         res = await sendOnce(url, method, headers, body, signal, p)
       } catch (err) {
         if (timeout.aborted && !init.signal?.aborted) {
+          throw late()
+        }
+        if (!site) {
+          throw err
+        }
+        // With a site's headers in the request, nothing the transport says comes back.
+        if (init.signal?.aborted) {
+          throw init.signal.reason
+        }
+        if (err instanceof EgressError) {
+          throw err
+        }
+        const code = (err as { code?: unknown }).code
+        const named = typeof code === 'string' && /^[A-Z][A-Z0-9_]*$/.test(code) ? ` (${code})` : ''
+        throw new EgressError(
+          'network',
+          `egress failed: the request did not complete${named}${unsure}`,
+        )
+      }
+      if (site) {
+        const status = res.statusCode ?? 0
+        if (status >= 300 && status < 400 && status !== 304) {
+          res.destroy()
           throw new EgressError(
-            'timeout',
-            `egress failed: no complete answer within ${p.timeoutMs} ms`,
+            'bad-redirect',
+            `egress denied: ${site.host} redirected, and a request that carries a site's access headers is never followed - use the final URL directly${unsure}`,
           )
         }
-        throw err
+        const encoding = String(res.headers['content-encoding'] ?? '').toLowerCase()
+        if (!READABLE_ENCODINGS.has(encoding)) {
+          res.destroy()
+          throw new EgressError(
+            'network',
+            `egress failed: the answer is encoded in a way that cannot be searched for the site's keys${unsure}`,
+          )
+        }
+        const failure = (err: unknown): unknown => {
+          if (init.signal?.aborted) {
+            return init.signal.reason
+          }
+          if (timeout.aborted) {
+            return late()
+          }
+          return err instanceof EgressError && err.code === 'too-large'
+            ? new EgressError(
+                'too-large',
+                `egress failed: the response is larger than ${p.maxResponseBytes} bytes${unsure}`,
+              )
+            : new EgressError('network', `egress failed: the answer broke off${unsure}`)
+        }
+        try {
+          return masked(toResponse(res, method, url, p), secrets, url.href, failure)
+        } catch (err) {
+          res.destroy()
+          throw failure(err)
+        }
       }
       const location = res.headers.location
       if (REDIRECT.has(res.statusCode ?? 0) && location && mode !== 'manual') {

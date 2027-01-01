@@ -362,6 +362,16 @@ void main() {
       final skipped = c.listed.firstWhere((t) => t.name == long);
       expect(skipped.mounted, isFalse);
       expect(c.tools.containsKey(skipped.key), isFalse);
+      // What a rule is filed under without a listing is what the listing gives.
+      expect(
+        [for (final t in c.listed) t.key],
+        [
+          mcpToolKey('srv.v1', 'a.b'),
+          mcpToolKey('srv.v1', 'a-b'),
+          mcpToolKey('srv.v1', 'a/b', nth: 2),
+          mcpToolKey('srv.v1', long),
+        ],
+      );
     });
 
     test('pagination is followed, a repeated cursor ends it, and it stops at 100 pages', () async {

@@ -8,14 +8,17 @@ import { createVoiceChat, type VoiceChatOptions } from '../dist/voice-session.js
 import { fakeLive } from './helpers/gemini-live.ts'
 import { fakeClock, settled } from './helpers/voice.ts'
 import { scriptedModel } from './helpers/scripted-model.ts'
-import { ANSWER, chatOf, turn, until } from './helpers/voice-chat.ts'
+import { ANSWER, chatOf, fakeChat, turn, until } from './helpers/voice-chat.ts'
 
 type Chat = Awaited<ReturnType<typeof chatOf>>
-type Over = Omit<Partial<VoiceChatOptions>, 'chat' | 'transport'>
+type Over = Omit<Partial<VoiceChatOptions>, 'chat' | 'transport'> & {
+  /** What the app itself says is made by a call, and heard at once. */
+  reads?: true
+}
 
 const liveChat = async (
-  c: Chat,
-  over: Over = {},
+  c: Pick<Chat, 'chat'>,
+  { reads, ...over }: Over = {},
   instructions?: string,
   thinkingLevel?: 'minimal' | 'low',
 ) => {
@@ -31,9 +34,12 @@ const liveChat = async (
       createAudio: live.createAudio,
       ...(instructions ? { instructions } : {}),
       ...(thinkingLevel ? { thinkingLevel } : {}),
+      ...(reads ? { synthesize: async (text) => new Blob([text.slice(0, 20)]) } : {}),
     },
     now: clock.now,
     setTimer: clock.setTimer,
+    tasks: false,
+    announce: true,
     ...over,
   })
   await voice.start()
@@ -56,6 +62,11 @@ const liveChat = async (
     socket,
     results,
     flush,
+    /** What the app says is heard to its end. (The server dates speech by the sound it was sent.) */
+    async reads() {
+      await live.hear(3000)
+      await flush()
+    },
     /** The person says something; the server hears it. */
     async ask(text: string) {
       socket().start(socket().audioMs)
@@ -86,6 +97,8 @@ test('the model is told to report only what happened, and what it may call', asy
   const { setup } = h.socket()
   const text = setup.systemInstruction.parts[0].text as string
   assert.match(text, /Report only what a function's result says/)
+  assert.match(text, /Do not ask the person to confirm/)
+  assert.match(text, /say in one short sentence what was done/)
   assert.ok(text.endsWith('Call me Sam.'))
   assert.deepEqual(
     setup.tools[0].functionDeclarations.map((f: any) => [f.name, f.behavior, !!f.parameters]),
@@ -378,6 +391,22 @@ test('a live conversation runs the announced call after the wait', async () => {
   c.chat.dispose()
 })
 
+test('a yes said during the wait is no word for the run, also when the model passes it on', async () => {
+  const c = await chatOf()
+  const h = await announced(c)
+  await h.ask('yes, send it')
+  await h.call('c2', 'request')
+  await until(() => h.result('c2') !== undefined, 'the answer to the model')
+  assert.equal(h.result('c2')!.state, 'waiting for approval')
+  await h.flush(10_000)
+  assert.deepEqual(c.kit.ran, [], 'guard: not allowed by it')
+  c.chat.approve(c.chat.getSnapshot().pendingApprovals[0].id)
+  await until(() => c.kit.ran.length === 1 && !c.chat.getSnapshot().isRunning, 'the run')
+  assert.ok(!c.calls.some((call) => call.user.includes('send it')), 'nothing was steered')
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
 test('a connection made again during the wait asks: what was said may come late', async () => {
   const c = await chatOf()
   const h = await announced(c)
@@ -594,4 +623,136 @@ test('what was overheard goes to the agent on the person’s press, and its answ
   assert.match(JSON.stringify(h.live.sockets[1].messages), /It is done\. Anything else\?/)
   h.voice.dispose()
   c.chat.dispose()
+})
+
+test('guard: an option that is a stop phrase answers the question, whatever the model calls', async () => {
+  for (const name of ['request', 'stop']) {
+    const c = await chatOf({ askUser: true })
+    const h = await liveChat(c, { reads: true, words: { stopPhrases: ['stop', 'london'] } })
+    await h.ask('choose a city')
+    await h.call('c1', 'request')
+    await until(() => c.chat.getSnapshot().pendingQuestions.length === 1, 'the question')
+    await h.reads()
+    await h.ask('London')
+    assert.ok(c.chat.getSnapshot().isRunning, `${name}: the run goes on`)
+    await h.call('c2', name)
+    assert.equal(h.result('c2')!.note, 'The answer was passed to the task.', name)
+    await until(() => h.result('c1') !== undefined, 'the result')
+    assert.equal(h.result('c1')!.state, 'finished', name)
+    assert.ok(c.calls.some((call) => call.results.some((r) => r.includes('London'))))
+    h.voice.dispose()
+    c.chat.dispose()
+  }
+})
+
+/** Questions with "Stop" among their options, one after another, over a live model. */
+const stopOptions = async (isRunning: boolean) => {
+  const f = fakeChat({ isRunning })
+  const done: string[] = []
+  f.chat.answerQuestion = (id) => {
+    done.push(id)
+    f.set({ pendingQuestions: [] })
+    return true
+  }
+  f.chat.stop = () => {
+    done.push('stopped')
+    f.set({ isRunning: false, pendingQuestions: [] })
+  }
+  const h = await liveChat(f, { reads: true })
+  const ask = async (id: string) => {
+    const options = [{ label: 'Go on' }, { label: 'Stop' }]
+    const question = { id, question: `${id}?`, options, multiple: false, allowOther: false }
+    f.set({ pendingQuestions: [question] as never })
+    await h.reads()
+  }
+  return { f, h, done, ask }
+}
+
+test('guard: live: a stop phrase answers one question: said again it stops at once', async () => {
+  // Also when the model did nothing with the first one.
+  for (const calls of [true, false]) {
+    const { h, done, ask } = await stopOptions(true)
+    await ask('q1')
+    await h.ask('stop')
+    if (calls) {
+      await h.call('c1', 'request')
+      await ask('q2')
+    }
+    assert.deepEqual(done, calls ? ['q1'] : [])
+    await h.ask('stop')
+    await h.flush()
+    assert.deepEqual(done, calls ? ['q1', 'stopped'] : ['stopped'])
+    h.voice.dispose()
+  }
+})
+
+test('guard: live: nor does a function answer another question with a stop phrase', async () => {
+  for (const name of ['request', 'stop']) {
+    // No run of the chat goes: "stop" is not taken before the model calls.
+    const { h, done, ask } = await stopOptions(false)
+    await ask('q1')
+    await h.ask('stop')
+    await h.call('c1', name)
+    await ask('q2')
+    await h.ask('stop')
+    await h.call('c2', name)
+    assert.deepEqual(done, ['q1'], name)
+    assert.equal(h.result('c2')!.state, 'nothing running', name)
+    await h.answer('Nothing is running.')
+    // Other words, and it is an answer again.
+    await h.ask('go on')
+    await h.call('c3', 'request')
+    await ask('q3')
+    await h.ask('stop')
+    await h.call('c4', name)
+    assert.deepEqual(done, ['q1', 'q2', 'q3'], name)
+    h.voice.dispose()
+  }
+})
+
+test('guard: live: a stop phrase said before a question was read out does not answer it', async () => {
+  for (const name of ['request', 'stop']) {
+    const { f, h, done, ask } = await stopOptions(true)
+    await ask('q1')
+    await h.ask('stop')
+    // Answered on the screen before the model calls, and another one is asked.
+    f.set({ pendingQuestions: [] })
+    await ask('q2')
+    await h.call('c1', name)
+    assert.deepEqual(done, ['stopped'], name)
+    h.voice.dispose()
+  }
+})
+
+test('guard: with a question waiting, a stop phrase that is no option of it stops at once', async () => {
+  const c = await chatOf({ askUser: true })
+  const h = await liveChat(c)
+  await h.ask('choose a city')
+  await h.call('c1', 'request')
+  await until(() => c.chat.getSnapshot().pendingQuestions.length === 1, 'the question')
+  await h.flush()
+  await h.ask('stop')
+  await until(() => !c.chat.getSnapshot().isRunning, 'the stop')
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
+test('the model’s voice spoken over in a chat dies away; memory keeps what was heard', async () => {
+  const c = await chatOf()
+  const h = await liveChat(c)
+  await h.ask('Tell me about tea')
+  h.socket().speak('Tea is drunk in the morning. ', 2000)
+  await h.live.hear(520)
+  h.socket().start(h.socket().audioMs)
+  assert.deepEqual(h.live.audio.fades, [150])
+  await h.flush(5000)
+  const [answer] = (await c.remembered()).filter((m) => m.startsWith('assistant'))
+  assert.match(answer ?? '', /^assistant: Tea/)
+  assert.match(answer!, /stopped before it was all said[^]*did not hear the rest/)
+  assert.deepEqual(
+    c.said().filter((m) => m.includes('stopped before')),
+    [],
+    'not on the screen',
+  )
+  await h.voice.stop()
 })

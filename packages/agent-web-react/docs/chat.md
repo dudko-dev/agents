@@ -50,6 +50,7 @@ function Assistant() {
 - [Transcript](#transcript)
 - [Composer](#composer)
 - [A conversation by voice](#a-conversation-by-voice)
+- [Voice turn by turn](#voice-turn-by-turn)
 - [Talking to the agent while it works](#talking-to-the-agent-while-it-works)
 - [Several tabs](#several-tabs)
 - [Subagents and helpers: the tree](#subagents-and-helpers-the-tree)
@@ -190,7 +191,8 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `showThinking` | `false` | the [thinking chip](#the-thinking-chip): the person picks the next run's thinking level from the agent's `thinkingLevels`; `composer.thinking` wins when given |
 | `showQuestions` | `true` | a question the agent's model puts to the person (`ask_user`, with `askUser` on), where the consent cards are; see [below](#questions-from-the-agent-ask_user) |
 | `showElicitation` | `true` | a question an MCP server puts to the user, beside the consent cards (needs `elicitations` and `onElicitationAnswer`; see [below](#questions-from-mcp-servers-elicitation)) |
-| `textOnly` | `false` | a text-only chat: the composer's `textOnly` (no "+", no paste or drop of files and images on the panel either, no mic, no voice message); `composer.textOnly` wins when given |
+| `textOnly`     | `false` | a text-only chat: the composer's `textOnly` (no "+", no paste or drop of files and images on the panel either, no mic, no voice turn by turn); `composer.textOnly` wins when given |
+| `voiceTurns`   | none    | [voice turn by turn](#voice-turn-by-turn): `useVoiceTurns(...)` of the `./voice` entry                                                                         |
 | `allowRemember` | the card's own | `false`: no "Always allow" on consent cards (`<ToolApprovalPrompt allowRemember>`) - for [an agent on a server](#an-agent-on-a-server-the-swarms-gateway), where every call is decided on its own |
 | `pageContext` | none | what the person is looking at, read when a message is sent and passed with it - every collector OFF unless switched on (see [Page context](#page-context-what-the-person-is-looking-at)); without it the agent's own (`useAgent(config, { pageContext })`) |
 | `showPageContext` | `true` | the composer's "Sharing: …" chip, shown while something is shared: it opens to exactly what the next message carries, with "Don't share with this message" |
@@ -248,7 +250,8 @@ handle off; to keep the widths across visits:
   dismissible;
 - **"+"**, **Ctrl+V** and **drag & drop** for files and images;
 - **"/" commands**: `/compact`, `/new` ([below](#what-new-does)), `/stop`, `/autopilot`, `/ask`,
-  `/ask-all`, `/read-only`, `/think <level>`, and every skill as
+  `/ask-all`, `/read-only`, `/think <level>`, `/voice` where the chat offers
+  [a conversation by voice](#a-conversation-by-voice), and every skill as
   `/skill-name <goal>`; add your own with `commands`;
 - **run timer**, **running subagents** ("2 agents"), the **model + thinking**
   chip (with a switcher), the **consent-mode** chip ("⚡ Auto"), a **mic**
@@ -265,9 +268,9 @@ handle off; to keep the widths across visits:
 | `convertFile` / `convert` | file → text (e.g. PDF → Markdown), `'when-needed'` or `'always'`; the `ConvertedFile` may carry a `note` for the chip and `images` (`{ name, blob }[]`, e.g. a scan's pages) that go as pictures - [below](#attachments-images-pdfs-files-urls) |
 | `files` | save attachments into a `VirtualFileSystem` under `/attachments/`, each as a NEW file (`report-2.pdf` when `report.pdf` is there) and BEFORE the message goes: when a write fails the message is not sent, said in words (`attachmentSaveFailed`), and the text and the chips stay - [workspace](#workspace-virtual-file-system) |
 | `dropZone` | `'self'` (default), `'window'`, or a ref (`<AgentChat>` passes its panel). Files dropped there are attached, and so are files pasted there with Ctrl+V - in the message field, on anything inside the zone, or with nothing focused when the zone is the window or the last click was inside it. A paste into another field, and pasted text, are left alone |
-| `speech` | `false`, or `{ lang, createRecognizer }` - the mic: the browser's Web Speech API, or your recognizer ([voice](#voice-dictation-voice-messages-read-aloud)) |
-| `voiceMessage` | `true` or `{ maxMs }`: a button beside "+" that records a voice message and attaches it (default `false`) |
-| `textOnly` | a text-only box (default `false`): no "+", no paste or drop of files and images, no mic, no voice message - whatever `attachments`, `speech` and `voiceMessage` say; the placeholder is `placeholderTextOnly` (it names no paste). For a public widget and for [an agent on a server](#an-agent-on-a-server-the-swarms-gateway) |
+| `speech`                  | `false`, or `{ lang, createRecognizer }` - the mic: the browser's Web Speech API, or your recognizer ([voice](#voice-dictation-and-read-aloud))                                                                                                 |
+| `voiceTurns`              | the waveform button and the box as the face of [voice turn by turn](#voice-turn-by-turn). `<AgentChat>` passes it from `voiceTurns={useVoiceTurns(...)}`; a composer of your own gets the same object                                           |
+| `textOnly`                | a text-only box (default `false`): no "+", no paste or drop of files and images, no mic, no voice turn by turn - whatever `attachments`, `speech` and `voiceTurns` say; the placeholder is `placeholderTextOnly` (it names no paste). For a public widget and for [an agent on a server](#an-agent-on-a-server-the-swarms-gateway) |
 | `longText` / `showInputCounter` | the message box's limit, `{ maxInputChars, excerptChars?, readTool? }` (default `false`: no limit): one character typed into a full box stops, a quiet counter from 90%; any longer text that would go over it - a paste, a drop, a keyboard's chip, an IME's commit, a dictation, a `draft` - becomes the WHOLE text as a `.txt` attachment. `excerptChars` (off unless given; needs `createFileTools` over `files`): a long text attachment reaches the model as its beginning and its path - [below](#a-limit-on-the-message-box-long-pastes-as-files) |
 | `steering` / `showQueued` | typing to the agent while it works; the queue strips ([below](#talking-to-the-agent-while-it-works)) |
 | `showTimer` / `showAgents` / `showApprovalMode` / `showNotices` | toolbar parts. On a compact bar (under `compactWidth`) the timer shows only while a run goes: the last run's time gives way to the model chip (each answer shows its own). The model chip keeps its name: when it would be cut, it takes `shortLabel`, then the other chips lose their words, then the run's clock goes, then the "/" button (typing "/" still lists the commands) |
@@ -367,8 +370,8 @@ of options that share one goes under its heading - a provider's models under its
 Speech to text uses `SpeechRecognition` / `webkitSpeechRecognition` (Chrome,
 Edge, Safari) unless you give `speech.createRecognizer`. In Chrome the audio is recognised by
 Google's service, in Safari by Apple's - a third party your user did not pick; the mic button
-only appears where the API (or your recognizer) exists. See [voice](#voice-dictation-voice-messages-read-aloud)
-for a recognizer on your own model, voice messages and reading answers aloud.
+only appears where the API (or your recognizer) exists. See [voice](#voice-dictation-and-read-aloud)
+for a recognizer on your own model and for reading answers aloud.
 
 ### The thinking chip
 
@@ -401,13 +404,13 @@ return <AgentChat controller={agent} showThinking />
   over `showThinking`: a host that keeps the level itself keeps doing so. `/think <level>` sets it
   as any chip would.
 
-## Voice: dictation, voice messages, read aloud
+## Voice: dictation and read aloud
 
 Three parts, each off unless you turn it on (the browser's mic is the composer's default, as
 before). The microphone is asked for only when the person taps a button, and **every track is
 stopped when the recording ends** - stopped, discarded, cut at its longest, failed or unmounted:
 the browser's recording indicator goes away. Nothing is kept by the package: the audio goes to
-your `transcribe` once, or becomes an attachment.
+your `transcribe` once.
 
 **Dictation through your model.** `createRecordingRecognizer({ transcribe })` is a recognizer for
 `speech.createRecognizer` that records (`MediaRecorder`: Opus in WebM, AAC in MP4 on Safari / iOS)
@@ -449,23 +452,15 @@ again -, no microphone as `micMissing`, one held by another app as `micBusy`, no
 (an insecure page) as `micUnsupported`; an error your `transcribe` throws is shown with its
 `message` as it is (say it in your user's language, and never put a key in it).
 
-**Voice messages.** `voiceMessage` (composer) adds a button (`recordVoiceMessage`) beside "+": tap it to record - a strip
-with the time, **Discard** and **Attach** -; the recording becomes an attachment
-(`voice-2026-11-29-105207.webm`, typed by its container) sent with the next message as a file. Use
-it with a core that transcribes audio attachments (`media.transcriptionModel`): the transcript
-then shows on the answer ("Transcript of voice-…webm") and, with `files`, the user's message plays
-the audio from the workspace (`/attachments/…`, an object URL - your CSP needs `media-src blob:`).
-`maxMs` is the longest (default 5 minutes); a recording that reaches it is stopped and attached
-(`recordingLimit`). Send is off while recording. A recording counts against the same limits as a
-file sent as it is (`maxBytes`, `maxTotalBytes`).
-
-The recording keeps the length the recorder measured (`ChatAttachment.durationMs`, saved with the
-chat): its chip and its player show it (`audioDuration`, `formatClock`: "0:07"). Chrome's WebM
-recordings carry no duration, so the native player would show 0:00 and could not seek;
-`settleAudioDuration` (run on `loadedmetadata`, only for a file whose duration is `Infinity`) sends
-the player past the end once - the browser then reads the file and sets its duration - and back
-to the start. Both: the measured length is right at once and in every browser; the fix makes the
-player's own time and seeking work.
+**An audio file** the person attaches is an attachment like any other: use a core that
+transcribes it (`media.transcriptionModel`) and the transcript shows on the answer ("Transcript of
+call.webm") and, with `files`, the user's message plays it from the workspace (`/attachments/…`, an
+object URL - your CSP needs `media-src blob:`). Its length is shown beside its player when the
+message carries one (`ChatAttachment.durationMs`, `audioDuration`, `formatClock`: "0:07").
+Chrome's WebM recordings carry no duration, so the native player would show 0:00 and could not
+seek; `settleAudioDuration` (run on `loadedmetadata`, only for a file whose duration is
+`Infinity`) sends the player past the end once - the browser then reads the file and sets its
+duration - and back to the start.
 
 **A message of attachments only** has no text: the composer sends it with `label: ''`, and the
 user's turn shows its attachments alone - no bubble - as a group named by `attachmentsText`
@@ -507,8 +502,23 @@ logic on its own; `startRecording` / `useAudioRecorder` the recorder (`RecordedA
 
 ## A conversation by voice
 
-The screen of a hands-free conversation: a headphones button in the header, a bar in the message
-box's place, a screen on a narrow or low chat and a dialog before a start. It is its own entry,
+There are two ways to talk, apart from each other, each switched on and off by its own button:
+
+|                     | Conversation (headphones)                                   | Turn by turn (waveform)                                                       |
+| ------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Where               | its own session and screen, with a model that talks         | the ordinary chat: what you say is a message, the answer is the chat's answer |
+| Who speaks          | both at once: it listens while it speaks and while it works | one at a time: the microphone is closed while the agent works and reads       |
+| What is sent        | the conversation's turns                                    | the transcript, as your text message marked as said by voice                  |
+| Models              | a live model, or speech to text + a model + text to speech  | your chat's model, speech to text, and a voice that reads                     |
+| Tools and approvals | the conversation's                                          | the chat's own steps, cards and consent                                       |
+
+This section is the conversation; [the next](#voice-turn-by-turn) is turn by turn. When to use
+which, what is sent where and how approvals work in each:
+[Conversation or turn by turn](https://agent.dudko.dev/docs/ui/#conversation-or-turn-by-turn).
+
+The screen of a hands-free conversation: a headphones button in the message box and the `/voice`
+command, a bar in the message box's place, a screen on a narrow or low chat and a dialog before a
+start. It is its own entry,
 `@dudko.dev/agent-web-react/voice`, and off unless you pass it: nothing of it is in the main entry.
 
 The components draw a state and report taps. They open no microphone, play no sound and run no
@@ -521,7 +531,7 @@ const voice = useVoiceChat({
   state: voiceViewStateOf(snapshot, { elapsedSeconds, heard, said, level, autopilot }),
   onStart: ({ way, autopilot }) => store.start(way, autopilot), // inside the tap
   onEnd: () => store.stop(),
-  onAnswer: (id, decision) => approvals.answer(id, decision),
+  onAnswer: (id, decision) => (decision === 'allow' ? chat.approve(id) : chat.deny(id)),
   onAutopilotOff: () => store.setAutopilot(false),
   ways: [{ id: 'live', title: 'Gemini Live', price: '≈ $0.02 / min' }],
   limits: { silenceMinutes: 3, maxMinutes: 30 },
@@ -535,7 +545,7 @@ const voice = useVoiceChat({
 | --- | --- |
 | `state` | `VoiceViewState`: the session's snapshot (`status`, `working`, `microphone`, `reconnecting`, `hearing`, `approval`, `closing`, `error`) and `elapsedSeconds`, `heard`, `heardInterim`, `said`, `level` (0 to 1), `autopilot`, `muted`, `problem`, `assistantName`, `overheard` (`{ id, text }`) |
 | `onStart` | Called inside the tap (Start, Retry), so the microphone and the sound may be opened there |
-| `onEnd`, `onAnswer` | End the conversation; the tap on a request for approval |
+| `onEnd`, `onAnswer` | End the conversation; the tap on a request for approval, answered through the chat (`chat.approve(id)` / `chat.deny(id)`): that also answers one of a task the voice is not asking about |
 | `onMute`, `onAutopilotOff` | Without them there is no such control |
 | `onSendOverheard` | `(id)`: "Send" beside `state.overheard`, words heard and not taken as said to the assistant. Without it they are only shown |
 | `onRetry`, `onDismiss` | After a failure; Retry is `onStart` with the last choice unless you say |
@@ -543,10 +553,40 @@ const voice = useVoiceChat({
 | `limits` | `{ silenceMinutes, maxMinutes, inSettings }`: what the dialog says of the end |
 | `warnAutopilot`, `approvalModeName` | The dialog's autopilot warning, and the mode it names |
 | `confirm` | `false`: the button starts at once (the autopilot warning is asked anyway) |
-| `needsChat` | Something in the transcript waits that the voice view does not show: the screen gives way to the chat |
+| `needsChat` | Something in the transcript waits that the voice view does not show: the screen gives way to the chat. For the background tasks it does so by itself (below) |
 | `levels` | `{ subscribe }` for the level, to move the circle and the wave without rendering |
-| `renderTasks` | `(place) => node`, your list of background tasks, `null` when there is none: `'side'` is a column beside a wide chat, `'screen'` the room under the words, `'dock'` above the message box of a narrow chat. A running conversation keeps the place, so what you add moves neither the circle nor the buttons; with no conversation it is there while you return something |
+| `tasks`, `onStopTask` | The background tasks (`VoiceChatSnapshot.tasks`) and the tap on Stop (`voice.stopTask`). The list below is shown in the places of `renderTasks`, with nothing more to do |
+| `renderTasks` | `(place) => node`, your own list of background tasks, `null` when there is none: `'side'` is a column beside a wide chat, `'screen'` the room under the words, `'dock'` above the message box of a narrow chat. A running conversation keeps the place, so what you add moves neither the circle nor the buttons; with no conversation it is there while you return something |
+| `buttonPlace` | Where the button stands. `'send'` (default): in Send's place while the message box is empty - no text, no file, nothing running; Send again as soon as something is typed or attached. `'toolbar'`: a button of its own in the message box's toolbar; on a bar where it would cut the model's name further, it stands in Send's place. `'header'`: in the chat's header |
 | `disabled`, `labels` | The entry off; your words |
+
+### Background tasks
+
+```tsx
+useVoiceChat({ ..., tasks: snapshot.tasks, onStopTask: (id) => voice.stopTask(id) })
+```
+
+A row for each task: its title on one line (a cut one opens with a tap or Enter), its state in
+words, the steps done, and Stop, which acts at once and says "Stopping" until the task is over.
+What waits for the person comes first, then what works, what is queued, and the ended ones, newest
+first: after three they fold into "N more finished", but never one that failed or had problems. A
+finished task with `trouble` is "Done with problems".
+
+- Beside a wide chat and on the voice screen it is the full list; above the bar of a narrow chat
+  one line ("2 working, 1 needs you") that opens it. With no tasks there is nothing.
+- A request that the conversation asks about has one card, the voice view's, which names its task
+  (by `approval.taskId`, else by the request's id). One that waits without being asked about aloud
+  has a card in its row on the voice screen; beside the transcript it is the chat's own card.
+- What a row cannot show brings the chat with its own card into view, and the voice screen comes
+  back once it is answered: a task's question, a request about a site, a skill, an app or a change
+  of the app, and one whose card does not fit whole (a low screen).
+- After the conversation the list stays, says that the tasks go on, and Stop works. When all are
+  over a button puts it away.
+- A screen reader is told a change of state, not each step.
+
+`<VoiceTasks tasks onStop>` is the same list for a `renderTasks` or a layout of your own:
+`compact` (the one line), `ended`, `onAnswer` (draw a request's card in its row), `asking` (the
+request shown elsewhere), `onNoRoom` (a card higher than the box the list scrolls in), `onDismiss`, `stopping`, `announce`.
 
 The assistant is named by the state and before the words it says (`state.assistantName`, else the
 `voice.assistantName` label), so the person knows what to call it.
@@ -557,13 +597,93 @@ What it keeps:
   over a side panel a second one floats. It cannot be hidden.
 - A conversation starts from a tap alone. Escape closes the dialog and nothing else.
 - "Text" brings the message box back while the conversation goes on, the draft kept; the message
-  box's own dictation and voice message are stopped and put away.
+  box's own dictation is stopped and put away.
 - A screen reader is told the state and a request for approval, not the words heard or said.
 - `motion="reduced"`, `motion="none"` and `prefers-reduced-motion` stop what moves.
 
-A custom `header` slot keeps the button and the indicator on a row of their own. A layout of your
-own can use the parts: `VoiceButton`, `VoiceBar`, `VoiceScreen`, `VoiceStartDialog`,
-`VoiceApproval`, `VoiceTimer`, `VoiceAutopilot`.
+**Starting it.** The button, and `/voice` in the message box's "/" list, do the same: the dialog,
+or the start itself with `confirm: false`, inside the person's own tap or Enter. The command is
+offered only while the button is (not while a conversation goes), and is left out with
+`builtinCommands: false`. Enter in an empty box starts nothing. With `composer={false}` or a
+`components.Composer` of your own the button is in the header.
+
+A custom `header` slot keeps the header's parts (the indicator, and the button where it is the
+header's) on a row of their own. A layout of your own can use the parts: `VoiceButton`, `VoiceBar`, `VoiceScreen`, `VoiceStartDialog`,
+`VoiceApproval`, `VoiceTasks`, `VoiceTimer`, `VoiceAutopilot`, and `SettledButton` (a button that takes no pointer's
+press for a moment after it appears: for a consent of your own that opens under the tap that asked for it).
+
+## Voice turn by turn
+
+Hands-free, one turn at a time, in the ordinary chat. The microphone listens; a pause ends the
+phrase; after a countdown ("Sending in 2 s", with Cancel, and "Send now" in Send's place) what was
+said goes as your text message, marked `byVoice`, so the model is told it is your spoken request
+and may be misheard. The agent works as in the chat, with the microphone closed. Its answer is
+read aloud by itself (whatever Listen does outside), by default with the microphone closed too:
+the stop button ends the reading and the mode listens. The answer's text stays whole, "read up to
+here" marks where it stopped, and "Finish reading" (or saying it) reads on from there. Where it
+stopped goes to the model with your next message. The hook's `bargeIn: 'confirmed'`, for
+headphones, lets your words stop a reading (`'instant'`: as soon as you speak). An approval is the ordinary card, which a spoken yes (allow once) or no (decline) also
+answers; "always allow" takes a press. Tapping the message box pauses the mode until you send or
+press Continue. The screen is kept on where the browser can (`navigator.wakeLock`).
+
+It is in two parts, both in the `./voice` entry's world: the mode (`createVoiceTurns` of
+`@dudko.dev/agent-web-ui/voice-session`: microphone, pauses, transcription, voice) and the hook
+that draws it.
+
+```tsx
+import { createVoiceTurns, createBrowserVoiceDetector } from '@dudko.dev/agent-web-ui/voice-session'
+import { useVoiceTurns } from '@dudko.dev/agent-web-react/voice'
+
+const turns = useVoiceTurns({
+  create: ({ autopilot, send }) =>
+    createVoiceTurns({
+      chat: agent.agentController!,
+      input: createBrowserVoiceDetector({ workletUrl }),
+      transcribe, // your speech-to-text
+      synthesize, // your text-to-speech, or `speak` with the browser's voices
+      autopilot,
+      send,
+    }),
+  engines: { recognition: 'gpt-transcribe', voice: 'gpt-tts' },
+  warnAutopilot: true,
+  onSettings: openVoiceSettings,
+})
+
+<AgentChat agent={agent} voiceTurns={turns} />
+```
+
+With nothing that can hear the person, pass `create: undefined`: the button stays and says what is
+missing, with "Set up recognition" (`onSetUp`).
+
+| Option                                                               | What it does                                                                                                                                                                               |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `create`                                                             | Makes the mode inside the tap; spread `choice` (`autopilot`, `send`) into `createVoiceTurns`. `send` is the message box's own way of sending: attachments, page context and refusals apply |
+| `onSetUp`                                                            | With no `create`: the button of the dialog that says what is missing                                                                                                                       |
+| `engines`                                                            | `{ recognition, voice, note? }`: what the start dialog names                                                                                                                               |
+| `onSettings`                                                         | "Change in settings" of the start dialog                                                                                                                                                   |
+| `limits`, `warnAutopilot`, `approvalModeName`, `confirm`             | As for the conversation's dialog; the dialog comes once per chat                                                                                                                           |
+| `consentKey`                                                         | What the start dialog asks to agree to (say, who gets the sound): the dialog comes again in a chat when it changes                                                                         |
+| `bargeIn`                                                            | `'off'` (default), `'confirmed'` or `'instant'`: what your voice does to a reading. It goes to `create` in `choice`, and the start dialog's words follow it                                |
+| `disabled`, `labels`                                                 | The entry off; your words (the `turns` group)                                                                                                                                              |
+| `showButton`, `showFace`, `showWave`, `showTimer`, `showAutopilot`   | Hide the waveform button, the box as the mode's face, its wave, the header's indicator, its "Autopilot"                                                                                    |
+| `showReadMark`, `showFinishReading`, `showPlayingMark`, `showClosed` | Hide "read up to here", "Finish reading", the mark on the answer being read, the line that says why it switched itself off                                                                 |
+| `renderFace`                                                         | `(snapshot, built) => node`: your own face over the message box                                                                                                                            |
+
+The hook returns what `<AgentChat voiceTurns>` takes, and `snapshot`, `toggle()` (call it from a
+tap) and `stop()` (switch it off, for example when a conversation starts elsewhere; it gives back
+the words not sent). Options of the mode itself: `lang`, `countdownMs`, `approvals: 'card'` (an
+approval takes a press), `words` (your yes, no and stop phrases), `silenceTimeoutMs`,
+`maxDurationMs`, `partials` of the input for words as they are said.
+
+A phrase that means "finish reading" or "stop", and a yes or no to an approval, are recognised by
+the chat's decision model when it has one (`chat.decide`); without one, by the yes, no and stop
+phrases alone. With the microphone open over loudspeakers the voice reaches it, and a recognizer
+may turn the echo into words that were never said: offer `bargeIn` for headphones.
+
+The face draws three shapes: bars from the microphone's level while it listens, flowing lines while
+the answer is read, running dots while the agent works; with reduced motion, a still one. Its
+height is the same in every state. Parts for a layout of your own: `VoiceTurnsFace`,
+`VoiceTurnsSlot`, `TurnsWave`, `VoiceTurnsSetupDialog`, `voiceTurnsTitle`.
 
 ## Talking to the agent while it works
 
@@ -1692,7 +1812,8 @@ data) wants a `maxTotalBytes` of about 14 MB. `messageOverLimit(inMessage, next,
 rule.
 
 What a host keeps of a converted file's original is the host's business: the composer hands it
-to `convertFile` and attaches the text. A `ConvertedFile` may also say the chip's `note` (instead
+to `convertFile` (with `{ chat }`, the chat whose box it goes into, when several are answered at
+once) and attaches the text. A `ConvertedFile` may also say the chip's `note` (instead
 of `convertedFrom`) and carry `images` - pictures that go with the text, such as the pages of a
 scanned PDF, each `{ name, blob }` (the blob's `type` an `image/*`): every one is attached as if it
 were an image of "+" - its pixels by `imageMaxSourcePixels`, downscaled to `imageMaxDimension` /
@@ -2080,15 +2201,18 @@ the person opens another one:
   answering, each a button that opens it. "Send now" is refused the same way. Compacting is not a
   run: `/compact` and the context meter's "Compact" are refused only while another chat is answered
   by the model on this device; an MCP App's sampling on that model is then refused as rate-limited.
+  The run of a command, of a suggestion or of a button of yours that is refused puts its words into
+  the box, and the notice says why (`followRefusals` of the controller, for a box of your own).
 - **Each chat keeps its own** unsent text and attachments, its place in the transcript and the
   clock of its run. Dictated words go to the chat the dictation was started in, and a file still
   being read lands in the chat it was added to. Read aloud stops, the graph window closes and a
-  voice recording ends when another chat is shown; the recording is kept in its own chat.
+  voice recording ends when another chat is shown.
 - **Stop** stops the chat on screen; **Stop all**, beside it while more than one chat is answered,
   stops every one.
 - **Deleting a chat that is being answered** asks first, stops its run and keeps it deleted. The
   open chat cannot be deleted while its answer is written in another tab
-  (`useChatHistory().answeredElsewhere`).
+  (`useChatHistory().answeredElsewhere`). What was typed in a deleted chat goes with it
+  (`<AgentComposer chatIds>`; `<AgentChat history>` gives it).
 - **Going back to a chat that is answering** shows the answer as far as it has come.
 
 What the host can hide, replace or ask its own way:
@@ -2101,6 +2225,7 @@ What the host can hide, replace or ask its own way:
 | `showCardChat` | the chat's name over the cards (default true) |
 | `showStopAll` | "Stop all" (default true) |
 | `showRunRefusal`, `renderRunRefusal(refusal, fallback)` | the notice of a refused run; the message stays in the box either way |
+| `onHiddenDrafts(held)` | told when a chat not on screen holds typed text or files (each chat keeps its own box, in memory only): a reload of the page would lose them |
 
 A page in a sandboxed `<iframe>` without `allow-modals` gets `false` from `window.confirm` with
 nothing shown, so there the delete of an answering chat does nothing: pass `confirmDeleteAnswering`
@@ -2108,13 +2233,21 @@ with a question of your own.
 
 `<ChatHistoryList>` takes `showChatActivity`, `renderChatActivity` and `confirmDeleteAnswering`
 too, and hands `renderChat` the chat's `activity`; `<AgentComposer>` takes `showStopAll`,
-`showRunRefusal` and `renderRunRefusal`. The minimal `<Composer>` keeps the text when its
+`showRunRefusal`, `renderRunRefusal`, `onHiddenDrafts` and `chatIds`. The minimal `<Composer>` keeps the text when its
 `onSubmit` returns `false`.
 
 In a UI of your own, `useAgent` gives `chats` (the chats not on screen: `'working'`, `'waiting'`,
 `'unseen'`, `'failed'`), `runRefusal()` (ask it before you take the text from the person; `run`'s
 `onRefused` says the same), `stopChat(sessionId)`, `stopAll()` and `followHiddenChats(follower)`;
-`useChatHistory` saves the hidden chats by itself and gives `activity`. An agent on a server
+`useChatHistory` saves the hidden chats by itself and gives `activity`; its `saveNow()` writes
+what every answer under way has so far, the hidden ones included (call it as the page is hidden).
+
+For a host that changes what the runs are on (a key removed, data restored): `useAgent`'s
+`runsHeld` answers `true` while no run may start (`run` is refused with `{ reason: 'not-ready' }`,
+and the message stays in the box), and `useChatHistory`'s `enabled` may be a function, asked at
+every write, for a host that must stop writing at once. `onApprovalModeChosen` tells a mode the
+person picked, apart from the mode of the chat shown changing: keep that one.
+An agent on a server
 (`useRemoteAgent`) has no hidden chats: leaving one closes its stream, and the server goes on.
 
 ## Workspace (virtual file system)
@@ -3073,7 +3206,7 @@ shadow root as well as in the light DOM.
 | `lessonsOf` | the agent's own skills (`agent.listLearnedSkills()`) as `LessonView[]` - what the hook seeds the notebook with |
 | `useVirtualFiles` | a live listing of a `VirtualFileSystem` + upload / remove / read (re-read on another tab's `files` notice too) |
 | `useSpeechToText` | Web Speech API, or `createRecognizer`: `{ supported, listening, finishing, interim, error, errorMessage, start, stop, toggle }` |
-| `createRecordingRecognizer` | a recognizer that records and hands the audio to your `transcribe` ([voice](#voice-dictation-voice-messages-read-aloud)) |
+| `createRecordingRecognizer` | a recognizer that records and hands the audio to your `transcribe` ([voice](#voice-dictation-and-read-aloud))  |
 | `useAudioRecorder` / `startRecording` | record from the microphone: `{ supported, state, elapsedMs, error, limited, start, stop, cancel, clear }`; every track stopped when it ends |
 | `useReadAloud` / `createBrowserSpeaker` / `createAudioSpeaker` / `useSpeechVoices` | read answers aloud: one at a time, the device's voices or an engine that makes audio, in each answer's own language; `speakableText`, `splitForSpeech`, `voiceFor`, `voicesOf`, `languageOfText`, `scriptOfText`, `scriptOfLanguage` (type `SpeechScript`) |
 | `useFollowScroll(ref, turn?, live?, opened?)` | what `<AgentChat>` does with its transcript's scroll position: `ref` is the scrolling element, whose children are the transcript's parts in normal flow; it stays at the end while content arrives, leaves the person where they read once they moved up, and goes to the end when `turn` changes (pass a value that changes when the person sends a message). `live` (default `true`): whether content is arriving - while it is not, a part that grows by itself without a render (an app's frame, a `<details>` opened) unfolds where it is instead of being followed. `opened` (a fourth argument, optional): a value that changes when a conversation is read back onto the screen (a saved chat, a replayed session) - it is shown at its end and stays there while its parts come in after the first drawing (a picture read from the workspace, the chips of the files it names), until the person touches the transcript or 10 s pass. It turns the browser's own scroll anchoring off for that element (`overflow-anchor: none`) and keeps the place itself, the same in every engine. `followsAfterScroll(following, before, now)` / `followsAfterResize(…)` are its rule as pure functions over `ScrollMeasure`s (`{ scrollTop, scrollHeight, clientHeight }`), with `FOLLOW_LEAVE_PX` / `FOLLOW_REJOIN_PX` |
@@ -3143,11 +3276,10 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `inputLimitFull` *(fn: max)*, `pastedAsFile` *(fn: chars)*, `dictatedAsFile` *(fn: chars)*,
   `longTextRefused` *(fn: max)* ([long pastes](#a-limit-on-the-message-box-long-pastes-as-files)),
   `attachmentSaveFailed` *(fn: names)* ([workspace](#workspace-virtual-file-system)), `commandGroups` *(map)*, `commandNeedsText` *(fn: name - a command that needs text, [your own commands](#your-own-commands))*, `commandUseExample` *(fn: title - a command's example)*, `commandDescriptions` *(map)*, `thinkingLevels` *(map)*.
-- **Voice** ([below](#voice-dictation-voice-messages-read-aloud)): `transcribing`, `micDenied`,
-  `micMissing`, `micBusy`, `micUnsupported`, `dictationFailed`, `recordVoiceMessage` (the button),
+- **Voice** ([above](#voice-dictation-and-read-aloud)): `transcribing`, `micDenied`,
+  `micMissing`, `micBusy`, `micUnsupported`, `dictationFailed`,
   `voiceMessage` (a recording in words: the title of a chat it starts until its transcript is
-  there, the name of a message that is only a recording), `recording` *(fn: elapsed)*,
-  `recordingDone`, `recordingCancel`, `recordingLimit`, `audioAttachment` *(fn: name)*,
+  there, the name of a message that is only a recording), `audioAttachment` *(fn: name)*,
   `audioDuration` *(fn: clock - a recording's length beside its player, `formatClock`)*,
   `readAloud`, `readAloudPause`, `readAloudResume`, `readAloudStop`, `readAloudLoading`,
   `readAloudCode` (said in place of a code block; `''` skips it silently), `readAloudFailed`.
@@ -3174,6 +3306,13 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `deviceModelBusy` (why a run was not started), `chatNewAnswer` (the mark of an answer not looked
   at yet), `deleteAnsweringChat` (asked before a chat still being answered is deleted), `stopAll`
   (beside Send while more than one chat is answered).
+- **Voice turn by turn** ([above](#voice-turn-by-turn)): the `turns` group: `title`, `lead`,
+  `engines` *(fn: recognition, voice)*, `settings`, `autopilotWarning`, `autopilotWarningNote`
+  *(fn: mode)*, `sendingIn` *(fn: seconds)*, `working`, `reading`, `readingOn`, `hintListening`,
+  `hintUnfinished`, `hintWorking`, `hintCard`, `hintQuestion`, `hintAsking`, `hintReading`,
+  `hintResumed`, `problemTranscribe`, `problemSpeech`, `sendNow`, `paused`, `pausedHint`, `resume`,
+  `finishReading`, `readUpToHere`, `continuingFromHere`, `closedSilence`, `closedTime`,
+  `closedError`, `ended`, `needsRecognition`, `needsRecognitionHint`, `setUp`.
 - **Files and saved chats:** `filesEmpty`, `upload`, `download`, `delete`, `preview`, `bytes` *(fn: n)*,
   `historyEmpty`, `deleteChat`, `messagesCount` *(fn: n)*, `chatNotHere` (the chat `chatId` names is
   not saved in this browser).

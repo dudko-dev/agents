@@ -67,7 +67,7 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>The microphone is used while you dictate a message or record a voice message.</string>
+	<string>The microphone is used while you dictate a message, talk to the assistant turn by turn or hold a conversation by voice.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>The app connects to the servers you add on your local network, such as MCP servers.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

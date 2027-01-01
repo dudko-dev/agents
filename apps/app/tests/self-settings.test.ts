@@ -251,7 +251,12 @@ describe('what is declared', () => {
   test('writing every value of every setting leaves consent, budgets, keys and egress as they were', async () => {
     const a = app()
     // Neither value is the default: a write of either would show.
-    a.set({ egress: false, egressAllow: 'a.example' })
+    a.set({
+      egress: false,
+      egressAllow: 'a.example',
+      // A site with a key is set up by a person, in Settings, and nowhere else.
+      siteKeys: [{ host: 'api.example.com', headers: ['Authorization'] }],
+    })
     const before = a.stored()
     for (const s of a.declaration.settings!) {
       const values: HostSettingValue[] =
@@ -263,8 +268,10 @@ describe('what is declared', () => {
       'approvalMode',
       'egress',
       'egressAllow',
+      'siteKeys',
       'agentPrefs',
       'modelTuning',
+      'roleTuning',
       'thinking',
       'selfSettings',
       'selfSettingsOff',

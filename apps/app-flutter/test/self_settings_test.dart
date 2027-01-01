@@ -420,6 +420,42 @@ void main() {
     });
   });
 
+  group('sites with keys', () {
+    testWidgets('guard: they are the person\'s alone: no tool names, sets or takes away one', (
+      tester,
+    ) async {
+      const site = {
+        'host': 'api.example.test',
+        'headers': ['X-Fake-Key'],
+      };
+      final h = await _with(tester, {
+        'egressAllow': 'api.example.test',
+        'siteKeys': [site],
+      });
+      final rec = ScriptedCalls()
+        ..calls.add(('get_app_settings', <String, Object?>{}))
+        ..change('siteKeys', 'none')
+        ..change('egressAllow', 'other.example.test');
+      final app = await pumpApp(tester, h, alter: scripted(rec));
+      final c = chatOf(tester).controller;
+      unawaited(c.run('Set up the app.'));
+      await until(tester, () => rec.sent.isNotEmpty && !c.value.isRunning, 'the answer');
+      expect(rec.calls, isEmpty, reason: 'every call was made');
+      expect(c.value.pendingApprovals, isEmpty, reason: 'nothing to confirm');
+      // What the tools declare and answer: nothing of the sites, their headers or their keys.
+      final declared = [
+        for (final name in _tools) jsonEncode(h.config.tools![name]!.inputSchema),
+        jsonEncode(rec.results['get_app_settings']),
+      ].join('\n');
+      expect(declared, contains('appearance'), reason: 'the settings were read');
+      for (final word in ['siteKeys', 'egressAllow', 'api.example.test', 'X-Fake-Key']) {
+        expect(declared, isNot(contains(word)), reason: word);
+      }
+      expect(app.settings.siteKeys.map((k) => (k.host, k.write)), [('api.example.test', false)]);
+      expect(app.settings.egressAllow, 'api.example.test');
+    });
+  });
+
   group('actions', () {
     testWidgets('a look-alike address is shown as punycode; Deny adds nothing', (tester) async {
       final h = await harness(tester);

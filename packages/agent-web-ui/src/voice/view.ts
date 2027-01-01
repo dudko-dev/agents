@@ -26,6 +26,10 @@ export interface VoiceViewApproval {
    * does, and the card has one button, `stop`, which answers `deny`.
    */
   auto?: { line: string; stop: string }
+  /** The background task that asks (`VoiceChatApproval.taskId`). */
+  taskId?: string
+  /** Its title, said on the card; `useVoiceChat` puts it there from its `tasks`. */
+  task?: string
 }
 
 /**
@@ -133,6 +137,14 @@ export const voiceProblemOf = (error: unknown): VoiceProblem => {
   if (/microphone was lost|sound was stopped/i.test(text)) return 'lost'
   if (name === 'GeminiLiveError' || name === 'NetworkError' || name === 'TimeoutError')
     return 'network'
+  // A connection that failed has no code, a WebSocket's close code or a server's 5xx (OpenAI
+  // says `server_error`). A refused key or request (4xx, the API's own code word) is not the
+  // connection.
+  if (name === 'OpenAIRealtimeError' || name === 'GeminiDuplexError') {
+    const { code } = error as { code?: unknown }
+    if (code === undefined || code === 'server_error') return 'network'
+    return typeof code === 'number' && code >= 500 ? 'network' : 'unknown'
+  }
   // A `fetch` that never reached its server rejects with a TypeError naming it in each engine.
   if (name === 'TypeError' && /fetch|network|load failed/i.test(text)) return 'network'
   // Any other TypeError is a fault of the code, not of the microphone.

@@ -204,6 +204,21 @@ class TaskReport {
   });
 }
 
+/// A task that `task_start` must not do a second time (`openTasks` of [createTaskDispatcher]).
+class TaskDispatcherOpenTask {
+  const TaskDispatcherOpenTask({required this.id, this.state, this.asked});
+
+  /// Of a task of the board; another id is left out.
+  final String id;
+
+  /// What the model is told it is: `unfinished`, or a state as the board names it (the default,
+  /// [TaskState.wire]).
+  final String? state;
+
+  /// What was asked of it, in the person's words.
+  final String? asked;
+}
+
 /// A change of a task that is worth saying aloud.
 class TaskDispatcherEvent {
   const TaskDispatcherEvent({
@@ -243,6 +258,9 @@ const _named = 3;
 
 /// The longest error text of a failed task the model is given.
 const _failureChars = 300;
+
+/// The most of what was asked of an open task, its line marks included.
+const _askedChars = 200;
 const _idChars = 128;
 const _nameChars = 60;
 
@@ -444,6 +462,13 @@ class _Refused implements Exception {
 /// [maxTasks]: tasks described in one answer (10): those going first, then the newest finished.
 /// [stopWaitMs]: how long `task_stop` waits for a run to wind down before it answers (5000;
 /// no more than 2^31 - 1).
+///
+/// [openTasks]: the tasks that `task_start` must not do a second time, asked at each start: those
+/// going, and those the host holds unfinished. With it given, `task_start` takes `separate`, and
+/// without it nothing is started while one is listed: the answer names them (`open`), and the model
+/// either passes what was said on with `task_steer` or starts again with `separate: true`. A task
+/// listed must take a `task_steer`: a finished one only where the host goes on with it. None by
+/// default: every `task_start` starts.
 TaskDispatcher createTaskDispatcher({
   required TaskBoard board,
   required List<ToolCatalogEntry> Function() tools,
@@ -455,6 +480,7 @@ TaskDispatcher createTaskDispatcher({
   int maxResultChars = 2000,
   int maxTasks = 10,
   int stopWaitMs = 5000,
+  List<TaskDispatcherOpenTask> Function()? openTasks,
 }) => TaskDispatcher._(
   board,
   tools,
@@ -466,6 +492,7 @@ TaskDispatcher createTaskDispatcher({
   _whole(maxResultChars, 10, 'maxResultChars'),
   _whole(maxTasks, 1, 'maxTasks'),
   math.min(_whole(stopWaitMs, 0, 'stopWaitMs'), _maxTimerMs),
+  openTasks,
 );
 
 /// The tools of a model that talks to the person and manages background tasks. Made with
@@ -482,6 +509,7 @@ class TaskDispatcher {
     this._maxResult,
     this._maxTasks,
     this._stopWaitMs,
+    this._openTasks,
   );
   final TaskBoard _board;
   final List<ToolCatalogEntry> Function() _catalog;
@@ -493,19 +521,24 @@ class TaskDispatcher {
   final int _maxResult;
   final int _maxTasks;
   final int _stopWaitMs;
+  final List<TaskDispatcherOpenTask> Function()? _openTasks;
 
   static const _idOf = 'The id of the task, as task_start or task_status gave it.';
 
   /// For the model's system prompt, next to the host's own words: [taskDispatcherPrompt], after a
   /// line with the agent's name when it has one.
-  String get prompt => _name == '?'
-      ? taskDispatcherPrompt
-      : '${taskDispatcherName.replaceFirst('{name}', _name)}\n$taskDispatcherPrompt';
+  String get prompt => [
+    if (_name != '?') taskDispatcherName.replaceFirst('{name}', _name),
+    taskDispatcherPrompt,
+    if (_openTasks != null) taskOpenPrompt,
+  ].join('\n');
 
   late final List<TaskDispatcherTool> tools = List.unmodifiable([
     TaskDispatcherTool(
       name: 'task_start',
-      description: taskStartDescription,
+      description: _openTasks == null
+          ? taskStartDescription
+          : '$taskStartDescription $taskStartOpenDescription',
       parameters: _object(
         {
           'title': _string('A few words the person knows the work by.'),
@@ -513,6 +546,8 @@ class TaskDispatcher {
             'All the task needs to know: it does not hear the conversation.',
             _maxInstructions,
           ),
+          if (_openTasks != null)
+            'separate': {'type': 'boolean', 'description': taskSeparateDescription},
         },
         ['title', 'instructions'],
       ),
@@ -524,7 +559,7 @@ class TaskDispatcher {
     ),
     TaskDispatcherTool(
       name: 'task_steer',
-      description: taskSteerDescription,
+      description: _openTasks == null ? taskSteerDescription : taskSteerOpenDescription,
       parameters: _object(
         {
           'id': _string(_idOf),
@@ -550,7 +585,7 @@ class TaskDispatcher {
 
   /// Carry out a call of the model: what it answers is handed to the model as it is. `ok: false`
   /// comes with an `error` (`unknown-tool`, `invalid-arguments`, `too-long`, `unknown-task`,
-  /// `busy`, `budget`, `not-started`, `not-running`, `not-finished`, `cancelled`, `failed`) and a
+  /// `busy`, `open-tasks`, `budget`, `not-started`, `not-running`, `not-finished`, `cancelled`, `failed`) and a
   /// `message`. Never throws. An aborted [signal] (the model took the call back) keeps a call that
   /// has not begun from doing anything and ends the waiting of `task_stop`; it never stops a task.
   Future<Map<String, Object?>> execute(String name, Object? args, {AbortSignal? signal}) async {
@@ -689,10 +724,37 @@ class TaskDispatcher {
       if (!_isOver(t.state)) t,
   ];
 
+  /// The tasks the host says must not be started again, as the model reads them.
+  List<_Json> _openNow() {
+    final open = <_Json>[];
+    for (final task in _openTasks?.call() ?? const <TaskDispatcherOpenTask>[]) {
+      final info = _board.get(task.id);
+      if (info == null) continue;
+      final said = _quote(task.asked ?? '', _askedChars).text;
+      open.add({
+        'id': info.id,
+        'title': '| ${cleanActionText(info.title, _maxTitle)}',
+        'state': task.state ?? info.state.wire,
+        if (said.isNotEmpty) 'asked': said,
+      });
+    }
+    return open;
+  }
+
   _Json _start(_Json args) {
     final title = cleanActionText(args['title'], _maxTitle);
     if (title == '?') throw _Refused.invalid('"title" is empty.');
     final instructions = _textOf(args['instructions'], 'instructions', _maxInstructions);
+    // Asked for the rest of a task, or for it again: that one goes on, no second one begins.
+    final open = args['separate'] == true ? const <_Json>[] : _openNow();
+    if (open.isNotEmpty) {
+      return {
+        ..._refusal('open-tasks', taskOpenMessage),
+        'note': taskDispatcherNote,
+        'open': open.take(_maxTasks).toList(),
+        if (open.length > _maxTasks) 'omitted': open.length - _maxTasks,
+      };
+    }
     // What the board says of a task that ended at once: this answer says it, not an event too.
     final heard = _startHeard = <TaskInfo>[];
     TaskInfo? started;

@@ -15,7 +15,13 @@ import {
   withActionRecord,
   type IActionRecorder,
 } from './action-record.ts'
-import { compactionMaxTokens, outputCapNotice } from './call-options.ts'
+import {
+  compactionThresholdTokens,
+  outputCapNotice,
+  summaryCallOptions,
+  summaryTokens,
+  historyThreshold,
+} from './call-options.ts'
 import {
   compactHistory,
   estimateTokens,
@@ -28,8 +34,9 @@ import {
 } from './compaction.ts'
 import { DEFAULT_SESSION_ID, SessionLog, sessionIdOf } from './context-store.ts'
 import { createRunControl, portOf, type QueuedMessage, type RunControlPort } from './control.ts'
-import { isReadOnlyTool } from './approval.ts'
+import { isReadOnlyCall, toolGrantOf } from './approval.ts'
 import { runContext } from './context.ts'
+import { createSiteRun } from './site-consent.ts'
 import { CUT_STEP_NOTE, executeStepAttempt, sanitizeForEvent } from './executor.ts'
 import { checkLimits, resolveLimits } from './limits.ts'
 import { createInitialPlan, filterPlanSkills, planStepCap } from './planner.ts'
@@ -72,7 +79,13 @@ import {
 } from './tiers.ts'
 import { SPAWN_SUBAGENT_TOOL } from './subagent-dynamic-shared.ts'
 import { resolveToolStrategy } from './tool-search.ts'
-import type { EffectiveToolStrategy, IAgentInternalContext, IRunState } from './internal.ts'
+import {
+  traceViewOf,
+  type EffectiveToolStrategy,
+  type IAgentInternalContext,
+  type IRunState,
+} from './internal.ts'
+import { reachableThreshold } from './compaction-shared.ts'
 import type {
   AgentEvent,
   BudgetKind,
@@ -520,6 +533,8 @@ export const runAgentLoop = async (
     const sandboxOwner = owning?.sandboxOwner ?? { ended: false }
     const rootRunId = outer?.rootRunId ?? outer?.runId ?? runId
     const sharedLimits = ctx.config.sharedLimits ?? outer?.sharedLimits
+    // A site a person said no to stays refused in the runs started inside this one.
+    const sites = outer?.sites ?? createSiteRun()
     // A lost lease stops the run at once, its tools included; so does a park or a failed journal
     // append.
     const runOptions: IAgentRunOptions =
@@ -536,6 +551,8 @@ export const runAgentLoop = async (
         sandboxDir,
         sandboxOwner,
         rootRunId,
+        sites,
+        ...(ctx.approval ? { approval: ctx.approval } : {}),
         ...(sharedLimits ? { sharedLimits } : {}),
         ...(port ? { control: port } : {}),
         ...(journal ? { journal } : {}),
@@ -580,6 +597,9 @@ export const runAgentLoop = async (
               // A run that threw cannot return `undelivered`; detaching here makes control.send
               // refuse from now on and leaves the leftovers readable through control.pending().
               port?.detach()
+              // Nothing of a run that is over is in flight.
+              const ended = runContext.getStore()?.state
+              ended?.sharedBudget?.settle(ended)
               // Best-effort cleanup. If the run never wrote anything, rm with
               // force:true is a no-op; if it did, we drop the whole subtree. The
               // catch is intentional - we'd rather leak a temp dir than throw on
@@ -682,9 +702,25 @@ const runAgentLoopInner = async (
 
   // Per-run state shared with the stages and (through the run context) with
   // the tool wrappers.
+  const toolGrant = toolGrantOf(resumed?.toolGrant ?? options.toolGrant)
   const state: IRunState = {
     usage: totalUsage,
     toolCalls: resumed?.toolCallCount ?? 0,
+    turn: {
+      chat: resumed?.sessionId ?? options.sessionId ?? ctx.config.sessionId ?? DEFAULT_SESSION_ID,
+      ...(options.personWords === undefined ? {} : { words: options.personWords }),
+      // What a resumed run read before, what stands around the words, what came with them.
+      foreign:
+        resumed !== undefined ||
+        options.input.trim() !== options.personWords?.trim() ||
+        options.context !== undefined ||
+        Boolean(options.files?.length),
+    },
+    ...(toolGrant ? { toolGrant } : {}),
+    // The yes was to the grant given now, not to one a snapshot kept.
+    ...(resumed === undefined && options.toolGrantApproved === true
+      ? { toolGrantApproved: true }
+      : {}),
     strategy: runToolStrategy(ctx),
     discovered: [],
     activeSkills: [...(resumed?.activeSkills ?? [])],
@@ -720,6 +756,10 @@ const runAgentLoopInner = async (
   }
   // The line a conversation keeps of the context the run was asked with.
   const pageNote = pageContextNote(state.pageContext)
+  const sharedBudget = (port ?? ctx.spawn?.control)?.budget
+  if (sharedBudget) {
+    state.sharedBudget = sharedBudget
+  }
 
   // proxiedCtx must be in scope BEFORE callPersistence so the persistence
   // error log carries the runId tag (the proxy attaches it; ctx.emit alone
@@ -740,6 +780,10 @@ const runAgentLoopInner = async (
         personAnswers += 1
       }
       if (event.type === 'usage') {
+        // What the step had in flight is charged from here on, not counted twice.
+        if (event.phase === 'execute') {
+          sharedBudget?.settle(state)
+        }
         accumulateUsage(totalUsage, event.usage)
         ctx.onUsage?.(event.usage)
         // What the replayed calls cost when they ran: in the run's total once, at the moment the
@@ -786,6 +830,7 @@ const runAgentLoopInner = async (
     const pageContext = m.context ? cleanPageContext(m.context, pageContextConfig) : undefined
     if (pageContext) {
       state.pageContext = pageContext
+      if (state.turn) state.turn.foreign = true
     }
     return () => {
       proxiedCtx.emit({ type: 'message.delivered', id: m.id, text: m.text, at })
@@ -910,27 +955,45 @@ const runAgentLoopInner = async (
   // compacted copy; the caller's array is never mutated and gets the copy
   // back as result.compactedHistory.
   let compactedHistory: IConversationTurn[] | undefined
-  const compactTurns = async (turns: IConversationTurn[]) =>
-    compactHistory(
+  // One attempt a run: once the summariser has written none, the rest of the run compacts
+  // without asking it (and without paying for it again).
+  let summaryFailed = false
+  const summaryOptions = () => ({
+    ...summaryCallOptions(ctx.config),
+    skipModel: summaryFailed,
+    onSummaryFailed: () => {
+      summaryFailed = true
+    },
+  })
+  // `sending`: the history is what the next call carries, which needs room for its answer. After
+  // a run nothing is sent: the next one judges its own history at its start.
+  const compactTurns = async (turns: IConversationTurn[], sending: boolean) => {
+    const overheadTokens = await promptOverhead()
+    return compactHistory(
       turns,
       stageModel(ctx, 'compaction', ctx.config.compaction?.model ?? ctx.synthesizerModel),
       {
-        thresholdTokens: compaction.thresholdTokens,
-        overheadTokens: await promptOverhead(),
+        // Read at the call: a model seen to reason takes more room for its answer.
+        thresholdTokens: sending
+          ? historyThreshold(ctx.config, turns, overheadTokens)
+          : compaction.thresholdTokens,
+        overheadTokens,
         maxInputTokens: summaryInputTokens,
         keepRecentTurns: compaction.keepRecentTurns,
-        summaryMaxTokens: compactionMaxTokens(ctx.config, compaction.summaryMaxTokens),
+        ...summaryOptions(),
         signal,
         timeoutMs: ctx.config.llmTimeoutMs,
         onUsage: (usage) => proxiedCtx.emit({ type: 'usage', phase: 'compact', usage }),
       },
     )
+  }
   const emitCompacted = (r: ICompactHistoryResult): void =>
     proxiedCtx.emit({
       type: 'context.compacted',
       scope: 'history',
       beforeTokens: r.beforeTokens,
       afterTokens: r.afterTokens,
+      ...(r.fallback ? { fallback: true as const } : {}),
     })
   // config.memory: the stored session is what a fresh run reads when the host passed no history
   // of its own (read before the run's own turn is added).
@@ -940,15 +1003,24 @@ const runAgentLoopInner = async (
   if (stored?.turns.length) {
     history = stored.turns
   }
+  // Earlier turns are in front of the model: their answers are not the person's words.
+  if (history?.length && state.turn) state.turn.earlier = true
+  // So is a lesson the agent wrote to itself: every prompt lists it.
+  if (state.turn && ctx.skills?.some((s) => s.origin?.kind === 'learned')) {
+    state.turn.earlier = true
+  }
   if (!resumed && history?.length && compaction.auto) {
-    const r = await compactTurns(history)
+    const r = await compactTurns(history, true)
     if (r.compacted) {
       history = r.history
-      // A stored session is rewritten; a history the host passed goes back to the host.
-      if (stored) {
-        await session?.rewrite(stored, r.history)
-      } else {
-        compactedHistory = r.history
+      // A stored session is rewritten; a history the host passed goes back to the host. A
+      // fallback is for what this run sends alone, so that a later run summarises the whole.
+      if (!r.fallback) {
+        if (stored) {
+          await session?.rewrite(stored, r.history)
+        } else {
+          compactedHistory = r.history
+        }
       }
       emitCompacted(r)
     }
@@ -968,11 +1040,23 @@ const runAgentLoopInner = async (
     if (!compaction.auto || signal?.aborted) {
       return
     }
-    const view = () => ({ summary: state.traceSummary, upTo: state.traceSummaryUpTo })
-    const beforeTokens = estimateTokens(renderTrace(trace, view()))
+    const beforeTokens = estimateTokens(renderTrace(trace, traceViewOf(state)))
     // The window holds the fixed prompt and the history as well as the trace.
     const historyTokens = history?.length ? estimateTokens(renderTurns(history)) : 0
-    if (beforeTokens + historyTokens + (await promptOverhead()) <= compaction.thresholdTokens) {
+    const overhead = await promptOverhead()
+    const recent = trace.slice(Math.max(0, trace.length - compaction.keepRecentSteps))
+    const kept = estimateTokens(renderTraceSteps(recent))
+    const summary = summaryTokens(ctx.config)
+    const threshold = reachableThreshold(
+      compactionThresholdTokens(ctx.config),
+      compaction.thresholdTokens,
+      // The trace is folded after any step: room for the summary, and for as many new steps
+      // before the next one is due.
+      overhead + historyTokens + kept + 2 * summary,
+      estimateTokens(renderTraceSteps(trace)) - kept,
+      summary,
+    )
+    if (beforeTokens + historyTokens + overhead <= threshold) {
       return
     }
     const upTo = trace.length - compaction.keepRecentSteps
@@ -985,32 +1069,48 @@ const runAgentLoopInner = async (
       state.traceSummary,
       stageModel(ctx, 'compaction', ctx.config.compaction?.model ?? ctx.synthesizerModel),
       {
-        summaryMaxTokens: compactionMaxTokens(ctx.config, compaction.summaryMaxTokens),
+        ...summaryOptions(),
         maxInputTokens: summaryInputTokens,
         signal,
         timeoutMs: ctx.config.llmTimeoutMs,
         render: renderTraceSteps,
         offset: from,
+        fallbackRoomTokens: threshold - overhead - historyTokens,
       },
     )
     if (!r) {
       return
     }
-    proxiedCtx.emit({ type: 'usage', phase: 'compact', usage: r.usage })
-    state.traceSummary = r.summary
-    state.traceSummaryUpTo = upTo
+    if (r.usage) {
+      proxiedCtx.emit({ type: 'usage', phase: 'compact', usage: r.usage })
+    }
+    const view = { summary: r.summary, upTo }
+    const afterTokens = estimateTokens(renderTrace(trace, view))
+    // A fallback that saves nothing is not applied.
+    if (r.fallback && afterTokens >= beforeTokens) {
+      return
+    }
+    if (r.fallback) {
+      state.traceShortened = view
+    } else {
+      state.traceSummary = r.summary
+      state.traceSummaryUpTo = upTo
+      delete state.traceShortened
+    }
     proxiedCtx.emit({
       type: 'context.compacted',
       scope: 'trace',
       beforeTokens,
-      afterTokens: estimateTokens(renderTrace(trace, view())),
+      afterTokens,
+      ...(r.fallback ? { fallback: true as const } : {}),
     })
   }
 
   // Run-level budgets: token limits (legacy maxTotalTokens included) and the
   // tool-call cap. Reported once per run.
   let budgetReported = false
-  const budgetBreach = (): { kind: BudgetKind; tokens: number; cap: number } | undefined => {
+  const budgetBreach = ():
+    { kind: BudgetKind; tokens: number; cap: number; scope?: 'tasks' } | undefined => {
     const tokens = checkLimits(totalUsage, limits)
     if (tokens) {
       return tokens
@@ -1018,7 +1118,7 @@ const runAgentLoopInner = async (
     if (typeof maxToolCalls === 'number' && maxToolCalls > 0 && state.toolCalls >= maxToolCalls) {
       return { kind: 'tool-calls', tokens: state.toolCalls, cap: maxToolCalls }
     }
-    return undefined
+    return sharedBudget?.breach(state)
   }
   const reportBudget = (): boolean => {
     const breach = budgetBreach()
@@ -1204,6 +1304,7 @@ const runAgentLoopInner = async (
       : {}),
     ...(state.activeSkills.length ? { activeSkills: [...state.activeSkills] } : {}),
     ...(state.toolCalls ? { toolCallCount: state.toolCalls } : {}),
+    ...(state.toolGrant ? { toolGrant: [...state.toolGrant] } : {}),
     ...(state.userUpdates.length ? { userUpdates: state.userUpdates.map((u) => ({ ...u })) } : {}),
     ...(state.pageContext ? { pageContext: state.pageContext } : {}),
     ...(state.escalations ? { escalations: state.escalations } : {}),
@@ -1497,7 +1598,7 @@ const runAgentLoopInner = async (
     const tool = ctx.tools[c.name]
     return (
       c.name === SPAWN_SUBAGENT_TOOL ||
-      (!ctx.builtinTools?.[c.name] && !(tool && isReadOnlyTool(tool)))
+      (!ctx.builtinTools?.[c.name] && !(tool && isReadOnlyCall(tool, c.input)))
     )
   }
 
@@ -2011,11 +2112,12 @@ const runAgentLoopInner = async (
       completedAt: Date.now(),
     }),
   )
-  // The stored session, with this turn in it, is compacted for the next run.
+  // The stored session, with this turn in it, is compacted for the next run - with a written
+  // summary only: a fallback would drop turns for good, so the next run tries again instead.
   if (session && compaction.auto && !signal?.aborted) {
     const after = await session.read()
-    const r = after.turns.length ? await compactTurns(after.turns) : undefined
-    if (r?.compacted && (await session.rewrite(after, r.history))) {
+    const r = after.turns.length ? await compactTurns(after.turns, false) : undefined
+    if (r?.compacted && !r.fallback && (await session.rewrite(after, r.history))) {
       emitCompacted(r)
     }
   }

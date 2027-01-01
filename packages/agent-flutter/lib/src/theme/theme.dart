@@ -259,6 +259,10 @@ class AgentChatTheme {
   Color get dangerFg => _c('--awr-danger-fg', const Color(0xffffffff));
   Color get warn => _c('--awr-warn', const Color(0xffb45309));
   Color get ok => _c('--awr-ok', const Color(0xff16a34a));
+
+  /// Voice turn by turn: the person's turn, and the answer being read.
+  Color get turn => _c('--awr-turn', Color.lerp(bg, fg, 0.82)!);
+  Color get turnAnswer => _c('--awr-turn-answer', const Color(0xff1d6f60));
   Color get cardBg => isGlass ? _c('--awr-glass-fill', subtle) : _c('--awr-card-bg', subtle);
   Color get cardBorder => _c('--awr-card-border', border);
   Color get composerBg => isGlass ? _c('--awr-glass-fill-strong', bg) : _c('--awr-composer-bg', bg);

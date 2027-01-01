@@ -1,4 +1,9 @@
-# Unreleased
+# 1.9.1 / 2027-01-01
+
+### :bug: Fixes
+- Built over `@dudko.dev/agent-web-ui` 1.18.0 and `@dudko.dev/agent-web-react` 1.16.0: the dialog a voice mode starts with opens with nothing ringed, a voice spoken over dies away, and voice turn by turn closes the microphone while an answer is read
+
+# 1.9.0 / 2026-12-31
 
 ### :tada: Enhancements
 - **Several chats answered at once:** `injectAgent` takes `backgroundRuns` and has `runRefusal`, `stopChat`, `stopAll` and `followHiddenChats`; the types `RunRefusal`, `ChatActivity`, `HiddenChatFollower`, `ChatView`, `RunGoalOptions` and `AgentControllerMethods` are exported (on the next `@dudko.dev/agent-web-ui`)

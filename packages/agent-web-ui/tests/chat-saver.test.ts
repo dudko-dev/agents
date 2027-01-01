@@ -479,6 +479,76 @@ test('saveNow says whether every chat handed over is saved', async (t) => {
   assert.deepEqual(contents(await store.get('hidden')), ['ask hidden', 'done hidden'])
 })
 
+test('saveNow waits for the last write of a chat let go of just before', async (t) => {
+  const store = new TestStore({ dbName: freshDb() })
+  const at = started(t, screenOf(store, view('shown', [])))
+  at.saver.update()
+  at.saver.update(running('hidden'))
+  await at.idle()
+  store.hold()
+  // Stopped: told as it ended, and let go of at once, as the controller does it.
+  at.saver.update(answered('hidden'))
+  at.saver.release('hidden')
+  let said: boolean | undefined
+  void at.saver.saveNow().then((saved) => (said = saved))
+  await breathe()
+  assert.equal(said, undefined, 'the write is still under way')
+  store.release()
+  await at.idle()
+  assert.equal(said, true)
+  assert.deepEqual(contents(await store.get('hidden')), ['ask hidden', 'done hidden'])
+})
+
+test('saveNow writes what each answer under way has, without waiting for a draft', async (t) => {
+  const store = new TestStore({ dbName: freshDb() })
+  const long = { drafts: () => ({ intervalMs: 100_000 }) }
+  const at = started(t, screenOf(store, view('shown', []), long))
+  at.saver.update()
+  const said = (id: string, text: string): ChatView => {
+    const chat = running(id)
+    chat.messages[1] = writing(`${id}-a`, id, { content: text })
+    return chat
+  }
+  at.show(said('shown', 'one'))
+  at.saver.update(said('hidden', 'uno'))
+  await at.idle()
+  // More has come; the next draft of each is far away.
+  at.show(said('shown', 'one two'))
+  at.saver.update(said('hidden', 'uno dos'))
+  await at.idle()
+  assert.deepEqual(contents(await store.get('shown')), ['ask shown', 'one'])
+  assert.deepEqual(contents(await store.get('hidden')), ['ask hidden', 'uno'])
+
+  assert.equal(await at.saver.saveNow(), false, 'the answers are not in')
+  // (Written when `saveNow` answers: nothing more is waited for here.)
+  assert.deepEqual(contents(await store.get('shown')), ['ask shown', 'one two'])
+  assert.deepEqual(contents(await store.get('hidden')), ['ask hidden', 'uno dos'])
+  const { writes } = store
+  await at.saver.saveNow()
+  assert.equal(store.writes, writes, 'what is written already is not written again')
+})
+
+test('saveNow drafts nothing without drafts, nor the run of another tab', async (t) => {
+  const store = new TestStore({ dbName: freshDb() })
+  const none = started(t, screenOf(store, view('a', []), { drafts: () => false }))
+  none.saver.update()
+  none.saver.update(running('quiet'))
+  await none.idle()
+  await none.saver.saveNow()
+  assert.equal(await store.get('quiet'), undefined)
+
+  const long = started(
+    t,
+    screenOf(store, view('b', []), { drafts: () => ({ intervalMs: 100_000 }) }),
+  )
+  long.saver.update()
+  long.saver.update({ ...running('theirs'), remote: { running: true } as never })
+  await long.idle()
+  const { writes } = store
+  await long.saver.saveNow()
+  assert.equal(store.writes, writes)
+})
+
 // ── the history off ────────────────────────────────────────────────────────
 
 test('with the history off a chat left is kept nowhere, and no thaw writes it', async (t) => {

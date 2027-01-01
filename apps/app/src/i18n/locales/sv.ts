@@ -221,6 +221,8 @@ const sv: Catalog = {
   'tiers.single':
     'Chatten använder {model} till allt. De här tre gäller igen när du väljer ”Automatiskt” i chatten.',
   'tiers.cheapHint': 'Enkla steg till lägsta pris.',
+  'tiers.thinkingHint': 'Valet i själva chatten går före.',
+  'tiers.thinkingDevice': 'På den här enheten: bestäms av modellen, inte här.',
   'tiers.acrossHint':
     'Varje roll väljs bland alla dina leverantörer: den starkaste för ”Smart”, det bästa värdet för ”Balanserad”, den billigaste för ”Snabb”. Varje anrop går till sin egen leverantör, med dess egen nyckel.',
   'tiers.fallback':
@@ -279,6 +281,7 @@ const sv: Catalog = {
   'chat.voiceMessage': 'Röstmeddelande',
   'chat.notHere':
     'Den här chatten finns inte på den här enheten. Chattar sparas i webbläsaren där de skapades: en länk till en chatt öppnar den bara där.',
+  'chats.stops': 'Svar skrivs fortfarande. Det här stoppar dem.',
   'chat.emptyLead':
     'Fråga på vilket språk som helst. För exakta svar – summor, datum, att städa en lista – kan jag köra ett litet program.',
   'chat.try1': 'Hur många dagar är det kvar till årets slut?',
@@ -445,8 +448,8 @@ const sv: Catalog = {
   'voice.sttNone':
     'Ingen av dina leverantörer gör om tal till text här (Google, OpenAI, OpenRouter och Cloudflare AI Gateway gör det).',
   'voice.sttModel': 'Tal-till-text-modell',
-  'voice.sttSends':
-    'En inspelning går till {provider} med din nyckel, bara när du använder mikrofonen. Den sparas inte på enheten om du inte skickar den som röstmeddelande.',
+  'voice.sttSound':
+    'Ljudet går till {provider} med din nyckel, bara när du använder mikrofonen eller bifogar en inspelning. Det som mikrofonen hör sparas inte på enheten.',
   'voice.sttCostOpenai': 'OpenAI debiterar per minut ljud: cirka $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google debiterar ljudet som indatatokens för modellen (cirka 25 per sekund); en gratisnyckel har en daglig gräns.',
@@ -459,9 +462,6 @@ const sv: Catalog = {
   'voice.engineBrowser': 'Webbläsarens egen taltjänst',
   'voice.engineBrowserNote':
     'Med webbläsarens tjänst går din röst till webbläsarens tillverkare – Google i Chrome, Apple i Safari – inte till en leverantör du har anslutit.',
-  'voice.messages': 'Röstmeddelanden',
-  'voice.messagesNote':
-    '{provider} gör om ett röstmeddelande till text innan assistenten läser det; inspelningen sparas med dina filer.',
   'voice.readTitle': 'Uppläsning',
   'voice.read': 'En Lyssna-knapp vid varje svar',
   'voice.readBy': 'Läses av',
@@ -485,8 +485,8 @@ const sv: Catalog = {
     'Svarets text går till din server, {provider}, varje gång du trycker på Lyssna.',
   'voice.readSendsGateway':
     'Svarets text går genom din Cloudflare AI Gateway varje gång du trycker på Lyssna.',
-  'voice.sttSendsGateway':
-    'En inspelning går genom din Cloudflare AI Gateway, bara när du använder mikrofonen. Den sparas inte på den här enheten om du inte skickar den som röstmeddelande.',
+  'voice.sttSoundGateway':
+    'Ljudet går genom din Cloudflare AI Gateway, bara när du använder mikrofonen eller bifogar en inspelning. Det som mikrofonen hör sparas inte på enheten.',
   'voice.sttCostCloudflare':
     'Workers AI debiterar per minut ljud: cirka $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -513,7 +513,7 @@ const sv: Catalog = {
   'voice.unreadable': 'Den här webbläsaren kunde inte läsa inspelningen.',
   'voice.tooLong': 'Inspelningen är längre än 5 minuter.',
   'voice.pendingStt':
-    'Tal till text är inställt på {model}, som ännu inte finns på den här enheten: diktering och röstmeddelanden är av tills den har laddats ned.',
+    'Tal till text är inställt på {model}, som ännu inte finns på den här enheten: diktering och läget ”Turvis” är av tills den har laddats ned.',
   'voice.pendingRead':
     'Uppläsning är inställd på {model}, som ännu inte finns på den här enheten: tills den har laddats ned läser enhetens röster.',
   'voice.pendingSetup':
@@ -545,9 +545,19 @@ const sv: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Ett muntligt ja kräver också ett tal',
   'talk.strictHint': 'För att tillåta en åtgärd med rösten säger du ”ja” och talet du hör.',
+  'talk.bargeIn': 'Avbryt uppläsningen med rösten',
+  'talk.bargeInHint': 'Med hörlurar. Från en högtalare hör assistenten sig själv.',
+  'talk.tasks': 'Flera saker samtidigt',
+  'talk.tasksHint':
+    'Upp till 3 uppgifter arbetar i bakgrunden medan du pratar. Var och en frågar innan den ändrar något, och du kan fråga hur det går eller stoppa den. Av: en sak i taget.',
+  'talk.taskTokens': 'Tokenbudget för uppgifterna',
+  'talk.taskTokensHint':
+    'För alla uppgifter i ett samtal tillsammans. När den är slut får du frågan om det ska fortsätta.',
+  'talk.tokens': '{tokens} tokens',
+  'talk.tokensNone': 'Ingen gräns',
   'talk.autopilot': 'Autopilot i samtal',
   'talk.autopilotHint':
-    'Åtgärder körs utan frågor; oåterkalleliga annonseras först. En varning visas en gång.',
+    'Åtgärder körs utan frågor, även sådana som inte går att ångra. En varning visas en gång.',
   'talk.consentTitle': 'Skicka ljudet till {provider}?',
   'talk.consentKept': 'Ljudet sparas inte. Det som sagts blir vanliga meddelanden i chatten.',
   'talk.consentAllow': 'Tillåt och starta',
@@ -560,32 +570,9 @@ const sv: Catalog = {
     'Nyckeln för {provider} saknas eller avvisades. Kontrollera den under ”Leverantörer”.',
   'talk.errorOffline': 'Du är offline. Ett samtal kräver anslutning.',
   'talk.errorStart': 'Samtalet kunde inte starta.',
-  'talk.sayWrite': 'skriva filen {path}',
-  'talk.sayDelete': 'ta bort filen {path}',
-  'talk.saySkill': 'läsa färdigheten {name} från servern {server}',
-  'talk.saySetting': 'ändra inställningen {label} från {from} till {to}',
-  'talk.saySettingTo': 'ändra inställningen {label} till {to}',
-  'talk.sayAction': 'utföra {label}',
-  'talk.sayAddress': 'på {url}',
-  'talk.sayTool': 'använda verktyget {tool}',
-  'talk.sayServerTool': 'använda verktyget {tool} från {server}',
-  'talk.sayMore': 'och mer, på skärmen',
-  'talk.sayOn': 'på',
-  'talk.sayOff': 'av',
-  'talk.saySilence': 'Det har varit tyst en stund, så jag slutar lyssna.',
-  'talk.sayTime': 'Tidsgränsen är nådd, så jag slutar lyssna.',
-  'talk.sayStopped': 'Stoppat.',
-  'talk.sayAutopilotOff': 'Autopiloten är av. Varje begäran om tillstånd väntar på dig.',
-  'talk.sayNotReady': 'Jag är inte redo än.',
-  'talk.sayFailed': 'Det gick inte.',
-  'talk.sayAnnounce': 'Jag tänker {action}. Säg något om jag ska fråga först.',
-  'talk.sayMayI': 'Får jag {action}?',
-  'talk.sayMayICode': 'Får jag {action}? Säg ”ja” och {code} för att tillåta.',
-  'talk.sayOnScreen': 'Svara på skärmen, tack.',
-  'talk.sayQuestion': '{question} Alternativen är: {options}.',
-  'talk.sayChoose': 'Välj ett av: {options}.',
-  'talk.stopPhrases': 'stopp, sluta, avbryt, avbryt det',
-  'talk.askPhrases': 'fråga mig, stäng av autopiloten, autopilot av',
+  'talk.modes':
+    'Varje röstläge slås på med sin egen knapp under meddelandefältet. Här ser du vad vart och ett körs på.',
+  'talk.change': 'Ändra',
   'set.title': 'Inställningar',
   'set.back': 'Tillbaka till chatten',
   'set.closeConfirm': 'Stänga utan att spara? Det du har skrivit i formuläret går förlorat.',
@@ -627,6 +614,8 @@ const sv: Catalog = {
   'set.hosts': 'Webbplatsens adress',
   'set.hostsNote':
     '{wildcard} omfattar underdomäner. I en webbläsare kan bara webbplatser som tillåter det läsas.',
+  'set.hostsNoteAccess':
+    '{wildcard} omfattar underdomäner. Bara webbplatser som tillåter det, eller där du har tillåtit tillägget, kan läsas.',
   'set.hostsSecret': 'Det här ser ut som ett lösenord eller en nyckel.',
   'set.onlyAllowed': 'Bara tillåtna',
   'set.anySite': 'Alla',
@@ -639,6 +628,52 @@ const sv: Catalog = {
     'Den sista webbplatsen stannar i listan. Stäng av läsningen om ingen webbplats ska läsas.',
   'set.hostsAsk': 'Behövs en webbplats som inte finns i listan frågar assistenten i chatten.',
   'set.siteFromChat': 'tillagd från chatten',
+  'set.keyAdd': 'Lägg till en nyckel',
+  'set.keyAddSite': 'Lägg till en webbplats med nyckel',
+  'set.keySites': 'Webbplatser med nycklar',
+  'set.keyHeaders': 'Nyckel tillagd: {names}',
+  'set.keyMissing': 'Nyckeln saknas',
+  'set.keyWrites': 'Får ändra data',
+  'set.keyListed': 'Webbplatsen visas av sig själv i listan över tillåtna.',
+  'set.keyHow': 'Hur den skickas',
+  'set.keyBearer': 'Bearer-token',
+  'set.keyCustom': 'Eget huvud',
+  'set.keyToken': 'Token',
+  'set.keySaved': 'Sparad',
+  'set.keyReplace': 'Skriv en ny för att ersätta den.',
+  'set.keyPrivate': 'Assistenten ser inte nyckeln. Den skickas bara till {host}.',
+  'set.keyPrivateSite': 'Assistenten ser inte nyckeln. Den skickas bara till den här webbplatsen.',
+  'set.keyCors': 'Här fungerar bara tjänster som tar emot anrop från en webbläsare.',
+  'set.keyCorsAccess':
+    'För en tjänst som inte tar emot anrop från en webbläsare: öppna dess webbplats i en flik och tillåt tillägget där.',
+  'set.keyMoreHeader': 'Lägg till ett huvud till',
+  'set.keyRemoveHeader': 'Ta bort huvudet',
+  'set.keyWrite': 'Tillåt att data ändras',
+  'set.keyWriteNote':
+    'Annars kan assistenten bara läsa. Ändringar bekräftas enligt chattens vanliga regler.',
+  'set.keyDeleteSite': 'Ta bort webbplatsen',
+  'set.keyDelete': 'Ta bort nyckeln',
+  'set.keyDeleteAsk': 'Ta bort {host}? Nyckeln tas också bort.',
+  'set.keyDeleteLast':
+    '{host} är den enda tillåtna webbplatsen och stannar därför i listan. Bara nyckeln tas bort.',
+  'set.keyBadHost': 'Ange en exakt adress, till exempel api.example.com, utan *.',
+  'set.keyHasOne': '{host} har redan en nyckel.',
+  'set.keyTooMany': 'Högst {max} webbplatser kan ha nycklar.',
+  'set.keyNoToken': 'Skriv token.',
+  'set.keyNoName': 'Skriv huvudets namn.',
+  'set.keyBadName': '{name} är inte ett huvudnamn.',
+  'set.keyRefusedName': 'En webbläsare tillåter inte att {name} sätts.',
+  'set.keyTwice': '{name} står två gånger.',
+  'set.keyNoValue': 'Skriv huvudets värde.',
+  'set.keyBadValue': 'Ett värde är en rad med latinska bokstäver, siffror och tecken.',
+  'set.keyManyHeaders': 'Högst {max} huvuden för en webbplats.',
+  'set.keyNotSaved': 'Nyckeln kunde inte sparas.',
+  'chat.siteBlocked':
+    '{host} svarade inte webbläsaren. Här fungerar bara tjänster som tar emot anrop från en webbläsare; webbplatsen kan också ligga nere.',
+  'chat.siteBlockedAccess':
+    '{host} svarade inte. Om den inte tar emot anrop från en webbläsare, öppna den i en flik och tillåt tillägget där; webbplatsen kan också ligga nere.',
+  'chat.siteBlockedWrite':
+    'Ändringen kan ändå ha gjorts: kontrollera på webbplatsen innan du försöker igen.',
   'set.siteListFull':
     'Listan över webbplatser är full, så {host} sparades inte. Assistenten kan läsa den tills vidare och frågar igen senare.',
   'set.siteNotSaved':
@@ -661,6 +696,8 @@ const sv: Catalog = {
   'legal.terms': 'Användarvillkor',
   'legal.support': 'Stöd projektet',
   'set.deleteAllGo': 'Radera allt',
+  'set.deleteHeld':
+    'Allt är inte raderat än: dina uppgifter används fortfarande. Stäng appens andra flikar och fönster, så slutförs raderingen av sig själv.',
   'bk.backUpFirst': 'Säkerhetskopiera först',
   'bk.title': 'Säkerhetskopia',
   'bk.lead':
@@ -701,6 +738,7 @@ const sv: Catalog = {
   'bk.made': 'Gjord {date}.',
   'bk.part.chats': 'Chattar: {count}',
   'bk.part.settings': 'Inställningar (dina ersätts)',
+  'bk.part.settingsOver': 'Inställningar (de i säkerhetskopian ersätter dina)',
   'bk.part.models': 'Valda modeller: {count}',
   'bk.part.skills': 'Färdigheter: {count}',
   'bk.part.mcp': 'MCP-servrar: {count}',
@@ -778,8 +816,7 @@ const sv: Catalog = {
     'Bokstäver, siffror, mellanslag, punkter, bindestreck eller understreck; upp till 40.',
   'own.errTaken': 'Du har redan en röst med det namnet.',
   'own.consent': 'Använd bara din egen röst, eller en vars ägare har gett dig lov att kopiera den.',
-  'own.chatHint':
-    'Eller i chatten: spela in ett röstmeddelande eller bifoga en ljudfil och be om ”gör min röst av det här”.',
+  'own.chatHint': 'Eller i chatten: bifoga en ljudfil och be om ”gör min röst av det här”.',
   'own.madeRecord': 'Rösten {name} gjord av din inspelning på {server}.',
   'own.record': 'Spela in',
   'own.stop': 'Stoppa',
@@ -1097,8 +1134,6 @@ const sv: Catalog = {
   'od.sttModel': 'Modell på den här enheten',
   'od.sttNote':
     'Din röst blir text med Whisper på den här enheten: inspelningen skickas inte, och det är gratis; texten går sedan till chattens modell som allt du skriver. Whisper får appens språk ({language}) och känner inte igen något annat: vill du diktera på ett annat språk, byt appens språk ({where}) eller välj en leverantör. Whisper base är snabbare; Whisper small gör färre fel (på ryska ungefär hälften så många), men är tre gånger så stor att hämta och att köra.',
-  'od.messagesNote':
-    'Ett röstmeddelande sparas som en fil i din arbetsyta och transkriberas på den här enheten innan assistenten planerar sitt svar: inspelningen stannar här, dess text går till chattens modell.',
   'od.sttMissing': 'modellen finns inte på den här enheten (hämta den under Inställningar → Röst)',
   'od.sttFailed': 'modellen på den här enheten kunde inte köras (webbläsaren saknar kanske minne)',
   'od.sttTimeout': 'modellen på den här enheten tog för lång tid och stoppades',

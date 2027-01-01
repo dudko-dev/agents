@@ -116,7 +116,9 @@ not install this package itself: `@dudko.dev/agent-web-react` depends on it.
 | `@dudko.dev/agent-web-ui/markdown` | the answers' Markdown as a tree any front end draws: the parser, the parser of an answer still being written, `safeHref`, the link allowlist, the renderer's helpers (see [Markdown](#markdown)) | nothing |
 | `@dudko.dev/agent-web-ui/locales` | the chat's labels in your language, loaded on demand: `loadAgentLabels(tag)`, the list of tags, `labelsFromCatalog` | nothing |
 | `@dudko.dev/agent-web-ui/locales/<tag>` | one language's labels (`labels`) and its catalog (`catalog`) | nothing |
-| `@dudko.dev/agent-web-ui/voice-session` | a hands-free conversation as a store: `createVoiceChat` (over a chat), `createVoiceSession`, `createChainedTransport`, `createGeminiLiveTransport`, `createBrowserVoiceDetector`, and their parts - the end of a turn, sentences of a streamed answer, the speech queue, approvals by voice (see [Voice session](#voice-session)) | nothing |
+| `@dudko.dev/agent-web-ui/locales/voice` | what a voice conversation says and listens for in your language, loaded on demand: `loadVoiceWords(tag)`, `voiceWordsFromCatalog` | nothing |
+| `@dudko.dev/agent-web-ui/locales/voice/<tag>` | one language's words (`words`) and their catalog (`catalog`) | nothing |
+| `@dudko.dev/agent-web-ui/voice-session` | a hands-free conversation as a store: `createVoiceChat` (over a chat), `createVoiceSession`, `createChainedTransport`, `createElevenLabsSpeech`, `createGeminiLiveTransport`, `createOpenAIRealtimeTransport`, `createGeminiDuplexTransport`, `createBrowserVoiceDetector`, and their parts - the end of a turn, sentences of a streamed answer, the speech queue, approvals by voice (see [Voice session](#voice-session)) | nothing |
 | `@dudko.dev/agent-web-ui/zip` | a workspace as one ZIP (`zipFiles`, `archiveName`, `ZIP_LIMITS`, `ZipError`), with no dependency: what the Files panel's "Download all" saves | nothing |
 | `@dudko.dev/agent-web-ui/styles.css` | the chat's stylesheet | - |
 | `@dudko.dev/agent-web-ui/pipeline.css` | the pipeline editor's stylesheet (stands on its own) | - |
@@ -255,6 +257,8 @@ person opens another one.
 - At most `maxRuns` chats are answered at once (default 3, one that waits for the person counts),
   and only one of them by a model on this device. A run over a limit is refused, not queued:
   `run`'s `onRefused` says why, and `runRefusal()` says it before the text is taken from the person.
+- Work a message must wait for (fitting the history to a smaller window) goes in `run`'s `before`,
+  not before the call: the message is in its chat at once and cannot reach a chat opened meanwhile.
   A compaction and an app's sampling on the device are refused meanwhile (`runRefusal('compact')`,
   `runRefusal('sampling')`).
 - A stricter `setApprovalMode` holds for every chat at once; a looser one for the shown chat and
@@ -424,13 +428,72 @@ The options (`RemoteAgentOptions`):
 The React package's `useRemoteAgent` / `<RemoteAgentProvider>` and the element's `backend`
 attribute are this controller.
 
+## Conversation or turn by turn
+
+There are two ways to talk to an agent. A person switches each on by its own button.
+
+| | Conversation | Turn by turn |
+| --- | --- | --- |
+| Who speaks | both: the person may speak while the agent speaks or works | one at a time: the microphone is closed while the agent works and while its answer is read ([`bargeIn`](#voice-turn-by-turn) opens it over a reading) |
+| What it does | acts on what is said to the assistant; other talk is no message | sends every phrase as the person's message in the chat |
+| Long work | runs in the background, and its end is told | the person waits, then hears the answer |
+| Needs | a chat model, and a realtime model or speech to text with a voice | a chat model, speech to text and a voice that reads |
+
+**A conversation** is for talking something through, for having several things done while the talk
+goes on, and for busy hands. **Turn by turn** is for writing messages by voice in the chat you have,
+with its steps and cards on the screen, and for hearing long answers.
+
+Neither one keeps sound: the chat holds what was said as text.
+
+**What is sent where.** The host chooses who hears and who speaks, so sound and text go there.
+
+- A conversation on the chain: the recording of each utterance to `transcribe`, the words to the
+  chat's decision model (were they said to the assistant?) and to the chat's model, each sentence of
+  the answer to `synthesize` (or a browser voice, `speak`).
+- A conversation with a realtime model: the microphone's sound streams to that model's provider
+  while the conversation is on, and it answers with sound. The work it asks for runs on the chat's
+  model.
+- Turn by turn: the recording of each phrase to `transcribe`, the words to the chat's model as a
+  message marked as said by voice, the answer to `synthesize` or `speak`. What is said over or
+  after a reading, and a reply to a request for approval, is put to the chat's decision model when
+  it has one, as text.
+
+**Approvals.**
+
+| | Conversation (`createVoiceChat`) | Turn by turn (`createVoiceTurns`) |
+| --- | --- | --- |
+| `autopilot` | on by default | off by default |
+| With autopilot on | actions run without a question, also ones that cannot be undone | the same |
+| With autopilot off | each request is asked aloud; `approvals.read` lets a spoken reply answer | a spoken yes allows once, a spoken no declines |
+| A press only | `approvals.strict: 'button-only'`, or no `approvals.read`; always for a skill | `approvals: 'card'`; always for a skill, an app or a change of the app |
+
+With autopilot on some things are still asked: a change of the app's settings, an app's own call, a
+server's skill, an explicit rule and a read the chat asks about. A chat set stricter than asking
+about writes (`approvalMode`) keeps asking. A conversation with `announce: true` says an action
+that cannot be undone first, and runs it after a short wait unless somebody speaks.
+
+**Library.** `@dudko.dev/agent-web-ui/voice-session` has both:
+[`createVoiceChat`](#a-conversation-that-drives-a-chat) (over
+[`createVoiceSession`](#voice-session), which also serves a conversation that is not a chat) and
+[`createVoiceTurns`](#voice-turn-by-turn). `@dudko.dev/agent-web-react/voice` draws them in React:
+`useVoiceChat` and `useVoiceTurns`.
+
 ## Voice session
 
+Two ways to talk, apart from each other, each switched on and off by the person: a
+**conversation** (this section: both may speak at once, the model is a partner in a talk) and
+[voice turn by turn](#voice-turn-by-turn) (the ordinary chat by voice, one turn at a time);
+[which one to use](#conversation-or-turn-by-turn).
+
 `@dudko.dev/agent-web-ui/voice-session` is the logic of a hands-free conversation: the person
-speaks, the agent answers aloud, the person may speak over it, and it listens again. It draws
-nothing and imports nothing. How it hears and speaks is a transport: `createChainedTransport`, with
-your own speech-to-text, answer, text-to-speech and voice activity detector, or
-[`createGeminiLiveTransport`](#the-gemini-live-transport), with a realtime model of Google's.
+speaks, the agent answers aloud, the person may speak over it (except over
+[its first sentence](#the-first-sentence)), and it listens again. It draws nothing and imports
+nothing. How it hears and speaks is a transport: `createChainedTransport`, with
+your own speech-to-text, answer, text-to-speech and voice activity detector,
+[`createGeminiLiveTransport`](#the-gemini-live-transport), with a realtime model of Google's, or
+[`createOpenAIRealtimeTransport`](#the-openai-realtime-transport), with one of OpenAI's.
+[`createGeminiDuplexTransport`](#the-gemini-duplex-transport) is for a model of Google's that listens
+while it speaks; it is paid for by the minute, silence too.
 
 ```ts
 import {
@@ -490,6 +553,38 @@ is given up to the word its audio had reached, estimated from the player's posit
 (`speak`) does not tell its position, so there the cut sentence is left out. Code blocks are not
 read aloud, and count once the voice has passed them.
 
+### The first sentence
+
+One cannot talk over the very first sentence of a conversation. The browser's echo canceller needs
+a moment to learn the loudspeaker, so the assistant's own words come back through the microphone and
+would stop it. For the first `openingGuardMs` of sound it makes (2500; every transport takes it, 0
+turns it off) the chained transport takes what the person's own microphone hears for silence, and the
+others send silence to their provider. Stopping by a button works at once, and what is said as soon
+as the sound is over is heard.
+
+A streamed voice starts 0.2 s after its first piece comes, and up to 0.4 s later while the pieces
+keep coming too late for the sound to go on.
+
+### Spoken over
+
+When the person speaks over the assistant, its voice dies away over `fadeOutMs` (150,
+`VOICE_FADE_OUT_MS`; 0: cut at once) instead of stopping mid-syllable; every transport takes it.
+The microphone hears the person from their first word meanwhile, and the sound dying away still
+counts as the assistant's own. A browser's own voice (`speechSynthesis`) and an `<audio>` element
+whose volume cannot be set (iOS) stop at once. A stop of yours (`interrupt`, `stop`) is a cut.
+
+What was not heard is not lost, and not said by itself: the chat shows what was said, and the model
+is told how far the person heard and that the rest was not said, so that "go on" goes on from
+there.
+
+- The chain: the chat's next run is told where the person stopped hearing; with background tasks
+  the model that talks is told too, with the rest.
+- Gemini Live: the model gets a note in the conversation with what was heard and what was not.
+- OpenAI Realtime: the answer on the server is cut to what was heard (`conversation.item.truncate`),
+  and the model gets the rest as a note.
+- Gemini duplex: a running interaction cannot be told; one begun anew gets the note with the
+  history.
+
 ### What a screen draws
 
 `VoiceViewState` is the session's snapshot and what its host knows besides (the elapsed seconds,
@@ -498,6 +593,15 @@ the words heard and said, the level, autopilot, `assistantName`, `overheard`);
 `voiceHintText`, `voiceCaption`, `voiceAssistantName`, `voiceProblemOf` and `formatVoiceClock` say
 what follows from it. The components are
 `@dudko.dev/agent-web-react/voice`; their words are the `voice` group of `AgentLabels`.
+With the Gemini duplex transport an answer stays open for `turnEndMs` after it was heard, and the
+screen says "Thinking" for that while.
+
+For the list of background tasks: `voiceTasksViewOf(tasks)` puts them in order and folds the ended
+ones (`{ shown, folded }`; one that failed is never folded), `voiceTaskPhaseOf(task, stopping?)` and
+`voiceTaskStateText(phase, labels)` say the state (a finished task with `trouble` is not "Done"),
+`voiceTaskProgressText`, `voiceTaskTitle` (plain text on one line), `voiceTasksSummary(tasks, labels)`
+("2 working, 1 needs you"), `voiceTasksNews` (what to tell a screen reader), and
+`voiceTaskOfApproval(tasks, approval)` finds the task a request is of.
 
 ### The chained transport
 
@@ -513,6 +617,9 @@ rest is still being written.
 | `synthesize` or `speak` | - | text-to-speech (the function `createAudioSpeaker` takes), or a voice that plays by itself: `createBrowserSpeaker()` |
 | `lang` | - | a hint for recognition, and the voice's language for text in its script |
 | `bargeInMs` | 300 | speech this long over the agent stops it. Shorter speech over it ("uh-huh") is ignored, also across the end of a sentence |
+| `bargeInVoicedMs` | 100 | of that, this much must have the tone of a voice (`VoiceFrame.voiced`, from the built-in detector), so that a breath does not stop it; loud sound without it stops the agent only when the recognizer finds words in it. 0, or a detector that does not tell: loudness alone |
+| `fadeOutMs` | 150 | a sentence spoken over [dies away](#spoken-over) over this long |
+| `stopOn` | `'sound'` | `'words'`: sound alone stops nothing; every utterance over the agent is written down, and you call `interrupt({ fade: true })` when its words say so. For texts read with `say` |
 | `endpointer` | below | when an utterance ends |
 | `createAudio`, `objectUrl`, `now` | the page's | the audio element and the clock, for tests |
 
@@ -530,13 +637,11 @@ End the recognizer in the detector's `stop`.
 
 What to know about it:
 
-- it is about 900 clones and `MediaRecorder` starts per input in a session of 30 minutes. What that
-  costs a phone's battery has not been measured;
+- it is about 900 clones and `MediaRecorder` starts per input in a session of 30 minutes;
 - a recording cannot be cut by time, so the one for what follows the agent's voice starts only when
   its echo has passed (`echoGuardMs`). Somebody who answers 250-400 ms after the agent can lose the
   beginning, as much as the recorder needs to start;
-- it is tested in Chromium with a fake microphone. Safari and iOS are untested: two captures of one
-  microphone and two recorders side by side may not work there.
+- it needs a browser that allows two captures of one microphone and two recorders side by side.
 
 The detector hands over every frame (`{ speech, ms }`) as soon as it is judged. One that works in
 batches or runs behind adds `lagMs`, how long ago the frame ended: without it a "yes" said over a
@@ -556,6 +661,82 @@ The end of an utterance (`endpointer`) is a pause, shorter the longer the person
 The parts work on their own too: `createEndpointer`, `createSentenceSegmenter`,
 `createSpeechQueue`. For another way to hear and speak (another realtime model) implement
 `VoiceTransport`; its comment in the types says what that takes.
+
+### ElevenLabs in the chained transport
+
+`createElevenLabsSpeech` gives the chained transport ElevenLabs' speech to text and text to speech.
+The answer stays yours: any model, any agent.
+
+```ts
+import {
+  createBrowserVoiceDetector,
+  createChainedTransport,
+  createElevenLabsSpeech,
+  createVoiceSession,
+} from '@dudko.dev/agent-web-ui/voice-session'
+
+const speech = createElevenLabsSpeech({
+  credentials: async (use) => ({ token: await myServer.elevenLabsToken(use) }), // or { apiKey }
+  voiceId: 'your-voice-id', // from the account's list of voices
+  lang: 'en',
+})
+
+const voice = createVoiceSession({
+  transport: createChainedTransport({
+    inputs: speech.input(createBrowserVoiceDetector()), // or your own detector
+    transcribe: speech.transcribe,
+    synthesize: speech.synthesize,
+    respond: (text, { signal }) => myAnswer(text, signal),
+    lang: 'en',
+  }),
+})
+```
+
+`speech.input(detector)` sends an utterance to ElevenLabs while the person speaks, so its words are
+there soon after its end, and the session's `onPartial` gets them as they come. Each part works
+without the others: with `inputs: { detector }` the recordings are uploaded when they are finished,
+and `transcribe` and `synthesize` also do for `createRecordingRecognizer` and `createAudioSpeaker`.
+
+| `createElevenLabsSpeech` option | Default | What |
+| --- | --- | --- |
+| `credentials(use)` | - | gives `{ apiKey }`, or `{ token }` of the type `use` (below). Called for every connection and request |
+| `voiceId` | - | the voice that reads |
+| `speechModel` | `eleven_flash_v2_5` | a model of ElevenLabs' text-to-speech WebSocket. It has no `eleven_v3` or `eleven_v4` |
+| `voiceSettings` | the voice's | `stability`, `similarityBoost`, `style`, `speakerBoost`, `speed` |
+| `realtimeModel` | `scribe_v3_live` | what recognizes while the person speaks |
+| `recordingModel` | `scribe_v3` | what recognizes a finished recording |
+| `lang` | - | a hint for recognition. Give the transport the same |
+| `region` | the global address | `us`, `eu`, `in` or `sg`: where the account's data lives |
+| `logging` | on | `false` asks ElevenLabs to keep nothing (enterprise accounts only) |
+| `onFallback(error)` | - | an utterance could not be recognized while it was spoken, and its recording was uploaded instead |
+| `fetch`, `WebSocket`, `now`, `setTimer` | the page's | for tests |
+
+`speech.input(detector, options)` takes `source`, as every input, and `getStream` and `workletUrl`,
+as the [Gemini Live transport](#the-gemini-live-transport). It opens a microphone of its own for the
+session. To have one permission question for it and your detector, give both clones of one stream,
+and stop that stream in your detector's `stop`.
+
+**What is sent.** An utterance, with up to three seconds of the quiet before it. Other quiet and
+clicks stay on the device. A connection lasts for one utterance. If it fails, or is slow, the whole
+recording is uploaded, never a part of the words taken: that utterance is then paid for twice. Tell
+the person that their voice and the answers go to ElevenLabs, under its terms for your account; by
+default ElevenLabs keeps them in the account's history.
+
+**Your key.** A key in a page can be read by anybody who opens its developer tools: give the
+person's own, never yours. To pay for your visitors, make a
+[single-use token](https://elevenlabs.io/docs/api-reference/tokens/create) on your server for each
+call of `credentials`. `use` is its type: `realtime_scribe`, `batch_scribe` or `tts_websocket`. With
+a key the page makes the tokens for live recognition itself. The credential goes to ElevenLabs'
+addresses only, and is in no event or error: an `ElevenLabsError` has a `code`
+(`quota_exceeded`, an HTTP status, a WebSocket close code), never the service's own text.
+
+**A Content-Security-Policy** needs `connect-src https://api.elevenlabs.io wss://api.elevenlabs.io`
+(or the region's host), `media-src blob:`, and `script-src blob:` or `workletUrl`. The browser's
+detector has a worklet and a `workletUrl` of its own (see [The speech detector](#the-speech-detector)).
+
+**The voice.** The audio of a sentence arrives in pieces, but is played when all of it is there: the
+chain plays whole files, and can then say how much of a sentence was heard. The next sentence is made
+while one plays.
 
 ### The Gemini Live transport
 
@@ -601,6 +782,7 @@ const voice = createVoiceSession({
 | `source` | `'owner'` | whose voice the microphone carries. `'other'` when several people speak in it: then nothing spoken approves |
 | `synthesize` | - | your text-to-speech for `say` and for the questions of approvals; without it Gemini reads them |
 | `getStream` | the device's microphone | the microphone. Its tracks are stopped at the end, so give a clone of a stream you keep; ask for `echoCancellation` |
+| `fadeOutMs` | 150 | the answer spoken over [dies away](#spoken-over) over this long |
 | `workletUrl` | a `blob:` URL | where your page serves `GEMINI_LIVE_CAPTURE_WORKLET` (below) |
 | `createAudio`, `WebSocket`, `now`, `setTimer` | the page's | the sound, the socket and the clock, for tests |
 
@@ -643,8 +825,7 @@ What this cannot prevent:
 - words of a reply that arrive later than that ("yes" ... "no, don't") come after the approval;
 - a "yes" said earlier, about something else, may arrive so late that it lands in a later reply and
   counts as one. It takes a transcript that comes in pieces, the last of them more than 5 s after
-  the end of the speech - more than 1.5 s when that was before the question. Pieces this late have
-  not been seen;
+  the end of the speech - more than 1.5 s when that was before the question;
 - the model remembers the "yes". In its answer to the person's NEXT request it may call the function
   on its strength. A function that matters must ask for its own approval on every call;
 - a model that does not report when speech begins cannot take a spoken approval: use the button.
@@ -662,7 +843,279 @@ is dropped from the model's memory. When the conversation cannot be continued th
 `error`. So it does when the browser or the system stops the sound for more than 5 seconds, by a
 phone call for example: the microphone is never shown as open while nothing is heard.
 
-It has been tried in Chromium; Safari, iOS and Firefox are untested.
+### The OpenAI Realtime transport
+
+`createOpenAIRealtimeTransport` holds the conversation with one of OpenAI's Realtime models, which
+hears, thinks and speaks itself. The page connects straight to OpenAI over a WebSocket.
+
+```ts
+import {
+  createOpenAIRealtimeTransport,
+  createVoiceSession,
+} from '@dudko.dev/agent-web-ui/voice-session'
+
+const voice = createVoiceSession({
+  transport: createOpenAIRealtimeTransport({
+    credentials: async () => ({ apiKey: await readKey() }), // or { token }
+    lang: 'en-US',
+    instructions: 'You are a helpful assistant. Be brief.',
+    functions: [
+      {
+        name: 'start_task',
+        description: 'Start a task in the background. Its result comes later.',
+        parameters: { type: 'object', properties: { title: { type: 'string' } } },
+      },
+    ],
+  }),
+  onEvent: (event) => {
+    if (event.type === 'function-call')
+      void runTask(event).then((result) => voice.sendFunctionResult(event.id, result))
+  },
+})
+```
+
+| Option | Default | What |
+| --- | --- | --- |
+| `credentials` | - | gives `{ apiKey }` or `{ token }`. Called for every connection: the first and each reconnection |
+| `lang` | - | the language of the conversation (`ru-RU`): what the transcription listens for |
+| `model` | built in | the Realtime model, `gpt-realtime-2.1` when you name none |
+| `voice` | `marin` | one of OpenAI's voices |
+| `instructions` | - | the system instruction. Name the language the model should speak |
+| `functions` | none | what the model may ask you to run (below). `parameters` is a JSON Schema |
+| `reasoningEffort` | `low` | `minimal`, `low`, `medium`, `high`, `xhigh`. More of it makes the person wait longer |
+| `turnDetection` | by silence | when a turn begins and ends: `{ threshold, silenceMs, prefixMs }`, or `{ type: 'semantic_vad', eagerness }` to judge by what was said |
+| `transcriptionModel` | `gpt-transcribe` | what writes down the person's words. `gpt-live-transcribe` and `gpt-realtime-whisper` are refused: they work without turn detection |
+| `noiseReduction` | none | `near_field` for a headset, `far_field` for a laptop's microphone |
+| `source` | `'owner'` | whose voice the microphone carries. `'other'` when several people speak in it: then nothing spoken approves |
+| `synthesize` | - | your text-to-speech for `say` and for the questions of approvals; without it the model reads them |
+| `getStream` | the device's microphone | the microphone. Its tracks are stopped at the end, so give a clone of a stream you keep; ask for `echoCancellation` |
+| `fadeOutMs` | 150 | the answer spoken over [dies away](#spoken-over) over this long |
+| `workletUrl` | a `blob:` URL | where your page serves `OPENAI_REALTIME_CAPTURE_WORKLET` (below) |
+| `createAudio`, `WebSocket`, `now`, `setTimer` | the page's | the sound, the socket and the clock, for tests |
+
+**Your key.** Everything the microphone hears while the session runs, silence too, goes from the
+page to OpenAI, with the key you give and under OpenAI's terms for that key: tell the person. The
+transport asks for the key when it connects, does not store it, and keeps it out of every event and
+error. A browser can only send it as a subprotocol of the socket, though, so anybody who can open
+the developer tools of the page can read it. Give the person's own key, never yours. To pay for
+your visitors, make a short-lived client secret on your server for each call of `credentials`
+(`POST https://api.openai.com/v1/realtime/client_secrets`) and return `{ token }`.
+
+**A Content-Security-Policy** needs `connect-src wss://api.openai.com` and `script-src blob:` for
+the audio worklet. Without `blob:`, serve the text of `OPENAI_REALTIME_CAPTURE_WORKLET` as a script
+of your own and give its address in `workletUrl`.
+
+**Functions.** The conversation goes on while a function runs. `scheduling` says what happens with
+the result: `WHEN_IDLE` (the default) has the model tell it in the next pause, `INTERRUPT` at once,
+`SILENT` keeps it for the next question. It may be a function of the result. With the `behavior`
+`BLOCKING` the answer waits for the result; when the person goes on without it, the session sends
+`function-call-cancelled` and a result that comes later is not sent. What the model calls while the
+person is speaking waits for their words: they may take the request back. The model decides to call
+a function by itself: ask for approval in your code before anything that matters.
+
+**Approvals.** Only `requestApproval` decides. OpenAI's automatic answers are off: the model is
+asked to answer only words the session released to it. The reply to a question for approval is not
+released. It is deleted from the model's memory, and the model is asked nothing until it is. The
+model reads the question outside the conversation, and nothing of it is heard before the whole
+transcript is the same as your text; a wrong reading is tried again, three times in all, and after
+that it is a "no" (`not-spoken`). For questions with numbers give `synthesize`: the transcript may
+have "twelve" for "12".
+
+**Long conversations.** OpenAI ends a session after 60 minutes, and a session cannot be continued
+on another connection. The transport makes a new one, in a pause when it can, and also when the
+connection is lost, and tells the model the conversation so far as text: about the last 60,000
+characters of it. What the person was saying at that moment is sent again, up to a minute of it, and
+a function called while they spoke waits until it was heard. `reconnecting` is `true` meanwhile.
+After several failed attempts the session ends with `error`. So it does when the browser or the
+system stops the sound for more than 5 seconds.
+
+### The OpenAI Realtime transport
+
+`createOpenAIRealtimeTransport` holds the conversation with one of OpenAI's Realtime models, which
+hears, thinks and speaks itself. The page connects straight to OpenAI over a WebSocket.
+
+```ts
+import {
+  createOpenAIRealtimeTransport,
+  createVoiceSession,
+} from '@dudko.dev/agent-web-ui/voice-session'
+
+const voice = createVoiceSession({
+  transport: createOpenAIRealtimeTransport({
+    credentials: async () => ({ apiKey: await readKey() }), // or { token }
+    lang: 'en-US',
+    instructions: 'You are a helpful assistant. Be brief.',
+    functions: [
+      {
+        name: 'start_task',
+        description: 'Start a task in the background. Its result comes later.',
+        parameters: { type: 'object', properties: { title: { type: 'string' } } },
+      },
+    ],
+  }),
+  onEvent: (event) => {
+    if (event.type === 'function-call')
+      void runTask(event).then((result) => voice.sendFunctionResult(event.id, result))
+  },
+})
+```
+
+| Option | Default | What |
+| --- | --- | --- |
+| `credentials` | - | gives `{ apiKey }` or `{ token }`. Called for every connection: the first and each reconnection |
+| `lang` | - | the language of the conversation (`ru-RU`): what the transcription listens for |
+| `model` | built in | the Realtime model, `gpt-realtime-2.1` when you name none |
+| `voice` | `marin` | one of OpenAI's voices |
+| `instructions` | - | the system instruction. Name the language the model should speak |
+| `functions` | none | what the model may ask you to run (below). `parameters` is a JSON Schema |
+| `reasoningEffort` | `low` | `minimal`, `low`, `medium`, `high`, `xhigh`. More of it makes the person wait longer |
+| `turnDetection` | by silence | when a turn begins and ends: `{ threshold, silenceMs, prefixMs }`, or `{ type: 'semantic_vad', eagerness }` to judge by what was said |
+| `transcriptionModel` | `gpt-transcribe` | what writes down the person's words. `gpt-live-transcribe` and `gpt-realtime-whisper` are refused: they work without turn detection |
+| `noiseReduction` | none | `near_field` for a headset, `far_field` for a laptop's microphone |
+| `source` | `'owner'` | whose voice the microphone carries. `'other'` when several people speak in it: then nothing spoken approves |
+| `synthesize` | - | your text-to-speech for `say` and for the questions of approvals; without it the model reads them |
+| `getStream` | the device's microphone | the microphone. Its tracks are stopped at the end, so give a clone of a stream you keep; ask for `echoCancellation` |
+| `fadeOutMs` | 150 | the answer spoken over [dies away](#spoken-over) over this long |
+| `workletUrl` | a `blob:` URL | where your page serves `OPENAI_REALTIME_CAPTURE_WORKLET` (below) |
+| `createAudio`, `WebSocket`, `now`, `setTimer` | the page's | the sound, the socket and the clock, for tests |
+
+**Your key.** Everything the microphone hears while the session runs, silence too, goes from the
+page to OpenAI, with the key you give and under OpenAI's terms for that key: tell the person. The
+transport asks for the key when it connects, does not store it, and keeps it out of every event and
+error. A browser can only send it as a subprotocol of the socket, though, so anybody who can open
+the developer tools of the page can read it. Give the person's own key, never yours. To pay for
+your visitors, make a short-lived client secret on your server for each call of `credentials`
+(`POST https://api.openai.com/v1/realtime/client_secrets`) and return `{ token }`.
+
+**A Content-Security-Policy** needs `connect-src wss://api.openai.com` and `script-src blob:` for
+the audio worklet. Without `blob:`, serve the text of `OPENAI_REALTIME_CAPTURE_WORKLET` as a script
+of your own and give its address in `workletUrl`.
+
+**Functions.** The conversation goes on while a function runs. `scheduling` says what happens with
+the result: `WHEN_IDLE` (the default) has the model tell it in the next pause, `INTERRUPT` at once,
+`SILENT` keeps it for the next question. It may be a function of the result. With the `behavior`
+`BLOCKING` the answer waits for the result; when the person goes on without it, the session sends
+`function-call-cancelled` and a result that comes later is not sent. What the model calls while the
+person is speaking waits for their words: they may take the request back. The model decides to call
+a function by itself: ask for approval in your code before anything that matters.
+
+**Approvals.** Only `requestApproval` decides. OpenAI's automatic answers are off: the model is
+asked to answer only words the session released to it. The reply to a question for approval is not
+released. It is deleted from the model's memory, and the model is asked nothing until it is. The
+model reads the question outside the conversation, and nothing of it is heard before the whole
+transcript is the same as your text; a wrong reading is tried again, three times in all, and after
+that it is a "no" (`not-spoken`). For questions with numbers give `synthesize`: the transcript may
+have "twelve" for "12".
+
+**Long conversations.** OpenAI ends a session after 60 minutes, and a session cannot be continued
+on another connection. The transport makes a new one, in a pause when it can, and also when the
+connection is lost, and tells the model the conversation so far as text: about the last 60,000
+characters of it. What the person was saying at that moment is sent again, up to a minute of it, and
+a function called while they spoke waits until it was heard. `reconnecting` is `true` meanwhile.
+After several failed attempts the session ends with `error`. So it does when the browser or the
+system stops the sound for more than 5 seconds.
+
+### The Gemini duplex transport
+
+`createGeminiDuplexTransport` holds the conversation with `gemini-live-duplex-1`, a model that
+listens while it speaks: it says "mm-hm" while the person talks, answers without waiting for a
+silence, and goes on through a cough. It is reached through Google's Live Interactions API, not
+the Live API of the transport above.
+
+> **It costs $0.09 for every connected minute** (Google's price in December 2026), about $5.40 an
+> hour, **and silence is billed too**: the price is of the time, not of the words. The model's
+> thinking is paid for by the token besides. While a question for approval is open, and while the
+> app reads a text out with `say`, a second connection, to `gemini-live-1`, is open and paid for as
+> well. Google advises against it for a microphone that is always on. It is never a default: offer
+> it to people who choose it, show them the price (`GEMINI_DUPLEX_PRICE`) and what was used
+> (`onUsage`), and set `silenceTimeoutMs` and `maxDurationMs` of the session.
+
+```ts
+import {
+  createGeminiDuplexTransport,
+  createVoiceSession,
+  GEMINI_DUPLEX_PRICE,
+} from '@dudko.dev/agent-web-ui/voice-session'
+
+const voice = createVoiceSession({
+  transport: createGeminiDuplexTransport({
+    credentials: async () => ({ apiKey }),
+    lang: 'en-US',
+    instructions: 'You are a helpful assistant. Be brief.',
+    onUsage: ({ audioSeconds }) =>
+      showCost((audioSeconds / 60) * GEMINI_DUPLEX_PRICE.audioUsdPerMinute),
+  }),
+  silenceTimeoutMs: 60_000,
+  maxDurationMs: 15 * 60_000,
+})
+```
+
+| Option | Default | What |
+| --- | --- | --- |
+| `credentials` | - | gives `{ apiKey }`, or `{ interactionId, token }` made by your server. Called when the conversation begins and when it has to be begun anew; with a key, also for each connection of a question or of `say`, unless `questions.credentials` is given |
+| `lang` | - | the language of the conversation, with a region. The model is made for English |
+| `model` | `gemini-live-duplex-1` | the duplex model |
+| `voice` | `Fola` | one of Google's prebuilt voices |
+| `instructions` | - | the system instruction |
+| `functions` | none | what the model may ask you to run: `name`, `description`, `parameters` (a JSON Schema), and `scheduling: 'SILENT'` for one that only judges the words before it (below) |
+| `thinkingLevel` | `medium` | `low`, `medium`, `high` |
+| `turnEndMs` | 8000 | how long an answer stays open once the model has fallen silent (below) |
+| `endpointing` | the endpointer's | when the person has finished, by the level of the microphone |
+| `questions` | - | the connections for approvals and `say`: `credentials` (a [token](https://aistudio.google.com/docs/live-api/ephemeral-tokens) of the Live API), `model`, `voice`. With an `apiKey` they use that key |
+| `source` | `'owner'` | whose voice the microphone carries. `'other'` when several people speak in it: then nothing spoken approves |
+| `synthesize` | - | your text-to-speech for `say` and for the questions of approvals |
+| `onUsage` | - | `{ audioSeconds }`, what Google has counted so far, about every 15 seconds |
+| `getStream`, `workletUrl` | the device's microphone, a `blob:` URL | as in the Gemini Live transport |
+| `fadeOutMs` | 150 | the answer spoken over [dies away](#spoken-over) over this long |
+| `createAudio`, `WebSocket`, `fetch`, `now`, `setTimer` | the page's | for tests |
+
+**Your key** goes to Google only, and is in no event and no error. The conversation itself is opened
+with a token of its own, which two requests get with the key in a header. The short connections for
+questions and `say` use the Gemini Live API, where a browser can only put the key in the
+connection's address, so anybody who can open the developer tools of the page can read it: give
+`questions.credentials` a token to avoid that. Give the person's own key, never yours. To pay for your visitors, have your server make the interaction:
+`credentials` is called with the body of `POST /v1beta/interactions`; post exactly that with your
+key, ask `POST /v1beta/interactions/{id}/auth_tokens` for a token, and return
+`{ interactionId, token }`. Check who asks: each one is a conversation you pay for. The page's
+Content-Security-Policy needs `connect-src https://generativelanguage.googleapis.com
+wss://generativelanguage.googleapis.com` and `script-src blob:` for the audio worklet.
+
+**Turns.** This model has none, so the transport finds them. An answer is over when the model has
+said nothing for `turnEndMs`, or when the person says something new. Until then a function it calls
+belongs to the words it answers. A call that comes later than that is given to the host all the
+same; a host that acts only on words not answered yet should refuse it. A shorter time writes
+answers down sooner, and leaves more calls too late. A call that comes after the person has said
+something else looks like a call for those newer words. "Mm-hm", of the model or of the person over
+the model, is heard and is no turn; nor does a bare "yes", "okay" or "right" over the model stop it.
+The person's other words stop an answer; a sound without words does not. The session's status is
+`thinking` until the answer is over: `turnEndMs` longer than the voice sounds. The transport plays
+what comes in a queue and cuts it itself at those words; Google advises a short queue and leaving
+the pause to the model, which would play on over the person for longer.
+
+**Functions.** The conversation goes on while a function runs, and the model tells the result when
+it comes. Google says that the model may fill the time or make a result up when a function takes
+longer than 15 to 20 seconds: for long work return at once ("started") and tell the result with
+`say`. The model does not learn what `say` has said. A call waits until the person has finished
+speaking. One marked `scheduling: 'SILENT'` ("that was not for me") does nothing, so it is told as
+soon as the words before it are, though the person has gone on.
+
+**Approvals.** This model hears everything all the time and cannot be told to leave a reply alone.
+So while a question is open it is sent silence, and the question and its reply go through another
+connection, to `gemini-live-1`, which has no functions. What the duplex model calls in that time is
+refused. So is every call after it until the person has said something that began after the question
+was over, and has finished saying it: a late call may come from words of before. A call the model
+makes while they speak, or in the first second or so after their last word, is refused too: they may
+have to say the first request after a question again. For 5 seconds after speech that a question
+interrupted, new words may be taken for that speech and unlock nothing. A second sentence said right
+after the reply has to be said again as well: only the other connection heard it, and the session
+reports an answer with an error. Nothing the duplex model says, writes down or calls can answer the
+question. With neither an `apiKey` nor `questions.credentials` a question cannot be asked aloud, and
+the answer is "no" (`not-spoken`): show your card.
+
+**Long conversations.** Google asks the page to connect again after up to an hour, and the
+transport does it in a pause, to the same conversation. When the conversation is gone (after a
+minute without a connection, or 24 hours), a new one begins with the last 20,000 characters of the
+old one as text. Functions still running then get `function-call-cancelled`.
 
 ### Approvals by voice
 
@@ -670,16 +1123,21 @@ It has been tried in Chromium; Safari, iOS and Firefox are untested.
 const voice = createVoiceSession({
   transport,
   approvals: {
-    // Your call to a model: what does the reply mean? Answer 'allow', 'deny' or 'unclear'.
+    // Your call to a model: what does the reply mean? Answer 'allow', 'deny', 'unclear', or 'none'
+    // for words said to somebody else. Over a chat controller: read: createApprovalReader(chat).
     read: async ({ question, reply }, { signal }) => classify(question, reply, signal),
   },
 })
 
 const { decision, reason } = await voice.requestApproval({
   id: 'send-1',
-  question: 'Send the report to Ivan by e-mail?', // name the whole action
+  question: 'Send the report to Ivan by e-mail?', // short: what, and to whom
+  detail: 'To ivan@example.com, attachment report.pdf', // all of it, for a screen
 })
 ```
+
+A "yes" said before the question has been said to its end allows nothing, and the question is
+asked once more. The question heard again through the microphone is no reply, not even a "no".
 
 A "yes" begun too soon after the question is asked again: sooner than about 0.6 s with the chained
 transport (`echoGuardMs`, 350 ms for a late detector, and what the recorder needs to start), because
@@ -702,7 +1160,9 @@ accepted only when all of this holds:
 A "no" of the owner is accepted at any time, over the question too. Silence is a "no". An unclear
 reply has the question asked again, up to `maxAsks` times, and then it is a "no". So is a question
 that could not be said to its end, and the end of the session. If `read` throws or answers anything
-but the three words, the reply is unclear.
+but these words, the reply is unclear. After `none` the question goes on waiting, to its
+`timeoutMs`: the microphone hears everybody near it, and the model that reads has to be told so
+(`createApprovalReader` does, with the question of `approvalReplyQuestion`).
 
 `requestApproval` always resolves, with `decision` (`allow`, `deny`), `reason` (`spoken`, `button`,
 `timeout`, `unclear`, `not-spoken`, `cancelled`, `closed`) and the `reply`. While a request is asked
@@ -741,7 +1201,8 @@ const voice = createVoiceChat({
     transcribe: (audio, options) => myStt(audio.blob, options),
     synthesize: (text, options) => myTts(text, options),
   },
-  // or { kind: 'gemini-live', credentials: async () => ({ apiKey }), lang: 'en-US' }
+  // or { kind: 'gemini-live', credentials: async () => ({ apiKey }), lang: 'en-US' },
+  // and the same with 'openai-realtime' or 'gemini-duplex'
   approvals: { read: classify },
 })
 
@@ -750,20 +1211,24 @@ button.onclick = () => voice.start() // from the tap
 
 The snapshot: `session` (the session's), `seconds`, `heard`, `saying`, `level` (0 to 1, for a
 wave), `autopilot`, `approval` (`id`, `name`, `input`, `stage`: `announcing`, `waiting` with
-`waitMs`, or `asking`), `closed` (why: a session's reason, `left` or `replaced`), `overheard`
-(`id`, `text`: the last words not taken as said to the assistant) and `assistantName`. The methods:
-`start`, `stop`, `interrupt`, `setAutopilot`, `sendOverheard(id)`, `setAssistantName`, `dispose`.
+`waitMs`, or `asking`; `taskId` when a background task asks), `tasks` (the background tasks),
+`closed` (why: a session's reason, `left` or `replaced`), `overheard` (`id`, `text`: the last words
+not taken as said to the assistant) and `assistantName`. The methods: `start`, `stop`, `interrupt`,
+`setAutopilot`, `stopTask(id)`, `sendOverheard(id)`, `setAssistantName`, `dispose`.
 
 | Option | Default | What |
 | --- | --- | --- |
-| `chat`, `transport` | - | the controller, and `chain` or `gemini-live` with the transport's options |
+| `chat`, `transport` | - | the controller, and `chain`, `gemini-live`, `openai-realtime` or `gemini-duplex` with the transport's options |
 | `autopilot` | `true` | see below |
 | `listenFor` | `'addressed'` | `'everything'`: whatever is heard is for the assistant |
-| `assistantName` | - | the name the person gave the assistant; letters, digits, spaces, `-` and `'`, 40 at most (`cleanAssistantName`) |
-| `announceMs` | 4000 | the wait after an announcement |
+| `assistantName` | - | the name the person gave the assistant; letters, digits, spaces, `-` and `'`, 40 at most (`cleanAssistantName`). Show it: people have to know it. A rare, clear one is recognized best |
+| `announce` | `false` | on autopilot, say what cannot be undone before it runs |
+| `announceMs` | 4000 | with `announce`: the wait after an announcement |
 | `undoable(call)` | `fs_write`, `fs_delete` | whether a write can be undone |
 | `approvals` | - | [approvals by voice](#approvals-by-voice); without `read` only the card allows |
-| `words` | English | what is said and listened for (`DEFAULT_VOICE_CHAT_WORDS`) |
+| `toolTitle(name)` | - | a tool's title, said in place of its name (an MCP tool's `title`) |
+| `tasks` | on | [background tasks](#several-tasks-at-once-by-voice); `false` for one run at a time |
+| `words` | English | what is said and listened for (`DEFAULT_VOICE_CHAT_WORDS`; [33 languages](#the-words-of-a-voice-conversation)) |
 | `liveInstructions` | built in | the live model's system instruction; `transport.instructions` is added to it |
 | `silenceTimeoutMs`, `maxDurationMs`, `goodbyeMs`, `onEvent` | the session's | |
 
@@ -771,29 +1236,60 @@ wave), `autopilot`, `approval` (`id`, `name`, `input`, `stage`: `announcing`, `w
   alone at the app needs no name. People talking to each other, a TV, a recording or text read
   aloud start nothing, and when it is unclear, nothing starts. Such words are not added to the chat
   or to memory: `overheard` shows the last one until the next words or the end, and
-  `sendOverheard(id)` sends it, for a button the person presses. A bare "stop" needs no name, any
-  speech still pauses an announced action, and being spoken to approves nothing.
+  `sendOverheard(id)` sends it, for a button the person presses. A bare "stop" needs no name, and
+  being spoken to approves nothing.
   - Chain: before each utterance one short question goes to a small model (`controller.decide`,
-    counted in the chat's usage), except while the assistant waits for an answer. No clear yes
-    within 2 s (`VOICE_ADDRESSED_MS`) starts nothing: a slow or thinking model shows the words as
-    overheard. An agent on a server, or a core without `agent.decide`, gives no answer: use
+    counted in the chat's usage), with the last lines not said to the assistant beside it. When it
+    says neither yes nor no in 5 s (`VOICE_ADDRESSED_MS`), or fails, the words count as said to the
+    assistant if its name is in them, or if the talk with it was within a minute and nobody has
+    spoken to somebody else since; other words are overheard. With background tasks a question
+    that was read out does not change that: only an option's own words answer it unasked, words
+    judged as its answer reach the question alone, and without a judgement only the name counts.
+    With one run at a time whatever is said to a question is its answer. An agent on a server, or a core without `agent.decide`, gives no answer: use
     `listenFor: 'everything'` there.
-  - Gemini Live: the live model judges and calls `not_for_me`, answered silently. With a
-    `thinkingLevel` above `minimal` the call gets no answer, as Google takes no silent one then.
+  - A live model judges itself and calls `not_for_me`, answered silently. With Gemini Live and a
+    `thinkingLevel` above `minimal`, and with the duplex model, the call gets no answer, as Google
+    takes no silent one then. A `not_for_me` that comes after the person's next words have been
+    written down is taken for those too: they are shown as overheard, to be sent by the button.
     Words the model did nothing with are not kept.
+
+Without background tasks (`tasks: false`, or an agent on a server):
+
 - **Chain:** an utterance is sent to the agent; the answer is read as it is written, not its
-  steps. While a run goes on, an utterance steers it, and "stop" stops it. Speaking over the voice
-  stops the voice, never the run.
-- **Gemini Live:** the live model only talks; the agent does the work. Its functions:
+  steps. While a run goes on, an utterance steers it, and "stop" stops it. While its question
+  waits, the words of an option are the answer. A stop phrase that is an option ("Cancel") is the
+  answer only when the person began to say it after the question was read out. Speaking over the
+  voice stops the voice, never the run.
+- **A live model** (Gemini Live, OpenAI Realtime, Gemini duplex) only talks; the agent does the
+  work. Its functions:
   `request` (sends the person's own words, each once), `status`, `stop` (only when the
-  person has spoken since), `autopilot_off` and `not_for_me`. A result says what was done or that it still runs,
-  and the model is told to add nothing. What the model answers by itself is added to the chat, and
-  to memory marked as said with no tool.
-- **Autopilot on:** a write that can be undone runs. Any other is said aloud and runs after
-  `announceMs`, unless somebody speaks or the connection is made again: then it is a question. The
-  workspace keeps no previous version of a file, so a host that wants writes announced gives its
-  own `undoable`. A change of the app's settings, an app's own call, a server's skill, an explicit
-  rule and a read asked about are always a question.
+  person has spoken since; words that are an option of a waiting question answer it, as with the
+  chain), `autopilot_off` and `not_for_me`. A result says what was done or that it still runs, and
+  the model is told to add nothing. What the model answers by itself is added to the chat, and to
+  memory marked as said with no tool.
+
+With them and without:
+
+- **A stop wins at the latest the second time.** A stop phrase answers a question it is an option
+  of once. Said again as the next words, any stop phrase is an option of no question: it stops
+  everything, whatever is asked by then. Other words in between, and it can be an answer again.
+- **Autopilot on:** actions run without questions, also ones that cannot be undone, and the model
+  is told not to ask for a confirmation of its own and to say afterwards, in a sentence, what was
+  done. A change of the app's settings, an app's own call, a server's skill, an explicit rule and a
+  read asked about are always a question; so is a write of a background task that uses an address,
+  a link or a long number from the talk around the order that the person did not say.
+  - With `announce: true`, a write that cannot be undone is said aloud first and runs after
+    `announceMs`, unless somebody speaks or the connection is made again: then it is a question.
+    The workspace keeps no previous version of a file, so a host that wants its writes announced
+    gives its own `undoable`.
+- **What a question says** is one short sentence: what is done (the tool's title, else its name in
+  words, and the server) and the one argument that tells which - a recipient, a file, an address or
+  a title. "Details on the screen" is added when something is left out, and the card holds every
+  argument (`words.describe(call, { full: true })`). A change of a setting is said with what it was
+  and what it becomes.
+- **A "yes" that is no answer** - said before the question, or after it was left to the card - is
+  never passed to the run (`words.allowPhrases`): the question is asked once more, and the card
+  waits.
 - **Autopilot off:** every request is a question: the card, and a spoken yes, whichever answers
   first. "Ask me first" or "turn off autopilot" switches it off; only `setAutopilot(true)` switches
   it on.
@@ -808,7 +1304,182 @@ wave), `autopilot`, `approval` (`id`, `name`, `input`, `stage`: `announcing`, `w
   or another conversation of the page. A run under way goes on in the chat.
 - **With `backgroundRuns`** ([several chats at once](#several-chats-at-once)) opening another chat
   ends the conversation too; its run goes on in its own chat, still asking about its writes, and
-  what the conversation has yet to record lands there. No other chat's run is touched.
+  what the conversation has yet to record lands there. No other chat's run is touched, and none
+  asks the conversation anything or changes its mode.
+
+### Several tasks at once, by voice
+
+With an agent in the page, each request becomes a background task (the core's `createTaskBoard` and
+`createTaskDispatcher`), so the person can ask for several things, ask how each is going, correct
+one and stop another. The conversation tells by itself of a task that finished, failed, was
+stopped on the screen or asks something: once, at the first pause, never over the person or its own
+words, several ends in one message. The talking model says it in its own words. A task that ended
+without doing all that was asked (only a draft where sending was asked, a question back) is told of
+and shown as not done (`unfinished`), and goes on with the person's answer, or when they ask for
+it again. Asked again for what a task is doing or left unfinished, the talking model goes on with
+that task (`task_steer`) instead of starting a second one from nothing; other work starts as a new
+task.
+
+It is on by default. There is one run at a time with `tasks: false`, with
+`createRemoteAgentController`, with a core that has no board, while the agent is not ready when the
+conversation starts, and with the chain on a model that runs on the device and no `tasks.fast`.
+
+| `tasks` | Default | What |
+| --- | --- | --- |
+| `board` | one of its own | your own board, over this chat's agent |
+| `maxConcurrent`, `limits` | 3 (1 on a device's model), none | of its own board |
+| `runOptions()` | - | run options of every task: `limits`, `onEvent`, ... |
+| `onTaskEvent(event, task)` | - | every event of a task's run, as the controller's `onRunEvent` for a run |
+| `onTaskEnd(task)` | - | a task's run is over, however it ended |
+| `fast` | the chat's own model | the chain's model that talks and starts tasks: `{ model, credentials? }` |
+
+```ts
+voice.getSnapshot().tasks
+// [{ id, title, state, createdAt, startedAt?, finishedAt?, waiting, approvals, progress, trouble, sessionId? }]
+```
+
+`state` is `queued`, `running`, `waiting-for-approval`, `waiting-for-answer`, `done`, `unfinished`
+(it ended without doing all that was asked), `failed` or `stopped`. `approvals` are the chat's own `pendingApprovals`: answer them with `chat.approve(id)` /
+`chat.deny(id)`. The list stays after the conversation ends; show it while there is anything in it
+(`<VoiceTasks>` of `@dudko.dev/agent-web-react/voice`, or [its logic](#what-a-screen-draws)).
+
+- **Words that were not said to it** (`listenFor`, above) start no task and go to none. So do
+  words the model answers with nothing: they are `overheard`, and nothing is played.
+  `sendOverheard` gives them to the chain's model; with Gemini Live they become a task of their
+  own, or the answer to a question read out.
+- **"Stop"** (`words.stopPhrases`) stops the one thing that goes at once. Of several the model asks
+  or picks which; the second "stop" in a row stops them all.
+- **"Never mind"**, "forget it", "leave it" and their like (`words.takeBackPhrases`), said alone,
+  take back only what the person asked just before: a request that is not handled yet or was kept,
+  and the one task started from it when they spoke before its answer was over. Another task goes
+  on. With nothing to take back they are words like any others: the model may take them as a wish
+  to stop something. A Gemini Live model always decides that itself. While a task's question waits,
+  the words of an option are its answer, "leave it" and "stop" too.
+- **What a task is asked** are the person's own words: all they said at once is the order. When
+  that is several requests, each task also gets a note of which part is its own, and the notes of
+  the tasks started with it as "done by others". The model that talks picks the part, but the note
+  holds nothing except words the person said: an address, a link, a number or a name that a page
+  wrote cannot get in. A model that names none of their words is told once to use them; after that
+  the task gets all that no other task has. One part starts one task; nothing new said starts
+  nothing. With Gemini Live, where the model judges what is said to it,
+  the order begins at the utterance the model quotes, or the one with the assistant's name, else
+  the newest; what was heard before it goes along as data. So does the exchange (up to a minute of
+  silence), which may quote a page: a change that uses an address, a link or a long number from
+  there that the person did not say is asked about, also on autopilot. They are compared however
+  they are written (`mailto:`, percent-encoded, a link's path, the spaces of a number), but not in
+  base64 and not spelled out ("user (at) host"): a guard for what a model copies, not a proof.
+  Dates, times, the workspace's file names and what can be undone are not asked for that. The
+  task's title is the model's: for the screen, the voice and the list of tasks, never a part of the
+  order.
+- **Words that were cut** before they were handled - by a noise, a phrase for the app, more words -
+  are taken up as soon as it is quiet, and nothing is started twice. "Stop", "never mind"
+  and `interrupt()` take them back.
+- **The chain's answer to a request** that only started tasks is the app's own sentence
+  (`words.onIt`), with what was asked in the person's words: a model may say "sent" of what has
+  just begun. A question the model asks back is said after it. A Gemini Live model speaks for
+  itself.
+- **A chain's model that is slow:** after 12 seconds the voice says that it is still thinking
+  (`words.stillThinking`), after 40 it gives up and says so (`words.gaveUp`). A request nothing was
+  done of is kept for a minute, and tried again when the person next speaks to the assistant.
+- **Consent:** every task asks about its writes, as a run of a conversation does, and the rules of
+  the autopilot above decide. Requests of several tasks are read out one at a time, each with its
+  task's title, and an answer is for that one only. `stop` as the reply stops that task. With
+  `announce`, changes that cannot be undone are announced one after another, each with a wait of
+  its own; when somebody speaks in one, what the other tasks already wanted to do is asked too,
+  and while words of the person are still with a model, a change is asked about and not announced:
+  they may forbid it. A looser `approvalMode` chosen for the chat does not loosen a task.
+- **A task's question** (`ask_user`) is read out, and answered by words said after it, or on the
+  screen. A question of an MCP server is answered on the screen only.
+- **A task of another chat**, taken over by a conversation, asks about its calls on autopilot too:
+  a conversation's autopilot is for the chat it began in.
+- **Stopping** needs words of the person that no task has and no answer has used up, in any
+  wording. The words that named what was stopped do not start it again. The same function stops a
+  run the person started by typing.
+- **Whether it was done** is asked of a model after the run, with the person's words, the calls made
+  and the answer; a task that only reads is not asked about.
+- **What is told of a task that is over:** the talking model is given its state, what did not work
+  and its answer, as data, and says it in a sentence or two. When no model can, the app's own words
+  (`words.tasksOver`) are said: they name the state, and leave the answer on the screen.
+- **In the chat** the assistant's short reply is shown. The task's whole result is on its card
+  (`VoiceChatTask.result`) and in the agent's memory, with a line about what it did: the next run
+  knows of it. A result nobody was told of is put into the chat when the conversation ends.
+- **When the conversation ends** tasks go on, and a message names them. Nothing is approved
+  without the person then: a change waits as the chat's card, also in another chat, and is refused
+  after the core's approval timeout. A task whose chat is cleared or deleted is stopped, and
+  nothing of it is kept. `chat.dispose()` stops every task; `voice.dispose()` those of its own
+  board (yours goes on).
+- **With a board of yours** the tasks belong to their chat and not to the conversation: they go on
+  after `voice.dispose()`, and the next conversation given the same board takes them over, with
+  what each was asked, its chat and the question it waits with. Give a board to one conversation at
+  a time.
+- **`task` of the two hooks** is `{ id, sessionId, said }`: `sessionId` is the chat it was started
+  from (its run has a session of its own), and `said()` what the person said for THIS task: its own
+  part of the order and their corrections of it. Never the goal, which quotes the other tasks'
+  parts and the exchange. A tool that checks the person's words checks these.
+- **One budget for all** is the board's `limits` (`{ maxTotalTokens: 1_000_000 }`). When it is used
+  up the tasks that go end early, and the person is asked once, aloud and as a card
+  (`words.budgetUsedUp`, `budgetMore`, `budgetEnough`), whether to go on: a yes gives the same
+  budget again, and until then `task_start` is refused. What was cut short is not started again by
+  itself. A new conversation, or a retry after an error, begins with a new budget too - but not
+  while a task from before goes (it goes on counting in the one it began with), and not when that
+  question was left unanswered: then it is asked again at the next order. `board.setLimits()`
+  changes the budget of the tasks that go. A limit in `runOptions` is for one task, and asks
+  nothing.
+- **Tasks share** the workspace's files (the last write wins), the agent's notebook, its MCP
+  connections and the provider's rate limits. Each has its own conversation memory. The tokens of
+  a task and of the `fast` model are added to `totalUsage` of the chat the task is from, not to a
+  run's `usage`. The chat's `onEvent` and `onRunEvent` do not hear a task: use `onTaskEvent`.
+
+### Voice turn by turn
+
+`createVoiceTurns` is the ordinary chat, hands-free. The microphone listens; a pause ends the
+phrase; after a countdown the words go as the person's text message (`byVoice`: the agent is told
+they were spoken and may be misheard). While the agent works the microphone is closed. Its answer
+is read aloud, by default with the microphone closed too: `stopReading` (a button) ends the
+reading, and the microphone opens `echoTailMs` after the sound, so that it does not hear its tail.
+The answer's text stays whole, `ChatMessage.heardUpTo` says where the reading stopped, "finish
+reading" goes on from there, and the next run is told how far the person heard.
+
+`bargeIn` lets the person's voice stop a reading. With `'confirmed'`, for headphones, the
+microphone stays open: sound alone stops nothing, recognized words stop the reading, and words of
+the sentences being read are taken for its echo and dropped (at least half of them found there, in
+any form; "stop" only where that word is being read). An echo that the recognizer turns into other
+words cannot be told from the person's, so on a loudspeaker keep `'off'`. `'instant'` stops the
+voice as soon as the person speaks for `bargeInMs`.
+
+```ts
+import { createBrowserVoiceDetector, createVoiceTurns } from '@dudko.dev/agent-web-ui/voice-session'
+
+const detector = createBrowserVoiceDetector()
+const turns = createVoiceTurns({
+  chat, // createAgentController(...)
+  input: { detector, record: detector.record },
+  transcribe: (audio, options) => myStt(audio.blob, options),
+  synthesize: (text, options) => myTts(text, options), // or `speak`, a browser voice
+})
+
+button.onclick = () => turns.start() // from the tap
+```
+
+| Option | Default | What |
+| --- | --- | --- |
+| `countdownMs` | 2000 | between the end of a phrase and sending it (`cancel`, `sendNow`) |
+| `bargeIn` | `'off'` | what the person's voice does to a reading: nothing, `'confirmed'`, `'instant'` |
+| `echoTailMs` | 600 | how long a reading's tail may be heard after it (`VOICE_TURNS_ECHO_TAIL_MS`) |
+| `fadeOutMs` | 150 | a reading stopped by the person's voice [dies away](#spoken-over) over this long |
+| `autopilot` | `false` | the calls the agent asks about run without a question while it is on (`autopilotOff`) |
+| `approvals` | `'voice'` | a spoken yes allows once, a spoken no declines; `'card'`: a press only |
+| `words` | English | `allowPhrases`, `denyPhrases`, `stopPhrases` of the person's language (`loadVoiceWords`) |
+| `silenceTimeoutMs`, `maxDurationMs` | none | switched off after this long with nothing said, or in all |
+| `send` | `chat.run` | send the words another way; `false` (also later) when they did not go |
+
+The snapshot's `status` is `off`, `opening`, `listening`, `countdown`, `working`, `asking`,
+`reading` or `paused` (`pause` and `resume`: the person types). `read(id)` and
+`finishReading(id?)` read an answer aloud. What a phrase means after or over a reading ("finish
+reading", only "stop", a new request) and whether it is a yes or a no are asked of the chat's
+decision model (`chat.decide`, a closed question); without one the phrases above decide. A spoken
+word never allows "always", a skill, an app or a change of the app. The screen is kept on while it
+runs where the browser can. `@dudko.dev/agent-web-react` draws it (`useVoiceTurns`).
 
 ### The speech detector
 
@@ -830,9 +1501,11 @@ not cover worklets): serve the text of `VOICE_DETECTOR_WORKLET` as a script of y
 
 ### Which way to talk
 
-`voiceWays({ googleKey, speechToText, textToSpeech, pricePerMinute })` returns the ways that can
-work with what a host has, and the `default`: Gemini Live when there is a Google key, else the
-chain. `pricePerMinute` is passed through for your screen.
+`voiceWays({ googleKey, openaiKey, speechToText, textToSpeech, duplex, pricePerMinute })` returns
+the ways that can work with what a host has, and the `default`: Gemini Live with a Google key, else
+OpenAI Realtime with an OpenAI key, else the chain. `duplex: true` adds the Gemini duplex model as
+the last way; it is never the default. `pricePerMinute` is passed through for your screen: show
+`GEMINI_DUPLEX_PRICE` with that one.
 
 ## The pipeline definition format
 
@@ -1192,9 +1865,35 @@ const labels = mergeLabels(defaultLabels, await loadAgentLabels(navigator.langua
 - **Machine translations:** `ht` (Kreyòl ayisyen), `qu` (Runa Simi) and `gn` (Avañe'ẽ) - the app
   marks them so. Corrections are welcome. The other 30 are reviewed.
 
+### The words of a voice conversation
+
+What a conversation by voice says aloud and listens for (`words` of `createVoiceChat`) is translated
+too, in files apart from the labels: a page that never talks downloads none of them.
+
+```ts
+import { loadVoiceWords } from '@dudko.dev/agent-web-ui/locales/voice'
+
+const voice = createVoiceChat({ ...options, words: await loadVoiceWords(navigator.language) })
+```
+
+- **The commands** are lists of what a person says to stop (`stopPhrases`), to take a request back
+  (`takeBackPhrases`) and to switch autopilot off (`autopilotOffPhrases`), each also with the
+  language's "please" before or after it. "Stop" in English is heard in every language. No phrase
+  is in both of the first two lists, and what answers a question ("yes", "it doesn't matter",
+  "that's enough") is in none.
+- **Case and punctuation do not matter.** Accents count, since they tell words apart ("annule" is a
+  command, "annulé" is not), but words written without any are also found without them: "zrus to" is
+  "Zruš to!", and "ё" is "е". The options of a question are matched in the same way. A phrase of your own in a
+  script without spaces (Japanese, Chinese, Thai) is found with or without them.
+- **Your own wording.** Change the words you like, `{ ...words, stopPhrases: [...] }`, or build all
+  of them from a catalog: `voiceWordsFromCatalog({ ...catalog, onIt: '...' })`, where `catalog` is
+  that of `@dudko.dev/agent-web-ui/locales/voice/<tag>`.
+- **Not reviewed by native speakers yet:** the sentences about background tasks and the lists of
+  commands, in every language but English. `ht`, `qu` and `gn` are machine-made as a whole.
+
 ## Security boundaries
 
-Six parts of this package are security boundaries.
+Seven parts of this package are security boundaries.
 
 - **The sandboxed frame** (`buildSandboxedDocument`, `sandboxedCsp`, `sandboxTokens`): untrusted
   HTML goes into `<iframe sandbox>` WITHOUT `allow-same-origin`, under a policy with no network
@@ -1213,8 +1912,13 @@ Six parts of this package are security boundaries.
   [Markdown](#markdown).
 - **Approvals by voice** (`./voice-session`): which spoken "yes" is accepted - see
   [Approvals by voice](#approvals-by-voice).
-- **The key of the Gemini Live transport** (`./voice-session`): in no event, error or log line - see
-  [The Gemini Live transport](#the-gemini-live-transport).
+- **The key of a realtime transport** (`./voice-session`): in no event, error or log line - see
+  [The Gemini Live transport](#the-gemini-live-transport),
+  [The OpenAI Realtime transport](#the-openai-realtime-transport) and
+  [The Gemini duplex transport](#the-gemini-duplex-transport).
+- **The key for ElevenLabs** (`./voice-session`): sent to ElevenLabs' own hosts only, along no
+  redirect, and in no event or error - see
+  [ElevenLabs in the chained transport](#elevenlabs-in-the-chained-transport).
 
 ```ts
 // A Cloudflare Worker serving the sandbox page

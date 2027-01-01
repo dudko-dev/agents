@@ -48,6 +48,7 @@ class StartScreen extends StatelessWidget {
     required this.onPick,
     this.tools = const [],
     this.restore,
+    this.legal,
   });
   final List<DemoProvider> providers;
   final Set<String> connected;
@@ -56,6 +57,9 @@ class StartScreen extends StatelessWidget {
 
   /// "Restore from a backup", under the providers (a new copy of the app).
   final Widget? restore;
+
+  /// The terms of use and support, at the foot.
+  final Widget? legal;
 
   @override
   Widget build(BuildContext context) {
@@ -92,6 +96,7 @@ class StartScreen extends StatelessWidget {
         ),
         Lead(tr('onb.more')),
         ?restore,
+        ?legal,
       ],
     );
   }
@@ -333,23 +338,31 @@ class AppBackground extends StatelessWidget {
   );
 }
 
-/// The language select of the bar and of App and data.
+/// The language select of the bar and of App and data: automatic (the device's, [detected]) or
+/// one of the app's, each in its own name.
 class LanguageSelect extends StatelessWidget {
   const LanguageSelect({
     super.key,
     required this.value,
+    required this.detected,
     required this.names,
     required this.onChanged,
   });
-  final String value;
+
+  /// The language chosen; null: automatic.
+  final String? value;
+  final String detected;
   final Map<String, String> names;
-  final ValueChanged<String> onChanged;
+  final ValueChanged<String?> onChanged;
 
   @override
   Widget build(BuildContext context) => SelectBox<String>(
     semanticLabel: tr('set.language'),
-    value: value,
-    options: [for (final tag in agentLabelLocales) SelectOption(tag, names[tag] ?? tag)],
-    onChanged: onChanged,
+    value: value ?? '',
+    options: [
+      SelectOption('', tr('set.languageAuto', {'language': names[detected] ?? detected})),
+      for (final tag in agentLabelLocales) SelectOption(tag, names[tag] ?? tag),
+    ],
+    onChanged: (v) => onChanged(v.isEmpty ? null : v),
   );
 }

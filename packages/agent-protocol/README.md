@@ -205,6 +205,9 @@ data: {"cursor":"1:2147483647:0","turn":1,"event":{"type":"turn.ended","turn":1,
 - A call that would change the app itself (the agent configuring it, through settings and actions
   the host declares) says so on its `tool.approval-requested` in `change`: what, from which value
   to which, from the host's own data. It is optional, and asked every time.
+- `beyondGrant: true` on that event: the tool is outside the list the run may use without the person
+  (a run of a schedule has one), so the person must answer it: it has no time limit, and an earlier "always" does not
+  answer it.
 
 ## Implementing a backend: the gateway scenarios
 

@@ -1,13 +1,36 @@
-# Unreleased
+# 1.16.0 / 2027-01-01
+
+### :tada: Enhancements
+- `useVoiceTurns({ bargeIn })`: what the person's voice does to a reading, said by the start dialog and handed to `create` as `choice.bargeIn`. `<VoiceStartDialog headphones>`: whether the note about headphones is shown
+
+### :bug: Fixes
+- `VoiceStartDialog` takes the focus itself as it opens, so nothing in it is ringed before the person has moved
+
+# 1.15.0 / 2026-12-31
+
+### :tada: Enhancements
+- **Voice turn by turn**: `useVoiceTurns` (`./voice`) for `<AgentChat voiceTurns>`. The waveform button, the message box as the mode's face (bars, flowing lines or dots by whose turn it is), "read up to here" and "Finish reading" in the transcript, the header's indicator and the dialogs; each part can be hidden or replaced
+- `<VoiceTasks>`: a task that did not do all that was asked has its own icon and state ("not done"), and a task's whole result opens under its row (needs `VoiceChatTask.unfinished` and `result` of the next `@dudko.dev/agent-web-ui`)
+
+### :boom: Changes
+- The composer no longer records a voice message: the `voiceMessage` option is gone, and the waveform button switches voice turn by turn on. `useAudioRecorder` and `startRecording` stay
+
+# 1.14.0 / 2026-12-31
 
 ### :tada: Enhancements
 - `<VoiceStartDialog>` puts its words in `.awr-voicedialog__text`, which scrolls over the buttons and says on `.awr-voicedialog__in` (`data-more`) that there is more
 - `useAgent` also returns its `agentController`, for what drives the same chat beside the component (`createVoiceChat`); `<AgentChat>` leaves out of the transcript the consent card its `voice` view asks about (`AgentChatVoiceParts.approvalId`), and `<VoiceApproval>` draws an `approval.auto` as a card with one button
-- **The screen of a conversation by voice**, `./voice`: `useVoiceChat` for `<AgentChat voice>` (the header's button and indicator, the bar in the message box's place, the screen on a narrow or low chat, the start dialog) and its parts, with `renderTasks` for a list of your own (also after the conversation). The assistant is named, and `overheard` words have a "Send" (`onSendOverheard`). Off unless passed, and not in the main entry (needs `./voice-session` of the next `@dudko.dev/agent-web-ui`)
+- **The screen of a conversation by voice**, `./voice`: `useVoiceChat` for `<AgentChat voice>` (a button in the message box - in Send's place while it is empty; in its toolbar or the header by `buttonPlace` - and the `/voice` command; the header's indicator, the bar in the message box's place, the screen on a narrow or low chat, the start dialog) and its parts, with `renderTasks` for a list of your own (also after the conversation). The assistant is named, and `overheard` words have a "Send" (`onSendOverheard`). Off unless passed, and not in the main entry (needs `./voice-session` of the next `@dudko.dev/agent-web-ui`)
+- **The background tasks of a conversation by voice**: `useVoiceChat({ tasks, onStopTask })` shows a list beside the conversation, on its screen and after it (`VoiceTasks`, `./voice`): the state of each in words, the steps, Stop, what waits for the person first. The card of a request names its task. What a row cannot show (a question, a request about a site or a skill, a card with no room) brings the chat into view. A chat deleted in another tab ends its tasks, as a delete here does (`useChatHistory`). `VoiceApproval` takes `spoken={false}` for a request no words answer
 - A message box microphone that is put away (dictation, a voice message) stops
 - **Several chats answered at once:** `useAgent` takes `backgroundRuns` and gives `chats`, `runRefusal`, `stopChat`, `stopAll` and `followHiddenChats`. `<AgentChat>` keeps the list in use while an answer comes and marks each chat (answering, waiting for you, a new answer, failed), marks the list's button while a chat not shown waits for you, names the chat over its consent and question cards, keeps each chat's unsent message, files, voice recording and place in the transcript, offers "Stop all", and asks before it deletes a chat that is being answered. A run over a limit leaves the message in the box and says why. New props: `showChatActivity`, `renderChatActivity`, `confirmDeleteAnswering`, `showCardChat`, `showStopAll`, `showRunRefusal`, `renderRunRefusal` (on `@dudko.dev/agent-web-ui` with `backgroundRuns`)
 - `useChatHistory` saves the chats answered while another is shown and gives `activity`
+- `useChatHistory`'s `saveNow` saves the chats answered unseen as they are at that moment, not as they were last told
+- `<AgentChat onHiddenDrafts>` (and `<AgentComposer>`) says when a chat that is not shown holds typed text or files, which only the page keeps
 - The minimal `<Composer>` keeps the text when `onSubmit` returns `false`
+- A run of a command, a suggestion or a button that is refused puts its words into `<AgentComposer>`'s box with the reason; a send made while the agent is built again keeps the message (`RunRefusal` `not-ready`)
+- `<AgentComposer chatIds>` lets go of what was typed in a chat that was deleted; `convertFile` is told the chat its file goes into; `useChatHistory`'s `enabled` may be a function, asked at every write; `useAgent` takes `onApprovalModeChosen` and `runsHeld`
+- `<DeviceModels>` disables Delete and Download while a deletion the host answered with a promise is under way
 - `useAgent` takes `onRunEvent(event, run)` (each event with the run it is of) and `onRunEnd(run, outcome)` (a run is over, however it ended), for what a page keeps per run; the types `AgentRunInfo` and `AgentRunOutcome` are exported (on the next `@dudko.dev/agent-web-ui`)
 - **The card for a change to a site with access set up** (the core's `egress.siteHeaders`): what is done in plain words, the host, the whole address, the body and the header names, with "Allow once", "Always on the host" and "No"; a `DELETE` is drawn as a warning, and the call's row reads as its method and address (with the labels and styles of this `@dudko.dev/agent-web-ui`)
 - **The card for a site the assistant asks to read** (the core's `egress.ask`): the host and the whole address, with "Once", "Always" (that host) and "No"; `showSiteNote` hides the line saying "Always" adds the site to settings, and the row in the activity names the host
@@ -15,6 +38,7 @@
 - `useChatHistory` writes chats through `ChatSaver` of `@dudko.dev/agent-web-ui`. The hook's options and result are the same; these things it does are not: a chat is written as it is left (the screen shows another one; in a store without drafts, one still being answered with its question), turning the history off stops the saves that still wait their turn, whether a run went on in a chat is remembered for each chat, not for the last one only, and a save the store has not answered after 4 s is reported as failed (`onSaveError`) and held, so that the chat's next write goes
 
 ### :bug: Fixes
+- **A double tap opens no microphone and allows nothing**: the buttons of a conversation by voice that say yes to something that has just appeared - Start, Allow, Retry, an overheard line's Send - take no pointer's press for 0.7 s (`SettledButton`, `./voice`; a keyboard is not kept waiting), and `useVoiceChat` gives the message box no way in while a conversation that failed still shows
 - **The chat's header keeps its buttons in a narrow or low window**: `<UsageBadge>` draws each part of its line as an element of its own (`awr-usage__tokens`, `awr-usage__part`), so that a tight header leaves out the last ones whole (with the styles of this `@dudko.dev/agent-web-ui`). Its text and its tooltip are the same
 - **A low chat keeps the header and Send on the screen**: `<AgentChat>` takes `awr-chat--short` under 430 px of its own height and `awr-chat--tiny` under 240 px (with the styles of this `@dudko.dev/agent-web-ui`)
 - **The model's chip keeps its name** on a narrow bar: the other chips give way first, then the run's clock and the "/" button

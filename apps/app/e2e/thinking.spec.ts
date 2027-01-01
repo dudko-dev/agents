@@ -105,3 +105,103 @@ test('a stored level these models are not offered is not sent: Default for the r
   // The stored level stays the person's: a run on models that take it would use it.
   expect(await stored(page)).toBe('max')
 })
+
+test('a role’s level: its own stages only, under the chip, kept and clamped when the model changes', async ({
+  page,
+}) => {
+  const { calls } = await mockGemini(page, reply)
+  await page.goto('./')
+  await connectGoogle(page)
+  const roles = async () => {
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await page.getByRole('tab', { name: 'Models' }).click()
+    await page.locator('[data-roles]').getByRole('button', { name: 'Models' }).click()
+  }
+  const smart = page.getByRole('combobox', { name: 'Smart Thinking' })
+  const balanced = page.getByRole('combobox', { name: 'Balanced Thinking' })
+  /** Each stage's level of the run that answered `text`. */
+  const stages = async (text: string) => {
+    const from = calls.length
+    await run(page, calls, text)
+    return Object.fromEntries(
+      calls
+        .slice(from)
+        .filter((c) => c.stage !== 'other')
+        .map((c) => [c.stage, c.thinking?.thinkingLevel]),
+    )
+  }
+
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+  await roles()
+  // The two cards only, each by its role's name; Smart's model (Carbon) has no Extra high.
+  await expect(page.getByTestId('thinking-cheap')).toHaveCount(0)
+  await expect(smart.locator('option')).toHaveText(['Auto', 'Off', 'Low', 'Medium', 'High'])
+  await expect(balanced.locator('option')).toHaveText([
+    'Auto',
+    'Off',
+    'Low',
+    'Medium',
+    'High',
+    'Extra high',
+  ])
+  await expect(smart).toHaveAccessibleDescription('A level picked in the chat wins.')
+  const card = page.locator('.tier[data-tier="medium"]')
+  const before = await card.boundingBox()
+  await smart.selectOption('high')
+  await balanced.selectOption('xhigh')
+  // Nothing moves as a level changes.
+  expect(await card.boundingBox()).toEqual(before)
+  await page.getByRole('button', { name: 'Back to the chat' }).click()
+  expect(await stages('first')).toEqual({
+    planner: 'high',
+    executor: 'xhigh',
+    synthesizer: 'high',
+  })
+
+  // The chat's own level wins over both; back to Default: the roles' again.
+  await chip(page).click()
+  await item(page, 'Low').click()
+  expect(await stages('second')).toEqual({ planner: 'low', executor: 'low', synthesizer: 'low' })
+  await chip(page).click()
+  await item(page, 'Default').click()
+
+  // Balanced on a model without Extra high: the level stays, the run takes High.
+  await roles()
+  await page.locator('.tier[data-tier="medium"] .tier__pick').selectOption('google|gemini-4-carbon')
+  await expect(balanced).toHaveValue('xhigh')
+  await expect(balanced.locator('option:checked')).toHaveText('Extra high → High')
+  await balanced.scrollIntoViewIfNeeded()
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    )
+  }
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.getByRole('button', { name: 'Back to the chat' }).click()
+  expect((await stages('third')).executor).toBe('high')
+  expect((await savedSettings(page)).roleTuning).toEqual({
+    smart: { thinking: 'high' },
+    medium: { thinking: 'xhigh' },
+  })
+
+  // With a message typed the chat stays as it is under the settings: a level picked there is the
+  // next run's all the same.
+  await page.getByRole('textbox', { name: 'Message' }).fill('kept')
+  await roles()
+  await smart.selectOption('low')
+  await page.getByRole('button', { name: 'Back to the chat' }).click()
+  await expect(page.getByRole('textbox', { name: 'Message' })).toHaveValue('kept')
+  expect((await stages('kept')).planner).toBe('low')
+
+  // Auto for both: nothing stored, nothing asked.
+  await page.reload()
+  await roles()
+  await expect(smart).toHaveValue('low')
+  await smart.selectOption('')
+  await balanced.selectOption('')
+  await page.getByRole('button', { name: 'Back to the chat' }).click()
+  expect((await savedSettings(page)).roleTuning).toBeUndefined()
+  const none = await stages('fourth')
+  expect(Object.values(none).every((l) => l === undefined)).toBe(true)
+})

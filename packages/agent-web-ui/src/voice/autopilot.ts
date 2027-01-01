@@ -1,7 +1,8 @@
 /**
  * What a conversation on autopilot does with a call the agent asks about. A SECURITY BOUNDARY:
- * `'run'` only for what can be undone, `'announce'` (said aloud, then run unless the owner speaks)
- * for what cannot or is not known to, and `'ask'` whenever a person has to decide.
+ * `'run'` for a call that is the agent's to make - also one that cannot be undone: that is what
+ * autopilot is - and `'ask'` whenever a person has to decide. With `announce`, what cannot be
+ * undone or is not known to is `'announce'`: said aloud, then run unless the owner speaks.
  */
 
 import type { ApprovalView } from '../types.js'
@@ -9,7 +10,7 @@ import type { ApprovalView } from '../types.js'
 export type VoiceAutopilotStep =
   /** Allowed at once. */
   | 'run'
-  /** Said aloud, then allowed after a wait in which nobody spoke. */
+  /** Said aloud, then allowed after a wait in which nobody spoke (only with `announce`). */
   | 'announce'
   /** A question: the card, and a spoken yes. */
   | 'ask'
@@ -23,19 +24,22 @@ export interface VoiceAutopilotContext {
   undoable: boolean
   /** It was asked before the conversation began: the person has the card in front of them. */
   earlier: boolean
+  /** Announce what cannot be undone before it runs (default false). */
+  announce?: boolean
 }
 
 export const voiceAutopilotStep = (
   request: ApprovalView,
-  { autopilot, mode, undoable, earlier }: VoiceAutopilotContext,
+  { autopilot, mode, undoable, earlier, announce = false }: VoiceAutopilotContext,
 ): VoiceAutopilotStep => {
   if (!autopilot || earlier) return 'ask'
   if (mode !== 'autopilot' && mode !== 'ask-writes') return 'ask'
   // A change of the app, an app's own call, a server's skill, an explicit rule, code under a
-  // server's skill: each is a person's to decide. A read asked about is one of these too.
+  // server's skill, a tool outside what a schedule's run was allowed: each is a person's to
+  // decide. A read asked about is one of these too.
   if (request.change || request.app || request.skill || request.rule) return 'ask'
-  if (request.mcpSkills?.length || request.readOnly) return 'ask'
-  return undoable ? 'run' : 'announce'
+  if (request.mcpSkills?.length || request.beyondGrant || request.readOnly) return 'ask'
+  return undoable || !announce ? 'run' : 'announce'
 }
 
 /**

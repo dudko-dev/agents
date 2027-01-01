@@ -224,6 +224,8 @@ const fr: Catalog = {
   'tiers.single':
     'Le chat utilise {model} pour tout. Ces trois modèles s’appliquent de nouveau quand vous choisissez « Auto » dans le chat.',
   'tiers.cheapHint': 'Les étapes simples, au plus bas coût.',
+  'tiers.thinkingHint': 'Le choix fait dans le chat l’emporte.',
+  'tiers.thinkingDevice': 'Sur cet appareil : fixée par le modèle, pas ici.',
   'tiers.acrossHint':
     'Chaque rôle est choisi parmi tous vos fournisseurs : le plus puissant pour « Intelligent », le meilleur rapport qualité-prix pour « Équilibré », le moins cher pour « Rapide ». Chaque appel va à son propre fournisseur, avec sa propre clé.',
   'tiers.fallback':
@@ -288,6 +290,7 @@ const fr: Catalog = {
   'chat.voiceMessage': 'Message vocal',
   'chat.notHere':
     "Cette conversation n'est pas sur cet appareil. Les conversations restent dans le navigateur où elles ont été créées : un lien vers l'une d'elles ne l'ouvre que là.",
+  'chats.stops': 'Des réponses sont encore en cours de rédaction. Cela les arrête.',
   'chat.emptyLead':
     'Posez vos questions dans n’importe quelle langue. Pour des réponses exactes — sommes, dates, mise en ordre d’une liste — je peux exécuter un petit programme.',
   'chat.try1': 'Combien de jours reste-t-il avant la fin de l’année ?',
@@ -458,8 +461,8 @@ const fr: Catalog = {
   'voice.sttNone':
     'Aucun de vos fournisseurs ne transforme ici la parole en texte (Google, OpenAI, OpenRouter et Cloudflare AI Gateway le font).',
   'voice.sttModel': 'Modèle parole en texte',
-  'voice.sttSends':
-    'Un enregistrement part chez {provider} avec votre clé, seulement quand vous utilisez le micro. Il n’est pas gardé sur cet appareil, sauf si vous l’envoyez comme message vocal.',
+  'voice.sttSound':
+    'Le son part chez {provider} avec votre clé, seulement quand vous utilisez le micro ou joignez un enregistrement. Ce que le micro entend n’est pas gardé sur cet appareil.',
   'voice.sttCostOpenai': 'OpenAI facture à la minute d’audio : environ $0.0045 (gpt-transcribe).',
   'voice.sttCostGoogle':
     'Google facture l’audio en jetons d’entrée du modèle (environ 25 par seconde) ; une clé gratuite a une limite quotidienne.',
@@ -472,9 +475,6 @@ const fr: Catalog = {
   'voice.engineBrowser': 'Le service vocal du navigateur lui-même',
   'voice.engineBrowserNote':
     'Avec le service du navigateur, votre voix part chez son éditeur – Google dans Chrome, Apple dans Safari – et non chez un fournisseur que vous avez connecté.',
-  'voice.messages': 'Messages vocaux',
-  'voice.messagesNote':
-    '{provider} transforme un message vocal en texte avant que l’assistant le lise ; l’enregistrement est gardé avec vos fichiers.',
   'voice.readTitle': 'Lecture à voix haute',
   'voice.read': 'Un bouton Écouter sur chaque réponse',
   'voice.readBy': 'Lu par',
@@ -498,8 +498,8 @@ const fr: Catalog = {
     'Le texte de la réponse part vers votre serveur, {provider}, chaque fois que vous appuyez sur Écouter.',
   'voice.readSendsGateway':
     'Le texte de la réponse passe par votre Cloudflare AI Gateway chaque fois que vous appuyez sur Écouter.',
-  'voice.sttSendsGateway':
-    'Un enregistrement passe par votre Cloudflare AI Gateway, seulement quand vous utilisez le micro. Il n’est pas conservé sur cet appareil, sauf si vous l’envoyez comme message vocal.',
+  'voice.sttSoundGateway':
+    'Le son passe par votre Cloudflare AI Gateway, seulement quand vous utilisez le micro ou joignez un enregistrement. Ce que le micro entend n’est pas conservé sur cet appareil.',
   'voice.sttCostCloudflare':
     'Workers AI facture à la minute d’audio : environ $0.0005 (whisper-large-v3-turbo).',
   'voice.ttsCostCloudflare':
@@ -527,7 +527,7 @@ const fr: Catalog = {
   'voice.unreadable': 'Ce navigateur n’a pas pu lire l’enregistrement.',
   'voice.tooLong': 'L’enregistrement dure plus de 5 minutes.',
   'voice.pendingStt':
-    'La transcription de la voix utilise {model}, qui n’est pas encore sur cet appareil : la dictée et les messages vocaux sont désactivés jusqu’à son téléchargement.',
+    'La transcription de la voix utilise {model}, qui n’est pas encore sur cet appareil : la dictée et le mode « Chacun son tour » sont désactivés jusqu’à son téléchargement.',
   'voice.pendingRead':
     'La lecture à voix haute utilise {model}, qui n’est pas encore sur cet appareil : jusqu’à son téléchargement, les voix de l’appareil lisent.',
   'voice.pendingSetup':
@@ -562,9 +562,19 @@ const fr: Catalog = {
   'talk.strict': 'Un « oui » parlé demande aussi un nombre',
   'talk.strictHint':
     'Pour autoriser une action à la voix, dites « oui » et le nombre que vous entendez.',
+  'talk.bargeIn': 'Interrompre la lecture à la voix',
+  'talk.bargeInHint': 'Avec un casque. Sur haut-parleur, l’assistant s’entend lui-même.',
+  'talk.tasks': 'Plusieurs choses à la fois',
+  'talk.tasksHint':
+    'Jusqu’à 3 tâches travaillent en arrière-plan pendant que vous parlez. Chacune demande avant de changer quoi que ce soit, et vous pouvez demander où elle en est ou l’arrêter. Désactivé : une chose à la fois.',
+  'talk.taskTokens': 'Budget de jetons des tâches',
+  'talk.taskTokensHint':
+    'Pour toutes les tâches d’une conversation. Une fois épuisé, on vous demande s’il faut continuer.',
+  'talk.tokens': '{tokens} jetons',
+  'talk.tokensNone': 'Sans limite',
   'talk.autopilot': 'Pilote automatique en conversation',
   'talk.autopilotHint':
-    'Les actions s’exécutent sans questions ; les irréversibles sont annoncées avant. Un avertissement s’affiche une fois.',
+    'Les actions s’exécutent sans questions, y compris les irréversibles. Un avertissement s’affiche une fois.',
   'talk.consentTitle': 'Envoyer le son à {provider} ?',
   'talk.consentKept':
     'Le son n’est pas conservé. Ce qui est dit devient des messages ordinaires de la discussion.',
@@ -578,33 +588,9 @@ const fr: Catalog = {
   'talk.errorKey': 'La clé {provider} est absente ou refusée. Vérifiez-la dans « Fournisseurs ».',
   'talk.errorOffline': 'Vous êtes hors ligne. Une conversation a besoin d’une connexion.',
   'talk.errorStart': 'La conversation n’a pas pu démarrer.',
-  'talk.sayWrite': 'écrire le fichier {path}',
-  'talk.sayDelete': 'supprimer le fichier {path}',
-  'talk.saySkill': 'lire la compétence {name} du serveur {server}',
-  'talk.saySetting': 'changer le réglage {label} de {from} à {to}',
-  'talk.saySettingTo': 'changer le réglage {label} pour {to}',
-  'talk.sayAction': 'faire {label}',
-  'talk.sayAddress': 'à l’adresse {url}',
-  'talk.sayTool': 'utiliser l’outil {tool}',
-  'talk.sayServerTool': 'utiliser l’outil {tool} de {server}',
-  'talk.sayMore': 'et la suite, à l’écran',
-  'talk.sayOn': 'activé',
-  'talk.sayOff': 'désactivé',
-  'talk.saySilence': 'C’est silencieux depuis un moment, alors j’arrête d’écouter.',
-  'talk.sayTime': 'La limite de temps est atteinte, alors j’arrête d’écouter.',
-  'talk.sayStopped': 'Arrêté.',
-  'talk.sayAutopilotOff':
-    'Le pilote automatique est désactivé. Chaque demande d’autorisation vous attend.',
-  'talk.sayNotReady': 'Je ne suis pas encore prêt.',
-  'talk.sayFailed': 'Cela n’a pas marché.',
-  'talk.sayAnnounce': 'Je vais {action}. Parlez si je dois d’abord demander.',
-  'talk.sayMayI': 'Puis-je {action} ?',
-  'talk.sayMayICode': 'Puis-je {action} ? Pour autoriser, dites « oui » et {code}.',
-  'talk.sayOnScreen': 'Répondez à l’écran, s’il vous plaît.',
-  'talk.sayQuestion': '{question} Les choix sont : {options}.',
-  'talk.sayChoose': 'Choisissez l’une de ces réponses : {options}.',
-  'talk.stopPhrases': 'stop, arrête, annule, annuler',
-  'talk.askPhrases': 'demande-moi, désactive le pilote automatique',
+  'talk.modes':
+    'Chaque mode vocal s’active avec son propre bouton sous le champ de message. Voici sur quoi chacun fonctionne.',
+  'talk.change': 'Modifier',
   'set.title': 'Réglages',
   'set.back': 'Retour à la discussion',
   'set.closeConfirm':
@@ -647,6 +633,8 @@ const fr: Catalog = {
   'set.hosts': 'Adresse du site',
   'set.hostsNote':
     '{wildcard} couvre les sous-domaines. Depuis un navigateur, seuls les sites qui l’autorisent peuvent être lus.',
+  'set.hostsNoteAccess':
+    '{wildcard} couvre les sous-domaines. Seuls les sites qui l’autorisent, ou sur lesquels vous avez autorisé l’extension, peuvent être lus.',
   'set.hostsSecret': 'Cela ressemble à un mot de passe ou à une clé.',
   'set.onlyAllowed': 'Seulement les autorisés',
   'set.anySite': 'Tous',
@@ -660,6 +648,52 @@ const fr: Catalog = {
   'set.hostsAsk':
     'S’il faut un site absent de la liste, l’assistant le demandera dans la discussion.',
   'set.siteFromChat': 'ajouté depuis la discussion',
+  'set.keyAdd': 'Ajouter une clé',
+  'set.keyAddSite': 'Ajouter un site avec clé',
+  'set.keySites': 'Sites avec clé',
+  'set.keyHeaders': 'Clé ajoutée : {names}',
+  'set.keyMissing': 'Clé manquante',
+  'set.keyWrites': 'Peut modifier des données',
+  'set.keyListed': 'Le site apparaît de lui-même dans la liste des sites autorisés.',
+  'set.keyHow': 'Comment l’envoyer',
+  'set.keyBearer': 'Jeton Bearer',
+  'set.keyCustom': 'En-tête personnalisé',
+  'set.keyToken': 'Jeton',
+  'set.keySaved': 'Enregistré',
+  'set.keyReplace': 'Pour le remplacer, saisissez-en un nouveau.',
+  'set.keyPrivate': 'L’assistant ne voit pas la clé. Elle n’est envoyée qu’à {host}.',
+  'set.keyPrivateSite': 'L’assistant ne voit pas la clé. Elle n’est envoyée qu’à ce site.',
+  'set.keyCors': 'Seuls les services qui acceptent les requêtes d’un navigateur fonctionnent ici.',
+  'set.keyCorsAccess':
+    'Pour un service qui n’accepte pas les requêtes d’un navigateur, ouvrez son site dans un onglet et autorisez-y l’extension.',
+  'set.keyMoreHeader': 'Ajouter un autre en-tête',
+  'set.keyRemoveHeader': 'Retirer l’en-tête',
+  'set.keyWrite': 'Autoriser la modification de données',
+  'set.keyWriteNote':
+    'Sinon, l’assistant peut seulement lire. Les modifications sont confirmées selon les règles habituelles de la discussion.',
+  'set.keyDeleteSite': 'Supprimer le site',
+  'set.keyDelete': 'Supprimer la clé',
+  'set.keyDeleteAsk': 'Supprimer {host} ? Sa clé est aussi supprimée.',
+  'set.keyDeleteLast':
+    '{host} est le seul site autorisé, il reste donc dans la liste. Seule sa clé est supprimée.',
+  'set.keyBadHost': 'Saisissez une seule adresse exacte, par exemple api.example.com, sans *.',
+  'set.keyHasOne': '{host} a déjà une clé.',
+  'set.keyTooMany': 'Pas plus de {max} sites peuvent avoir une clé.',
+  'set.keyNoToken': 'Saisissez le jeton.',
+  'set.keyNoName': 'Saisissez le nom de l’en-tête.',
+  'set.keyBadName': '{name} n’est pas un nom d’en-tête.',
+  'set.keyRefusedName': 'Un navigateur ne permet pas de définir {name}.',
+  'set.keyTwice': '{name} figure deux fois.',
+  'set.keyNoValue': 'Saisissez la valeur de l’en-tête.',
+  'set.keyBadValue': 'Une valeur tient sur une ligne : lettres latines, chiffres et signes.',
+  'set.keyManyHeaders': 'Pas plus de {max} en-têtes par site.',
+  'set.keyNotSaved': 'La clé n’a pas pu être enregistrée.',
+  'chat.siteBlocked':
+    '{host} n’a pas répondu au navigateur. Seuls les services qui acceptent les requêtes d’un navigateur fonctionnent ici ; le site est peut-être aussi hors service.',
+  'chat.siteBlockedAccess':
+    '{host} n’a pas répondu. S’il n’accepte pas les requêtes d’un navigateur, ouvrez-le dans un onglet et autorisez-y l’extension ; le site est peut-être aussi hors service.',
+  'chat.siteBlockedWrite':
+    'La modification a peut-être eu lieu malgré tout : vérifiez sur le site avant de réessayer.',
   'set.siteListFull':
     'La liste des sites est pleine : {host} n’a pas été enregistré. L’assistant peut le lire pour le moment et le redemandera plus tard.',
   'set.siteNotSaved':
@@ -683,6 +717,8 @@ const fr: Catalog = {
   'legal.terms': "Conditions d'utilisation",
   'legal.support': 'Soutenir le projet',
   'set.deleteAllGo': 'Tout supprimer',
+  'set.deleteHeld':
+    'Tout n’est pas encore supprimé : vos données sont encore utilisées. Fermez les autres onglets et fenêtres de l’application, et la suppression se terminera d’elle-même.',
   'bk.backUpFirst': 'Sauvegarder d’abord',
   'bk.title': 'Sauvegarde',
   'bk.lead':
@@ -723,6 +759,7 @@ const fr: Catalog = {
   'bk.made': 'Créée le {date}.',
   'bk.part.chats': 'Discussions : {count}',
   'bk.part.settings': 'Réglages (les vôtres sont remplacés)',
+  'bk.part.settingsOver': 'Réglages (ceux de la sauvegarde remplacent les vôtres)',
   'bk.part.models': 'Choix de modèles : {count}',
   'bk.part.skills': 'Compétences : {count}',
   'bk.part.mcp': 'Serveurs MCP : {count}',
@@ -806,7 +843,7 @@ const fr: Catalog = {
   'own.consent':
     'N’utilisez que votre propre voix, ou celle d’une personne qui vous a permis de la copier.',
   'own.chatHint':
-    'Ou dans le chat : enregistrez un message vocal ou joignez un fichier audio, et demandez « fais ma voix à partir de ceci ».',
+    'Ou dans le chat : joignez un fichier audio et demandez « fais ma voix à partir de ceci ».',
   'own.madeRecord': 'Voix {name} créée à partir de votre enregistrement sur {server}.',
   'own.record': 'Enregistrer',
   'own.stop': 'Arrêter',
@@ -1133,8 +1170,6 @@ const fr: Catalog = {
   'od.sttModel': 'Modèle sur cet appareil',
   'od.sttNote':
     'Votre voix est transformée en texte par Whisper sur cet appareil : l’enregistrement n’est pas envoyé, et c’est gratuit ; le texte va ensuite au modèle de la conversation comme tout ce que vous tapez. Whisper reçoit la langue de l’application ({language}) et n’en détecte pas d’autre : pour dicter dans une autre langue, changez la langue de l’application ({where}) ou choisissez un fournisseur. Whisper base est plus rapide ; Whisper small fait moins d’erreurs (en russe, environ moitié moins), mais pèse trois fois plus au téléchargement comme au travail.',
-  'od.messagesNote':
-    'Un message vocal est gardé comme fichier de votre espace de travail et transcrit sur cet appareil avant que l’assistant ne planifie sa réponse : l’enregistrement reste ici, son texte va au modèle de la conversation.',
   'od.sttMissing': 'le modèle n’est pas sur cet appareil (téléchargez-le dans Réglages → Voix)',
   'od.sttFailed':
     'le modèle de cet appareil n’a pas pu tourner (le navigateur manque peut-être de mémoire)',

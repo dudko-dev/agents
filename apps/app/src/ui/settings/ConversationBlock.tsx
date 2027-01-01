@@ -1,17 +1,26 @@
-// Settings → Voice → Conversation: talking hands free, off until the person switches it on.
-import { speechSynthesisSupported } from '@dudko.dev/agent-web-react'
+// Settings → Voice → Conversation: what each of the two voice modes runs on, the conversation's
+// switch and way, and what both keep to (limits, autopilot, a strict yes).
+import { speechSynthesisSupported, useLabels } from '@dudko.dev/agent-web-react'
 import { cleanAssistantName } from '@dudko.dev/agent-web-ui/voice-session'
 import { useState } from 'react'
+import { formatTokens } from '../../i18n/format.ts'
 import { useI18n } from '../../i18n/react.tsx'
 import type { ProviderId } from '../../providers/types.ts'
 import {
   VOICE_CHAT_MAX_MINUTES,
   VOICE_CHAT_NAME_CHARS,
   VOICE_CHAT_SILENCE_MINUTES,
+  VOICE_CHAT_TASK_TOKENS,
   type SettingsPatch,
 } from '../../state/settings.ts'
 import { priceOf, wayOf, waysFor, type ChainRoute, type VoiceWay } from '../../voice-chat/logic.ts'
-import { priceText, readSentence, soundSentence, wayTitle } from '../../voice-chat/words.ts'
+import {
+  priceText,
+  readSentence,
+  soundSentence,
+  turnEngines,
+  wayTitle,
+} from '../../voice-chat/words.ts'
 import { Switch } from './Switch.tsx'
 
 /** What the block shows and changes; only a host that offers conversations gives it. */
@@ -24,9 +33,15 @@ export interface TalkSettings {
   strict: boolean
   autopilot: boolean
   /** The warning about autopilot was accepted once. */
-  autopilotSeen: boolean
+  /** The autopilot warning that was accepted (`AUTOPILOT_WARNING`), 0 none. */
+  autopilotSeen: number
   /** The providers the person agreed to send the sound to. */
   consent: readonly ProviderId[]
+  /** Several things at once, and the tokens they may spend together (0: no limit). */
+  tasks: boolean
+  taskTokens: number
+  /** Voice turn by turn: the person's voice may stop a reading (with headphones). */
+  turnsBargeIn: boolean
   /** A Google key is connected: the streamed way can work. */
   googleKey: boolean
   /** The routed speech to text and read aloud: the other way. */
@@ -34,22 +49,26 @@ export interface TalkSettings {
   onChange: (patch: SettingsPatch) => void
 }
 
-/** A limit in minutes; the value of a backup that the list lacks is listed too. */
-const Minutes = ({
+/** A limit; the value of a backup that the list lacks is listed too. */
+const Limit = ({
   label,
   testId,
   value,
   offered,
+  text,
+  hint,
   onValue,
 }: {
   label: string
   testId: string
   value: number
   offered: readonly number[]
-  onValue: (minutes: number) => void
+  text: (value: number) => string
+  hint?: string
+  onValue: (value: number) => void
 }) => {
-  const { t } = useI18n()
-  const minutes = [...new Set([...offered, value])].sort((a, b) => a - b)
+  // (0, no limit, is the last.)
+  const values = [...new Set([...offered, value])].sort((a, b) => (a || Infinity) - (b || Infinity))
   return (
     <label className="field">
       <span className="field__label">{label}</span>
@@ -59,25 +78,85 @@ const Minutes = ({
         value={value}
         onChange={(e) => onValue(Number(e.target.value))}
       >
-        {minutes.map((n) => (
+        {values.map((n) => (
           <option key={n} value={n}>
-            {t('talk.minutes', { count: n })}
+            {text(n)}
           </option>
         ))}
       </select>
+      {hint && <span className="muted small">{hint}</span>}
     </label>
   )
 }
 
+/** The buttons that switch the modes on, as the message box draws them. */
+const ModeIcon = ({ turns }: { turns?: boolean }) => (
+  <svg
+    className="talk__modeicon"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden
+  >
+    {turns ? (
+      <path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4" />
+    ) : (
+      <path d="M4 14v-2a8 8 0 0 1 16 0v2M3 14h4.5v6.5H3zM16.5 14H21v6.5h-4.5z" />
+    )}
+  </svg>
+)
+
+const show = (selector: string) =>
+  document.querySelector(selector)?.scrollIntoView({ block: 'start' })
+
 export const ConversationBlock = ({ talk }: { talk: TalkSettings }) => {
-  const { t } = useI18n()
+  const { t, locale, labels } = useI18n()
+  const words = useLabels(labels)
   const { chain, onChange } = talk
+  const minutes = (count: number) => t('talk.minutes', { count })
   const ways = waysFor({
     googleKey: talk.googleKey,
     chain,
     canSpeak: speechSynthesisSupported(),
   })
   const way = wayOf(talk.way, ways)
+  // Voice turn by turn needs speech to text and a voice to read with, whatever is switched on.
+  const turns =
+    chain.stt && chain.tts && (chain.tts.engine !== 'device' || speechSynthesisSupported())
+      ? turnEngines(t, chain)
+      : undefined
+  const price = way ? priceOf(way, chain) : undefined
+  // The card says what turn by turn costs, else where the sound goes.
+  const turnPrice = turns ? priceOf('chain', chain) : undefined
+  const mode = (
+    id: 'conversation' | 'turns',
+    title: string,
+    lines: readonly string[],
+    target: string,
+  ) => (
+    <li className="talk__mode" data-testid={`mode-${id}`}>
+      <ModeIcon turns={id === 'turns'} />
+      <span className="talk__modetext">
+        <span className="talk__waytitle">{title}</span>
+        {lines.filter(Boolean).map((line) => (
+          <span key={line} className="muted small">
+            {line}
+          </span>
+        ))}
+      </span>
+      <button
+        type="button"
+        className="linkbtn"
+        aria-label={`${t('talk.change')}: ${title}`}
+        onClick={() => show(target)}
+      >
+        {t('talk.change')}
+      </button>
+    </li>
+  )
   // What is typed; cleaned and saved when the field is left.
   const [typed, setTyped] = useState<string>()
   const saveName = () => {
@@ -104,6 +183,26 @@ export const ConversationBlock = ({ talk }: { talk: TalkSettings }) => {
     <div data-testid="talk">
       <h3 className="subsection-title">{t('talk.title')}</h3>
       <div className="fields">
+        <p className="muted small">{t('talk.modes')}</p>
+        <ul className="talk__modes">
+          {mode(
+            'conversation',
+            t('talk.title'),
+            way ? [wayTitle(t, way), price ? priceText(t, price) : ''] : [],
+            '[data-testid="talk"] .talk__switch',
+          )}
+          {mode(
+            'turns',
+            words.turns.title,
+            turns
+              ? [
+                  words.turns.engines(turns.recognition, turns.voice),
+                  turnPrice ? priceText(t, turnPrice) : soundSentence(t, 'chain', chain),
+                ]
+              : [words.turns.needsRecognition],
+            '#set-voice',
+          )}
+        </ul>
         <p className="muted small">{t('talk.lead')}</p>
         {!way ? (
           <p className="note" data-testid="talk-none">
@@ -111,7 +210,7 @@ export const ConversationBlock = ({ talk }: { talk: TalkSettings }) => {
           </p>
         ) : (
           <>
-            <div className="across__row">
+            <div className="across__row talk__switch">
               <span className="across__name">{t('talk.on')}</span>
               <Switch
                 checked={talk.on}
@@ -163,38 +262,81 @@ export const ConversationBlock = ({ talk }: { talk: TalkSettings }) => {
                   />
                   <span className="muted small">{t('talk.nameHint')}</span>
                 </label>
-                <Minutes
-                  label={t('talk.silence')}
-                  testId="talk-silence"
-                  value={talk.silenceMinutes}
-                  offered={VOICE_CHAT_SILENCE_MINUTES}
-                  onValue={(voiceChatSilenceMinutes) => onChange({ voiceChatSilenceMinutes })}
-                />
-                <Minutes
-                  label={t('talk.max')}
-                  testId="talk-max"
-                  value={talk.maxMinutes}
-                  offered={VOICE_CHAT_MAX_MINUTES}
-                  onValue={(voiceChatMaxMinutes) => onChange({ voiceChatMaxMinutes })}
-                />
-                {row(
-                  t('talk.autopilot'),
-                  t('talk.autopilotHint'),
-                  talk.autopilot,
-                  (voiceChatAutopilot) => onChange({ voiceChatAutopilot }),
-                  'talk-autopilot',
-                )}
-                {row(
-                  t('talk.strict'),
-                  t('talk.strictHint'),
-                  talk.strict,
-                  (voiceChatStrict) => onChange({ voiceChatStrict }),
-                  'talk-strict',
-                )}
               </>
             )}
           </>
         )}
+        {/* The limits, autopilot and the strict yes are both modes'. */}
+        {((way && talk.on) || turns) && (
+          <>
+            <Limit
+              label={t('talk.silence')}
+              testId="talk-silence"
+              value={talk.silenceMinutes}
+              offered={VOICE_CHAT_SILENCE_MINUTES}
+              text={minutes}
+              onValue={(voiceChatSilenceMinutes) => onChange({ voiceChatSilenceMinutes })}
+            />
+            <Limit
+              label={t('talk.max')}
+              testId="talk-max"
+              value={talk.maxMinutes}
+              offered={VOICE_CHAT_MAX_MINUTES}
+              text={minutes}
+              onValue={(voiceChatMaxMinutes) => onChange({ voiceChatMaxMinutes })}
+            />
+          </>
+        )}
+        {way && talk.on && (
+          <>
+            {row(
+              t('talk.tasks'),
+              t('talk.tasksHint'),
+              talk.tasks,
+              (voiceChatTasks) => onChange({ voiceChatTasks }),
+              'talk-tasks',
+            )}
+            {talk.tasks && (
+              <Limit
+                label={t('talk.taskTokens')}
+                testId="talk-task-tokens"
+                value={talk.taskTokens}
+                offered={VOICE_CHAT_TASK_TOKENS}
+                text={(n) =>
+                  n ? t('talk.tokens', { tokens: formatTokens(locale, n) }) : t('talk.tokensNone')
+                }
+                hint={t('talk.taskTokensHint')}
+                onValue={(voiceChatTaskTokens) => onChange({ voiceChatTaskTokens })}
+              />
+            )}
+          </>
+        )}
+        {((way && talk.on) || turns) && (
+          <>
+            {row(
+              t('talk.autopilot'),
+              t('talk.autopilotHint'),
+              talk.autopilot,
+              (voiceChatAutopilot) => onChange({ voiceChatAutopilot }),
+              'talk-autopilot',
+            )}
+            {row(
+              t('talk.strict'),
+              t('talk.strictHint'),
+              talk.strict,
+              (voiceChatStrict) => onChange({ voiceChatStrict }),
+              'talk-strict',
+            )}
+          </>
+        )}
+        {turns &&
+          row(
+            t('talk.bargeIn'),
+            t('talk.bargeInHint'),
+            talk.turnsBargeIn,
+            (voiceTurnsBargeIn) => onChange({ voiceTurnsBargeIn }),
+            'talk-bargein',
+          )}
       </div>
     </div>
   )

@@ -999,62 +999,15 @@ class _FilesPanelState extends State<FilesPanel> {
   }
 
   Future<void> _deleteAll() async {
-    final theme = AgentChatTheme.of(context);
     final labels = AgentLabels.of(context);
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AgentChatThemeScope(
-        theme: theme,
-        child: AgentLabelsScope(
-          labels: labels,
-          child: Dialog(
-            key: const ValueKey('files-delete-all'),
-            backgroundColor: theme.bg,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(theme.radius),
-              side: BorderSide(color: theme.border),
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 360),
-              // Taller than the screen (large text, a low window), it scrolls.
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(labels.t('filesDeleteAllConfirm'), style: theme.text()),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      alignment: WrapAlignment.end,
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        ChatButton(
-                          label: labels.t('cancel'),
-                          autofocus: true,
-                          minHeight: 40,
-                          onPressed: () => Navigator.of(ctx).pop(false),
-                        ),
-                        ChatButton(
-                          key: const ValueKey('files-delete-all-yes'),
-                          label: labels.t('filesDeleteAll'),
-                          danger: true,
-                          filled: true,
-                          minHeight: 40,
-                          onPressed: () => Navigator.of(ctx).pop(true),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+    final sure = await chatConfirm(
+      context,
+      key: const ValueKey('files-delete-all'),
+      words: labels.t('filesDeleteAllConfirm'),
+      confirm: labels.t('filesDeleteAll'),
+      confirmKey: const ValueKey('files-delete-all-yes'),
     );
-    if (sure == true) await _deleting(widget.files.deleteAll);
+    if (sure) await _deleting(widget.files.deleteAll);
   }
 
   /// Delete, and say so when the store would not.

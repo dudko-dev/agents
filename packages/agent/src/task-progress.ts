@@ -2,7 +2,9 @@ import { cleanActionText } from './action-record.ts'
 import { ASK_USER_TOOL } from './ask-user-shared.ts'
 import { FORGET_SKILL_TOOL, SAVE_SKILL_TOOL } from './learning.ts'
 import { GENERATE_IMAGE_TOOL, GENERATE_SPEECH_TOOL, TRANSCRIBE_AUDIO_TOOL } from './media-shared.ts'
+import { isDeclinedSite } from './safe-fetch.ts'
 import { RUN_JS_TOOL } from './sandbox-engine.ts'
+import { SCHEDULE_TOOLS } from './schedules-shared.ts'
 import { LOAD_SKILL_TOOL, READ_SKILL_FILE_TOOL } from './skills.ts'
 import { SPAWN_SUBAGENT_TOOL } from './subagent-dynamic-shared.ts'
 import { FIND_TOOLS_TOOL } from './tool-search.ts'
@@ -163,6 +165,7 @@ const BUILT_IN: readonly string[] = [
   READ_SKILL_FILE_TOOL,
   RUN_JS_TOOL,
   SAVE_SKILL_TOOL,
+  ...SCHEDULE_TOOLS,
   SPAWN_SUBAGENT_TOOL,
   TRANSCRIBE_AUDIO_TOOL,
   WEB_FETCH_TOOL,
@@ -205,14 +208,30 @@ const neverRan = (name: string, output: unknown): boolean =>
     `unknown tool "${name}"`,
   ].some((words) => output.replace(/^AI_\w+: /, '').startsWith(words))
 
-/** The value as JSON with the keys in order; undefined when it has none. */
+/** An object of keys and values, from any realm: what JSON shows whole. */
+const isPlain = (value: object): boolean => {
+  const proto: unknown = Object.getPrototypeOf(value)
+  return proto === null || Object.getPrototypeOf(proto) === null
+}
+
+/**
+ * The value as JSON with the keys in order; undefined when it has none. So it is for what JSON would
+ * show as something else - a `Set` as `{}`, NaN as `null`, a function as nothing -: two of those
+ * would look the same. A `Date` or a `URL` says what it is.
+ */
 const canonical = (value: unknown): string | undefined => {
   try {
-    return JSON.stringify(value, (_key, v: unknown) =>
-      v && typeof v === 'object' && !Array.isArray(v)
-        ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
-        : v,
-    )
+    return JSON.stringify(value, (_key, v: unknown) => {
+      if (
+        typeof v === 'function' ||
+        typeof v === 'symbol' ||
+        (typeof v === 'number' && !Number.isFinite(v))
+      )
+        throw new TypeError('not JSON')
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return v
+      if (!isPlain(v)) throw new TypeError('not JSON')
+      return Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+    })
   } catch {
     return undefined
   }
@@ -304,8 +323,10 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
   // Refusals told of before their call was.
   let early: Refusal[] = []
   const dropped = { succeeded: 0, failed: 0, unanswered: 0 }
-  const droppedOpen: string[] = []
+  const droppedOpen: { key: string; name: string }[] = []
   let unansweredQuestions = 0
+  // The person kept `web_fetch` from a site (`egress.ask`).
+  let siteRefused = false
   let toolCalls = 0
   let lastTool: string | undefined
 
@@ -369,7 +390,7 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
     const [gone] = calls.splice(at, 1)
     if (gone.action.ok === undefined) {
       dropped.unanswered += 1
-      droppedOpen.push(gone.key)
+      droppedOpen.push({ key: gone.key, name: gone.name })
     } else dropped[gone.action.ok ? 'succeeded' : 'failed'] += 1
   }
   const openCall = (path: string, name: string): Call[] =>
@@ -400,9 +421,9 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
     { name, ok: succeeded, output, callId }: Extract<AgentEvent, { type: 'step.tool-result' }>,
   ): void => {
     const key = keyOf(path, name, callId)
-    const call = calls.find((c) => c.key === key && c.action.ok === undefined)
+    const call = calls.find((c) => c.key === key && c.name === name && c.action.ok === undefined)
     if (!call) {
-      const at = droppedOpen.indexOf(key)
+      const at = droppedOpen.findIndex((d) => d.key === key && d.name === name)
       if (at < 0) return
       droppedOpen.splice(at, 1)
       dropped.unanswered -= 1
@@ -416,6 +437,8 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
       (succeeded
         ? (output as { changed?: unknown } | null | undefined)?.changed === false
         : isDeniedOutput(output))
+    // A "No" to a site holds for the run: a later call for it is refused without another question.
+    const declined = siteRefused && !succeeded && name === WEB_FETCH_TOOL && isDeclinedSite(output)
     const noAnswer = succeeded === true && name === ASK_USER_TOOL && !call.replied
     if (noAnswer) unansweredQuestions += 1
     const ok = succeeded === true && !refused && !noAnswer
@@ -423,7 +446,7 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
       ? undefined
       : noAnswer
         ? 'no-answer'
-        : refused && call.refusal?.byPerson
+        : declined || (refused && call.refusal?.byPerson)
           ? 'refused'
           : neverRan(name, output)
             ? 'not-run'
@@ -479,7 +502,8 @@ export const createTaskTracker = (labels: ReadonlyMap<string, string>): TaskTrac
         if (!event.approved) {
           const asks = asked.get(`${path}/approval:${event.id}`)?.request
           const request = asks?.type === 'tool.approval-requested' ? asks : undefined
-          const { skill } = request ?? {}
+          const { skill, site } = request ?? {}
+          if (site && !event.automatic) siteRefused = true
           const print = request && !skill ? printOf(request.input) : undefined
           const { name, automatic } = event
           refuse({ path, name, ...(print ? { print } : {}), byPerson: !automatic })

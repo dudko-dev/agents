@@ -22,4 +22,9 @@ export const catalog: AgentLabelCatalog = {
   'voice.errorLost': 'Se perdió el micrófono',
   'voice.errorUnknown': 'La conversación se interrumpió',
   siteAlwaysNote: '«Siempre» agrega el sitio a la lista en la configuración.',
+  'turns.hintAsking': 'O toque en la tarjeta',
+  'voice.taskFailed': 'Falló',
+  'voice.tasksGoOn': 'La conversación terminó, las tareas continúan',
+  mcpGroupsNote:
+    'Cada herramienta está en un solo grupo, el primero que le corresponde: «Solo para la app», «Cambian o borran datos» (con interfaz o sin ella), «Interactivas», «Solo lectura». Por eso «Permitir siempre» en «Interactivas» o «Solo lectura» nunca cubre una herramienta que escribe. El permiso de un grupo se pone en cada una de sus herramientas; una herramienta cambiada por separado deja el grupo en «Personalizado», y una que el servidor agregue después empieza «Según el modo».',
 }

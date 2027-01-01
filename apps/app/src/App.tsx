@@ -51,9 +51,11 @@ import {
   tunedListings,
   tuningOf,
   withPrefs,
+  withRoleThinking,
   withTuning,
   withoutTuning,
   type AgentPrefs,
+  type ThinkingRole,
   type TunePatch,
 } from './agent/tuning.ts'
 import { host } from '#app-host'
@@ -828,14 +830,13 @@ export const App = ({
   // The chat's voice is the REGISTRY's (`route.ts`): its transcription and speech backends, each
   // only while ready; a chosen one that is not ready is `pending` - the chat offers its download.
   const routedVoice = useRoutedVoice(voice.switches)
-  // A conversation by voice (Settings: Voice) needs speech to text and read aloud of its own,
-  // whatever the chat's microphone and Listen switches say: routed as if both were on.
+  // The voice modes (the conversation and turn by turn) need speech to text and read aloud of
+  // their own, whatever the chat's microphone and Listen switches say: routed as if both were on.
   const talkSwitches = useMemo(
     () => ({
       ...voice.switches,
       dictation: false,
       browserDictation: false,
-      voiceMessages: true,
       readAloud: true,
     }),
     [voice.switches],
@@ -852,10 +853,13 @@ export const App = ({
         maxMinutes: settings.voiceChatMaxMinutes,
         strict: settings.voiceChatStrict,
         autopilot: settings.voiceChatAutopilot,
-        autopilotSeen: settings.voiceChatAutopilotSeen,
+        autopilotSeen: settings.voiceChatAutopilotSeenVersion,
         consent: settings.voiceChatConsent,
+        tasks: settings.voiceChatTasks,
+        taskTokens: settings.voiceChatTaskTokens,
+        turnsBargeIn: settings.voiceTurnsBargeIn,
         googleKey,
-        chain: { stt: talkRoute.voiceMessages, tts: talkRoute.readAloud },
+        chain: { stt: talkRoute.transcription, tts: talkRoute.readAloud },
         onChange: update,
       },
     [
@@ -866,8 +870,11 @@ export const App = ({
       settings.voiceChatMaxMinutes,
       settings.voiceChatStrict,
       settings.voiceChatAutopilot,
-      settings.voiceChatAutopilotSeen,
+      settings.voiceChatAutopilotSeenVersion,
       settings.voiceChatConsent,
+      settings.voiceChatTasks,
+      settings.voiceChatTaskTokens,
+      settings.voiceTurnsBargeIn,
       googleKey,
       talkRoute,
       update,
@@ -980,6 +987,8 @@ export const App = ({
   const ownModels = screen.name === 'models' && connected.length > 1 && viewed === screen.provider
 
   const [running, setRunning] = useState(false)
+  // Something typed in a chat that is not shown (the chat keeps one box for each).
+  const [hiddenDrafts, setHiddenDrafts] = useState(false)
   const updating = useUpdate(running)
   // Nor is this window loaded again by the service worker while an answer is written, or in the
   // seconds after, in which its chat is saved.
@@ -1005,6 +1014,12 @@ export const App = ({
       update((stored) => ({
         agentPrefs: patch === 'reset' ? undefined : withPrefs(stored.agentPrefs, patch),
       })),
+    [update],
+  )
+  // A role's thinking level (its card in Models); '' is Auto.
+  const setRoleThinking = useCallback(
+    (role: ThinkingRole, level: string) =>
+      update((stored) => ({ roleTuning: withRoleThinking(stored.roleTuning, role, level) })),
     [update],
   )
   const openTune = useCallback(
@@ -1048,9 +1063,10 @@ export const App = ({
         ?.models.every((m) => m.id !== summary.id)
     return {
       models: settings.modelTuning,
+      roles: settings.roleTuning,
       prefs: off ? { ...settings.agentPrefs, summariser: undefined } : settings.agentPrefs,
     }
-  }, [settings.modelTuning, settings.agentPrefs, listings])
+  }, [settings.modelTuning, settings.roleTuning, settings.agentPrefs, listings])
   // Who may write the summaries: every connected chat model (the agent's Advanced).
   const summarisers = useMemo(
     () =>
@@ -1104,16 +1120,18 @@ export const App = ({
     chatKept.current =
       !inChat &&
       (running ||
+        hiddenDrafts ||
         Boolean(document.querySelector<HTMLTextAreaElement>(COMPOSER)?.value.trim()) ||
-        // Files attached to it, or a recording being made.
-        Boolean(document.querySelector('.awr-composer2 :is(.awr-files, .awr-recording)')))
+        // Files attached to it.
+        Boolean(document.querySelector('.awr-composer2 .awr-files')))
   }
   // Another tab restored a backup while a chat this one could not save is held, and no chat is on
   // screen to save it or to say so (`ChatRoute` does, in the chat): tried from here, else the
   // chat is opened. (With no provider there is no chat to open: the browser asks before the load.)
   const keeping = useSyncExternalStore(watchKeeping, isKeeping)
   useEffect(() => {
-    if (!keeping || inChat) return
+    // (A chat kept under the screen saves and starts again itself.)
+    if (!keeping || inChat || chatKept.current) return
     void import('./state/unsaved-chats.ts')
       .then(({ saveHeldChats }) => saveHeldChats({ voiceMessage: t('chat.voiceMessage') }))
       .then((saved) => {
@@ -1184,7 +1202,7 @@ export const App = ({
   if (!connections.loaded || !started) return <StartSplash />
 
   // The chat stays mounted under another screen while it has something to lose: an answer being
-  // written (its agent lives there), or a message typed and not sent.
+  // written, in any chat (its agent lives there), or a message typed and not sent.
   const chat = operator && (inChat || chatKept.current) && (
     <Suspense fallback={<Splash />}>
       <ChatRoute
@@ -1207,10 +1225,7 @@ export const App = ({
         decision={decision}
         voice={routedVoice.voice}
         voicePending={routedVoice.pending}
-        voiceOn={{
-          speechToText: voice.switches.dictation || voice.switches.voiceMessages,
-          readAloud: voice.switches.readAloud,
-        }}
+        voiceOn={{ readAloud: voice.switches.readAloud }}
         onVoiceSettings={() => {
           setSettingsTab('voice')
           open({ name: 'settings' })
@@ -1221,6 +1236,7 @@ export const App = ({
         features={features}
         egress={readHosts}
         onAllowSite={addAllowedSite}
+        siteKeys={settings.siteKeys}
         askUser={settings.askUser}
         localSearch={settings.localSearch}
         approvalMode={settings.approvalMode}
@@ -1237,6 +1253,7 @@ export const App = ({
         onModels={() => open({ name: 'tiers', provider: operator })}
         onChooseModels={openChoice}
         onRunning={setRunning}
+        onHiddenDrafts={setHiddenDrafts}
         covered={!inChat}
         install={install}
         {...(talk ? { talk } : {})}
@@ -1367,6 +1384,8 @@ export const App = ({
               onContinue={leave}
               onTune={openTune}
               onChooseModels={openChoice}
+              roleTuning={settings.roleTuning}
+              onThinking={setRoleThinking}
             />
           ) : (
             noRoles(viewed)
@@ -1436,6 +1455,7 @@ export const App = ({
             egress={settings.egress}
             egressAllow={settings.egressAllow}
             egressFromChat={settings.egressFromChat}
+            siteKeys={settings.siteKeys}
             onEgress={setEgress}
             askUser={settings.askUser}
             onAskUser={setAskUser}

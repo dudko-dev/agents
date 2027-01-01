@@ -9,9 +9,12 @@ use crate::limits::tool_budget_message;
 use crate::llm::model::{OutputKind, ToolResultOutput};
 use crate::loop_types::{PlanStep, Usage};
 use crate::tools::approval::{
-    ApprovalEvents, ApprovalState, GatedCall, PARKED_REASON, ToolPermission, gate_tool_call_in,
+    About, ApprovalEvents, ApprovalState, CallConsent, DescribeWrite, GatedCall, PARKED_REASON,
+    PersonQuestion, ToolPermission, ask_person, gate_tool_call_in,
 };
 use crate::tools::ask_user::AskUserChannel;
+use crate::tools::site_consent::{EgressSite, SiteConsent, SiteRun, SiteVerdict, settle_site};
+use crate::tools::site_keys::{EgressSiteWrite, SITE_MASK};
 use crate::tools::tool::{
     AgentTool, ModelOutputArgs, ToolCallContext, ToolSet, default_model_output,
 };
@@ -208,6 +211,32 @@ impl RunShared {
         }
     }
 
+    // The site as a request shows it: its address after `input_sanitizer`, the host always the
+    // real one.
+    async fn shown_site(
+        &self,
+        name: &str,
+        input: &serde_json::Value,
+        site: EgressSite,
+    ) -> EgressSite {
+        if self.input_sanitizer.is_none() {
+            return site;
+        }
+        let mut asked = input.clone();
+        if let Some(o) = asked.as_object_mut() {
+            o.insert("url".into(), site.url.clone().into());
+        }
+        let clean = self.shown_input(name, &asked).await;
+        let url = clean
+            .get("url")
+            .and_then(|v| v.as_str())
+            .map_or_else(|| origin_of(&site.url), str::to_string);
+        EgressSite {
+            host: site.host,
+            url,
+        }
+    }
+
     /// The MCP skills this run acts on, and those of the run that started it: while there is
     /// one, a tool that runs code is always asked.
     pub(crate) fn mcp_skills_acting(&self) -> Vec<String> {
@@ -247,6 +276,18 @@ pub struct ToolRun {
     /// The id of the item this call would park as (`persistence.journal`): a question asked in
     /// it uses it as its own, so the host answers the question it saw.
     pub(crate) item_id: Option<String>,
+    /// Set on a call of a tool that asks about sites (`egress.ask`).
+    pub(crate) site: Option<SiteCall>,
+}
+
+/// What a call of a tool that asks about sites carries: the answer to the question about the
+/// address in its input, and what a question about a redirect's says of the call.
+pub(crate) struct SiteCall {
+    pub(crate) name: String,
+    pub(crate) input: serde_json::Value,
+    pub(crate) read_only: bool,
+    pub(crate) tool_call_id: String,
+    pub(crate) verdict: Option<SiteVerdict>,
 }
 
 impl ToolRun {
@@ -266,6 +307,7 @@ impl ToolRun {
             subagent: None,
             journal: None,
             item_id: None,
+            site: None,
             shared: Arc::new(RunShared {
                 emit: Arc::new(emit),
                 step: Mutex::new(None),
@@ -292,6 +334,7 @@ impl ToolRun {
                     root_run_id: run_id_for_outer,
                     shared_limits: None,
                     journal: None,
+                    sites: Arc::default(),
                 },
                 sandbox_dir: None,
                 sandbox_removed: Arc::default(),
@@ -415,20 +458,7 @@ impl ToolRun {
                 mcp_skills: vec![],
             },
             ApprovalEvents {
-                requested: &move |req| {
-                    emit(AgentEvent::ToolApprovalRequested {
-                        id: req.id.clone(),
-                        name: req.tool_name.clone(),
-                        input: req.input.clone(),
-                        read_only: req.read_only,
-                        step: req.step.clone(),
-                        subagent: req.subagent.clone(),
-                        rule: req.rule.clone(),
-                        summary: None,
-                        skill: req.skill.clone(),
-                        mcp_skills: req.mcp_skills.clone(),
-                    })
-                },
+                requested: &move |req| emit(crate::tools::approval::requested_event(req)),
                 resolved: &move |id, name, approved, reason, automatic| {
                     emit2(AgentEvent::ToolApprovalResolved {
                         id: id.to_string(),
@@ -443,8 +473,31 @@ impl ToolRun {
             &shared.cancel,
             Err("the question is asked inside a tool call, so it cannot wait"),
             &|_| {},
+            CallConsent::default(),
         )
         .await
+    }
+
+    /// The question about a site a redirect of this call leads to: `None` when it needs none or
+    /// cannot be put. Fails when the run stops or parks.
+    pub(crate) async fn ask_site(
+        &self,
+        consent: &SiteConsent,
+        cancel: &CancellationToken,
+    ) -> Result<Option<SiteVerdict>> {
+        let Some(call) = &self.site else {
+            return Ok(None);
+        };
+        let asker = SiteAsker {
+            shared: &self.shared,
+            step: self.step.clone(),
+            name: &call.name,
+            input: &call.input,
+            read_only: call.read_only,
+            tool_call_id: &call.tool_call_id,
+            journal: self.journal.as_ref(),
+        };
+        Ok(asker.ask(consent, cancel).await?.0)
     }
 
     /// Cancelled when the run stops.
@@ -470,13 +523,245 @@ impl ToolRun {
     }
 }
 
+// The question about a site for one call (`egress.ask`): the run's refusals and open
+// questions, the handler, the events. It waits as long as any question, the run's clock stopped.
+struct SiteAsker<'a> {
+    shared: &'a Arc<RunShared>,
+    step: Option<PlanStep>,
+    name: &'a str,
+    input: &'a serde_json::Value,
+    read_only: bool,
+    tool_call_id: &'a str,
+    journal: Option<&'a JournalCall>,
+}
+
+impl SiteAsker<'_> {
+    async fn ask(
+        &self,
+        consent: &SiteConsent,
+        cancel: &CancellationToken,
+    ) -> Result<(Option<SiteVerdict>, bool)> {
+        let shared = self.shared;
+        // A tool that is denied asks nothing: the gate says so.
+        if shared.approval.permission(self.name, self.read_only) == ToolPermission::Deny {
+            return Ok((None, false));
+        }
+        // Under the journal each call asks its own question, so that a parked one gets its own
+        // answer back; the refusals are the run's all the same.
+        let own: SiteRun;
+        let run: &SiteRun = if shared.journal.is_some() {
+            own = shared.outer.sites.unshared();
+            &own
+        } else {
+            &shared.outer.sites
+        };
+        settle_site(
+            run,
+            consent,
+            self.input,
+            cancel,
+            &shared.clock,
+            |site| async move { self.put(site, cancel).await },
+        )
+        .await
+    }
+
+    async fn put(
+        &self,
+        site: EgressSite,
+        cancel: &CancellationToken,
+    ) -> Result<crate::tools::approval::McpSkillAnswer> {
+        let shared = self.shared;
+        let _pause = shared.clock.pause();
+        let (emit, emit2, emit3) = (
+            shared.emit.clone(),
+            shared.emit.clone(),
+            shared.emit.clone(),
+        );
+        let parked_name = self.name.to_string();
+        ask_person(
+            &shared.approval,
+            PersonQuestion {
+                tool_name: self.name,
+                input: shared.shown_input(self.name, self.input).await,
+                about: About::Site(shared.shown_site(self.name, self.input, site).await),
+                read_only: self.read_only,
+                step: self.step.clone(),
+                run_id: Some(shared.run_id.clone()),
+                subagent: shared.subagent.clone(),
+                tool_call_id: Some(self.tool_call_id.to_string()),
+            },
+            ApprovalEvents {
+                requested: &move |req| emit(crate::tools::approval::requested_event(req)),
+                resolved: &move |id, name, approved, reason, automatic| {
+                    emit2(AgentEvent::ToolApprovalResolved {
+                        id: id.to_string(),
+                        name: name.to_string(),
+                        approved,
+                        reason: reason.map(str::to_string),
+                        automatic,
+                        parked: false,
+                    })
+                },
+            },
+            cancel,
+            match (self.journal, &shared.journal) {
+                (Some(c), _) => Ok(c),
+                (None, Some(_)) => {
+                    Err("the question is not asked from a tool call of the run, so it cannot wait")
+                }
+                (None, None) => Err("parking a run needs config.persistence.journal"),
+            },
+            &move |id| {
+                emit3(AgentEvent::ToolApprovalResolved {
+                    id: id.to_string(),
+                    name: parked_name.clone(),
+                    approved: false,
+                    reason: Some(PARKED_REASON.into()),
+                    automatic: false,
+                    parked: true,
+                })
+            },
+        )
+        .await
+    }
+}
+
+// What a write's card says, after input_sanitizer: an address it does not give back is its
+// origin, a body it does not give back is masked.
+pub(crate) fn shown_write(
+    shared: &Arc<RunShared>,
+    name: &str,
+    input: &serde_json::Value,
+    describe: DescribeWrite,
+) -> DescribeWrite {
+    let (shared, name, input) = (shared.clone(), name.to_string(), input.clone());
+    Arc::new(move |cancel| {
+        let (shared, name, mut asked) = (shared.clone(), name.clone(), input.clone());
+        let made = describe(cancel);
+        Box::pin(async move {
+            let write: EgressSiteWrite = made.await?;
+            if shared.input_sanitizer.is_none() {
+                return Ok(write);
+            }
+            if let Some(o) = asked.as_object_mut() {
+                o.insert("url".into(), write.url.clone().into());
+                if let Some(body) = &write.body {
+                    o.insert("body".into(), body.clone().into());
+                }
+            }
+            let clean = shared.shown_input(&name, &asked).await;
+            let text = |key: &str| clean.get(key).and_then(|v| v.as_str()).map(str::to_string);
+            Ok(EgressSiteWrite {
+                url: text("url").unwrap_or_else(|| origin_of(&write.url)),
+                body: write
+                    .body
+                    .as_ref()
+                    .map(|_| text("body").unwrap_or_else(|| SITE_MASK.into())),
+                ..write
+            })
+        })
+    })
+}
+
+fn origin_of(url: &str) -> String {
+    url::Url::parse(url)
+        .map(|u| format!("{}/", u.origin().ascii_serialization()))
+        .unwrap_or_default()
+}
+
+/// A host tool lent to a subagent is judged by the child's gate. A write to a site with access
+/// set up (`egress.siteHeaders`), made on the calling run's behalf, is put to that run's gate
+/// too: its mode, its rules, its handler and its "Always" - with the card that says what is
+/// written.
+pub(crate) fn asking_caller(tools: &ToolSet, caller: Option<&ToolRun>) -> ToolSet {
+    tools
+        .iter()
+        .map(|(name, t)| {
+            let (Some(consent), Some(caller)) = (t.call_consent.clone(), caller) else {
+                return (name.clone(), t.clone());
+            };
+            let (shared, step) = (caller.shared.clone(), caller.step.clone());
+            let (tool_name, inner) = (name.clone(), t.execute.clone());
+            let mut lent = t.clone();
+            lent.execute = Arc::new(move |input: serde_json::Value, ctx: ToolCallContext| {
+                let own = consent(&input);
+                let (shared, step) = (shared.clone(), step.clone());
+                let (name, inner) = (tool_name.clone(), inner.clone());
+                Box::pin(async move {
+                    if own.site_write.is_some() {
+                        // An in-process child's step waits for this call: its clock stops as
+                        // the caller's does.
+                        let _child = ctx
+                            .run
+                            .as_ref()
+                            .filter(|r| !Arc::ptr_eq(&r.shared.clock, &shared.clock))
+                            .map(|r| r.pause_clock());
+                        let _pause = shared.clock.pause();
+                        let read_only = own.read_only.unwrap_or(false);
+                        let shown_input = shared.shown_input(&name, &input).await;
+                        let own = CallConsent {
+                            site_write: own
+                                .site_write
+                                .clone()
+                                .map(|d| shown_write(&shared, &name, &input, d)),
+                            ..own
+                        };
+                        let (emit, emit2) = (shared.emit.clone(), shared.emit.clone());
+                        gate_tool_call_in(
+                            &shared.approval,
+                            GatedCall {
+                                tool_name: &name,
+                                input: &shown_input,
+                                read_only,
+                                step,
+                                run_id: Some(shared.run_id.clone()),
+                                subagent: shared.subagent.clone(),
+                                tool_call_id: Some(ctx.tool_call_id.clone()),
+                                code_execution: false,
+                                mcp_skills: vec![],
+                            },
+                            ApprovalEvents {
+                                requested: &move |req| {
+                                    emit(crate::tools::approval::requested_event(req))
+                                },
+                                resolved: &move |id, name, approved, reason, automatic| {
+                                    emit2(AgentEvent::ToolApprovalResolved {
+                                        id: id.to_string(),
+                                        name: name.to_string(),
+                                        approved,
+                                        reason: reason.map(str::to_string),
+                                        automatic,
+                                        parked: false,
+                                    })
+                                },
+                            },
+                            &ctx.cancel,
+                            Err("the question is asked for a subagent, so it cannot wait"),
+                            &|_| {},
+                            own,
+                        )
+                        .await?;
+                    }
+                    inner(input, ctx).await
+                })
+            });
+            (name.clone(), lent)
+        })
+        .collect()
+}
+
 /// `tools` wrapped for one run.
 pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
     tools
         .iter()
         .map(|(name, t)| {
             let builtin = shared.builtins.contains(name);
-            let read_only = builtin || t.read_only;
+            let marked = builtin || t.read_only;
+            // A tool that says call by call whether it only reads, and one that asks about
+            // sites (`web_fetch`).
+            let call_consent = t.call_consent.clone().filter(|_| !builtin);
+            let site_consent = t.site_consent.clone().filter(|_| !builtin);
             let code_execution = t.code_execution;
             // What the call is to the journal: a built-in runs again on a replay (its effects
             // are on the run's own state), and so does a tool that runs a run inside it (an
@@ -520,6 +805,9 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
             let execute = move |input: serde_json::Value, ctx: ToolCallContext| {
                 let (name, inner, shared) = (name.clone(), inner.clone(), shared.clone());
                 let shown_of_call = shown_of_call.clone();
+                let own = call_consent.as_ref().map(|c| c(&input)).unwrap_or_default();
+                let read_only = own.read_only.unwrap_or(marked);
+                let site_consent = site_consent.clone();
                 let fut: crate::tools::tool::ToolFuture = Box::pin(async move {
                     let step = shared.step.lock().unwrap().clone();
                     let (call_id, call_input) = (ctx.tool_call_id.clone(), input.clone());
@@ -608,17 +896,44 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                             ));
                         }
                     }
+                    let mut site_call = None;
                     if !builtin {
+                        // A site off the allow list is its own question, before the tool's. A
+                        // call whose own question was shown, or whose site is refused, is not
+                        // put to the gate as well.
+                        let mut covered = false;
+                        if let Some(consent) = &site_consent {
+                            let asker = SiteAsker {
+                                shared: &shared,
+                                step: step.clone(),
+                                name: &name,
+                                input: &input,
+                                read_only,
+                                tool_call_id: &ctx.tool_call_id,
+                                journal: call.as_ref(),
+                            };
+                            let (verdict, asked) = asker.ask(consent, &ctx.cancel).await?;
+                            covered = asked || matches!(verdict, Some(SiteVerdict::Refused(_)));
+                            site_call = Some(SiteCall {
+                                name: name.clone(),
+                                input: input.clone(),
+                                read_only,
+                                tool_call_id: ctx.tool_call_id.clone(),
+                                verdict,
+                            });
+                        }
                         let mcp_skills = if code_execution {
                             shared.mcp_skills_acting()
                         } else {
                             vec![]
                         };
-                        if crate::tools::approval::tighten_for_mcp_skills(
-                            shared.approval.permission(&name, read_only),
-                            code_execution,
-                            &mcp_skills,
-                        ) != ToolPermission::Allow
+                        let grant = own.grant.as_deref().unwrap_or(&name);
+                        if !covered
+                            && crate::tools::approval::tighten_for_mcp_skills(
+                                shared.approval.permission_under(&name, grant, read_only),
+                                code_execution,
+                                &mcp_skills,
+                            ) != ToolPermission::Allow
                         {
                             let emit = shared.emit.clone();
                             let emit2 = shared.emit.clone();
@@ -627,6 +942,13 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                             let _pause = shared.clock.pause();
                             // The request shows the input after input_sanitizer.
                             let shown_input = shared.shown_input(&name, &input).await;
+                            let own = CallConsent {
+                                site_write: own
+                                    .site_write
+                                    .clone()
+                                    .map(|d| shown_write(&shared, &name, &input, d)),
+                                ..own.clone()
+                            };
                             gate_tool_call_in(
                                 &shared.approval,
                                 GatedCall {
@@ -642,18 +964,7 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                                 },
                                 ApprovalEvents {
                                     requested: &move |req| {
-                                        emit(AgentEvent::ToolApprovalRequested {
-                                            id: req.id.clone(),
-                                            name: req.tool_name.clone(),
-                                            input: req.input.clone(),
-                                            read_only: req.read_only,
-                                            step: req.step.clone(),
-                                            subagent: req.subagent.clone(),
-                                            rule: req.rule.clone(),
-                                            summary: None,
-                                            skill: req.skill.clone(),
-                                            mcp_skills: req.mcp_skills.clone(),
-                                        })
+                                        emit(crate::tools::approval::requested_event(req))
                                     },
                                     resolved: &move |id, name, approved, reason, automatic| {
                                         emit2(AgentEvent::ToolApprovalResolved {
@@ -682,6 +993,7 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                                         parked: true,
                                     })
                                 },
+                                own,
                             )
                             .await?;
                         }
@@ -697,6 +1009,7 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                             _ => None,
                         },
                         journal: call.clone(),
+                        site: site_call,
                     });
                     // Listed while it runs: a step ended under it does not know what it did.
                     let begun = (!read_only).then(|| input.clone());
