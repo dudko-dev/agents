@@ -541,7 +541,7 @@ const tr: Catalog = {
   'talk.bargeInOffHint': 'Bir yanıt okunurken mikrofon kapalıdır. Durdur düğmesi okumayı bitirir.',
   'talk.bargeInAuto': 'Akıllı',
   'talk.bargeInAutoHint':
-    'Okumayı durdurmak için herhangi bir şey söyleyin ve uygulama dinlemeye başlayınca konuşun: okumanın üstüne söyledikleriniz gönderilmez. Cihazın kendi sesleri gibi bazı seslerde sesinizi okumadan ayırt edemez: o zaman mikrofon kapalı kalır.',
+    'Okumayı durdurmak için herhangi bir şey söyleyin ve uygulama dinlemeye başlayınca konuşun: okumanın üstüne söyledikleriniz gönderilmez. Cihazın kendi sesleri gibi bazı seslerde sesinizi okumadan ayırt edemez: o zaman mikrofon kapalı kalır. Okumanın sesi çok geç geri geliyorsa, örneğin birçok Bluetooth hoparlörde, sesiniz okumayı durdurmaz: durdurma düğmesini kullanın.',
   'talk.bargeInAlways': 'Her zaman',
   'talk.bargeInAlwaysHint': 'Kulaklıkla. Hoparlörde asistan kendi sesini duyar.',
   'talk.tasks': 'Aynı anda birkaç iş',

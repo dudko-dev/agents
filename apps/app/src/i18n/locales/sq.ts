@@ -549,7 +549,7 @@ const sq: Catalog = {
     'Mikrofoni është i mbyllur ndërsa lexohet një përgjigje. Butoni i ndalimit e përfundon leximin.',
   'talk.bargeInAuto': 'E zgjuar',
   'talk.bargeInAutoHint':
-    'Thoni çfarëdo për ta ndalur leximin dhe flisni kur aplikacioni të dëgjojë përsëri: ajo që thoni sipër leximit nuk dërgohet. Me disa zëra, si ata të pajisjes, nuk mund ta dallojë zërin tuaj nga leximi: atëherë mikrofoni mbetet i mbyllur.',
+    'Thoni çfarëdo për ta ndalur leximin dhe flisni kur aplikacioni të dëgjojë përsëri: ajo që thoni sipër leximit nuk dërgohet. Me disa zëra, si ata të pajisjes, nuk mund ta dallojë zërin tuaj nga leximi: atëherë mikrofoni mbetet i mbyllur. Kur tingulli i leximit kthehet me shumë vonesë, si me shumë altoparlantë Bluetooth, zëri nuk e ndal: përdorni butonin e ndalimit.',
   'talk.bargeInAlways': 'Gjithmonë',
   'talk.bargeInAlwaysHint': 'Me kufje. Nga altoparlanti asistenti dëgjon veten.',
   'talk.tasks': 'Disa gjëra njëherësh',

@@ -407,6 +407,132 @@ void main() {
       }
     });
 
+    test('digital silence is no quiet microphone: it proves nothing of the echo', () {
+      for (final seed in _seeds) {
+        final gate = EchoGate();
+        _fed(gate, _reading(seed, 8), silence(8));
+        expect(gate.sure, isFalse, reason: 'seed $seed');
+        expect(gate.tailMs, greaterThanOrEqualTo(2500), reason: 'seed $seed');
+      }
+    });
+
+    test('digital silence sets no floor: the room after it is still quiet', () {
+      // A microphone that gave nothing for the first two seconds of a reading: headphones are
+      // found all the same.
+      for (final seed in _seeds) {
+        final mic = _room(seed, 8)..fillRange(0, 2 * echoRate, 0);
+        final gate = EchoGate();
+        _fed(gate, _reading(seed, 8), mic);
+        expect(gate.sure, isTrue, reason: 'seed $seed');
+      }
+    });
+
+    test('a delay learned is not lost to a stretch of digital silence', () {
+      for (final seed in _seeds) {
+        final ref = _reading(seed);
+        final mic = mix([echoOf(ref, (_) => 120, -12), _room(seed)])
+          ..fillRange(6 * echoRate, 9 * echoRate, 0);
+        final gate = EchoGate();
+        final verdicts = _fed(gate, ref, mic);
+        expect(_voiceBefore(verdicts, 14), 0, reason: 'seed $seed');
+        expect(gate.lagMs, 120, reason: 'seed $seed');
+        expect(gate.sure, isTrue, reason: 'seed $seed');
+      }
+    });
+
+    test('what comes up from silence after a break is not taken for the room', () {
+      // A microphone just opened again: 100 ms far below the room, then the room itself, all
+      // while the reading plays. Headphones are still found, and a person heard.
+      for (final seed in _seeds) {
+        final ref = _reading(seed);
+        final mic = mix([_room(seed), begunAt(8, 14, speech(3, 300 + seed, -24))])
+          ..setAll(0, noise(0.1, 7, -90));
+        final gate = EchoGate();
+        final verdicts = _fed(gate, ref, mic);
+        expect(gate.sure, isTrue, reason: 'seed $seed');
+        expect(_voiceAfter(verdicts, 8), lessThanOrEqualTo(1.5), reason: 'seed $seed');
+      }
+    });
+
+    test('the delay shortens the wait only once this reading has shown it', () {
+      final ref = _reading(1);
+      final back = mix([echoOf(ref, (_) => 120, -10), _room(1)]);
+      final gate = EchoGate();
+      _fed(gate, ref, back);
+      expect(gate.tailMs, lessThan(600), reason: 'shown');
+      expect(gate.echoedMs, allOf(greaterThanOrEqualTo(320), lessThan(600)));
+      gate.newReading();
+      expect(gate.lagMs, 120, reason: 'kept');
+      expect(gate.tailMs, greaterThanOrEqualTo(2500), reason: 'not shown in this one');
+      expect(gate.echoedMs, allOf(greaterThanOrEqualTo(320), lessThan(600)));
+      // Half a second of it is too little to show anything by.
+      final short = speech(0.5, 1, -18);
+      _fed(gate, short, mix([echoOf(short, (_) => 120, -10), noise(0.5, 1001, -62)]), t0: 20000);
+      expect(gate.tailMs, greaterThanOrEqualTo(2500), reason: 'too short');
+      // Three seconds show it.
+      gate.newReading();
+      _fed(gate, _first(ref, 3), _first(back, 3), t0: 30000);
+      expect(gate.tailMs, lessThan(600), reason: 'shown again');
+    });
+
+    test('sound only a little like the reading shows nothing of the delay', () {
+      // Headphones after a loudspeaker, and somebody else talking in the room while it reads.
+      final ref = _reading(2);
+      final gate = EchoGate();
+      _fed(gate, ref, mix([echoOf(ref, (_) => 120, -10), _room(2)]));
+      gate.newReading();
+      _fed(gate, _reading(5), mix([speech(14, 102, -50), _room(3)]), t0: 30000);
+      expect(gate.lagMs, 120);
+      expect(gate.tailMs, greaterThanOrEqualTo(2500));
+    });
+
+    test('an echo at another delay shows nothing of the one learned', () {
+      final ref = _reading(2);
+      final gate = EchoGate();
+      _fed(gate, ref, mix([echoOf(ref, (_) => 120, -10), _room(2)]));
+      gate.newReading();
+      // Another loudspeaker, far later than it takes: nothing of it shows the delay learned.
+      final next = _first(ref, 3);
+      _fed(gate, next, mix([echoOf(next, (_) => 1500, -10), _room(2, 3)]), t0: 20000);
+      expect(gate.tailMs, greaterThanOrEqualTo(2500));
+    });
+
+    test('another way for the sound lets go of what was learned', () {
+      final ref = _reading(3);
+      final gate = EchoGate();
+      _fed(gate, ref, mix([echoOf(ref, (_) => 500, -10), _room(3)]));
+      expect(gate.sure, isTrue);
+      expect(gate.echoedMs, greaterThanOrEqualTo(700));
+      gate.newRoute();
+      expect(gate.sure, isFalse);
+      expect(gate.lagMs, isNull);
+      expect(gate.tailMs, greaterThanOrEqualTo(2500));
+      expect(gate.echoedMs, lessThanOrEqualTo(300));
+    });
+
+    test('another way for the sound lets go of the room, and of what was heard', () {
+      final ref = _reading(4);
+      final gate = EchoGate();
+      // Headphones in a quiet room.
+      _fed(gate, ref, _room(4));
+      expect(gate.sure, isTrue);
+      gate.newRoute();
+      // Nothing heard before it says anything of the way the sound goes now.
+      const t = 14000 + echoGateFrameMs;
+      gate.push(
+        EchoGateFrame(
+          ms: echoGateFrameMs,
+          at: t,
+          mic: bandFrames(_room(4, 1), echoRate).first,
+          ref: bandFrames(ref, echoRate)[200],
+        ),
+      );
+      expect(gate.sure, isFalse);
+      // A microphone that hears its room far louder: still headphones, and found so.
+      _fed(gate, ref, _room(4, 14, -45), t0: t.toInt());
+      expect(gate.sure, isTrue);
+    });
+
     test('a loudspeaker that becomes later than it takes is forgotten', () {
       // (Nobody speaks: the onset is beyond what is heard.)
       final run = interrupted(8000, late: 900);

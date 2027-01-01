@@ -555,7 +555,7 @@ const hu: Catalog = {
     'Válasz felolvasása közben a mikrofon ki van kapcsolva. A felolvasást a leállítás gomb fejezi be.',
   'talk.bargeInAuto': 'Okos',
   'talk.bargeInAutoHint':
-    'Mondjon bármit a felolvasás leállításához, és akkor beszéljen, amikor az alkalmazás már figyel: amit a felolvasás közben mond, nem küldi el. Egyes hangoknál, például az eszköz saját hangjainál, nem tudja megkülönböztetni az Ön hangját a felolvasástól: ilyenkor a mikrofon zárva marad.',
+    'Mondjon bármit a felolvasás leállításához, és akkor beszéljen, amikor az alkalmazás már figyel: amit a felolvasás közben mond, nem küldi el. Egyes hangoknál, például az eszköz saját hangjainál, nem tudja megkülönböztetni az Ön hangját a felolvasástól: ilyenkor a mikrofon zárva marad. Ha a felolvasás hangja nagy késéssel jut vissza, mint sok Bluetooth-hangszórónál, a hangja nem állítja le: használja a leállítás gombot.',
   'talk.bargeInAlways': 'Mindig',
   'talk.bargeInAlwaysHint': 'Fülhallgatóval. Hangszórón az asszisztens magát is hallja.',
   'talk.tasks': 'Több dolog egyszerre',

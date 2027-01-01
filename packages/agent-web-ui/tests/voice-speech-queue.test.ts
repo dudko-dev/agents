@@ -420,3 +420,20 @@ test('sounding: nothing to tell before the sentence has begun, nor while it is p
   audio.element.paused = true
   assert.equal(queue.sounding, undefined, 'paused')
 })
+
+test('sounding: a position that has stood still is told as unknown', async () => {
+  let now = 1000
+  const { audio, queue } = setup({ now: () => now })
+  queue.enqueue('One two three.')
+  await settled()
+  await audio.element.play()
+  await settled()
+  audio.element.currentTime = 1.5
+  assert.equal(queue.sounding!.ms, 1500)
+  now += 200
+  assert.equal(queue.sounding!.ms, 1500)
+  now += 100
+  assert.equal(queue.sounding!.ms, undefined, 'stuck')
+  audio.element.currentTime = 1.6
+  assert.equal(queue.sounding!.ms, 1600, 'and moving again')
+})

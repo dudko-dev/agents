@@ -136,6 +136,10 @@ const _down = 0.02;
 /// Frames further apart than this more than their length: some are missing.
 const _gapMs = 100;
 
+/// For this long after frames were missing, and at the start, the sound says nothing of the room:
+/// a microphone that has just been opened comes up from silence.
+const _floorAfterMs = 200;
+
 /// What the room and a loudspeaker add after a delay before the reference is gone.
 const _decayMs = 200;
 
@@ -332,6 +336,9 @@ class _Heard {
 
   /// Above the room's noise, and no less than a voice is.
   var sound = false;
+
+  /// It may say how quiet the room is.
+  var room = false;
 }
 
 /// The microphone and the reference, added up over some frames, each band's mean square.
@@ -381,6 +388,9 @@ class EchoGate {
 
   /// The delay, in frames.
   int? _lag;
+
+  /// The delay an echo was seen at in this reading, in frames.
+  int? _seen;
   num _frameMs = echoGateFrameMs;
 
   /// The echo in each band over the reference, dB.
@@ -430,11 +440,29 @@ class EchoGate {
   bool get sure => _known || _proven != null;
 
   /// How long after the reference is gone its echo may still come, in ms: 0 where it was proven
-  /// that nothing comes back, as long as the latest loudspeaker takes where nothing is known.
+  /// in this reading that nothing comes back; by the delay once this reading has confirmed it (an
+  /// echo seen at it while the reference sounded); as long as the latest loudspeaker takes
+  /// otherwise.
   num get tailMs {
     if (!_known && _proven != null) return 0;
-    final late = _known ? _lag! * _frameMs : options.longestDelayMs;
-    return late + _count(options.jitterMs) * _frameMs + _decayMs;
+    return _lateBy(
+      _known && _confirmed ? _lag! * _frameMs : math.max(options.maxLagMs, options.longestDelayMs),
+    );
+  }
+
+  /// How long after the reference is gone an echo that has been seen still comes, in ms: by the
+  /// delay seen in this reading, else the one known, or with neither by what a room and a
+  /// loudspeaker add alone.
+  num get echoedMs => _lateBy((_seen ?? _lag ?? 0) * _frameMs);
+
+  /// What a room and a loudspeaker add after a delay of [late] ms.
+  num _lateBy(num late) => late + _count(options.jitterMs) * _frameMs + _decayMs;
+
+  /// The delay known is the one the echo was seen at in this reading.
+  bool get _confirmed {
+    final lag = _lag;
+    final seen = _seen;
+    return lag != null && seen != null && (seen - lag).abs() <= _count(options.jitterMs);
   }
 
   /// A probe is under way: it has not told, and has not given up.
@@ -504,6 +532,7 @@ class EchoGate {
     _unvoiced = double.infinity;
     _proven = null;
     _probing = null;
+    _seen = null;
     _since = _fresh = _later = 0;
   }
 
@@ -516,9 +545,39 @@ class EchoGate {
     return n;
   }
 
-  /// Another reading begins: that there is no echo is to be proven anew.
+  /// For how many of the last [length] frames something above the room was heard while the
+  /// reference had sounded [shift] frames before: the echo at that delay, if it is one.
+  int _echoedBefore(int shift, int length) {
+    var n = 0;
+    for (var i = math.max(shift, _heard.length - length); i < _heard.length; i++) {
+      if (_heard[i - shift].level > options.silentDb &&
+          _heard[i].mic >= _noiseDb + options.noiseMarginDb) {
+        n++;
+      }
+    }
+    return n;
+  }
+
+  /// The sound goes out or comes in by another way (another loudspeaker, headphones, another
+  /// microphone): what was learned of the echo and of the room is let go.
+  void newRoute() {
+    // What was heard of the way before says nothing of this one.
+    _forget();
+    _probed = null;
+    _lag = null;
+    _learned = 0;
+    for (final b in _bands) {
+      _coupling[b] = null;
+    }
+    _windows.clear();
+    _quietest = [for (final _ in _bands) double.infinity];
+    _elapsed = 0;
+  }
+
+  /// Another reading begins: that there is no echo is to be proven anew, and the delay seen.
   void newReading() {
     _fresh = 0;
+    _seen = null;
     _proven = null;
     _follows = false;
     _probing = null;
@@ -655,6 +714,8 @@ class EchoGate {
       playing,
       playing > o.silentDb ? math.sqrt(_total(ref)) : 0,
     );
+    // Digital silence is no room, nor is what comes up from it.
+    entry.room = level > _noSoundDb && math.min<num>(_since, _frames) > _count(_floorAfterMs);
     _heard.add(entry);
     final kept = _count(math.max(o.lagWindowMs, math.max(echoGateFollowMs, echoGateProofMs * 2)));
     if (_heard.length > kept + longest + jitter + 1) _heard.removeAt(0);
@@ -662,7 +723,7 @@ class EchoGate {
     // ── the room's noise ──
     final played = _sounded(longest + jitter);
     double quietestOf(int b) => _windows.fold(_quietest[b], (low, w) => math.min(low, w[b]));
-    if (level > _noSoundDb) {
+    if (entry.room) {
       _elapsed += ms;
       // While something is played the floor only falls.
       final floor = [for (final b in _bands) quietestOf(b)];
@@ -676,17 +737,11 @@ class EchoGate {
         _elapsed = 0;
       }
     }
-    final recent = _heard.sublist(math.max(0, _heard.length - _count(o.lagWindowMs)));
+    // (No limit below: before anything of the room was heard, only `minDb` says what a sound is.)
     final noise = [
       for (final b in _bands)
         () {
-          var low = quietestOf(b);
-          // Nothing was quiet yet: the quietest of late, whatever played.
-          if (low == double.infinity) {
-            for (final f in recent) {
-              if (f.bands[b] > _noSoundDb) low = math.min(low, f.bands[b]);
-            }
-          }
+          final low = quietestOf(b);
           return low == double.infinity
               ? _noSoundDb.toDouble()
               : math.min(low, o.maxNoiseDb.toDouble());
@@ -733,6 +788,27 @@ class EchoGate {
           }
         } else {
           _later = 0;
+        }
+      }
+    }
+
+    // ── is an echo seen in this reading, and how late? ──
+    // By this reading's frames alone: where the sound goes may have changed since the delay was
+    // learned, and a reading too short to show it says nothing.
+    if (played && _frames % _lagEvery == 0 && _unvoiced >= o.lagWindowMs && !_confirmed) {
+      final length = math.min(_fresh.toInt(), _count(o.lagWindowMs));
+      if (length >= _count(_searchSoundMs)) {
+        var best = 0;
+        var most = -1.0;
+        for (var shift = 0; shift <= longest; shift++) {
+          final value = _alike(shift, length);
+          if (value > most) {
+            most = value;
+            best = shift;
+          }
+        }
+        if (most >= o.lockCorrelation && _echoedBefore(best, length) >= _count(_searchSoundMs)) {
+          _seen = best;
         }
       }
     }
@@ -820,7 +896,8 @@ class EchoGate {
     // reference for a while (the volume went up): a voice that has just begun would be taken
     // for a louder echo, and be explained away.
     _sureOver = over >= o.louderBands && here >= o.sureCorrelation ? _sureOver + ms : 0;
-    if (lag != null && !_louder && here >= o.echoCorrelation) {
+    // (Nothing is learned from digital silence: a closed microphone is no quiet echo.)
+    if (lag != null && !_louder && here >= o.echoCorrelation && level > _noSoundDb) {
       var any = false;
       for (final b in _bands) {
         final from = _dbOf(most[b]);
@@ -840,7 +917,11 @@ class EchoGate {
     if (_proven == null) {
       final heard = math.min(_fresh.toInt(), _heard.length);
       var quiet = 0;
-      while (quiet < heard && _heard[_heard.length - 1 - quiet].mic < noiseDb + o.noiseMarginDb) {
+      // (Digital silence is not quiet: a microphone that gives none hears nothing, and shows
+      // nothing of the echo.)
+      while (quiet < heard) {
+        final heardAt = _heard[_heard.length - 1 - quiet].mic;
+        if (!(heardAt > _noSoundDb && heardAt < noiseDb + o.noiseMarginDb)) break;
         quiet++;
       }
       // The loud frames of the reference that are old enough to have come back by now.
@@ -857,7 +938,7 @@ class EchoGate {
                 : noise[b] + o.noiseMarginDb - _dbOf(early[b]),
         ];
         // A delay found before was of something else, or of another way the sound went.
-        _lag = null;
+        _lag = _seen = null;
         _learned = _sureOver = 0;
         for (final b in _bands) {
           _coupling[b] = null;

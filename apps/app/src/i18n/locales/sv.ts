@@ -551,7 +551,7 @@ const sv: Catalog = {
     'Mikrofonen är stängd medan ett svar läses upp. Stoppknappen avslutar uppläsningen.',
   'talk.bargeInAuto': 'Smart',
   'talk.bargeInAutoHint':
-    'Säg vad som helst för att stoppa uppläsningen och prata när appen lyssnar: det du säger ovanpå uppläsningen skickas inte. Med vissa röster, som enhetens egna, kan den inte skilja din röst från uppläsningen: då förblir mikrofonen stängd.',
+    'Säg vad som helst för att stoppa uppläsningen och prata när appen lyssnar: det du säger ovanpå uppläsningen skickas inte. Med vissa röster, som enhetens egna, kan den inte skilja din röst från uppläsningen: då förblir mikrofonen stängd. När ljudet från uppläsningen kommer tillbaka med stor fördröjning, som med många Bluetooth-högtalare, stoppar rösten den inte: använd stoppknappen.',
   'talk.bargeInAlways': 'Alltid',
   'talk.bargeInAlwaysHint': 'Med hörlurar. Från en högtalare hör assistenten sig själv.',
   'talk.tasks': 'Flera saker samtidigt',

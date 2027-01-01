@@ -83,6 +83,8 @@ export interface SpeechQueueOptions {
   fadeOutMs?: number
   /** The timers of the fade (tests). */
   setTimer?: (run: () => void, ms: number) => () => void
+  /** A monotonic clock in ms (tests): how long a player's position has stood still. */
+  now?: () => number
   /** Asked before an item starts; call `kick()` when the answer may have changed. */
   canStart?: (item: { urgent: boolean }) => boolean
   /** The agent began or stopped making sound. */
@@ -120,8 +122,11 @@ export interface SpeechQueue {
    * written); undefined: there is no audio element yet.
    */
   readonly duckable: boolean | undefined
-  /** With `synthesize`: the audio heard now, how far into it, and the element's volume. */
-  readonly sounding: { audio: Blob; ms: number; volume: number } | undefined
+  /**
+   * With `synthesize`: the audio heard now, how far into it (undefined: the element has stopped
+   * telling), and the element's volume.
+   */
+  readonly sounding: { audio: Blob; ms: number | undefined; volume: number } | undefined
   /** Call inside the person's tap: iOS lets an element play later only then. */
   unlock(): void
   readonly speaking: boolean
@@ -136,6 +141,8 @@ export interface SpeechQueue {
 }
 
 export const BARGE_IN_MS = 300
+/** A position that has stood still this long is no longer known: the player is stuck, or silent. */
+const STALL_MS = 250
 export const BARGE_IN_VOICED_MS = 100
 
 /** The text up to the word a playback at `part` (0-1) of it had reached. */
@@ -169,6 +176,10 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
   const bargeInMs = options.bargeInMs ?? BARGE_IN_MS
   const bargeInVoicedMs = options.bargeInVoicedMs ?? BARGE_IN_VOICED_MS
   const fadeOutMs = options.fadeOutMs ?? VOICE_FADE_OUT_MS
+  const now = options.now ?? (() => performance.now())
+  /** The element's position as last read, and when it last moved. */
+  let position = -1
+  let movedAt = 0
   /** A cut sentence still dying away: nothing starts, and the agent still sounds, until it has. */
   let dying: SpeechPlayback | undefined
   /** The sentence that dies away, and whether the one playing has begun to sound. */
@@ -216,10 +227,10 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
     item.settle()
   }
 
-  const setSpeaking = (now: boolean) => {
-    if (speaking === now) return
-    speaking = now
-    options.onSpeaking?.(now)
+  const setSpeaking = (next: boolean) => {
+    if (speaking === next) return
+    speaking = next
+    options.onSpeaking?.(next)
   }
 
   const fail = (item: Item, err: unknown) => {
@@ -462,9 +473,14 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
     get sounding() {
       const item = playing ?? fading
       if (!item?.blob || !element || element.paused || (playing && !started)) return undefined
+      const at = (element.currentTime ?? 0) * 1000
+      if (at !== position) {
+        position = at
+        movedAt = now()
+      }
       return {
         audio: item.blob,
-        ms: (element.currentTime ?? 0) * 1000,
+        ms: now() - movedAt > STALL_MS ? undefined : at,
         volume: element.volume ?? 1,
       }
     },

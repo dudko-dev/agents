@@ -465,6 +465,175 @@ describe('the echo gate', () => {
     }
   })
 
+  test('digital silence is no quiet microphone: it proves nothing of the echo', () => {
+    for (const seed of SEEDS) {
+      const gate = createEchoGate()
+      fed(gate, reading(seed, 8), silence(8))
+      assert.equal(gate.sure, false, `seed ${seed}`)
+      assert.ok(gate.tailMs >= 2500, `seed ${seed}: ${gate.tailMs}`)
+    }
+  })
+
+  test('digital silence sets no floor: the room after it is still quiet', () => {
+    // A microphone that gave nothing for the first two seconds of a reading: headphones are found
+    // all the same.
+    for (const seed of SEEDS) {
+      const mic = room(seed, 8)
+      mic.fill(0, 0, 2 * RATE)
+      const gate = createEchoGate()
+      fed(gate, reading(seed, 8), mic)
+      assert.equal(gate.sure, true, `seed ${seed}`)
+    }
+  })
+
+  test('a delay learned is not lost to a stretch of digital silence', () => {
+    for (const seed of SEEDS) {
+      const ref = reading(seed)
+      const mic = mix(
+        echoOf(ref, () => 120, -12),
+        room(seed),
+      )
+      mic.fill(0, 6 * RATE, 9 * RATE)
+      const gate = createEchoGate()
+      const verdicts = fed(gate, ref, mic)
+      assert.equal(voiceBefore(verdicts, 14), 0, `seed ${seed}`)
+      assert.equal(gate.lagMs, 120, `seed ${seed}`)
+      assert.equal(gate.sure, true, `seed ${seed}`)
+    }
+  })
+
+  test('what comes up from silence after a break is not taken for the room', () => {
+    // A microphone just opened again: 100 ms far below the room, then the room itself, all while
+    // the reading plays. Headphones are still found, and a person heard.
+    for (const seed of SEEDS) {
+      const ref = reading(seed)
+      const mic = mix(room(seed), from(8, 14, speech(3, 300 + seed, -24)))
+      const up = noise(0.1, 7, -90)
+      mic.set(up, 0)
+      const gate = createEchoGate()
+      const verdicts = fed(gate, ref, mic)
+      assert.equal(gate.sure, true, `seed ${seed}`)
+      assert.ok(voiceAfter(verdicts, 8) <= 1.5, `seed ${seed}: ${voiceAfter(verdicts, 8)}`)
+    }
+  })
+
+  test('sound only a little like the reading shows nothing of the delay', () => {
+    // Headphones after a loudspeaker, and somebody else talking in the room while it reads.
+    const ref = reading(2)
+    const gate = createEchoGate()
+    fed(
+      gate,
+      ref,
+      mix(
+        echoOf(ref, () => 120, -10),
+        room(2),
+      ),
+    )
+    gate.newReading()
+    fed(gate, reading(5), mix(speech(14, 102, -50), room(3)), { t0: 30_000 })
+    assert.equal(gate.lagMs, 120)
+    assert.ok(gate.tailMs >= 2500, `${gate.tailMs}`)
+  })
+
+  test('the delay shortens the wait only once this reading has shown it', () => {
+    const ref = reading(1)
+    const back = mix(
+      echoOf(ref, () => 120, -10),
+      room(1),
+    )
+    const gate = createEchoGate()
+    fed(gate, ref, back)
+    assert.ok(gate.tailMs < 600, `shown: ${gate.tailMs}`)
+    assert.ok(gate.echoedMs >= 320 && gate.echoedMs < 600, `${gate.echoedMs}`)
+    gate.newReading()
+    assert.equal(gate.lagMs, 120, 'kept')
+    assert.ok(gate.tailMs >= 2500, `not shown in this one: ${gate.tailMs}`)
+    assert.ok(gate.echoedMs >= 320 && gate.echoedMs < 600, `of the last one: ${gate.echoedMs}`)
+    // Half a second of it is too little to show anything by.
+    const short = reading(1, 0.5)
+    fed(
+      gate,
+      short,
+      mix(
+        echoOf(short, () => 120, -10),
+        room(1, 0.5),
+      ),
+      { t0: 20_000 },
+    )
+    assert.ok(gate.tailMs >= 2500, `too short: ${gate.tailMs}`)
+    // Three seconds show it.
+    gate.newReading()
+    fed(gate, ref.slice(0, 3 * RATE), back.slice(0, 3 * RATE), { t0: 30_000 })
+    assert.ok(gate.tailMs < 600, `shown again: ${gate.tailMs}`)
+  })
+
+  test('an echo at another delay shows nothing of the one learned', () => {
+    const ref = reading(2)
+    const gate = createEchoGate()
+    fed(
+      gate,
+      ref,
+      mix(
+        echoOf(ref, () => 120, -10),
+        room(2),
+      ),
+    )
+    gate.newReading()
+    // Another loudspeaker, far later than it takes: nothing of it shows the delay learned.
+    const next = ref.slice(0, 3 * RATE)
+    fed(
+      gate,
+      next,
+      mix(
+        echoOf(next, () => 1500, -10),
+        room(2, 3),
+      ),
+      { t0: 20_000 },
+    )
+    assert.ok(gate.tailMs >= 2500, `${gate.tailMs}`)
+  })
+
+  test('another way for the sound lets go of what was learned', () => {
+    const ref = reading(3)
+    const gate = createEchoGate()
+    fed(
+      gate,
+      ref,
+      mix(
+        echoOf(ref, () => 500, -10),
+        room(3),
+      ),
+    )
+    assert.ok(gate.sure)
+    assert.ok(gate.echoedMs >= 700, `${gate.echoedMs}`)
+    gate.newRoute()
+    assert.equal(gate.sure, false)
+    assert.equal(gate.lagMs, undefined)
+    assert.ok(gate.tailMs >= 2500)
+    assert.ok(gate.echoedMs <= 300, `${gate.echoedMs}`)
+  })
+
+  test('another way for the sound lets go of the room, and of what was heard', () => {
+    const ref = reading(4)
+    const gate = createEchoGate()
+    // Headphones in a quiet room.
+    fed(gate, ref, room(4))
+    assert.ok(gate.sure)
+    gate.newRoute()
+    // Nothing heard before it says anything of the way the sound goes now.
+    const t = 14_000 + ECHO_GATE_FRAME_MS
+    gate.push({
+      ms: ECHO_GATE_FRAME_MS,
+      at: t,
+      mic: bandFrames(room(4, 1), RATE)[0]!,
+      ref: bandFrames(ref, RATE)[200],
+    })
+    assert.equal(gate.sure, false)
+    // A microphone that hears its room far louder: still headphones, and found so.
+    fed(gate, ref, room(4, 14, -45), { t0: t })
+    assert.equal(gate.sure, true)
+  })
+
   test('a loudspeaker that becomes later than it takes is forgotten', () => {
     // (Nobody speaks: the onset is beyond what is heard.)
     const { lags } = interrupted(8000, 120, 900)

@@ -164,6 +164,9 @@ interface Turn {
   over: boolean
 }
 
+/** How a recognizer's interim text begins: the same while it is the same phrase. */
+const firstWords = (text: string) => text.toLowerCase().trim().split(/\s+/).slice(0, 2).join(' ')
+
 /**
  * The transport made of separate calls: the recording of an utterance -> `transcribe` ->
  * `respond` -> its sentences -> `synthesize` (or a browser voice, `speak`). Works with any
@@ -311,6 +314,10 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
       /** The recordings of utterances that ended, until they have stopped: `close` lets them go. */
       const stopping = new Set<Take>()
       let opened = false
+      /** The first words of what `partials` made while it stood by: the reading's, not theirs. */
+      let stale: string | undefined
+      /** Whether it ever stood by (`'auto'`). */
+      let stood = false
       /** When the speech heard now began, as far as is known. */
       let began = 0
       /** Sound before this must not be read with an utterance that began after it. */
@@ -524,7 +531,10 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
           await takes.at(-1)!.recording
         },
         standBy(on: boolean) {
-          if (on) return clear()
+          if (on) {
+            stood = true
+            return clear()
+          }
           endpointer = createEndpointer(options.endpointer)
           // Closed: `unmute` starts the recording.
           if (muted || takes.length || !opened) return
@@ -533,6 +543,13 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
         },
         async open() {
           input.partials?.((text) => {
+            // What a recognizer begins to make while nothing is taken is the reading. It goes on
+            // coming afterwards, and is not what the person says then.
+            if (standing || (muted && stood)) return void (stale = firstWords(text))
+            if (stale !== undefined) {
+              if (firstWords(text) === stale) return
+              stale = undefined
+            }
             if (utterance && !closed()) handlers.onPartialTranscript?.(utterance.id, text)
           })
           // The detector first: a `record` of its own stream needs it running.

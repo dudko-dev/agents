@@ -508,6 +508,10 @@ class _Listening {
   }
 }
 
+/// How a recognizer's interim text begins: the same while it is the same phrase.
+String _firstWords(String text) =>
+    text.toLowerCase().trim().split(RegExp(r'\s+')).take(2).join(' ');
+
 /// One input, listened to.
 class _Channel {
   _Channel(this.l, this.input)
@@ -527,6 +531,12 @@ class _Channel {
   /// The recordings of utterances that ended, until they have stopped: [close] lets them go.
   final stopping = <_Take>{};
   var opened = false;
+
+  /// The first words of what [VoiceInput.partials] made while it stood by: the reading's.
+  String? stale;
+
+  /// Whether it ever stood by (`auto`).
+  var stood = false;
 
   /// When the speech heard now began, as far as is known.
   num began = 0;
@@ -734,7 +744,10 @@ class _Channel {
   }
 
   void standBy(bool on) {
-    if (on) return _clear();
+    if (on) {
+      stood = true;
+      return _clear();
+    }
     endpointer = Endpointer(l.o.endpointer);
     // Closed: [unmute] starts the recording.
     if (l.muted || takes.isNotEmpty || !opened) return;
@@ -744,6 +757,16 @@ class _Channel {
 
   Future<void> open() async {
     input.partials?.call((text) {
+      // What a recognizer begins to make while nothing is taken is the reading. It goes on coming
+      // afterwards, and is not what the person says then.
+      if (l.standing || (l.muted && stood)) {
+        stale = _firstWords(text);
+        return;
+      }
+      if (stale != null) {
+        if (_firstWords(text) == stale) return;
+        stale = null;
+      }
       if (utterance case final u? when !l.closed) l.handlers.onPartialTranscript(u.id, text);
     });
     // The detector first: a `record` of its own stream needs it running.

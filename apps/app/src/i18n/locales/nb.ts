@@ -548,7 +548,7 @@ const nb: Catalog = {
     'Mikrofonen er lukket mens et svar leses opp. Stoppknappen avslutter opplesningen.',
   'talk.bargeInAuto': 'Smart',
   'talk.bargeInAutoHint':
-    'Si hva som helst for å stoppe opplesningen, og snakk når appen lytter: det du sier oppå opplesningen, sendes ikke. Med noen stemmer, som enhetens egne, kan den ikke skille stemmen din fra opplesningen: da forblir mikrofonen lukket.',
+    'Si hva som helst for å stoppe opplesningen, og snakk når appen lytter: det du sier oppå opplesningen, sendes ikke. Med noen stemmer, som enhetens egne, kan den ikke skille stemmen din fra opplesningen: da forblir mikrofonen lukket. Når lyden av opplesningen kommer svært forsinket tilbake, som med mange Bluetooth-høyttalere, stopper ikke stemmen din den: bruk stoppknappen.',
   'talk.bargeInAlways': 'Alltid',
   'talk.bargeInAlwaysHint': 'Med hodetelefoner. Fra en høyttaler hører assistenten seg selv.',
   'talk.tasks': 'Flere ting på én gang',

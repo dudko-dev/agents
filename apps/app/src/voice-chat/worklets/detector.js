@@ -20,6 +20,13 @@ registerProcessor('dd-voice-detector', class extends AudioWorkletProcessor {
       const a1 = (-2 * Math.cos(angle)) / (1 + alpha)
       return { b, a1, a2: (1 - alpha) / (1 + alpha), z1: 0, z2: 0, sum: 0 }
     })
+    this.idle = true
+  }
+  // Nothing of the sound heard before is kept: what the filters held of it dies away.
+  forget() {
+    this.sum = this.at = this.part = this.taken = this.before = this.next = 0
+    this.ring.fill(0)
+    for (const f of this.filters) f.z1 = f.z2 = f.sum = 0
   }
   // Whether what was heard last has a tone of a voice: it repeats after 1/400 to 1/60 of a second.
   voiced() {
@@ -46,8 +53,16 @@ registerProcessor('dd-voice-detector', class extends AudioWorkletProcessor {
   }
   process([input]) {
     const samples = input[0]
+    // No source is connected (paused, or being opened again): nothing is heard, so nothing is
+    // measured or posted.
+    if (!samples) {
+      if (!this.idle) this.forget()
+      this.idle = true
+      return true
+    }
+    this.idle = false
     for (let i = 0; i < 128; i++) {
-      const value = samples ? samples[i] : 0
+      const value = samples[i]
       this.sum += value * value
       this.part += value
       for (const f of this.filters) {

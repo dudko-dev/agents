@@ -108,6 +108,13 @@ export const VOICE_DETECTOR_WORKLET = `registerProcessor('dd-voice-detector', cl
       const a1 = (-2 * Math.cos(angle)) / (1 + alpha)
       return { b, a1, a2: (1 - alpha) / (1 + alpha), z1: 0, z2: 0, sum: 0 }
     })
+    this.idle = true
+  }
+  // Nothing of the sound heard before is kept: what the filters held of it dies away.
+  forget() {
+    this.sum = this.at = this.part = this.taken = this.before = this.next = 0
+    this.ring.fill(0)
+    for (const f of this.filters) f.z1 = f.z2 = f.sum = 0
   }
   // Whether what was heard last has a tone of a voice: it repeats after 1/400 to 1/60 of a second.
   voiced() {
@@ -134,8 +141,16 @@ export const VOICE_DETECTOR_WORKLET = `registerProcessor('dd-voice-detector', cl
   }
   process([input]) {
     const samples = input[0]
+    // No source is connected (paused, or being opened again): nothing is heard, so nothing is
+    // measured or posted.
+    if (!samples) {
+      if (!this.idle) this.forget()
+      this.idle = true
+      return true
+    }
+    this.idle = false
     for (let i = 0; i < 128; i++) {
-      const value = samples ? samples[i] : 0
+      const value = samples[i]
       this.sum += value * value
       this.part += value
       for (const f of this.filters) {
@@ -253,7 +268,9 @@ export const createBrowserVoiceDetector = (
         const speech = createEnergyVad(options)
         let capture = 0
         node.port.onmessage = ({ data }) => {
-          if (run.closed) return
+          // Of a microphone that is not connected nothing is heard, also where a copy of the
+          // worklet that a page serves still posts silence for it.
+          if (run.closed || !run.source) return
           const { rms, ms, end, voiced, bands } = data as {
             rms: number
             ms: number

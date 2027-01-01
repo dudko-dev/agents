@@ -108,6 +108,9 @@ const UP = 0.3
 const DOWN = 0.02
 /** Frames further apart than this more than their length: some are missing. */
 const GAP_MS = 100
+/** For this long after frames were missing, and at the start, the sound says nothing of the room:
+ * a microphone that has just been opened comes up from silence. */
+const FLOOR_AFTER_MS = 200
 /** What the room and a loudspeaker add after a delay before the reference is gone. */
 const DECAY_MS = 200
 /** A proof goes by a reference that is this far above silence, dB. */
@@ -194,12 +197,24 @@ export interface EchoGate {
   /** The echo can be accounted for: found and learned, or proven not to be there. */
   readonly sure: boolean
   /**
-   * How long after the reference is gone its echo may still come, in ms: 0 where it was proven
-   * that nothing comes back, as long as the latest loudspeaker takes where nothing is known.
+   * How long after the reference is gone its echo may still come, in ms: 0 where it was proven in
+   * this reading that nothing comes back; by the delay once this reading has confirmed it (an echo
+   * seen at it while the reference sounded); as long as the latest loudspeaker takes otherwise.
    */
   readonly tailMs: number
-  /** Another reading begins: that there is no echo is to be proven anew. */
+  /**
+   * How long after the reference is gone an echo that has been seen still comes, in ms: by the
+   * delay seen in this reading, else the one known, or with neither by what a room and a
+   * loudspeaker add alone.
+   */
+  readonly echoedMs: number
+  /** Another reading begins: that there is no echo is to be proven anew, and the delay seen. */
   newReading(): void
+  /**
+   * The sound goes out or comes in by another way (another loudspeaker, headphones, another
+   * microphone): what was learned of the echo and of the room is let go.
+   */
+  newRoute(): void
   /**
    * The reference is turned down from the last frame on, over `fadeMs`: watch whether the
    * microphone follows it.
@@ -290,6 +305,8 @@ interface Heard {
   played: number
   /** Above the room's noise, and no less than a voice is. */
   sound: boolean
+  /** It may say how quiet the room is. */
+  room: boolean
 }
 
 /** The microphone and the reference, added up over some frames, each band's mean square. */
@@ -350,6 +367,8 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
   let later = 0
   /** The delay, in frames. */
   let lag: number | undefined
+  /** The delay an echo was seen at in this reading, in frames. */
+  let seen: number | undefined
   let frameMs = ECHO_GATE_FRAME_MS
   /** The echo in each band over the reference, dB. */
   const coupling: (number | undefined)[] = bands.map(() => undefined)
@@ -436,13 +455,28 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
     return n
   }
 
+  /** For how many of the last `length` frames something above the room was heard while the
+   * reference had sounded `shift` frames before: the echo at that delay, if it is one. */
+  const echoedBefore = (shift: number, length: number): number => {
+    let n = 0
+    for (let i = Math.max(shift, heard.length - length); i < heard.length; i++)
+      if (heard[i - shift]!.level > silentDb && heard[i]!.mic >= noiseDb + noiseMarginDb) n++
+    return n
+  }
+
   const known = () => lag !== undefined && learned >= learnMs
+
+  /** The delay known is the one the echo was seen at in this reading. */
+  const confirmed = () =>
+    lag !== undefined && seen !== undefined && Math.abs(seen - lag) <= count(jitterMs)
+
+  /** What a room and a loudspeaker add after a delay of `late` ms. */
+  const lateBy = (late: number) => late + count(jitterMs) * frameMs + DECAY_MS
 
   /** How long after the reference is gone its echo may still come. */
   const tailMs = () => {
     if (!known() && bound !== undefined) return 0
-    const late = known() ? lag! * frameMs : longestDelayMs
-    return late + count(jitterMs) * frameMs + DECAY_MS
+    return lateBy(known() && confirmed() ? lag! * frameMs : longestDelayMs)
   }
 
   /** What was going on is not known any more; what was learned of the echo stays. */
@@ -454,6 +488,7 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
     unvoiced = Infinity
     bound = undefined
     probing = undefined
+    seen = undefined
     since = fresh = later = 0
   }
 
@@ -576,13 +611,15 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
         level: playing,
         played: playing > silentDb ? Math.sqrt(total(ref)) : 0,
         sound: false,
+        // Digital silence is no room, nor is what comes up from it.
+        room: level > NO_SOUND_DB && Math.min(since, frames) > count(FLOOR_AFTER_MS),
       })
       const kept = count(Math.max(lagWindowMs, ECHO_GATE_FOLLOW_MS, ECHO_GATE_PROOF_MS * 2))
       if (heard.length > kept + longest + jitter + 1) heard.shift()
 
       // ── the room's noise ──
       const played = sounded(longest + jitter)
-      if (level > NO_SOUND_DB) {
+      if (heard[heard.length - 1]!.room) {
         elapsed += ms
         // While something is played the floor only falls.
         const floor = bands.map((b) => Math.min(quietest[b]!, ...windows.map((w) => w[b]!)))
@@ -595,12 +632,9 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
           elapsed = 0
         }
       }
-      const recent = heard.slice(-count(lagWindowMs))
+      // (No limit below: before anything of the room was heard, only `minDb` says what a sound is.)
       const noise = bands.map((b) => {
-        let low = Math.min(quietest[b]!, ...windows.map((w) => w[b]!))
-        // Nothing was quiet yet: the quietest of late, whatever played.
-        if (low === Infinity)
-          for (const f of recent) if (f.bands[b]! > NO_SOUND_DB) low = Math.min(low, f.bands[b]!)
+        const low = Math.min(quietest[b]!, ...windows.map((w) => w[b]!))
         return low === Infinity ? NO_SOUND_DB : Math.min(low, maxNoiseDb)
       })
       noiseDb = dbOf(total(noise.map(powerOf)))
@@ -646,6 +680,26 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
               later = 0
             }
           } else later = 0
+        }
+      }
+
+      // ── is an echo seen in this reading, and how late? ──
+      // By this reading's frames alone: where the sound goes may have changed since the delay was
+      // learned, and a reading too short to show it says nothing.
+      if (played && frames % LAG_EVERY === 0 && unvoiced >= lagWindowMs && !confirmed()) {
+        const length = Math.min(fresh, count(lagWindowMs))
+        if (length >= count(SEARCH_SOUND_MS)) {
+          let best = 0
+          let most = -1
+          for (let shift = 0; shift <= longest; shift++) {
+            const value = alike(shift, length)
+            if (value > most) {
+              most = value
+              best = shift
+            }
+          }
+          if (most >= lockCorrelation && echoedBefore(best, length) >= count(SEARCH_SOUND_MS))
+            seen = best
         }
       }
 
@@ -721,7 +775,8 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
       // reference for a while (the volume went up): a voice that has just begun would be taken
       // for a louder echo, and be explained away.
       sureOver = over >= louderBands && here >= sureCorrelation ? sureOver + ms : 0
-      if (lag !== undefined && !louder && here >= echoCorrelation) {
+      // (Nothing is learned from digital silence: a closed microphone is no quiet echo.)
+      if (lag !== undefined && !louder && here >= echoCorrelation && level > NO_SOUND_DB) {
         let any = false
         for (const b of bands) {
           const from = dbOf(most[b]!)
@@ -742,8 +797,13 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
       if (bound === undefined) {
         const most = Math.min(fresh, heard.length)
         let quiet = 0
-        while (quiet < most && heard[heard.length - 1 - quiet]!.mic < noiseDb + noiseMarginDb)
+        // (Digital silence is not quiet: a microphone that gives none hears nothing, and shows
+        // nothing of the echo.)
+        while (quiet < most) {
+          const { mic: heardAt } = heard[heard.length - 1 - quiet]!
+          if (!(heardAt > NO_SOUND_DB && heardAt < noiseDb + noiseMarginDb)) break
           quiet++
+        }
         // The loud frames of the reference that are old enough to have come back by now.
         let loud = 0
         for (let ago = longest; ago < quiet; ago++)
@@ -755,7 +815,7 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
             return from <= silentDb + LOUD_REF_DB ? undefined : noise[b]! + noiseMarginDb - from
           })
           // A delay found before was of something else, or of another way the sound went.
-          lag = undefined
+          lag = seen = undefined
           learned = sureOver = 0
           for (const b of bands) coupling[b] = undefined
         }
@@ -799,11 +859,26 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
     get tailMs() {
       return tailMs()
     },
+    get echoedMs() {
+      return lateBy((seen ?? lag ?? 0) * frameMs)
+    },
     newReading() {
       fresh = 0
+      seen = undefined
       bound = undefined
       follows = false
       probing = probed = undefined
+    },
+    newRoute() {
+      // What was heard of the way before says nothing of this one.
+      forget()
+      probed = undefined
+      lag = undefined
+      learned = 0
+      for (const b of bands) coupling[b] = undefined
+      windows = []
+      quietest = bands.map(() => Infinity)
+      elapsed = 0
     },
     probe(fadeMs) {
       probed = undefined

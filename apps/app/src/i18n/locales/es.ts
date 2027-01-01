@@ -564,7 +564,7 @@ const es: Catalog = {
     'El micrófono está cerrado mientras se lee una respuesta. El botón de parar termina la lectura.',
   'talk.bargeInAuto': 'Inteligente',
   'talk.bargeInAutoHint':
-    'Diga cualquier cosa para detener la lectura y hable cuando la app vuelva a escuchar: lo que diga por encima de la lectura no se envía. Con algunas voces, como las del dispositivo, no puede distinguir su voz de la lectura: entonces el micrófono sigue cerrado.',
+    'Diga cualquier cosa para detener la lectura y hable cuando la app vuelva a escuchar: lo que diga por encima de la lectura no se envía. Con algunas voces, como las del dispositivo, no puede distinguir su voz de la lectura: entonces el micrófono sigue cerrado. Cuando el sonido de la lectura vuelve con mucho retraso, como con muchos altavoces Bluetooth, la voz no la detiene: use el botón de detener.',
   'talk.bargeInAlways': 'Siempre',
   'talk.bargeInAlwaysHint': 'Con auriculares. Por el altavoz, el asistente se oye a sí mismo.',
   'talk.tasks': 'Varias cosas a la vez',
