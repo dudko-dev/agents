@@ -188,12 +188,87 @@ const websiteLd = {
     </div>
   </section>
 
+  <section class="section" aria-labelledby="loop-title">
+    <div class="wrap">
+      <h2 id="loop-title" class="section__title">How a run goes</h2>
+      <p class="section__lead">Four stages, each one a separate model call you can point at a different model.</p>
+      <ol class="loop" role="list">
+        {
+          loop.map((s, i) => (
+            <li class="loop__step reveal" style={`--i:${i}`}>
+              <span class="loop__n" aria-hidden="true">
+                {i + 1}
+              </span>
+              <h3>{s.name}</h3>
+              <p>{s.text}</p>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="graph-title">
+    <div class="wrap graph-band">
+      <div class="graph-band__text">
+        <h2 id="graph-title" class="section__title">A team of agents, laid out for the task</h2>
+        <p class="section__lead">
+          In the Orchestrator mode the agent does not write a list of steps. It draws a graph of
+          agents for your task and runs it.
+        </p>
+        <ul class="graph-band__points" role="list">
+          <li>
+            <h3>Independent parts run together</h3>
+            <p>Three vendors to study means three agents at work at the same time.</p>
+          </li>
+          <li>
+            <h3>Weak work goes back</h3>
+            <p>A reviewer returns it with its remarks. The loop has a cap, so it always ends.</p>
+          </li>
+          <li>
+            <h3>The graph changes on the way</h3>
+            <p>
+              When a part fails or you add a detail, the rest is laid out again. In the ask modes, an
+              edit that would let it do more needs your consent.
+            </p>
+          </li>
+        </ul>
+        <p class="graph-band__cta">
+          <a class="btn btn--primary" href="/app/">Try it in the app</a>
+          <a class="link-arrow" href="/docs/app/#orchestrator-mode">How it works</a>
+        </p>
+      </div>
+      <GraphRun />
+    </div>
+  </section>
+
+  <VoiceModes />
+
+  <section class="section" aria-labelledby="features-title">
+    <div class="wrap">
+      <h2 id="features-title" class="section__title">What is in the box</h2>
+      <p class="section__lead">Everything is optional and configured in one object.</p>
+      <ul class="features features--thirds" role="list">
+        {
+          features.map((f) => (
+            <li class="card feature reveal">
+              <h3>
+                <a href={f.href}>{f.title}</a>
+              </h3>
+              <p>{f.text}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
   <section class="section app-cta" aria-labelledby="app-title">
     <div class="wrap">
       <div class="card app-cta__box reveal">
         <div class="app-cta__copy">
           <p class="package__where">The app</p>
-          <h2 id="app-title">An assistant for every day, built on these packages</h2>
+          <h2 id="app-title">An assistant for every day, built on this agent</h2>
           <p>
             Bring your own key for Google AI, Anthropic, OpenAI, OpenRouter, DeepSeek,
             Qwen or Kimi, or connect your own Cloudflare AI Gateway or model server. It picks the models, runs small programs and SQL when an answer must be
@@ -241,6 +316,69 @@ const websiteLd = {
             <a class="link-arrow" href="/docs/vscode/">How it works</a>
           </div>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="code-title">
+    <div class="wrap">
+      <h2 id="code-title" class="section__title">Start in a few lines</h2>
+      <p class="section__lead">The quick start of each package.</p>
+      <div class="tabs reveal" data-tabs>
+        <div class="tabs__list" role="tablist" aria-label="Package">
+          {
+            SNIPPETS.map((s, i) => (
+              <button
+                type="button"
+                role="tab"
+                id={`tab-${s.id}`}
+                aria-controls={`panel-${s.id}`}
+                aria-selected={i === 0 ? 'true' : 'false'}
+                tabindex={i === 0 ? 0 : -1}
+              >
+                {s.label}
+              </button>
+            ))
+          }
+        </div>
+        {
+          SNIPPETS.map((s, i) => (
+            <div
+              class="tabs__panel"
+              role="tabpanel"
+              id={`panel-${s.id}`}
+              aria-labelledby={`tab-${s.id}`}
+              tabindex="0"
+              hidden={i !== 0}
+            >
+              <Code code={s.code} lang={s.lang} frame="none" />
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="scale-title">
+    <div class="wrap">
+      <h2 id="scale-title" class="section__title">Scale it out when one process is not enough</h2>
+      <p class="section__lead">
+        Four reference deployments run the Node agent as a swarm of workers behind one HTTP API. Run
+        it on your own Temporal and Postgres, as a single Cloudflare Worker, on Google Cloud with
+        Firestore and Cloud Tasks, or on AWS with DynamoDB, SQS and Lambda.
+      </p>
+      <ul class="features" role="list">
+        {
+          scale.map((f) => (
+            <li class="card feature reveal">
+              <h3>{f.title}</h3>
+              <p>{f.text}</p>
+            </li>
+          ))
+        }
+      </ul>
+      <div class="cta">
+        <a class="link-arrow" href="/docs/deploy/">Choose a deployment</a>
       </div>
     </div>
   </section>
@@ -352,144 +490,6 @@ const websiteLd = {
           ))
         }
       </ul>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="loop-title">
-    <div class="wrap">
-      <h2 id="loop-title" class="section__title">How a run goes</h2>
-      <p class="section__lead">Four stages, each one a separate model call you can point at a different model.</p>
-      <ol class="loop" role="list">
-        {
-          loop.map((s, i) => (
-            <li class="loop__step reveal" style={`--i:${i}`}>
-              <span class="loop__n" aria-hidden="true">
-                {i + 1}
-              </span>
-              <h3>{s.name}</h3>
-              <p>{s.text}</p>
-            </li>
-          ))
-        }
-      </ol>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="graph-title">
-    <div class="wrap graph-band">
-      <div class="graph-band__text">
-        <h2 id="graph-title" class="section__title">A team of agents, laid out for the task</h2>
-        <p class="section__lead">
-          In the Orchestrator mode the agent does not write a list of steps. It draws a graph of
-          agents for your task and runs it.
-        </p>
-        <ul class="graph-band__points" role="list">
-          <li>
-            <h3>Independent parts run together</h3>
-            <p>Three vendors to study means three agents at work at the same time.</p>
-          </li>
-          <li>
-            <h3>Weak work goes back</h3>
-            <p>A reviewer returns it with its remarks. The loop has a cap, so it always ends.</p>
-          </li>
-          <li>
-            <h3>The graph changes on the way</h3>
-            <p>
-              When a part fails or you add a detail, the rest is laid out again. In the ask modes, an
-              edit that would let it do more needs your consent.
-            </p>
-          </li>
-        </ul>
-        <p class="graph-band__cta">
-          <a class="btn btn--primary" href="/app/">Try it in the app</a>
-          <a class="link-arrow" href="/docs/app/#orchestrator-mode">How it works</a>
-        </p>
-      </div>
-      <GraphRun />
-    </div>
-  </section>
-
-  <VoiceModes />
-
-  <section class="section" aria-labelledby="features-title">
-    <div class="wrap">
-      <h2 id="features-title" class="section__title">What is in the box</h2>
-      <p class="section__lead">Everything is optional and configured in one object.</p>
-      <ul class="features features--thirds" role="list">
-        {
-          features.map((f) => (
-            <li class="card feature reveal">
-              <h3>
-                <a href={f.href}>{f.title}</a>
-              </h3>
-              <p>{f.text}</p>
-            </li>
-          ))
-        }
-      </ul>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="scale-title">
-    <div class="wrap">
-      <h2 id="scale-title" class="section__title">Scale it out when one process is not enough</h2>
-      <p class="section__lead">
-        Four reference deployments run the Node agent as a swarm of workers behind one HTTP API. Run
-        it on your own Temporal and Postgres, as a single Cloudflare Worker, on Google Cloud with
-        Firestore and Cloud Tasks, or on AWS with DynamoDB, SQS and Lambda.
-      </p>
-      <ul class="features" role="list">
-        {
-          scale.map((f) => (
-            <li class="card feature reveal">
-              <h3>{f.title}</h3>
-              <p>{f.text}</p>
-            </li>
-          ))
-        }
-      </ul>
-      <div class="cta">
-        <a class="link-arrow" href="/docs/deploy/">Choose a deployment</a>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="code-title">
-    <div class="wrap">
-      <h2 id="code-title" class="section__title">Start in a few lines</h2>
-      <p class="section__lead">The quick start of each package.</p>
-      <div class="tabs reveal" data-tabs>
-        <div class="tabs__list" role="tablist" aria-label="Package">
-          {
-            SNIPPETS.map((s, i) => (
-              <button
-                type="button"
-                role="tab"
-                id={`tab-${s.id}`}
-                aria-controls={`panel-${s.id}`}
-                aria-selected={i === 0 ? 'true' : 'false'}
-                tabindex={i === 0 ? 0 : -1}
-              >
-                {s.label}
-              </button>
-            ))
-          }
-        </div>
-        {
-          SNIPPETS.map((s, i) => (
-            <div
-              class="tabs__panel"
-              role="tabpanel"
-              id={`panel-${s.id}`}
-              aria-labelledby={`tab-${s.id}`}
-              tabindex="0"
-              hidden={i !== 0}
-            >
-              <Code code={s.code} lang={s.lang} frame="none" />
-            </div>
-          ))
-        }
-      </div>
     </div>
   </section>
 
