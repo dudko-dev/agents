@@ -197,6 +197,8 @@ class _FileWay {
     // however much it looks it: where two file systems are one workspace without it being certain,
     // another task may be the one who wrote it, and undoing that one would bring this change back.
     if (!isLeft(now)) return UndoOutcome.changed;
+    // Made and deleted again by the task itself: nothing was there, and nothing is.
+    if (was == null && now == null) return UndoOutcome.already;
     if (was != null) {
       await _restore(vfs, path, was);
     } else {

@@ -1342,6 +1342,23 @@ void main() {
   });
 
   group('through real runs', () {
+    test('guard: a file a task made and deleted again is as before, never put back', () async {
+      final t = await _setUp();
+      final id = await t.run([
+        _write('/a.md', 'a'),
+        ('fs_delete', {'path': '/a.md'}),
+      ]);
+      final report = await t.undone(id);
+      expect(
+        [_names(report.undone), _names(report.already)],
+        [
+          <String>[],
+          ['/a.md'],
+        ],
+      );
+      expect(await t.gone('/a.md'), isTrue);
+    });
+
     test('files written, added to, created and deleted are as they were before the task', () async {
       final t = await _setUp();
       await t.vfs.write('/a.md', 'old a', mimeType: 'text/x-own');
@@ -4626,6 +4643,39 @@ void main() {
       },
     );
 
+    test(
+      'guard: a change the rules refuse keeps back the ones before it, not those after',
+      () async {
+        final done = <String>[];
+        final desk = UndoDesk();
+        final journal = desk.open('t');
+        journal.begin('w', true)
+          ..record(_change('a', done: done))
+          ..record(_change('a', done: done, under: 'fs_delete'))
+          ..record(_change('b', done: done))
+          ..end(UndoCallEnd.done);
+        bool denies(String tool) => tool == 'fs_delete';
+        final plan = desk.plan('t', _label, denies);
+        expect(
+          [_names(plan.items), _names(plan.denied), _names(plan.partly)],
+          [
+            ['b'],
+            ['a'],
+            <String>[],
+          ],
+        );
+        final report = await desk.undo('t', _label, null, denies);
+        expect(
+          [_names(report.undone), _names(report.denied)],
+          [
+            ['b'],
+            ['a'],
+          ],
+        );
+        expect(done, ['b']);
+      },
+    );
+
     test('guard: a change that failed is named though an earlier one may not be undone', () async {
       final desk = UndoDesk();
       final journal = desk.open('t');
@@ -4650,6 +4700,24 @@ void main() {
   // ── a lesson store of the host's own ──
 
   group("a lesson store of the host's own", () {
+    for (final (which, make) in [
+      ('the store in memory', () => _OwnMemory()),
+      ('the store of files', () => _OwnFolder(VirtualFileSystem())),
+    ]) {
+      test('guard: a store built on $which is the host\'s own: it has to say so too', () async {
+        final (asked, toolApproval) = _asking();
+        final t = await _setUp(
+          learning: LearningConfig(store: make()),
+          toolApproval: toolApproval,
+        );
+        final id = await t.run([_lesson('fresh')]);
+        expect([for (final r in asked) r.undoable], [null]);
+        final report = await t.undone(id);
+        expect(report.undone, isEmpty);
+        expect(_names(report.lost), ['fresh']);
+      });
+    }
+
     for (final says in [false, true]) {
       final what = says
           ? 'one that says its remove takes only what it saved'
@@ -5101,6 +5169,13 @@ class _OwnSystem implements VirtualFileSystem {
 
 /// A thing nothing was recorded of.
 const _some = UndoSubject(kind: 'other', name: 'some thing');
+
+/// A host's notebooks built on the package's own.
+class _OwnMemory extends MemorySkillStore {}
+
+class _OwnFolder extends VfsSkillStore {
+  _OwnFolder(super.vfs);
+}
 
 /// A store of files of the host's own.
 class _OwnFiles extends MemoryVfsStore {}
