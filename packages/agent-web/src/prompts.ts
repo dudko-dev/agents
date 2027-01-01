@@ -226,8 +226,8 @@ export const hasAttachedMark = (content: string): boolean => ATTACHED_MARK.test(
  */
 export const NO_ATTACHMENT_NOTE = `NOTE: nothing is attached to THIS message. The files of earlier messages (marked "[attached: ...]" in the conversation) are not visible to you now - only what was said about them then is. If this message is about a file you cannot see, say so and ask the user to attach it again; never describe a file you cannot see.`
 
-/** What a stage is told of a goal that was spoken (`RunOptions.byVoice`). */
-export const SPOKEN_REQUEST_NOTE = `NOTE: the person said the GOAL aloud; speech recognition turned it into this text and it was sent as their message. It is their request to you: act on it as on a typed one. Words may be misheard: where a name, a number or a file is unclear and it matters, ask.`
+/** What a stage is told of a goal that was spoken (`RunOptions.byVoice`): it may be misheard, and the answer is for the ear. */
+export const SPOKEN_REQUEST_NOTE = `NOTE: the person said the GOAL aloud; speech recognition turned it into this text and it was sent as their message. It is their request to you: act on it as on a typed one. Words may be misheard: where a name, a number or a file is unclear and it matters, ask. The answer is read aloud to them, so write it for the ear: the answer itself first, in a few short sentences. Leave out where the facts came from, what you opened or did not open and how you worked, unless they asked for it or it changes what they should do; when the answer may be wrong, say so in one short clause. No lists of sources, no links, no addresses.`
 
 /** How far the person heard the previous answer (`RunOptions.readAloudUpTo`), quoted as data. */
 export const readAloudNote = (heard: string): string =>
