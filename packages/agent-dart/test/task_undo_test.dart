@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent/host_settings.dart';
 import 'package:dudko_agent/src/agent/task_undo_shared.dart';
+import 'package:dudko_agent/src/tools/consent_mark.dart';
 import 'package:test/test.dart';
 
 typedef _Json = Map<String, Object?>;
@@ -96,7 +97,11 @@ List<StreamPart> _follow(_Turn turn) {
 class _Vfs extends VirtualFileSystem {
   _Vfs({super.now});
   bool failWrite = false;
+  bool failDelete = false;
   bool failRead = false;
+
+  /// Called after a deletion: what it returns is the answer; it may throw.
+  bool Function()? afterDelete;
 
   /// Told after a write, and after a read, before the caller gets it.
   Future<void> Function(String path)? afterWrite;
@@ -113,6 +118,13 @@ class _Vfs extends VirtualFileSystem {
     final out = await super.write(path, content, mimeType: mimeType, encoding: encoding);
     await afterWrite?.call(path);
     return out;
+  }
+
+  @override
+  Future<bool> delete(String path) async {
+    if (failDelete) throw StateError('locked');
+    final out = await super.delete(path);
+    return afterDelete?.call() ?? out;
   }
 
   @override
@@ -137,6 +149,16 @@ Future<void> Function() _holdFirstRead(_Vfs vfs, Future<Object?> Function() mean
     vfs.afterRead = null;
   };
 }
+
+/// A tool of the host that does [what], with no way back.
+AgentTool _doing(void Function() what) => defineTool(
+  description: 'meanwhile',
+  inputSchema: const {'type': 'object', 'properties': <String, Object?>{}},
+  execute: (_, _) {
+    what();
+    return 'ok';
+  },
+);
 
 // ── an agent and its board ──
 
@@ -184,6 +206,7 @@ Future<_Bench> _setUp({
   int? keepFinished,
   _Model? model,
   _Vfs? vfs,
+  bool fileTools = true,
 }) async {
   final files = vfs ?? _Vfs();
   final events = <AgentEvent>[];
@@ -194,7 +217,7 @@ Future<_Bench> _setUp({
       model: scripted,
       planning: false,
       toolMode: 'native',
-      tools: {...createFileTools(files), ...tools},
+      tools: {if (fileTools) ...createFileTools(files), ...tools},
       toolApproval: toolApproval,
       sandbox: sandbox,
       learning: learning,
@@ -249,12 +272,14 @@ UndoableChange _thing(String name, FutureOr<UndoOutcome> Function() undo, [int s
 /// Asks about what changes things, writes each question down and says yes.
 (List<ToolApprovalRequest>, ToolApprovalConfig) _asking([
   FutureOr<void> Function(ToolApprovalRequest request)? onAsk,
+  Map<String, ToolPermission>? rules,
 ]) {
   final asked = <ToolApprovalRequest>[];
   return (
     asked,
     ToolApprovalConfig(
       mode: ToolApprovalMode.askWrites,
+      rules: rules,
       onRequest: (request, _) async {
         asked.add(request);
         await onAsk?.call(request);
@@ -440,6 +465,15 @@ class _HookStore implements SkillStore {
   final _under = MemorySkillStore();
   Future<void> Function(String name)? beforeRemove;
 
+  /// Called after a removal: it may throw.
+  void Function()? afterRemove;
+
+  /// A removal removes nothing and throws.
+  bool deaf = false;
+
+  /// A removal removes nothing and says so.
+  bool missed = false;
+
   @override
   List<Skill> list() => _under.list();
   @override
@@ -447,7 +481,11 @@ class _HookStore implements SkillStore {
   @override
   Future<bool> remove(String name) async {
     await beforeRemove?.call(name);
-    return _under.remove(name);
+    if (deaf) throw StateError('no');
+    if (missed) return false;
+    final out = _under.remove(name);
+    afterRemove?.call();
+    return out;
   }
 }
 
@@ -504,6 +542,47 @@ class _Dispatch {
       dispatcher.execute('task_undo', {'id': id}, signal: signal);
 }
 
+/// An app with one action that can be taken back: it archives a folder.
+class _Archive {
+  final folders = <Object?>{};
+  bool broken = false;
+  int takenBack = 0;
+
+  /// What `run` does; it may throw.
+  void Function(_Archive app, Object? folder) run = (app, folder) => app.folders.add(folder);
+
+  late final settings = createHostSettings(
+    HostSettingsDeclaration(
+      actions: [
+        HostAction(
+          id: 'archive',
+          label: 'Archive',
+          input: const {'folder': HostField.string(optional: true)},
+          run: (input) {
+            run(this, input['folder']);
+            return const HostActionOutcome.done();
+          },
+          undo: HostActionUndo(
+            run: (input) {
+              takenBack++;
+              folders.remove(input['folder']);
+            },
+            state: (input) {
+              if (broken) throw StateError('cannot tell');
+              return folders.contains(input['folder'])
+                  ? HostUndoState.applied
+                  : HostUndoState.undone;
+            },
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+_Step _archive([String folder = 'in']) =>
+    ('run_app_action', {'action': 'archive', 'folder': folder});
+
 // ── a board over a stand-in agent ──
 
 /// Each task makes the changes [work] records, then ends - as a run that is stopped does.
@@ -553,9 +632,14 @@ class _Forgetful implements TaskBoard {
   final bool noReport;
 
   @override
-  TaskUndoPlan? undoable(String id) => noReport ? _board.undoable(id) : null;
+  TaskUndoPlan? undoable(String id, [bool Function(String tool)? denies]) =>
+      noReport ? _board.undoable(id) : null;
   @override
-  Future<TaskUndoReport?> undo(String id, [TaskUndoPlan? plan]) async => null;
+  Future<TaskUndoReport?> undo(
+    String id, [
+    TaskUndoPlan? plan,
+    bool Function(String tool)? denies,
+  ]) async => null;
   @override
   bool get keepsUndo => true;
   @override
@@ -597,6 +681,19 @@ UndoableChange _change(
     return how;
   },
 );
+
+/// A change that takes the one before it of the same thing together with itself.
+UndoableChange _joins(String name, List<String> done, String step, [int size = 1]) =>
+    UndoableChange(
+      kind: 'file',
+      name: name,
+      size: size,
+      undo: () {
+        done.add(step);
+        return UndoOutcome.undone;
+      },
+      join: (earlier) => _joins(name, done, '$step after ${earlier.size}', size),
+    );
 
 /// Put down as done when it is put back.
 UndoableChange _step(String name, String step, List<String> done, [int size = 1]) => UndoableChange(
@@ -644,7 +741,8 @@ void main() {
         ..record(_change('g', how: UndoOutcome.changed))
         ..end(UndoCallEnd.done);
       expect(_names((await desk.undo('c', _label)).changed), ['g']);
-      expect(desk.undoneOf('c')!.toJson(), {'undone': 0, 'left': 1});
+      // With nothing put back the task was not undone.
+      expect(desk.undoneOf('c'), isNull);
     });
 
     test('guard: changes are put back in the reverse order; a failure holds up no other', () async {
@@ -854,13 +952,16 @@ void main() {
         journal.begin('pay', false)
           ..end(UndoCallEnd.done)
           ..end(UndoCallEnd.nothing);
+        journal.begin('w', true)
+          ..record(_change('f'))
+          ..end(UndoCallEnd.done);
         final report = await desk.undo('t', _label);
         expect(_fixed(report), [
           {'tool': 'mail', 'calls': 3, 'unsure': 2},
           {'calls': 1, 'unsure': 0},
           {'tool': 'pay', 'calls': 1, 'unsure': 0},
         ]);
-        expect(desk.undoneOf('t')!.toJson(), {'undone': 0, 'left': 5});
+        expect(desk.undoneOf('t')!.toJson(), {'undone': 1, 'left': 5});
       },
     );
 
@@ -1213,8 +1314,9 @@ void main() {
       expect((await t.vfs.read('/pic.bin'))!.encoding, 'base64');
       expect(await t.gone('/b.md'), isTrue);
       final info = t.tasks.get(id)!;
-      expect(info.undone!.toJson(), {'undone': 4, 'left': 0});
-      expect(info.summary, endsWith('Undone since: 4 changes put back.'));
+      // Two writes of one file with nothing in between are one change.
+      expect(info.undone!.toJson(), {'undone': 3, 'left': 0});
+      expect(info.summary, endsWith('Undone since: 3 changes put back.'));
     });
 
     test('guard: a file changed since by the person is left as it is and named', () async {
@@ -1311,7 +1413,9 @@ void main() {
       t.vfs.failWrite = true;
       final id = await t.run([_write('/a.md', 'new')]);
       t.vfs.failWrite = false;
-      expect(_names((await t.undone(id)).already), ['/a.md']);
+      expect(t.tasks.undoable(id)!.items, isEmpty);
+      final report = await t.undone(id);
+      expect([report.undone, report.already, report.changed], everyElement(isEmpty));
       expect(await t.text('/a.md'), 'old');
     });
 
@@ -1340,17 +1444,21 @@ void main() {
       expect(await t.text('/a.md'), 'new');
     });
 
-    test('guard: a write never seen to succeed is not taken for what is there', () async {
-      final t = await _setUp();
-      await t.vfs.write('/a.md', 'old');
-      t.vfs.failWrite = true;
-      final id = await t.run([_write('/a.md', 'new')]);
-      t.vfs.failWrite = false;
-      // The same words, by the person.
-      await t.vfs.write('/a.md', 'new');
-      expect(_names((await t.undone(id)).changed), ['/a.md']);
-      expect(await t.text('/a.md'), 'new');
-    });
+    test(
+      "guard: a write that failed leaves nothing to take back of the person's same words",
+      () async {
+        final t = await _setUp();
+        await t.vfs.write('/a.md', 'old');
+        t.vfs.failWrite = true;
+        final id = await t.run([_write('/a.md', 'new')]);
+        t.vfs.failWrite = false;
+        // The same words, by the person.
+        await t.vfs.write('/a.md', 'new');
+        final report = await t.undone(id);
+        expect([report.undone, report.already, report.changed], everyElement(isEmpty));
+        expect(await t.text('/a.md'), 'new');
+      },
+    );
 
     test('guard: a tool that does not say it can be undone is counted and never undone', () async {
       var fails = false;
@@ -1552,9 +1660,10 @@ void main() {
           sandbox: const SandboxConfig(worker: _worker),
           undo: const TaskUndoOptions(maxTaskChars: 20),
         );
+        await t.vfs.write('/b.md', 'x' * 40);
         final id = await t.run([
           _write('/a.md', 'short'),
-          _write('/b.md', 'x' * 40),
+          _write('/b.md', 'y'),
           ('mail', {}),
           _runJs([('/c.md', 'c')]),
         ]);
@@ -1629,10 +1738,12 @@ void main() {
 
     test('guard: a task the board no longer has gives its room back', () async {
       final t = await _setUp(undo: const TaskUndoOptions(maxChars: 10), keepFinished: 1);
-      final first = await t.run([_write('/a.md', 'x' * 8)]);
+      await t.vfs.write('/a.md', 'x' * 8);
+      await t.vfs.write('/b.md', 'y' * 8);
+      final first = await t.run([_write('/a.md', 'one')]);
       await t.run();
       expect(await t.tasks.undo(first), isNull);
-      final id = await t.run([_write('/b.md', 'y' * 8)]);
+      final id = await t.run([_write('/b.md', 'two')]);
       expect(_names((await t.undone(id)).undone), ['/b.md']);
     });
 
@@ -1764,6 +1875,16 @@ void main() {
           origin: s.origin,
         ),
       ),
+      (
+        'file',
+        (Skill s) => Skill(
+          name: s.name,
+          description: s.description,
+          content: s.content,
+          files: const [SkillFile(path: 'notes.md', content: 'mine')],
+          origin: s.origin,
+        ),
+      ),
     ]) {
       test('guard: a lesson with another $what is not the one the task wrote', () async {
         final store = MemorySkillStore();
@@ -1790,21 +1911,41 @@ void main() {
       },
     );
 
-    test(
-      'guard: a lesson is called undoable only with room for the one before and after',
-      () async {
-        for (final (room, undoable) in [(1500, null), (2000, true)]) {
-          final (asked, toolApproval) = _asking();
-          final t = await _setUp(
-            learning: LearningConfig(store: MemorySkillStore(), maxSkillChars: 1000),
-            toolApproval: toolApproval,
-            undo: TaskUndoOptions(maxTaskChars: room),
+    test('guard: a lesson is called undoable with room for the version before', () async {
+      for (final (room, undoable) in [(599, null), (600, true)]) {
+        final store = MemorySkillStore()
+          ..save(
+            Skill(
+              name: 'one',
+              description: 'When the converter fails',
+              content: 'x' * 600,
+              origin: const SkillOrigin(at: 1, revision: 1),
+            ),
           );
-          await t.run([lesson('one')]);
-          expect(_told(asked), [('save_skill', undoable)]);
-        }
-      },
-    );
+        final (asked, toolApproval) = _asking();
+        final t = await _setUp(
+          learning: LearningConfig(store: store, maxSkillChars: 1000),
+          toolApproval: toolApproval,
+          undo: TaskUndoOptions(maxTaskChars: room),
+        );
+        final id = await t.run([lesson('one')]);
+        expect(_told(asked), [('save_skill', undoable)]);
+        expect(t.tasks.undoable(id)!.items.length, undoable == null ? 0 : 1);
+      }
+    });
+
+    test('a new lesson takes no room, and one the person added a file to keeps it', () async {
+      final files = VirtualFileSystem();
+      final t = await _setUp(
+        learning: LearningConfig(store: VfsSkillStore(files)),
+        undo: const TaskUndoOptions(maxTaskChars: 1),
+      );
+      final id = await t.run([lesson('one')]);
+      await files.write('/skills/one/mine.md', 'mine');
+      expect(_names((await t.undone(id)).undone), ['one']);
+      expect(await files.read('/skills/one/SKILL.md'), isNull);
+      expect((await files.read('/skills/one/mine.md'))?.content, 'mine');
+    });
 
     // ── the app's settings ──
 
@@ -2110,7 +2251,7 @@ void main() {
       },
     );
 
-    test('guard: the card\'s own Undo waits for a write that is going', () async {
+    test('guard: the person\'s Undo does not wait for a task\'s write that never ends', () async {
       final app = _App();
       final settings = _settingsOf(app);
       final writing = Completer<void>();
@@ -2131,13 +2272,10 @@ void main() {
       final dark = settings.changeOf('set_app_setting', _outputs(t, 'set_app_setting').last)!;
       final second = t.run([_set('theme', 'blue')]);
       await writing.future;
-      final undoing = settings.undo(dark);
-      await _pause(20);
+      expect(await settings.undo(dark).timeout(const Duration(seconds: 2)), HostUndoResult.undone);
+      expect(app.theme, 'light');
       release.complete();
       await second;
-      // The write landed first: "dark" is no longer there to take back.
-      expect(await undoing, HostUndoResult.changed);
-      expect(app.theme, 'blue');
     });
 
     test('guard: a read that fails after a failed write leaves the answer as it is', () async {
@@ -2159,10 +2297,14 @@ void main() {
       );
       final (_, toolApproval) = _asking();
       final t = await _setUp(tools: settings.tools, toolApproval: toolApproval);
-      await t.run([_set('broken', 'on')]);
+      final id = await t.run([_set('broken', 'on')]);
       expect(_outputs(t, 'set_app_setting'), [
         {'changed': false, 'reason': 'the app could not change it'},
       ]);
+      broken = false;
+      final report = await t.undone(id);
+      expect(report.undone, isEmpty);
+      expect(_unsure(report), [1]);
     });
 
     test('guard: a setting whose earlier value would be refused is not called undoable', () async {
@@ -2285,17 +2427,19 @@ void main() {
 
     // ── calls still going, halves of a change, the order of changes ──
 
-    test('guard: an append that would not fit twice over is not called undoable', () async {
-      final (asked, toolApproval) = _asking();
-      final t = await _setUp(
-        toolApproval: toolApproval,
-        undo: const TaskUndoOptions(maxTaskChars: 20),
-      );
-      await t.vfs.write('/a.md', 'x' * 10);
-      await t.run([
-        _write('/a.md', 'y', {'append': true}),
-      ]);
-      expect(_told(asked), [('fs_write', null)]);
+    test('guard: an append is called undoable with room for the file before it', () async {
+      for (final (room, undoable) in [(9, null), (10, true)]) {
+        final (asked, toolApproval) = _asking();
+        final t = await _setUp(
+          toolApproval: toolApproval,
+          undo: TaskUndoOptions(maxTaskChars: room),
+        );
+        await t.vfs.write('/a.md', 'x' * 10);
+        await t.run([
+          _write('/a.md', 'y', {'append': true}),
+        ]);
+        expect(_told(asked), [('fs_write', undoable)]);
+      }
     });
 
     test('guard: a deletion of a file too large to keep is not called undoable', () async {
@@ -2428,7 +2572,8 @@ void main() {
       await t.run();
       gate.complete();
       expect(_names((await undoing)!.changed), ['kept']);
-      final next = await t.run([_write('/b.md', 'y' * 8)]);
+      await t.vfs.write('/b.md', 'y' * 8);
+      final next = await t.run([_write('/b.md', 'two')]);
       expect(_names((await t.undone(next)).undone), ['/b.md']);
     });
 
@@ -3027,6 +3172,10 @@ void main() {
         _runJs([('/a.md', 'js')]),
       ]);
       expect(t.tasks.undoable(id)!.tools, ['run_js', 'fs_write']);
+      final created = await t.run([
+        _runJs([('/n.md', 'js')]),
+      ]);
+      expect(t.tasks.undoable(created)!.tools, ['run_js', 'fs_write', 'fs_delete']);
       final d = _Dispatch(
         t.tasks,
         mode: () => ToolApprovalMode.autopilot,
@@ -3096,7 +3245,1169 @@ void main() {
       expect(again['message'], 'Nothing was undone: it was not allowed.');
     });
   });
+
+  // ── what a review of the feature asked of it ──
+
+  group('what stays on record', () {
+    test("guard: a deletion that threw is none: the person's own deletion stays", () async {
+      final t = await _setUp();
+      await t.vfs.write('/a.md', 'old');
+      t.vfs.failDelete = true;
+      final id = await t.run([
+        ('fs_delete', {'path': '/a.md'}),
+      ]);
+      t.vfs.failDelete = false;
+      await t.vfs.delete('/a.md');
+      final report = await t.undone(id);
+      expect([report.undone, report.already, report.changed], everyElement(isEmpty));
+      expect(report.irreversible, isEmpty);
+      expect(await t.gone('/a.md'), isTrue);
+    });
+
+    test('a write that threw but took effect is the task\'s own', () async {
+      final t = await _setUp();
+      await t.vfs.write('/a.md', 'old');
+      var once = true;
+      t.vfs.afterWrite = (path) async {
+        if (!once) return;
+        once = false;
+        throw StateError('no answer');
+      };
+      final id = await t.run([_write('/a.md', 'new')]);
+      expect(await t.text('/a.md'), 'new');
+      expect(_names((await t.undone(id)).undone), ['/a.md']);
+      expect(await t.text('/a.md'), 'old');
+    });
+
+    test('guard: a write that left who knows what is said to may have taken effect', () async {
+      final t = await _setUp();
+      await t.vfs.write('/a.md', 'old');
+      var once = true;
+      t.vfs.afterWrite = (path) async {
+        if (!once) return;
+        once = false;
+        await t.vfs.write(path, 'ne');
+        throw StateError('cut off');
+      };
+      final id = await t.run([_write('/a.md', 'new')]);
+      final report = await t.undone(id);
+      expect([report.undone, report.already, report.changed], everyElement(isEmpty));
+      expect(_fixed(report), [
+        {'tool': 'fs_write', 'calls': 1, 'unsure': 1},
+      ]);
+      expect(await t.text('/a.md'), 'ne');
+    });
+
+    test('guard: an action that threw is none: what the person then did stays', () async {
+      final app = _Archive()..run = (_, _) => throw StateError('no line');
+      final (_, toolApproval) = _asking();
+      final t = await _setUp(tools: app.settings.tools, toolApproval: toolApproval);
+      final id = await t.run([_archive()]);
+      expect(t.tasks.undoable(id)!.items, isEmpty);
+      app.folders.add('in');
+      final report = await t.undone(id);
+      expect([report.undone, report.already, report.changed], everyElement(isEmpty));
+      expect(report.irreversible, isEmpty);
+      expect((app.takenBack, app.folders.length), (0, 1));
+    });
+
+    test('guard: an action that cannot be told about is never taken back', () async {
+      final app = _Archive()
+        ..run = (app, _) {
+          app.broken = true;
+          throw StateError('no line');
+        };
+      final (_, toolApproval) = _asking();
+      final t = await _setUp(tools: app.settings.tools, toolApproval: toolApproval);
+      final id = await t.run([_archive()]);
+      app.broken = false;
+      app.folders.add('in');
+      final report = await t.undone(id);
+      expect(report.undone, isEmpty);
+      expect(_fixed(report), [
+        {'tool': 'run_app_action', 'calls': 1, 'unsure': 1},
+      ]);
+      expect((app.takenBack, app.folders.length), (0, 1));
+    });
+
+    test('guard: a write that threw and cannot be read back is never acted on', () async {
+      final t = await _setUp();
+      await t.vfs.write('/a.md', 'old');
+      var once = true;
+      t.vfs.afterWrite = (path) async {
+        if (!once) return;
+        once = false;
+        t.vfs.failRead = true;
+        throw StateError('gone away');
+      };
+      final id = await t.run([_write('/a.md', 'new')]);
+      t.vfs.failRead = false;
+      final report = await t.undone(id);
+      expect(report.undone, isEmpty);
+      expect(_fixed(report), [
+        {'tool': 'fs_write', 'calls': 1, 'unsure': 1},
+      ]);
+      expect(await t.text('/a.md'), 'new');
+    });
+
+    test('guard: a lesson left as who knows what is never acted on', () async {
+      final store = _FullStore()..cut = true;
+      final t = await _setUp(learning: LearningConfig(store: store));
+      final id = await t.run([
+        (
+          'save_skill',
+          {
+            'name': 'one',
+            'description': 'When the converter fails',
+            'instructions':
+                'Pass format "jpg" from the first call on, or it answers with an error.',
+          },
+        ),
+      ]);
+      final report = await t.undone(id);
+      expect(report.undone, isEmpty);
+      expect(_fixed(report), [
+        {'tool': 'save_skill', 'calls': 1, 'unsure': 1},
+      ]);
+      expect(store.list().single.content, 'Pass');
+    });
+
+    test('guard: an action begun and left to the person is never taken back', () async {
+      var finished = false;
+      var takenBack = 0;
+      final settings = createHostSettings(
+        HostSettingsDeclaration(
+          actions: [
+            HostAction(
+              id: 'pay',
+              label: 'Pay',
+              run: (_) => const HostActionOutcome.notFinished('confirm it'),
+              undo: HostActionUndo(
+                run: (_) => takenBack++,
+                state: (_) => finished ? HostUndoState.applied : HostUndoState.undone,
+              ),
+            ),
+          ],
+        ),
+      );
+      final (_, toolApproval) = _asking();
+      final t = await _setUp(tools: settings.tools, toolApproval: toolApproval);
+      final id = await t.run([
+        ('run_app_action', {'action': 'pay'}),
+      ]);
+      expect(t.tasks.undoable(id)!.items, isEmpty);
+      // The person finished it.
+      finished = true;
+      final report = await t.undone(id);
+      expect([report.undone, report.changed], everyElement(isEmpty));
+      expect(takenBack, 0);
+      // What the person finished is theirs: not one of the task.
+      expect(_fixed(report), isEmpty);
+    });
+
+    test('a store that keeps no origin still has its lessons put back', () async {
+      final store = _FullStore()..bare = true;
+      final t = await _setUp(learning: LearningConfig(store: store));
+      final id = await t.run([
+        (
+          'save_skill',
+          {
+            'name': 'one',
+            'description': 'When the converter fails',
+            'instructions':
+                'Pass format "jpg" from the first call on, or it answers with an error.',
+          },
+        ),
+      ]);
+      expect(store.list().single.origin, isNull);
+      expect(_names((await t.undone(id)).undone), ['one']);
+      expect(store.list(), isEmpty);
+    });
+
+    test("guard: a lesson that was not saved is none: the person's own stays", () async {
+      final store = _FullStore()..full = true;
+      final t = await _setUp(learning: LearningConfig(store: store));
+      const text = 'Pass format "jpg" from the first call on, or it answers with an error.';
+      final id = await t.run([
+        (
+          'save_skill',
+          {'name': 'one', 'description': 'When the converter fails', 'instructions': text},
+        ),
+      ]);
+      // The same words, saved by the person.
+      store
+        ..full = false
+        ..save(Skill(name: 'one', description: 'When the converter fails', content: text));
+      expect((await t.undone(id)).undone, isEmpty);
+      expect(store.list().length, 1);
+    });
+  });
+
+  group('what is called undoable', () {
+    test('guard: a thing whose versions are lost is not called undoable again', () async {
+      final (asked, toolApproval) = _asking();
+      final t = await _setUp(
+        toolApproval: toolApproval,
+        undo: const TaskUndoOptions(maxTaskChars: 20),
+      );
+      await t.vfs.write('/a.md', 'x' * 40);
+      // The second write would fit: the file is short by then. Its chain is lost all the same.
+      await t.run([_write('/a.md', 'short'), _write('/a.md', 'y')]);
+      expect(_told(asked), [('fs_write', null), ('fs_write', null)]);
+    });
+
+    test('guard: over the count cap: earlier promises hold, the lost thing stays lost', () async {
+      final (asked, toolApproval) = _asking();
+      final t = await _setUp(
+        toolApproval: toolApproval,
+        undo: const TaskUndoOptions(maxChanges: 1),
+      );
+      final id = await t.run([
+        _write('/a.md', 'one'),
+        _write('/b.md', 'two'),
+        _write('/b.md', 'three'),
+        _write('/a.md', 'four'),
+      ]);
+      expect([for (final r in asked) r.undoable], [true, null, null, true]);
+      final report = await t.undone(id);
+      expect(_names(report.undone), ['/a.md']);
+      expect(_names(report.lost), ['/b.md']);
+      expect(await t.gone('/a.md'), isTrue);
+      expect(await t.text('/b.md'), 'three');
+    });
+
+    test('guard: a thing whose versions expired is not called undoable again', () async {
+      final (asked, toolApproval) = _asking();
+      final t = await _setUp(
+        toolApproval: toolApproval,
+        tools: {
+          'pause': defineTool(
+            description: 'wait',
+            inputSchema: const {'type': 'object', 'properties': <String, Object?>{}},
+            execute: (_, _) async {
+              await _pause(120);
+              return 'ok';
+            },
+          ),
+        },
+        undo: const TaskUndoOptions(maxAgeMs: 60),
+      );
+      await t.run([_write('/a.md', 'one'), ('pause', {}), _write('/a.md', 'two')]);
+      expect(
+        [
+          for (final r in asked)
+            if (r.toolName == 'fs_write') r.undoable,
+        ],
+        [true, null],
+      );
+    });
+
+    test('guard: a file written in many appends stays undoable, as one change', () async {
+      final (asked, toolApproval) = _asking();
+      final t = await _setUp(
+        toolApproval: toolApproval,
+        undo: const TaskUndoOptions(maxChanges: 1, maxTaskChars: 20, maxChars: 20),
+      );
+      await t.vfs.write('/a.md', 'old words go');
+      final id = await t.run([
+        for (var i = 0; i < 5; i++) _write('/a.md', ' and more $i', {'append': true}),
+      ]);
+      expect([for (final r in asked) r.undoable], everyElement(isTrue));
+      expect((await t.text('/a.md'))!.length, greaterThan(50));
+      expect(_names(t.tasks.undoable(id)!.items), ['/a.md']);
+      expect(_names((await t.undone(id)).undone), ['/a.md']);
+      expect(await t.text('/a.md'), 'old words go');
+    });
+
+    test('guard: a write in between is not taken into the change before it', () async {
+      late _Bench t;
+      var asks = 0;
+      final (_, toolApproval) = _asking((_) async {
+        if (++asks == 2) await t.vfs.write('/a.md', 'by the person');
+      });
+      t = await _setUp(toolApproval: toolApproval);
+      await t.vfs.write('/a.md', 'old');
+      final id = await t.run([_write('/a.md', 'one'), _write('/a.md', 'two')]);
+      final report = await t.undone(id);
+      // The last step goes back; the first cannot: the person's words are in between.
+      expect(await t.text('/a.md'), 'by the person');
+      expect(_names(report.partly), ['/a.md']);
+    });
+
+    test('guard: a setting the person set in between is not taken into one change', () async {
+      final app = _App();
+      final (_, toolApproval) = _asking();
+      final t = await _setUp(
+        tools: {..._settingsOf(app).tools, 'meanwhile': _doing(() => app.theme = 'blue')},
+        toolApproval: toolApproval,
+      );
+      final id = await t.run([_set('theme', 'dark'), ('meanwhile', {}), _set('theme', 'light')]);
+      final report = await t.undone(id);
+      expect(app.theme, 'blue');
+      expect(_names(report.changed), isEmpty);
+      expect(_names(report.partly), ['Theme']);
+    });
+
+    test('guard: settings another task wrote in between are not taken into one change', () async {
+      final app = _App();
+      late _Bench t;
+      var asks = 0;
+      final (_, toolApproval) = _asking((_) async {
+        if (++asks == 2) await t.run([_set('theme', 'blue'), _set('theme', 'dark')]);
+      });
+      t = await _setUp(tools: _settingsOf(app).tools, toolApproval: toolApproval);
+      final id = await t.run([_set('theme', 'dark'), _set('theme', 'light')]);
+      final report = await t.undone(id);
+      expect(app.theme, 'dark');
+      expect(_names(report.partly), ['Theme']);
+    });
+
+    test('guard: a lesson another wrote in between is not taken into one change', () async {
+      const theirs = "The person's own words.";
+      final store = MemorySkillStore();
+      (String, Map<String, Object?>) save(String instructions) => (
+        'save_skill',
+        {'name': 'one', 'description': 'When the converter fails', 'instructions': instructions},
+      );
+      final t = await _setUp(
+        learning: LearningConfig(store: store),
+        tools: {
+          'meanwhile': _doing(
+            () => store.save(
+              Skill(name: 'one', description: 'When the converter fails', content: theirs),
+            ),
+          ),
+        },
+      );
+      final id = await t.run([
+        save('Pass format "jpg" from the first call on, or it answers with an error.'),
+        ('meanwhile', {}),
+        save('Pass format "png" from the first call on, or it answers with an error.'),
+      ]);
+      final report = await t.undone(id);
+      expect(store.list().single.content, theirs);
+      expect(_names(report.partly), ['one']);
+    });
+
+    test('guard: a setting written many times goes back step by step to before the task', () async {
+      final app = _App();
+      final (_, toolApproval) = _asking();
+      final t = await _setUp(tools: _settingsOf(app).tools, toolApproval: toolApproval);
+      final id = await t.run([_set('theme', 'dark'), _set('theme', 'blue'), _set('theme', 'dark')]);
+      expect(_names((await t.undone(id)).undone), ['Theme']);
+      expect(app.theme, 'light');
+    });
+
+    test('guard: a deletion and a write after it are one change that needs both tools', () async {
+      final t = await _setUp();
+      await t.vfs.write('/a.md', 'old');
+      final id = await t.run([
+        ('fs_delete', {'path': '/a.md'}),
+        _write('/a.md', 'new'),
+      ]);
+      expect(t.tasks.undoable(id)!.tools, containsAll(['fs_delete', 'fs_write']));
+      expect(_names((await t.undone(id)).undone), ['/a.md']);
+      expect(await t.text('/a.md'), 'old');
+    });
+  });
+
+  group("the person's own undo, and who may undo what", () {
+    test("guard: an undo that writes nothing leaves another task's record", () async {
+      final app = _App();
+      final settings = _settingsOf(app);
+      final (_, toolApproval) = _asking();
+      final t = await _setUp(tools: settings.tools, toolApproval: toolApproval);
+      final id = await t.run([_set('theme', 'dark')]);
+      // The "Undo" under an older answer, of a change that is as before already.
+      final how = await settings.undo(
+        const HostChange.setting(
+          id: 'theme',
+          label: 'Theme',
+          from: ToolChangeValue('dark'),
+          to: ToolChangeValue('blue'),
+        ),
+      );
+      expect((how, app.theme), (HostUndoResult.undone, 'dark'));
+      expect(_names((await t.undone(id)).undone), ['Theme']);
+      expect(app.theme, 'light');
+    });
+
+    test('a setting as before is said so, though a later task once wrote it', () async {
+      final app = _App();
+      final settings = _settingsOf(app);
+      final (_, toolApproval) = _asking();
+      final t = await _setUp(tools: settings.tools, toolApproval: toolApproval);
+      final first = await t.run([_set('theme', 'dark')]);
+      await t.run([_set('theme', 'blue')]);
+      // The person takes the later one back, then the earlier value by hand.
+      await settings.undo(
+        const HostChange.setting(
+          id: 'theme',
+          label: 'Theme',
+          from: ToolChangeValue('dark'),
+          to: ToolChangeValue('blue'),
+        ),
+      );
+      app.theme = 'light';
+      final report = await t.undone(first);
+      expect(_names(report.already), ['Theme']);
+      expect(report.changed, isEmpty);
+    });
+
+    test('an action as before is said so, though a later task once ran it', () async {
+      final app = _Archive();
+      final (_, toolApproval) = _asking();
+      final t = await _setUp(tools: app.settings.tools, toolApproval: toolApproval);
+      final first = await t.run([_archive()]);
+      app.folders.clear();
+      await t.run([_archive()]);
+      // The person takes the later one back.
+      await app.settings.undo(
+        const HostChange.action(
+          id: 'archive',
+          label: 'Archive',
+          input: {'folder': 'in'},
+          undoable: true,
+        ),
+      );
+      final report = await t.undone(first);
+      expect(_names(report.already), ['Archive']);
+      expect(report.changed, isEmpty);
+    });
+
+    for (final (what, steps, rule) in <(String, List<_Step>, String)>[
+      ('a file the task created is a deletion', [_write('/new.md', 'x')], 'fs_delete'),
+      (
+        'a file the task deleted is a write',
+        [
+          ('fs_delete', {'path': '/a.md'}),
+        ],
+        'fs_write',
+      ),
+    ]) {
+      test('guard: taking back $what, and needs that tool', () async {
+        final t = await _setUp();
+        await t.vfs.write('/a.md', 'old');
+        final id = await t.run(steps);
+        final answer = await _Dispatch(t.tasks, rules: {rule: ToolPermission.deny}).call(id);
+        expect(answer['undo'], isNull);
+        expect(answer['message'], 'Nothing was undone: it was not allowed.');
+        expect(t.tasks.undoable(id)!.tools, containsAll(['fs_write', 'fs_delete']));
+      });
+    }
+
+    test('guard: taking back a new lesson needs forget_skill', () async {
+      final t = await _setUp(learning: LearningConfig(store: MemorySkillStore()));
+      final id = await t.run([
+        (
+          'save_skill',
+          {
+            'name': 'one',
+            'description': 'When the converter fails',
+            'instructions':
+                'Pass format "jpg" from the first call on, or it answers with an error.',
+          },
+        ),
+      ]);
+      expect(t.tasks.undoable(id)!.tools, containsAll(['save_skill', 'forget_skill']));
+    });
+  });
+
+  group('what is told', () {
+    test('guard: two runs of one action with different inputs are two things', () async {
+      final app = _Archive();
+      final (_, toolApproval) = _asking();
+      final t = await _setUp(tools: app.settings.tools, toolApproval: toolApproval);
+      final id = await t.run([_archive('in'), _archive('out')]);
+      expect(
+        [for (final i in t.tasks.undoable(id)!.items) i.toJson()],
+        [
+          {'kind': 'action', 'name': 'Archive'},
+          {'kind': 'action', 'name': 'Archive'},
+        ],
+      );
+      expect(_names((await t.undone(id)).undone), ['Archive', 'Archive']);
+      expect(app.folders, isEmpty);
+    });
+
+    test(
+      "guard: the judge's yes says nothing of cancelling; a refusal asks what to undo",
+      () async {
+        final yes = taskUndoQuestion('The report', 'undo it').options.first;
+        expect(yes.id, 'undo');
+        expect(yes.description, isNot(contains('cancel')));
+        final no = taskUndoQuestion('The report', 'undo it').options.last;
+        expect(no.id, 'no');
+        expect(no.description, contains('to stop or cancel it'));
+        final t = await _setUp();
+        final id = await t.run([_write('/a.md', 'a')]);
+        final answer = await _Dispatch(t.tasks, decide: (_, _) => 'no').call(id);
+        expect(answer['error'], 'not-asked');
+        expect(answer['message'], endsWith('to undo this task. Ask them to say what to undo.'));
+      },
+    );
+
+    test('guard: nothing put back is not summed up as put back', () async {
+      final t = await _setUp();
+      await t.vfs.write('/a.md', 'old');
+      final id = await t.run([_write('/a.md', 'new')]);
+      await t.vfs.write('/a.md', 'by the person');
+      expect((await t.undone(id)).undone, isEmpty);
+      expect(t.tasks.get(id)!.summary, isNot(contains('Undone since')));
+    });
+
+    test('guard: undoing a new lesson leaves the files the person added to it', () async {
+      final vfs = VirtualFileSystem();
+      final t = await _setUp(learning: LearningConfig(store: VfsSkillStore(vfs)));
+      final id = await t.run([
+        (
+          'save_skill',
+          {
+            'name': 'one',
+            'description': 'When the converter fails',
+            'instructions':
+                'Pass format "jpg" from the first call on, or it answers with an error.',
+          },
+        ),
+      ]);
+      final made = await vfs.list();
+      expect(made, isNotEmpty);
+      final dir = made.first.path.substring(0, made.first.path.lastIndexOf('/'));
+      await vfs.write('$dir/notes.md', 'mine');
+      expect(_names((await t.undone(id)).undone), ['one']);
+      expect([for (final f in await vfs.list()) f.path], ['$dir/notes.md']);
+    });
+  });
+
+  group('a version that is not kept, and one that takes another in', () {
+    test('guard: a change that did not fit holds its thing until it is settled', () async {
+      final desk = UndoDesk(const TaskUndoOptions(maxTaskChars: 10, waitMs: 30));
+      final journal = desk.open('t');
+      final call = journal.begin('w', true)..record(_change('f', size: 5));
+      final big = call.record(_change('f', size: 100));
+      expect(desk.plan('t', _label).items, isEmpty);
+      expect(journal.fits(1, _change('f')), isFalse);
+      // It was not made: the earlier promise stands.
+      big.settle(UndoMade.notMade);
+      expect(_names(desk.plan('t', _label).items), ['f']);
+      expect(desk.plan('t', _label).lost, isEmpty);
+      expect(journal.fits(1, _change('f')), isTrue);
+    });
+
+    test('guard: a change that did not fit and was made lets the others of its thing go', () {
+      final desk = UndoDesk(const TaskUndoOptions(maxTaskChars: 10));
+      final journal = desk.open('t');
+      final call = journal.begin('w', true)..record(_change('f', size: 8));
+      expect(journal.fits(5), isFalse);
+      call.record(_change('f', size: 100)).settle(UndoMade.made);
+      expect(desk.plan('t', _label).items, isEmpty);
+      expect(_names(desk.plan('t', _label).lost), ['f']);
+      // What is no way back any more counts against no limit.
+      expect(journal.fits(10), isTrue);
+    });
+
+    test('guard: a change that did not fit and is still being made is not put back', () async {
+      final desk = UndoDesk(const TaskUndoOptions(maxTaskChars: 10, waitMs: 30));
+      final journal = desk.open('t');
+      final done = <String>[];
+      journal.begin('w', true)
+        ..record(_change('f', size: 5, done: done))
+        ..end(UndoCallEnd.done);
+      journal.begin('w', true).record(_change('f', size: 100));
+      final report = await desk.undo('t', _label);
+      expect(_names(report.busy), ['f']);
+      expect(done, isEmpty);
+    });
+
+    test('guard: a change is taken into one that is settled only', () {
+      final desk = UndoDesk(const TaskUndoOptions(maxChanges: 1));
+      final journal = desk.open('t');
+      final done = <String>[];
+      final first = journal.begin('w', true).record(_joins('f', done, 'one'));
+      expect(journal.fits(1, _joins('f', done, 'two')), isFalse);
+      first.settle(UndoMade.made);
+      expect(journal.fits(1, _joins('f', done, 'two')), isTrue);
+    });
+
+    test('guard: one taken into the change before it and not made leaves that as it was', () async {
+      final desk = UndoDesk(const TaskUndoOptions(maxChanges: 1));
+      final journal = desk.open('t');
+      final done = <String>[];
+      final call = journal.begin('w', true);
+      call.record(_joins('f', done, 'one')).settle(UndoMade.made);
+      call.record(_joins('f', done, 'two')).settle(UndoMade.notMade);
+      call.end(UndoCallEnd.done);
+      await desk.undo('t', _label);
+      expect(done, ['one']);
+      expect(desk.undoneOf('t')!.toJson(), {'undone': 1, 'left': 0});
+    });
+
+    test('guard: what took another in is as old as the oldest of the two', () async {
+      final desk = UndoDesk(const TaskUndoOptions(maxAgeMs: 600));
+      final journal = desk.open('t');
+      final done = <String>[];
+      final call = journal.begin('w', true);
+      call.record(_joins('f', done, 'one')).settle(UndoMade.made);
+      await _pause(400);
+      call.record(_joins('f', done, 'two')).settle(UndoMade.made);
+      await _pause(300);
+      expect(desk.plan('t', _label).items, isEmpty);
+      expect(_names(desk.plan('t', _label).lost), ['f']);
+    });
+
+    test('guard: a thing with many versions is named once and leaves room for the others', () {
+      final desk = UndoDesk(const TaskUndoOptions(maxChanges: 500));
+      final call = desk.open('t').begin('w', true);
+      for (var i = 0; i < 150; i++) {
+        call.record(_change('a'));
+      }
+      for (var i = 0; i < 100; i++) {
+        call.record(_change('f$i'));
+      }
+      call.end(UndoCallEnd.done);
+      desk.forget('t');
+      final names = _names(desk.plan('t', _label).lost);
+      expect(names.length, 101);
+      expect(names, isNot(contains('others')));
+    });
+
+    test('guard: a version that expires while another is put back is left', () async {
+      final desk = UndoDesk(const TaskUndoOptions(maxAgeMs: 500));
+      final done = <String>[];
+      desk.open('t').begin('w', true)
+        ..record(_change('old', done: done))
+        ..record(
+          UndoableChange(
+            kind: 'file',
+            name: 'slow',
+            size: 1,
+            undo: () async {
+              await _pause(700);
+              return UndoOutcome.undone;
+            },
+          ),
+        )
+        ..end(UndoCallEnd.done);
+      final report = await desk.undo('t', _label);
+      expect(done, isEmpty);
+      expect(_names(report.lost), ['old']);
+    });
+
+    test(
+      'guard: a change that did not fit is waited for in a call that declared nothing',
+      () async {
+        final desk = UndoDesk(const TaskUndoOptions(maxTaskChars: 10, waitMs: 30));
+        desk.open('t').begin('w', false).record(_change('f', size: 100));
+        expect(_names((await desk.undo('t', _label)).busy), ['f']);
+      },
+    );
+
+    test('guard: what a failed call says nothing of is never taken back', () async {
+      final desk = UndoDesk();
+      final done = <String>[];
+      desk.open('t').begin('w', true)
+        ..record(_change('f', done: done))
+        ..end(UndoCallEnd.failed);
+      final report = await desk.undo('t', _label);
+      expect(done, isEmpty);
+      expect(_unsure(report), [1]);
+    });
+
+    test('guard: what a change taken in needed counts for the one that takes it', () {
+      final desk = UndoDesk();
+      final journal = desk.open('t');
+      final done = <String>[];
+      journal.begin('first', true).record(_joins('f', done, 'one')).settle(UndoMade.made);
+      expect(journal.fits(1, _joins('f', done, 'two')), isTrue);
+      expect(journal.fits(1, _joins('f', done, 'two'), (tool) => tool == 'first'), isFalse);
+    });
+
+    test("guard: a task's own later change leaves what looks as before as before", () async {
+      final desk = UndoDesk();
+      desk.open('t').begin('w', true)
+        ..record(_change('a', how: UndoOutcome.already))
+        ..record(_change('a', how: UndoOutcome.changed))
+        ..record(_change('b'))
+        ..end(UndoCallEnd.done);
+      await desk.undo('t', _label);
+      // Of `a` one version is let go of as it is, the other is still there to be judged.
+      expect(desk.undoneOf('t')!.toJson(), {'undone': 1, 'left': 1});
+    });
+
+    test('guard: a way back that takes a tool the run refuses is none', () {
+      final desk = UndoDesk();
+      final journal = desk.open('t');
+      const made = UndoSubject(kind: 'file', name: 'f', inverse: 'fs_delete');
+      expect(journal.fits(1, made), isTrue);
+      expect(journal.fits(1, made, (tool) => tool == 'fs_delete'), isFalse);
+      expect(journal.fits(1, made, (tool) => tool == 'fs_write'), isTrue);
+    });
+
+    for (final (what, fails) in [('says nothing was changed', false), ('throws', true)]) {
+      test('guard: a change its tool does not settle and that $what is never undone', () async {
+        var takenBack = 0;
+        final tool = withConsentEveryTime(
+          defineTool(
+            description: 'c',
+            inputSchema: const {'type': 'object', 'additionalProperties': true},
+            execute: (_, _) => 'not asked',
+          ),
+          ConsentEveryTime(
+            (input, records) async => ConsentAsk(
+              change: const ToolChangeView(kind: 'setting', id: 'x', label: 'X'),
+              key: 'x',
+              back: _thing('X', () {
+                takenBack++;
+                return UndoOutcome.undone;
+              }),
+              apply: (doing) {
+                doing();
+                if (fails) throw StateError('half way');
+                return {'changed': false};
+              },
+            ),
+          ),
+        );
+        final (_, toolApproval) = _asking();
+        final t = await _setUp(tools: {'change_x': tool}, toolApproval: toolApproval);
+        final id = await t.run([('change_x', <String, Object?>{})]);
+        final report = await t.undone(id);
+        expect(report.undone, isEmpty);
+        expect(takenBack, 0);
+        expect(_unsure(report), [1]);
+      });
+    }
+
+    test('guard: the file tools are judged by the names they are mounted under', () async {
+      final vfs = _Vfs();
+      final made = createFileTools(vfs);
+      const rules = {'drop': ToolPermission.deny};
+      final (asked, toolApproval) = _asking(null, rules);
+      final t = await _setUp(
+        vfs: vfs,
+        fileTools: false,
+        tools: {'keep': made['fs_write']!, 'drop': made['fs_delete']!},
+        toolApproval: toolApproval,
+      );
+      final id = await t.run([
+        ('keep', {'path': '/new.md', 'content': 'n'}),
+      ]);
+      expect(_told(asked), [('keep', null)]);
+      final plan = t.tasks.undoable(id, (tool) => tool == 'drop')!;
+      expect(plan.items, isEmpty);
+      expect(_names(plan.denied), ['/new.md']);
+      expect(t.tasks.undoable(id)!.tools, unorderedEquals(['keep', 'drop']));
+    });
+
+    test('guard: a file run_js made takes the delete tool as it is mounted', () async {
+      final vfs = _Vfs();
+      final made = createFileTools(vfs);
+      final (_, toolApproval) = _asking();
+      final t = await _setUp(
+        vfs: vfs,
+        fileTools: false,
+        tools: {'keep': made['fs_write']!, 'drop': made['fs_delete']!},
+        toolApproval: toolApproval,
+        sandbox: const SandboxConfig(worker: _worker),
+      );
+      final id = await t.run([
+        (
+          'run_js',
+          {
+            'code': jsonEncode([
+              ['/new.md', 'n'],
+            ]),
+          },
+        ),
+      ]);
+      expect(await t.text('/new.md'), 'n');
+      expect(t.tasks.undoable(id)!.tools, contains('drop'));
+      expect(_names(t.tasks.undoable(id, (tool) => tool == 'drop')!.denied), ['/new.md']);
+    });
+
+    test('guard: a path no file can have is not called undoable', () async {
+      final (asked, toolApproval) = _asking();
+      final t = await _setUp(toolApproval: toolApproval);
+      await t.run([_write('../out.md', 'a')]);
+      expect(_told(asked), [('fs_write', null)]);
+    });
+  });
+
+  group('a change that failed is not one of the task', () {
+    test('guard: a write whose time was never seen is not taken for what is there', () async {
+      final t = await _setUp();
+      await t.vfs.write('/a.md', 'old');
+      // The read that would tell when it was written fails.
+      t.vfs.afterWrite = (_) async => t.vfs.failRead = true;
+      final id = await t.run([_write('/a.md', 'new')]);
+      t.vfs
+        ..afterWrite = null
+        ..failRead = false;
+      expect(_names((await t.undone(id)).changed), ['/a.md']);
+      expect(await t.text('/a.md'), 'new');
+    });
+
+    for (final (what, then, unsure) in [
+      ('threw after the file was gone', () => throw StateError('late'), [1]),
+      ('found nothing to delete', () => false, <int>[]),
+    ]) {
+      test('guard: a deletion that $what does not bring the file back', () async {
+        final t = await _setUp();
+        await t.vfs.write('/a.md', 'mine');
+        t.vfs.afterDelete = then;
+        final id = await t.run([
+          ('fs_delete', {'path': '/a.md'}),
+        ]);
+        t.vfs.afterDelete = null;
+        final report = await t.undone(id);
+        expect(report.undone, isEmpty);
+        expect(await t.gone('/a.md'), isTrue);
+        expect(_unsure(report), unsure);
+      });
+    }
+
+    for (final (what, threwAfter, unsure) in [
+      ('failed', false, <int>[]),
+      ('threw after the lesson was gone', true, [1]),
+    ]) {
+      test('guard: a removal of a lesson that $what does not bring it back', () async {
+        final store = _HookStore();
+        final t = await _setUp(learning: LearningConfig(store: store));
+        await t.run([_lesson('one')]);
+        if (threwAfter) {
+          store.afterRemove = () => throw StateError('late');
+        } else {
+          store.deaf = true;
+        }
+        final id = await t.run([_forget('one')]);
+        store
+          ..afterRemove = null
+          ..deaf = false;
+        // The person removes it themselves.
+        await store.remove('one');
+        final report = await t.undone(id);
+        expect(store.list(), isEmpty);
+        expect(report.undone, isEmpty);
+        expect(_unsure(report), unsure);
+      });
+    }
+
+    test('guard: a removal of a lesson that found nothing does not bring it back', () async {
+      final store = _HookStore();
+      final t = await _setUp(learning: LearningConfig(store: store));
+      await t.run([_lesson('one')]);
+      store.missed = true;
+      final id = await t.run([_forget('one')]);
+      store.missed = false;
+      await store.remove('one');
+      expect((await t.undone(id)).undone, isEmpty);
+      expect(store.list(), isEmpty);
+    });
+
+    test('guard: a lesson whose write failed, from a store that cannot be read after', () async {
+      final store = _Gone();
+      final t = await _setUp(learning: LearningConfig(store: store));
+      store.breaks = true;
+      final id = await t.run([_lesson('one')]);
+      store.breaks = false;
+      final report = await t.undone(id);
+      expect(report.undone, isEmpty);
+      expect(_unsure(report), [1]);
+    });
+
+    for (final (what, outcome) in [
+      ('is left to the person', () => const HostActionOutcome.notFinished('confirm it')),
+      ('fails and is not done', () => throw StateError('no line')),
+    ]) {
+      test('guard: an action that $what holds no earlier one back', () async {
+        var on = false;
+        HostActionOutcome Function()? instead;
+        final settings = createHostSettings(
+          HostSettingsDeclaration(
+            actions: [
+              HostAction(
+                id: 'pin',
+                label: 'Pin',
+                run: (_) {
+                  final own = instead;
+                  if (own != null) return own();
+                  on = true;
+                  return const HostActionOutcome.done();
+                },
+                undo: HostActionUndo(
+                  run: (_) => on = false,
+                  state: (_) => on ? HostUndoState.applied : HostUndoState.undone,
+                ),
+              ),
+            ],
+          ),
+        );
+        final (_, toolApproval) = _asking();
+        final t = await _setUp(tools: settings.tools, toolApproval: toolApproval);
+        const pin = ('run_app_action', <String, Object?>{'action': 'pin'});
+        final first = await t.run([pin]);
+        on = false;
+        instead = outcome;
+        await t.run([pin]);
+        // Done again by the person: still the first task's to take back.
+        on = true;
+        expect(_names((await t.undone(first)).undone), ['Pin']);
+        expect(on, isFalse);
+      });
+    }
+
+    test('guard: a value the person sets back while undo reads it is not counted', () async {
+      var theme = 'light';
+      int? reads;
+      final settings = createHostSettings(
+        HostSettingsDeclaration(
+          settings: [
+            HostSetting.choice(
+              id: 'theme',
+              label: 'Theme',
+              description: 'theme',
+              choices: () => const [HostChoice('light', 'light'), HostChoice('dark', 'dark')],
+              read: () {
+                // The second read of the undo finds the earlier value.
+                if (reads != null && (reads = reads! + 1) == 2) theme = 'light';
+                return theme;
+              },
+              write: (value) => theme = value,
+            ),
+          ],
+        ),
+      );
+      final (_, toolApproval) = _asking();
+      final t = await _setUp(tools: settings.tools, toolApproval: toolApproval);
+      final id = await t.run([_set('theme', 'dark')]);
+      reads = 0;
+      final report = await t.undone(id);
+      expect(report.undone, isEmpty);
+      expect(_names(report.already), ['Theme']);
+    });
+
+    test('guard: a file whose earlier version expired is not called undoable again', () async {
+      var cards = 0;
+      // The versions age while the second write is asked about.
+      final (asked, toolApproval) = _asking((_) async {
+        if (++cards == 2) await _pause(700);
+      });
+      final t = await _setUp(
+        toolApproval: toolApproval,
+        undo: const TaskUndoOptions(maxAgeMs: 500),
+      );
+      final id = await t.run([
+        _write('/a.md', 'one'),
+        _write('/a.md', 'one+'),
+        _write('/a.md', 'two'),
+      ]);
+      expect([for (final r in asked) r.undoable], [true, true, null]);
+      final report = await t.undone(id);
+      expect(report.undone, isEmpty);
+      expect(_names(report.lost), ['/a.md']);
+    });
+  });
+
+  group('what putting back takes', () {
+    test('guard: a file the task made is not deleted where deleting is refused', () async {
+      const rules = {'fs_delete': ToolPermission.deny};
+      final (asked, toolApproval) = _asking(null, rules);
+      final t = await _setUp(toolApproval: toolApproval);
+      await t.vfs.write('/a.md', 'old');
+      final id = await t.run([_write('/new.md', 'n'), _write('/a.md', 'new')]);
+      expect(_told(asked), [('fs_write', null), ('fs_write', true)]);
+      final answer = await _Dispatch(
+        t.tasks,
+        rules: rules,
+        mode: () => ToolApprovalMode.autopilot,
+      ).call(id);
+      expect(answer['undo'], {
+        'undone': ['| file /a.md'],
+        'denied': ['| file /new.md'],
+      });
+      expect(answer['message'], contains('the rules here do not allow what it takes: 1 thing'));
+      expect(await t.text('/new.md'), 'n');
+      expect(await t.text('/a.md'), 'old');
+    });
+
+    for (final (what, step, rule) in [
+      ('deleting a file the task made', _write('/new.md', 'n'), 'fs_delete'),
+      (
+        'writing a deleted file again',
+        ('fs_delete', <String, Object?>{'path': '/a.md'}),
+        'fs_write',
+      ),
+    ]) {
+      test('guard: where all of it takes $what and that is refused, nothing is undone', () async {
+        final rules = {rule: ToolPermission.deny};
+        final (asked, toolApproval) = _asking(null, rules);
+        final t = await _setUp(toolApproval: toolApproval);
+        await t.vfs.write('/a.md', 'old');
+        final id = await t.run([step]);
+        expect([for (final r in asked) r.undoable], [null]);
+        final before = [for (final f in await t.vfs.list()) f.path];
+        final call = _Dispatch(t.tasks, rules: rules, mode: () => ToolApprovalMode.autopilot);
+        final answer = await call.call(id);
+        expect(answer['error'], 'not-allowed');
+        expect([for (final f in await t.vfs.list()) f.path], before);
+        expect(call.asked, isEmpty);
+      });
+    }
+
+    for (final (step, rule) in [
+      (_lesson('fresh'), 'forget_skill'),
+      (_forget('kept'), 'save_skill'),
+    ]) {
+      test('guard: a lesson is not taken back with $rule refused', () async {
+        final store = MemorySkillStore()..save(_kept('kept'));
+        final rules = {rule: ToolPermission.deny};
+        final (asked, toolApproval) = _asking(null, rules);
+        final t = await _setUp(
+          toolApproval: toolApproval,
+          learning: LearningConfig(store: store),
+        );
+        final id = await t.run([step]);
+        expect([for (final r in asked) r.undoable], [null]);
+        final before = [for (final s in store.list()) s.name];
+        final answer = await _Dispatch(
+          t.tasks,
+          rules: rules,
+          mode: () => ToolApprovalMode.autopilot,
+        ).call(id);
+        expect(answer['error'], 'not-allowed');
+        expect([for (final s in store.list()) s.name], before);
+      });
+    }
+
+    test('guard: putting back asks where the rules ask for the tool of its kind', () async {
+      const rules = {'fs_delete': ToolPermission.ask};
+      final t = await _setUp();
+      final id = await t.run([_write('/new.md', 'n')]);
+      final call = _Dispatch(t.tasks, rules: rules, mode: () => ToolApprovalMode.autopilot);
+      await call.call(id);
+      expect(call.asked.length, 1);
+      expect(await t.gone('/new.md'), isTrue);
+    });
+  });
+
+  group('lessons of other stores', () {
+    Future<(_Bench, VirtualFileSystem, Future<String> Function())> inFiles([
+      ToolApprovalConfig? toolApproval,
+    ]) async {
+      final files = VirtualFileSystem();
+      final t = await _setUp(
+        learning: LearningConfig(store: VfsSkillStore(files)),
+        toolApproval: toolApproval,
+      );
+      Future<String> addLine() async {
+        const path = '/skills/one/SKILL.md';
+        final text = (await files.read(
+          path,
+        ))!.content.replaceFirst('\n---\n', '\ntags: mine\n---\n');
+        await files.write(path, text);
+        return text;
+      }
+
+      return (t, files, addLine);
+    }
+
+    test('guard: a lesson the person added their own lines to is left as it is', () async {
+      final (t, files, addLine) = await inFiles();
+      final id = await t.run([_lesson('one')]);
+      final mine = await addLine();
+      expect(_names((await t.undone(id)).changed), ['one']);
+      expect((await files.read('/skills/one/SKILL.md'))?.content, mine);
+    });
+
+    for (final step in [_lesson('one', 'anew'), _forget('one')]) {
+      test("guard: ${step.$1} of a lesson with the person's own lines is not undoable", () async {
+        final (asked, toolApproval) = _asking();
+        final (t, _, addLine) = await inFiles(toolApproval);
+        await t.run([_lesson('one')]);
+        await addLine();
+        final id = await t.run([step]);
+        expect(asked.last.undoable, isNull);
+        final report = await t.undone(id);
+        expect(report.undone, isEmpty);
+        expect(_names(report.lost), ['one']);
+      });
+    }
+
+    test('a rewritten lesson of a store that keeps its files through a save', () async {
+      const files = [SkillFile(path: 'notes.md', content: 'mine')];
+      final store = _Keeping(files)..save(_kept('one', files));
+      final t = await _setUp(learning: LearningConfig(store: store));
+      final id = await t.run([_lesson('one', 'anew')]);
+      expect(_names((await t.undone(id)).undone), ['one']);
+      expect(store.list().single.content, _kept('one').content);
+    });
+  });
+
+  group('with no board that keeps versions', () {
+    test('guard: changes nobody records do not wait for one another', () async {
+      final turns = RecordedTurns();
+      final began = <int>[];
+      final release = Completer<void>();
+      Future<void> change(int n, {bool recorded = false}) => turns.run('k', recorded, () async {
+        began.add(n);
+        await release.future;
+      });
+      final all = [change(1), change(2), change(3, recorded: true), change(4)];
+      await _pause(10);
+      // The recorded one waits for those before it; what comes after it waits for it.
+      expect(began, [1, 2]);
+      release.complete();
+      await Future.wait(all);
+      expect(began, [1, 2, 3, 4]);
+    });
+
+    test("guard: the person's own undos run as they always did", () async {
+      final app = _App();
+      final settings = _settingsOf(app);
+      app
+        ..theme = 'dark'
+        ..on = true;
+      final began = <String>[];
+      final release = Completer<void>();
+      app.writeTheme = (value) async {
+        began.add(value);
+        await release.future;
+        app.theme = value;
+      };
+      const change = HostChange.setting(
+        id: 'theme',
+        label: 'Theme',
+        from: ToolChangeValue('light'),
+        to: ToolChangeValue('dark'),
+      );
+      final all = [settings.undo(change), settings.undo(change)];
+      await _pause(10);
+      expect(began, ['light', 'light']);
+      release.complete();
+      await Future.wait(all);
+    });
+  });
 }
+
+_Step _lesson(String name, [String more = '']) => (
+  'save_skill',
+  {
+    'name': name,
+    'description': 'When the converter fails $more'.trim(),
+    'instructions': 'Pass format "jpg" from the first call on, or it answers with an error. $more',
+  },
+);
+_Step _forget(String name) => ('forget_skill', {'name': name});
+
+Skill _kept(String name, [List<SkillFile>? files]) => Skill(
+  name: name,
+  description: 'When it was saved before',
+  content: 'Pass format "jpg" from the first call on. Saved before.',
+  files: files,
+  origin: const SkillOrigin(at: 1, revision: 1),
+);
+
+List<int> _unsure(TaskUndoReport report) => [for (final x in report.irreversible) x.unsure];
 
 /// A run that goes until it is stopped.
 class _StandInPlain implements TaskAgent {
@@ -3121,6 +4432,44 @@ class _StandInPlain implements TaskAgent {
   }
 }
 
+/// A notebook whose save fails, and cannot be read from then on, while [breaks].
+class _Gone extends MemorySkillStore {
+  bool breaks = false;
+  bool _broken = false;
+
+  @override
+  List<Skill> list() {
+    if (breaks && _broken) throw StateError('no store');
+    return super.list();
+  }
+
+  @override
+  void save(Skill skill) {
+    if (breaks) {
+      _broken = true;
+      throw StateError('no');
+    }
+    super.save(skill);
+  }
+}
+
+/// A notebook that keeps a lesson's own files through a save.
+class _Keeping extends MemorySkillStore {
+  _Keeping(this.files);
+  final List<SkillFile> files;
+
+  @override
+  void save(Skill skill) => super.save(
+    Skill(
+      name: skill.name,
+      description: skill.description,
+      content: skill.content,
+      files: files,
+      origin: skill.origin,
+    ),
+  );
+}
+
 /// A notebook whose list cannot be read while [deaf].
 class _DeafStore extends MemorySkillStore {
   bool deaf = false;
@@ -3129,5 +4478,37 @@ class _DeafStore extends MemorySkillStore {
   List<Skill> list() {
     if (deaf) throw StateError('no store');
     return super.list();
+  }
+}
+
+class _FullStore extends MemorySkillStore {
+  /// A save stores nothing and throws.
+  bool full = false;
+
+  /// A save stores a part and throws.
+  bool cut = false;
+
+  /// A store that keeps no record of where a lesson came from.
+  bool bare = false;
+
+  @override
+  void save(Skill skill) {
+    if (full) throw StateError('full');
+    if (cut) {
+      super.save(
+        Skill(
+          name: skill.name,
+          description: skill.description,
+          content: 'Pass',
+          origin: skill.origin,
+        ),
+      );
+      throw StateError('cut');
+    }
+    super.save(
+      bare
+          ? Skill(name: skill.name, description: skill.description, content: skill.content)
+          : skill,
+    );
   }
 }

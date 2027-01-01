@@ -4,7 +4,7 @@
 
 import 'dart:async';
 
-import '../agent/task_undo_shared.dart' show UndoOutcome;
+import '../agent/task_undo_shared.dart' show UndoRecord, UndoableChange;
 import '../json.dart';
 import 'tool.dart';
 
@@ -98,20 +98,6 @@ class ConsentAnswer extends ConsentPrepared {
   final Object? answer;
 }
 
-/// What changes, known before it is made: what a task's undo journal is told. Without [undo] it
-/// cannot be undone.
-class ConsentBack {
-  const ConsentBack({required this.kind, required this.name, required this.size, this.undo});
-
-  /// `'setting'` or `'action'`.
-  final String kind;
-  final String name;
-
-  /// Characters held to undo it.
-  final int size;
-  final Future<UndoOutcome> Function()? undo;
-}
-
 /// A change to put to the person.
 class ConsentAsk extends ConsentPrepared {
   const ConsentAsk({
@@ -125,11 +111,14 @@ class ConsentAsk extends ConsentPrepared {
   /// The identity of this change: a refusal of it is remembered for the run.
   final String key;
 
-  /// Once a person allowed it. Calls `doing` right before it asks the app to change anything.
-  /// Answers with the call's result: `changed: true` when the change was made.
-  final FutureOr<Object?> Function(void Function() doing) apply;
+  /// Once a person allowed it. Calls `doing` right before it asks the app to change anything, and
+  /// says with what comes back how that went. Answers with the call's result: `changed: true` when
+  /// the change was made.
+  final FutureOr<Object?> Function(UndoRecord? Function() doing) apply;
 
-  final ConsentBack back;
+  /// The change with its way back, for a task's undo journal: known before it is made. Null: it
+  /// cannot be undone.
+  final UndoableChange? back;
 }
 
 /// How a tool that is asked every time runs (`createHostSettings` builds them). The agent's gate

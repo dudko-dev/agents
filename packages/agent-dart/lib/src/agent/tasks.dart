@@ -371,17 +371,22 @@ class TaskBoard {
   bool get keepsUndo => _desk != null;
 
   /// What [undo] would try, for a consent card. Null: no such task, or no `undo`.
-  TaskUndoPlan? undoable(String id) {
+  TaskUndoPlan? undoable(String id, [bool Function(String tool)? denies]) {
     final t = _tasks[id];
-    return t == null ? null : _desk?.plan(id, (tool) => t.labels[tool]);
+    return t == null ? null : _desk?.plan(id, (tool) => t.labels[tool], denies);
   }
 
   /// Put back what the task changed, the last change first; one that still goes is stopped first
   /// and waited for. Only its own changes: what the person or another task changed since is left as
   /// it is and reported. A second undo does nothing twice. Nobody is asked here: ask the person
   /// first, and give the [plan] you showed them ([undoable]): what was written since is then left,
-  /// and said so. Null: no such task, or no `undo`.
-  Future<TaskUndoReport?> undo(String id, [TaskUndoPlan? plan]) async {
+  /// and said so. Null: no such task, or no `undo`. [denies] as in [undoable]: left alone and
+  /// reported.
+  Future<TaskUndoReport?> undo(
+    String id, [
+    TaskUndoPlan? plan,
+    bool Function(String tool)? denies,
+  ]) async {
     final t = _tasks[id];
     final desk = _desk;
     if (t == null || desk == null) return null;
@@ -389,7 +394,7 @@ class TaskBoard {
     try {
       stop(id);
       await t.settled.future;
-      final report = await desk.undo(id, (tool) => t.labels[tool], plan?.upTo);
+      final report = await desk.undo(id, (tool) => t.labels[tool], plan?.upTo, denies);
       _changed(t);
       return report;
     } finally {

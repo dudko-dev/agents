@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent/host_settings.dart';
+import 'package:dudko_agent/src/tools/consent_mark.dart';
 import 'package:test/test.dart';
 
 import 'helpers/scripted_openai.dart';
@@ -240,5 +241,48 @@ void main() {
       jsonEncode([sent['events'], sent['dispatcher']]),
       isNot(matches(RegExp('undoable|task_undo'))),
     );
+  });
+
+  // No board of this file keeps versions, so nothing here is numbered or queued.
+  test('off: a write of a setting that never ends holds back no other', () async {
+    var theme = 'light';
+    final writing = Completer<void>();
+    final release = Completer<void>();
+    final settings = createHostSettings(
+      HostSettingsDeclaration(
+        settings: [
+          HostSetting.choice(
+            id: 'theme',
+            label: 'Theme',
+            choices: () => const [
+              HostChoice('light', 'light'),
+              HostChoice('dark', 'dark'),
+              HostChoice('blue', 'blue'),
+            ],
+            read: () => theme,
+            write: (value) {
+              if (value != 'blue') {
+                theme = value;
+                return null;
+              }
+              writing.complete();
+              return release.future;
+            },
+          ),
+        ],
+      ),
+    );
+    final consent = consentEveryTimeOf(settings.tools['set_app_setting']!)!;
+    Future<Object?> set(String value) async {
+      final asked = await consent.prepare({'setting': 'theme', 'value': value}, false);
+      return (asked as ConsentAsk).apply(() => null);
+    }
+
+    final hung = set('blue');
+    await writing.future;
+    await set('dark').timeout(const Duration(seconds: 2));
+    expect(theme, 'dark');
+    release.complete();
+    await hung;
   });
 }

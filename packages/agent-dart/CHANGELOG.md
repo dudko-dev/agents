@@ -13,9 +13,11 @@
   versions go. `createTaskDispatcher(undo: TaskDispatcherUndo(...))` adds the tool `task_undo`,
   which acts only on the person's own words of the turn, under the chat's approval mode and rules.
   A consent request and its event say `undoable: true` when the call can be undone.
-  `TaskInfo.undone` is the count once a task was undone. With the option off nothing changes: no
-  journal, no tool, the same prompts. A write of one app setting and `HostSettings.undo` of it now
-  run one after the other.
+  `TaskInfo.undone` is the count once something of a task was put back. A change that failed is not
+  put back (a tool says how one came out: `UndoRecord.settle`); several changes of one file with
+  nothing written in between are one way back; and an undo needs the permission of the tool its way
+  back amounts to - what the rules refuse is left and reported as `denied`. With the option off
+  nothing changes: no journal, no tool, the same prompts.
 
 ## 0.3.5
 

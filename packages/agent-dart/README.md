@@ -758,6 +758,7 @@ final board = createTaskBoard(agent: () => agent, undo: true);
 board.undoable(id);        // what would be put back, and what cannot be: for your consent card
 await board.undo(id);      // stop it if it goes, then put back, the last change first
 board.forgetUndo(id);      // the chat was deleted: let the saved versions go
+board.forgetUndo();        // of every task
 ```
 
 **What can be undone.** Only what a tool says it can, and saved before it changed it:
@@ -790,7 +791,7 @@ final rename = withUndo(
     execute: (input, options) async {
       final {'id': String id, 'title': String title} = input as Map;
       final before = await cards.titleOf(id);
-      toolUndoOf(options)?.record(
+      final record = toolUndoOf(options)?.record(
         UndoableChange(
           kind: 'other',
           name: 'card $id',
@@ -803,7 +804,12 @@ final rename = withUndo(
           },
         ),
       );
-      await cards.rename(id, title);
+      try {
+        await cards.rename(id, title);
+      } catch (_) {
+        record?.settle(UndoMade.unknown); // UndoMade.notMade when you know it was not
+        rethrow;
+      }
       return 'renamed';
     },
   ),
@@ -813,42 +819,67 @@ final rename = withUndo(
 
 The mark is a promise: a change the tool makes and does not record is taken as not made.
 
+**Say what came of it.** `record` answers with an `UndoRecord`, whose `settle(UndoMade.made |
+notMade | unknown)` takes the first word. A change that was not made is dropped. One that may or may
+not have been made is never put back: the report says it may have taken effect. A change that nothing
+was said about counts as made when the call ended well, and as unknown when it failed.
+
+More fields of a change, all optional: `key` (what tells two things of one name apart; `name` is what
+the person reads), `inverse` (the name of the tool whose kind of change `undo` makes - deleting what
+the task created is `fs_delete`'s; the rules for it apply to putting back) and `join` (one way back
+for this change and the task's earlier one of the same thing, answering null when someone changed it
+in between: then the two take one place under the limits).
+
 **Said before the call.** Where a person is asked about a call, `ToolApprovalRequest.undoable` (and
 the `tool.approval-requested` event) is `true` when it can be undone, and absent when it cannot -
-also when the earlier version does not fit the limits. A host that runs some writes without asking
-because they can be taken back decides by this field. A call that was allowed as undoable and no
-longer can be by the time it runs fails with nothing done. In a task that keeps undo, a setting
-whose earlier value its own rules would refuse now is not said to be undoable, and neither is an app
-action whose `undo.state` already says `applied` (or cannot be read): what was there before the task
-is not the task's to take away. An action that turns out to be done by the time the person allows it
-is not run.
+also when the earlier version does not fit the limits, when an earlier version of the same thing was
+not kept (it did not fit, expired, or was the 201st), and when putting it back takes a tool that the
+rules refuse. A lesson whose `SKILL.md` a person added their own lines to cannot be put back word for
+word, so a change of it is not undoable either. A host that runs some writes without asking because
+they can be taken back decides by this field. A call that was allowed as undoable and no longer can
+be by the time it runs fails with nothing done. In a task that keeps undo, a setting whose earlier
+value its own rules would refuse now is not said to be undoable, and neither is an app action whose
+`undo.state` already says `applied` (or cannot be read): what was there before the task is not the
+task's to take away. An action that turns out to be done by the time the person allows it is not run.
 
 **The answer** (`TaskUndoReport`) is built from what was found and done, by no model: `undone`,
 `already` (as before), `partly` (some of a thing's changes went back and others did not: it is
 neither as before the task nor as the task left it), `changed` (not as the task left it - changed
 since by the person or another task, or the task's write failed: left as it is. What looks as before
-only because a later task changed it is `changed` too, and is judged again once that task is
-undone), `busy` (a call of the task is still changing it, because its tool does not heed the stop,
-or wrote to it after the plan was read: left alone, ask again), `unavailable`, `failed` (another
-`undo` tries again), `lost` (there is no saved version to go back to: the thing is left as it is,
-and an older version of it is not put in its place), `irreversible`, and `before` (put back by an
-earlier undo, not touched again).
-`renderTaskUndo(report)` says it in English. The task's `summary` and `TaskInfo.undone` say it too.
-A setting or an action of the app that failed half way is in the report as well.
+only because a later task changed it is `changed` too, and is judged again once that task is undone),
+`busy` (a call of the task is still changing it, because its tool does not heed the stop, or wrote to
+it after the plan was read: left alone, ask again), `denied` (putting it back takes a tool that the
+rules refuse: left as it is), `unavailable`, `failed` (another `undo` tries again), `lost` (there is
+no saved version to go back to: the thing is left as it is, and an older version of it is not put in
+its place), `irreversible`, and `before` (put back by an earlier undo, not touched again).
+`renderTaskUndo(report)` says it in English. The task's `summary` and `TaskInfo.undone` say it too; a
+task of which nothing was put back has no `undone`. Two runs of one app action with different inputs
+are two things of one name.
+
+**Only what the task did.** A change that failed is not put back: a write that threw and left the file
+as it was, an app action that did not run or is `notFinished`, a deletion or a removal that failed.
+Where it is not known whether it happened (the state cannot be read), it is reported among
+`irreversible` as perhaps done, and nothing is touched. Several changes a task makes to one file with
+nothing written in between - a long file written in parts - are kept as one way back: the version
+before the first, compared with what the task left last.
 
 A setting is told by its value and by the agent's own writes of it: one that a later task has set is
 not taken back by an earlier one, even to the same value. An app action is the latest run's: only the
 last run of it with the same input is taken back. The program keeps that history, whichever
 `createHostSettings` call made the tools, and `HostSettings.undo` (the "Undo" under an answer) counts
-in it; a write of a setting and an undo of it run one after the other. The person picking that same
-value again in the app looks no different, so it is taken back with the task.
+in it when it had something to write. It waits for no write of a task. While a task keeps versions, a
+write of a setting and a task's undo of it run one after the other. The person picking that same value
+again in the app looks no different, so it is taken back with the task.
 
 **Limits.** In memory only: once the app is closed nothing can be undone. 8 000 000 characters of
-saved versions a task, 24 000 000 in all, 200 changes a task, 24 hours; a finished task the board
+saved versions a task (the version before each thing's first change), 24 000 000 in all, 200 changes a task, 24 hours; a finished task the board
 drops (`keepFinished`) takes its versions with it. An undo waits `waitMs` (10 seconds) for a call
 that is still going. Saved versions are in no event, log, checkpoint, model request or report.
 `board.undo` asks nobody: ask the person first, and give it the plan you showed
-(`board.undo(id, board.undoable(id))`), so that nothing written after that is taken back unseen.
+(`board.undo(id, board.undoable(id))`), so that nothing written after that is taken back unseen. It
+knows no rules either: a host with `deny` rules passes them to both, as `bool denies(String tool)` -
+`board.undoable(id, denies)` lists what they keep in `plan.denied`, and `board.undo(id, plan, denies)`
+leaves those as they are (the dispatcher does this itself).
 
 ### `task_undo` for the dispatcher
 
@@ -876,12 +907,14 @@ A yes is dropped when the person has said more, or a new turn has begun, while t
 task, unless the judge says they ask for several: a second `task_undo` for another task is refused,
 and a task already taken back in the turn stays in front of the judge. `turn` (a text or a number)
 is what tells one turn from the next: without it nothing is undone. Then the chat's mode and rules
-apply, as to any change: the strictest of what `task_undo` and each tool whose change is taken back
-need (a file that `run_js` wrote needs `fs_write` too). A setting or an action of the app is asked
-about every time, on autopilot too, as making the change was. If a task does not end within
-`stopWaitMs`, nothing is undone and the model is told to say so. A refusal after the task was
-stopped for the undo says that it was stopped. Without `undo` the dispatcher has no such tool and
-its prompt is unchanged.
+apply, as to any change: the strictest of what `task_undo`, each tool whose change is taken back
+and each tool whose kind of change putting it back makes need (a file that `run_js` wrote needs
+`fs_write` too, and deleting a file that the task created needs `fs_delete`). What a `deny` rule
+refuses is left as it is and reported as `denied`; the rest is put back, and when all of it is refused
+nothing is done. A setting or an action of the app is asked about every time, on autopilot too, as
+making the change was. If a task does not end within `stopWaitMs`, nothing is undone and the model is
+told to say so. A refusal after the task was stopped for the undo says that it was stopped. Without
+`undo` the dispatcher has no such tool and its prompt is unchanged.
 
 A thing changed since is never overwritten. What an undo cannot do: take back what has left the
 device (a mail, a request to a server), keep a person's own save made in the very instant a file is
@@ -1124,7 +1157,10 @@ Every feature of the browser core is here, or has an analogue below.
   and so does a loop whose model says nothing and holds signed thinking.
 - **Undo's expiry has no timer**: a saved version older than `maxAgeMs` is let go of the next
   time the board or its journal is used (a timer would keep a command-line program running for as
-  long as a version is held), so it may stay in memory longer; it is never used past its age.
+  long as a version is held), so it may stay in memory longer; it is never used past its age. A
+  board that is thrown away takes its versions with it: there is nothing to dispose.
+- **Undo keeps a digest of what a change left**, not its text, for a file and a lesson: only the
+  version before takes room under `maxTaskChars` and `maxChars`.
 - **`plan.thought-delta`** is not emitted: the Node core streams the planner's `thought` from its
   partial structured output, which this port's structured output does not stream (neither does the
   browser core's). `model.load` is not emitted either: the browser core declares it and never

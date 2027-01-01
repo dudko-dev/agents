@@ -421,10 +421,13 @@ Future<bool> gateToolCall(
   // Unlike the summary, part of what is decided: without it the call is not put at all.
   final siteWrite = await call?.siteWrite?.call(signal);
   var undoable = false;
-  try {
-    undoable = await canUndo?.call() ?? false;
-  } catch (_) {
-    undoable = false;
+  // Not awaited at all where there is no journal: nothing of the gate's timing changes then.
+  if (canUndo != null) {
+    try {
+      undoable = await canUndo();
+    } catch (_) {
+      undoable = false;
+    }
   }
   final req = ToolApprovalRequest(
     id: id,

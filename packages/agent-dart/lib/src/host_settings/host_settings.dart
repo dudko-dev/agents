@@ -15,7 +15,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import '../agent/task_undo_shared.dart' show UndoOutcome;
+import '../agent/task_undo_shared.dart'
+    show RecordedTurns, UndoMade, UndoOutcome, UndoRecord, UndoableChange;
 import '../json.dart';
 import '../learning.dart' show findSecret;
 import '../tools/approval.dart' show cleanApprovalSummary;
@@ -522,38 +523,43 @@ class HostSettings {
   }
 
   /// The person's own "Undo" under the answer, and what an undo of a whole task uses
-  /// (`TaskBoard.undo`). Never a tool of the agent that made the change.
-  Future<HostUndoResult> undo(HostChange change) => _inTurn(_keyOfChange(change), () async {
-    final how = await _takeBack(change);
-    // The change in force is the one that was taken back: no longer in force for a task either.
+  /// (`TaskBoard.undo`). Never a tool of the agent that made the change. It is in no queue: it
+  /// never waits for a write that does not answer.
+  Future<HostUndoResult> undo(HostChange change) async {
+    final (how, wrote) = await _takeBack(change);
+    // What was written back is no longer in force for a task either; nothing written, nothing is:
+    // the one in force may be another task's.
     final held = _inForce[_keyOfChange(change)];
-    if (how == HostUndoResult.undone && held != null && held.isNotEmpty) held.removeLast();
+    if (wrote && held != null && held.isNotEmpty) held.removeLast();
     return how;
-  });
+  }
 
-  Future<HostUndoResult> _takeBack(HostChange change) async {
+  /// What [undo] does; the second of the answer: the app was asked to change something.
+  Future<(HostUndoResult, bool)> _takeBack(HostChange change) async {
     switch (await changeState(change)) {
       case HostChangeState.undone:
-        return HostUndoResult.undone;
+        return (HostUndoResult.undone, false);
       case HostChangeState.changed:
-        return HostUndoResult.changed;
+        return (HostUndoResult.changed, false);
       case HostChangeState.unavailable:
-        return HostUndoResult.unavailable;
+        return (HostUndoResult.unavailable, false);
       case HostChangeState.applied:
         break;
     }
     if (change.kind == 'action') {
       final undo = _action(change.id)?.undo;
-      if (undo == null) return HostUndoResult.unavailable;
+      if (undo == null) return (HostUndoResult.unavailable, false);
       await undo.run(change.input!);
-      return HostUndoResult.undone;
+      return (HostUndoResult.undone, true);
     }
     final s = _setting(change.id)!;
     // The result came from a transcript: the value to restore is checked as any other.
     final back = await _valueFor(s, change.from!.value);
-    if (back.value == null || await s._check(back.value!) != null) return HostUndoResult.refused;
+    if (back.value == null || await s._check(back.value!) != null) {
+      return (HostUndoResult.refused, false);
+    }
     await s._write(back.value!);
-    return HostUndoResult.undone;
+    return (HostUndoResult.undone, true);
   }
 }
 
@@ -569,19 +575,18 @@ String _actionKey(String id, HostActionInput input) => 'action:$id:${jsonEncode(
 String _keyOfChange(HostChange c) =>
     c.kind == 'setting' ? _settingKey(c.id) : _actionKey(c.id, c.input!);
 
-/// What is done to one of them, one after the other: a slow write never lands over a later one.
-final _turns = <String, Future<void>>{};
-Future<T> _inTurn<T>(String key, Future<T> Function() fn) {
-  final next = (_turns[key] ?? Future<void>.value()).then((_) => fn());
-  final tail = next.then<void>((_) {}, onError: (Object _) {});
-  _turns[key] = tail;
-  unawaited(
-    tail.then((_) {
-      if (identical(_turns[key], tail)) _turns.remove(key);
-    }),
-  );
-  return next;
-}
+/// Set once a run that keeps an undo journal asked for a change: from then on changes are numbered
+/// and made one at a time, so that an undo can tell whose the one in force is. Until then nothing
+/// here differs from a program without undo.
+var _journaled = false;
+
+/// What is done to one of them, one after the other.
+final _turns = RecordedTurns();
+Future<T> _inTurn<T>(String key, Future<T> Function() change) =>
+    _journaled ? _turns.run(key, true, change) : change();
+
+/// This write is not in force: it was not made.
+void _drop(String key, int? number) => _inForce[key]?.remove(number);
 
 const getAppSettingsTool = 'get_app_settings';
 const setAppSettingTool = 'set_app_setting';
@@ -892,37 +897,41 @@ HostSettings createHostSettings(
 
   late final HostSettings self;
 
-  // A change about to be made, for the undo journal of the task it belongs to. `mine` holds its
-  // number among the changes in force, once it is made; [offered]: it has a way back.
-  ConsentBack backOf(HostChange change, _Write mine, bool offered) => ConsentBack(
-    kind: change.kind,
-    name: change.label,
-    size: jsonEncode(change.toJson()).length,
-    undo: !offered
-        ? null
-        : () => _inTurn(_keyOfChange(change), () async {
-            final held = _heldAt(_keyOfChange(change));
-            final top = held.lastOrNull;
-            final latest = top == mine.number;
-            if (await self.changeState(change) == HostChangeState.undone) {
-              // Looks as before because of a later write: judged again once that one is gone.
-              if (change.kind == 'setting' && top != null && top > mine.number!) {
-                return UndoOutcome.changed;
-              }
-              if (latest && held.isNotEmpty) held.removeLast();
-              return UndoOutcome.already;
-            }
-            // Done again since, perhaps with the same value: not this change's to take back.
-            if (!latest) return UndoOutcome.changed;
-            final how = await self._takeBack(change);
-            if (how == HostUndoResult.undone && held.isNotEmpty) held.removeLast();
-            return switch (how) {
-              HostUndoResult.undone => UndoOutcome.undone,
-              HostUndoResult.changed => UndoOutcome.changed,
-              HostUndoResult.unavailable || HostUndoResult.refused => UndoOutcome.unavailable,
-            };
-          }),
-  );
+  // A change about to be made, with its way back, for the undo journal of the task it belongs to.
+  // `mine` gets its number among the changes in force once it is made.
+  UndoableChange wayBack(HostChange change, _Write mine) {
+    final key = _keyOfChange(change);
+    return UndoableChange(
+      kind: change.kind,
+      name: change.label,
+      key: key,
+      size: jsonEncode(change.toJson()).length,
+      undo: () => _inTurn(key, () async {
+        final held = _heldAt(key);
+        final top = held.lastOrNull;
+        final latest = top == mine.number;
+        if (await self.changeState(change) == HostChangeState.undone) {
+          // Looks as before because of a later write: judged again once that one is gone.
+          if (change.kind == 'setting' && top != null && top > mine.number!) {
+            return UndoOutcome.changed;
+          }
+          if (latest && held.isNotEmpty) held.removeLast();
+          return UndoOutcome.already;
+        }
+        // Done again since, perhaps with the same value: not this change's to take back.
+        if (!latest) return UndoOutcome.changed;
+        final (how, wrote) = await self._takeBack(change);
+        if (wrote && held.isNotEmpty) held.removeLast();
+        // Found as before by the time of the write: nothing was put back.
+        if (how == HostUndoResult.undone && !wrote) return UndoOutcome.already;
+        return switch (how) {
+          HostUndoResult.undone => UndoOutcome.undone,
+          HostUndoResult.changed => UndoOutcome.changed,
+          HostUndoResult.unavailable || HostUndoResult.refused => UndoOutcome.unavailable,
+        };
+      }),
+    );
+  }
 
   // Whether the setting would take this value back: else the change is not called undoable.
   Future<bool> takes(HostSetting s, Object value) async {
@@ -934,7 +943,33 @@ HostSettings createHostSettings(
     }
   }
 
+  // After a write that threw, by the value as it is now: not written where it is as it was,
+  // written where it holds the new one, else not known.
+  Future<void> writeFailed(
+    HostSetting s,
+    Object before,
+    Object wanted,
+    int? number,
+    UndoRecord? record,
+  ) async {
+    var came = UndoMade.unknown;
+    try {
+      final now = await s._read();
+      if (_same(now, before)) {
+        came = UndoMade.notMade;
+      } else if (_same(now, wanted)) {
+        came = UndoMade.made;
+      }
+    } catch (_) {
+      // Not known whether it was written: it may have been.
+    }
+    // Where nothing was written, the write before this one is still the one in force.
+    if (came == UndoMade.notMade) _drop(_settingKey(s.id), number);
+    record?.settle(came);
+  }
+
   Future<ConsentPrepared> prepareSetting(Object? raw, bool records) async {
+    _journaled = _journaled || records;
     final args = _map(raw);
     final s = settingOf(args['setting']);
     if (s == null) return _nothing('no such setting; there are: ${known()}');
@@ -957,6 +992,7 @@ HostSettings createHostSettings(
       applies: s.applies,
     );
     final mine = _Write();
+    final key = _settingKey(s.id);
     return ConsentAsk(
       change: ToolChangeView(
         kind: 'setting',
@@ -967,8 +1003,8 @@ HostSettings createHostSettings(
         note: note == null || note.isEmpty ? null : _line(note, 400),
       ),
       key: 'setting:${s.id}=${jsonEncode(value)}',
-      back: backOf(made, mine, offered),
-      apply: (doing) => _inTurn(_settingKey(s.id), () async {
+      back: records && offered ? wayBack(made, mine) : null,
+      apply: (doing) => _inTurn(key, () async {
         // What the person saw was "from → to": anything else by now is not what they allowed.
         if (!_same(await s._read(), current)) {
           return _unchanged(
@@ -979,20 +1015,15 @@ HostSettings createHostSettings(
         if (again.value == null || await s._check(value) != null) {
           return _unchanged('that value can no longer be set');
         }
-        doing();
-        final number = mine.number = ++_writes;
-        final held = _heldAt(_settingKey(s.id))..add(number);
+        final record = doing();
+        if (_journaled) _heldAt(key).add(mine.number = ++_writes);
         try {
           await s._write(value);
         } catch (_) {
-          // Where nothing was written, the write before this one is still the one in force.
-          try {
-            if (_same(await s._read(), current)) held.remove(number);
-          } catch (_) {
-            // Not known whether it was written: it may have been.
-          }
+          if (_journaled) await writeFailed(s, current, value, mine.number, record);
           return _unchanged('the app could not change it');
         }
+        record?.settle(UndoMade.made);
         return made.toJson();
       }),
     );
@@ -1066,6 +1097,7 @@ HostSettings createHostSettings(
         execute: (_, _) => _notAsked,
       ),
       ConsentEveryTime((raw, records) async {
+        _journaled = _journaled || records;
         final given = {..._map(raw)};
         final id = given.remove('action');
         final action = onActions.where((a) => a.id == id).firstOrNull;
@@ -1107,26 +1139,44 @@ HostSettings createHostSettings(
             note: note == null || note.isEmpty ? null : _line(note, 400),
           ),
           key: 'action:${action.id}:${jsonEncode(input)}',
-          back: backOf(made(), mine, offered),
+          back: records && offered ? wayBack(made(), mine) : null,
           apply: (doing) async {
             final HostActionOutcome outcome;
-            final held = _heldAt(_actionKey(action.id, input));
+            final key = _actionKey(action.id, input);
             if (offered && records && await stateNow() == HostUndoState.applied) {
               return _unchanged('the app had done it by the time the user allowed it');
             }
-            doing();
-            final number = mine.number = ++_writes;
-            held.add(number);
+            final record = doing();
+            if (_journaled) _heldAt(key).add(mine.number = ++_writes);
             try {
               outcome = await action.run(input);
             } catch (_) {
+              // What the app says now: done, not done, else not known.
+              if (record != null && offered) {
+                HostUndoState? now;
+                try {
+                  now = await action.undo!.state(input);
+                } catch (_) {
+                  // It may have been done.
+                }
+                if (now == HostUndoState.undone) _drop(key, mine.number);
+                record.settle(switch (now) {
+                  HostUndoState.applied => UndoMade.made,
+                  HostUndoState.undone => UndoMade.notMade,
+                  HostUndoState.unavailable || null => UndoMade.unknown,
+                });
+              }
               return _unchanged('the app could not do it');
             }
             final said = outcome.message;
             final message = said == null || said.isEmpty ? null : _line(said, 400);
             if (outcome.status != 'done') {
+              // The person still has something to do: what they finish is theirs.
+              _drop(key, mine.number);
+              record?.settle(UndoMade.notMade);
               return compact({'changed': false, 'status': 'not-finished', 'message': message});
             }
+            record?.settle(UndoMade.made);
             return made(message).toJson();
           },
         );

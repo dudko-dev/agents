@@ -289,7 +289,7 @@ const _stopping =
 const _nothingGoing = 'No task was running or waiting.';
 const _canUndo = 'task_undo can put back what can be, if the person asks for it.';
 const _notAsked =
-    'Nothing was undone: the person has not clearly asked, in their own words of this turn, to undo this task. Ask them in one short question.';
+    'Nothing was undone: the person has not clearly asked, in their own words of this turn, to undo this task. Ask them to say what to undo.';
 const _notAllowed = 'Nothing was undone: it was not allowed.';
 const _undoTakenBack = 'Nothing was undone: the call was taken back.';
 const _undoStopped = 'The task itself was stopped.';
@@ -316,6 +316,7 @@ TaskUndoAnswer _undoAnswerOf(TaskUndoReport report) => {
     ('unavailable', report.unavailable),
     ('failed', report.failed),
     ('busy', report.busy),
+    ('denied', report.denied),
     ('lost', report.lost),
   ])
     if (items.isNotEmpty)
@@ -1027,8 +1028,13 @@ class TaskDispatcher {
       }
       stopped = ' $_undoStopped';
     }
-    final plan = _board.undoable(id);
+    // What putting a thing back takes may be refused where making the change was not.
+    bool denies(String tool) => permission([tool]) == ToolPermission.deny;
+    final plan = _board.undoable(id, denies);
     if (plan == null) return _refusal('unknown-task', '$_noSuchTask$stopped');
+    if (plan.items.isEmpty && plan.denied.isNotEmpty) {
+      return _refusal('not-allowed', '$_notAllowed$stopped');
+    }
     // With nothing to put back nobody is asked: the answer only says what there was.
     if (plan.items.isNotEmpty) {
       final needs = permission(['task_undo', ...plan.tools], plan.items);
@@ -1044,7 +1050,7 @@ class TaskDispatcher {
     }
     if (signal?.aborted ?? false) return _refusal('cancelled', '$_undoTakenBack$stopped');
     // Only what was asked about: a tool still writing while the card was open is left for later.
-    final report = await _board.undo(id, plan);
+    final report = await _board.undo(id, plan, denies);
     if (report == null) return _refusal('unknown-task', '$_noSuchTask$stopped');
     return {
       'ok': true,

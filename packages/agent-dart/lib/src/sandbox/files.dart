@@ -20,6 +20,9 @@ class SandboxFiles {
   String? read;
   String? write;
   String? list;
+
+  /// The delete tool's name: never the guest's, what taking back a file it made is judged by.
+  String? remove;
 }
 
 /// The agent's consent gate, as a tool reaches it (`ToolRunContext.approve`). One that answers
@@ -29,9 +32,14 @@ typedef SandboxApprove = Future<void> Function(String toolName, Object? input, b
 /// Find the file tools among the mounted tools (the first file system that can be read wins).
 SandboxFiles? sandboxFilesOf(ToolSet tools) {
   SandboxFiles? files;
+  final removes = Map<VirtualFileSystem, String>.identity();
   for (final e in tools.entries) {
     final binding = fileToolBindingOf(e.value);
-    if (binding == null || binding.op == 'delete') continue;
+    if (binding == null) continue;
+    if (binding.op == 'delete') {
+      removes.putIfAbsent(binding.vfs, () => e.key);
+      continue;
+    }
     files ??= SandboxFiles(binding.vfs);
     if (!identical(files.vfs, binding.vfs)) continue;
     switch (binding.op) {
@@ -43,6 +51,7 @@ SandboxFiles? sandboxFilesOf(ToolSet tools) {
         files.list ??= e.key;
     }
   }
+  if (files != null) files.remove = removes[files.vfs];
   return files != null && (files.read != null || files.write != null || files.list != null)
       ? files
       : null;
@@ -87,31 +96,6 @@ Future<String> readWorkspaceText(
   return text;
 }
 
-/// The journal's record of a program's write: an undo of it needs what the write tool needs, not
-/// the program's tool alone.
-class _UnderTool implements ToolUndo {
-  _UnderTool(this._undo, this._tool);
-  final ToolUndo _undo;
-  final String _tool;
-
-  @override
-  bool fits(int size) => _undo.fits(size);
-
-  @override
-  void record(TaskUndoItem change, [bool? told]) => _undo.record(
-    change is UndoableChange
-        ? UndoableChange(
-            kind: change.kind,
-            name: change.name,
-            size: change.size,
-            undo: change.undo,
-            under: _tool,
-          )
-        : change,
-    told,
-  );
-}
-
 /// Serves the guest's `fs` calls on the agent's side of the boundary. [onWrite] is told about
 /// every file the guest wrote, after the write succeeded (the run's `file.written`); [undo] of
 /// every write before it is made (a task's undo journal).
@@ -138,17 +122,20 @@ SandboxHostCall createFileHost(
       }
       final asked = approve?.call(write, {'path': path, 'content': content}, false);
       final allowed = await (asked as Future<Object?>?);
-      final recorder = undo == null ? null : _UnderTool(undo, write);
       final info = await inFileTurn(
         files.vfs,
         path,
+        undo != null,
         () => changeFile(
           files.vfs,
           path,
           content,
-          recorder,
-          allowed == true ? true : null,
+          undo,
           () => files.vfs.write(path, content),
+          tools: (write: write, delete: files.remove ?? 'fs_delete'),
+          told: allowed == true ? true : null,
+          // An undo of it needs what the write tool needs, not the program's tool alone.
+          under: write,
         ),
       );
       onWrite?.call(info);

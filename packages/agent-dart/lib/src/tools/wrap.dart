@@ -9,6 +9,9 @@ import '../abort.dart';
 import '../agent/control.dart';
 import '../agent/task_undo_shared.dart';
 import '../events.dart';
+import '../files/tools.dart' show fileToolBindingOf;
+import '../files/undo.dart' show MountedFileNames;
+import '../files/vfs.dart';
 import '../json.dart';
 import '../limits.dart';
 import '../llm/model.dart';
@@ -331,8 +334,8 @@ typedef _ChangeGate =
       ToolChangeView? change,
       AbortSignal? signal,
       String toolCallId,
-      // Characters the way back holds; null: the change cannot be undone.
-      int? size,
+      // The way back; null: the change cannot be undone.
+      UndoableChange? back,
     );
 
 /// The `execute` of a tool that is asked every time: check, ask, apply. The answer to a refusal is
@@ -362,9 +365,9 @@ ToolExecute _consented(
   // Whether the person was told that the change can be undone.
   var told = false;
   // The gate's refusal as a result; null when the person allowed it.
-  Future<Object?> refused(ToolChangeView? change, [int? size]) async {
+  Future<Object?> refused(ToolChangeView? change, [UndoableChange? back]) async {
     try {
-      told = await gate(input, change, options.abortSignal, options.toolCallId, size);
+      told = await gate(input, change, options.abortSignal, options.toolCallId, back);
       return null;
     } on ToolDeniedError catch (err) {
       if (stopped()) rethrow;
@@ -385,8 +388,7 @@ ToolExecute _consented(
         return _unchanged('this change was already asked for in this run: do not ask again');
       }
       refusals.asked.add(key);
-      final undo = back.undo;
-      final answer = await refused(change, undo == null ? null : back.size);
+      final answer = await refused(change, back);
       if (answer != null) {
         refusals.count += 1;
         return answer;
@@ -397,35 +399,60 @@ ToolExecute _consented(
       (options.abortSignal ?? o.signal)?.throwIfAborted();
       final journal = o.control?.undo;
       o.countCall();
-      // Counted as one that cannot be undone, unless its way back gets recorded.
+      // Counted as one that cannot be undone, unless the change itself is on record.
       final kept = journal?.begin(name, false);
       final settle = writes == null ? null : beginWrite(writes, name, input);
       var begun = false;
-      // Without a way back: done, or begun and not known to have finished.
-      UndoCallEnd ended(bool done) => !begun || undo != null
-          ? UndoCallEnd.nothing
-          : (done ? UndoCallEnd.done : UndoCallEnd.failed);
+      UndoRecord? record;
       try {
         final output = await apply(() {
-          // Recorded before the app changes anything: one that fails half way is still told of.
-          if (undo != null) {
-            kept?.record(
-              UndoableChange(kind: back.kind, name: back.name, size: back.size, undo: undo),
-              told,
-            );
-          }
+          // Recorded before the app changes anything.
+          if (back != null) record = kept?.record(back, told);
           begun = true;
+          return record;
         });
         settle?.call((output: output));
-        kept?.end(ended(output is Map && output['changed'] == true));
+        final done = output is Map && output['changed'] == true;
+        // What the tool did not settle itself.
+        record?.settle(done ? UndoMade.made : UndoMade.unknown);
+        // Without a way back: done, or begun and not known to have finished.
+        kept?.end(
+          !begun || back != null
+              ? UndoCallEnd.nothing
+              : (done ? UndoCallEnd.done : UndoCallEnd.failed),
+        );
         return output;
       } catch (_) {
-        kept?.end(ended(false));
+        record?.settle(UndoMade.unknown);
+        kept?.end(!begun || back != null ? UndoCallEnd.nothing : UndoCallEnd.failed);
         settle?.call();
         rethrow;
       }
   }
 };
+
+/// The journal as a file tool of this run asks and tells it: with the names the file tools of its
+/// workspace are mounted under.
+class _MountedRoom implements UndoRoom, MountedFileNames {
+  _MountedRoom(this._fits, this.fileTools);
+
+  final bool Function(int size, UndoSubject? of) _fits;
+
+  @override
+  final ({String? write, String? delete}) fileTools;
+
+  @override
+  bool fits(int size, [UndoSubject? of]) => _fits(size, of);
+}
+
+class _MountedUndo extends _MountedRoom implements ToolUndo {
+  _MountedUndo(this._kept, ({String? write, String? delete}) names) : super(_kept.fits, names);
+
+  final ToolUndo _kept;
+
+  @override
+  UndoRecord record(TaskUndoItem change, [bool? told]) => _kept.record(change, told);
+}
 
 /// [execution] of a call the journal keeps: its end is told when it is over.
 FutureOr<Object?> _recorded(ToolUndoCall kept, FutureOr<Object?> Function() execution) {
@@ -542,6 +569,22 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
     return (covered: settled.asked || verdict.refused != null, verdict: verdict);
   }
 
+  // The names the file tools are mounted under, by file system: what a way back is judged by.
+  final fileNames = Map<VirtualFileSystem, ({String? write, String? delete})>.identity();
+  for (final MapEntry(key: name, value: t) in tools.entries) {
+    final binding = fileToolBindingOf(t);
+    if (binding == null || (binding.op != 'write' && binding.op != 'delete')) continue;
+    final names = fileNames[binding.vfs] ?? (write: null, delete: null);
+    fileNames[binding.vfs] = (
+      write: names.write ?? (binding.op == 'write' ? name : null),
+      delete: names.delete ?? (binding.op == 'delete' ? name : null),
+    );
+  }
+  ({String? write, String? delete}) fileToolsOf(AgentTool? t) {
+    final vfs = t == null ? null : fileToolBindingOf(t)?.vfs;
+    return (vfs == null ? null : fileNames[vfs]) ?? (write: null, delete: null);
+  }
+
   Future<bool> gate(
     String toolName,
     Object? input,
@@ -552,20 +595,33 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
     bool codeExecution = false,
     bool everyTime = false,
     ToolChangeView? change,
-    // Characters the way back of a change to the app holds (`everyTime`).
-    int? size,
+    // The way back of a change to the app (`everyTime`).
+    UndoableChange? back,
     CallConsent? call,
     // The caller tells the journal of what it changes: without that nothing is called undoable.
     bool records = false,
   }) {
     final journal = readOnly || !records ? null : o.control?.undo;
+    // A way back that takes a tool the rules refuse is none.
+    bool denies(String tool) =>
+        decideToolPermission(
+          toolName: tool,
+          readOnly: false,
+          mode: o.approval.modeFor(false),
+          rules: o.approval.config.rules,
+        ) ==
+        ToolPermission.deny;
     FutureOr<bool> Function()? canUndo;
     if (journal != null) {
       if (everyTime) {
-        if (size != null) canUndo = () => journal.fits(size);
+        if (back != null) canUndo = () => journal.fits(back.size, back, denies);
       } else {
         final check = undoCheckOf(tools[toolName]);
-        if (check != null) canUndo = () => check(input, journal);
+        if (check != null) {
+          bool fits(int size, UndoSubject? of) => journal.fits(size, of, denies);
+          final names = fileToolsOf(tools[toolName]);
+          canUndo = () => check(input, _MountedRoom(fits, names));
+        }
       }
     }
     return gateToolCall(
@@ -609,7 +665,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
           name,
           readOnly,
           consent,
-          (input, change, signal, toolCallId, size) => gate(
+          (input, change, signal, toolCallId, back) => gate(
             name,
             input,
             readOnly,
@@ -617,7 +673,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
             toolCallId: toolCallId,
             everyTime: true,
             change: change,
-            size: size,
+            back: back,
             records: true,
           ),
           refusals,
@@ -675,7 +731,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
             approveRecorded: kept == null
                 ? null
                 : (toolName, toolInput, ro) => gate(toolName, toolInput, ro, records: true),
-            undo: kept,
+            undo: kept == null ? null : _MountedUndo(kept, fileToolsOf(t)),
           );
           final forTool = options.withRun(agentRun);
           final verdict = site?.verdict;

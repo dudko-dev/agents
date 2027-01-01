@@ -7,6 +7,10 @@
 //  - a tool says BEFORE a call whether it can be undone (`withUndo`), and saves what that takes
 //    before it changes anything (`ToolUndo.record`). A call of any other tool that may change
 //    something is counted as one that cannot be undone;
+//  - a change that was not made is not undone, and one that may not have been made is told of as
+//    that and never acted on (`UndoRecord.settle`);
+//  - changes of one file by one task, with nothing written in between, are one change: back to
+//    before the first, compared with what the last left, so a later one needs no more room;
 //  - what is there now is compared with what the task left. Changed since, by the person or by
 //    another task: left as it is, and said. What looks as before only because a later task changed
 //    it is judged again once that task is undone;
@@ -29,11 +33,15 @@ import 'decide.dart';
 
 /// What a change was made to. The name may be a model's (a file's path): text to show, as data.
 class TaskUndoItem {
-  const TaskUndoItem({required this.kind, required this.name});
+  const TaskUndoItem({required this.kind, required this.name, this.key});
 
   /// `'file'` | `'lesson'` | `'setting'` | `'action'` | `'other'`
   final String kind;
   final String name;
+
+  /// Which thing it is, where two may go by one [name] (an action run with another input); the
+  /// name itself by default. Never shown: no report, plan, event or answer has it.
+  final String? key;
 
   Map<String, Object?> toJson() => {'kind': kind, 'name': name};
 }
@@ -42,17 +50,34 @@ class TaskUndoItem {
 /// do; [changed]: something else changed it since, left as it is; [unavailable]: its place is gone.
 enum UndoOutcome { undone, already, changed, unavailable }
 
+/// A thing, or a change of it as it would be recorded.
+class UndoSubject extends TaskUndoItem {
+  const UndoSubject({required super.kind, required super.name, super.key, this.inverse, this.join});
+
+  /// The tool whose work the way back does, where the rules may treat it apart (a file that was
+  /// made is deleted again): an undo needs its consent too, and one the rules refuse is not offered.
+  final String? inverse;
+
+  /// This change taken together with [earlier], the task's last one of the same thing, where nothing
+  /// came between the two: one way back, from before the earlier one to after this one. Null: it
+  /// does not go on from it. Only asked, so it changes nothing.
+  final UndoableChange? Function(UndoableChange earlier)? join;
+}
+
 /// A change a tool is about to make, with the way back.
-class UndoableChange extends TaskUndoItem {
+class UndoableChange extends UndoSubject {
   const UndoableChange({
     required super.kind,
     required super.name,
+    super.key,
+    super.inverse,
+    super.join,
     required this.size,
     required this.undo,
     this.under,
   });
 
-  /// Characters held to undo it (the version before and what it is compared with).
+  /// Characters held to undo it (the version before).
   final int size;
 
   /// The tool whose consent this change needed, where it is not the call's own (a program's write
@@ -64,9 +89,22 @@ class UndoableChange extends TaskUndoItem {
   final FutureOr<UndoOutcome> Function() undo;
 }
 
+/// How a recorded change came out. [unknown]: it may have taken effect - told as that, never
+/// undone.
+enum UndoMade { made, notMade, unknown }
+
+/// What a tool says of a change it has recorded, once it knows.
+abstract interface class UndoRecord {
+  /// The first word counts. Without one: made when the call ends well, not known when it fails.
+  void settle(UndoMade how);
+}
+
 /// Whether saved versions of this many characters fit now.
 abstract interface class UndoRoom {
-  bool fits(int size);
+  /// [of]: what they are the way back of. A thing with a version that was let go takes no more, a
+  /// change that goes on from the last one is judged by what the two hold together, and one whose
+  /// [UndoSubject.inverse] the run's rules refuse cannot be undone.
+  bool fits(int size, [UndoSubject? of]);
 }
 
 /// What a tool marked with [withUndo] reports its changes to (`toolUndoOf(options)`).
@@ -74,8 +112,8 @@ abstract interface class ToolUndo implements UndoRoom {
   /// Tell of one change, BEFORE it is made. A [TaskUndoItem] that is no [UndoableChange], or one
   /// that does not fit, is counted as one that cannot be undone. [told]: a person allowed the
   /// change having been told that it can be undone - then one that no longer fits throws, and
-  /// nothing must be done.
-  void record(TaskUndoItem change, [bool? told]);
+  /// nothing must be done. Say how the write went with what comes back.
+  UndoRecord record(TaskUndoItem change, [bool? told]);
 }
 
 /// Is a call with this input one that can be undone? Asked before it is made, and before consent.
@@ -123,6 +161,7 @@ class TaskUndoPlan {
     required this.tools,
     required this.irreversible,
     required this.lost,
+    required this.denied,
     required this.upTo,
   });
 
@@ -138,6 +177,9 @@ class TaskUndoPlan {
   /// Changes whose saved version was not kept (too large, too many) or is no longer (too old).
   final List<TaskUndoItem> lost;
 
+  /// Things the rules do not let it put back.
+  final List<TaskUndoItem> denied;
+
   /// How far the journal had got: an undo given the plan takes back nothing newer.
   final int upTo;
 
@@ -146,6 +188,7 @@ class TaskUndoPlan {
     'tools': [...tools],
     'irreversible': [for (final i in irreversible) i.toJson()],
     'lost': [for (final i in lost) i.toJson()],
+    'denied': [for (final i in denied) i.toJson()],
     'upTo': upTo,
   };
 }
@@ -175,6 +218,7 @@ class TaskUndoReport {
     this.unavailable = const [],
     this.failed = const [],
     this.busy = const [],
+    this.denied = const [],
     this.lost = const [],
     this.irreversible = const [],
     this.before = 0,
@@ -201,6 +245,9 @@ class TaskUndoReport {
   /// A call that changes it has not ended yet: not touched; another undo tries again.
   final List<TaskUndoItem> busy;
 
+  /// The rules do not allow what it takes: not touched.
+  final List<TaskUndoItem> denied;
+
   final List<TaskUndoItem> lost;
 
   final List<TaskUndoIrreversible> irreversible;
@@ -218,6 +265,7 @@ class TaskUndoReport {
       'unavailable': all(unavailable),
       'failed': all(failed),
       'busy': all(busy),
+      'denied': all(denied),
       'lost': all(lost),
       'irreversible': [for (final i in irreversible) i.toJson()],
       'before': before,
@@ -237,8 +285,13 @@ class TaskUndone {
 
 /// What the tool wrapper uses of a task's journal; not part of the public surface.
 abstract interface class TaskUndoJournal implements UndoRoom {
-  /// A call that may change something is about to run. [declared]: the tool is marked with
-  /// [withUndo]. Throws once an undo of the task has begun.
+  /// [denies]: the tools the run's rules refuse - a way back that takes one of them is none.
+  @override
+  bool fits(int size, [UndoSubject? of, bool Function(String tool)? denies]);
+
+  /// A call that may change something is about to run. [declared]: it tells of what it changes (a
+  /// tool marked with [withUndo], a change of the app with a way back). Throws once an undo of the
+  /// task has begun.
   ToolUndoCall begin(String tool, bool declared, [bool told = false]);
 }
 
@@ -246,7 +299,8 @@ abstract interface class TaskUndoJournal implements UndoRoom {
 enum UndoCallEnd { done, failed, nothing }
 
 abstract interface class ToolUndoCall implements ToolUndo {
-  /// The call is over. A call whose end is never told may have taken effect.
+  /// The call is over: what it did not say of a change is taken from [how]. A call whose end is
+  /// never told may have taken effect.
   void end(UndoCallEnd how);
 }
 
@@ -259,6 +313,39 @@ class UndoNotKeptError extends NamedError {
       'Nothing was done: the change was allowed as one that can be undone, and it no longer can be. Call the tool again to have it decided anew.';
 }
 
+/// Changes of one thing, one after the other where one of them is recorded: a recorded one (a
+/// task's change, or an undo) waits for every change of the thing that began before it, and any
+/// other waits for the recorded ones. Where nothing is recorded - no board with undo - nothing
+/// waits for anything.
+class RecordedTurns {
+  final _recorded = <String, Future<void>>{};
+  final _others = <String, Set<Future<void>>>{};
+
+  Future<T> run<T>(String key, bool recorded, Future<T> Function() change) {
+    final before = [?_recorded[key], if (recorded) ...?_others[key]];
+    final out = before.isEmpty ? Future.sync(change) : Future.wait(before).then((_) => change());
+    final done = out.then<void>((_) {}, onError: (Object _) {});
+    if (recorded) {
+      _recorded[key] = done;
+      unawaited(
+        done.then((_) {
+          if (identical(_recorded[key], done)) _recorded.remove(key);
+        }),
+      );
+    } else {
+      (_others[key] ??= {}).add(done);
+      unawaited(
+        done.then((_) {
+          final others = _others[key];
+          others?.remove(done);
+          if (others != null && others.isEmpty) _others.remove(key);
+        }),
+      );
+    }
+    return out;
+  }
+}
+
 /// Lost changes named; the others count under the last name.
 const _lostNamed = 200;
 const _maxTimerMs = 2147483647;
@@ -268,30 +355,47 @@ class _OpenCall {
   final ended = Completer<void>();
 }
 
-class _Change {
-  _Change({
-    required this.item,
-    required this.tool,
-    required this.under,
-    required this.call,
+/// A change as it was recorded, until it is let go.
+class _Recorded {
+  _Recorded(this.item, this.call);
+
+  /// With its key.
+  final TaskUndoItem item;
+
+  /// The call that made it.
+  final _OpenCall? call;
+
+  /// The tool said how it came out, or its call ended.
+  bool settled = false;
+
+  String get id => _keyOf(item);
+}
+
+class _Change extends _Recorded {
+  _Change(
+    super.item,
+    super.call, {
+    required this.tools,
     required this.size,
     required this.at,
-    required this.undo,
+    required this.way,
+    required this.replaced,
     required this.n,
     required this.order,
   });
 
-  final TaskUndoItem item;
-  final String tool;
-  final String? under;
-
-  /// The call that made it.
-  final _OpenCall? call;
+  /// The tools whose consent an undo of it needs.
+  final Set<String> tools;
   final int size;
+
+  /// When the oldest version it holds was saved.
   final int at;
 
-  /// Dropped with the saved version.
-  FutureOr<UndoOutcome> Function()? undo;
+  /// The way back, dropped with the saved version.
+  UndoableChange? way;
+
+  /// The earlier change this one took the place of, until this one is known to be made.
+  _Change? replaced;
 
   /// Its number among the changes of the task, from 1.
   final int n;
@@ -308,6 +412,9 @@ class _Counts {
 class _Journal {
   /// In the order they were made: those that can still be undone.
   final changes = <_Change>[];
+
+  /// Changes with no version kept, until it is known whether they were made.
+  final awaiting = <_Recorded>{};
   final lost = <TaskUndoItem>[];
 
   /// Every thing with a version that is not kept, past the ones named too.
@@ -316,8 +423,11 @@ class _Journal {
   final open = <_OpenCall>{};
   int chars = 0;
 
-  /// Changes recorded in all.
+  /// Changes recorded in all: their numbers.
   int recorded = 0;
+
+  /// Of these: not made, not known to be, or taken together with a later one.
+  int voided = 0;
 
   /// Put back by the undos so far.
   int undone = 0;
@@ -334,14 +444,20 @@ class _Journal {
   Future<TaskUndoReport>? going;
 }
 
-bool _same(TaskUndoItem a, TaskUndoItem b) => a.kind == b.kind && a.name == b.name;
-String _keyOf(TaskUndoItem i) => '${i.kind}\n${i.name}';
-TaskUndoItem _itemOf(TaskUndoItem i) => TaskUndoItem(kind: i.kind, name: i.name);
+String _keyOf(TaskUndoItem i) => '${i.kind}\n${i.key ?? i.name}';
+TaskUndoItem _keyed(TaskUndoItem i) => TaskUndoItem(kind: i.kind, name: i.name, key: i.key);
+
+/// As a report or a plan has them: without the key.
+List<TaskUndoItem> _shown(Iterable<TaskUndoItem> items) => [
+  for (final i in items) TaskUndoItem(kind: i.kind, name: i.name),
+];
+
+/// Each thing once.
 List<TaskUndoItem> _once(Iterable<TaskUndoItem> items) {
   final seen = <String>{};
   return [
     for (final i in items)
-      if (seen.add(_keyOf(i))) _itemOf(i),
+      if (seen.add(_keyOf(i))) i,
   ];
 }
 
@@ -371,13 +487,26 @@ class UndoDesk {
   int _chars = 0;
   int _order = 0;
 
+  /// There is no way back for [item]'s thing any more: it is named, once, and its other versions
+  /// are let go, as they count against the limits.
   void _lose(_Journal j, TaskUndoItem item) {
-    j.gone.add(_keyOf(item));
+    final id = _keyOf(item);
+    final first = j.gone.add(id);
+    for (final change in j.changes.where((c) => c.id == id).toList()) {
+      _release(j, change);
+    }
+    if (!first) return;
     if (j.lost.length < _lostNamed) {
-      j.lost.add(_itemOf(item));
+      j.lost.add(item);
     } else {
       j.lost[_lostNamed - 1] = const TaskUndoItem(kind: 'other', name: 'others');
     }
+  }
+
+  void _hold(_Journal j, _Change change, [int? at]) {
+    j.changes.insert(at ?? j.changes.length, change);
+    j.chars += change.size;
+    _chars += change.size;
   }
 
   /// Let go of one saved version.
@@ -385,7 +514,8 @@ class UndoDesk {
     if (!j.changes.remove(change)) return;
     j.chars -= change.size;
     _chars -= change.size;
-    change.undo = null;
+    change.way = null;
+    change.replaced = null;
   }
 
   /// Let go of a version for good and name it, unless it is just being put back.
@@ -399,33 +529,77 @@ class UndoDesk {
   void _sweep() {
     final oldest = DateTime.now().millisecondsSinceEpoch - _maxAgeMs;
     for (final j in _journals.values) {
-      while (j.changes.isNotEmpty && j.changes.first.at <= oldest) {
-        _giveUp(j, j.changes.first);
+      for (final change in j.changes.toList()) {
+        if (change.at <= oldest) _giveUp(j, change);
       }
     }
   }
 
-  bool _fits(_Journal j, int size) {
+  /// How a change of this size would be kept: as it is, or taken together with the task's last one
+  /// of the thing. Null: it does not fit.
+  ({UndoableChange? joined, _Change? replaced, int size, List<String?> needs})? _place(
+    _Journal j,
+    int size,
+    UndoSubject? of,
+  ) {
     _sweep();
-    return !j.closed &&
-        !j.forgotten &&
-        j.changes.length < _maxChanges &&
-        size >= 0 &&
-        j.chars + size <= _maxTaskChars &&
-        _chars + size <= _maxChars;
+    if (j.closed || j.forgotten || size < 0) return null;
+    UndoableChange? joined;
+    _Change? replaced;
+    if (of != null) {
+      final id = _keyOf(of);
+      // With a version of the thing that is not kept, no later one is a way back.
+      if (j.gone.contains(id) || j.awaiting.any((r) => r.id == id)) return null;
+      final join = of.join;
+      if (join != null) {
+        for (final last in j.changes.reversed) {
+          if (last.id != id) continue;
+          final way = last.way;
+          if (last.settled && way != null) joined = join(way);
+          if (joined != null) replaced = last;
+          break;
+        }
+      }
+    }
+    final holds = joined?.size ?? size;
+    final freed = replaced?.size ?? 0;
+    if (j.changes.length - (replaced == null ? 0 : 1) >= _maxChanges ||
+        j.chars - freed + holds > _maxTaskChars ||
+        _chars - freed + holds > _maxChars) {
+      return null;
+    }
+    return (
+      joined: joined,
+      replaced: replaced,
+      size: holds,
+      needs: [(joined ?? of)?.inverse, ...?replaced?.tools],
+    );
+  }
+
+  bool _fits(_Journal j, int size, UndoSubject? of, bool Function(String tool)? denies) {
+    final kept = _place(j, size, of);
+    return kept != null &&
+        !(denies != null && kept.needs.any((tool) => tool != null && denies(tool)));
   }
 
   /// Whether a later change of another task still holds this thing: what looks as before now may be
   /// that change's doing, and undoing it brings this one back. A setting and an action tell of this
-  /// themselves (their names here are labels).
+  /// themselves.
   bool _changedLater(_Journal j, _Change change) =>
       change.item.kind != 'setting' &&
       change.item.kind != 'action' &&
       _journals.values.any(
         (other) =>
             !identical(other, j) &&
-            other.changes.any((c) => c.order > change.order && _same(c.item, change.item)),
+            other.changes.any((c) => c.order > change.order && c.id == change.id),
       );
+
+  /// The things of the journal the rules refuse to put back.
+  Set<String> _refusedIn(_Journal j, bool Function(String tool)? denies) => {
+    if (denies != null)
+      for (final c in j.changes)
+        if (c.tools.any(denies)) c.id,
+  };
 
   List<TaskUndoIrreversible> _fixedOf(_Journal j, String? Function(String tool) label) {
     final by = <String?, TaskUndoIrreversible>{};
@@ -456,6 +630,7 @@ class UndoDesk {
     _Journal j,
     String? Function(String tool) label,
     int? upTo,
+    bool Function(String tool)? denies,
   ) async {
     final before = j.undone;
     final undone = <TaskUndoItem>[];
@@ -463,25 +638,34 @@ class UndoDesk {
     final changed = <TaskUndoItem>[];
     final unavailable = <TaskUndoItem>[];
     final failed = <TaskUndoItem>[];
+    final denied = <TaskUndoItem>[];
     await _settled(j);
     _sweep();
     // What a call still going may yet write, or wrote after the plan was read, is not put back,
     // nor are its earlier versions.
+    bool going(_Recorded r) => r.call != null && j.open.contains(r.call);
     final busy = [
       for (final c in j.changes)
-        if ((c.call != null && j.open.contains(c.call)) || (upTo != null && c.n > upTo)) c.item,
+        if (going(c) || (upTo != null && c.n > upTo)) c.item,
+      for (final r in j.awaiting)
+        if (going(r)) r.item,
     ];
+    final held = {for (final item in busy) _keyOf(item)};
+    final refused = _refusedIn(j, denies);
     for (final change in j.changes.reversed.toList()) {
-      if (busy.any((item) => _same(item, change.item))) continue;
-      // With a version that is not kept (let go of meanwhile too), an older or a newer one is no
-      // way back: the thing is left as it is.
+      if (held.contains(change.id)) continue;
+      if (refused.contains(change.id)) {
+        denied.add(change.item);
+        continue;
+      }
+      // Let go of meanwhile, with every other version of its thing: left as it is.
       _sweep();
-      final undo = change.undo;
-      if (undo == null || j.gone.contains(_keyOf(change.item))) continue;
+      final way = change.way;
+      if (way == null) continue;
       UndoOutcome? how;
       try {
         j.putting = change;
-        how = await undo();
+        how = await way.undo();
         // Not final then: the version stays, and a later undo judges it again.
         if (how == UndoOutcome.already && _changedLater(j, change)) how = UndoOutcome.changed;
       } catch (_) {
@@ -515,19 +699,21 @@ class UndoDesk {
     };
     final partly = pick(undone.where((item) => worse.contains(_keyOf(item))));
     final stillBusy = pick(busy);
+    final notAllowed = pick(denied);
     final didFail = pick(failed);
     final wasChanged = pick(changed);
     final gone = pick(unavailable);
     final lost = pick(j.lost);
     return TaskUndoReport(
-      undone: pick(undone),
-      already: pick(already),
-      partly: partly,
-      changed: wasChanged,
-      unavailable: gone,
-      failed: didFail,
-      busy: stillBusy,
-      lost: lost,
+      undone: _shown(pick(undone)),
+      already: _shown(pick(already)),
+      partly: _shown(partly),
+      changed: _shown(wasChanged),
+      unavailable: _shown(gone),
+      failed: _shown(didFail),
+      busy: _shown(stillBusy),
+      denied: _shown(notAllowed),
+      lost: _shown(lost),
       irreversible: _fixedOf(j, label),
       before: before,
     );
@@ -546,46 +732,64 @@ class UndoDesk {
     return _TaskJournal(this, _journals[id] = _Journal());
   }
 
-  TaskUndoPlan plan(String id, String? Function(String tool) label) {
+  /// [denies]: the tools the rules refuse now.
+  TaskUndoPlan plan(
+    String id,
+    String? Function(String tool) label, [
+    bool Function(String tool)? denies,
+  ]) {
     _sweep();
     final j = _journals[id];
     if (j == null) {
-      return TaskUndoPlan(items: [], tools: [], irreversible: [], lost: [], upTo: 0);
+      return TaskUndoPlan(items: [], tools: [], irreversible: [], lost: [], denied: [], upTo: 0);
     }
-    // A thing with a version that is not kept is left as it is: it is not offered.
-    final newest = j.changes.reversed.where((c) => !j.gone.contains(_keyOf(c.item))).toList();
+    // A thing with a change that did not fit, its outcome not yet known, is not offered.
+    final waiting = {for (final r in j.awaiting) r.id};
+    final newest = [
+      for (final c in j.changes.reversed)
+        if (!waiting.contains(c.id)) c,
+    ];
+    final refused = _refusedIn(j, denies);
+    final offered = newest.where((c) => !refused.contains(c.id));
     return TaskUndoPlan(
-      items: _once(newest.map((c) => c.item)),
-      tools: {
-        for (final c in newest) ...[c.tool, ?c.under],
-      }.toList(),
+      items: _shown(_once(offered.map((c) => c.item))),
+      tools: {for (final c in offered) ...c.tools}.toList(),
       irreversible: _fixedOf(j, label),
-      lost: _once(j.lost),
+      lost: _shown(_once(j.lost)),
+      denied: _shown(_once(newest.where((c) => refused.contains(c.id)).map((c) => c.item))),
       upTo: j.recorded,
     );
   }
 
   /// Undo the task: its run is over. A second call while one goes on gets the same answer. [upTo]:
   /// of the plan the person was asked about.
-  Future<TaskUndoReport> undo(String id, String? Function(String tool) label, [int? upTo]) {
+  Future<TaskUndoReport> undo(
+    String id,
+    String? Function(String tool) label, [
+    int? upTo,
+    bool Function(String tool)? denies,
+  ]) {
     _sweep();
     final j = _journals[id];
     if (j == null) return Future.error(StateError('there is no such task'));
     j.closed = true;
-    return j.going ??= _undoAll(j, label, upTo).whenComplete(() => j.going = null);
+    return j.going ??= _undoAll(j, label, upTo, denies).whenComplete(() => j.going = null);
   }
 
-  /// Set once an undo was made.
+  /// Set once an undo put something back.
   TaskUndone? undoneOf(String id) {
     _sweep();
     final j = _journals[id];
-    if (j == null || (j.undone == 0 && !(j.closed && j.going == null))) return null;
+    // With nothing put back the task was not undone.
+    if (j == null || j.undone == 0) return null;
     var calls = 0;
     for (final counts in j.fixed.values) {
       calls += counts.calls;
     }
-    final left = j.recorded - j.undone - j.asBefore + calls;
-    return j.undone + left > 0 ? TaskUndone(undone: j.undone, left: left) : null;
+    return TaskUndone(
+      undone: j.undone,
+      left: j.recorded - j.voided - j.undone - j.asBefore + calls,
+    );
   }
 
   /// Let go of the saved versions of a task (of all, without an id) and keep none for it later.
@@ -611,7 +815,8 @@ class _TaskJournal implements TaskUndoJournal {
   final _Journal _journal;
 
   @override
-  bool fits(int size) => _desk._fits(_journal, size);
+  bool fits(int size, [UndoSubject? of, bool Function(String tool)? denies]) =>
+      _desk._fits(_journal, size, of, denies);
 
   @override
   ToolUndoCall begin(String tool, bool declared, [bool told = false]) {
@@ -632,6 +837,15 @@ void _refuseClosed(_Journal j) {
   if (j.closed) throw StateError('This task was undone: it can change nothing more.');
 }
 
+class _Record implements UndoRecord {
+  _Record(this._settle);
+
+  final void Function(UndoMade how) _settle;
+
+  @override
+  void settle(UndoMade how) => _settle(how);
+}
+
 class _JournalCall implements ToolUndoCall {
   _JournalCall(this._desk, this._journal, this._tool, this._counts, this._told);
 
@@ -639,10 +853,16 @@ class _JournalCall implements ToolUndoCall {
   final _Journal _journal;
   final String _tool;
 
-  /// Set for a call of a tool that is not marked [withUndo].
+  /// Set for a call of a tool that tells of nothing.
   final _Counts? _counts;
   final bool _told;
+
+  /// How to settle each change this call told of.
+  final _mine = <void Function(UndoMade how)>[];
   bool _over = false;
+
+  /// A change of it may have taken effect.
+  bool _doubted = false;
   _OpenCall? _open;
 
   _OpenCall? _going() {
@@ -654,38 +874,91 @@ class _JournalCall implements ToolUndoCall {
   }
 
   @override
-  bool fits(int size) => _desk._fits(_journal, size);
+  bool fits(int size, [UndoSubject? of]) => _desk._fits(_journal, size, of, null);
+
+  void _doubt() {
+    if (_doubted) return;
+    _doubted = true;
+    // A call that tells of nothing is counted already.
+    if (_counts != null) return;
+    final counts = _journal.fixed.putIfAbsent(_tool, _Counts.new);
+    counts.calls += 1;
+    counts.unsure += 1;
+  }
+
+  /// Takes the first word on how one change came out.
+  UndoRecord _recordOf(_Recorded entry, void Function(UndoMade how) came) {
+    void settle(UndoMade how) {
+      if (entry.settled) return;
+      entry.settled = true;
+      came(how);
+      if (how == UndoMade.made) return;
+      _journal.voided += 1;
+      if (how == UndoMade.unknown) _doubt();
+    }
+
+    _mine.add(settle);
+    return _Record(settle);
+  }
 
   @override
-  void record(TaskUndoItem change, [bool? told]) {
+  UndoRecord record(TaskUndoItem change, [bool? told]) {
     final j = _journal;
     _refuseClosed(j);
-    if (change is UndoableChange && _desk._fits(j, change.size)) {
-      j.changes.add(
-        _Change(
-          item: _itemOf(change),
-          tool: _tool,
-          under: change.under,
-          call: _going(),
-          size: change.size,
-          at: DateTime.now().millisecondsSinceEpoch,
-          undo: change.undo,
-          n: j.recorded += 1,
-          order: _desk._order += 1,
-        ),
-      );
-      j.chars += change.size;
-      _desk._chars += change.size;
-      return;
+    final full = change is UndoableChange ? change : null;
+    final kept = full == null ? null : _desk._place(j, full.size, full);
+    if (full == null || kept == null) {
+      if (told ?? _told) throw UndoNotKeptError();
+      j.recorded += 1;
+      final entry = _Recorded(_keyed(change), _going());
+      j.awaiting.add(entry);
+      return _recordOf(entry, (how) {
+        j.awaiting.remove(entry);
+        if (how == UndoMade.made) _desk._lose(j, entry.item);
+      });
     }
-    if (told ?? _told) throw UndoNotKeptError();
-    j.recorded += 1;
-    _desk._lose(j, change);
+    // With room for it, it came with its way back.
+    final source = kept.joined ?? full;
+    final replaced = kept.replaced;
+    final entry = _Change(
+      _keyed(full),
+      _going(),
+      tools: {_tool, ?full.under, ?source.inverse, ...?replaced?.tools},
+      size: kept.size,
+      at: replaced?.at ?? DateTime.now().millisecondsSinceEpoch,
+      way: source,
+      replaced: replaced,
+      n: j.recorded += 1,
+      order: _desk._order += 1,
+    );
+    if (replaced != null) {
+      j.changes.remove(replaced);
+      j.chars -= replaced.size;
+      _desk._chars -= replaced.size;
+      j.voided += 1;
+    }
+    _desk._hold(j, entry);
+    return _recordOf(entry, (how) {
+      final earlier = entry.replaced;
+      entry.replaced = null;
+      final at = j.changes.indexOf(entry);
+      if (how == UndoMade.made || at < 0) return;
+      _desk._release(j, entry);
+      if (earlier == null) return;
+      // It was not made after all: the earlier way back holds as it did.
+      _desk._hold(j, earlier, at);
+      j.voided -= 1;
+    });
   }
 
   @override
   void end(UndoCallEnd how) {
     if (_over) return;
+    // What the tool did not settle itself.
+    for (final settle in _mine) {
+      settle(how == UndoCallEnd.failed ? UndoMade.unknown : UndoMade.made);
+    }
+    _mine.clear();
     _over = true;
     final open = _open;
     if (open != null) {
@@ -693,7 +966,7 @@ class _JournalCall implements ToolUndoCall {
       open.ended.complete();
     }
     final counts = _counts;
-    if (counts == null) return;
+    if (counts == null || _doubted) return;
     if (how != UndoCallEnd.failed) counts.unsure -= 1;
     if (how == UndoCallEnd.nothing) counts.calls -= 1;
     if (counts.calls == 0) _journal.fixed.remove(_tool);
@@ -707,7 +980,7 @@ String _plural(int n, String word) => '$n $word${n == 1 ? '' : 's'}';
 /// What an undo did, in words from a template: names are left to [TaskUndoReport].
 String renderTaskUndo(TaskUndoReport report) {
   final TaskUndoReport(:undone, :already, :partly, :changed, :unavailable, :failed) = report;
-  final TaskUndoReport(:busy, :lost, :irreversible, :before) = report;
+  final TaskUndoReport(:busy, :denied, :lost, :irreversible, :before) = report;
   final calls = irreversible.fold(0, (n, t) => n + t.calls);
   final unsure = irreversible.fold(0, (n, t) => n + t.unsure);
   final names = [for (final t in irreversible) ?t.tool];
@@ -724,6 +997,8 @@ String renderTaskUndo(TaskUndoReport report) {
     if (busy.isNotEmpty)
       'Still being written, or written just now, so not put back yet: ${_plural(busy.length, 'thing')}. Ask again in a moment.',
     if (failed.isNotEmpty) 'Could not be put back, an error: ${_plural(failed.length, 'thing')}.',
+    if (denied.isNotEmpty)
+      'Not put back, the rules here do not allow what it takes: ${_plural(denied.length, 'thing')}.',
     if (unavailable.isNotEmpty)
       'Could not be put back, its place is gone or takes the earlier value no longer: ${_plural(unavailable.length, 'thing')}.',
     if (lost.isNotEmpty)
@@ -766,7 +1041,7 @@ ClosedQuestion taskUndoQuestion(
     DecisionOption(
       id: 'undo',
       description:
-          'they ask to undo, revert, cancel or take back what was done, or to put things back as they were: for this task, or without naming one where no other task can be meant',
+          'they ask to undo, revert or take back what was done, or to put things back as they were: for this task, or without naming one where no other task can be meant',
     ),
     DecisionOption(
       id: 'several',
@@ -776,7 +1051,7 @@ ClosedQuestion taskUndoQuestion(
     DecisionOption(
       id: 'no',
       description:
-          'anything else: a question, other work, only to stop, to keep it, another task, or it is not clear which task they mean',
+          'anything else: a question, other work, only to stop or cancel it, to keep it, another task, or it is not clear which task they mean',
     ),
   ],
   context: [
