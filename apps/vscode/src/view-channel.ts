@@ -4,8 +4,12 @@ import { createHostBridge, type FetchHandler } from './bridge.ts'
 import { webviewMessageOf, type HostMessage, type ViewCommand } from './protocol.ts'
 import { pickDefaultModel } from './models.ts'
 import type { Setup } from './setup.ts'
+import type { Speech } from './speech.ts'
 
-/** The page's policy: our scripts (by nonce) and styles, images inline; nothing to connect to. */
+/**
+ * The page's policy: our scripts (by nonce) and styles, images inline, audio the host sent (read
+ * aloud with a provider's voice, played from a `blob:` URL); nothing to connect to.
+ */
 export const webviewCsp = (cspSource: string, nonce: string): string =>
   [
     "default-src 'none'",
@@ -13,6 +17,7 @@ export const webviewCsp = (cspSource: string, nonce: string): string =>
     // The element adopts constructed sheets; without them it falls back to a <style>.
     `style-src ${cspSource} 'unsafe-inline'`,
     `img-src ${cspSource} data:`,
+    'media-src blob:',
     `font-src ${cspSource}`,
     "connect-src 'none'",
     "frame-src 'none'",
@@ -67,6 +72,8 @@ export interface ViewChannelOptions {
     open: (id: string) => Promise<string | undefined>
     remove: (id: string) => Promise<void>
   }
+  /** Read aloud with the provider's voice (`speech.ts`). */
+  speech?: Speech
   /** The MCP servers (the panel's section). */
   mcp?: {
     state: () => Promise<HostMessage & { type: 'mcp' }>
@@ -74,6 +81,9 @@ export interface ViewChannelOptions {
     signIn: (name: string) => Promise<void>
   }
 }
+
+/** Pieces of audio one view may have in the making (a reading makes one ahead of the one played). */
+export const SPEAKING_MAX = 3
 
 /** An error in words for the card (never a stack). */
 const said = (err: unknown): string =>
@@ -86,6 +96,32 @@ export const createViewChannel = (o: ViewChannelOptions) => {
   let ready = false
   let reviewPending = false
   const setup = o.setup
+  /** The pieces being made into audio, by id. */
+  const speaking = new Map<string, AbortController>()
+  const speak = (id: string, text: string): void => {
+    const speech = o.speech
+    if (!speech || speaking.has(id)) return
+    if (speaking.size >= SPEAKING_MAX) {
+      o.post({ type: 'speech', id, error: 'Too much is being read at once.' })
+      return
+    }
+    const controller = new AbortController()
+    speaking.set(id, controller)
+    void speech
+      .speak(text, controller.signal)
+      .then(
+        ({ audio, mediaType }) => {
+          if (controller.signal.aborted) return
+          o.post({ type: 'speech', id, audio: Buffer.from(audio).toString('base64'), mediaType })
+        },
+        (err: unknown) => {
+          if (!controller.signal.aborted) o.post({ type: 'speech', id, error: said(err) })
+        },
+      )
+      .finally(() => {
+        if (speaking.get(id) === controller) speaking.delete(id)
+      })
+  }
   /** The setup as it is now, to the view. */
   const postSetup = async () => {
     if (!setup) return
@@ -213,6 +249,13 @@ export const createViewChannel = (o: ViewChannelOptions) => {
             o.post({ type: 'setup-result', action: 'key', ok: false, error: said(err) }),
           )
           return
+        case 'speak':
+          speak(message.id, message.text)
+          return
+        case 'speak-cancel':
+          speaking.get(message.id)?.abort()
+          speaking.delete(message.id)
+          return
         case 'session':
           o.setSession(message.sessionId ?? undefined)
           return
@@ -223,6 +266,10 @@ export const createViewChannel = (o: ViewChannelOptions) => {
           bridge.receive(message)
       }
     },
-    dispose: (): void => bridge.dispose(),
+    dispose: (): void => {
+      for (const controller of speaking.values()) controller.abort()
+      speaking.clear()
+      bridge.dispose()
+    },
   }
 }

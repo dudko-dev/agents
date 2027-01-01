@@ -355,7 +355,7 @@ export const createSetup = (deps: SetupDeps) => {
     return { ok: true }
   }
 
-  return { state, saveKey, removeKey, models, setModel, setPref, autoModel }
+  return { state, saveKey, removeKey, models, setModel, setPref, autoModel, baseUrlOf }
 }
 
 export type Setup = ReturnType<typeof createSetup>

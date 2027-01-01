@@ -512,7 +512,12 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         kept, with the vectors, in the extension's storage on your machine; "Agent: Remove the
         On-Device Model" deletes it - run it before you uninstall the extension. Web search is off by
         default: on, the query the model writes goes to your chat provider's own search, with your
-        key. A decision model (the "decision model" setting) is off by default: on, the agent's
+        key. The Listen button under an answer reads it with your computer's voices (a voice your
+        system marks as a network voice is the system vendor's service), and the extension sends
+        nothing for it; if you pick OpenAI's or Google's voice instead (the "read aloud" setting),
+        the text of the answer you listen to goes to that provider's text-to-speech, with your key,
+        and the audio it returns is played and not stored. The extension has no voice input: it
+        never uses the microphone. A decision model (the "decision model" setting) is off by default: on, the agent's
         closed questions - with your request, the plan and the results so far - go to the provider
         you named (Google's or OpenAI's Decisions API, with that provider's key) or to the server
         whose address you gave. MCP servers are yours: each is asked about before it starts or is

@@ -180,6 +180,7 @@ How well a given local model plans and calls tools is the model's: try a bigger 
 | Your skills | `~/.claude/skills` and the folders you name in `dudkoAgent.skills.folders` (absolute paths; each sub-folder a `SKILL.md`), next to the project's `.claude/skills` - knowledge the agent loads when a task needs it, under the same "data, not orders" preamble. **Add a skills folder** in the ⚙ panel. Trusted workspaces. |
 | Web search | **Off** until you switch it on (⚙ → Web search, or `dudkoAgent.webSearch.enabled`): `web_search` through the chat's provider's OWN search - Anthropic's web search tool, OpenAI's, Google's grounding, xAI's - one call of the chat's model with your key, the query the model wrote sent to that provider; results cleaned and capped by the core, page text is data. DeepSeek and an OpenAI-compatible server have none. |
 | Helpers | **On** by default (`dudkoAgent.subagents`): the agent may hand a part of a task to a helper (`spawn_subagent`) - an independent question, a long read whose conclusion is all it needs. A helper works on that part alone and reports back; the chat shows it as a row under the step that started it, and the **agents** chip counts them. A helper only ever has **less** than the agent: some of its tools (only the reading ones unless the agent names others it has), the same models and keys, the same rules - every change, command and push it would make is asked on the **same card** (which says which helper asks), a file change shown in the diff first, a push confirmed in the modal as well. In Restricted Mode, in `read-only` and in a `/review` a helper reads only. At most 6 helpers a turn, 2 at a time; a helper starts no helper of its own. Its model calls count in the turn's usage. |
+| Read aloud | A **Listen** button under each finished answer, with Pause, Resume and Stop: this computer's voices, or OpenAI's or Google's with your key (⚙ → Read aloud). Below. |
 | Editor context | What you are looking at, sent with each message - each piece a switch, **all off** by default (`dudkoAgent.context.*`): the active file and its language, the selection, the cursor, the file's problems, the open editors, the workspace's name. The chat's **Sharing** chip shows what goes before you send, and you can leave it out of a message. |
 
 ## Settings
@@ -212,6 +213,8 @@ How well a given local model plans and calls tools is the model's: try a bigger 
 | `dudkoAgent.codeIndex.model` | `text-embedding-3-small` / `gemini-embedding-001` | The embeddings model (required for an OpenAI-compatible server; not used with `device`). **User setting only** |
 | `dudkoAgent.codeIndex.baseUrl` | (the chat's, same provider; for `openai-compatible` also the server the chat connected) | `https://`, or `http://` on localhost. **User setting only** |
 | `dudkoAgent.codeIndex.maxFileKb` | `256` | The largest file indexed |
+| `dudkoAgent.readAloud.engine` | `device` | Whose voice **Listen** reads with: `device` (this computer's voices), `openai`, `google` (the provider's, with your key: the answer's text goes there), `off` (no button). **User setting only** |
+| `dudkoAgent.readAloud.voice` | (the provider's default) | The provider's voice, by the name the provider gives it. **User setting only** |
 | `dudkoAgent.context.activeFile` / `.selection` / `.cursor` / `.diagnostics` / `.openEditors` / `.workspaceName` | `false` | What of the editor goes with a message. **User settings only** |
 | `dudkoAgent.mcp.servers` | `{}` | Your MCP servers: `"name": { "command": "npx", "args": ["-y", "pkg"], "env": {…}, "cwd": "/abs" }` (stdio) or `"name": { "url": "https://…/mcp", "oauth": true }` (`"type": "sse"` for an HTTP+SSE server); `"enabled": false` switches one off. `headers` only with the secret from the environment (`"Authorization": "Bearer ${env:MY_TOKEN}"`): a literal secret does not belong in a setting. **User setting only** |
 | `dudkoAgent.skills.folders` | `[]` | More folders of your own skills (absolute paths). **User setting only** |
@@ -220,11 +223,12 @@ How well a given local model plans and calls tools is the model's: try a bigger 
 | `dudkoAgent.decisionModel` | empty (off) | **Decisions**: a small, fast model that answers the agent's closed questions (a direct answer or a plan, continue or finish) with a choice and a probability, in place of a model call. `google:<model>` or `openai:<model>` (their Decisions APIs, with the key you set for that provider), or `openai-compatible:<base URL>#<model>` - a server of yours (llama.cpp, vLLM) that returns token logprobs, https or http on this machine. Unsure, slow or failing, the ordinary model call runs. The question's context (your request, the plan, the results) goes to that provider. **User setting only** |
 | `dudkoAgent.decisionThreshold` | `0.8` | Below this confidence the decision model's answer is not used |
 
-VS Code's settings page groups them: Model, Approvals and commands, Sharing with each message,
-Project instructions, Files, Code index, Advanced (a model per role, plan revisions); each with a
+VS Code's settings page groups them: Model, Approvals and commands, Read aloud, Sharing with each
+message, Project instructions, Files, Code index, Advanced (a model per role, plan revisions); each with a
 one-line description - this table has the details. The chat's ⚙ panel writes the same settings
-(your user settings, never a workspace's): the approval mode, the sharing switches and the project
-instructions' switches - nothing else.
+(your user settings, never a workspace's): the approval mode, the thinking level, the read-aloud
+voice (whose, not its name), the sharing switches and the project instructions' switches - nothing
+else.
 
 Commands: **Agent: Open Chat** (`Ctrl+Alt+A` / `Cmd+Alt+A`), **New Chat**, **Set API Key…** (the
 chat's Keys), **Remove API Key…**, **Sign In to an MCP Server…**, **Forget the MCP Servers I
@@ -295,6 +299,25 @@ request this makes. The same rules decide what is indexed (above).
   would fail, and it gets none of VS Code's environment. Texts go in batches of 8, each cut into pieces that fit the model's
   window whole ("passage: " for the code, "query: " for a search, as e5 needs); the thread stops
   when idle, on Stop, and with the index.
+
+## Read aloud, and no voice input
+
+**Listen** under an answer reads it out, the language taken from the answer's own letters; code
+blocks are not spelled out. Whose voice is `dudkoAgent.readAloud.engine` (⚙ → Read aloud):
+
+- **This computer's** (`device`, the default): the system's voices, where it has some (macOS and
+  Windows come with voices; in VS Code in a browser they are the browser's); nothing is sent by the
+  extension. VS Code on Linux usually has no voice at all, and then there is **no button** - pick a
+  provider there. A voice your system marks as a network voice is the system vendor's service.
+- **OpenAI** or **Google** (`openai`, `google`): the extension host sends the answer's text to that
+  provider's text-to-speech, with the key you saved for it (⚙ → Keys; no key, no button) and at the
+  address that key is used at, and the chat plays what comes back. It is billed to your key. The
+  model is picked from your key's own model list; the voice is the provider's default or
+  `dudkoAgent.readAloud.voice`. Nothing of the audio is stored.
+
+**There is no dictation and no voice conversation**, unlike the web app and the Chrome extension:
+VS Code does not let an extension's view use the microphone, and the extension ships no recording
+program of its own to get around that.
 
 ## What reaches a model, and what never does
 

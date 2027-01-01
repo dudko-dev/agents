@@ -48,6 +48,8 @@ import {
 } from './providers.ts'
 import { listModels } from './models.ts'
 import { createSetup } from './setup.ts'
+import { createSpeech } from './speech.ts'
+import { readAloudEngineOf } from './setup-names.ts'
 import { createChatHistory } from './chat-history.ts'
 import {
   CHAT_DB,
@@ -329,6 +331,17 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     changed: () => runner.invalidate(),
   })
 
+  // The Listen button with a provider's voice: the setting picks it, the key and the address are
+  // the chat's for that provider.
+  const speech = createSpeech({
+    engine: () => readAloudEngineOf(config().get('readAloud.engine')),
+    voice: () => config().get<string>('readAloud.voice') ?? '',
+    key: (provider) => keys.get(provider),
+    baseUrlOf: (provider) => setup.baseUrlOf(provider),
+    list: (provider, key, baseURL) =>
+      listModels(provider, key, baseURL !== undefined ? { baseURL } : {}),
+  })
+
   const mcp = createVscodeMcp(context, () => {
     runner.invalidate()
     view?.refreshSetup()
@@ -447,6 +460,7 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     setup,
     {
       chats: viewChats(chats, gateway),
+      speech,
       mcp: {
         state: async () => ({ type: 'mcp', ...(await mcp.items(await runner.mcpTools())) }),
         enable: async (name, enabled) => {

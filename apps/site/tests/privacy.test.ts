@@ -108,6 +108,9 @@ test('it holds the key statements', () => {
     'A conversation by voice (the web app, the mobile app and the Chrome extension; it starts only when you start it',
     'tasks at once, which go on after the conversation while the app is open',
     'nothing listens in the background',
+    // VS Code reads aloud, and hears nothing.
+    "the text of the answer you listen to goes to that provider's text-to-speech",
+    'The extension has no voice input: it never uses the microphone',
     // Store sections.
     'Microphone',
     'Files and photos',
