@@ -1820,9 +1820,11 @@ undone here is:
   `'already'`, `'changed'` (someone else's work: leave it) or `'unavailable'` (anything else is
   `failed`, and a later `board.undo` calls it again: have it look at what is there before it acts).
   `withUndo(tool, check)` says before a call whether it can be undone:
-  `(input, room) => room.fits(size, { kind: 'other', name })`, naming the thing it will record -
-  without the name the answer is no. The mark is a promise: a change the tool does not record is
-  taken as not made.
+  `(input, room) => room.fits(size, { kind: 'other', name })`, naming the thing it will record as
+  it will be recorded: its `kind` and `name`, and its `key` and `inverse` where it has them. Without
+  the thing the answer is no, and without the `inverse` a call is said to be undoable also where your
+  rules refuse that tool. The mark is a promise: a change the tool does not record is taken as not
+  made.
 
 `record` answers with `settle('made' | 'not-made' | 'unknown')` - say what came of the change; the
 first word counts. One that was not made is dropped, one that may or may not have been made is never
@@ -1858,13 +1860,16 @@ report names what was put back, what was put back only in part (`partly`), what 
 and left (also what looks as before only because a later task changed it: it is judged again once
 that task is undone), what a call is still changing (`busy`: its tool does not heed the stop; an undo waits
 `waitMs`, 10 seconds, and leaves it), what the rules do not let it put back (`denied`: that change and
-the earlier ones of the same thing stay, later ones still go back and the thing is `partly` too), what failed
-and what cannot be undone (`renderTaskUndo` says it in words). A thing with a version that could not
+the earlier ones of the same thing stay, later ones still go back and the thing is `partly`), what failed
+and what cannot be undone (`renderTaskUndo` says it in words). Each thing is in one list: `partly`
+where something of it went back and something did not, else the first of `busy`, `failed`, `changed`,
+`unavailable`, `denied` and `lost` that applies. A thing with a version that could not
 be kept is left as it is, and a change that failed is not one of the task. `board.undo` asks nobody
 and knows no rules: ask the person first, and give it the plan you showed
 (`board.undo(id, board.undoable(id))`), so that nothing written after that is taken back unseen; a
 host with `deny` rules passes them to both (`board.undoable(id, denies)`,
 `board.undo(id, plan, denies)`, where `denies = (tool) => boolean`; the dispatcher does this itself).
+The plan lists each thing once: `items` go back, `partly` only in part, `denied` and `lost` not.
 
 The dispatcher's `task_undo` is on with `createTaskDispatcher({ board, tools, undo })`:
 `said` (`{ words, turn }`: the person's own words of this turn, and a value that tells one turn from

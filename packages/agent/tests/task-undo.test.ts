@@ -819,6 +819,7 @@ test('guard: a built-in tool is no action that cannot be undone', async () => {
     async ({ board, id }) => {
       assert.deepEqual(board.undoable(id), {
         items: [],
+        partly: [],
         tools: [],
         irreversible: [],
         lost: [],
@@ -1064,6 +1065,69 @@ test('guard: the judge is told of every other task that changed something, undoa
   })
   await dispatcher.execute('task_undo', { id: ids.Report })
   assert.match(contexts[0], /newest first: \["Mail"\]\n/)
+})
+
+test('guard: a thing that goes back only in part is asked about like any other', async () => {
+  const done: string[] = []
+  const board = standIn((_, journal) => {
+    const call = journal.begin('write', true)
+    call.record({ ...change('x', 1, 'undone', done), inverse: 'delete' })
+    call.record(change('x', 1, 'undone', done))
+    call.end('done')
+  })
+  const { id } = board.start('Do it', { title: 'Do it' })
+  await board.wait(id)
+  const asked: string[][] = []
+  let turnNo = 0
+  const call = (yes: boolean) =>
+    createTaskDispatcher({
+      board,
+      tools: () => [],
+      undo: {
+        said: says('undo it', ++turnNo),
+        decide: async () => 'undo',
+        mode: () => 'ask-writes',
+        rules: { delete: 'deny' },
+        approve: ({ plan }) => (asked.push(names(plan.partly)), yes),
+      },
+    }).execute('task_undo', { id })
+  assert.equal((await call(false)).ok, false)
+  assert.deepEqual([asked, done], [[['x']], []])
+  assert.equal((await call(true)).ok, true)
+  assert.deepEqual([asked, done], [[['x'], ['x']], ['x']])
+})
+
+test('guard: the judge is told of a task whose one change goes back only in part', async () => {
+  const board = standIn(
+    (goal, journal) => {
+      if (goal === 'Report') return did(journal, 'a')
+      const call = journal.begin('write', true)
+      // One path under two identities: the second version does not fit.
+      call.record({ ...change('/a.md', 1), key: 'one' })
+      call.record({ ...change('/a.md', 50), key: 'two' })
+      call.end('done')
+    },
+    { undo: { maxTaskChars: 10 } },
+  )
+  const ids: Record<string, string> = {}
+  for (const title of ['Two', 'Report']) {
+    ids[title] = board.start(title, { title }).id
+    await board.wait(ids[title])
+  }
+  const plan = board.undoable(ids.Two)!
+  assert.deepEqual([plan.items, names(plan.partly), plan.lost], [[], ['/a.md'], []])
+  const contexts: string[] = []
+  const dispatcher = createTaskDispatcher({
+    board,
+    tools: () => [],
+    undo: {
+      said: says('undo it'),
+      decide: async (q) => (contexts.push(q.context), 'undo'),
+      mode: () => 'autopilot',
+    },
+  })
+  await dispatcher.execute('task_undo', { id: ids.Report })
+  assert.match(contexts[0], /newest first: \["Two"\]\n/)
 })
 
 test('guard: a task gone after it was stopped for the undo: the refusal says it was stopped', async () => {
@@ -2047,13 +2111,13 @@ test('guard: a change the rules refuse keeps back the ones before it, not those 
     call.end('done')
     const plan = desk.plan('t', label, denies)
     assert.deepEqual(
-      [names(plan.items), names(plan.denied), plan.tools],
-      [back ? ['a'] : [], ['a'], back ? ['write'] : []],
+      [names(plan.items), names(plan.partly), names(plan.denied), plan.tools],
+      back ? [[], ['a'], [], ['write']] : [[], [], ['a'], []],
     )
     const report = await desk.undo('t', label, plan.upTo, denies)
     assert.deepEqual(
       [done, names(report.partly), names(report.undone), names(report.denied)],
-      [back ? ['a'] : [], back ? ['a'] : [], [], ['a']],
+      back ? [['a'], ['a'], [], []] : [[], [], [], ['a']],
     )
   }
 })
@@ -2088,7 +2152,7 @@ test('guard: a lesson saved again is put back to its first version where forgett
     )
     const denies = (tool: string): boolean => tool === 'forget_skill'
     const report = await board.undo(id, board.undoable(id, denies), denies)
-    assert.deepEqual([names(report!.partly), names(report!.denied)], [['one'], ['one']])
+    assert.deepEqual([names(report!.partly), names(report!.denied)], [['one'], []])
     assert.doesNotMatch(store.list()[0].content, /Anew/)
   })
 })
@@ -2117,4 +2181,98 @@ test('guard: a board that is let go takes its saved versions with it', async () 
   await new Promise((resolve) => setTimeout(resolve, 10))
   gc()
   assert.equal(version.deref(), undefined)
+})
+
+// ── each thing told of once, and never more than was done ───────────────────
+
+const refused = (tool: string): boolean => tool === 'delete'
+
+/** One thing changed twice: the older change needs a refused tool, the newer comes out as given. */
+const twoSteps = (how: UndoOutcome | 'throws') => {
+  const desk = createUndoDesk()
+  const call = desk.open('t').begin('write', true)
+  call.record({ ...change('x'), inverse: 'delete' })
+  call.record({
+    ...change('x'),
+    undo: () => {
+      if (how === 'throws') throw new Error('busy disk')
+      return how
+    },
+  })
+  call.end('done')
+  return desk
+}
+
+test('guard: a refusal does not hide that a later change failed, was changed or is gone', async () => {
+  for (const [how, list] of [
+    ['throws', 'failed'],
+    ['changed', 'changed'],
+    ['unavailable', 'unavailable'],
+  ] as const) {
+    const report = await twoSteps(how).undo('t', label, Infinity, refused)
+    assert.deepEqual(
+      [names(report[list]), names(report.denied), names(report.partly)],
+      [['x'], [], []],
+      how,
+    )
+  }
+})
+
+test('guard: a thing partly refused is told of once, and offered as only in part', async () => {
+  const desk = twoSteps('undone')
+  const plan = desk.plan('t', label, refused)
+  assert.deepEqual(
+    [plan.items, names(plan.partly), plan.denied, plan.lost, plan.tools],
+    [[], ['x'], [], [], ['write']],
+  )
+  const report = await desk.undo('t', label, plan.upTo, refused)
+  assert.deepEqual([names(report.partly), report.denied, report.undone], [['x'], [], []])
+  assert.equal(renderTaskUndo(report).match(/1 thing/g)?.length, 1)
+})
+
+test('guard: two files of one path are told as one only where not everything went back', async () => {
+  const at = (key: string, how: UndoOutcome = 'undone'): UndoableChange => ({
+    ...change('/a.md', 1, how),
+    key,
+  })
+  const recorded = (...changes: UndoableChange[]) => {
+    const desk = createUndoDesk()
+    const call = desk.open('t').begin('write', true)
+    for (const one of changes) call.record(one)
+    call.end('done')
+    return desk
+  }
+  const both = await recorded(at('one'), at('two')).undo('t', label)
+  assert.deepEqual([names(both.undone), both.partly], [['/a.md', '/a.md'], []])
+  const mixed = await recorded(at('one', 'changed'), at('two'), at('three')).undo('t', label)
+  assert.deepEqual([mixed.undone, names(mixed.partly), mixed.changed], [[], ['/a.md'], []])
+  const left = await recorded(at('one', 'changed'), at('two', 'already')).undo('t', label)
+  assert.deepEqual([left.already, names(left.changed), left.partly], [[], ['/a.md'], []])
+  const neither = await recorded(at('one', 'changed'), at('two', 'unavailable')).undo('t', label)
+  assert.deepEqual([names(neither.changed), names(neither.unavailable)], [['/a.md'], ['/a.md']])
+  // A plan says the same before anything is done.
+  const half = recorded({ ...at('one'), inverse: 'delete' }, at('two'))
+  const plan = half.plan('t', label, refused)
+  assert.deepEqual([plan.items, names(plan.partly), plan.denied], [[], ['/a.md'], []])
+  // Another kind is told by its own identity: two actions of one name are two things.
+  const desk = createUndoDesk()
+  const call = desk.open('t').begin('write', true)
+  call.record({ ...change('Add a tag', 1, 'changed'), kind: 'action', key: 'a' })
+  call.record({ ...change('Add a tag'), kind: 'action', key: 'b' })
+  call.end('done')
+  const actions = await desk.undo('t', label)
+  assert.deepEqual(
+    [names(actions.undone), names(actions.changed), actions.partly],
+    [['Add a tag'], ['Add a tag'], []],
+  )
+})
+
+test('guard: a file not kept under one identity is not offered whole under another', () => {
+  const desk = createUndoDesk({ maxTaskChars: 10 })
+  const call = desk.open('t').begin('write', true)
+  call.record({ ...change('/a.md', 5), kind: 'file', key: 'one' })
+  call.record({ ...change('/a.md', 50), kind: 'file', key: 'two' })
+  call.end('done')
+  const plan = desk.plan('t', label)
+  assert.deepEqual([plan.items, names(plan.partly), plan.lost], [[], ['/a.md'], []])
 })

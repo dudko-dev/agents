@@ -382,8 +382,17 @@ Changes of one file that follow one another with nothing in between are one vers
 first and the last and nothing between: otherwise a long file written in parts would take as much room
 as the square of its length.
 
-A change of a file waits its turn only where one that the journal records is in flight for that file:
+A change of a file waits its turn only where one that the journal records is in flight for that path:
 with undo off nothing waits that did not before, and a write that never ends holds up no deletion.
+
+Two file systems can be one workspace under two identities, or look like one and be two: a store per
+project, a view that puts its paths in a folder. Writing one's text into the other loses a file, and
+no sign from outside tells them apart, so they share an identity only where the package can see every
+step from a path to the stored record. What that rule costs - one workspace known as two - is paid in
+words, not in data: a version put back is remembered by path and time, so a chain that crossed the
+two still goes back to its start, each change is compared through its own file system, and the plan
+and the report treat the files of one path as one thing wherever not all of them go back. The turns
+are by path alone, for the same reason.
 
 The words of the person are counted by turn, not by text or by a timer: two "undo that" said in two
 turns are two asks, and two calls in one turn are one.

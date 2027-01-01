@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import test from 'node:test'
@@ -12,9 +13,11 @@ import {
   createTaskDispatcher,
   defineSkill,
   defineTool,
+  IndexedDBVfsStore,
   markReadOnly,
   MemorySkillStore,
   MemoryVfsStore,
+  renderTaskUndo,
   taskUndoQuestion,
   toolUndoOf,
   VfsSkillStore,
@@ -28,6 +31,8 @@ import {
   type TaskUndoReport,
   type TaskUndoRequest,
   type ToolApprovalRequest,
+  type VfsStore,
+  type VirtualFile,
 } from '../dist/index.js'
 import { createHostSettings } from '../dist/host-settings.js'
 import { scriptedModel, stageOf, type CallInfo } from './helpers/scripted-model.ts'
@@ -2363,6 +2368,276 @@ test('guard: a change with no journal waits for the undo of the file under way',
   assert.equal(await t.text('/a.md'), 'theirs')
 })
 
+// ── one workspace or two ────────────────────────────────────────────────────
+
+let databases = 0
+const database = () => `undo-workspaces-${(databases += 1)}`
+
+/** Every key of the store under a folder of its own, as a host's store per project would. */
+class ProjectStore extends IndexedDBVfsStore {
+  project = ''
+  constructor(dbName: string, project: string) {
+    super({ dbName })
+    this.project = project
+  }
+  override get(key: string) {
+    return super.get(`${this.project}/${key}`)
+  }
+  override put(key: string, file: VirtualFile) {
+    return super.put(`${this.project}/${key}`, file)
+  }
+  override delete(key: string) {
+    return super.delete(`${this.project}/${key}`)
+  }
+}
+
+/** A view of a file system whose paths are all inside `folder`. */
+const inFolder = (base: VirtualFileSystem, folder: string) => {
+  const view = Object.create(base) as VirtualFileSystem
+  view.read = (path) => base.read(folder + path)
+  view.write = (path, content, opts) => base.write(folder + path, content, opts)
+  view.delete = (path) => base.delete(folder + path)
+  return view
+}
+
+const projects = (): [how: string, VirtualFileSystem, VirtualFileSystem][] => {
+  const db = database()
+  const base = new VirtualFileSystem({ memory: true })
+  return [
+    [
+      'two subclasses of the IndexedDB store',
+      new VirtualFileSystem({ store: new ProjectStore(db, 'a') }),
+      new VirtualFileSystem({ store: new ProjectStore(db, 'b') }),
+    ],
+    ['two views of one file system', inFolder(base, '/a'), inFolder(base, '/b')],
+  ]
+}
+for (const [how, one, two] of projects()) {
+  test(`guard: ${how}, each with a folder of its own: no text of one lands in the other`, async () => {
+    const tools = { ...createFileTools(one), ...createFileTools(two, { prefix: 'docs_' }) }
+    const t = await setUp({ tools })
+    await one.write('/a.md', 'of the first')
+    const id = await t.run(
+      ['fs_delete', { path: '/a.md' }],
+      ['docs_write', { path: '/a.md', content: 'of the second' }],
+    )
+    await t.undone(id)
+    assert.equal((await one.read('/a.md'))?.content, 'of the first')
+    assert.equal(await two.read('/a.md'), undefined)
+  })
+}
+
+/** How many things `/a.md` is, written through `one` and then through `two`. */
+const thingsOf = async (one: VirtualFileSystem, two: VirtualFileSystem): Promise<number> => {
+  const tools = { ...createFileTools(one), ...createFileTools(two, { prefix: 'docs_' }) }
+  const t = await setUp({ tools })
+  const id = await t.run(write('/a.md', 'one'), ['docs_write', { path: '/a.md', content: 'two' }])
+  const plan = t.tasks.undoable(id)
+  return [...(plan?.items ?? []), ...(plan?.partly ?? [])].length
+}
+
+test('guard: two file systems are one workspace only where nothing of theirs can differ', async () => {
+  const db = database()
+  const idb = () => new IndexedDBVfsStore({ dbName: db })
+  const plain = () => new VirtualFileSystem({ store: idb() })
+  // Certainly one: one database, or one store object, and the package's own way to it.
+  const base = new VirtualFileSystem({ memory: true })
+  assert.equal(await thingsOf(plain(), plain()), 1)
+  assert.equal(await thingsOf(base, Object.create(base) as VirtualFileSystem), 1)
+  assert.equal(await thingsOf(base, new Proxy(base, {})), 1)
+  // Another database, another namespace, another method on the way to a file: not certain.
+  const other = new VirtualFileSystem({ store: new IndexedDBVfsStore({ dbName: database() }) })
+  assert.equal(await thingsOf(plain(), other), 2, 'another database')
+  // A subclass is one by itself, also while it changes none of the ways to a record.
+  class Subclass extends IndexedDBVfsStore {}
+  const subclassed = new VirtualFileSystem({ store: new Subclass({ dbName: db }) })
+  assert.equal(await thingsOf(plain(), subclassed), 2, 'a subclass of the store')
+  for (const name of ['read', 'write', 'delete', 'key']) {
+    const own = base as unknown as Record<string, (...args: unknown[]) => unknown>
+    const view = Object.create(base) as Record<string, unknown>
+    view[name] = (...args: unknown[]) => own[name].apply(base, args)
+    assert.equal(await thingsOf(base, view as unknown as VirtualFileSystem), 2, `a view's ${name}`)
+  }
+  const spaced = Object.create(base, { ns: { value: 'other' } }) as VirtualFileSystem
+  assert.equal(await thingsOf(base, spaced), 2, 'a view with another namespace inside')
+  for (const name of ['get', 'put', 'delete', 'use']) {
+    const store = idb() as unknown as Record<string, (...args: unknown[]) => unknown>
+    const own = (IndexedDBVfsStore.prototype as unknown as typeof store)[name]
+    store[name] = (...args: unknown[]) => own.apply(store, args)
+    const patched = new VirtualFileSystem({ store: store as unknown as VfsStore })
+    assert.equal(await thingsOf(plain(), patched), 2, `the store's own ${name}`)
+  }
+})
+
+/** Two ways to one workspace that nothing tells to be one. */
+const twoWays = (): [how: string, VirtualFileSystem, VirtualFileSystem][] => {
+  const backing = new MemoryVfsStore()
+  const over = (): VfsStore => ({
+    get: (key) => backing.get(key),
+    put: (key, file) => backing.put(key, file),
+    delete: (key) => backing.delete(key),
+    all: (prefix) => backing.all(prefix),
+  })
+  const db = database()
+  const copy = createRequire(import.meta.url)('../dist/index.cjs') as {
+    IndexedDBVfsStore: typeof IndexedDBVfsStore
+  }
+  return [
+    [
+      'two stores over one backend',
+      new VirtualFileSystem({ store: over() }),
+      new VirtualFileSystem({ store: over() }),
+    ],
+    [
+      'the IndexedDB store of a second copy of the package',
+      new VirtualFileSystem({ store: new IndexedDBVfsStore({ dbName: db }) }),
+      new VirtualFileSystem({ store: new copy.IndexedDBVfsStore({ dbName: db }) }),
+    ],
+  ]
+}
+const apartInTime = () => new Promise((resolve) => setTimeout(resolve, 5))
+for (const [how] of twoWays()) {
+  const ways = () => twoWays().find(([name]) => name === how)!
+  const setUpBoth = async () => {
+    const [, one, two] = ways()
+    const tools = { ...createFileTools(one), ...createFileTools(two, { prefix: 'docs_' }) }
+    return { one, t: await setUp({ tools }) }
+  }
+
+  test(`undo: ${how}: the file goes back to what it was before the task`, async () => {
+    const { one, t } = await setUpBoth()
+    await one.write('/a.md', 'v0')
+    await apartInTime()
+    const id = await t.run(write('/a.md', 'v1'), ['docs_write', { path: '/a.md', content: 'v2' }])
+    const report = await t.undone(id)
+    assert.equal((await one.read('/a.md'))?.content, 'v0')
+    assert.deepEqual(
+      [names(report.undone), report.partly, report.changed],
+      [['/a.md', '/a.md'], [], []],
+    )
+  })
+
+  test(`guard: ${how}: nothing is said to be put back where the person's text came between`, async () => {
+    const [, one, two] = ways()
+    const by_person = defineTool({
+      description: 'The person writes meanwhile.',
+      inputSchema: z.object({}),
+      execute: async () => {
+        await apartInTime()
+        await one.write('/a.md', 'by the person')
+        return 'done'
+      },
+    })
+    const tools = {
+      ...createFileTools(one),
+      ...createFileTools(two, { prefix: 'docs_' }),
+      by_person,
+    }
+    const t = await setUp({ tools })
+    await one.write('/a.md', 'v0')
+    const id = await t.run(
+      write('/a.md', 'v1'),
+      ['by_person', {}],
+      ['docs_write', { path: '/a.md', content: 'v2' }],
+    )
+    const report = await t.undone(id)
+    assert.equal((await one.read('/a.md'))?.content, 'by the person')
+    assert.deepEqual(
+      [report.undone, report.already, names(report.partly), report.changed],
+      [[], [], ['/a.md'], []],
+    )
+  })
+
+  test(`guard: ${how}: nothing is said to be as before already where the file is not`, async () => {
+    const { one, t } = await setUpBoth()
+    await one.write('/a.md', 'v0')
+    await apartInTime()
+    const id = await t.run(write('/a.md', 'v1'), ['docs_write', { path: '/a.md', content: 'v2' }])
+    await apartInTime()
+    // The text between the task's two writes: as it was before the second, not before the task.
+    await one.write('/a.md', 'v1')
+    const report = await t.undone(id)
+    assert.equal((await one.read('/a.md'))?.content, 'v1')
+    assert.deepEqual(
+      [report.undone, report.already, report.partly, names(report.changed)],
+      [[], [], [], ['/a.md']],
+    )
+    assert.doesNotMatch(renderTaskUndo(report), /As before the task|Put back as before/)
+  })
+}
+
+test('undo: a subclass with a write of its own, given to two sets of tools, is one', async () => {
+  class Reporting extends VirtualFileSystem {
+    override write(...args: Parameters<VirtualFileSystem['write']>) {
+      return super.write(...args)
+    }
+  }
+  const own = new Reporting({ memory: true })
+  assert.equal(await thingsOf(own, own), 1)
+})
+
+test('guard: a change through another identity of the workspace waits for the undo under way', async () => {
+  const [, one, two] = twoWays()[0]
+  const t = await setUp({ tools: createFileTools(one) })
+  await one.write('/a.md', 'old')
+  const id = await t.run(write('/a.md', 'new'))
+  const { own_write } = createFileTools(two, { prefix: 'own_' })
+  const done = holdFirstRead(
+    one,
+    async () =>
+      await own_write.execute!(
+        { path: '/a.md', content: 'theirs' },
+        { toolCallId: 'own', messages: [], context: {} },
+      ),
+  )
+  assert.deepEqual(names((await t.undone(id)).undone), ['/a.md'])
+  await done()
+  assert.equal((await two.read('/a.md'))?.content, 'theirs')
+})
+
+test('guard: a thing that goes back only in part is asked about like any other', async () => {
+  const rules = { fs_delete: 'deny' } as const
+  let folder: VirtualFileSystem | undefined
+  const by_person = defineTool({
+    description: 'The person writes meanwhile.',
+    inputSchema: z.object({}),
+    execute: async () => {
+      await folder!.write('/n.md', 'by the person')
+      return 'done'
+    },
+  })
+  const t = await setUp({ tools: { by_person } })
+  folder = t.vfs
+  // The task creates the file (put back by a refused deletion), then writes over the person's text.
+  const id = await t.run(write('/n.md', 'one'), ['by_person', {}], write('/n.md', 'two'))
+  const d = dispatcherOf(t, { rules, approve: () => false })
+  assert.equal((await d.call(id)).ok, false)
+  assert.equal(await t.text('/n.md'), 'two')
+  const yes = dispatcherOf(t, { rules, said: says('Undo it', 2) })
+  await yes.call(id)
+  assert.deepEqual(
+    [yes.asked.length, yes.asked[0]?.plan.items, names(yes.asked[0]?.plan.partly ?? [])],
+    [1, [], ['/n.md']],
+  )
+  assert.equal(await t.text('/n.md'), 'by the person')
+})
+
+test('guard: the judge is told of a task whose one change goes back only in part', async () => {
+  const [, one, two] = twoWays()[0]
+  const tools = { ...createFileTools(one), ...createFileTools(two, { prefix: 'docs_' }) }
+  const t = await setUp({ tools }, { maxTaskChars: 20 })
+  // Too long a version to keep under one identity, a small one under the other.
+  await t.run(['docs_write', { path: '/a.md', content: 'y' }], write('/a.md', 'x'.repeat(30)))
+  await one.write('/b.md', '')
+  const id = await t.run(write('/b.md', 'b'))
+  const other = t.tasks.list()[0].id
+  const plan = t.tasks.undoable(other)
+  assert.deepEqual([plan?.items, plan?.lost, names(plan?.partly ?? [])], [[], [], ['/a.md']])
+  const d = dispatcherOf(t)
+  await d.call(id)
+  assert.match((d.judged[0] as { context: string }).context, /newest first: \["The report"\]\n/)
+})
+
 // ── what the rules refuse, and what is still put back ───────────────────────
 
 test('guard: a change the rules refuse keeps back the ones before it, not those after', async () => {
@@ -2373,7 +2648,7 @@ test('guard: a change the rules refuse keeps back the ones before it, not those 
   const id = await t.run(lesson('one'), lesson('one', 'anew'))
   assert.deepEqual(toldOf(asked), [undefined, true])
   const answer = await dispatcherOf(t, { rules, mode: () => 'autopilot' }).call(id)
-  assert.deepEqual(answer.undo, { partly: ['| lesson one'], denied: ['| lesson one'] })
+  assert.deepEqual(answer.undo, { partly: ['| lesson one'] })
   assert.match(answer.message ?? '', /is not allowed by the rules here/)
   assert.doesNotMatch(store.list()[0].content, /anew/)
 })
@@ -2395,7 +2670,7 @@ test('guard: the person’s edit comes back though an earlier change may not be 
   t.vfs.write = edit
   assert.deepEqual(toldOf(asked), [undefined, true])
   const answer = await dispatcherOf(t, { rules, mode: () => 'autopilot' }).call(id)
-  assert.deepEqual(answer.undo, { partly: ['| file /n.md'], denied: ['| file /n.md'] })
+  assert.deepEqual(answer.undo, { partly: ['| file /n.md'] })
   assert.equal(await t.text('/n.md'), 'by the person')
 })
 

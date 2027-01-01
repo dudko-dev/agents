@@ -957,7 +957,7 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     // one with nothing that can be put back, or "undo that" meant for it would take an older one.
     const changedSomething = (other: string): boolean => {
       const p = board.undoable(other)
-      return !!p && (p.items.length > 0 || p.irreversible.length > 0 || p.lost.length > 0)
+      return !!p && [p.items, p.partly, p.irreversible, p.lost].some((list) => list.length > 0)
     }
     const others = board
       .list()
@@ -981,12 +981,13 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     const denies = (tool: string): boolean => permitted(undo, undo.mode())(tool) === 'deny'
     const plan = board.undoable(id, denies)
     if (!plan) return refusal('unknown-task', NO_SUCH_TASK + stopped)
-    if (!plan.items.length && plan.denied.length) {
+    const back = [...plan.items, ...plan.partly]
+    if (!back.length && plan.denied.length) {
       return refusal('not-allowed', UNDO_NOT_ALLOWED + stopped)
     }
     // With nothing to put back nobody is asked: the answer only says what there was.
-    if (plan.items.length) {
-      const needs = permission(['task_undo', ...plan.tools], plan.items)
+    if (back.length) {
+      const needs = permission(['task_undo', ...plan.tools], back)
       const allowed =
         needs === 'allow' ||
         (needs === 'ask' && (await personAllowsUndo(undo, { id, title, plan }, signal)))

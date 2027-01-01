@@ -2,9 +2,20 @@ import { postStorageChangeFrom } from '../sync/notices.js'
 import { currentTab, type Tab } from '../sync/tab.js'
 import { IndexedDBVfsStore, MemoryVfsStore, takeFromMemory, type VfsStore } from './store.js'
 
-/** What tells a store apart from every other, also from those another copy of this package saw. */
-const storeIds = new WeakMap<object, string>()
-let storesSeen = 0
+/** An id of its own for an object, also among those another copy of this package saw. */
+const ownIds = new WeakMap<object, string>()
+let ownSeen = 0
+const ownId = (of: object): string => {
+  const id = ownIds.get(of) ?? `own:${(ownSeen += 1)}:${Math.random().toString(36).slice(2)}`
+  ownIds.set(of, id)
+  return id
+}
+
+/** Does `of` do each of these exactly as `proto` does? */
+const doesAs = (of: object, proto: object, methods: readonly string[]): boolean =>
+  methods.every(
+    (name) => (of as Record<string, unknown>)[name] === (proto as Record<string, unknown>)[name],
+  )
 
 /**
  * A small virtual file system for the browser — the agent's (and the user's)
@@ -295,16 +306,21 @@ export class VirtualFileSystem {
 }
 
 /**
- * Which files a file system is of: two over the same ones answer the same. For the undo of a task,
- * which must never put the text of one workspace's file into another's.
+ * Which files a file system is of, for the undo of a task, which must never put the text of one
+ * workspace's file into another's. Two share an answer only where it is certain that they are one:
+ * file systems with the package's own way to their files, over one store object - or over the
+ * shipped IndexedDB store as it is, by its database. A view, a subclass or a proxy that goes any
+ * other way is a workspace of its own, and so is an object a host made itself.
  */
 export const workspaceIdOf = (vfs: VirtualFileSystem): string => {
+  if (!doesAs(vfs, VirtualFileSystem.prototype, ['read', 'write', 'delete', 'key'])) {
+    return JSON.stringify([ownId(vfs)])
+  }
   const store = vfs[STORE]
-  if (store instanceof IndexedDBVfsStore)
-    return JSON.stringify([`idb:${vfs.dbName}`, vfs.namespace])
-  // An object a host made itself, with no store of ours, is a workspace of its own.
-  const of: object = store ?? vfs
-  const id = storeIds.get(of) ?? `store:${(storesSeen += 1)}:${Math.random().toString(36).slice(2)}`
-  storeIds.set(of, id)
-  return JSON.stringify([id, vfs.namespace])
+  // What it puts before a path: the namespace it really uses.
+  const prefix = (vfs as unknown as { key(path: string): string }).key('')
+  const shipped =
+    Object.getPrototypeOf(store) === IndexedDBVfsStore.prototype &&
+    doesAs(store, IndexedDBVfsStore.prototype, ['get', 'put', 'delete', 'use'])
+  return JSON.stringify([shipped ? `idb:${store.dbName}` : ownId(store), prefix])
 }

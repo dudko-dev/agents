@@ -3026,13 +3026,18 @@ const rename = withUndo(
       return 'renamed'
     },
   }),
-  (input, room) => room.fits(1000, { kind: 'other', name: `card ${input.id}` }),
+  (input, room) => {
+    const { id } = input as { id: string } // what a check is given is not typed
+    return room.fits(1000, { kind: 'other', name: `card ${id}` })
+  },
 )
 ```
 
 The mark is a promise: a change the tool makes and does not record is taken as not made. `fits` is
-asked about the thing you will record - its `kind`, `name` and `key` - and without them the answer is
-no: what already happened to that thing in the task decides whether another change of it can be undone.
+asked about the thing you will record - its `kind` and `name`, and its `key` and `inverse` where the
+change has them. Without the thing the answer is no: what already happened to it in the task decides
+whether another change of it can be undone. Without the `inverse` a call is said to be undoable also
+where your rules refuse that tool, and the undo then refuses it.
 
 **Say what came of it.** `record` answers with `settle('made' | 'not-made' | 'unknown')`; the first
 word counts. A change that was not made is dropped. One that may or may not have been made is never
@@ -3065,16 +3070,18 @@ run.
 
 **The answer** is built from what was found and done, by no model: `undone`, `already` (as before),
 `partly` (some of a thing's changes went back and others did not: it is neither as before the task
-nor as the task left it), `changed` (not as the task left it - changed since by the person or another
+nor, it may be, as the task left it), `changed` (not as the task left it - changed since by the person or another
 task, or the task's write failed: left as it is. Something that looks as before only because a later
 task changed it is `changed` too, and is judged again once that task is undone), `busy` (a call of the task is still changing it,
 because its tool does not heed the stop, or wrote to it after the plan was read: left alone, ask
 again), `denied` (putting a change back takes a tool that the rules refuse: that change stays, and so
-do the earlier ones of the same thing; later ones still go back, and the thing is then `partly` too),
+do the earlier ones of the same thing; later ones still go back, and the thing is then `partly`),
 `unavailable`,
 `failed` (another `undo` tries again), `lost` (there is no saved version to go back to: the
 thing is left as it is, and an older version of it is not put in its place), `irreversible`, and
-`before` (put back by an earlier undo, not touched again). `renderTaskUndo(report)` says it in
+`before` (put back by an earlier undo, not touched again). Each thing is in one list: `partly` where
+something of it went back and something did not, else the first of `busy`, `failed`, `changed`,
+`unavailable`, `denied` and `lost` that applies. `renderTaskUndo(report)` says it in
 English. The task's `summary` and `TaskInfo.undone` say it too; a task of which nothing was put back
 has no `undone`.
 
@@ -3085,8 +3092,15 @@ Where it is not known whether it happened (the state cannot be read), it is repo
 a long file written in parts - are kept as one way back (the first earlier version, compared with what
 the task left last) when nobody wrote in between.
 
-A file is one thing by its workspace and its path: `/a.md` of two file systems (another database,
-store or `namespace`) are two files, and the text of one never goes into the other.
+**One workspace, one object.** A file is one thing by its workspace and its path, and the text of one
+workspace's file never goes into another's. Two file systems are taken for one workspace only where
+that is certain: they use the package's own `read`, `write` and `delete`, over one store object and
+`namespace`, or over an unchanged `IndexedDBVfsStore`, one database and `namespace`. A view, a
+subclass or a proxy with a way of its own to the files is a workspace by itself, and so are two store
+objects of yours over one backend. So give one workspace to the tools as one object. Known as two, a
+file changed through both is still put back or left by what it holds, but is listed once for each.
+And where two files of one path go differently - they may be one - the report says `partly`, never
+that the path is as before.
 
 A setting is told by its value and by the agent's own writes of it: one that a later task has set is
 not taken back by an earlier one, even to the same value. An app action is the latest run's: only the
@@ -3101,7 +3115,9 @@ still going. `board.undo` asks nobody: ask the person first, and give it the pla
 (`board.undo(id, board.undoable(id))`), so that nothing written after that is taken back unseen. It
 knows no rules either: a host with `deny` rules passes them to both, as
 `denies = (tool) => boolean` - `board.undoable(id, denies)` lists what they keep in `plan.denied`, and
-`board.undo(id, plan, denies)` leaves those as they are. The dispatcher does this itself, by the rules
+what they let go back only in part in `plan.partly`, and `board.undo(id, plan, denies)` leaves what is
+refused as it is. Each thing is in one of `items`, `partly`, `denied` and `lost`: your card shows
+`partly` beside `items`, as what will go back only in part. The dispatcher does this itself, by the rules
 it was given (`undo.rules`) and the chat's mode. An undo does not read the agent's own
 `toolApproval.rules`: hand the same rules to both.
 
@@ -3131,8 +3147,9 @@ The words of one turn take back one task, unless the judge says they ask for sev
 the judge. `turn` is what tells one turn from the next: without it nothing is undone. Then the chat's mode and rules apply, as to any change: the strictest of
 what `task_undo`, each tool whose change is taken back and each tool whose kind of change putting it
 back makes need (a file that `run_js` wrote needs `fs_write` too, and deleting a file that the task
-created needs `fs_delete`). What a `deny` rule refuses is left as it is and reported as `denied`; the
-rest is put back, and when all of it is refused nothing is done. A setting or an action of the app is asked about every time, on autopilot too, as
+created needs `fs_delete`). What a `deny` rule refuses is left as it is and reported as `denied`, or
+`partly` where later changes of the same thing go back; the rest is put back, and when all of it is
+refused nothing is done. A setting or an action of the app is asked about every time, on autopilot too, as
 making the change was. If a task does not end within `stopWaitMs`, nothing is undone and the model is
 told to say so. A refusal after the task was stopped for the undo says that it was stopped. Without `undo` the dispatcher has no such tool and its prompt is unchanged.
 

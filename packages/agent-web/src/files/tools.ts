@@ -223,7 +223,7 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
           vfs.write(path, body, mimeType ? { mimeType } : {}),
         )
       }
-      const info = await serialised(path, () => inFileTurn(vfs, path, write, undo))
+      const info = await serialised(path, () => inFileTurn(path, write, undo))
       // Tell the run what was written (a UI shows it in the turn). Only after the write succeeded.
       const run = toolRunContextOf(options)
       run?.emit({
@@ -248,7 +248,7 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
       const undo = toolUndoOf(options)
       const remove = () =>
         changeFile(vfs, path, undefined, undo, undefined, namesFor(undo), () => vfs.delete(path))
-      const deleted = await inFileTurn(vfs, path, remove, undo)
+      const deleted = await inFileTurn(path, remove, undo)
       const run = toolRunContextOf(options)
       if (deleted) {
         run?.emit({

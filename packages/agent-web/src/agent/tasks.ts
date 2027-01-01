@@ -174,7 +174,8 @@ export interface TaskBoard {
   readonly keepsUndo: boolean
   /**
    * What `undo(id)` would try, for a consent card. Undefined: no such task, or no `undo`.
-   * `denies`: the tools your rules refuse - what takes one of them is listed as `denied`.
+   * `denies`: the tools your rules refuse - what takes one of them is listed as `denied`, or as
+   * `partly` where later changes of the same thing still go back.
    */
   undoable(id: string, denies?: (tool: string) => boolean): TaskUndoPlan | undefined
   /**

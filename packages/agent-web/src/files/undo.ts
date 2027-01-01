@@ -43,18 +43,14 @@ const queues = new Map<string, Turn>()
 const nothing = (): void => {}
 
 /**
- * Changes of one file of a workspace, one after the other - where one of them is kept for a
- * task's undo (`undo`). With none in flight, a change starts at once, as without the feature.
+ * Changes of one path, one after the other - where one of them is kept for a task's undo (`undo`).
+ * With none in flight, a change starts at once, as without the feature. By path, whichever the
+ * workspace: one known by two identities still has one change at a time.
  */
-export const inFileTurn = <T>(
-  vfs: VirtualFileSystem,
-  path: string,
-  fn: () => Promise<T>,
-  undo?: unknown,
-): Promise<T> => {
+export const inFileTurn = <T>(path: string, fn: () => Promise<T>, undo?: unknown): Promise<T> => {
   let key: string
   try {
-    key = thingKey(vfs, normalizePath(path))
+    key = normalizePath(path)
   } catch {
     return fn() // the file system refuses the path itself
   }
@@ -73,24 +69,24 @@ export const inFileTurn = <T>(
   return next
 }
 
-/** A version that was put back has a new time: the times it had before. */
-const putBack = new Map<string, { now: number; was: Set<number> }>()
+/**
+ * A version that was put back has a new time: by that time and the path, the times it had before.
+ * By path, not by workspace: one workspace may be known by two identities, and the text is compared
+ * through the change's own file system whatever this says.
+ */
+const putBack = new Map<string, Set<number>>()
+const versionOf = (file: VirtualFile): string => `${file.updatedAt}\n${file.path}`
 
-const wasWrittenAt = (vfs: VirtualFileSystem, file: VirtualFile, at: number): boolean => {
-  if (file.updatedAt === at) return true
-  const known = putBack.get(thingKey(vfs, file.path))
-  return known?.now === file.updatedAt && known.was.has(at)
-}
+const wasWrittenAt = (file: VirtualFile, at: number): boolean =>
+  file.updatedAt === at || !!putBack.get(versionOf(file))?.has(at)
 
 const restore = async (vfs: VirtualFileSystem, path: string, file: VirtualFile): Promise<void> => {
   await vfs.write(path, file.content, { mimeType: file.mimeType, encoding: file.encoding })
   const now = await vfs.read(path).catch(() => undefined)
   if (!now) return
-  const key = thingKey(vfs, now.path)
-  const known = putBack.get(key)
-  const was = known?.now === file.updatedAt ? known.was : new Set<number>()
-  was.add(file.updatedAt)
-  putBack.set(key, { now: now.updatedAt, was })
+  const key = versionOf(now)
+  const was = [...(putBack.get(versionOf(file)) ?? []), file.updatedAt]
+  putBack.set(key, new Set([...(putBack.get(key) ?? []), ...was]))
 }
 
 const sameFile = (a: VirtualFile, b: VirtualFile): boolean =>
@@ -130,10 +126,7 @@ const wayBack = (
     }
     const at = writtenAt()
     const ours =
-      body !== undefined &&
-      textContentOf(now) === body &&
-      at !== undefined &&
-      wasWrittenAt(vfs, now, at)
+      body !== undefined && textContentOf(now) === body && at !== undefined && wasWrittenAt(now, at)
     if (!ours) return before && sameFile(now, before) ? 'already' : 'changed'
     if (before) await restore(vfs, path, before)
     else await vfs.delete(path)
@@ -147,7 +140,7 @@ const wayBack = (
     key: thingKey(vfs, path),
     size: (before?.content.length ?? 0) + (body?.length ?? 0),
     ...(inverse ? { inverse } : {}),
-    undo: () => inFileTurn(vfs, path, back, true),
+    undo: () => inFileTurn(path, back, true),
   }
   fileChanges.set(change, { before, body, writtenAt })
   if (joinable) {
@@ -162,7 +155,7 @@ const wayBack = (
           : !read ||
             textContentOf(read) !== first.body ||
             at === undefined ||
-            !wasWrittenAt(vfs, read, at)
+            !wasWrittenAt(read, at)
       return between
         ? undefined
         : wayBack(vfs, path, undefined, { before: first.before, body, writtenAt }, names, false)
@@ -185,7 +178,7 @@ const cameOf = async (
   try {
     const now = await vfs.read(path)
     const asItWas = before
-      ? now !== undefined && sameFile(now, before) && wasWrittenAt(vfs, now, before.updatedAt)
+      ? now !== undefined && sameFile(now, before) && wasWrittenAt(now, before.updatedAt)
       : !now
     if (asItWas) return { came: 'not-made' }
     return body !== undefined && now && textContentOf(now) === body

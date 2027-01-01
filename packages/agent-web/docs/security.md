@@ -1593,7 +1593,8 @@ holds:
 - **One turn, one task**: the words of one turn take back no second task, unless they ask for
   several. A model can still pick the wrong task for them.
 - **Only the task's own changes**, in reverse order. A file is its workspace and its path: a version of
-  one file system is never written into another. A thing changed since - by the person, or by
+  one file system is never written into another - two are taken for one workspace only where that is
+  certain (the package's own way to one store object, or to one database). A thing changed since - by the person, or by
   another task, even with the same text - is left as it is and reported. So is a thing a call is
   still changing, one written after the card was read, and one with a version that could not be kept.
   A thing put back only in part is said to be. Of an app action only the latest run is taken back, and
@@ -1606,7 +1607,8 @@ holds:
 - **It is a change like another**: the chat's mode and rules apply, with a card where they ask -
   including the rules for the tool whose kind of change putting back makes (a file the task created
   is deleted only where `fs_delete` may be). What a rule refuses stays, and so do the earlier changes
-  of the same thing - going further back would go through it; later ones go back. A setting or an
+  of the same thing - going further back would go through it; later ones go back, and the card and
+  the report say that the thing goes back only in part. A setting or an
   action of the app always asks. A host that calls `board.undo` itself passes its rules to it
   (`denies`), and hands the dispatcher its rules (`undo.rules`): an undo does not read the agent's
   `toolApproval.rules`.

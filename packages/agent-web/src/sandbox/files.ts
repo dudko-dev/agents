@@ -142,7 +142,7 @@ export const createFileHost =
           changeFile(files.vfs, path, content, told, allowed?.undoable, names, () =>
             files.vfs.write(path, content),
           )
-        const info = await inFileTurn(files.vfs, path, write, told)
+        const info = await inFileTurn(path, write, told)
         onWrite?.(info)
         return undefined
       }

@@ -132,6 +132,11 @@ export interface TaskUndoOptions {
 export interface TaskUndoPlan {
   /** What it would try to put back, each once, the last changed first. */
   items: TaskUndoItem[]
+  /**
+   * What it would put back only in part: something of it stays, as the rules refuse what it takes or
+   * its earlier version is not kept. In none of the other lists.
+   */
+  partly: TaskUndoItem[]
   /** The names of the tools that made those changes: for the consent rules, never for a model. */
   tools: string[]
   /** What cannot be undone, by tool. */
@@ -333,6 +338,18 @@ const thingOf = (item: TaskUndoItem & { key?: string }): Thing => ({
 const once = <T extends Thing>(things: readonly T[]): T[] =>
   things.filter((thing, i) => things.findIndex((x) => same(x, thing)) === i)
 const named = (things: readonly Thing[]): TaskUndoItem[] => once(things).map(itemOf)
+/**
+ * Whether two are told of as one where something of them is put back and something is not. A file
+ * goes by its path here: one workspace can be known by two identities, and nothing may be said to be
+ * as before the task where part of it was left.
+ */
+const toldAsOne = (a: Thing, b: Thing): boolean =>
+  same(a, b) || (a.kind === 'file' && b.kind === 'file' && a.name === b.name)
+const among = (things: readonly Thing[], thing: Thing): boolean =>
+  things.some((x) => toldAsOne(x, thing))
+/** Each once, by what is told as one. */
+const onceTold = <T extends Thing>(things: readonly T[]): T[] =>
+  things.filter((thing, i) => things.findIndex((x) => toldAsOne(x, thing)) === i)
 
 export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
   const limit = (name: keyof typeof DEFAULTS): number => {
@@ -533,13 +550,7 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
       release(j, change)
     }
     // One thing changed several times is told of once: as put back in part where one step was put
-    // back and another was not, else by the worst that came of it.
-    const told: Thing[] = []
-    const pick = (things: readonly Thing[]): TaskUndoItem[] => {
-      const fresh = once(things).filter((thing) => !told.some((x) => same(x, thing)))
-      told.push(...fresh)
-      return fresh.map(itemOf)
-    }
+    // back and another was not, else by what came of it that says the most.
     const worse = [
       ...found.busy,
       ...found.failed,
@@ -548,19 +559,27 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
       ...found.denied,
       ...j.lost,
     ]
-    const partly = pick(found.undone.filter((thing) => worse.some((x) => same(x, thing))))
+    const partly = onceTold(found.undone.filter((thing) => among(worse, thing)))
+    const told: Thing[] = []
+    const pick = (things: readonly Thing[]): TaskUndoItem[] => {
+      const fresh = once(things).filter(
+        (thing) => !among(partly, thing) && !told.some((x) => same(x, thing)),
+      )
+      told.push(...fresh)
+      return fresh.map(itemOf)
+    }
+    // A retry may help what failed, and the rules are the same the next time: they come last.
     const busy = pick(found.busy)
-    // Named also where later changes of it went back: what the rules keep is told.
-    const denied = named(found.denied)
-    told.push(...found.denied)
     const failed = pick(found.failed)
     const changed = pick(found.changed)
     const unavailable = pick(found.unavailable)
+    const denied = pick(found.denied)
     const lost = pick(j.lost)
     return {
       undone: pick(found.undone),
-      already: pick(found.already),
-      partly,
+      // Not "as before" where something else of the same path was left.
+      already: pick(found.already.filter((thing) => !among(worse, thing))),
+      partly: partly.map(itemOf),
       changed,
       unavailable,
       failed,
@@ -735,17 +754,25 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
       // A timer fires late where a page or a computer slept.
       sweep()
       const j = journals.get(id)
-      if (!j) return { items: [], tools: [], irreversible: [], lost: [], denied: [], upTo: 0 }
+      if (!j) {
+        return { items: [], partly: [], tools: [], irreversible: [], lost: [], denied: [], upTo: 0 }
+      }
       // A thing with a change that did not fit, its outcome not yet known, is not offered.
       const newest = [...j.changes].reverse().filter((c) => !waiting(j, c))
       const refused = refusedIn(j, denies)
       const offered = newest.filter((c) => !refused.has(c))
+      const kept = newest.filter((c) => refused.has(c))
+      const left = [...kept, ...j.lost]
+      const partly = onceTold(offered.filter((c) => among(left, c)))
+      // Each thing in one list.
+      const rest = (things: readonly Thing[]) => named(things.filter((x) => !among(partly, x)))
       return {
-        items: named(offered),
+        items: rest(offered),
+        partly: partly.map(itemOf),
         tools: [...new Set(offered.flatMap((c) => c.tools))],
         irreversible: fixedOf(j, label),
-        lost: named(j.lost),
-        denied: named(newest.filter((c) => refused.has(c))),
+        lost: rest(j.lost),
+        denied: rest(kept),
         upTo: j.recorded,
       }
     },
