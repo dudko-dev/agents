@@ -2,7 +2,7 @@
   "name": "dudko-agent",
   "displayName": "Agent by dudko.dev",
   "description": "An agent inside VS Code that works on your project with you: bring your own key, any provider, a transparent plan; every change shown in a diff and every command asked first.",
-  "version": "1.5.3",
+  "version": "1.6.0",
   "publisher": "dudko-dev",
   "icon": "media/icon.png",
   "galleryBanner": {
@@ -82,7 +82,9 @@
         "dudkoAgent.skills.folders",
         "dudkoAgent.webSearch.enabled",
         "dudkoAgent.subagents",
-        "dudkoAgent.thinking"
+        "dudkoAgent.thinking",
+        "dudkoAgent.readAloud.engine",
+        "dudkoAgent.readAloud.voice"
       ]
     },
     "virtualWorkspaces": {
@@ -352,8 +354,41 @@
         }
       },
       {
-        "title": "Sharing with each message",
+        "title": "Read aloud",
         "order": 3,
+        "properties": {
+          "dudkoAgent.readAloud.engine": {
+            "type": "string",
+            "enum": [
+              "device",
+              "openai",
+              "google",
+              "off"
+            ],
+            "enumDescriptions": [
+              "This computer's voices (VS Code on Linux usually has none)",
+              "OpenAI's voices: the answer's text goes to OpenAI, billed to your key",
+              "Google's voices: the answer's text goes to Google, billed to your key",
+              "No Listen button"
+            ],
+            "default": "device",
+            "scope": "application",
+            "markdownDescription": "Whose voice the **Listen** button under an answer reads with. With a provider it needs that provider's key, saved in the chat. User setting only.",
+            "order": 1
+          },
+          "dudkoAgent.readAloud.voice": {
+            "type": "string",
+            "default": "",
+            "maxLength": 40,
+            "scope": "application",
+            "markdownDescription": "The provider's voice, by the name the provider gives it. Empty: its default. Not used for this computer's voices. User setting only.",
+            "order": 2
+          }
+        }
+      },
+      {
+        "title": "Sharing with each message",
+        "order": 4,
         "properties": {
           "dudkoAgent.context.activeFile": {
             "type": "boolean",
@@ -401,7 +436,7 @@
       },
       {
         "title": "Project instructions (trusted workspaces)",
-        "order": 4,
+        "order": 5,
         "properties": {
           "dudkoAgent.conventions.claudeMd": {
             "type": "boolean",
@@ -461,7 +496,7 @@
       },
       {
         "title": "Tools: MCP servers, your skills, web search, helpers",
-        "order": 5,
+        "order": 6,
         "properties": {
           "dudkoAgent.mcp.servers": {
             "type": "object",
@@ -551,7 +586,7 @@
       },
       {
         "title": "Files",
-        "order": 6,
+        "order": 7,
         "properties": {
           "dudkoAgent.files.deny": {
             "type": "array",
@@ -580,7 +615,7 @@
       },
       {
         "title": "Code index (search by meaning)",
-        "order": 7,
+        "order": 8,
         "properties": {
           "dudkoAgent.codeIndex.enabled": {
             "type": "boolean",
@@ -636,7 +671,7 @@
       },
       {
         "title": "Advanced: a model per role",
-        "order": 8,
+        "order": 9,
         "properties": {
           "dudkoAgent.planner.provider": {
             "type": "string",

@@ -6,13 +6,17 @@
 // and strictness (Settings → Voice), whether the conversation is switched on or not.
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import type { AgentController } from '@dudko.dev/agent-web-ui/controller'
-import { createVoiceTurns } from '@dudko.dev/agent-web-ui/voice-session'
+import { createVoiceTurns, type VoiceApprovalLimits } from '@dudko.dev/agent-web-ui/voice-session'
 import {
   speechSynthesisSupported,
   type AgentChatTurns,
   type AgentLabelsOverride,
 } from '@dudko.dev/agent-web-react'
-import { useVoiceTurns, type VoiceTurnsChoice } from '@dudko.dev/agent-web-react/voice'
+import {
+  useVoiceTurns,
+  type VoiceMicrophoneHelp,
+  type VoiceTurnsChoice,
+} from '@dudko.dev/agent-web-react/voice'
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n/react.tsx'
 import type { TalkSettings } from '../ui/settings/ConversationBlock.tsx'
@@ -40,6 +44,10 @@ export interface TurnModeProps {
   talking: boolean
   /** Settings → Voice: what recognises speech and reads the answers. */
   onSettings: () => void
+  /** The host's way to the microphone, where the page cannot ask for it. */
+  microphoneHelp?: VoiceMicrophoneHelp
+  /** What the host leaves to a press (`AppHost.voiceApprovals`). */
+  hostApprovals?: VoiceApprovalLimits
   onTurns: (turns: AgentChatTurns | undefined) => void
   /** The mode holds the microphone. */
   onActive: (active: boolean) => void
@@ -55,6 +63,8 @@ export const TurnMode = memo(function TurnMode({
   covered,
   talking,
   onSettings,
+  microphoneHelp,
+  hostApprovals,
   onTurns,
   onActive,
 }: TurnModeProps) {
@@ -80,6 +90,7 @@ export const TurnMode = memo(function TurnMode({
       chat: turnsChatOf(controller, run),
       ...turnsAudioOf({ chain, locale, t, onProblem: setProblem }),
       autopilot,
+      ...hostApprovals,
       approvals: talk.strict ? 'card' : 'voice',
       words: voiceWordsOf(t),
       ...(choice.bargeIn ? { bargeIn: choice.bargeIn } : {}),
@@ -120,6 +131,7 @@ export const TurnMode = memo(function TurnMode({
     showButton: reads || !chain.stt,
     disabled,
     labels,
+    ...(microphoneHelp ? { microphoneHelp } : {}),
   })
 
   const active = turns.snapshot.status !== 'off'

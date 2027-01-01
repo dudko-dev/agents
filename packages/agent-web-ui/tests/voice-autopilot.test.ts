@@ -11,6 +11,7 @@ import {
   isVoicePhrase,
   VOICE_UNDOABLE_TOOLS,
   voiceAutopilotStep,
+  voiceNeedsPress,
   type VoiceAutopilotContext,
 } from '../dist/voice-session.js'
 
@@ -63,6 +64,31 @@ test('off, from before the conversation, or a stricter chat: asked', () => {
   assert.equal(step({ mode: 'ask-all' }), 'ask')
   assert.equal(step({ mode: 'read-only' }), 'ask')
   assert.equal(step({ mode: 'something new' as never }), 'ask')
+})
+
+test('guard: what a host leaves to a press, the autopilot leaves', () => {
+  // A request only a press allows is asked, in the chat's own autopilot too.
+  for (const mode of ['autopilot', 'ask-writes'] as const) {
+    assert.equal(step({ mode, needsPress: true }), 'ask')
+    assert.equal(step({ mode, needsPress: true, undoable: false, announce: false }), 'ask')
+  }
+})
+
+test('guard: a host’s press predicate that throws keeps the press', () => {
+  assert.equal(voiceNeedsPress({}, call()), false)
+  assert.equal(voiceNeedsPress({ needsPress: () => false }, call()), false)
+  assert.equal(voiceNeedsPress({ needsPress: () => true }, call()), true)
+  assert.equal(
+    voiceNeedsPress(
+      {
+        needsPress: () => {
+          throw new Error('broken')
+        },
+      },
+      call(),
+    ),
+    true,
+  )
 })
 
 test('what a person has to decide is asked, undoable or not', () => {
@@ -212,6 +238,80 @@ test('in full, for a card: every argument, uncut, under the tool’s own name', 
   )
   // Even here not without an end, and said to be cut.
   assert.match(full({ input: { body: 'x'.repeat(20_000) } }), /and more, on the screen$/)
+})
+
+test('guard: on a card code and text keep their lines; said aloud they are one', () => {
+  const run = call({
+    name: 'page_run_js',
+    input: { tabId: 5, code: '// read the title\nfetch(x)' },
+  })
+  assert.equal(
+    words.describe(run, { full: true }),
+    'use page run js:\ntabId 5\ncode\n  // read the title\n  fetch(x)',
+  )
+  assert.equal(words.describe(run), 'use page run js, details on the screen')
+  assert.equal(
+    words.describe(call({ input: { subject: '// read the title\nfetch(x)' } })),
+    'use send of mail: // read the title fetch(x)',
+  )
+  // Each way a script ends a line. What hides or reorders text still goes.
+  for (const end of ['\r\n', '\r', '\u2028', '\u2029'])
+    assert.equal(
+      words.describe(call({ input: { code: `// a${end}b()\u202e\u200b\u0000;` } }), { full: true }),
+      'use send of mail:\ncode\n  // a\n  b() ;',
+    )
+  // A line of a value is set in: it does not read as an argument of the call.
+  assert.equal(
+    words.describe(
+      call({ input: { text: 'hi\nurl https://a.example', url: 'https://b.example' } }),
+      {
+        full: true,
+      },
+    ),
+    'use send of mail:\ntext\n  hi\n  url https://a.example\nurl https://b.example',
+  )
+  // A tool's own summary of the call, as the core keeps it: lines and all.
+  assert.equal(
+    words.describe(
+      call({ name: 'page_type', summary: 'Type on the page\nText: “a\nb”', input: { tabId: 5 } }),
+      { full: true },
+    ),
+    'use page type:\nType on the page\nText: “a\nb”\ntabId 5',
+  )
+  // Blank lines before and after say nothing.
+  assert.equal(
+    words.describe(call({ input: { body: '\n \n  one\n\n' } }), { full: true }),
+    'use send of mail: body one',
+  )
+  // A change of the app: its lines, and what follows them on lines of their own.
+  const action = call({
+    change: {
+      kind: 'action',
+      id: 'x',
+      label: 'Remember',
+      lines: [{ label: 'Note', value: 'one\ntwo' }],
+      note: 'Kept here',
+    },
+  })
+  assert.equal(
+    words.describe(action, { full: true }),
+    'do "Remember"\nNote\n  one\n  two\nKept here',
+  )
+  // A tool's own sentence is one line: not for a card of a value of several.
+  const say = describeVoiceCall({
+    skill: String,
+    setting: String,
+    action: String,
+    address: String,
+    tool: (tool) => tool,
+    more: 'more',
+    on: 'on',
+    off: 'off',
+    tools: { run: ({ code }) => `run ${code}` },
+  })
+  const own = call({ name: 'run', input: { code: '// a\nb()' } })
+  assert.equal(say(own), 'run // a b()')
+  assert.equal(say(own, { full: true }), 'run:\ncode\n  // a\n  b()')
 })
 
 test('a host’s phrases: the same cleaning and cutting, and tools it says whole', () => {

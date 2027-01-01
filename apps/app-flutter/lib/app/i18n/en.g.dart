@@ -686,7 +686,7 @@ const appWordsEn =
     'Sound is sent to your server, {provider}, to be written down.\u0001'
     'Stop\u0001'
     'A spoken yes needs a number too\u0001'
-    'To allow an action by voice, you say yes and the number you hear.\u0001'
+    'In a conversation you say yes and the number you hear; turn by turn, only a button allows it.\u0001'
     'Token budget of the tasks\u0001'
     'For all tasks of one conversation together. When it is used up, you are asked whether to go on.\u0001'
     'Several things at once\u0001'

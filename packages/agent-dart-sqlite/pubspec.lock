@@ -111,7 +111,7 @@ packages:
       path: "../agent-dart"
       relative: true
     source: path
-    version: "0.3.5"
+    version: "0.3.6"
   ffi:
     dependency: "direct main"
     description:

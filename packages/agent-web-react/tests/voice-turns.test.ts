@@ -4,7 +4,7 @@
 import { renderHook } from './helpers/render-hook.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createElement } from 'react'
+import { createElement, Fragment, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createInitialAgentState } from '@dudko.dev/agent-web-ui'
 import {
@@ -158,7 +158,12 @@ const fakeMode = () => {
     read() {},
     finishReading() {},
   }
-  return { calls, session }
+  /** The mode switches itself off, saying why. */
+  const close = (closed: { reason: string; error?: unknown }) => {
+    snapshot = { ...snapshot, closed }
+    to('off')
+  }
+  return { calls, session, close }
 }
 
 const mount = async (options: Omit<UseVoiceTurnsOptions, 'create'> & { create?: boolean }) => {
@@ -302,4 +307,45 @@ test('bargeIn: auto - the start dialog says where the voice interrupts, and the 
   assert.ok(listening.includes(L.turns.hintListening))
   assert.ok(hint({ bargeInFallback: true }).includes(L.turns.hintReadingFallback))
   assert.ok(hint({}).includes(L.turns.hintReading))
+})
+
+test('hook: stopped by a refused microphone, the mode offers the host’s way to it', async () => {
+  let asked = 0
+  const help = { action: 'Open the page', onAction: () => void asked++, text: 'Allow it there.' }
+  for (const [error, offered] of [
+    [{ name: 'NotAllowedError' }, true],
+    [{ name: 'NotFoundError' }, false],
+  ] as const) {
+    const mode = fakeMode()
+    const hook = renderHook(
+      () =>
+        useVoiceTurns({
+          confirm: false,
+          microphoneHelp: help,
+          create: () => mode.session as never,
+        }),
+      undefined,
+    )
+    await hook.flush()
+    const parts = () => hook.result.current.parts({ compact: false, chatId: 'c' })
+    parts().composer!.onToggle()
+    await hook.flush()
+    mode.close({ reason: 'error', error })
+    await hook.flush()
+    const dock = renderToStaticMarkup(createElement(Fragment, null, parts().dock))
+    assert.match(dock, new RegExp(offered ? 'No access to the microphone' : 'not available'))
+    assert.equal(/Open the page/.test(dock), offered)
+    assert.equal(/Allow it there\./.test(dock), offered)
+    if (offered) {
+      const line = parts().dock as ReactElement<{ children: unknown[] }>
+      const button = line.props.children.find(
+        (child): child is ReactElement<{ children: string; onClick: () => void }> =>
+          Boolean(child) &&
+          (child as ReactElement<{ children: unknown }>).props.children === help.action,
+      )!
+      button.props.onClick()
+      assert.equal(asked, 1)
+    }
+    await hook.unmount()
+  }
 })

@@ -542,7 +542,9 @@ const sq: Catalog = {
   'talk.max': 'Biseda më e gjatë',
   'talk.minutes': '{count} min',
   'talk.strict': 'Një «po» me zë kërkon edhe një numër',
-  'talk.strictHint': 'Që të lejoni një veprim me zë, thoni «po» dhe numrin që dëgjoni.',
+  'talk.strictHint':
+    'Në një bisedë thoni «po» dhe numrin që dëgjoni; me radhë, e lejon vetëm një buton.',
+  'talk.needsPress': 'Këtë e lejon vetëm një buton: një «po» me zë nuk mjafton.',
   'talk.bargeIn': 'Ndërprerja e leximit me zë',
   'talk.bargeInOff': 'Joaktive',
   'talk.bargeInOffHint':
@@ -555,6 +557,8 @@ const sq: Catalog = {
   'talk.tasks': 'Disa gjëra njëherësh',
   'talk.tasksHint':
     'Deri në 3 detyra punojnë në sfond ndërsa flisni. Secila pyet para se të ndryshojë diçka, dhe mund të pyesni si po shkon ose ta ndalni. Joaktive: një gjë në një kohë.',
+  'talk.tasksHintOne':
+    'Detyrat punojnë në sfond ndërsa flisni, një nga një: të tjerat presin radhën e tyre. Secila pyet para se të ndryshojë diçka, dhe mund të pyesni si po shkon ose ta ndalni.',
   'talk.taskTokens': 'Buxheti i tokenëve të detyrave',
   'talk.taskTokensHint':
     'Për të gjitha detyrat e një bisede së bashku. Kur mbaron, pyeteni nëse duhet vazhduar.',

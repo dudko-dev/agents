@@ -534,7 +534,9 @@ as your message, the agent works with the microphone closed, its answer is read 
 microphone closed too, and the stop button ends the reading ("finish reading" goes on from there);
 `useVoiceTurns({ bargeIn: 'auto' })` lets your voice end it where the reading's audio can be told
 from yours - say anything to stop it, then speak once it listens: what you say over the reading is
-not sent (`'confirmed'`: your words stop it and are sent, for headphones). The mode itself is `createVoiceTurns` of
+not sent (`'confirmed'`: your words stop it and are sent, for headphones). Where the page cannot ask
+for the microphone (a browser extension's side panel), both hooks take a `microphoneHelp`: the way
+to where it is asked. The mode itself is `createVoiceTurns` of
 `@dudko.dev/agent-web-ui/voice-session`. See [docs/chat.md](docs/chat.md#voice-turn-by-turn).
 
 ## Pipelines: an editor on a canvas

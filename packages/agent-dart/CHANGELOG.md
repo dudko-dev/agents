@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.6
 
 - An answer to a spoken request is written for the ear: a run with `RunOptions.byVoice` is also told
   that its answer is read aloud - the answer itself first, in a few short sentences, without where

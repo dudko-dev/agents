@@ -557,7 +557,9 @@ const ptBR: Catalog = {
   'talk.max': 'Conversa mais longa',
   'talk.minutes': '{count} min',
   'talk.strict': 'Um “sim” falado também precisa de um número',
-  'talk.strictHint': 'Para permitir uma ação por voz, diga “sim” e o número que ouvir.',
+  'talk.strictHint':
+    'Em uma conversa, diga “sim” e o número que ouvir; por vez, só um botão permite.',
+  'talk.needsPress': 'Só um botão permite isto: um “sim” falado não basta.',
   'talk.bargeIn': 'Interromper a leitura com a voz',
   'talk.bargeInOff': 'Desligado',
   'talk.bargeInOffHint':
@@ -570,6 +572,8 @@ const ptBR: Catalog = {
   'talk.tasks': 'Várias coisas ao mesmo tempo',
   'talk.tasksHint':
     'Até 3 tarefas trabalham em segundo plano enquanto você fala. Cada uma pergunta antes de mudar algo, e você pode perguntar como está indo ou interrompê-la. Desativado: uma coisa por vez.',
+  'talk.tasksHintOne':
+    'As tarefas trabalham em segundo plano enquanto você fala, uma de cada vez: as outras esperam a vez. Cada uma pergunta antes de mudar algo, e você pode perguntar como está indo ou interrompê-la.',
   'talk.taskTokens': 'Orçamento de tokens das tarefas',
   'talk.taskTokensHint':
     'Para todas as tarefas de uma conversa juntas. Quando acaba, perguntamos se é para continuar.',

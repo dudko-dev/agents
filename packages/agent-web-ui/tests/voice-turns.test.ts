@@ -854,6 +854,26 @@ describe('requests for approval', () => {
     assert.equal(h.script.released, 1)
   })
 
+  test('guard: a request a host leaves to a press: its card alone, no autopilot', async () => {
+    const needsPress = (request: { name: string }) => request.name === 'secret'
+    for (const autopilot of [false, true]) {
+      const h = await working({ autopilot, needsPress })
+      h.ask('a1', { name: 'secret' })
+      await settled()
+      await h.feed(false, 500)
+      assert.equal(h.turns.getSnapshot().waiting, 'card')
+      await h.say('yes')
+      assert.deepEqual([h.approved, h.denied], [[], []])
+    }
+    // Any other request is answered by voice as before.
+    const h = await working({ needsPress })
+    h.ask('a1')
+    await settled()
+    await h.feed(false, 500)
+    await h.say('yes')
+    assert.deepEqual(h.approved, ['a1'])
+  })
+
   test('a question of the agent’s waits for its card', async () => {
     const h = await working()
     h.state.pendingQuestions = [{ id: 'q1' }]

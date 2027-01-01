@@ -44,6 +44,21 @@ export const KEY_URLS: Record<ProviderId, string> = {
     'https://github.com/dudko-dev/agents/tree/main/apps/vscode#a-local-or-other-server',
 }
 
+/** Whose voice reads an answer aloud (`dudkoAgent.readAloud.engine`). */
+export const SPEECH_PROVIDERS = ['openai', 'google'] as const
+export type SpeechProvider = (typeof SPEECH_PROVIDERS)[number]
+export const isSpeechProvider = (v: unknown): v is SpeechProvider =>
+  typeof v === 'string' && (SPEECH_PROVIDERS as readonly string[]).includes(v)
+export const READ_ALOUD_ENGINES = ['device', ...SPEECH_PROVIDERS, 'off'] as const
+export type ReadAloudEngine = (typeof READ_ALOUD_ENGINES)[number]
+/** A value that is not one reads with this computer's voices: nothing is sent for it. */
+export const readAloudEngineOf = (v: unknown): ReadAloudEngine =>
+  typeof v === 'string' && (READ_ALOUD_ENGINES as readonly string[]).includes(v)
+    ? (v as ReadAloudEngine)
+    : 'device'
+/** Characters of one piece of text read aloud (a long answer is several pieces). */
+export const SPEAK_MAX_CHARS = 4096
+
 /** The roles a model plays: the main one (the executor - and the rest unless set), and two more. */
 export const MODEL_ROLES = ['main', 'planner', 'synthesizer'] as const
 export type ModelRole = (typeof MODEL_ROLES)[number]
@@ -101,6 +116,18 @@ export const PREF_GROUPS: readonly PrefGroup[] = [
         label: 'Thinking',
         values: THINKING_SETTING_VALUES,
         valueLabels: THINKING_LABELS,
+      },
+    ],
+  },
+  {
+    title: 'Read aloud',
+    hint: "A Listen button on each answer. With OpenAI or Google the answer's text goes to that provider and is billed to your key (save it under Keys). VS Code on Linux usually has no voices of its own.",
+    prefs: [
+      {
+        key: 'readAloud.engine',
+        label: 'Voice',
+        values: READ_ALOUD_ENGINES,
+        valueLabels: ["This computer's voices", 'OpenAI', 'Google', 'Off'],
       },
     ],
   },

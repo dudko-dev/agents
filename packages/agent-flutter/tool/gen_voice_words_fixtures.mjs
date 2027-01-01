@@ -219,6 +219,23 @@ for (let i = 0; i < 450; i++) {
     add('describe', [tag, of, title ?? null, full], words[tag].describe(of, { title, full }))
 }
 
+// Lines on a card: each way of ending one, blank ones around, beside other arguments. Fixed cases:
+// they take nothing from the random ones.
+for (const input of [
+  { code: '// a\r\n  b()\rc\u2028d\u2029\te' },
+  { text: '\n \n  one  \n\n', url: 'https://a.example' },
+  { subject: 'a\nb', to: 'x\u0085y\u000bz' },
+  ' a\u202e\nb ',
+])
+  for (const full of [false, true])
+    for (const [name, summary] of [
+      ['mail__send', undefined],
+      ['fs_write', 'Type\nhere'],
+    ]) {
+      const of = { id: 'a', name, readOnly: false, input, ...(summary ? { summary } : {}) }
+      add('describe', ['', of, null, full], words[''].describe(of, { full }))
+    }
+
 // ── the catalogs ──
 const SAMPLES = ['Notes', 'say "hi"', '{title}', '$1', 'Отчёт']
 const task = (states) => ({

@@ -6,8 +6,14 @@ import {
 } from '@dudko.dev/agent-web-ui/voice-session'
 import { forwardRef } from 'react'
 import { useLabels } from '../index.js'
-import { XIcon } from '../components/icons.js'
-import { MicControl, Overheard, waveModeOf, type VoiceViewProps } from './controls.js'
+import { MicIcon, XIcon } from '../components/icons.js'
+import {
+  MicControl,
+  microphoneHelpOf,
+  Overheard,
+  waveModeOf,
+  type VoiceViewProps,
+} from './controls.js'
 import { HeadphonesIcon, KeyboardIcon } from './icons.js'
 import { Reserved } from './Reserved.js'
 import { SettledButton } from './SettledButton.js'
@@ -32,6 +38,7 @@ export const VoiceBar = forwardRef<HTMLDivElement, VoiceBarProps>(
       onDismiss,
       onSendOverheard,
       levels,
+      microphoneHelp,
       labels,
       className,
     },
@@ -40,16 +47,17 @@ export const VoiceBar = forwardRef<HTMLDivElement, VoiceBarProps>(
     const L = useLabels(labels)
     const phase = voicePhaseOf(state)
     const failed = phase === 'error'
-    const hint = failed ? voiceHintText(state, L) : ''
+    const help = microphoneHelpOf(state, microphoneHelp)
+    const hint = failed ? (help?.text ?? voiceHintText(state, L)) : ''
     const name = voiceAssistantName(state, L)
     const overheard = !failed && phase !== 'closing' ? state.overheard : undefined
     const action = (
-      name: 'text' | 'voice' | 'end' | 'retry' | 'close',
+      name: 'text' | 'voice' | 'end' | 'retry' | 'close' | 'allow',
       word: string,
       onClick: () => void,
     ) => {
       // It opens the microphone, where End or Start was a moment ago.
-      const Button = name === 'retry' ? SettledButton : 'button'
+      const Button = name === 'retry' || name === 'allow' ? SettledButton : 'button'
       return (
         <Button
           type="button"
@@ -60,6 +68,7 @@ export const VoiceBar = forwardRef<HTMLDivElement, VoiceBarProps>(
         >
           {name === 'text' && <KeyboardIcon size={20} />}
           {name === 'voice' && <HeadphonesIcon size={20} />}
+          {name === 'allow' && <MicIcon size={20} />}
           {name === 'end' && <XIcon size={20} />}
           <span className="awr-voicebar__word">{word}</span>
         </Button>
@@ -68,7 +77,7 @@ export const VoiceBar = forwardRef<HTMLDivElement, VoiceBarProps>(
     return (
       <div
         ref={ref}
-        className={cx('awr-voicebar', `is-${phase}`, className)}
+        className={cx('awr-voicebar', `is-${phase}`, help && 'has-help', className)}
         role="group"
         aria-label={L.voice.title}
         tabIndex={-1}
@@ -99,6 +108,7 @@ export const VoiceBar = forwardRef<HTMLDivElement, VoiceBarProps>(
           <span className="awr-voicebar__actions">
             {failed ? (
               <>
+                {help && action('allow', help.action, help.onAction)}
                 {onRetry && action('retry', L.voice.retry, onRetry)}
                 {onDismiss && action('close', L.close, onDismiss)}
               </>

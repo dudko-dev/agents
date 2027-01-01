@@ -3,6 +3,10 @@
 ### :tada: Enhancements
 - `useVoiceTurns({ bargeIn: 'auto' })`: the start dialog and the face say that the person's voice stops a reading and that the request is said after (`turns.leadAutoBargeIn`, `turns.hintReadingStop`), that it is not listening yet just after a reading (`turns.settling`, `turns.hintSettling`), and when the mode gave that up for the session (`turns.hintReadingFallback`)
 
+# 1.17.0 / 2027-01-01
+
+### :tada: Enhancements
+- `useVoiceChat({ microphoneHelp })`, `useVoiceTurns({ microphoneHelp })`, `<VoiceScreen microphoneHelp>`, `<VoiceBar microphoneHelp>` (`VoiceMicrophoneHelp`, `./voice`): the way to the microphone's permission where the page cannot show the prompt (an extension's side panel). Shown only when access was refused: a button on the conversation's failure, and in the line that says why turn by turn stopped
 
 # 1.16.0 / 2027-01-01
 

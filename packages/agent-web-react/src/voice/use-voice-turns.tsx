@@ -24,7 +24,7 @@ import { VoiceAutopilot, VoiceTimer } from './VoiceHeader.js'
 import { VoiceStartDialog } from './VoiceStartDialog.js'
 import { VoiceTurnsFace, VoiceTurnsSlot, voiceTurnsTitle } from './VoiceTurnsFace.js'
 import { VoiceTurnsHeading, VoiceTurnsSetupDialog } from './VoiceTurnsDialogs.js'
-import { cx, type VoiceLimits } from './shared.js'
+import { cx, type VoiceLimits, type VoiceMicrophoneHelp } from './shared.js'
 
 /** What the person chose as they switched the mode on: spread it into `createVoiceTurns`. */
 export interface VoiceTurnsChoice {
@@ -54,6 +54,8 @@ export interface UseVoiceTurnsOptions {
   create: ((choice: VoiceTurnsChoice) => VoiceTurns) | undefined
   /** With no `create`: "Set up recognition" of the dialog that says so. */
   onSetUp?: () => void
+  /** Offered in the line that says the mode stopped because the microphone was refused. */
+  microphoneHelp?: VoiceMicrophoneHelp
   engines?: VoiceTurnsEngines
   /** "Change in settings" of the start dialog. */
   onSettings?: () => void
@@ -217,6 +219,7 @@ export const useVoiceTurns = (options: UseVoiceTurnsOptions): UseVoiceTurnsRetur
       disabled,
       labels,
       bargeIn = 'off',
+      microphoneHelp,
     } = latest.current
     const words = labels ? { labels } : {}
     const built =
@@ -256,6 +259,10 @@ export const useVoiceTurns = (options: UseVoiceTurnsOptions): UseVoiceTurnsRetur
         snapshot.closed.reason === 'time' ||
         snapshot.closed.reason === 'error')
         ? snapshot.closed
+        : undefined
+    const help =
+      closed?.reason === 'error' && voiceProblemOf(closed.error) === 'not-allowed'
+        ? microphoneHelp
         : undefined
     const announced = !on
       ? wasOn
@@ -308,8 +315,14 @@ export const useVoiceTurns = (options: UseVoiceTurnsOptions): UseVoiceTurnsRetur
         showPlayingMark,
       },
       dock: closed ? (
-        <div className="awr-turnsclosed" role="status">
+        <div className={cx('awr-turnsclosed', help && 'has-help')} role="status">
           <span>{closedText(closed, L)}</span>
+          {help && <span className="awr-turnsclosed__help">{help.text ?? L.micDenied}</span>}
+          {help && (
+            <button type="button" className="awr-btn awr-btn--primary" onClick={help.onAction}>
+              {help.action}
+            </button>
+          )}
           <button type="button" className="awr-linkbtn" onClick={() => setDismissed(closed)}>
             {L.dismiss}
           </button>

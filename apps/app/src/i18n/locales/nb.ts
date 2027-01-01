@@ -541,7 +541,9 @@ const nb: Catalog = {
   'talk.max': 'Lengste samtale',
   'talk.minutes': '{count} min',
   'talk.strict': 'Et muntlig ja trenger også et tall',
-  'talk.strictHint': 'For å tillate en handling med stemmen sier du «ja» og tallet du hører.',
+  'talk.strictHint':
+    'I en samtale sier du «ja» og tallet du hører; etter tur er det bare en knapp som tillater det.',
+  'talk.needsPress': 'Dette tillates bare med en knapp: et muntlig «ja» er ikke nok.',
   'talk.bargeIn': 'Avbryt opplesningen med stemmen',
   'talk.bargeInOff': 'Av',
   'talk.bargeInOffHint':
@@ -554,6 +556,8 @@ const nb: Catalog = {
   'talk.tasks': 'Flere ting på én gang',
   'talk.tasksHint':
     'Opptil 3 oppgaver arbeider i bakgrunnen mens du snakker. Hver av dem spør før den endrer noe, og du kan spørre hvordan det går, eller stoppe den. Av: én ting om gangen.',
+  'talk.tasksHintOne':
+    'Oppgavene arbeider i bakgrunnen mens du snakker, én om gangen: de andre venter på tur. Hver av dem spør før den endrer noe, og du kan spørre hvordan det går, eller stoppe den.',
   'talk.taskTokens': 'Tokenbudsjett for oppgavene',
   'talk.taskTokensHint':
     'For alle oppgavene i en samtale til sammen. Når det er brukt opp, blir du spurt om det skal fortsette.',

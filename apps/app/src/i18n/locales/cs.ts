@@ -549,7 +549,9 @@ const cs: Catalog = {
   'talk.max': 'Nejdelší rozhovor',
   'talk.minutes': '{count} min',
   'talk.strict': 'K vyslovenému „ano“ je třeba číslo',
-  'talk.strictHint': 'Chcete-li akci povolit hlasem, řekněte „ano“ a číslo, které uslyšíte.',
+  'talk.strictHint':
+    'V rozhovoru řeknete „ano“ a číslo, které uslyšíte; v režimu Na střídačku akci povolí jen tlačítko.',
+  'talk.needsPress': 'Tohle povolí jen tlačítko: vyslovené „ano“ nestačí.',
   'talk.bargeIn': 'Přerušovat čtení hlasem',
   'talk.bargeInOff': 'Vypnuto',
   'talk.bargeInOffHint': 'Při čtení odpovědi je mikrofon vypnutý. Čtení ukončí tlačítko stop.',
@@ -561,6 +563,8 @@ const cs: Catalog = {
   'talk.tasks': 'Více věcí najednou',
   'talk.tasksHint':
     'Během rozhovoru pracují na pozadí až 3 úlohy. Každá se zeptá, než něco změní; můžete se zeptat, jak to jde, nebo ji zastavit. Vypnuto: jedna věc po druhé.',
+  'talk.tasksHintOne':
+    'Během rozhovoru pracují úlohy na pozadí, jedna po druhé: ostatní čekají, až na ně přijde řada. Každá se zeptá, než něco změní; můžete se zeptat, jak to jde, nebo ji zastavit.',
   'talk.taskTokens': 'Rozpočet tokenů úloh',
   'talk.taskTokensHint':
     'Pro všechny úlohy jednoho rozhovoru dohromady. Až se vyčerpá, budete dotázáni, zda pokračovat.',

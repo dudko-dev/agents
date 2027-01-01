@@ -559,7 +559,8 @@ const de: Catalog = {
   'talk.minutes': '{count} Min.',
   'talk.strict': 'Ein gesprochenes Ja braucht auch eine Zahl',
   'talk.strictHint':
-    'Um eine Aktion per Stimme zu erlauben, sagen Sie „ja“ und die Zahl, die Sie hören.',
+    'Im Gespräch sagen Sie „ja“ und die Zahl, die Sie hören; bei „Abwechselnd“ erlaubt es nur ein Knopf.',
+  'talk.needsPress': 'Das erlaubt nur ein Knopf: ein gesprochenes „Ja“ genügt nicht.',
   'talk.bargeIn': 'Vorlesen per Stimme unterbrechen',
   'talk.bargeInOff': 'Aus',
   'talk.bargeInOffHint':
@@ -572,6 +573,8 @@ const de: Catalog = {
   'talk.tasks': 'Mehreres gleichzeitig',
   'talk.tasksHint':
     'Bis zu 3 Aufgaben arbeiten im Hintergrund, während Sie sprechen. Jede fragt, bevor sie etwas ändert; Sie können nach dem Stand fragen oder sie stoppen. Aus: eines nach dem anderen.',
+  'talk.tasksHintOne':
+    'Aufgaben arbeiten im Hintergrund, während Sie sprechen, immer nur eine: Die anderen warten, bis sie an der Reihe sind. Jede fragt, bevor sie etwas ändert; Sie können nach dem Stand fragen oder sie stoppen.',
   'talk.taskTokens': 'Token-Budget der Aufgaben',
   'talk.taskTokensHint':
     'Für alle Aufgaben eines Gesprächs zusammen. Ist es aufgebraucht, werden Sie gefragt, ob es weitergehen soll.',

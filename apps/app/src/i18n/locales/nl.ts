@@ -548,7 +548,10 @@ const nl: Catalog = {
   'talk.max': 'Langste gesprek',
   'talk.minutes': '{count} min',
   'talk.strict': 'Bij een gesproken ja hoort ook een getal',
-  'talk.strictHint': 'Zeg „ja” en het getal dat u hoort om een actie met uw stem toe te staan.',
+  'talk.strictHint':
+    'In een gesprek zegt u „ja” en het getal dat u hoort; om de beurt staat alleen een knop het toe.',
+  'talk.needsPress':
+    'Dit kan alleen met een knop worden toegestaan: een gesproken „ja” is niet genoeg.',
   'talk.bargeIn': 'Voorlezen met je stem onderbreken',
   'talk.bargeInOff': 'Uit',
   'talk.bargeInOffHint':
@@ -561,6 +564,8 @@ const nl: Catalog = {
   'talk.tasks': 'Meerdere dingen tegelijk',
   'talk.tasksHint':
     'Tot 3 taken werken op de achtergrond terwijl u praat. Elke taak vraagt het voordat er iets verandert, en u kunt vragen hoe het gaat of de taak stoppen. Uit: één ding tegelijk.',
+  'talk.tasksHintOne':
+    'Taken werken op de achtergrond terwijl u praat, één tegelijk: de andere wachten op hun beurt. Elke taak vraagt het voordat er iets verandert, en u kunt vragen hoe het gaat of de taak stoppen.',
   'talk.taskTokens': 'Tokenbudget van de taken',
   'talk.taskTokensHint':
     'Voor alle taken van een gesprek samen. Als het op is, wordt u gevraagd of het verder moet.',
