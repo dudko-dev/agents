@@ -2541,6 +2541,22 @@ void main() {
       },
     );
 
+    test('guard: a version put back twice is still the one its task wrote', () async {
+      final t = await _setUp();
+      await t.vfs.write('/a.md', 'v0');
+      final first = await t.run([_write('/a.md', 'X')]);
+      await _pause(5);
+      // Two later tasks, each undone: the first task's text is put back twice.
+      for (final text in ['Y', 'Z']) {
+        final later = await t.run([_write('/a.md', text)]);
+        await _pause(5);
+        expect(_names((await t.undone(later)).undone), ['/a.md']);
+        await _pause(5);
+      }
+      expect(_names((await t.undone(first)).undone), ['/a.md']);
+      expect(await t.text('/a.md'), 'v0');
+    });
+
     test('guard: the same words written by the person after an undo are not the task\'s', () async {
       final t = await _setUp();
       final first = await t.run([_write('/a.md', 'X')]);
