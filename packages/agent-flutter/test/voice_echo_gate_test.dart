@@ -600,6 +600,13 @@ void main() {
       expect(ears.tailMs, greaterThanOrEqualTo(2500), reason: 'another reading');
     });
 
+    test('a longest delay set below the lag looked for does not shorten the wait', () {
+      final short = EchoGate(const EchoGateOptions(longestDelayMs: 100));
+      expect(short.tailMs, greaterThanOrEqualTo(echoGateMaxLagMs), reason: 'the lag looked for');
+      final long = EchoGate(const EchoGateOptions(longestDelayMs: 4000));
+      expect(long.tailMs, greaterThanOrEqualTo(4000), reason: 'a longer one is kept');
+    });
+
     test('the proof is of one reading: headphones, then the loudspeaker, and never a voice', () {
       for (final gain in [-12, -20]) {
         for (final seed in [1, 2, 3, 4, 5, 6, 7, 8]) {

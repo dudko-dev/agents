@@ -10,6 +10,7 @@ import {
   createEchoGate,
   ECHO_GATE_BANDS_HZ,
   ECHO_GATE_FRAME_MS,
+  ECHO_GATE_MAX_LAG_MS,
   VOICE_DETECTOR_WORKLET,
   type EchoGate,
   type EchoGateOptions,
@@ -353,6 +354,13 @@ describe('the echo gate', () => {
     assert.equal(ears.tailMs, 0, 'nothing comes back: nothing to wait for')
     ears.newReading()
     assert.ok(ears.tailMs >= 2500, `another reading: ${ears.tailMs}`)
+  })
+
+  test('a longest delay set below the lag looked for does not shorten the wait', () => {
+    const short = createEchoGate({ longestDelayMs: 100 })
+    assert.ok(short.tailMs >= ECHO_GATE_MAX_LAG_MS, `the lag looked for: ${short.tailMs}`)
+    const long = createEchoGate({ longestDelayMs: 4000 })
+    assert.ok(long.tailMs >= 4000, `a longer one is kept: ${long.tailMs}`)
   })
 
   test('the proof is of one reading: headphones, then the loudspeaker, and never a voice', () => {
