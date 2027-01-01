@@ -162,6 +162,35 @@ const websiteLd = {
   description: DESCRIPTION,
   inLanguage: 'en',
 }
+/** The ports shown as cards; the other packages around the agents are listed in short below. */
+const MAIN_PORTS = new Set(['dudko_agent', 'dudko_agent_flutter', 'dudko-agent'])
+/** One short line per package of the compact list, by name. */
+const SHORT: Record<string, string> = {
+  '@dudko.dev/agent-store-indexeddb': 'Chats, runs, files, settings and search in one IndexedDB database.',
+  '@dudko.dev/agent-protocol': 'The HTTP + SSE API between a backend and its chats, with conformance runners.',
+  dudko_agent_store: 'The ports every storage backend implements.',
+  dudko_agent_store_sqlite: 'One SQLite file on Android, iOS, macOS, Linux and Windows.',
+  dudko_agent_store_indexeddb: 'The same storage in a browser, shared with the web chat.',
+  dudko_agent_sqlite: 'SQL tools for the agent over an in-memory database.',
+  dudko_agent_quickjs: 'The run_js tool in a QuickJS sandbox with time and memory limits.',
+  dudko_agent_flutter_llamadart: 'A GGUF model on the device: no key, no server.',
+  dudko_agent_flutter_tts: "A text read aloud with the device's own voices.",
+}
+const EXTRAS = [
+  ...PACKAGES.filter((p) => p.group === 'data').map((p) => ({
+    name: p.name,
+    where: p.where,
+    docs: p.docs,
+    registry: { href: `https://www.npmjs.com/package/${p.name}`, label: 'npm' },
+  })),
+  ...PORTS.filter((p) => !MAIN_PORTS.has(p.name)).map((p) => ({
+    name: p.name,
+    where: p.where,
+    docs: p.docs,
+    registry: p.registry,
+  })),
+].map((p) => ({ ...p, short: SHORT[p.name] ?? '' }))
+
 ---
 
 <Base title={`${TITLE} · dudko.dev`} description={DESCRIPTION} path="/" jsonLd={[websiteLd, softwareLd, faqLd]}>
@@ -436,41 +465,16 @@ const websiteLd = {
           ))
         }
       </ul>
-      <h3 class="packages__group">Storage and the server protocol</h3>
-      <ul class="packages" role="list">
-        {
-          PACKAGES.filter((p) => p.group === 'data').map((p) => (
-            <li class="card package reveal">
-              <p class="package__where">{p.where}</p>
-              <h4>
-                <a href={p.docs}>{p.name}</a>
-              </h4>
-              <p class="package__summary">{p.summary}</p>
-              <div class="install">
-                <code>{p.install}</code>
-                <button type="button" class="copy" data-copy={p.install} aria-label={`Copy: ${p.install}`}>
-                  Copy
-                </button>
-              </div>
-              <p class="package__meta">
-                v{p.version} · <a href={`https://www.npmjs.com/package/${p.name}`}>npm</a>
-              </p>
-            </li>
-          ))
-        }
-      </ul>
       <h3 class="packages__group">In Dart, Flutter and Rust</h3>
       <p class="packages__note">
         Ports of the same loop, with the same config names, events and prompts. The Flutter chat
         runs the Dart agent on the device; the Rust crate serves the HTTP + SSE gateway that the web
         and Flutter chats connect to. The Flutter app is built on them: in a browser, and for
-        Android <a href={GOOGLE_PLAY}>on Google Play</a>. Around the Dart agent there are packages
-        for storage, SQL tools, a JavaScript sandbox and a model on the device, and a Flutter plugin
-        reads a text aloud.
+        Android <a href={GOOGLE_PLAY}>on Google Play</a>.
       </p>
       <ul class="packages packages--ports" role="list">
         {
-          PORTS.map((p) => (
+          PORTS.filter((p) => MAIN_PORTS.has(p.name)).map((p) => (
             <li class="card package reveal">
               <p class="package__where">{p.where}</p>
               <h4>
@@ -486,6 +490,27 @@ const websiteLd = {
               <p class="package__meta">
                 v{p.version} · <a href={p.registry.href}>{p.registry.label}</a>
               </p>
+            </li>
+          ))
+        }
+      </ul>
+      <h3 class="packages__group">Around them</h3>
+      <p class="packages__note">
+        Storage, the server protocol, and what the Dart agent can be given: SQL tools, a JavaScript
+        sandbox, a model on the device and a voice that reads aloud.
+      </p>
+      <ul class="extras card reveal" role="list">
+        {
+          EXTRAS.map((p) => (
+            <li class="extra">
+              <a class="extra__name" href={p.docs}>
+                {p.name}
+              </a>
+              <span class="extra__where">{p.where}</span>
+              <span class="extra__summary">{p.short}</span>
+              <a class="extra__registry" href={p.registry.href}>
+                {p.registry.label}
+              </a>
             </li>
           ))
         }
@@ -816,6 +841,48 @@ const websiteLd = {
   .copy:hover {
     color: var(--c-text);
     border-color: var(--c-accent);
+  }
+  .extras.card {
+    list-style: none;
+    margin: var(--space-4) 0 0;
+    padding: var(--space-1) var(--space-4);
+  }
+  .extra {
+    display: grid;
+    grid-template-columns: minmax(0, 19rem) minmax(0, 13rem) minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-4);
+    align-items: baseline;
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--c-border);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
+  }
+  .extra:first-child {
+    border-top: 0;
+  }
+  .extra__name {
+    font-family: var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+  .extra__where {
+    color: var(--c-accent);
+    font-weight: 600;
+  }
+  .extra__summary,
+  .extra__registry {
+    color: var(--c-text-muted);
+  }
+  @media (max-width: 860px) {
+    .extra {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .extra__where {
+      display: none;
+    }
+    .extra__summary {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
   }
   .package__meta {
     margin: var(--space-3) 0 0;
