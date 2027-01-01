@@ -4,6 +4,11 @@ The extension's own versions (`manifest.json`), newest first. Not published on t
 
 ## Unreleased
 
+- **Voice modes in the side panel, as in the web app**: turn by turn (the waveform button under the
+  message box) and the voice conversation (Settings → Voice, on by default). A mode that is refused
+  the microphone offers **Allow the microphone…**, which opens the extension's page where Chrome
+  asks. Cards work as in the chat, also on a voice mode's autopilot, and a conversation's tasks run
+  one at a time.
 - **"Delete everything" says when it is not done**: where something still holds your data after a
   few seconds, it says so and offers Try again, and the panel starts over only once all of it is
   deleted. It can no longer stay waiting with every button off.

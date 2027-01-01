@@ -202,7 +202,8 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
           key, or a model on your device (nothing sent).
         </li>
         <li>
-          <strong>Voice turn by turn</strong> (the web app; it starts only when you switch it on).
+          <strong>Voice turn by turn</strong> (the web app and the Chrome extension; it starts only when
+          you switch it on).
           While it is on, what the microphone hears goes to the speech to text you chose: a provider
           with your key, your own server, or a model on your device, which sends nothing. The words
           become your message of the chat, and the answers are read by your read aloud choice, where
@@ -213,8 +214,8 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
           phrase.
         </li>
         <li>
-          <strong>A conversation by voice</strong> (the web app and the mobile app; it starts only
-          when you start it, and Settings → Voice → Conversation turns it off). While one runs, the
+          <strong>A conversation by voice</strong> (the web app, the mobile app and the Chrome extension;
+          it starts only when you start it, and Settings → Voice → Conversation turns it off). While one runs, the
           sound of your microphone goes to what turns it into words. With streaming that is Google,
           with your Google key, and Google's voice answers. With recognition and read aloud it is
           the speech to text you chose: a provider with your key, your own server, or a model on
@@ -223,7 +224,8 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
           conversation that sends sound to a provider, and stores no sound. A quick model (Google's
           when streaming; otherwise your provider's, or your decision model) reads what is heard to
           tell whether it was said to the assistant. What you ask for may be worked on as up to 3
-          tasks at once, which go on after the conversation while the app is open. Each task sends
+          tasks at once, which go on after the conversation while the app is open (the Chrome
+          extension works on one at a time). Each task sends
           its request, with what was said in the conversation just before, to the chat's provider
           as any message of the chat does; its result is kept in that chat. What was said to it
           becomes ordinary messages of the chat; the rest is shown to you to send, and is not kept
@@ -470,8 +472,9 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         query to that provider's search; when the agent reads a page with <code>web_fetch</code> (on
         until you turn it off, from the sites listed in Settings or one you allow in the chat, never
         a site you set to Deny), the
-        request to that site; with dictation or voice messages, your recording to the
-        speech-to-text provider you chose; to an MCP server you added, the calls the agent makes to
+        request to that site; with dictation or a voice mode, what the microphone hears to the
+        speech-to-text you chose, or to Google when the conversation is streamed, and with read
+        aloud by a provider, the answers' text to it (see <a href="#where">Where your data goes</a>); to an MCP server you added, the calls the agent makes to
         its tools; when you sign in to such a server, Chrome's sign-in window opens that server's
         page and sends the answer back to this extension only (the server may read the extension's
         public description on this site, <code>/oauth/chrome.json</code>, which carries nothing
@@ -479,7 +482,8 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         speech to text, when you choose to download one, comes from Hugging Face; your text and
         recordings then stay on the device. Nothing goes to us. On a site set to Ask (the default)
         every action on the page is shown to you first and done only after you allow it; typing
-        into a secret field is asked every time, and closing a tab or a window is always asked.
+        into a secret field is asked every time, and closing a tab or a window is always asked. The microphone is opened only after
+        you allow it on a page of the extension, and only while you dictate or a voice mode runs.
       </p>
       <p>
         <strong>Limited use.</strong> The use of information received from Chrome APIs adheres to
