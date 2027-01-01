@@ -27,6 +27,11 @@ export interface GeminiLiveAudio {
   playedMs(): number
   /** Stop the sound at once and forget the rest. */
   silence(): void
+  /**
+   * Like `silence`, with what sounds dying away over `ms` instead of stopping mid-syllable; what is
+   * played afterwards is not touched by it. Without it the transport calls `silence`.
+   */
+  fadeOut?(ms: number): void
   /** A provider's audio file as PCM at 24 kHz; needed for `synthesize` only. */
   decode?(audio: Blob): Promise<Int16Array>
   /** Let the microphone and everything else go, at once. */
@@ -93,6 +98,8 @@ export const createGeminiLiveAudio = (options: GeminiLiveAudioOptions = {}): Gem
   let past = 0
   let next = 0
   const startOf = createLead()
+  /** What every piece plays through; a fade turns it down and the next piece gets a new one. */
+  let gain: GainNode | undefined
 
   const microphone = () =>
     navigator.mediaDevices.getUserMedia({
@@ -117,9 +124,27 @@ export const createGeminiLiveAudio = (options: GeminiLiveAudioOptions = {}): Gem
       node.stop()
       node.disconnect()
     }
+    forget()
+  }
+  /** Nothing of what was given is counted any more. */
+  const forget = () => {
     nodes = []
     past = 0
     next = 0
+  }
+  const fadeOut = (ms: number) => {
+    const faded = gain
+    if (!output || !faded || !nodes.length || !(ms > 0)) return silence()
+    const { currentTime } = output
+    const end = currentTime + ms / 1000
+    faded.gain.setValueAtTime(faded.gain.value, currentTime)
+    faded.gain.linearRampToValueAtTime(0, end)
+    // One that would begin after that is never heard.
+    for (const { node } of nodes) node.stop(end)
+    // The last to end: the gain is wanted until nothing plays through it.
+    nodes[nodes.length - 1].node.onended = () => faded.disconnect()
+    gain = undefined
+    forget()
   }
 
   return {
@@ -169,7 +194,11 @@ export const createGeminiLiveAudio = (options: GeminiLiveAudioOptions = {}): Gem
       )
       const node = output.createBufferSource()
       node.buffer = buffer
-      node.connect(output.destination)
+      if (!gain) {
+        gain = output.createGain()
+        gain.connect(output.destination)
+      }
+      node.connect(gain)
       const { currentTime } = output
       next = startOf(next, currentTime)
       node.start(next)
@@ -183,6 +212,7 @@ export const createGeminiLiveAudio = (options: GeminiLiveAudioOptions = {}): Gem
       return (past + (first ? Math.max(0, now - first.at) : 0)) * 1000
     },
     silence,
+    fadeOut,
     async decode(audio) {
       if (!output) return new Int16Array()
       // Resampled to the context's rate.

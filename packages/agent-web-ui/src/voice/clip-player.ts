@@ -77,8 +77,11 @@ export interface ClipPlayer {
   complete(clip: Clip): void
   /** Say what may be said next. */
   pump(): void
-  /** Stop what plays, to go on from there or not at all. */
-  halt(): void
+  /**
+   * Stop what plays, to go on from there or not at all. With `fadeMs` what sounds dies away over
+   * that long (where the audio can do it) and counts as `sounding` until then.
+   */
+  halt(fadeMs?: number): void
   /** Stop at the next pause in the voice, to go on from there later; `false`: do not. */
   pauseSoon(on: boolean): void
   setSpeaking(on: boolean): void
@@ -100,6 +103,8 @@ export const createClipPlayer = (deps: {
   let playing: { clip: Clip; base: number; pauseFrom?: number } | undefined
   let speaking = false
   let stopTick: (() => void) | undefined
+  /** What was halted still dies away: this ends its count. */
+  let fading: (() => void) | undefined
 
   const setSpeaking = (on: boolean) => {
     if (speaking === on) return
@@ -111,13 +116,20 @@ export const createClipPlayer = (deps: {
       ? Math.min(clip.samples, playing.base + Math.round(audio.playedMs() * OUT))
       : clip.heard
 
-  const halt = () => {
+  const halt = (fadeMs = 0) => {
     if (!playing) return
     stopTick?.()
     const { clip } = playing
     clip.heard = heardOf(clip)
     playing = undefined
-    audio.silence()
+    if (!(fadeMs > 0 && clip.heard < clip.samples && audio.fadeOut)) return audio.silence()
+    audio.fadeOut(fadeMs)
+    fading?.()
+    const cancel = timer(() => (fading = undefined), fadeMs)
+    fading = () => {
+      cancel()
+      fading = undefined
+    }
   }
 
   const start = (clip: Clip) => {
@@ -169,7 +181,7 @@ export const createClipPlayer = (deps: {
       return playing?.clip
     },
     get sounding() {
-      return !!playing && heardOf(playing.clip) < playing.clip.samples
+      return !!fading || (!!playing && heardOf(playing.clip) < playing.clip.samples)
     },
     heardOf,
     push(clip, pcm) {
@@ -200,6 +212,7 @@ export const createClipPlayer = (deps: {
     end(clips) {
       for (const clip of clips) clip.heard = heardOf(clip)
       stopTick?.()
+      fading?.()
       playing = undefined
     },
   }

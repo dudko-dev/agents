@@ -49,10 +49,14 @@ typedef _Played = Void Function(Pointer<Void>, Pointer<Void>, Pointer<_Buffer>);
 const _lpcm = 0x6c70636d;
 const _signedPacked = 0xc;
 
+/// `kAudioQueueParam_Volume` and `kAudioQueueParam_VolumeRampTime`.
+const _volume = 1;
+const _volumeRampTime = 4;
+
 /// Pieces no longer than this: what was heard is told by those that are over.
 const _piece = geminiLiveOutputRate ~/ 10;
 
-class AudioQueuePlayer implements PcmPlayer {
+class AudioQueuePlayer implements PcmPlayer, FadingPcmPlayer {
   static final _lib = DynamicLibrary.open(
     '/System/Library/Frameworks/AudioToolbox.framework/AudioToolbox',
   );
@@ -105,6 +109,11 @@ class AudioQueuePlayer implements PcmPlayer {
       .lookupFunction<Int32 Function(Pointer<Void>, Uint8), int Function(Pointer<Void>, int)>(
         'AudioQueueDispose',
       );
+  static final _parameter = _lib
+      .lookupFunction<
+        Int32 Function(Pointer<Void>, Uint32, Float),
+        int Function(Pointer<Void>, int, double)
+      >('AudioQueueSetParameter');
 
   Pointer<Void>? _queue;
   NativeCallable<_Played>? _callback;
@@ -113,6 +122,7 @@ class AudioQueuePlayer implements PcmPlayer {
   final _queued = <({int address, int samples})>[];
   int _over = 0;
   bool _ran = false;
+  bool _faded = false;
   final _clock = SoundClock(monotonicMs, leadMs: 50);
 
   static void _check(int status, String what) {
@@ -200,12 +210,27 @@ class AudioQueuePlayer implements PcmPlayer {
     if (_queue case final queue?) _start(queue, nullptr);
   }
 
+  /// The queue turns its own volume down.
+  @override
+  bool fadeOut(double ms) {
+    final queue = _queue;
+    if (queue == null || _queued.isEmpty) return false;
+    if (_parameter(queue, _volumeRampTime, ms / 1000) != 0) return false;
+    if (_parameter(queue, _volume, 0) != 0) return false;
+    return _faded = true;
+  }
+
   @override
   void silence() {
     final queue = _queue;
-    if (queue == null || (_queued.isEmpty && _over == 0)) return;
+    if (queue == null || (!_faded && _queued.isEmpty && _over == 0)) return;
     // At once, and every buffer comes back through [_played].
     _stop(queue, 1);
+    if (_faded) {
+      _faded = false;
+      _parameter(queue, _volumeRampTime, 0);
+      _parameter(queue, _volume, 1);
+    }
     _forget();
   }
 

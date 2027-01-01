@@ -13,6 +13,7 @@ import {
   voiceTasksGo,
   watchVoiceTasks,
 } from '../src/state/voice-tasks.ts'
+import { askToEnd, endWork, isWorking, registerWork } from '../src/state/work.ts'
 
 /** A chat controller whose agent's runs spend 500 tokens at once, and last until they are let go. */
 const controllerOf = (model: unknown = 'cloud') => {
@@ -182,6 +183,49 @@ describe('the page and its tasks', () => {
         )
       assert.equal(page.voiceTasksGo(), false)
     })
+})
+
+describe('what ends the answers ends the tasks', () => {
+  // A key or a server removed, a server switched off, a restore, everything deleted: each asks
+  // with `askToEnd` and does its act in `endWork` (`state/work.ts`).
+  test('guard: asked about, stopped, waited for and saved before what needed them over', async () => {
+    const page = await freshPage('ending')
+    const boards = [controllerOf(), controllerOf()].map(({ controller }) =>
+      page.voiceTaskBoard(controller, 0)!,
+    )
+    const states = () => boards.flatMap((board) => board.list().map((task) => task.state))
+    assert.equal(isWorking(), false)
+    for (const board of boards) start(board, 4)
+    await settled()
+    // The chats, as `ChatRoute` registers them: saved again once what became of each is in them.
+    const saved: string[][] = []
+    const off = registerWork({
+      working: () => false,
+      stop: async () => {},
+      save: async () => void saved.push(states()),
+    })
+    assert.equal(isWorking(), true)
+    const asked: string[] = []
+    askToEnd(undefined, 'This stops them.', (text) => (asked.push(text), true))
+    assert.deepEqual(asked, ['This stops them.'])
+    const all = Array(8).fill('stopped')
+    await endWork(async () => {
+      assert.deepEqual(states(), all)
+      assert.deepEqual(saved.at(-1), all)
+      // Nothing new is run while what it would run on is being taken away.
+      const late = boards[0]!.start('y', { title: 'Late' })
+      await boards[0]!.wait(late.id)
+      assert.equal(boards[0]!.get(late.id)!.state, 'failed')
+    })
+    assert.equal(isWorking(), false)
+    // And again once it is over.
+    const next = boards[0]!.start('z', { title: 'Next' })
+    await settled()
+    assert.equal(boards[0]!.get(next.id)!.state, 'running')
+    boards[0]!.stopAll()
+    await settled()
+    off()
+  })
 })
 
 describe('a task’s record, as a run’s', () => {

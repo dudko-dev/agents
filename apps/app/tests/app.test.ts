@@ -216,6 +216,7 @@ describe('stored state', () => {
         voiceChatConsent: [],
         voiceChatTasks: true,
         voiceChatTaskTokens: 1_000_000,
+        voiceTurnsBargeIn: false,
       },
     )
     assert.equal(parseSettings('{"imageGeneration":false}').imageGeneration, false)
@@ -317,6 +318,7 @@ describe('stored state', () => {
         voiceChatConsent: [],
         voiceChatTasks: true,
         voiceChatTaskTokens: 1_000_000,
+        voiceTurnsBargeIn: false,
       },
     )
     assert.deepEqual(migrateSettings({ language: 'fr' }), { language: 'fr', v: 5, roles: {} })

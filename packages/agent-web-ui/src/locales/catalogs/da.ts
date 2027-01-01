@@ -683,6 +683,8 @@ export const catalog: AgentLabelCatalog = {
     'Filerne fylder tilsammen mere end {mb} MB: det er for meget til ét arkiv. Hent dem én ad gangen.',
   'turns.title': 'På skift',
   'turns.lead':
+    'Håndfrit: efter en pause sendes det, du har sagt, til chatten som en besked, og svaret læses højt. Mens det læses op, og mens assistenten arbejder, er mikrofonen lukket: stopknappen afslutter oplæsningen, og sig så “læs færdig”.',
+  'turns.leadBargeIn':
     'Håndfrit: efter en pause sendes det, du har sagt, til chatten som en besked, og svaret læses højt. Tal for at afbryde oplæsningen, og sig så “læs færdig”. Mens assistenten arbejder, er mikrofonen lukket.',
   'turns.engines': 'Genkendelse: {recognition} · Stemme: {voice}',
   'turns.settings': 'Skift i indstillingerne',
@@ -699,7 +701,8 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintCard': 'Svar i kortet ovenfor',
   'turns.hintQuestion': 'Svar på spørgsmålet ovenfor',
   'turns.hintAsking': 'Eller tryk i kortet',
-  'turns.hintReading': 'Tal for at afbryde',
+  'turns.hintReading': 'Tryk på stop for at afbryde',
+  'turns.hintReadingBargeIn': 'Tal for at afbryde',
   'turns.hintResumed': 'Hørte “læs færdig”',
   'turns.problemTranscribe': 'Det fik jeg ikke fat i. Sig det igen',
   'turns.problemSpeech': 'Svaret kunne ikke læses op',

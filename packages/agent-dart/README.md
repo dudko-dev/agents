@@ -574,8 +574,11 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   the model is to act only when it is addressed. A task's text is
   marked as data ("| ") and capped, and no tool approves anything: approvals stay with your screen.
   `subscribe(listener)` says when a task finished, failed, was stopped or needs the person.
-  `runOptions` are the options of the tasks it starts. The behavior, the limits and their defaults are
-  the browser core's.
+  `runOptions` are the options of the tasks it starts. With `openTasks: () => [...]` (ids of the
+  tasks that are not over with, as `TaskDispatcherOpenTask`) `task_start` starts nothing while there
+  are any and answers `open-tasks` with them, unless the call says `separate: true`: the model then
+  goes on with one (`task_steer`) instead of doing the same work twice. The behavior, the limits and
+  their defaults are the browser core's.
   `progress.failed` counts the steps that failed (a task with failed steps and none done is
   `failed`, unless the run itself chose to finish; with some done it is `done`, and the summary says
   "Finished with failures"); one followed by a revised plan

@@ -46,7 +46,7 @@ const _nothingMs = 5;
 /// How long the room and the loudspeaker's own buffer go on after the last sound.
 const _tailMs = 400;
 
-class DeviceLiveAudio extends GeminiLiveAudio {
+class DeviceLiveAudio extends GeminiLiveAudio implements FadingSound {
   DeviceLiveAudio({required this.microphone, required this.player, double Function()? now})
     : _now = now ?? _monotonic;
 
@@ -69,6 +69,9 @@ class DeviceLiveAudio extends GeminiLiveAudio {
   double _movedAt = 0;
   double _soundAt = double.negativeInfinity;
   bool _closed = false;
+
+  /// What was let die away: ends when it has.
+  ({Timer timer, Completer<void> done})? _fading;
 
   /// The person can speak over the agent.
   bool get bargeIn => microphone.cancelsEcho;
@@ -160,9 +163,36 @@ class DeviceLiveAudio extends GeminiLiveAudio {
     return given - _playedMs < _nothingMs ? 0 : given - _playedMs;
   }
 
+  /// Where the player can turn its sound down ([FadingPcmPlayer]). None of it is counted any
+  /// more; it is still heard while it dies away, and what is played meanwhile cuts it short.
+  @override
+  Future<void>? fadeOut(num ms) {
+    final Object sound = player;
+    if (_closed || !(ms > 0) || _left == 0 || sound is! FadingPcmPlayer) return null;
+    _endFade();
+    if (!sound.fadeOut(ms.toDouble())) return null;
+    // Still heard: what the microphone hears of it is not the person's.
+    _soundAt = _now() + ms;
+    _given = 0;
+    _playedMs = 0;
+    final done = Completer<void>();
+    _fading = (timer: Timer(Duration(microseconds: (ms * 1000).round()), _endFade), done: done);
+    return done.future;
+  }
+
+  void _endFade() {
+    final fading = _fading;
+    if (fading == null) return;
+    _fading = null;
+    fading.timer.cancel();
+    if (!_closed) player.silence();
+    fading.done.complete();
+  }
+
   @override
   void play(Int16List pcm) {
     if (_closed || pcm.isEmpty) return;
+    _endFade();
     try {
       if (_left == 0) _movedAt = _now();
       player.play(pcm);
@@ -180,6 +210,7 @@ class DeviceLiveAudio extends GeminiLiveAudio {
   @override
   void silence() {
     if (_closed) return;
+    _endFade();
     if (_left > 0) _soundAt = _now();
     _given = 0;
     _playedMs = 0;
@@ -196,6 +227,7 @@ class DeviceLiveAudio extends GeminiLiveAudio {
     if (_closed) return;
     _closed = true;
     _onLost = null;
+    _endFade();
     _release();
   }
 

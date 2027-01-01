@@ -488,7 +488,8 @@ test('a bare "stop" stops the one task at once, and of two none', async () => {
   await h.call('c1', 'task_start', { title: 'Notes', instructions: 'write notes' })
   await h.answers('On it.')
   await h.says('write prices')
-  await h.call('c2', 'task_start', { title: 'Prices', instructions: 'write prices' })
+  const prices = { title: 'Prices', instructions: 'write prices', separate: true }
+  await h.call('c2', 'task_start', prices)
   await h.answers('On it.')
   await h.says('Stop!')
   assert.deepEqual(states(h), ['Notes: running', 'Prices: running'])
@@ -2258,6 +2259,81 @@ test('a draft for a “send” request is unfinished, said so, and taken up with
   end(c, h)
 })
 
+test('guard: asked again for an unfinished task, it is gone on with, not started anew', async () => {
+  let sends = false
+  let open = () => {}
+  const gate = new Promise<void>((resolve) => (open = resolve))
+  const { c, h } = await asTheApps(
+    {
+      tools: {
+        mail__send: defineTool({
+          description: 'Sends a message.',
+          inputSchema: anyObject as never,
+          execute: async () => (sends ? (await gate, 'sent') : 'draft created, not sent'),
+        }),
+      },
+    },
+    (info) => (info.user.includes('(ok): sent') ? 'done' : 'unfinished'),
+    { announce: false },
+  )
+  await h.says('mail Bob')
+  const { id } = await h.call('c1', 'task_start', { title: 'Mail', instructions: 'mail Bob' })
+  await h.answers('On it.')
+  const note = await h.tells('I made a draft. Send it?')
+  assert.match(note, /also when they ask for it again: task_steer with its id/)
+  await h.says('mail Bob and add the report')
+  const anew = { title: 'Send to Bob', instructions: 'mail Bob' }
+  const no = await h.call('c2', 'task_start', anew)
+  assert.deepEqual([no.ok, no.error], [false, 'open-tasks'])
+  assert.deepEqual(no.open, [{ id, title: '| Mail', state: 'unfinished', asked: '| mail Bob' }])
+  assert.equal(h.voice.getSnapshot().tasks.length, 1, 'nothing was started')
+  // The words are still there for it, and two parts of them in one answer make one task.
+  sends = true
+  h.socket().call('c3', 'task_steer', { id, message: 'mail Bob' })
+  const second = await h.call('c4', 'task_steer', { id, message: 'add the report' })
+  assert.equal(h.voice.getSnapshot().tasks.length, 2)
+  const next = h.voice.getSnapshot().tasks.find((t) => t.id !== id)!
+  assert.deepEqual([second.ok, second.id], [true, next.id], JSON.stringify(second))
+  await h.answers('Sending.')
+  open()
+  await h.until(() => h.voice.getSnapshot().tasks.at(-1)!.state === 'done', 'it is sent')
+  await h.tells('Sent.')
+  // Nothing is open any more: other work starts at once.
+  await h.says('look prices up')
+  const other = { title: 'Prices', instructions: 'look prices up' }
+  assert.equal((await h.call('c5', 'task_start', other)).ok, true)
+  await h.answers('On it.')
+  // What is said of the old one is for the one that went on with it.
+  await h.says('mail Bob once more')
+  const late = await h.call('c6', 'task_steer', { id, message: 'mail Bob once more' })
+  assert.deepEqual([late.ok, late.error, late.id], [false, 'not-running', next.id])
+  assert.equal(h.voice.getSnapshot().tasks.length, 3)
+  end(c, h)
+})
+
+test('guard: a task that goes is not started a second time; other work says that it is', async () => {
+  const c = await taskChat()
+  c.hold('notes')
+  c.hold('prices')
+  const h = await liveTasks(c)
+  const { setup } = h.socket()
+  const [start] = setup.tools[0].functionDeclarations
+  assert.equal(start.parameters.properties.separate.type, 'BOOLEAN')
+  assert.match(setup.systemInstruction.parts[0].text, /going or unfinished is not started again/)
+  await h.says('write notes')
+  const notes = { title: 'Notes', instructions: 'write notes' }
+  const { id } = await h.call('c1', 'task_start', notes)
+  await h.answers('On it.')
+  await h.says('write notes and look prices up')
+  const again = await h.call('c2', 'task_start', notes)
+  assert.equal(again.error, 'open-tasks')
+  assert.deepEqual(again.open, [{ id, title: '| Notes', state: 'running', asked: '| write notes' }])
+  const prices = { title: 'Prices', instructions: 'look prices up' }
+  assert.equal((await h.call('c3', 'task_start', { ...prices, separate: true })).ok, true)
+  assert.deepEqual(states(h), ['Notes: running', 'Prices: running'])
+  end(c, h)
+})
+
 test('a send that failed is not done: it is not "done, with problems"', async () => {
   const { c, h } = await asTheApps(
     {},
@@ -2310,5 +2386,38 @@ test('the chain: the end is put into the assistant’s words and said once', asy
   for (let i = 0; i < 30; i++) await h.tick(1000)
   assert.equal(h.spoken.filter((s) => s.includes('written')).length, 1)
   assert.equal(c.said().at(-1), 'assistant: Your notes are written.')
+  end(c, h)
+})
+
+test('the chain: the one that talks is told what of its answer was not heard', async () => {
+  const seen: string[] = []
+  const c = await taskChat((info) => {
+    seen.push(info.user)
+    return { text: 'Tea is a drink. It is made of leaves. People like it hot.' }
+  })
+  const h = chained(c.chat, { tasks: {} })
+  h.audio.state.manual = true
+  await h.voice.start()
+  await h.say('tell me about tea')
+  await until(() => h.audio.state.playing, 'the first sentence')
+  h.audio.end()
+  await until(() => h.audio.state.playing, 'the second')
+  h.audio.element.currentTime = 6
+  await h.feed(true, 600)
+  await h.tick()
+  assert.doesNotMatch(seen.join('\n'), /stopped before it was all said/)
+  h.audio.state.manual = false
+  await h.say('go on')
+  await until(() => seen.length === 2, 'the next turn')
+  assert.match(seen[1], /The last words the person heard of it[^"]*"Tea is a drink\./)
+  assert.match(seen[1], /They did not hear the rest[^"]*"[^"]*People like it hot\./)
+  // Its memory has it too: what was said, then what was not.
+  const remembered = (await c.remembered()).join('\n')
+  assert.match(remembered, /assistant: Tea is a drink\.[^]*did not hear the rest/)
+  // Told once: the answer to "go on" was heard to its end.
+  await h.tick(2000)
+  await h.say('thanks')
+  await until(() => seen.length === 3, 'the turn after')
+  assert.doesNotMatch(seen[2], /stopped before it was all said/)
   end(c, h)
 })

@@ -536,6 +536,8 @@ const tr: Catalog = {
   'talk.minutes': '{count} dk',
   'talk.strict': 'Sözlü “evet” için bir sayı da gerekir',
   'talk.strictHint': 'Bir işleme sesle izin vermek için “evet” ve duyduğunuz sayıyı söyleyin.',
+  'talk.bargeIn': 'Okumayı sesle kesme',
+  'talk.bargeInHint': 'Kulaklıkla. Hoparlörde asistan kendi sesini duyar.',
   'talk.tasks': 'Aynı anda birkaç iş',
   'talk.tasksHint':
     'Siz konuşurken arka planda en fazla 3 görev çalışır. Her biri bir şeyi değiştirmeden önce sorar; nasıl gittiğini sorabilir veya durdurabilirsiniz. Kapalı: her seferinde tek iş.',

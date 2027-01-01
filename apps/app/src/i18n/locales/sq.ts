@@ -543,6 +543,8 @@ const sq: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Një «po» me zë kërkon edhe një numër',
   'talk.strictHint': 'Që të lejoni një veprim me zë, thoni «po» dhe numrin që dëgjoni.',
+  'talk.bargeIn': 'Ndërprerja e leximit me zë',
+  'talk.bargeInHint': 'Me kufje. Nga altoparlanti asistenti dëgjon veten.',
   'talk.tasks': 'Disa gjëra njëherësh',
   'talk.tasksHint':
     'Deri në 3 detyra punojnë në sfond ndërsa flisni. Secila pyet para se të ndryshojë diçka, dhe mund të pyesni si po shkon ose ta ndalni. Joaktive: një gjë në një kohë.',

@@ -1337,7 +1337,8 @@ export const createAgentController = (
       if (user) await memory.append(of, { role: 'user', content: plain(user) })
       if (assistant) {
         const kept = plain(assistant)
-        const content = exchange.note ? `${kept}\n${exchange.note}` : kept
+        // (A note may quote what the model wrote.)
+        const content = exchange.note ? `${kept}\n${plain(exchange.note)}` : kept
         await memory.append(of, { role: 'assistant', content })
       }
     })
@@ -1360,12 +1361,18 @@ export const createAgentController = (
   const markHeard: AgentController['markHeard'] = (messageId, offset, session = shown.sessionId) =>
     landIn(session, { type: 'heard', id: messageId, offset })
 
-  /** What the last answer of a chat was read aloud up to, when the reading was stopped. */
+  /**
+   * What the last answer of a chat was heard up to, when it was not heard to its end: its reading
+   * was stopped, or the person spoke over it in a conversation (the message shows what was said,
+   * the agent's memory has all of it).
+   */
   const heardOf = (messages: readonly ChatMessage[]): string | undefined => {
     for (let i = messages.length - 1; i >= 0; i--) {
       const m = messages[i]!
       if (m.role !== 'assistant') continue
-      return m.heardUpTo === undefined ? undefined : heardTail(m.content, m.heardUpTo)
+      if (m.heardUpTo !== undefined) return heardTail(m.content, m.heardUpTo)
+      if (m.written !== undefined) return heardTail(m.content, m.content.length)
+      return m.unheard ? '' : undefined
     }
     return undefined
   }

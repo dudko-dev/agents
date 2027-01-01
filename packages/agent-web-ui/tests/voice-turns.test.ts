@@ -11,6 +11,8 @@ import {
 import {
   createVoiceTurns,
   isOwnReading,
+  isReadingEcho,
+  VOICE_TURNS_ECHO_TAIL_MS,
   type VoiceFrame,
   type VoiceTurnsChat,
   type VoiceTurnsOptions,
@@ -265,7 +267,7 @@ describe('the order of turns', () => {
   })
 
   test('the microphone is closed while the agent works, and open again to hear over the answer', async () => {
-    const h = await setup()
+    const h = await setup({ bargeIn: 'instant' })
     await h.say('Sum up November')
     await h.clock.advance(2100)
     assert.equal(h.status(), 'working')
@@ -333,7 +335,8 @@ describe('the order of turns', () => {
 
 describe('reading, and speaking over it', () => {
   test('speaking stops the reading at once and keeps where the sentence began', async () => {
-    const h = await setup()
+    const h = await setup({ bargeIn: 'instant' })
+    assert.equal(h.turns.getSnapshot().bargeIn, 'instant')
     await toReading(h)
     await h.audio.end()
     // Into the second sentence.
@@ -380,7 +383,7 @@ describe('reading, and speaking over it', () => {
     await toReading(h)
     await h.audio.end()
     h.turns.stopReading()
-    await settled()
+    await h.clock.advance(VOICE_TURNS_ECHO_TAIL_MS)
     h.synthesized.length = 0
     await h.say('go on with it')
     await h.feed(false, 200)
@@ -401,7 +404,7 @@ describe('reading, and speaking over it', () => {
     h.script.decide = () => new Promise((resolve) => (decide = resolve))
     await toReading(h)
     h.turns.stopReading()
-    await settled()
+    await h.clock.advance(VOICE_TURNS_ECHO_TAIL_MS)
     await h.say('and what about December')
     await h.clock.advance(5000)
     assert.equal(h.runs.length, 1, 'held while undecided')
@@ -411,7 +414,7 @@ describe('reading, and speaking over it', () => {
   })
 
   test('a stop word is never a message', async () => {
-    const h = await setup()
+    const h = await setup({ bargeIn: 'instant' })
     await toReading(h)
     await h.say('stop')
     assert.equal(h.status(), 'listening')
@@ -426,7 +429,7 @@ describe('reading, and speaking over it', () => {
   })
 
   test('its own voice come back through the microphone is not sent', async () => {
-    const h = await setup()
+    const h = await setup({ bargeIn: 'instant' })
     await toReading(h)
     await h.say('north sold the most this month')
     assert.equal(h.status(), 'listening')
@@ -438,6 +441,291 @@ describe('reading, and speaking over it', () => {
     assert.ok(isOwnReading('south came second west came', ANSWER))
     assert.ok(!isOwnReading('who came last in December of all', ANSWER))
     assert.ok(!isOwnReading('came second', ANSWER), 'too short to tell')
+  })
+})
+
+/** Russian, as the echo of a loudspeaker was recognized: other endings, words of its own. */
+const LETTER = 'Да, последнее письмо в ящике я прочитал. Оно от Сергея Дудко.'
+
+describe('the reading and the person’s voice', () => {
+  test('by default the microphone is closed over a reading: nothing stops it or is sent', async () => {
+    const h = await setup()
+    assert.equal(h.turns.getSnapshot().bargeIn, undefined)
+    await toReading(h)
+    assert.equal(h.mic.state.paused, true)
+    assert.equal(h.mic.open(), 0, 'no recording runs')
+    for (const words of ['Да, последний.', 'Алло, я Сергей.', 'stop', 'and what about December'])
+      await h.say(words)
+    assert.equal(h.status(), 'reading')
+    assert.equal(h.audio.element.paused, false)
+    await h.listenOut()
+    assert.equal(h.status(), 'listening')
+    await h.clock.advance(5000)
+    assert.equal(h.runs.length, 1)
+    assert.equal(h.turns.getSnapshot().words, '')
+    assert.equal(h.last().heardUpTo, undefined)
+  })
+
+  test('the stop button ends the reading and it listens, after the tail of the reading', async () => {
+    const h = await setup()
+    await toReading(h)
+    h.turns.stopReading()
+    assert.equal(h.status(), 'listening')
+    assert.equal(h.audio.element.paused, true, 'cut at once')
+    // The loudspeaker's tail, and what a recognizer would make of it.
+    await h.feed(true, VOICE_TURNS_ECHO_TAIL_MS - 100)
+    h.mic.say('last of all')
+    assert.equal(h.mic.open(), 0, 'the tail is recorded by nothing')
+    await h.feed(false, 1200)
+    assert.equal(h.mic.state.paused, false)
+    await h.clock.advance(3000)
+    assert.equal(h.runs.length, 1)
+    assert.equal(h.turns.getSnapshot().words, '')
+    await h.say('and what about December')
+    await h.clock.advance(2100)
+    assert.equal(h.runs.at(-1)?.text, 'and what about December')
+  })
+
+  test('a reading read to its end is followed by the same wait, which echoTailMs sets', async () => {
+    const h = await setup({ echoTailMs: 1500 })
+    await toReading(h)
+    await h.listenOut()
+    assert.equal(h.status(), 'listening')
+    await h.clock.advance(1400)
+    assert.equal(h.mic.state.paused, true)
+    await h.clock.advance(200)
+    assert.equal(h.mic.state.paused, false)
+    assert.ok(h.mic.open() > 0)
+    // Switched off while it waits: nothing is left behind.
+    const off = await setup()
+    await toReading(off)
+    off.turns.stopReading()
+    off.turns.stop()
+    await settled()
+    assert.equal(off.clock.pending(), 0)
+    assert.equal(off.mic.open(), 0)
+  })
+
+  test('confirmed: sound alone stops nothing, and the reading’s own words are dropped', async () => {
+    const h = await setup({ bargeIn: 'confirmed' })
+    assert.equal(h.turns.getSnapshot().bargeIn, 'confirmed')
+    await toReading(h)
+    assert.equal(h.mic.state.paused, false)
+    // Long, short, distorted: all of it is the sentence being read.
+    for (const words of [
+      'north sold the most this month',
+      'the most months',
+      'month',
+      'North sells',
+    ])
+      await h.say(words)
+    assert.equal(h.status(), 'reading')
+    assert.equal(h.audio.element.paused, false)
+    // Nothing recognized: nothing changes.
+    await h.say('~')
+    assert.equal(h.status(), 'reading')
+    await h.listenOut()
+    await h.clock.advance(5000)
+    assert.equal(h.runs.length, 1)
+    assert.equal(h.turns.getSnapshot().words, '')
+    assert.equal(h.last().heardUpTo, undefined)
+  })
+
+  test('confirmed: what a loudspeaker’s echo was recognized as is not sent', async () => {
+    const h = await setup({ bargeIn: 'confirmed' })
+    await h.say('What came by post')
+    await h.clock.advance(2100)
+    h.answer(LETTER)
+    await settled()
+    await h.feed(false, 200)
+    assert.equal(h.status(), 'reading')
+    await h.say('Да, последний.')
+    await h.audio.end()
+    await h.say('Алло, я Сергей.')
+    assert.equal(h.status(), 'reading')
+    assert.equal(h.audio.element.paused, false)
+    await h.clock.advance(5000)
+    assert.equal(h.runs.length, 1)
+  })
+
+  test('confirmed: words of the person’s own stop it once they are recognized, and are sent', async () => {
+    const h = await setup({ bargeIn: 'confirmed' })
+    await toReading(h)
+    await h.audio.end()
+    // Into the second sentence.
+    await h.feed(false, 100)
+    await h.feed(true, 300)
+    assert.equal(h.status(), 'reading', 'sound alone stops nothing')
+    assert.equal(h.audio.element.paused, false)
+    h.mic.say('and what about December')
+    await h.feed(true, 200)
+    await h.feed(false, 1100)
+    assert.equal(h.status(), 'countdown')
+    assert.equal(h.audio.element.paused, true)
+    assert.equal(h.last().heardUpTo, ANSWER.indexOf('South'))
+    assert.equal(h.last().content, ANSWER)
+    await h.clock.advance(2100)
+    assert.equal(h.runs.at(-1)?.text, 'and what about December')
+    // The words that stopped it were judged, as after a reading that is stopped.
+    assert.match(h.asked.at(-1)!.context!, /and what about December/)
+  })
+
+  test('confirmed: "stop" and "go on", said over it, are what they say', async () => {
+    const h = await setup({ bargeIn: 'confirmed' })
+    await toReading(h)
+    await h.say('stop')
+    assert.equal(h.status(), 'listening')
+    assert.equal(h.audio.element.paused, true)
+    await h.clock.advance(5000)
+    assert.equal(h.runs.length, 1)
+
+    const on = await setup({ bargeIn: 'confirmed' })
+    on.script.decide = async () => 'finish'
+    await toReading(on)
+    await on.audio.end()
+    await on.feed(false, 100)
+    on.synthesized.length = 0
+    await on.say('carry on please')
+    await on.feed(false, 200)
+    assert.equal(on.status(), 'reading')
+    assert.equal(on.turns.getSnapshot().reading?.byVoice, true)
+    assert.equal(on.synthesized[0], 'South came second.')
+    await on.listenOut()
+    await on.clock.advance(5000)
+    assert.equal(on.runs.length, 1)
+  })
+
+  test('confirmed: the tail of a reading that ended is judged as the reading', async () => {
+    const h = await setup({ bargeIn: 'confirmed' })
+    await toReading(h)
+    for (let i = 0; i < 3; i++) {
+      await h.audio.end()
+      await h.feed(false, 100)
+    }
+    assert.equal(h.status(), 'listening')
+    await h.say('came last of all')
+    await h.clock.advance(5000)
+    assert.equal(h.runs.length, 1)
+    assert.equal(h.turns.getSnapshot().words, '')
+    // Later, the same words are the person's.
+    await h.say('came last of all')
+    await h.clock.advance(2100)
+    assert.equal(h.runs.at(-1)?.text, 'came last of all')
+  })
+
+  /** A recognition that waits for `release` before it gives `words`. */
+  const slow = (words: string) => {
+    const held = {
+      release: () => {},
+      transcribe: (async (recorded) => {
+        const text = await recorded.blob.text()
+        if (text === words) await new Promise<void>((done) => (held.release = done))
+        return text === '~' ? '' : text
+      }) as VoiceTurnsOptions['transcribe'],
+    }
+    return held
+  }
+
+  test('a message with nothing to say aloud leaves the reading going, the microphone closed', async () => {
+    const h = await setup()
+    await toReading(h)
+    h.state.messages = [
+      { id: 'code', role: 'assistant', content: '```js\nlet a = 1\n```', pending: false },
+      ...h.state.messages,
+    ]
+    h.turns.read('code')
+    await settled()
+    assert.equal(h.status(), 'reading')
+    assert.equal(h.audio.element.paused, false)
+    assert.equal(h.mic.state.paused, true, 'no microphone is open while sound plays')
+    assert.equal(h.mic.open(), 0)
+    // With nothing being read, it listens.
+    h.turns.stopReading()
+    await h.clock.advance(VOICE_TURNS_ECHO_TAIL_MS)
+    h.turns.read('code')
+    await settled()
+    assert.equal(h.status(), 'listening')
+    assert.ok(h.mic.open() > 0)
+  })
+
+  test('words recognised once a reading began stop it, and the countdown is heard', async () => {
+    const recognition = slow('and December')
+    const h = await setup({ transcribe: recognition.transcribe })
+    await toReading(h)
+    h.turns.stopReading()
+    await h.clock.advance(VOICE_TURNS_ECHO_TAIL_MS)
+    // Said, and still being recognised when they tap Listen.
+    await h.say('and December')
+    h.turns.read(h.last().id)
+    await settled()
+    assert.equal(h.status(), 'reading')
+    assert.equal(h.mic.state.paused, true)
+    recognition.release()
+    await settled()
+    assert.equal(h.status(), 'countdown')
+    assert.equal(h.audio.element.paused, true, 'the reading stops')
+    await h.clock.advance(VOICE_TURNS_ECHO_TAIL_MS)
+    assert.equal(h.mic.state.paused, false)
+    await h.feed(true, 300)
+    assert.equal(h.status(), 'listening', 'speaking holds the countdown')
+    await h.feed(false, 1100)
+    assert.equal(h.status(), 'countdown')
+    h.turns.cancel()
+    await settled()
+    assert.equal(h.status(), 'listening')
+    assert.equal(h.mic.state.paused, false)
+    assert.ok(h.mic.open() > 0)
+  })
+
+  test('confirmed: an echo still being recognised when a run begins is not a message', async () => {
+    const echo = 'north sold the most this month'
+    const recognition = slow(echo)
+    const h = await setup({ bargeIn: 'confirmed', transcribe: recognition.transcribe })
+    await toReading(h)
+    await h.say(echo)
+    await h.c.chat.run('typed meanwhile')
+    await settled()
+    assert.equal(h.status(), 'working')
+    recognition.release()
+    await settled()
+    assert.equal(h.turns.getSnapshot().words, '')
+    h.answer('Done.')
+    await settled()
+    await h.listenOut()
+    await h.clock.advance(5000)
+    assert.equal(h.runs.length, 2, 'the request and what was typed')
+  })
+
+  test('confirmed: a recognition that fails leaves the reading going; the button stops it at once', async () => {
+    const h = await setup({
+      bargeIn: 'confirmed',
+      transcribe: async (recorded) => {
+        const text = await recorded.blob.text()
+        if (text === 'broken') throw new Error('no recognition')
+        return text === '~' ? '' : text
+      },
+    })
+    await toReading(h)
+    await h.say('broken')
+    assert.equal(h.status(), 'reading')
+    assert.equal(h.audio.element.paused, false)
+    assert.equal(h.turns.getSnapshot().problem, 'transcribe')
+    h.turns.stopReading()
+    assert.equal(h.audio.element.paused, true)
+    assert.equal(h.status(), 'listening')
+  })
+
+  test('isReadingEcho: half of the words there, in any form; a phrase with none of them is not', () => {
+    assert.ok(isReadingEcho('Да, последний.', LETTER))
+    assert.ok(isReadingEcho('Алло, я Сергей.', LETTER))
+    assert.ok(isReadingEcho('письма', LETTER))
+    assert.ok(!isReadingEcho('стоп', LETTER))
+    assert.ok(!isReadingEcho('а что там про декабрь', LETTER))
+    assert.ok(!isReadingEcho('я не согласен', LETTER), 'the little words do not count')
+    const HOTEL = 'After that reserve the hotel next to the station.'
+    assert.ok(!isReadingEcho('what was next', HOTEL), 'one telling word claims no phrase')
+    assert.ok(isReadingEcho('the next station', HOTEL))
+    assert.ok(!isReadingEcho('', LETTER))
   })
 })
 

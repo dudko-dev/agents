@@ -5200,6 +5200,16 @@ class DemoAppState extends State<DemoApp> {
     return true;
   }
 
+  /// A server switched off or signed out closes its connection as removing it does: asked about
+  /// while something is answered, then every run is stopped, the background tasks by voice among
+  /// them.
+  Future<bool> _askCloseMcp(BuildContext context, McpServerSpec server) async {
+    if (_working && !await _askToStop(tr('device.continue'))) return false;
+    if (!mounted) return false;
+    _stopAllChats();
+    return true;
+  }
+
   Widget _mcpPanel(BuildContext context) {
     final look = DemoLook.read(context);
     final labels = AgentLabels.of(context);
@@ -5214,6 +5224,7 @@ class DemoAppState extends State<DemoApp> {
       // The whole Settings screen scrolls, not a list under fixed tabs and switches.
       scrolls: false,
       confirmRemove: _askRemoveMcp,
+      confirmClose: _askCloseMcp,
       // Each tool says what happens to a call now, under the chat's mode.
       approvalMode: ToolApprovalMode.parse(s.approvalMode),
       // A server's apps switch (off until the person turns it on), where this build draws them.
@@ -5419,6 +5430,7 @@ class DemoAppState extends State<DemoApp> {
     approvalMode: _settings.approvalMode,
     tasks: _settings.voiceChatTasks,
     taskTokens: _settings.voiceChatTaskTokens,
+    turnsBargeIn: _settings.voiceTurnsBargeIn,
   );
 
   /// The ways of a conversation that can work with what is connected now.

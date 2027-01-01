@@ -778,6 +778,8 @@ const Map<String, Object> catalogPl = {
       'Pliki zajmują razem ponad {mb} MB: to za dużo na jedno archiwum. Pobierz je pojedynczo.',
   'turns.title': 'Na zmianę',
   'turns.lead':
+      'Bez rąk: po pauzie to, co powiesz, trafia do czatu jako wiadomość, a odpowiedź jest czytana na głos. Podczas czytania i gdy asystent pracuje, mikrofon jest wyłączony: czytanie kończy przycisk stop, a potem powiedz „doczytaj”.',
+  'turns.leadBargeIn':
       'Bez rąk: po pauzie to, co powiesz, trafia do czatu jako wiadomość, a odpowiedź jest czytana na głos. Przerwij czytanie, mówiąc, a potem powiedz „doczytaj”. Gdy asystent pracuje, mikrofon jest wyłączony.',
   'turns.engines': 'Rozpoznawanie: {recognition} · Głos: {voice}',
   'turns.settings': 'Zmień w ustawieniach',
@@ -794,7 +796,8 @@ const Map<String, Object> catalogPl = {
   'turns.hintCard': 'Odpowiedz na karcie powyżej',
   'turns.hintQuestion': 'Odpowiedz na pytanie powyżej',
   'turns.hintAsking': 'Albo naciśnij na karcie',
-  'turns.hintReading': 'Odezwij się, aby przerwać',
+  'turns.hintReading': 'Naciśnij stop, aby przerwać',
+  'turns.hintReadingBargeIn': 'Odezwij się, aby przerwać',
   'turns.hintResumed': 'Usłyszałem „doczytaj”',
   'turns.problemTranscribe': 'Nie zrozumiałem. Powtórz',
   'turns.problemSpeech': 'Nie udało się przeczytać odpowiedzi',

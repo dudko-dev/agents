@@ -531,6 +531,8 @@ const ht: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Yon wi ak vwa bezwen yon nimewo tou',
   'talk.strictHint': 'Pou pèmèt yon aksyon ak vwa, di “wi” ak nimewo ou tande a.',
+  'talk.bargeIn': 'Koupe lekti a ak vwa',
+  'talk.bargeInHint': 'Ak kas ekoutè. Sou oparlè, asistan an tande tèt li.',
   'talk.tasks': 'Plizyè bagay an menm tan',
   'talk.tasksHint':
     'Jiska 3 travay ap fèt nan background pandan w ap pale. Chak mande anvan li chanje yon bagay, epi ou ka mande kijan sa ap mache oswa kanpe l. Etenn: yon sèl bagay alafwa.',

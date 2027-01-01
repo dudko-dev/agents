@@ -40,6 +40,8 @@ export interface RefusedWords {
 export interface OwnWords {
   /** The owner said something. */
   heard: (text: string) => void
+  /** How many times so far: whether something was said since a moment. */
+  heardCount: () => number
   /**
    * Words from here on are apart from those before, whose call may still be on its way. How many
    * such groups there were.
@@ -174,6 +176,7 @@ export const createOwnWords = (
 ): OwnWords => {
   let said: Said[] = []
   let groups = 0
+  let count = 0
   const last = (): Said | undefined => said[said.length - 1]
 
   /** Where in `words` the pointer is said word for word, each time it is. */
@@ -251,6 +254,7 @@ export const createOwnWords = (
 
   return {
     heard(text) {
+      count += 1
       const s = last()
       // What is not known to be said to the agent does not join words that a task has.
       if (!s || s.closed || (!options.judged && s.claims.length)) {
@@ -263,6 +267,7 @@ export const createOwnWords = (
         s.used = false
       }
     },
+    heardCount: () => count,
     forget() {
       said = said.filter((s) => !s.closed)
     },

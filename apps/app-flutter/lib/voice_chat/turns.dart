@@ -141,6 +141,7 @@ class TurnMode extends ChangeNotifier implements AgentChatTurns {
       carries(talk.approvalMode),
       button,
       _ready,
+      talk.turnsBargeIn,
     );
     if (shape == _shape) return;
     _shape = shape;
@@ -155,6 +156,8 @@ class TurnMode extends ChangeNotifier implements AgentChatTurns {
         maxMinutes: talk.maxMinutes,
         inSettings: true,
       ),
+      // With headphones: the person's own words stop a reading.
+      bargeIn: talk.turnsBargeIn ? VoiceTurnsBargeIn.confirmed : VoiceTurnsBargeIn.off,
       warnAutopilot: warn,
       approvalModeName: mode,
       // A stricter mode of the chat keeps its cards: nothing runs by itself then.
@@ -198,9 +201,18 @@ class TurnMode extends ChangeNotifier implements AgentChatTurns {
     );
     final sound = soundTo(voiceWayChain, host.route().chain.stt);
     VoiceTurns? made;
-    final audio = host.audio(() => made?.value.status == VoiceTurnsStatus.reading, (words) {
-      if (!_disposed) problem.value = words;
-    });
+    // With barge-in the microphone must hear over the reading: nothing it hears is zeroed then.
+    // Not so on Android, where the microphone knows whether headphones are there: without them
+    // the loudspeaker's voice is zeroed, whatever the switch says.
+    final audio = host.audio(
+      () =>
+          (choice.bargeIn == VoiceTurnsBargeIn.off ||
+              defaultTargetPlatform == TargetPlatform.android) &&
+          made?.value.status == VoiceTurnsStatus.reading,
+      (words) {
+        if (!_disposed) problem.value = words;
+      },
+    );
     final mic = _Agreed(audio.input, () => _agree(sound), () => made?.stop());
     final turns = made = VoiceTurns(
       chat: chat,
@@ -212,6 +224,7 @@ class TurnMode extends ChangeNotifier implements AgentChatTurns {
       lang: audio.lang,
       autopilot: autopilot,
       approvals: talk.strict ? VoiceTurnsApprovals.card : VoiceTurnsApprovals.voice,
+      bargeIn: choice.bargeIn,
       words: voiceWords(),
       silenceTimeoutMs: talk.silenceMinutes * 60000,
       maxDurationMs: talk.maxMinutes * 60000,

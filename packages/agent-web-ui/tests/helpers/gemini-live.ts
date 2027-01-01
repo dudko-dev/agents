@@ -112,6 +112,8 @@ export const fakeLive = (clock: ReturnType<typeof fakeClock>) => {
     /** Every sound that was given, in ms. */
     given: [] as number[],
     silences: 0,
+    /** The times the sound was let die away, in ms each. */
+    fades: [] as number[],
     refuse: (err: unknown) => {
       allowed = Promise.reject(err)
       allowed.catch(() => {})
@@ -139,6 +141,11 @@ export const fakeLive = (clock: ReturnType<typeof fakeClock>) => {
       played.reduce((sum, p) => sum + Math.max(0, Math.min(p.ms, clock.now() - p.at)), 0),
     silence() {
       audio.silences++
+      played = []
+      next = 0
+    },
+    fadeOut(ms) {
+      audio.fades.push(ms)
       played = []
       next = 0
     },

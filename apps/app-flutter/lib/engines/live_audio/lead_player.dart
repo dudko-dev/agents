@@ -10,7 +10,7 @@ import 'package:dudko_agent_flutter/voice_session.dart' show VoiceLead;
 import 'device_audio.dart' show monotonicMs;
 import 'pcm_player.dart';
 
-class LeadPlayer implements PcmPlayer {
+class LeadPlayer implements PcmPlayer, FadingPcmPlayer {
   LeadPlayer(this.inner, {this.now = monotonicMs});
 
   final PcmPlayer inner;
@@ -60,6 +60,15 @@ class LeadPlayer implements PcmPlayer {
 
   @override
   void revive() => inner.revive();
+
+  @override
+  bool fadeOut(double ms) {
+    final Object player = inner;
+    if (player is! FadingPcmPlayer) return false;
+    // What is still held was not heard: it goes.
+    _drop();
+    return player.fadeOut(ms);
+  }
 
   @override
   void silence() {

@@ -44,7 +44,7 @@ const _low = geminiLiveOutputRate * 40 ~/ 1000;
 /// As much as any buffer asked for.
 final _silence = Int16List(geminiLiveOutputRate ~/ 2);
 
-class FedPlayer implements PcmPlayer {
+class FedPlayer implements PcmPlayer, FadingPcmPlayer {
   FedPlayer(this.openStream);
   final SampleStream Function() openStream;
 
@@ -167,6 +167,34 @@ class FedPlayer implements PcmPlayer {
   double playedMs() {
     _listen();
     return msOf(_heard);
+  }
+
+  /// What the stream has already (a tenth of a second) is heard as it was; what follows is turned
+  /// down to nothing over [ms], and the rest is dropped.
+  @override
+  bool fadeOut(double ms) {
+    if (_closed || _stream == null) return false;
+    _listen();
+    final length = math.min(_given - _sent, (ms * geminiLiveOutputRate / 1000).round());
+    if (length <= 0) return false;
+    final tail = Int16List(length);
+    final sent = <Int16List>[];
+    var at = _from;
+    var n = 0;
+    for (final pcm in _sound) {
+      final split = (_sent - at).clamp(0, pcm.length);
+      if (split > 0) sent.add(Int16List.sublistView(pcm, 0, split));
+      for (var i = split; i < pcm.length && n < length; i++, n++) {
+        tail[n] = pcm[i] * (length - n) ~/ length;
+      }
+      at += pcm.length;
+    }
+    _sound
+      ..clear()
+      ..addAll(sent)
+      ..add(tail);
+    _given = _sent + length;
+    return true;
   }
 
   /// It goes on by its timer.

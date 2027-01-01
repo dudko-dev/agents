@@ -245,6 +245,9 @@ class DemoSettings {
   int get voiceChatSilenceMinutes => _v('voiceChatSilenceMinutes');
   int get voiceChatMaxMinutes => _v('voiceChatMaxMinutes');
   bool get voiceChatStrict => _v('voiceChatStrict');
+
+  /// Voice turn by turn: the person's words stop a reading (for headphones).
+  bool get voiceTurnsBargeIn => _v('voiceTurnsBargeIn');
   bool get voiceChatAutopilot => _v('voiceChatAutopilot');
   int get voiceChatAutopilotSeenVersion => _v('voiceChatAutopilotSeenVersion');
   List<String> get voiceChatConsent => List<String>.from(_v<List<Object?>>('voiceChatConsent'));
@@ -496,6 +499,8 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'voiceChatSilenceMinutes': 3,
   'voiceChatMaxMinutes': 30,
   'voiceChatStrict': false,
+  // Off: over a loudspeaker the reading would be heard as the person.
+  'voiceTurnsBargeIn': false,
   'voiceChatAutopilot': true,
   'voiceChatAutopilotSeenVersion': 0,
   'voiceChatConsent': const <String>[],

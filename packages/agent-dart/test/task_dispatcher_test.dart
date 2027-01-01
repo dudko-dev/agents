@@ -117,6 +117,7 @@ class _SetUp {
     int maxResultChars = 2000,
     int maxTasks = 10,
     int stopWaitMs = 5000,
+    List<TaskDispatcherOpenTask> Function()? openTasks,
     String? agentName,
     int maxConcurrent = 3,
     int maxQueued = 20,
@@ -143,6 +144,7 @@ class _SetUp {
       maxResultChars: maxResultChars,
       maxTasks: maxTasks,
       stopWaitMs: stopWaitMs,
+      openTasks: openTasks,
     );
   }
   final _Fake agent;
@@ -1827,6 +1829,81 @@ void main() {
       return _say('${(c.results[0]! as Map)['ok']} ${stopped['state']}');
     });
     expect(last, 'true stopped');
+  });
+
+  test('openTasks: the declarations, the same words as the browser core', () {
+    final wire = jsonDecode(File('test/fixtures/task_dispatcher_open.json').readAsStringSync());
+    final d = _SetUp(openTasks: () => const []).dispatcher;
+    expect({
+      'prompt': d.prompt,
+      'note': taskDispatcherNote,
+      'tools': [for (final t in d.tools) t.toJson()],
+    }, wire);
+  });
+
+  test('guard: with openTasks nothing is started beside an open task without "separate"', () async {
+    var open = <TaskDispatcherOpenTask>[];
+    final s = _SetUp(openTasks: () => open, maxTasks: 2);
+    final mail = await s.start('Mail Bob');
+    const again = {'title': 'Send it', 'instructions': 'send the mail to Bob'};
+    expect((await s.call('task_start', {'title': 'Free', 'instructions': 'free'}))['ok'], true);
+
+    open = [
+      TaskDispatcherOpenTask(id: mail, asked: 'mail Bob\nthe report'),
+      const TaskDispatcherOpenTask(id: 'gone', state: 'unfinished'),
+    ];
+    final refused = await s.call('task_start', again);
+    expect(refused, {
+      'ok': false,
+      'error': 'open-tasks',
+      'message':
+          'Nothing was started: these tasks are not over with. If this is the rest of one of them, another try at it or a change to it, call task_steer with its id. Only if it is other work, call task_start again with "separate": true.',
+      'note': taskDispatcherNote,
+      'open': [
+        {
+          'id': mail,
+          'title': '| Mail Bob',
+          'state': 'running',
+          'asked': '| mail Bob\n| the report',
+        },
+      ],
+    });
+    expect(s.board.list(), hasLength(2), reason: 'nothing was started');
+    expect((await s.call('task_steer', {'id': mail, 'message': 'send it now'}))['ok'], true);
+
+    final other = await s.call('task_start', {...again, 'separate': true});
+    expect([other['ok'], other['state']], [true, 'running']);
+    await _tick();
+    expect(s.runs, hasLength(3));
+
+    s.runs[0].end();
+    await _tick();
+    open = [
+      TaskDispatcherOpenTask(id: mail, state: 'unfinished'),
+      TaskDispatcherOpenTask(id: other['id']! as String),
+      TaskDispatcherOpenTask(id: s.board.list()[1].id),
+    ];
+    final over = await s.call('task_start', {...again, 'separate': false});
+    expect(over['error'], 'open-tasks');
+    expect(
+      [
+        for (final t in over['open']! as List) [(t as Map)['id'], t['state']],
+      ],
+      [
+        [mail, 'unfinished'],
+        [other['id'], 'running'],
+      ],
+    );
+    expect(over['omitted'], 1);
+  });
+
+  test('guard: without openTasks a task_start starts, and "separate" is no argument', () async {
+    final s = _SetUp();
+    await s.start('Mail Bob');
+    expect((await s.call('task_start', {'title': 'a', 'instructions': 'a'}))['ok'], true);
+    final no = await s.call('task_start', {'title': 'b', 'instructions': 'b', 'separate': true});
+    expect(no['error'], 'invalid-arguments');
+    expect(s.dispatcher.prompt, taskDispatcherPrompt);
   });
 }
 

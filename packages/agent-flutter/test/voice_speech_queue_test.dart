@@ -24,6 +24,18 @@ class _Playback implements SpeechPlayback {
   void stop() => onStop?.call();
 }
 
+/// A player whose sound can be turned down: the fade ends when the test says so.
+class _Fading extends FakePlayer implements FadingSound {
+  _Fading(super.sound);
+  final fades = <num>[];
+  final faded = Completer<void>();
+  @override
+  Future<void>? fadeOut(num ms) {
+    fades.add(ms);
+    return faded.future;
+  }
+}
+
 /// Loud, with or without the tone of a voice.
 VoiceFrame _sound(int ms, {required bool voiced}) =>
     VoiceFrame(speech: true, ms: ms, voiced: voiced);
@@ -44,6 +56,7 @@ void main() {
     bool Function()? may,
     SpeakText? speak,
     SpeechAudioPlayer Function()? player,
+    num fadeOutMs = voiceFadeOutMs,
   }) {
     final queue = SpeechQueue(
       synthesize: speak != null
@@ -57,6 +70,7 @@ void main() {
       speak: speak,
       bargeInMs: bargeInMs,
       bargeInVoicedMs: bargeInVoicedMs,
+      fadeOutMs: fadeOutMs,
       canStart: ({required urgent}) => may?.call() ?? true,
       onSpeaking: (on) => log.add(on ? 'speaking' : 'quiet'),
       onBargeIn: () => log.add('barge-in'),
@@ -103,6 +117,71 @@ void main() {
     expect(made.every((m) => m.signal.aborted), isTrue);
     expect(log, ['speaking', 'quiet', 'barge-in']);
     expect(queue.hear(_speech(500)), isFalse, reason: 'nothing to stop any more');
+  });
+
+  test('barge-in: the sentence spoken over dies away; nothing starts until it has', () async {
+    final players = <_Fading>[];
+    SpeechAudioPlayer fading() {
+      final player = _Fading(sound);
+      players.add(player);
+      sound.players.add(player);
+      return player;
+    }
+
+    final queue = queueOf(player: fading);
+    final item = queue.enqueue('Two is about ten words. ');
+    final next = queue.enqueue('Three.');
+    await settled();
+    sound.part = 0.5;
+    expect(queue.hear(_speech(300)), isTrue);
+    // Cut where it was when the person spoke over it, and said so at once.
+    expect([item.status.name, item.heard, next.status.name], ['cut', 'Two is about', 'dropped']);
+    final spoken = players.first;
+    expect(spoken.fades, [voiceFadeOutMs]);
+    expect(spoken.stops, 0, reason: 'it still sounds');
+    expect(queue.speaking, isTrue);
+    final after = queue.enqueue('After.');
+    await settled();
+    expect(after.status, SpeechItemStatus.waiting, reason: 'nothing starts over it');
+    spoken.faded.complete();
+    await settled();
+    expect(spoken.stops, 1);
+    expect(after.status, SpeechItemStatus.playing);
+
+    // 0: cut at once.
+    players.clear();
+    final hard = queueOf(player: fading, fadeOutMs: 0);
+    queue.dispose();
+    await settled();
+    hard.enqueue('One long sentence.');
+    await settled();
+    expect(hard.hear(_speech(300)), isTrue);
+    expect(players.first.fades, isEmpty);
+    expect(players.first.stops, 1);
+    expect(hard.speaking, isFalse);
+  });
+
+  test('rampVolume turns down step by step, then is done, once', () async {
+    final clock = FakeClock();
+    final volumes = <double>[];
+    var done = 0;
+    final end = rampVolume(
+      from: 1,
+      ms: 150,
+      setVolume: volumes.add,
+      done: () => done++,
+      setTimer: clock.setTimer,
+    );
+    await clock.advance(75);
+    expect(done, 0);
+    await clock.advance(80);
+    expect(volumes.length, greaterThan(5));
+    expect(volumes, [...volumes]..sort((a, b) => b.compareTo(a)));
+    expect(volumes.last, lessThan(0.2));
+    expect(done, 1);
+    end();
+    expect(done, 1);
+    expect(clock.pending, 0);
   });
 
   test('barge-in: loud sound with no voice in it does not stop it, the voice after does', () async {

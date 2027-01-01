@@ -170,6 +170,8 @@ export const STRICTER: { [K in keyof AppSettings]-?: Tighten<AppSettings[K]> | n
   // Several runs at once spend more than one.
   voiceChatTasks: off,
   voiceChatTaskTokens: budget,
+  // A microphone that stays open over a reading hears more.
+  voiceTurnsBargeIn: off,
   // More switched off is stricter.
   skillsOff: (stored, chosen) => {
     const more = chosen.filter((name) => !stored.includes(name))

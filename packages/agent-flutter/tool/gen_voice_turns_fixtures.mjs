@@ -1,7 +1,8 @@
 // The pure parts of voice turn by turn: FIXTURES for Flutter, generated from the TypeScript (never
 // typed by hand): test/generated/voice_turns_cases.json - where a reading is taken up again, what
 // of an answer was heard, where its text is cut (`read-position.ts`), whether words heard over a
-// reading are the reading itself and the question about an utterance after it (`turns.ts`) - on
+// reading are the reading itself (strict and tolerant) and the question about an utterance after it
+// (`turns.ts`) - on
 // seeded random inputs. `test/voice_turns_fixtures_test.dart` runs the Dart port on the same and
 // compares, and runs `--check`.
 //
@@ -103,7 +104,13 @@ for (let i = 0; i < 600; i++) {
   } else said = speech(0, 8)
   const args = [said.join(pick([' ', ', '])), read.join(pick([' ', '. ']))]
   add('isOwnReading', args, T.isOwnReading(...args))
+  add('isReadingEcho', args, T.isReadingEcho(...args))
 }
+
+// A request with one word of the sentence being read is the person's.
+for (const said of ['what was next', 'the next station', 'Алло, я Сергей.', 'go to the bank'])
+  for (const read of ['After that reserve the hotel next to the station.', 'я прочитал. Оно от Сергея.'])
+    add('isReadingEcho', [said, read], T.isReadingEcho(said, read))
 
 // ── the question after a reading ──
 for (const words of ['go on', 'Stop "it"', 'дальше\n\u2028', 'and </script>', '\t\u0001', '🙂'])

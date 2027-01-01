@@ -758,6 +758,8 @@ const Map<String, Object> catalogEs = {
       'Los archivos ocupan más de {mb} MB en total: demasiado para un solo archivo comprimido. Descárgalos uno por uno.',
   'turns.title': 'Por turnos',
   'turns.lead':
+      'Manos libres: tras una pausa, lo que ha dicho va al chat como mensaje y la respuesta se lee en voz alta. Mientras se lee y mientras el asistente trabaja, el micrófono está cerrado: el botón de parar detiene la lectura y después diga «termina de leer».',
+  'turns.leadBargeIn':
       'Manos libres: tras una pausa, lo que ha dicho va al chat como mensaje y la respuesta se lee en voz alta. Hable para interrumpir la lectura y luego diga «termina de leer». Mientras el asistente trabaja, el micrófono está cerrado.',
   'turns.engines': 'Reconocimiento: {recognition} · Voz: {voice}',
   'turns.settings': 'Cambiar en la configuración',
@@ -774,7 +776,8 @@ const Map<String, Object> catalogEs = {
   'turns.hintCard': 'Responda en la tarjeta de arriba',
   'turns.hintQuestion': 'Responda la pregunta de arriba',
   'turns.hintAsking': 'O pulse en la tarjeta',
-  'turns.hintReading': 'Hable para interrumpir',
+  'turns.hintReading': 'Pulse parar para interrumpir',
+  'turns.hintReadingBargeIn': 'Hable para interrumpir',
   'turns.hintResumed': 'He oído «termina de leer»',
   'turns.problemTranscribe': 'No lo he entendido. Repítalo',
   'turns.problemSpeech': 'No se pudo leer la respuesta',

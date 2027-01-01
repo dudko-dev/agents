@@ -685,6 +685,8 @@ export const catalog: AgentLabelCatalog = {
     'Fichye yo depase {mb} MB ansanm: se twòp pou yon sèl achiv. Telechaje yo youn pa youn.',
   'turns.title': 'Youn apre lòt',
   'turns.lead':
+    'San men: apre yon ti poz, sa ou di a ale nan chat la kòm yon mesaj, epi yo li repons lan ak vwa. Pandan y ap li li e pandan asistan an ap travay, mikwo a fèmen: bouton kanpe a sispann lekti a, epi di “fini li”.',
+  'turns.leadBargeIn':
     'San men: apre yon ti poz, sa ou di a ale nan chat la kòm yon mesaj, epi yo li repons lan ak vwa. Pale pou koupe lekti a, epi di “fini li”. Pandan asistan an ap travay, mikwo a fèmen.',
   'turns.engines': 'Rekonesans: {recognition} · Vwa: {voice}',
   'turns.settings': 'Chanje nan paramèt yo',
@@ -701,7 +703,8 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintCard': 'Reponn nan kat anwo a',
   'turns.hintQuestion': 'Reponn kesyon anwo a',
   'turns.hintAsking': 'Oswa peze nan kat la',
-  'turns.hintReading': 'Pale pou koupe',
+  'turns.hintReading': 'Peze kanpe pou koupe',
+  'turns.hintReadingBargeIn': 'Pale pou koupe',
   'turns.hintResumed': 'Mwen tande “fini li”',
   'turns.problemTranscribe': 'Mwen pa konprann. Repete l',
   'turns.problemSpeech': 'Yo pa t ka li repons lan',

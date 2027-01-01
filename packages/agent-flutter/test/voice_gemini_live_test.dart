@@ -48,6 +48,7 @@ class Harness {
     String? voice,
     String? instructions,
     num openingGuardMs = voiceOpeningGuardMs,
+    num fadeOutMs = voiceFadeOutMs,
   }) {
     transport = GeminiLiveTransport(
       credentials: () {
@@ -61,6 +62,7 @@ class Harness {
       setTimer: clock.setTimer,
       functions: functions,
       openingGuardMs: openingGuardMs,
+      fadeOutMs: fadeOutMs,
       synthesize: synthesize,
       thinkingLevel: thinkingLevel,
       turnDetection: turnDetection,
@@ -2109,5 +2111,91 @@ void main() {
     await t.clock.advance(1000);
     expect(t.partials, ['user: Привет', 'agent: Здравствуйте.']);
     t.session.stop();
+  });
+
+  group('spoken over', () {
+    test('the sound dies away; interrupt and fadeOutMs 0 stop at once', () async {
+      for (final (fadeOutMs, press, fades, silences) in [
+        (voiceFadeOutMs, false, [150], 0),
+        (300, false, [300], 0),
+        (0, false, <num>[], 1),
+        (voiceFadeOutMs, true, <num>[], 1),
+      ]) {
+        final t = Harness(fadeOutMs: fadeOutMs, openingGuardMs: 0);
+        await t.start();
+        await t.ask('?');
+        t.socket.speak('Чай пьют утром. ', 1000);
+        await t.live.hear(520);
+        if (press) {
+          t.session.interrupt();
+        } else {
+          t.socket.start(t.socket.audioMs);
+        }
+        await settled();
+        expect([t.live.fades, t.live.silences], [fades, silences], reason: '$fadeOutMs $press');
+        expect(t.of('agent').first['interrupted'], isTrue);
+        t.stop();
+      }
+    });
+
+    test('Google’s own word that it was interrupted lets the sound die away too', () async {
+      final t = Harness(openingGuardMs: 0);
+      await t.start();
+      await t.ask('?');
+      t.socket.speak('Чай пьют утром. ', 3000);
+      await t.live.hear(520);
+      t.socket.interrupted();
+      await settled();
+      expect(
+        [t.live.fades, t.live.silences],
+        [
+          [150],
+          0,
+        ],
+      );
+      t.stop();
+    });
+
+    Iterable<String> toldUnheard(FakeSocket socket) => [
+      for (final m in socket.messages)
+        if (m['clientContent'] case final Map<Object?, Object?> content) jsonEncode(content),
+    ].where((text) => text.contains('stopped before it was all said'));
+
+    test('the model is told what was not heard, without being asked to answer', () async {
+      for (final by in ['words', 'Google', 'interrupt']) {
+        final t = Harness(openingGuardMs: 0);
+        await t.start();
+        await t.ask('Расскажи про чай');
+        t.socket
+          ..speak('Чай пьют утром. ', 1000)
+          ..speak('Его заваривают кипятком.', 1000);
+        await t.live.hear(1200);
+        if (by == 'words') t.socket.start(t.socket.audioMs);
+        if (by == 'interrupt') t.session.interrupt();
+        t.socket.interrupted();
+        await t.clock.advance(100);
+        final notes = toldUnheard(t.socket).toList();
+        expect(notes, hasLength(1), reason: by);
+        expect(notes.single, contains('Чай пьют утром.'), reason: by);
+        expect(notes.single, contains('did not hear the rest'), reason: by);
+        expect(notes.single, contains('кипятком.'), reason: by);
+        expect(notes.single, contains('"turnComplete":false'), reason: by);
+        t.stop();
+      }
+    });
+
+    test('an answer heard to its end is told nothing of', () async {
+      final t = Harness(openingGuardMs: 0);
+      await t.start();
+      await t.ask('?');
+      t.socket
+        ..speak('Готово.', 500)
+        ..done();
+      await t.live.hear(900);
+      t.socket.start(t.socket.audioMs);
+      await t.live.hear(400);
+      expect(toldUnheard(t.socket), isEmpty);
+      t.stop();
+    });
   });
 }

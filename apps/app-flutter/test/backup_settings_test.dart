@@ -115,6 +115,7 @@ final Map<String, void Function(_Here here)> _carried = {
   'voiceChatSilenceMinutes': (h) => expect(h.set['voiceChatSilenceMinutes'], 5),
   'voiceChatMaxMinutes': (h) => expect(h.set['voiceChatMaxMinutes'], 10),
   'voiceChatStrict': (h) => expect(h.set['voiceChatStrict'], true),
+  'voiceTurnsBargeIn': (h) => expect(h.set['voiceTurnsBargeIn'], true),
   'voiceChatAutopilot': (h) => expect(h.set['voiceChatAutopilot'], false),
   'voiceChatAutopilotSeenVersion': (h) => expect(h.set['voiceChatAutopilotSeenVersion'], 2),
   // GUARD: a server's permission is kept under its address here, which an id does not say.

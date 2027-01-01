@@ -115,7 +115,7 @@ class _LoggedSocket implements GeminiLiveSocket {
   }
 }
 
-class _LoggedAudio extends GeminiLiveAudio {
+class _LoggedAudio extends GeminiLiveAudio implements FadingSound {
   _LoggedAudio(this._audio, this._log);
   final GeminiLiveAudio _audio;
   final void Function(List<Object?> entry) _log;
@@ -137,6 +137,12 @@ class _LoggedAudio extends GeminiLiveAudio {
   void silence() {
     _log(['silence']);
     _audio.silence();
+  }
+
+  @override
+  Future<void>? fadeOut(num ms) {
+    _log(['fade', ms]);
+    return (_audio as FadingSound).fadeOut(ms);
   }
 
   @override

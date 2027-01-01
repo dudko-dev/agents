@@ -80,6 +80,26 @@ void main() {
   Int16List sound(int ms, [int from = 1]) =>
       Int16List.fromList([for (var i = 0; i < ms * _rate; i++) i % 9000 + from]);
 
+  testWidgets('a sound cut short ends in a ramp, and the rest is dropped', (tester) async {
+    await player.open();
+    player.play(Int16List(3000 * _rate)..fillRange(0, 3000 * _rate, 8000));
+    await pass(tester, 500);
+    expect(player.fadeOut(150), isTrue);
+    await pass(tester, 1000);
+    final got = [...streams.single.out.where((v) => v != 0)];
+    final start = got.indexWhere((v) => v != 8000);
+    expect(start, greaterThan(400 * _rate), reason: 'what was given before is as it was');
+    expect(got.length - start, lessThanOrEqualTo(150 * _rate));
+    expect(got.length - start, greaterThan(100 * _rate));
+    for (var i = start + 1; i < got.length; i++) {
+      expect(got[i], lessThanOrEqualTo(got[i - 1]));
+    }
+    expect(got.last, lessThan(100));
+    expect(player.playedMs(), lessThan(1000), reason: 'not the three seconds');
+    player.silence();
+    expect(player.fadeOut(150), isFalse, reason: 'nothing left to turn down');
+  });
+
   for (final ms in [10, 90, 100, 130, 800, 3000]) {
     testWidgets('guard: an answer of $ms ms is heard to its end', (tester) async {
       await player.open();

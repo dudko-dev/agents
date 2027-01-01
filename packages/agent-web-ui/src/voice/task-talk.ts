@@ -17,7 +17,8 @@ const WORDLESS = /^(Executed \d+ tool call\(s\)\.|Step produced no output\.)/
 
 export interface TaskTalk {
   /** What to say to `text`; '' when the model said nothing. Rejects when the model failed. */
-  reply: (text: string, signal: AbortSignal) => Promise<string>
+  /** `unsaid`: what the person did not hear of the answer before. */
+  reply: (text: string, signal: AbortSignal, unsaid?: string) => Promise<string>
   /** News of the app's (`note`) in the assistant's own words. It has no function to call. */
   tell: (note: string, signal: AbortSignal) => Promise<string>
 }
@@ -43,6 +44,9 @@ export const createTaskTalk = (deps: {
   }
   const made: Partial<Record<'talk' | 'tell', Made>> = {}
 
+  /** What the person did not hear of an answer, for the run being made. */
+  let unheard: string | undefined
+
   /** `tell`: with no functions. */
   const agentOf = (kind: 'talk' | 'tell'): Promise<Agent> => {
     const current = host.current()
@@ -64,12 +68,14 @@ export const createTaskTalk = (deps: {
       synthesize: false,
       systemPrompt: prompt,
       memory: {
-        load: async () =>
-          deps
+        load: async () => {
+          const said = deps
             .chat()
             .messages.filter((m) => m.content.trim())
             .slice(-MESSAGES)
-            .map(({ role, content }) => ({ role, content: content.slice(0, MESSAGE_CHARS) })),
+            .map(({ role, content }) => ({ role, content: content.slice(0, MESSAGE_CHARS) }))
+          return unheard ? [...said, { role: 'user' as const, content: unheard }] : said
+        },
         append: async () => {},
         replace: async () => {},
         clear: async () => {},
@@ -103,8 +109,14 @@ export const createTaskTalk = (deps: {
     return agent
   }
 
-  const run = async (kind: 'talk' | 'tell', input: string, signal: AbortSignal) => {
+  const run = async (
+    kind: 'talk' | 'tell',
+    input: string,
+    signal: AbortSignal,
+    unsaid?: string,
+  ) => {
     const agent = await agentOf(kind)
+    unheard = unsaid
     let error = ''
     const { sessionId } = deps.chat()
     const { final, trace } = await agent.run(input, {
@@ -121,7 +133,8 @@ export const createTaskTalk = (deps: {
   }
 
   return {
-    reply: (text, signal) => run('talk', [text, tasks.now()].filter(Boolean).join('\n\n'), signal),
+    reply: (text, signal, unsaid) =>
+      run('talk', [text, tasks.now()].filter(Boolean).join('\n\n'), signal, unsaid),
     tell: (note, signal) => run('tell', note, signal),
   }
 }

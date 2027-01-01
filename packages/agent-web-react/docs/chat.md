@@ -507,7 +507,7 @@ There are two ways to talk, apart from each other, each switched on and off by i
 |                     | Conversation (headphones)                                   | Turn by turn (waveform)                                                       |
 | ------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | Where               | its own session and screen, with a model that talks         | the ordinary chat: what you say is a message, the answer is the chat's answer |
-| Who speaks          | both at once: it listens while it speaks and while it works | one at a time: the microphone is closed while the agent works                 |
+| Who speaks          | both at once: it listens while it speaks and while it works | one at a time: the microphone is closed while the agent works and reads       |
 | What is sent        | the conversation's turns                                    | the transcript, as your text message marked as said by voice                  |
 | Models              | a live model, or speech to text + a model + text to speech  | your chat's model, speech to text, and a voice that reads                     |
 | Tools and approvals | the conversation's                                          | the chat's own steps, cards and consent                                       |
@@ -618,10 +618,11 @@ Hands-free, one turn at a time, in the ordinary chat. The microphone listens; a 
 phrase; after a countdown ("Sending in 2 s", with Cancel, and "Send now" in Send's place) what was
 said goes as your text message, marked `byVoice`, so the model is told it is your spoken request
 and may be misheard. The agent works as in the chat, with the microphone closed. Its answer is
-read aloud by itself (whatever Listen does outside), with the microphone open: speaking stops the
-voice at once, the answer's text stays whole, "read up to here" marks where it stopped, and
-"Finish reading" (or saying it) reads on from there. Where it stopped goes to the model with your
-next message. An approval is the ordinary card, which a spoken yes (allow once) or no (decline) also
+read aloud by itself (whatever Listen does outside), by default with the microphone closed too:
+the stop button ends the reading and the mode listens. The answer's text stays whole, "read up to
+here" marks where it stopped, and "Finish reading" (or saying it) reads on from there. Where it
+stopped goes to the model with your next message. The hook's `bargeIn: 'confirmed'`, for
+headphones, lets your words stop a reading (`'instant'`: as soon as you speak). An approval is the ordinary card, which a spoken yes (allow once) or no (decline) also
 answers; "always allow" takes a press. Tapping the message box pauses the mode until you send or
 press Continue. The screen is kept on where the browser can (`navigator.wakeLock`).
 
@@ -662,6 +663,7 @@ missing, with "Set up recognition" (`onSetUp`).
 | `onSettings`                                                         | "Change in settings" of the start dialog                                                                                                                                                   |
 | `limits`, `warnAutopilot`, `approvalModeName`, `confirm`             | As for the conversation's dialog; the dialog comes once per chat                                                                                                                           |
 | `consentKey`                                                         | What the start dialog asks to agree to (say, who gets the sound): the dialog comes again in a chat when it changes                                                                         |
+| `bargeIn`                                                            | `'off'` (default), `'confirmed'` or `'instant'`: what your voice does to a reading. It goes to `create` in `choice`, and the start dialog's words follow it                                |
 | `disabled`, `labels`                                                 | The entry off; your words (the `turns` group)                                                                                                                                              |
 | `showButton`, `showFace`, `showWave`, `showTimer`, `showAutopilot`   | Hide the waveform button, the box as the mode's face, its wave, the header's indicator, its "Autopilot"                                                                                    |
 | `showReadMark`, `showFinishReading`, `showPlayingMark`, `showClosed` | Hide "read up to here", "Finish reading", the mark on the answer being read, the line that says why it switched itself off                                                                 |
@@ -675,8 +677,8 @@ approval takes a press), `words` (your yes, no and stop phrases), `silenceTimeou
 
 A phrase that means "finish reading" or "stop", and a yes or no to an approval, are recognised by
 the chat's decision model when it has one (`chat.decide`); without one, by the yes, no and stop
-phrases alone. Over loudspeakers the voice can reach the microphone: what comes back as the text
-being read is dropped, and headphones work best.
+phrases alone. With the microphone open over loudspeakers the voice reaches it, and a recognizer
+may turn the echo into words that were never said: offer `bargeIn` for headphones.
 
 The face draws three shapes: bars from the microphone's level while it listens, flowing lines while
 the answer is read, running dots while the agent works; with reduced motion, a still one. Its

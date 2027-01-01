@@ -101,15 +101,18 @@ class SpeechQueue {
   /// player of [createPlayer], a new one for each; or [speak] reads with an engine that plays by
   /// itself (`createDeviceSpeaker`). [bargeInMs]: the person speaking this long over the agent
   /// stops it, and of that [bargeInVoicedMs] must sound like a voice where the detector tells
-  /// (`VoiceFrame.voiced`), so that a breath does not; 0: loudness alone. [canStart] is asked before an item starts; call [kick] when the answer may have
-  /// changed. [onBargeIn] comes after everything that may be stopped was; [onFailed] before the
-  /// next item starts.
+  /// (`VoiceFrame.voiced`), so that a breath does not; 0: loudness alone. The sentence spoken over
+  /// dies away over [fadeOutMs] (0: cut at once), where its voice can ([FadingSound]: a player of
+  /// [createPlayer] that has it; a device's own voice stops at once). [canStart] is asked before an
+  /// item starts; call [kick] when the answer may have changed. [onBargeIn] comes after everything
+  /// that may be stopped was; [onFailed] before the next item starts.
   SpeechQueue({
     this.synthesize,
     this.createPlayer,
     this.speak,
     this.bargeInMs = bargeInAfterMs,
     this.bargeInVoicedMs = bargeInAfterVoicedMs,
+    this.fadeOutMs = voiceFadeOutMs,
     this.canStart,
     this.onSpeaking,
     this.onBargeIn,
@@ -125,6 +128,7 @@ class SpeechQueue {
   final SpeakText? speak;
   final num bargeInMs;
   final num bargeInVoicedMs;
+  final num fadeOutMs;
   final bool Function({required bool urgent})? canStart;
   final void Function(bool speaking)? onSpeaking;
   final void Function()? onBargeIn;
@@ -134,6 +138,9 @@ class SpeechQueue {
   _Item? _playing;
   SpeechPlayback? _playback;
   SpeechAudioPlayer? _player;
+
+  /// A cut sentence still dying away: nothing starts, and the agent still sounds, until it has.
+  SpeechPlayback? _dying;
 
   /// Made inside the person's tap, for the first sentence.
   SpeechAudioPlayer? _unlocked;
@@ -194,15 +201,17 @@ class SpeechQueue {
   /// Stop it as [hear] does: what was heard turned out to be words.
   void bargeIn() {
     if (!interruptible) return;
-    interrupt();
+    interrupt(fade: true);
     onBargeIn?.call();
   }
 
-  /// Stop the sentence playing and drop those that wait - all but the uninterruptible.
-  void interrupt() {
+  /// Stop the sentence playing and drop those that wait - all but the uninterruptible. [fade]: it
+  /// dies away, as when spoken over.
+  void interrupt({bool fade = false}) {
     final dropped = _waiting.where((i) => i.interruptible).toList();
     _waiting = _waiting.where((i) => !i.interruptible).toList();
-    if (interruptible) _stopPlaying();
+    if (!fade) _hush();
+    if (interruptible) _stopPlaying(fade);
     for (final item in dropped) {
       item.settle(SpeechItemStatus.dropped, '');
     }
@@ -226,11 +235,15 @@ class SpeechQueue {
 
   /// Call inside the person's tap: a browser lets a sound play later only then.
   void unlock() {
-    if (synthesize == null || _disposed || _playing != null || _unlocked != null) return;
+    if (synthesize == null || _disposed || _playing != null || _dying != null) return;
+    if (_unlocked != null) return;
     _unlocked = createPlayer!()..unlock();
   }
 
   bool get speaking => _speaking;
+
+  /// The item playing now.
+  SpeechItem? get current => _playing;
 
   /// The item playing now may be spoken over.
   bool get interruptible => _playing?.interruptible ?? false;
@@ -246,6 +259,7 @@ class SpeechQueue {
     _unlocked = null;
     final dropped = _waiting;
     _waiting = [];
+    _hush();
     _stopPlaying();
     for (final item in dropped) {
       item.settle(SpeechItemStatus.dropped, '');
@@ -258,7 +272,7 @@ class SpeechQueue {
     if (_pumping || _disposed) return;
     _pumping = true;
     try {
-      while (_playing == null) {
+      while (_playing == null && _dying == null) {
         final next = _waiting.firstOrNull;
         if (next == null || !(canStart?.call(urgent: next.urgent) ?? true)) break;
         if (next.speech.isEmpty) {
@@ -279,7 +293,7 @@ class SpeechQueue {
       _pumping = false;
     }
     if (_waiting.where((i) => i.speech.isNotEmpty).firstOrNull case final next?) _prepare(next);
-    if (_playing == null) _setSpeaking(false);
+    if (_playing == null && _dying == null) _setSpeaking(false);
   }
 
   void _setSpeaking(bool now) {
@@ -356,7 +370,7 @@ class SpeechQueue {
     kick();
   }
 
-  void _stopPlaying() {
+  void _stopPlaying([bool fade = false]) {
     final item = _playing;
     if (item == null) return;
     final player = _player;
@@ -366,10 +380,34 @@ class SpeechQueue {
     _playback = null;
     _player = null;
     item.settle(SpeechItemStatus.cut, _heardOf(item.text, part));
+    if (playback == null) return;
+    try {
+      final silent = fade && fadeOutMs > 0 && playback is FadingSound
+          ? (playback as FadingSound).fadeOut(fadeOutMs)
+          : null;
+      // `stop` of one that faded at once does nothing.
+      if (silent == null) return playback.stop();
+      _dying = playback;
+      void over() {
+        if (_dying != playback) return;
+        _dying = null;
+        kick();
+      }
+
+      silent.then((_) => over(), onError: (Object _) => over());
+    } catch (_) {
+      // A host's voice that cannot be stopped: what waits is dropped all the same.
+    }
+  }
+
+  /// What still dies away is silent now.
+  void _hush() {
+    final playback = _dying;
+    _dying = null;
     try {
       playback?.stop();
     } catch (_) {
-      // A host's voice that cannot be stopped: what waits is dropped all the same.
+      // As above.
     }
   }
 }

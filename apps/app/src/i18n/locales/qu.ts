@@ -554,6 +554,8 @@ const qu: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Rimasqa “arí” nisqaqa yupaytapas munan',
   'talk.strictHint': 'Kunkaykiwan ruwayta saqillanaykipaq, “arí” nispa uyarisqayki yupayta niy.',
+  'talk.bargeIn': 'Ñawinchayta kunkawan sayachiy',
+  'talk.bargeInHint': 'Audífonowan. Parlantepiqa yanapaq kikinta uyarin.',
   'talk.tasks': 'Achka ruwaykuna kuska',
   'talk.tasksHint':
     '3 ruwaykama qhipapi llamkʼan rimanaykikama. Sapa huk tapun manaraq imatapas tikrachkaptin; imaynataq purichkan tapuyta otaq sayachiyta atinki. Wañusqa: hukmanta huk.',

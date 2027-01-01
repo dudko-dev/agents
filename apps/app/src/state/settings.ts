@@ -420,6 +420,12 @@ export interface AppSettings {
   voiceChatTasks: boolean
   /** The tokens all tasks of one conversation may spend together; 0 no limit. */
   voiceChatTaskTokens: number
+  /**
+   * Voice turn by turn: the person's voice may stop the reading of an answer (the library's
+   * `bargeIn: 'confirmed'`). For headphones: off unless the person turns it on; off, the microphone
+   * is closed while an answer is read. Added without a version: absent = off.
+   */
+  voiceTurnsBargeIn: boolean
 }
 
 /** What the two limits of a conversation may be chosen from, in minutes. */
@@ -513,6 +519,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   voiceChatConsent: [],
   voiceChatTasks: true,
   voiceChatTaskTokens: VOICE_CHAT_TASK_TOKENS_STANDARD,
+  voiceTurnsBargeIn: false,
 }
 
 const KEY = storageKey(SHARED_KEYS.settings)
@@ -836,6 +843,8 @@ export const parseSettings = (raw: string | null): AppSettings => {
       : [],
     voiceChatTasks: value.voiceChatTasks !== false,
     voiceChatTaskTokens: taskTokensOf(value.voiceChatTaskTokens),
+    // On only when it was turned on: on a loudspeaker it lets the assistant hear itself.
+    voiceTurnsBargeIn: value.voiceTurnsBargeIn === true,
   }
 }
 

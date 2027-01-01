@@ -677,6 +677,7 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
     turns: {
       title: t('turns.title'),
       lead: t('turns.lead'),
+      leadBargeIn: t('turns.leadBargeIn'),
       engines: (recognition, voice) => t('turns.engines', { recognition, voice }),
       settings: t('turns.settings'),
       autopilotWarning: t('turns.autopilotWarning'),
@@ -692,6 +693,7 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
       hintQuestion: t('turns.hintQuestion'),
       hintAsking: t('turns.hintAsking'),
       hintReading: t('turns.hintReading'),
+      hintReadingBargeIn: t('turns.hintReadingBargeIn'),
       hintResumed: t('turns.hintResumed'),
       problemTranscribe: t('turns.problemTranscribe'),
       problemSpeech: t('turns.problemSpeech'),

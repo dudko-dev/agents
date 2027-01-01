@@ -733,6 +733,8 @@ export const catalog: AgentLabelCatalog = {
     'Fișierele au împreună peste {mb} MB: prea mult pentru o singură arhivă. Descarcă-le pe rând.',
   'turns.title': 'Pe rând',
   'turns.lead':
+    'Fără mâini: după o pauză, ce ați spus ajunge în chat ca mesaj, iar răspunsul este citit cu voce tare. Cât timp este citit și cât timp asistentul lucrează, microfonul este închis: butonul de oprire încheie citirea, apoi spuneți „citește până la capăt”.',
+  'turns.leadBargeIn':
     'Fără mâini: după o pauză, ce ați spus ajunge în chat ca mesaj, iar răspunsul este citit cu voce tare. Vorbiți ca să întrerupeți citirea, apoi spuneți „citește până la capăt”. Cât timp asistentul lucrează, microfonul este închis.',
   'turns.engines': 'Recunoaștere: {recognition} · Voce: {voice}',
   'turns.settings': 'Modificați în setări',
@@ -749,7 +751,8 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintCard': 'Răspundeți în cardul de mai sus',
   'turns.hintQuestion': 'Răspundeți la întrebarea de mai sus',
   'turns.hintAsking': 'Sau apăsați în card',
-  'turns.hintReading': 'Vorbiți ca să întrerupeți',
+  'turns.hintReading': 'Apăsați oprire ca să întrerupeți',
+  'turns.hintReadingBargeIn': 'Vorbiți ca să întrerupeți',
   'turns.hintResumed': 'Am auzit „citește până la capăt”',
   'turns.problemTranscribe': 'Nu am înțeles. Repetați',
   'turns.problemSpeech': 'Răspunsul nu a putut fi citit',

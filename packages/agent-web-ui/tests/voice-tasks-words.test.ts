@@ -26,13 +26,13 @@ const end = (c: TaskChat, h: { voice: { dispose: () => void } }) => {
 type Snapshots = { voice: { getSnapshot: () => any } }
 const states = (h: Snapshots): string[] =>
   h.voice.getSnapshot().tasks.map((t: any) => `${t.title}: ${t.state}`)
-const start = (title: string, instructions = title) => ({
+const start = (title: string, instructions = title, separate?: boolean) => ({
   name: 'task_start',
-  args: { title, instructions },
+  args: { title, instructions, ...(separate ? { separate } : {}) },
 })
-/** A task for all that was said, and a word to say. */
+/** A task for all that was said, and a word to say. It is its own work, beside any that goes. */
 const oneTask = (info: CallInfo): Reply =>
-  info.results.length ? { text: 'On it.' } : { toolCalls: [start(goalLine(info))] }
+  info.results.length ? { text: 'On it.' } : { toolCalls: [start(goalLine(info), undefined, true)] }
 
 /** The chain with a fast model of its own that waits while it is held. */
 const chain = async (
@@ -44,7 +44,10 @@ const chain = async (
     board: hosted = false,
     tools,
     tell = tellsOf,
+    older = false,
   }: {
+    /** A core that knows no `openTasks`: it starts whatever it is asked to. */
+    older?: boolean
     tell?: (info: CallInfo) => Reply
     judge?: (words: string) => string
     over?: Parameters<typeof chained>[1]
@@ -83,6 +86,7 @@ const chain = async (
     { ...(askUser ? { askUser } : {}), ...(tools ? { tools } : {}) },
     judge,
   )
+  if (older) withoutTheGuard(c)
   const board = hosted ? core.createTaskBoard({ agent: () => c.chat.agent! }) : undefined
   const h = chained(c.chat, {
     tasks: { fast: { model: fast.model }, ...(board ? { board } : {}) },
@@ -95,6 +99,16 @@ const chain = async (
   return { c, h, hold, gate, board: board!, wait, asked }
 }
 const spoken = (h: { spoken: string[] }) => h.spoken.join(' ')
+const withoutTheGuard = (c: TaskChat) => {
+  const taskHost = c.chat.taskHost!
+  const { current } = taskHost
+  taskHost.current = () => {
+    const host = current()!
+    const createTaskDispatcher = ({ openTasks: _, ...options }: core.TaskDispatcherOptions) =>
+      host.core.createTaskDispatcher(options)
+    return { ...host, core: { ...host.core, createTaskDispatcher } }
+  }
+}
 
 // ── one sentence, several requests ──
 
@@ -176,7 +190,11 @@ test('guard: a correction has its part too, and the one who does the rest is nam
   await h.answers('On it.')
   await h.says('add October to it and look prices up')
   h.socket().call('b', 'task_steer', { id, message: 'Add October too' })
-  await h.call('c', 'task_start', { title: 'P', instructions: 'Go look prices up' })
+  await h.call('c', 'task_start', {
+    title: 'P',
+    instructions: 'Go look prices up',
+    separate: true,
+  })
   const again = await h.call('d', 'task_steer', { id, message: 'October also' })
   assert.equal(again.error, 'already-given')
   const taken = await h.call('e', 'task_steer', { id, message: 'the prices' })
@@ -188,6 +206,33 @@ test('guard: a correction has its part too, and the one who does the rest is nam
   assert.match(read, /add October to it and look prices up/)
   assert.match(read, /Done by others, not by you[^\n]*\n[^\n]*\| look prices up/)
   end(c, h)
+})
+
+// ── what is not over with ──
+
+test('the chain’s model is told what still goes and how to go on with it; typed words start', async () => {
+  for (const older of [false, true]) {
+    const { c, h, wait, asked } = await chain(oneTask, {
+      judge: (words) => (/two/.test(words) ? 'not' : 'addressed'),
+      older,
+    })
+    c.hold('one')
+    await h.say('look one')
+    await until(() => c.ran.length === 1, 'the first')
+    await wait(3)
+    await h.say('look three')
+    await until(() => c.ran.length === 2, 'the second')
+    const told = asked.find((i) => goalLine(i) === 'look three')!.user
+    assert.match(told, /\| \S+: look one \(running\)/)
+    assert.equal(/\(running\) asked: look one\n/.test(told), !older)
+    assert.equal(/is not started again: .* is task_steer with its id/.test(told), !older)
+    await wait(3)
+    await h.say('look two')
+    await until(() => !!h.snapshot().overheard, 'let pass')
+    assert.equal(h.voice.sendOverheard(h.snapshot().overheard!.id), true)
+    await until(() => c.ran.includes('look two'), 'sent by hand: no model is asked')
+    end(c, h)
+  }
 })
 
 // ── a question waits ──
@@ -262,7 +307,8 @@ test('the same by Gemini Live', async () => {
   c.hold('two')
   for (const [i, title] of ['One', 'Two'].entries()) {
     await h.says(`look ${title.toLowerCase()}`)
-    await h.call(`c${i}`, 'task_start', { title, instructions: `look ${title.toLowerCase()}` })
+    const instructions = `look ${title.toLowerCase()}`
+    await h.call(`c${i}`, 'task_start', { title, instructions, separate: true })
     await h.answers('On it.')
   }
   await h.until(() => c.ran.length === 2, 'both')
@@ -408,7 +454,9 @@ test('guard: cut between two starts: the second is made, the first not again', a
     if (/please/.test(goalLine(info)))
       return info.results.length
         ? { text: 'On both.' }
-        : { toolCalls: [start('Eve again', 'mail Eve'), start('Prices', 'look prices up')] }
+        : {
+            toolCalls: [start('Eve again', 'mail Eve'), start('Prices', 'look prices up', true)],
+          }
     cut()
     return { toolCalls: [start('Eve', 'mail Eve')] }
   })

@@ -1,11 +1,12 @@
 // The background tasks of conversations by voice (Settings → Voice → Conversation). They belong to
 // the chat they were started from, not to the conversation: they go on when it ends, when another
 // begins and when another chat is opened, so their board is kept here, one per chat controller.
-// Clearing or deleting their chat, the end of the controller, and another tab that deletes
-// everything stop them.
+// Clearing or deleting their chat, the end of the controller, whatever ends the answers
+// (`state/work.ts`) and another tab that deletes everything or restores a backup stop them.
 import type { TaskBoard, TaskBoardLimits } from '@dudko.dev/agent-web'
 import type { AgentController } from '@dudko.dev/agent-web-ui/controller'
 import { isFrozen, onFreeze } from './other-tabs.ts'
+import { isEnding, registerWork, saveWork, until } from './work.ts'
 
 /** At most this many at once; with a model on this device, which answers one at a time, one. */
 export const MAX_VOICE_TASKS = 3
@@ -37,9 +38,23 @@ const follow = (board: TaskBoard): void => {
   for (const listener of [...listeners]) listener()
 }
 
-// Nothing more is written once another tab has deleted everything or restored a backup.
-onFreeze(() => {
+const stopAll = (): void => {
   for (const board of [...working]) board.stopAll()
+}
+
+// Nothing more is written once another tab has deleted everything or restored a backup.
+onFreeze(stopAll)
+
+// What the tasks run on, or write into, may be going away (a key or a server removed, a server
+// switched off, a restore, everything deleted): asked first, as for the answers, then stopped.
+registerWork({
+  working: () => working.size > 0,
+  stop: async () => {
+    stopAll()
+    await until(() => working.size === 0)
+    // What became of each is in its chat now: saved before what needed them over goes on.
+    await saveWork()
+  },
 })
 
 const limitsOf = (tokens: number): TaskBoardLimits | undefined =>
@@ -78,7 +93,8 @@ export const voiceTaskBoard = (
   const board = core.createTaskBoard({
     // Asked at each start: a key, a provider or a model changed meanwhile is the next task's.
     agent: () => {
-      const current = controller.taskHost?.current()
+      // As for a run of a chat: nothing new while what it would run on is being taken away.
+      const current = isEnding() || isFrozen() ? undefined : controller.taskHost?.current()
       if (!current) throw new Error('the agent is not ready')
       return current.agent
     },

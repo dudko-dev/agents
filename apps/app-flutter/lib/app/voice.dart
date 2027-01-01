@@ -23,6 +23,7 @@ import 'dart:typed_data';
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
     show
+        FadingSound,
         ProviderCredentialStore,
         ReadAloudState,
         SpeakText,
@@ -614,7 +615,7 @@ SpeakText withVoiceFallback(SpeakText primary, SpeakText fallback, void Function
     (text, {lang, required onState}) =>
         _Fallback(primary, fallback, onFallback, text, lang, onState);
 
-class _Fallback implements SpeechPlayback {
+class _Fallback implements SpeechPlayback, FadingSound {
   _Fallback(
     SpeakText primary,
     SpeakText fallback,
@@ -656,6 +657,15 @@ class _Fallback implements SpeechPlayback {
   void stop() {
     _stopped = true;
     _current.stop();
+  }
+
+  @override
+  Future<void>? fadeOut(num ms) {
+    final Object reading = _current;
+    if (reading is! FadingSound) return null;
+    final faded = reading.fadeOut(ms);
+    if (faded != null) _stopped = true;
+    return faded;
   }
 
   @override

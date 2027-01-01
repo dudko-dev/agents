@@ -18,6 +18,7 @@ import { addStyles, mountPoint } from './mount.ts'
  * engine, detector and recorder. Speech is scripted: the microphone is a sound made in the page
  * that the test lets through for as long as a phrase takes (`say`), the transcription answers with
  * the phrase's words, and the read aloud is a tone as long as its text. The model is scripted.
+ * `?bargeIn=confirmed`: the person's words may stop a reading.
  */
 
 const ANSWER = [
@@ -154,6 +155,8 @@ const model = () => {
 
 addStyles(styles)
 
+const bargeIn = new URLSearchParams(location.search).get('bargeIn') as 'confirmed' | null
+
 let messages: () => { role: string; content: string; byVoice?: boolean }[] = () => []
 
 const Page = () => {
@@ -203,6 +206,8 @@ const Page = () => {
         }
       : undefined,
     engines: { recognition: 'Scripted', voice: 'Scripted' },
+    ...(bargeIn ? { bargeIn } : {}),
+    onSettings: () => {},
   })
   return createElement(AgentChat, {
     controller: agent,
@@ -225,6 +230,10 @@ const api = {
   },
   refuse: () => {
     refused = true
+  },
+  /** What was said with nobody listening: no recording of it is ever written down. */
+  unheard: () => {
+    phrases.length = 0
   },
   hold: () => {
     held = new Promise((done) => (release = done))

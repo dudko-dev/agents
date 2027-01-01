@@ -700,6 +700,13 @@ await voice.start();
   (without it the agent hears itself and stops), `play` takes 24 kHz, `playedMs` says how much was
   heard, `silence` stops the sound at once, `close` lets everything go. `decode` is needed only
   with `synthesize`, your own text-to-speech for `say` and for questions.
+- **Spoken over, the voice dies away** over `fadeOutMs` (150, `voiceFadeOutMs`; 0 stops at once;
+  the chain, Gemini Live and voice turn by turn take it) while the microphone goes on hearing the
+  person. It takes a player or an audio output that is also a `FadingSound`: `fadeOut(ms)` turns
+  what sounds down and completes when it is silent, and `rampVolume` does that for a player with a
+  volume. Without it, and with a device's own voice, the sound stops at once.
+- **After an interruption the model knows where the person stopped hearing** and what of the answer
+  was not said. It does not say the rest unless asked to; asked to go on, it goes on from there.
 - **The first sentence** cannot be spoken over: until the device's echo canceller has learned the
   loudspeaker, the assistant's own words come back through the microphone. For the first
   `openingGuardMs` of sound it makes (2500; both transports take it, 0 turns it off) what the
@@ -839,8 +846,11 @@ What the chain needs of the host:
 - `VoiceInput.partials`, if your recognizer gives words while they are spoken: they are shown as
   `heard` and do nothing else; `transcribe` gives the words that count.
 - `createPlayer`, a `SpeechAudioPlayer` for each sentence. A `PositionedAudioPlayer` also says how
-  much was heard, so that an answer spoken over is cut at the right word. Or `speak`, a voice that
-  plays by itself (`createDeviceSpeaker`).
+  much was heard, so that an answer spoken over is cut at the right word; a `FadingSound` one
+  lets it die away. Or `speak`, a voice that plays by itself (`createDeviceSpeaker`).
+- `ChainedTransport(stopOn: VoiceStopOn.words)`, for headphones: sound alone stops nothing,
+  recognised words do, and `onTranscript` says what sounded `over` them. By default speech of
+  `bargeInMs` stops the voice.
 - With several inputs (a call) each has its `source`; only `VoiceSource.owner` drives the agent,
   stops it or approves.
 
@@ -855,7 +865,10 @@ correct one and stop another. The conversation tells by itself of a task that fi
 stopped on the screen or asks something: once, at the first pause, never over the person or its own
 words, several ends in one message. The talking model says it in its own words. A task that ended
 without doing all that was asked (only a draft where sending was asked, a question back) is told of
-and shown as not done (`unfinished`), and goes on with the person's answer.
+and shown as not done (`unfinished`), and goes on with the person's answer, or when they ask for
+it again. Asked again for what a task is doing or left unfinished, the talking model goes on with
+that task (`task_steer`) instead of starting a second one from nothing; other work starts as a new
+task.
 
 It is on by default. There is one run at a time with `tasks: null`, with a
 `RemoteAgentController`, while the agent is not ready when the conversation starts, and with the
@@ -1090,10 +1103,11 @@ Hands-free, one turn at a time, in the ordinary chat. The microphone listens; a 
 phrase; after a countdown ("Sending in 2 s", with Cancel, and "Send now" in Send's place) what was
 said goes as your text message, marked `byVoice`, so the model is told it is your spoken request
 and may be misheard. The agent works as in the chat, with the microphone closed. Its answer is
-read aloud by itself (whatever Listen does outside), with the microphone open: speaking stops the
-voice at once, the answer's text stays whole, "read up to here" marks where it stopped, and
-"Finish reading" (or saying it) reads on from there. Where it stopped goes to the model with your
-next message. An approval is the ordinary card, which a spoken yes (allow once) or no (decline) also
+read aloud by itself (whatever Listen does outside), with the microphone closed, so that a
+loudspeaker is not taken for you: the stop button ends the reading and the microphone opens. The
+answer's text stays whole, "read up to here" marks where it stopped, and "Finish reading" (or saying
+it) reads on from there. Where it stopped goes to the model with your next message. `bargeIn` lets
+your voice end a reading. An approval is the ordinary card, which a spoken yes (allow once) or no (decline) also
 answers; "always allow" takes a press. Tapping the message box pauses the mode until you send or
 press Continue. The screen is kept on in a browser that can; elsewhere give `wakeLock:`.
 
@@ -1103,7 +1117,7 @@ It is apart from the conversation by voice above, each switched on and off by it
 |                     | Conversation (headphones)                                   | Turn by turn (waveform)                                                       |
 | ------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | Where               | its own session and screen, with a model that talks         | the ordinary chat: what you say is a message, the answer is the chat's answer |
-| Who speaks          | both at once: it listens while it speaks and while it works | one at a time: the microphone is closed while the agent works                 |
+| Who speaks          | both at once: it listens while it speaks and while it works | one at a time: the microphone is closed while the agent works and reads       |
 | What is sent        | the conversation's turns                                    | the transcript, as your text message marked as said by voice                  |
 | Tools and approvals | the conversation's                                          | the chat's own steps, cards and consent                                       |
 
@@ -1125,6 +1139,7 @@ final turns = VoiceTurnsController(
       synthesize: (text, {lang, required signal}) => myTextToSpeech(text, signal), // or `speak:`
       createPlayer: MyPlayer.new,
       autopilot: choice.autopilot,
+      bargeIn: choice.bargeIn,
       send: choice.send,
     ),
     engines: const VoiceTurnsEngines(recognition: 'gpt-transcribe', voice: 'gpt-tts'),
@@ -1143,7 +1158,8 @@ missing, with "Set up recognition" (`onSetUp`). A text-only chat, and one of an 
 
 | Option                                                               | What it does |
 | -------------------------------------------------------------------- | --- |
-| `create`                                                             | Makes the mode inside the tap; pass `choice` (`autopilot`, `send`) on to `VoiceTurns`. `send` is the message box's own way of sending: attachments, page context, `beforeSend` and refusals apply |
+| `create`                                                             | Makes the mode inside the tap; pass `choice` (`autopilot`, `bargeIn`, `send`) on to `VoiceTurns`. `send` is the message box's own way of sending: attachments, page context, `beforeSend` and refusals apply |
+| `bargeIn`                                                            | `VoiceTurnsBargeIn.off` (default), `confirmed` or `instant`: what the start dialog says ends a reading, and `choice.bargeIn` |
 | `onSetUp`                                                            | With no `create`: the button of the dialog that says what is missing |
 | `engines`                                                            | `VoiceTurnsEngines(recognition:, voice:, note:)`: what the start dialog names |
 | `onSettings`                                                         | "Change in settings" of the start dialog |
@@ -1168,6 +1184,9 @@ Options of the mode itself (`VoiceTurns`):
 | `autopilot` | `false` | the calls the agent asks about run without a question while it is on (`autopilotOff`) |
 | `approvals` | `VoiceTurnsApprovals.voice` | a spoken yes allows once, a spoken no declines; `card`: a press only |
 | `words` | English | `allowPhrases`, `denyPhrases`, `stopPhrases` of the person's language (`voiceWordsFromCatalog`) |
+| `bargeIn` | `VoiceTurnsBargeIn.off` | what your voice does to a reading. `off`: nothing, the microphone is closed until it ends or is stopped. `confirmed`, for headphones: recognised words stop it, sound alone does not, and the words being read are taken for their echo and dropped. `instant`: speech of `bargeInMs` stops it at once |
+| `echoTailMs` | 600 | how long after a reading its tail may still be heard: with `off` the microphone opens after it |
+| `fadeOutMs` | 150 | how long a reading your words end takes to die away; 0 stops at once |
 | `silenceTimeoutMs`, `maxDurationMs` | none | switched off after this long with nothing said, or in all |
 | `send` | `chat.run` | send the words another way; `false` (also later) when they did not go |
 | `wakeLock` | the browser's | keeps the screen on while the mode runs; elsewhere nothing unless given |
@@ -1177,12 +1196,12 @@ The snapshot's `status` is `off`, `opening`, `listening`, `countdown`, `working`
 `finishReading([id])` read an answer aloud. What a phrase means after or over a reading ("finish
 reading", only "stop", a new request) and whether it is a yes or a no are asked of the chat's
 decision model (`controller.decide`, a closed question); without one the phrases above decide. A
-spoken word never allows "always", a skill, an app or a change of the app. Over loudspeakers the
-voice can reach the microphone: what comes back as the text being read is dropped, and headphones
-work best.
+spoken word never allows "always", a skill, an app or a change of the app. With `bargeIn:
+VoiceTurnsBargeIn.confirmed` use headphones: over a loudspeaker the assistant hears itself, and a
+recogniser can turn its own voice into words that were never read.
 
 A `VoiceActivityDetector` that is a `PausableVoiceDetector` lets the device's microphone go while
-the agent works and takes it again for the answer; another stays open, what it hears unused.
+the agent works and reads, and takes it again to listen; another stays open, what it hears unused.
 
 The face draws three shapes: bars from the microphone's level while it listens, flowing lines while
 the answer is read, running dots while the agent works; with reduced motion, a still one. Its

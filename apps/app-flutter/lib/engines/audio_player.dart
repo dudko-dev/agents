@@ -14,7 +14,8 @@
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
-import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show SpeechAudio, SpeechAudioPlayer;
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
+    show FadingSound, SpeechAudio, SpeechAudioPlayer, rampVolume;
 
 /// The source of one piece, and what to do once it is over (delete its file).
 typedef AudioSourceOf =
@@ -24,7 +25,7 @@ typedef AudioSourceOf =
 Future<({Source source, Future<void> Function()? release})> bytesSource(SpeechAudio audio) async =>
     (source: BytesSource(audio.bytes, mimeType: audio.mediaType), release: null);
 
-class AudioPlayersSpeech extends SpeechAudioPlayer {
+class AudioPlayersSpeech extends SpeechAudioPlayer implements FadingSound {
   AudioPlayersSpeech({
     AudioPlayer? player,
     AudioSourceOf sourceOf = bytesSource,
@@ -41,6 +42,10 @@ class AudioPlayersSpeech extends SpeechAudioPlayer {
   StreamSubscription<void>? _ended;
   Future<void> Function()? _release;
   bool _stopped = false;
+
+  /// Ends the fade under way.
+  void Function()? _endFade;
+  Future<void>? _fading;
 
   Future<void> _over() async {
     await _ended?.cancel();
@@ -89,10 +94,31 @@ class AudioPlayersSpeech extends SpeechAudioPlayer {
   @override
   Future<void> resume() => _player.resume();
 
+  /// The volume goes down, then it stops.
+  @override
+  Future<void>? fadeOut(num ms) {
+    if (_stopped) return null;
+    if (_fading case final under?) return under;
+    if (_ended == null || !(ms > 0)) return null;
+    final done = Completer<void>();
+    _fading = done.future;
+    _endFade = rampVolume(
+      from: 1,
+      ms: ms,
+      setVolume: (volume) => unawaited(_player.setVolume(volume).catchError((_) {})),
+      done: () {
+        done.complete();
+        unawaited(stop());
+      },
+    );
+    return done.future;
+  }
+
   @override
   Future<void> stop() async {
     if (_stopped) return;
     _stopped = true;
+    _endFade?.call();
     await _over();
     await _player.stop().catchError((_) {});
     await _player.dispose().catchError((_) {});

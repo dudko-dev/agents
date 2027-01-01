@@ -8,9 +8,12 @@
 // queues every piece at once; a device's engine is handed them one by one - the same reading.
 
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:dudko_agent/dudko_agent.dart' show AbortController, AbortSignal;
+
+import 'session/clock.dart' show voiceTimer;
 
 /// Where a reading is: making its audio, playing, paused.
 enum ReadAloudState { loading, playing, paused }
@@ -35,6 +38,59 @@ typedef SpeakText =
       String? lang,
       required void Function(ReadAloudState state) onState,
     });
+
+// ── a voice that dies away ──────────────────────────────────────────────────
+
+/// How long the voice the person speaks over takes to die away, in ms (`fadeOutMs`; 0 stops at
+/// once).
+const voiceFadeOutMs = 150;
+
+/// A [SpeechPlayback] or a [SpeechAudioPlayer] whose sound can die away instead of stopping
+/// mid-syllable. One without it is stopped at once.
+abstract interface class FadingSound {
+  /// Stop, with what sounds turned down to nothing over [ms]; completes once it is silent. Null
+  /// when it cannot be turned down now: nothing was done, call `stop`. A `stop` during the fade
+  /// ends it at once.
+  Future<void>? fadeOut(num ms);
+}
+
+const _fadeStepMs = 15;
+
+/// Turn a volume down from [from] to nothing over [ms], step by step, then call [done]: for a
+/// player with a volume. Gives what ends it at once ([done] is called then too, once).
+void Function() rampVolume({
+  required num from,
+  required num ms,
+  required void Function(double volume) setVolume,
+  required void Function() done,
+  void Function() Function(void Function() run, num ms) setTimer = voiceTimer,
+}) {
+  var over = false;
+  void Function()? cancel;
+  void end() {
+    if (over) return;
+    over = true;
+    cancel?.call();
+    done();
+  }
+
+  if (!(ms > 0) || !ms.isFinite) {
+    end();
+    return end;
+  }
+  final steps = math.max(1, (ms / _fadeStepMs).round());
+  var step = 0;
+  void next() {
+    cancel = setTimer(() {
+      if (++step >= steps) return end();
+      setVolume(from * (1 - step / steps));
+      next();
+    }, ms / steps);
+  }
+
+  next();
+  return end;
+}
 
 /// A reading that failed in the engine itself (the device's voice, the audio player) - a code,
 /// not words for the person: the Listen button says its own label. An error a host's
@@ -455,12 +511,17 @@ abstract class DeviceSpeechEngine {
   void resume();
 }
 
-class _Playback implements SpeechPlayback {
-  _Playback({required this.onPause, required this.onResume, required this.onStop});
+class _Playback implements SpeechPlayback, FadingSound {
+  _Playback({required this.onPause, required this.onResume, required this.onStop, this.onFade});
   final void Function() onPause;
   final void Function() onResume;
   final void Function() onStop;
+  final Future<void>? Function(num ms)? onFade;
   final _done = Completer<void>();
+
+  @override
+  Future<void>? fadeOut(num ms) => over ? null : onFade?.call(ms);
+
   bool get over => _done.isCompleted;
 
   void end([Object? error]) {
@@ -612,6 +673,9 @@ SpeakText createAudioSpeaker({
     final pieces = splitForSpeech(text, maxChars);
     var paused = false;
     var playing = false;
+    // A piece is heard now; and the reading dies away.
+    var sounding = false;
+    Future<void>? silent;
     final made = <int, Future<SpeechAudio>>{};
     late final _Playback playback;
     Future<SpeechAudio> make(int i) => made.putIfAbsent(i, () {
@@ -627,7 +691,7 @@ SpeakText createAudioSpeaker({
     }
 
     Future<void> playFrom(int i) async {
-      if (playback.over) return;
+      if (playback.over || silent != null) return;
       if (i >= pieces.length) return end();
       onState(i == 0 || !playing ? ReadAloudState.loading : ReadAloudState.playing);
       SpeechAudio bytes;
@@ -636,16 +700,22 @@ SpeakText createAudioSpeaker({
       } catch (err) {
         return end(err);
       }
-      if (playback.over) return;
+      if (playback.over || silent != null) return;
       // The next piece is made while this one plays.
       if (i + 1 < pieces.length) unawaited(make(i + 1));
       try {
         await audio.play(
           bytes,
-          onEnded: () => unawaited(playFrom(i + 1)),
-          onError: (_) => end(const SpeechOutputError('playback-failed')),
+          onEnded: () {
+            sounding = false;
+            unawaited(playFrom(i + 1));
+          },
+          onError: (_) {
+            if (silent == null) end(const SpeechOutputError('playback-failed'));
+          },
         );
         playing = true;
+        sounding = true;
         if (paused) {
           audio.pause();
           return onState(ReadAloudState.paused);
@@ -658,12 +728,13 @@ SpeakText createAudioSpeaker({
 
     playback = _Playback(
       onPause: () {
+        if (silent != null) return;
         paused = true;
         audio.pause();
         onState(ReadAloudState.paused);
       },
       onResume: () {
-        if (!paused) return;
+        if (!paused || silent != null) return;
         paused = false;
         if (playing) {
           audio.resume().then(
@@ -675,6 +746,15 @@ SpeakText createAudioSpeaker({
         }
       },
       onStop: () => end(),
+      onFade: (ms) {
+        if (silent != null) return silent;
+        if (!sounding || paused || audio is! FadingSound) return null;
+        final faded = (audio as FadingSound).fadeOut(ms);
+        if (faded == null) return null;
+        // Nothing of it is made or begun any more.
+        controller.abort();
+        return silent = faded.then((_) => end(), onError: (Object _) => end());
+      },
     );
     playback.done.catchError((_) {});
     if (pieces.isEmpty) {

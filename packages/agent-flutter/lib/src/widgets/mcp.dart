@@ -674,6 +674,7 @@ class McpServersPanel extends StatefulWidget {
     this.onPrefillUsed,
     this.scrolls = true,
     this.confirmRemove,
+    this.confirmClose,
     this.approvalMode,
   });
   final McpServers servers;
@@ -708,6 +709,11 @@ class McpServersPanel extends StatefulWidget {
   /// Asks before a server is removed, with its headers and sign-in; true removes it. The panel
   /// asks by itself: a host gives this to ask in its own way (to stop what is answering first).
   final Future<bool> Function(BuildContext context, McpServerSpec server)? confirmRemove;
+
+  /// Asked before a change here that closes a server's connection, which answers being written may
+  /// be using: it is switched off, its skills or apps are switched off, or it is signed out. True
+  /// makes the change. Null: it is made at once.
+  final Future<bool> Function(BuildContext context, McpServerSpec server)? confirmClose;
 
   /// The chat's consent mode: with it, each tool and group also says what happens to a call now,
   /// under the person's rules and this mode (a host's own rules are not counted). Null: it says
@@ -814,6 +820,7 @@ class _McpServersPanelState extends State<McpServersPanel> {
                   view: s,
                   offerApps: widget.offerApps,
                   confirmRemove: widget.confirmRemove,
+                  confirmClose: widget.confirmClose,
                   approvalMode: widget.approvalMode,
                 ),
               ),
@@ -845,10 +852,22 @@ class _ServerCard extends StatelessWidget {
     required this.view,
     required this.offerApps,
     this.confirmRemove,
+    this.confirmClose,
     this.approvalMode,
   });
   final Future<bool> Function(BuildContext context, McpServerSpec server)? confirmRemove;
+  final Future<bool> Function(BuildContext context, McpServerSpec server)? confirmClose;
   final ToolApprovalMode? approvalMode;
+
+  /// [change], which closes the server's connection, once the host has no objection.
+  Future<void> _closing(BuildContext context, Future<void> Function() change) async {
+    if (confirmClose != null && !await confirmClose!(context, view.spec)) return;
+    await change();
+  }
+
+  /// A switch of the server: off closes what it uses, on only adds to the next run.
+  void _switch(BuildContext context, bool on, Future<void> Function(bool on) set) =>
+      unawaited((on ? set(true) : _closing(context, () => set(false))).catchError((Object _) {}));
 
   Future<void> _remove(BuildContext context) async {
     final spec = view.spec;
@@ -903,8 +922,7 @@ class _ServerCard extends StatelessWidget {
                 value: s.enabled,
                 label: l.t('mcpEnabled'),
                 // A refusal of the vault is the server's error, drawn below.
-                onChanged: (v) =>
-                    unawaited(servers.setEnabled(s.name, v).catchError((Object _) {})),
+                onChanged: (v) => _switch(context, v, (on) => servers.setEnabled(s.name, on)),
               ),
             ],
           ),
@@ -949,14 +967,14 @@ class _ServerCard extends StatelessWidget {
               key: ValueKey('mcp-skills-${s.name}'),
               label: l.t('mcpSkills'),
               value: s.skills,
-              onChanged: (v) => unawaited(servers.setSkills(s.name, v)),
+              onChanged: (v) => _switch(context, v, (on) => servers.setSkills(s.name, on)),
             ),
           if (offerApps)
             _McpSwitchRow(
               key: ValueKey('mcp-apps-${s.name}'),
               label: l.t('mcpApps'),
               value: s.apps,
-              onChanged: (v) => unawaited(servers.setApps(s.name, v)),
+              onChanged: (v) => _switch(context, v, (on) => servers.setApps(s.name, on)),
             ),
           if (connected &&
               (view.tools.isNotEmpty || servers.unlistedChoices(s.name).isNotEmpty)) ...[
@@ -1003,7 +1021,7 @@ class _ServerCard extends StatelessWidget {
                   label: l.t('mcpSignOut'),
                   minHeight: 36,
                   fontSize: 14,
-                  onPressed: () => unawaited(servers.signOut(s.name)),
+                  onPressed: () => unawaited(_closing(context, () => servers.signOut(s.name))),
                 ),
               ChatButton(
                 label: l.t('mcpRemove'),

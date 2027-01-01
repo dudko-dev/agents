@@ -981,4 +981,22 @@ void main() {
     expect(h.live.closed, 1);
     expect(h.now.session.microphone, VoiceMicrophone.off);
   });
+
+  test('the model’s voice spoken over in a chat dies away; memory keeps what was heard', () async {
+    final c = await TestChat.open();
+    final h = await _Live.open(c);
+    await h.ask('Tell me about tea');
+    h.socket.speak('Tea is drunk in the morning. ', 2000);
+    await h.live.hear(520);
+    h.socket.start(h.socket.audioMs);
+    await settled();
+    expect(h.live.fades, [150]);
+    await h.flush(5000);
+    final answer = (await c.remembered()).firstWhere((m) => m.startsWith('assistant'));
+    expect(answer, startsWith('assistant: Tea'));
+    expect(answer, contains('stopped before it was all said'));
+    expect(answer, contains('did not hear the rest'));
+    expect(c.said.where((m) => m.contains('stopped before')), isEmpty, reason: 'not on the screen');
+    h.voice.stop();
+  });
 }

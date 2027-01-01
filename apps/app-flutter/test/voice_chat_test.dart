@@ -330,6 +330,7 @@ Conversation _conversation(
       silenceMinutes: 3,
       maxMinutes: 30,
       strict: false,
+      turnsBargeIn: false,
       autopilot: false,
       autopilotSeenVersion: 0,
       consent: consent,

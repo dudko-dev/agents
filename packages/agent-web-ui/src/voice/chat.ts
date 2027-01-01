@@ -17,6 +17,7 @@ import {
   VOICE_EXCHANGE_MS,
 } from './addressed.js'
 import { voiceAutopilotStep, VOICE_UNDOABLE_TOOLS } from './autopilot.js'
+import { cutNote } from './cut-note.js'
 import {
   createChainedTransport,
   type ChainedTransportOptions,
@@ -379,11 +380,13 @@ interface Talk {
   turnLength: number
   /** Answers the voice was cut on: how much of each was heard. */
   cuts: Map<string, number>
+  /** With tasks: what the person did not hear, told to the model that talks with their next words. */
+  unsaid?: string
   // ── the live model ──
   /** The person's words no run got and no answer was recorded for. */
   unsent: string[]
   /** Words the model answered by itself, a moment before they are recorded. */
-  answered?: { user: string; assistant: string }
+  answered?: { user: string; assistant: string; unsaid?: string }
   stopRecord?: () => void
   /** Requests asked once more for a yes that was no answer. */
   askedAgain: Set<string>
@@ -1160,6 +1163,8 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     if (pressed) t.pressed = undefined
     t.segments = []
     t.turnLength = 0
+    // Before a run is told how far its answer was heard.
+    applyCuts(t)
     // Only the owner drives the agent.
     if (source !== 'owner') return
     t.turning = true
@@ -1284,7 +1289,9 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     const cut = () => asked.abort()
     signal.addEventListener('abort', cut, { once: true })
     try {
-      const answer = talkOf!.reply(t.taken.map((c) => c.text).join(' '), asked.signal)
+      const taken = t.taken.map((c) => c.text).join(' ')
+      const answer = talkOf!.reply(taken, asked.signal, t.unsaid)
+      t.unsaid = undefined
       let reply = await inTime(t, answer, THINKING_MS)
       if (reply === undefined && !signal.aborted) {
         t.aside = words.stillThinking
@@ -1382,7 +1389,8 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
   }
 
   /** What was said, and what of the answer was heard: messages of the chat. */
-  const conversed = (t: Talk, said: string, interrupted: boolean) => {
+  /** `text`: all of the answer; `said`: what was heard of it. */
+  const conversed = (t: Talk, said: string, text: string, interrupted: boolean) => {
     const user = t.asking
     t.asking = undefined
     if (!interrupted && !t.over) t.begun = []
@@ -1415,8 +1423,10 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     t.tasks?.own.mark()
     t.tasks?.own.forget()
     t.tasks?.exchanged(user, spoken)
+    t.unsaid = interrupted ? cutNote(spoken, text.slice(reachOf(text, said))) : undefined
     // Its words may be in the chat already (`beforeRecord`).
-    if (user || spoken) chat.record({ user, assistant: spoken, note: TASKS_NOTE }, t.sessionId)
+    const note = [TASKS_NOTE, t.unsaid].filter(Boolean).join('\n')
+    if (user || spoken) chat.record({ user, assistant: spoken, note }, t.sessionId)
   }
 
   async function* follow(t: Talk, signal: AbortSignal): AsyncGenerator<string> {
@@ -1482,7 +1492,8 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       const got = Math.max(0, Math.min(segment.length, reach - segment.turnAt))
       const before = t.cuts.get(segment.messageId)
       if (event.interrupted && got < segment.length) {
-        if (cut.has(segment.messageId)) continue
+        // The voice failed: nobody stopped it, and what it did not say is not cut.
+        if (event.error !== undefined || cut.has(segment.messageId)) continue
         cut.add(segment.messageId)
         t.cuts.set(segment.messageId, segment.at + got)
         // Still being written: a later utterance goes on from what was heard. A finished answer
@@ -1516,7 +1527,10 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
   const keepAnswered = (t: Talk) => {
     const { answered } = t
     t.answered = undefined
-    if (answered) chat.record({ ...answered, note: t.tasks ? TASKS_NOTE : LIVE_NOTE }, t.sessionId)
+    if (!answered) return
+    const { user, assistant, unsaid } = answered
+    const note = [t.tasks ? TASKS_NOTE : LIVE_NOTE, unsaid].filter(Boolean).join('\n')
+    chat.record({ user, assistant, note }, t.sessionId)
   }
   const recordAnswered = (t: Talk, forget = true) => {
     t.stopRecord?.()
@@ -1587,7 +1601,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
   }
 
   /** The model answered by itself: recorded unless a `request` call takes the words. */
-  const liveTurnEnded = (t: Talk, spoken: string) => {
+  const liveTurnEnded = (t: Talk, spoken: string, unsaid: string | undefined) => {
     const said = spoken.trim()
     const { quiet } = t
     t.quiet = false
@@ -1595,12 +1609,13 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     if (t.unsent.length) {
       // The one before it is its own exchange.
       recordAnswered(t)
-      t.answered = { user: t.unsent.splice(0).join(' '), assistant: said }
+      t.answered = { user: t.unsent.splice(0).join(' '), assistant: said, unsaid }
       t.acted = 0
       t.tasks?.own.mark()
       t.tasks?.exchanged(t.answered.user, said)
     } else if (t.answered) {
       t.answered.assistant += ` ${said}`
+      t.answered.unsaid = unsaid
       t.tasks?.exchanged('', said)
     } else return
     t.stopRecord?.()
@@ -1950,10 +1965,15 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
           if (event.spoken.trim() && event.id !== t.askedIn) t.tasks?.conveyed()
           if (event.id === t.askedIn) t.askedIn = undefined
           // (Not said for want of a voice is not cut: asked again it would fail again.)
-          if (chained && t.tasks)
-            conversed(t, event.spoken, event.interrupted && event.error === undefined)
-          else if (chained) turnEnded(t, event)
-          else liveTurnEnded(t, event.spoken)
+          if (chained && t.tasks) {
+            const cut = event.interrupted && event.error === undefined
+            conversed(t, event.spoken, event.text, cut)
+          } else if (chained) turnEnded(t, event)
+          else {
+            const cut = event.interrupted && event.error === undefined
+            const rest = cut ? event.text.slice(reachOf(event.text, event.spoken)) : ''
+            liveTurnEnded(t, event.spoken, cutNote(event.spoken, rest))
+          }
           publish()
           break
         case 'function-call':
@@ -2082,6 +2102,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     play: (pcm) => audio.play(pcm),
     playedMs: () => audio.playedMs(),
     silence: () => audio.silence(),
+    ...(audio.fadeOut ? { fadeOut: (ms: number) => audio.fadeOut!(ms) } : {}),
     ...(audio.decode ? { decode: (blob: Blob) => audio.decode!(blob) } : {}),
     close: () => audio.close(),
   })
@@ -2092,6 +2113,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       const many = [inputs].flat() as VoiceInput[]
       return createChainedTransport({
         now: options.now,
+        setTimer: options.setTimer,
         ...chain,
         inputs: many.map(metered),
         respond,

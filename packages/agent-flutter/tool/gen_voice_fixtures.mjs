@@ -180,6 +180,7 @@ const trace = async (options) => {
       ...audio,
       play: (pcm) => (log.push(['play', pcm.length]), audio.play(pcm)),
       silence: () => (log.push(['silence']), audio.silence()),
+      fadeOut: (ms) => (log.push(['fade', ms]), audio.fadeOut(ms)),
       close: () => (log.push(['mute']), audio.close()),
     }
   }

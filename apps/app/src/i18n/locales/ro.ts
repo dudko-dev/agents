@@ -559,6 +559,8 @@ const ro: Catalog = {
   'talk.strict': 'La un „da” rostit e nevoie de un număr',
   'talk.strictHint':
     'Ca să permiteți o acțiune prin voce, spuneți „da” și numărul pe care îl auziți.',
+  'talk.bargeIn': 'Întrerupe citirea cu vocea',
+  'talk.bargeInHint': 'Cu căști. Pe difuzor, asistentul se aude pe sine.',
   'talk.tasks': 'Mai multe lucruri deodată',
   'talk.tasksHint':
     'Până la 3 sarcini lucrează în fundal în timp ce vorbiți. Fiecare întreabă înainte de a schimba ceva și puteți întreba cum merge sau o puteți opri. Dezactivat: câte un lucru pe rând.',

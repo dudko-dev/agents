@@ -651,6 +651,80 @@ test('a lower token budget set while a task goes ends it early', async ({ page }
   expect(gemini.calls.filter((c) => c.stage === 'executor' && !isTalk(c))).toEqual([])
 })
 
+test('a server removed stops the tasks by voice: asked first, their cards and the chat say so', async ({
+  page,
+}) => {
+  const mcp = await startLocalMcpServer({ cors: '*' })
+  try {
+    const task = script()
+    let words = 'Find hotels in Bergen.'
+    await mockGemini(
+      page,
+      (c) => {
+        if (isTalk(c))
+          return c.functionResponses.length
+            ? { text: 'On it.' }
+            : {
+                call: {
+                  name: 'task_start',
+                  args: { title: 'Hotels', instructions: 'Find hotels in Bergen' },
+                },
+              }
+        // The task is at work until it is stopped.
+        if (c.stage === 'executor') return { text: 'Looked.', waitFor: new Promise(() => {}) }
+        return task(c)
+      },
+      {
+        transcribe: () => {
+          const now = words
+          words = ''
+          return now
+        },
+      },
+    )
+    await open(page)
+    const servers = async () => {
+      await page.getByRole('button', { name: 'Settings' }).click()
+      await page.getByRole('tab', { name: 'MCP servers' }).click()
+    }
+    const server = page.locator('[data-mcp="docs"]')
+    await servers()
+    await page.getByRole('button', { name: 'Add a server' }).click()
+    const form = page.getByTestId('mcp-form')
+    await form.getByLabel('Address').fill(mcp.url)
+    await form.getByLabel('Name (optional)').fill('docs')
+    await form.getByRole('button', { name: 'Connect' }).click()
+    await expect(server.getByRole('status')).toHaveText('Connected')
+    await backToChat(page)
+    await turnOn(page, { tasks: true })
+    await begin(page)
+    const card = page.getByRole('region', { name: 'Background tasks' }).locator('.awr-voicetask')
+    await expect(card).toHaveClass(/is-working/, { timeout: 60_000 })
+    await end(page).click()
+    await expect.poll(() => live(page)).toBe(0)
+
+    // Settings over the chat, which stays with what goes: the removal asks, and no is no.
+    await servers()
+    const questions: string[] = []
+    page.once('dialog', (d) => (questions.push(d.message()), void d.dismiss()))
+    await server.getByRole('button', { name: 'Remove' }).click()
+    await expect.poll(() => questions.length).toBe(1)
+    expect(questions[0]).toContain('Answers are still being written. This stops them.')
+    await expect(server).toHaveCount(1)
+    page.once('dialog', (d) => void d.accept())
+    await server.getByRole('button', { name: 'Remove' }).click()
+    await expect(server).toHaveCount(0)
+    await backToChat(page)
+    await expect(card).toHaveClass(/is-stopped/)
+    expect(await asksBeforeLeaving(page)).toBe(false)
+    await expect(
+      page.locator('.awr-msg--assistant', { hasText: 'Background task "Hotels": stopped.' }),
+    ).toHaveCount(1)
+  } finally {
+    await mcp.close()
+  }
+})
+
 test('a phone: a task’s request that the voice leaves to the screen has its buttons there', async ({
   page,
 }) => {

@@ -198,6 +198,7 @@ const CARRIED: Record<string, Check> = {
   voiceChatAutopilotSeenVersion: is('voiceChatAutopilotSeenVersion', 2),
   voiceChatConsent: is('voiceChatConsent', ['google']),
   voiceChatTasks: is('voiceChatTasks', false),
+  voiceTurnsBargeIn: is('voiceTurnsBargeIn', true),
   voiceChatTaskTokens: is('voiceChatTaskTokens', 250000),
   roleTuning: is('roleTuning', { smart: { thinking: 'high' }, medium: { thinking: 'off' } }),
   maxToolCalls: pref('maxToolCalls', 40),

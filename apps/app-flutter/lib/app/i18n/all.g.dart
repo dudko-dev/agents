@@ -736,6 +736,8 @@ const appWordKeys = <String>[
   'talk.autoTitle',
   'talk.autopilot',
   'talk.autopilotHint',
+  'talk.bargeIn',
+  'talk.bargeInHint',
   'talk.change',
   'talk.consentAllow',
   'talk.consentKept',

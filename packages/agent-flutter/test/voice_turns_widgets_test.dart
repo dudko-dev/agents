@@ -96,6 +96,7 @@ class _Rig {
       openingGuardMs: 0,
       bargeInMs: 200,
       autopilot: choice.autopilot,
+      bargeIn: choice.bargeIn,
       send: choice.send,
       silenceTimeoutMs: silenceTimeoutMs,
       wakeLock: () async => () {},
@@ -284,6 +285,36 @@ void main() {
       expect(r.choices, hasLength(2));
     });
 
+    for (final bargeIn in [VoiceTurnsBargeIn.off, VoiceTurnsBargeIn.confirmed]) {
+      final on = bargeIn != VoiceTurnsBargeIn.off;
+      _turnsTest(
+        'barge-in ${bargeIn.name}: the dialog and the reading say what ends it',
+        options: (o) => o.copyWith(bargeIn: bargeIn),
+        (r) async {
+          await r.pump();
+          await r.tap('composer-turns');
+          expect(
+            find.textContaining('Speak to interrupt the reading'),
+            on ? findsOneWidget : findsNothing,
+          );
+          expect(
+            find.textContaining('the stop button ends the reading'),
+            on ? findsNothing : findsOneWidget,
+          );
+          expect(
+            find.textContaining('more reliably with headphones'),
+            on ? findsOneWidget : findsNothing,
+          );
+          await r.press('voice-begin');
+          await r.feed(false, 200);
+          expect(r.choices.single.bargeIn, bargeIn);
+          await r.toReading();
+          expect(r.text('turns-hint'), on ? 'Speak to interrupt' : 'Press stop to interrupt');
+          expect(r.mic.paused, !on);
+        },
+      );
+    }
+
     _turnsTest('another consent key asks again', (r) async {
       await r.pump();
       await r.on();
@@ -427,7 +458,7 @@ void main() {
       await r.feed(false, 200);
       expect(r.status, VoiceTurnsStatus.reading);
       expect(r.text('turns-title'), 'Reading the answer');
-      expect(r.text('turns-hint'), 'Speak to interrupt');
+      expect(r.text('turns-hint'), 'Press stop to interrupt');
       expect(r.announced, 'Reading the answer');
       expect(_key('turns-stop-reading'), findsOneWidget);
       same();

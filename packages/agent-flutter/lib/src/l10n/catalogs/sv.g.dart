@@ -701,6 +701,8 @@ const Map<String, Object> catalogSv = {
       'Filerna är tillsammans större än {mb} MB: det är för mycket för ett arkiv. Ladda ned dem en i taget.',
   'turns.title': 'Turvis',
   'turns.lead':
+      'Handsfree: efter en paus går det du sagt till chatten som ett meddelande och svaret läses upp. Medan det läses upp och medan assistenten arbetar är mikrofonen stängd: stoppknappen avslutar uppläsningen, säg sedan ”läs klart”.',
+  'turns.leadBargeIn':
       'Handsfree: efter en paus går det du sagt till chatten som ett meddelande och svaret läses upp. Prata för att avbryta uppläsningen och säg sedan ”läs klart”. Medan assistenten arbetar är mikrofonen stängd.',
   'turns.engines': 'Igenkänning: {recognition} · Röst: {voice}',
   'turns.settings': 'Ändra i inställningarna',
@@ -717,7 +719,8 @@ const Map<String, Object> catalogSv = {
   'turns.hintCard': 'Svara i kortet ovanför',
   'turns.hintQuestion': 'Svara på frågan ovanför',
   'turns.hintAsking': 'Eller tryck i kortet',
-  'turns.hintReading': 'Prata för att avbryta',
+  'turns.hintReading': 'Tryck på stopp för att avbryta',
+  'turns.hintReadingBargeIn': 'Prata för att avbryta',
   'turns.hintResumed': 'Hörde ”läs klart”',
   'turns.problemTranscribe': 'Jag uppfattade inte det. Säg igen',
   'turns.problemSpeech': 'Svaret kunde inte läsas upp',

@@ -758,6 +758,8 @@ const Map<String, Object> catalogFrCA = {
       'Les fichiers dépassent {mb} Mo au total : c’est trop pour une seule archive. Téléchargez-les un par un.',
   'turns.title': 'Chacun son tour',
   'turns.lead':
+      'Mains libres : après une pause, vos paroles partent dans la discussion sous forme de message et la réponse est lue à voix haute. Pendant la lecture et pendant que l’assistant travaille, le micro est fermé : le bouton d’arrêt interrompt la lecture, puis dites « finis de lire ».',
+  'turns.leadBargeIn':
       'Mains libres : après une pause, vos paroles partent dans la discussion sous forme de message et la réponse est lue à voix haute. Parlez pour interrompre la lecture, puis dites « finis de lire ». Pendant que l’assistant travaille, le micro est fermé.',
   'turns.engines': 'Reconnaissance : {recognition} · Voix : {voice}',
   'turns.settings': 'Modifier dans les paramètres',
@@ -774,7 +776,8 @@ const Map<String, Object> catalogFrCA = {
   'turns.hintCard': 'Répondez dans la carte ci-dessus',
   'turns.hintQuestion': 'Répondez à la question ci-dessus',
   'turns.hintAsking': 'Ou touchez la carte',
-  'turns.hintReading': 'Parlez pour interrompre',
+  'turns.hintReading': 'Appuyez sur arrêt pour interrompre',
+  'turns.hintReadingBargeIn': 'Parlez pour interrompre',
   'turns.hintResumed': 'J’ai entendu « finis de lire »',
   'turns.problemTranscribe': 'Je n’ai pas compris. Répétez',
   'turns.problemSpeech': 'La réponse n’a pas pu être lue',

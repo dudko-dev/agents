@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `createTaskDispatcher(openTasks:)`: while there are tasks that are not over with, `task_start`
+  starts nothing and answers `open-tasks` with them, unless the call says `separate: true`; the
+  model goes on with one through `task_steer`. The dispatcher's instructions and tool descriptions
+  say that work asked for again is `task_steer`, not a second task. `TaskDispatcherOpenTask` is
+  the new type.
 - A run can be told that its request was spoken (`RunOptions.byVoice`: the words may be misheard)
   and how far the person heard the last answer read aloud (`RunOptions.readAloudUpTo`), as in the
   browser core.

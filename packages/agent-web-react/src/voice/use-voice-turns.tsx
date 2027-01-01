@@ -1,6 +1,7 @@
 import {
   voiceProblemOf,
   type VoiceTurns,
+  type VoiceTurnsBargeIn,
   type VoiceTurnsSnapshot,
 } from '@dudko.dev/agent-web-ui/voice-session'
 import {
@@ -29,6 +30,8 @@ import { cx, type VoiceLimits } from './shared.js'
 export interface VoiceTurnsChoice {
   /** The calls the agent asks about run without a question. */
   autopilot: boolean
+  /** `UseVoiceTurnsOptions.bargeIn`, so that the mode does what the start dialog said. */
+  bargeIn?: VoiceTurnsBargeIn
   /** The message box's way of sending what was said, with what is attached to it. */
   send?: (words: string) => boolean | Promise<boolean>
 }
@@ -56,6 +59,9 @@ export interface UseVoiceTurnsOptions {
   onSettings?: () => void
   /** When the mode switches itself off, as the start dialog says it. */
   limits?: VoiceLimits
+  /** What the person's voice does to a reading (`createVoiceTurns`, default `'off'`): the start
+   * dialog says it, and `create` gets it. */
+  bargeIn?: VoiceTurnsBargeIn
   /** The mode turns autopilot on: say so, and offer to start without. */
   warnAutopilot?: boolean
   approvalModeName?: string
@@ -160,6 +166,7 @@ export const useVoiceTurns = (options: UseVoiceTurnsOptions): UseVoiceTurnsRetur
     current.current?.dispose()
     const next = create({
       autopilot,
+      ...(latest.current.bargeIn ? { bargeIn: latest.current.bargeIn } : {}),
       ...(sender.current ? { send: (words: string) => sender.current?.(words) ?? false } : {}),
     })
     current.current = next
@@ -209,6 +216,7 @@ export const useVoiceTurns = (options: UseVoiceTurnsOptions): UseVoiceTurnsRetur
       approvalModeName,
       disabled,
       labels,
+      bargeIn = 'off',
     } = latest.current
     const words = labels ? { labels } : {}
     const built =
@@ -325,7 +333,8 @@ export const useVoiceTurns = (options: UseVoiceTurnsOptions): UseVoiceTurnsRetur
               onCancel={() => setDialog(undefined)}
               className="is-turn"
               title={<VoiceTurnsHeading>{L.turns.title}</VoiceTurnsHeading>}
-              lead={L.turns.lead}
+              lead={bargeIn === 'off' ? L.turns.lead : L.turns.leadBargeIn}
+              headphones={bargeIn !== 'off'}
               about={
                 engines && (
                   <div className="awr-voiceway is-on">

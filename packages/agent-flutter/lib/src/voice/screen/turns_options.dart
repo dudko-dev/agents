@@ -9,10 +9,13 @@ import 'options.dart';
 /// What the engine of a mode about to start is made with.
 @immutable
 class VoiceTurnsChoice {
-  const VoiceTurnsChoice({this.autopilot = false, this.send});
+  const VoiceTurnsChoice({this.autopilot = false, this.bargeIn = VoiceTurnsBargeIn.off, this.send});
 
   /// The person was warned and started with autopilot.
   final bool autopilot;
+
+  /// [VoiceTurnsScreenOptions.bargeIn], so that the mode does what the start dialog said.
+  final VoiceTurnsBargeIn bargeIn;
 
   /// The message box's way to send what was heard (`VoiceTurns.send`), when it has one.
   final Future<bool> Function(String words)? send;
@@ -39,6 +42,7 @@ class VoiceTurnsScreenOptions {
     this.engines,
     this.onSettings,
     this.limits,
+    this.bargeIn = VoiceTurnsBargeIn.off,
     this.warnAutopilot = false,
     this.approvalModeName,
     this.confirm = true,
@@ -72,6 +76,10 @@ class VoiceTurnsScreenOptions {
 
   /// When the mode switches itself off, as the dialog says it.
   final VoiceScreenLimits? limits;
+
+  /// What the person's voice does to a reading (`VoiceTurns.bargeIn`, default `off`): the start
+  /// dialog says it, and [create] gets it.
+  final VoiceTurnsBargeIn bargeIn;
 
   /// The mode turns autopilot on: say so before it, and offer to start without. Asked also with
   /// [confirm] off.
@@ -126,6 +134,7 @@ class VoiceTurnsScreenOptions {
     VoiceTurnsEngines? engines,
     VoidCallback? onSettings,
     VoiceScreenLimits? limits,
+    VoiceTurnsBargeIn? bargeIn,
     bool? warnAutopilot,
     String? approvalModeName,
     bool? confirm,
@@ -147,6 +156,7 @@ class VoiceTurnsScreenOptions {
     engines: engines ?? this.engines,
     onSettings: onSettings ?? this.onSettings,
     limits: limits ?? this.limits,
+    bargeIn: bargeIn ?? this.bargeIn,
     warnAutopilot: warnAutopilot ?? this.warnAutopilot,
     approvalModeName: approvalModeName ?? this.approvalModeName,
     confirm: confirm ?? this.confirm,

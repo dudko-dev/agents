@@ -22,6 +22,7 @@ import 'autopilot.dart';
 import 'chained_transport.dart';
 import 'chat_words.dart';
 import 'clock.dart';
+import 'cut_note.dart';
 import 'endpointer.dart';
 import 'gemini_live_audio.dart';
 import 'gemini_live_connection.dart' show GeminiLiveConnect, GeminiLiveCredential;
@@ -62,6 +63,7 @@ class VoiceChatChain extends VoiceChatTransport {
     this.speak,
     this.bargeInMs = bargeInAfterMs,
     this.bargeInVoicedMs = bargeInAfterVoicedMs,
+    this.fadeOutMs = voiceFadeOutMs,
     this.lang,
     this.endpointer = const EndpointerOptions(),
     this.openingGuardMs = voiceOpeningGuardMs,
@@ -73,6 +75,7 @@ class VoiceChatChain extends VoiceChatTransport {
   final SpeakText? speak;
   final num bargeInMs;
   final num bargeInVoicedMs;
+  final num fadeOutMs;
   final String? lang;
   final EndpointerOptions endpointer;
   final num openingGuardMs;
@@ -93,6 +96,7 @@ class VoiceChatGeminiLive extends VoiceChatTransport {
     this.source = VoiceSource.owner,
     this.synthesize,
     this.openingGuardMs = voiceOpeningGuardMs,
+    this.fadeOutMs = voiceFadeOutMs,
     this.connect = openGeminiLiveSocket,
   });
   final Future<GeminiLiveCredential> Function() credentials;
@@ -106,6 +110,7 @@ class VoiceChatGeminiLive extends VoiceChatTransport {
   final VoiceSource source;
   final SynthesizeSpeech? synthesize;
   final num openingGuardMs;
+  final num fadeOutMs;
   final GeminiLiveConnect connect;
 }
 
@@ -421,12 +426,15 @@ class _Talk {
   /// Answers the voice was cut on: how much of each was heard.
   final cuts = <String, int>{};
 
+  /// With tasks: what the person did not hear, told to the model that talks with their next words.
+  String? unsaid;
+
   // ── the live model ──
   /// The person's words no run got and no answer was recorded for.
   final unsent = <String>[];
 
   /// Words the model answered by itself, a moment before they are recorded.
-  ({String user, String assistant})? answered;
+  ({String user, String assistant, String? unsaid})? answered;
   void Function()? stopRecord;
 
   /// The person has spoken since the model last had words for the agent or asked its status.
@@ -624,6 +632,7 @@ class _LiveTransport extends GeminiLiveTransport {
     required super.source,
     required super.synthesize,
     required super.openingGuardMs,
+    required super.fadeOutMs,
     required super.connect,
     required super.now,
     required super.setTimer,
@@ -711,6 +720,10 @@ class _MeteredDetector extends VoiceActivityDetector {
 
 class _MeteredAudio extends GeminiLiveAudio {
   _MeteredAudio(this.inner, this.onLevel);
+
+  /// One that dies away where [inner] does.
+  factory _MeteredAudio.of(GeminiLiveAudio inner, void Function(num level) onLevel) =>
+      inner is FadingSound ? _FadingMeteredAudio(inner, onLevel) : _MeteredAudio(inner, onLevel);
   final GeminiLiveAudio inner;
   final void Function(num level) onLevel;
 
@@ -739,6 +752,12 @@ class _MeteredAudio extends GeminiLiveAudio {
   Future<Int16List> decode(SpeechAudio audio) => inner.decode(audio);
   @override
   void close() => inner.close();
+}
+
+class _FadingMeteredAudio extends _MeteredAudio implements FadingSound {
+  _FadingMeteredAudio(super.inner, super.onLevel);
+  @override
+  Future<void>? fadeOut(num ms) => (inner as FadingSound).fadeOut(ms);
 }
 
 /// A hands-free conversation over a chat (`createVoiceChat`).
@@ -1625,6 +1644,8 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     if (pressed) t.pressed = null;
     t.segments = [];
     t.turnLength = 0;
+    // Before a run is told how far its answer was heard.
+    _applyCuts(t);
     // Only the owner drives the agent.
     if (source != VoiceSource.owner) return;
     t.turning = true;
@@ -1779,7 +1800,9 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     final asked = AbortController();
     final off = signal.addListener(asked.abort);
     try {
-      final answer = _taskTalk!.reply(t.taken.map((c) => c.text).join(' '), asked.signal);
+      final taken = t.taken.map((c) => c.text).join(' ');
+      final answer = _taskTalk!.reply(taken, asked.signal, t.unsaid);
+      t.unsaid = null;
       var reply = await _inTime(t, answer, _thinkingMs);
       if (reply == null && !signal.aborted) {
         t.aside = words.stillThinking;
@@ -1878,8 +1901,9 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     if (_talk == t && t.carried.isNotEmpty && !t.turning) _later(t, () => _takeUp(t), 0);
   }
 
-  /// What was said, and what of the answer was heard: messages of the chat.
-  void _conversed(_Talk t, String said, {required bool interrupted}) {
+  /// What was said, and what of the answer was heard: messages of the chat. [text]: all of the
+  /// answer; [said]: what was heard of it.
+  void _conversed(_Talk t, String said, String text, {required bool interrupted}) {
     final user = t.asking;
     t.asking = null;
     if (!interrupted && !t.over) t.begun = [];
@@ -1924,9 +1948,11 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
       ?..mark()
       ..forget();
     t.tasks?.exchanged(user, spoken);
+    t.unsaid = interrupted ? cutNote(spoken, text.substring(_reachOf(text, said))) : null;
     // Its words may be in the chat already (`beforeRecord`).
+    final note = [_tasksNote, ?t.unsaid].join('\n');
     if (user.isNotEmpty || spoken.isNotEmpty) {
-      chat.record(user: user, assistant: spoken, note: _tasksNote, sessionId: t.sessionId);
+      chat.record(user: user, assistant: spoken, note: note, sessionId: t.sessionId);
     }
   }
 
@@ -1993,7 +2019,8 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
       final got = (reach - segment.turnAt).clamp(0, segment.length);
       final before = t.cuts[id];
       if (turn.interrupted && got < segment.length) {
-        if (!cut.add(id)) continue;
+        // The voice failed: nobody stopped it, and what it did not say is not cut.
+        if (turn.error != null || !cut.add(id)) continue;
         final heard = segment.at + got;
         t.cuts[id] = heard;
         // Still being written: a later utterance goes on from what was heard. A finished answer is
@@ -2037,10 +2064,11 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     final answered = t.answered;
     t.answered = null;
     if (answered == null) return;
+    final note = [t.tasks == null ? _liveNote : _tasksNote, ?answered.unsaid].join('\n');
     chat.record(
       user: answered.user,
       assistant: answered.assistant,
-      note: t.tasks == null ? _liveNote : _tasksNote,
+      note: note,
       sessionId: t.sessionId,
     );
   }
@@ -2131,7 +2159,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
   }
 
   /// The model answered by itself: recorded unless a `request` call takes the words.
-  void _liveTurnEnded(_Talk t, String spoken) {
+  void _liveTurnEnded(_Talk t, String spoken, String? unsaid) {
     final said = spoken.trim();
     final quiet = t.quiet;
     t.quiet = false;
@@ -2140,12 +2168,12 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
       // The one before it is its own exchange.
       _recordAnswered(t);
       final user = t.takeUnsent();
-      t.answered = (user: user, assistant: said);
+      t.answered = (user: user, assistant: said, unsaid: unsaid);
       t.acted = 0;
       t.tasks?.own.mark();
       t.tasks?.exchanged(user, said);
     } else if (t.answered case final before?) {
-      t.answered = (user: before.user, assistant: '${before.assistant} $said');
+      t.answered = (user: before.user, assistant: '${before.assistant} $said', unsaid: unsaid);
       t.tasks?.exchanged('', said);
     } else {
       return;
@@ -2564,11 +2592,14 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
         if (turn.id == t.askedIn) t.askedIn = null;
         if (_chained && t.tasks != null) {
           // (Not said for want of a voice is not cut: asked again it would fail again.)
-          _conversed(t, turn.spoken, interrupted: turn.interrupted && turn.error == null);
+          final cut = turn.interrupted && turn.error == null;
+          _conversed(t, turn.spoken, turn.text, interrupted: cut);
         } else if (_chained) {
           _turnEnded(t, turn);
         } else {
-          _liveTurnEnded(t, turn.spoken);
+          final cut = turn.interrupted && turn.error == null;
+          final rest = cut ? turn.text.substring(_reachOf(turn.text, turn.spoken)) : '';
+          _liveTurnEnded(t, turn.spoken, cutNote(turn.spoken, rest));
         }
         _publish();
       case VoiceFunctionCall(:final id, :final name, :final arguments):
@@ -2713,6 +2744,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
           speak: o.speak,
           bargeInMs: o.bargeInMs,
           bargeInVoicedMs: o.bargeInVoicedMs,
+          fadeOutMs: o.fadeOutMs,
           lang: o.lang,
           endpointer: o.endpointer,
           openingGuardMs: o.openingGuardMs,
@@ -2721,7 +2753,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
         final VoiceChatGeminiLive o => _LiveTransport(
           credentials: o.credentials,
           lang: o.lang,
-          createAudio: () => _MeteredAudio(o.createAudio(), _hearLevel),
+          createAudio: () => _MeteredAudio.of(o.createAudio(), _hearLevel),
           model: o.model,
           voice: o.voice,
           read: () => [
@@ -2740,6 +2772,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
           source: o.source,
           synthesize: o.synthesize,
           openingGuardMs: o.openingGuardMs,
+          fadeOutMs: o.fadeOutMs,
           connect: o.connect,
           now: now,
           setTimer: setTimer,

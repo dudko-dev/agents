@@ -549,6 +549,8 @@ const nl: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Bij een gesproken ja hoort ook een getal',
   'talk.strictHint': 'Zeg „ja” en het getal dat u hoort om een actie met uw stem toe te staan.',
+  'talk.bargeIn': 'Voorlezen met je stem onderbreken',
+  'talk.bargeInHint': 'Met een koptelefoon. Via een luidspreker hoort de assistent zichzelf.',
   'talk.tasks': 'Meerdere dingen tegelijk',
   'talk.tasksHint':
     'Tot 3 taken werken op de achtergrond terwijl u praat. Elke taak vraagt het voordat er iets verandert, en u kunt vragen hoe het gaat of de taak stoppen. Uit: één ding tegelijk.',

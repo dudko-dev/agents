@@ -2164,16 +2164,20 @@ export const agentStateReducer = (state: AgentUiState, action: AgentAction): Age
       return messages === state.messages ? state : { ...state, messages }
     }
     case 'spoken': {
-      const messages = mapped(state.messages, (m) =>
-        m.id === action.id &&
-        m.role === 'assistant' &&
-        !m.pending &&
-        action.spoken.trim() &&
-        action.spoken.length < m.content.length &&
-        m.content.startsWith(action.spoken)
-          ? { ...m, content: action.spoken, written: m.written ?? m.content }
-          : m,
-      )
+      const messages = mapped(state.messages, (m): ChatMessage => {
+        if (m.id !== action.id || m.role !== 'assistant' || m.pending) return m
+        // Nothing of it was heard: it stays as it is, not an empty message, and the agent is told.
+        if (!action.spoken)
+          return m.unheard || m.written !== undefined ? m : { ...m, unheard: true }
+        if (
+          !action.spoken.trim() ||
+          action.spoken.length >= m.content.length ||
+          !m.content.startsWith(action.spoken)
+        )
+          return m
+        const { unheard: _, ...rest } = m
+        return { ...rest, content: action.spoken, written: m.written ?? m.content }
+      })
       return messages === state.messages ? state : { ...state, messages }
     }
     default:

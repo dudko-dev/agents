@@ -1,7 +1,19 @@
 # Unreleased
 
+### :tada: Enhancements
+- **Spoken over, the voice dies away** instead of stopping mid-syllable: `fadeOutMs` (150, `VOICE_FADE_OUT_MS`; 0 stops at once) on the chained transport, Gemini Live, Gemini duplex, OpenAI Realtime and `createVoiceTurns`. The microphone hears from the first word, and what dies away is kept out of it as the voice is. A browser's own `speechSynthesis` voice has no volume to turn down and stops at once. A custom audio output may have `fadeOut(ms)`
+- **After an interruption the model knows where you stopped hearing and what it had not said**, and goes on from there when asked to: the next run of the chat (chained transport, with and without tasks), Gemini Live, OpenAI Realtime, Gemini duplex at its next connection, and the memory of a live conversation. Nothing unsaid is read aloud by itself. `ChatMessage.unheard`: spoken over before any of it was heard
+- `createChainedTransport({ stopOn: 'words' })`: sound alone stops nothing, recognised words do; `onTranscript` then says what sounded `over` them
+
+### :boom: Changes
+- **Voice turn by turn: the microphone is closed while an answer is read**, so a loudspeaker is no longer taken for the person. The stop button ends the reading. `createVoiceTurns({ bargeIn })`: `'off'` (default), `'confirmed'` for headphones (words stop the reading, its own words are dropped), `'instant'` (speech stops it at once). `echoTailMs` (600): how long after a reading its tail may still be heard
+- Labels: `turns.leadBargeIn` and `turns.hintReadingBargeIn` are new; `turns.lead` and `turns.hintReading` now tell of the stop button
+
 ### :bug: Fixes
 - Voice turn by turn: a spoken yes answers a request for approval only while it is the one card open. With several open, or when another comes while one is asked about, each waits for its buttons: a yes could not say which
+- **A voice task is gone on with, not started a second time.** Asked again for work that a task ended short of, or is still doing, the talking model was told to start a new task, and the tasks piled up, each from nothing. It is now told which tasks are not over with, before it calls (the chain) and in the answer to `task_start`, and goes on with one through `task_steer`; other work starts as before. Several tasks at once stay. With a core whose dispatcher has no `openTasks`, only the words of the instructions change
+- The dialog a voice mode starts with opens with nothing ringed: the focus is on the dialog, not on the first thing in it that takes a press. "Change in settings" of voice turn by turn is as wide as its words, so its focus ring is theirs, not the row's
+
 
 # 1.17.0 / 2026-12-31
 

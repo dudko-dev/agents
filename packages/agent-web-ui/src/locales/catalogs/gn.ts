@@ -692,6 +692,8 @@ export const catalog: AgentLabelCatalog = {
     'Archivokuéra oñondive ohasa {mb} MB: hetaiterei peteĩ archivo ñembyatypyrãme. Emboguejy peteĩteĩ.',
   'turns.title': 'Peteĩteĩ',
   'turns.lead':
+    'Po’ỹre: peteĩ kirirĩ rire, ere vaekue oho chat-pe marandúramo ha ñembohovái oñemoñe’ẽ hatã. Oñemoñe’ẽ aja ha pytyvõhára omba’apo aja, micrófono oñemboty: botón “pyta” ombyta moñe’ẽ, upéi ere “emoñe’ẽmba”.',
+  'turns.leadBargeIn':
     'Po’ỹre: peteĩ kirirĩ rire, ere vaekue oho chat-pe marandúramo ha ñembohovái oñemoñe’ẽ hatã. Eñe’ẽ ombyty hag̃ua moñe’ẽ, upéi ere “emoñe’ẽmba”. Pytyvõhára omba’apo aja, micrófono oñemboty.',
   'turns.engines': 'Ñe’ẽkuaa: {recognition} · Ñe’ẽ: {voice}',
   'turns.settings': 'Emoambue ñemboheko-pe',
@@ -708,7 +710,8 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintCard': 'Embohovái tarjéta yvategua-pe',
   'turns.hintQuestion': 'Embohovái porandu yvategua',
   'turns.hintAsking': 'Térã epoko tarjéta-pe',
-  'turns.hintReading': 'Eñe’ẽ ombyty hag̃ua',
+  'turns.hintReading': 'Ejopy “pyta” ombyty hag̃ua',
+  'turns.hintReadingBargeIn': 'Eñe’ẽ ombyty hag̃ua',
   'turns.hintResumed': 'Ahendu “emoñe’ẽmba”',
   'turns.problemTranscribe': 'Nantendéi. Ere jey',
   'turns.problemSpeech': 'Ndaikatúi oñemoñe’ẽ ñembohovái',

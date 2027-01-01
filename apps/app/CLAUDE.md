@@ -1666,7 +1666,10 @@ its own.
   3 at once (1 with a chat model on the device), one token budget (`voiceChatTaskTokens`, set anew
   on the board as it changes: `setVoiceTaskBudget`); made anew only for another kind of model, when
   no task goes. While one goes `voiceTasksGo()` holds a page update (`onRunning`), closing
-  asks first, and a store that freezes stops them. `chrome` has no conversation, so no tasks.
+  asks first, and a store that freezes stops them. They are work of the page (`registerWork` in
+  `state/work.ts`): what ends the answers (a key or an MCP server removed, a server switched off, a
+  restore, everything deleted) asks first, stops them, saves what became of each, and none starts
+  meanwhile. `chrome` has no conversation, so no tasks.
 - `src/agent/fit-history.ts` + `use-fit-history.ts` — a chat moved to a model whose window cannot
   hold it (the menu, Settings → Models, Auto): at the switch and, at the latest, before the next
   run (`ChatRoute`'s `run` awaits `prepare`), the conversation is summarised to fit

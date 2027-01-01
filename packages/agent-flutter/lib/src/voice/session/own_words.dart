@@ -223,6 +223,7 @@ class OwnWords {
 
   var _said = <_Said>[];
   var _groups = 0;
+  var _heard = 0;
   _Said? get _last => _said.lastOrNull;
 
   bool _isLeft(_Said s) =>
@@ -298,8 +299,12 @@ class OwnWords {
     );
   }
 
+  /// How many times so far [heard] was told of words: whether something was said since a moment.
+  int get heardCount => _heard;
+
   /// The owner said something.
   void heard(String text) {
+    _heard += 1;
     final s = _last;
     // What is not known to be said to the agent does not join words that a task has.
     if (s == null || s.closed || (!judged && s.claims.isNotEmpty)) {

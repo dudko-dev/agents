@@ -6,6 +6,7 @@
 export * from './voice/endpointer.js'
 export * from './voice/sentences.js'
 export * from './voice/speech-queue.js'
+export { VOICE_FADE_OUT_MS } from './voice/fade.js'
 export * from './voice/approvals.js'
 export * from './voice/transport.js'
 export * from './voice/chained-transport.js'

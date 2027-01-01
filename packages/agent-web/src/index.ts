@@ -47,6 +47,8 @@ export type {
   TaskCallDigest,
   TaskDispatcher,
   TaskDispatcherError,
+  TaskDispatcherOpenReport,
+  TaskDispatcherOpenTask,
   TaskDispatcherEvent,
   TaskDispatcherOptions,
   TaskDispatcherResult,

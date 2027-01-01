@@ -881,8 +881,10 @@ export interface AgentLabels {
 export interface TurnsLabels {
   /** The mode's name: the button, the header's indicator, the dialog's heading. */
   title: string
-  /** The dialog: what the mode does. */
+  /** The dialog: what the mode does, with the microphone closed over a reading (the default). */
   lead: string
+  /** The dialog, when the person's voice may stop a reading (`bargeIn`). */
+  leadBargeIn: string
   /** The dialog: what recognises speech and what voice reads. */
   engines: (recognition: string, voice: string) => string
   /** The dialog's link to where they are chosen. */
@@ -908,7 +910,10 @@ export interface TurnsLabels {
   hintQuestion: string
   /** An approval can be answered by voice - or in its card. */
   hintAsking: string
+  /** An answer is read aloud; only the button stops it. */
   hintReading: string
+  /** An answer is read aloud, and the person's voice may stop it (`bargeIn`). */
+  hintReadingBargeIn: string
   /** The reading goes on because the person asked for it by voice. */
   hintResumed: string
   /** What was said could not be transcribed. */
@@ -1949,7 +1954,9 @@ export const defaultLabels: AgentLabels = {
   },
   turns: {
     title: 'Turn by turn',
-    lead: 'Hands-free: after a pause, what you said goes to the chat as a message, and the answer is read aloud. Speak to interrupt the reading, then say “finish reading” to hear the rest. While the assistant works, the microphone is closed.',
+    lead: 'Hands-free: after a pause, what you said goes to the chat as a message, and the answer is read aloud. While it is read and while the assistant works, the microphone is closed: the stop button ends the reading, then say “finish reading” to hear the rest.',
+    leadBargeIn:
+      'Hands-free: after a pause, what you said goes to the chat as a message, and the answer is read aloud. Speak to interrupt the reading, then say “finish reading” to hear the rest. While the assistant works, the microphone is closed.',
     engines: (recognition, voice) => `Recognition: ${recognition} · Voice: ${voice}`,
     settings: 'Change in settings',
     autopilotWarning: 'Autopilot will be on for this mode',
@@ -1965,7 +1972,8 @@ export const defaultLabels: AgentLabels = {
     hintCard: 'Answer in the card above',
     hintQuestion: 'Answer the question above',
     hintAsking: 'Or press in the card',
-    hintReading: 'Speak to interrupt',
+    hintReading: 'Press stop to interrupt',
+    hintReadingBargeIn: 'Speak to interrupt',
     hintResumed: 'Heard “finish reading”',
     problemTranscribe: 'I did not make that out. Say it again',
     problemSpeech: 'The answer could not be read aloud',

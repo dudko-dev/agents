@@ -1058,9 +1058,14 @@ and what reads.
 - You speak; a pause ends the phrase. After 2 seconds (**Cancel**, or **Send now**) it goes to the
   chat as your message, marked for the assistant as said aloud. The assistant works as in the chat,
   with the microphone closed.
-- The answer is read aloud, whether or not the **Listen** button is switched on. Speaking stops the
-  reading: the answer stays whole, a mark says where you stopped listening, and **Finish reading**
-  (or saying so) reads on from there. The next message tells the assistant how far you heard.
+- The answer is read aloud, whether or not the **Listen** button is switched on. While it is read
+  the microphone is closed, so that a loudspeaker is not taken for you: the stop button ends the
+  reading, and it listens. **Interrupt the reading by voice** (Settings → Voice, off by default) is
+  for headphones: your words then stop the reading, and the words being read are taken for their
+  echo and dropped.
+- A reading you stop keeps the whole answer: a mark says where you stopped listening, and **Finish
+  reading** (or saying so) reads on from there. The next message tells the assistant how far you
+  heard.
 - A request for approval can be answered "yes" or "no" aloud, or in its card; a spoken word never
   allows anything "always". With **Strict spoken approval** it takes a press.
 - Typing pauses the mode; sending, or **Continue**, goes on. The button switches it off; so do a
@@ -1165,12 +1170,14 @@ no sound.
 - **Its name** (optional) is how you can call it.
 - **Several things at once** (on by default): up to 3 of your requests are worked on in the
   background while you go on talking (one at a time with a chat model on the device). A list on the
-  screen shows each, with Stop. Ask how one is going, correct it or stop it by voice; you hear of
-  each that is over, once. A task asks before it changes something, as the autopilot below says. It
+  screen shows each, with Stop. Ask how one is going, correct it or stop it by voice; asked again
+  for one that is not done, it goes on with that one. You hear of each that is over, once. A task asks before it changes something, as the autopilot below says. It
   belongs to the chat you asked in: it goes on after the conversation ends and when you open another
   chat, while the app is open (a conversation in that other chat asks before its changes, on
-  autopilot too), and deleting its chat, also in another tab, stops it. Closing the page asks first, and an
-  update of the app waits. Switched off: one thing at a time.
+  autopilot too), and deleting its chat, also in another tab, stops it. So does what ends an answer
+  being written: removing a key or an MCP server, switching a server off, restoring a backup and
+  deleting everything, which ask first. Closing the page asks first, and an update of the app
+  waits. Switched off: one thing at a time.
 - **Token budget of the tasks**: 1,000,000 tokens for all tasks of one conversation by default, from
   250,000 to no limit. When it is used up they end early, and you are asked, aloud and on the
   screen, whether to go on with a new one. The next conversation has a new one too, unless a task

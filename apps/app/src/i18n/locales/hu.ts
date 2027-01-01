@@ -549,6 +549,8 @@ const hu: Catalog = {
   'talk.minutes': '{count} perc',
   'talk.strict': 'A kimondott igenhez szám is kell',
   'talk.strictHint': 'Művelet hanggal való engedélyezéséhez mondja: „igen”, és a hallott számot.',
+  'talk.bargeIn': 'A felolvasás megszakítása hanggal',
+  'talk.bargeInHint': 'Fülhallgatóval. Hangszórón az asszisztens magát is hallja.',
   'talk.tasks': 'Több dolog egyszerre',
   'talk.tasksHint':
     'Beszélgetés közben legfeljebb 3 feladat dolgozik a háttérben. Mindegyik kérdez, mielőtt módosít valamit; megkérdezheti, hogy áll, vagy leállíthatja. Kikapcsolva: egyszerre egy dolog.',

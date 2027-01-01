@@ -2,12 +2,32 @@
 
 ## Unreleased
 
+- `McpServersPanel(confirmClose:)`: asked before a server is switched off, its skills or apps are
+  switched off, or it is signed out, so a host can stop what is answering first.
+- **A voice task is gone on with, not started a second time.** Asked again for work that a task
+  ended short of, or is still doing, the talking model started a new task from nothing. It is now
+  told which tasks are not over with and goes on with one through `task_steer`; other work starts
+  as before, and several tasks at once stay.
+- **Spoken over, the voice dies away** instead of stopping mid-syllable: `fadeOutMs` (150,
+  `voiceFadeOutMs`; 0 stops at once) on `VoiceChatChain`, `VoiceChatGeminiLive`,
+  `ChainedTransport`, `GeminiLiveTransport`, `SpeechQueue` and `VoiceTurns`. A player or audio
+  output that can turn itself down implements `FadingSound` (`rampVolume` does it with a volume);
+  one that does not stops at once, as a device's own voice does.
+- **After an interruption the model knows where you stopped hearing and what it had not said**,
+  and goes on from there when asked to; nothing unsaid is read aloud by itself.
+  `ChatMessageView.unheard`: spoken over before any of it was heard.
+- `ChainedTransport(stopOn: VoiceStopOn.words)`: sound alone stops nothing, recognised words do.
+  **Breaking for a transport or handlers of your own**: `onTranscript` takes `over`, `onError`
+  takes `utterance`.
 - **Voice turn by turn**, the ordinary chat by voice, one turn at a time:
   `AgentChat(voiceTurns: VoiceTurnsController(...))` of `voice_screen.dart` over the engine
   `VoiceTurns` of `voice_session.dart`. A waveform button in the message box; the box is the mode's
   face (bars while you speak, a countdown before your words are sent, dots while the agent works,
-  lines while the answer is read; its height the same in all of them); the answer is read aloud,
-  speaking over it stops it, and "read up to here" / "Finish reading" are in the transcript. A
+  lines while the answer is read; its height the same in all of them); the answer is read aloud
+  with the microphone closed, its stop button ends the reading, and "read up to here" / "Finish
+  reading" are in the transcript. `VoiceTurnsScreenOptions.bargeIn` (`VoiceTurnsBargeIn.off` by
+  default): `confirmed` for headphones, where your words stop the reading, `instant`, where speech
+  does. `VoiceTurns(echoTailMs:)` (600): how long after a reading its tail may still be heard. A
   spoken yes allows once, and only while one card is open: with several, each waits for its
   buttons. The conversation by voice (headphones) is as before.
 - `ChatMessageView.byVoice` and `heardUpTo`, `AgentController.run(byVoice:)` and `markHeard`: what

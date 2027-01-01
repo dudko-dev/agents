@@ -580,7 +580,8 @@ void main() {
     await h.call('c1', 'task_start', {'title': 'Notes', 'instructions': 'write notes'});
     await h.answers('On it.');
     await h.says('write prices');
-    await h.call('c2', 'task_start', {'title': 'Prices', 'instructions': 'write prices'});
+    const prices = {'title': 'Prices', 'instructions': 'write prices', 'separate': true};
+    await h.call('c2', 'task_start', prices);
     await h.answers('On it.');
     await h.says('Stop!');
     expect(states(h), ['Notes: running', 'Prices: running']);
@@ -1707,6 +1708,44 @@ void main() {
     end(c, h);
   });
 
+  test('the chain: the one that talks is told what of its answer was not heard', () async {
+    final seen = <String>[];
+    final c = await taskChat(
+      talk: (info) {
+        seen.add(info.user);
+        return {'text': 'Tea is a drink. It is made of leaves. People like it hot.'};
+      },
+    );
+    final h = Chained(c.chat, tasks: const VoiceTasksOptions());
+    h.sound.auto = false;
+    await h.voice.start();
+    await h.say('tell me about tea');
+    await until(() => h.sound.playing, 'the first sentence');
+    await h.sound.end();
+    await until(() => h.sound.playing, 'the second');
+    h.sound.part = 0.6;
+    await h.feed(true, 600);
+    await h.tick();
+    expect(seen.join('\n'), isNot(contains('stopped before it was all said')));
+    h.sound.auto = true;
+    await h.say('go on');
+    await until(() => seen.length == 2, 'the next turn');
+    expect(
+      seen[1],
+      matches(RegExp(r'The last words the person heard of it[^"]*"Tea is a drink\.')),
+    );
+    expect(seen[1], matches(RegExp(r'They did not hear the rest[^"]*"[^"]*People like it hot\.')));
+    // Its memory has it too: what was said, then what was not.
+    final remembered = (await c.remembered()).join('\n');
+    expect(remembered, matches(RegExp(r'assistant: Tea is a drink\.[\s\S]*did not hear the rest')));
+    // Told once: the answer to "go on" was heard to its end.
+    await h.tick(2000);
+    await h.say('thanks');
+    await until(() => seen.length == 3, 'the turn after');
+    expect(seen[2], isNot(contains('stopped before it was all said')));
+    end(c, h);
+  });
+
   test('guard: the chain: people who talk to each other get no task and no answer', () async {
     var talked = 0;
     final c = await taskChat(
@@ -2584,6 +2623,88 @@ void main() {
       final after = h.voice.value.tasks.firstWhere((t) => t.id == next['id']);
       expect(after.unfinished, isFalse);
       expect(voiceTaskPhaseOf(after), VoiceTaskPhase.done);
+      end(c, h);
+    },
+  );
+
+  test('guard: asked again for an unfinished task, it is gone on with, not started anew', () async {
+    var sends = false;
+    final gate = Completer<void>();
+    final (c, h) = await asTheApps(
+      announce: false,
+      tools: {
+        'mail__send': defineTool(
+          description: 'Sends a message.',
+          inputSchema: textInput,
+          execute: (input, options) async {
+            if (!sends) return 'draft created, not sent';
+            await gate.future;
+            return 'sent';
+          },
+        ),
+      },
+      done: (info) => info.user.contains('(ok): sent') ? 'done' : 'unfinished',
+    );
+    await h.says('mail Bob');
+    final id = (await h.call('c1', 'task_start', {
+      'title': 'Mail',
+      'instructions': 'mail Bob',
+    }))['id'];
+    await h.answers('On it.');
+    final note = await h.tells('I made a draft. Send it?');
+    expect(note, contains('also when they ask for it again: task_steer with its id'));
+    await h.says('mail Bob and add the report');
+    const anew = {'title': 'Send to Bob', 'instructions': 'mail Bob'};
+    final no = await h.call('c2', 'task_start', anew);
+    expect([no['ok'], no['error']], [false, 'open-tasks']);
+    expect(no['open'], [
+      {'id': id, 'title': '| Mail', 'state': 'unfinished', 'asked': '| mail Bob'},
+    ]);
+    expect(h.voice.value.tasks, hasLength(1), reason: 'nothing was started');
+    // The words are still there for it, and two parts of them in one answer make one task.
+    sends = true;
+    h.socket().call('c3', 'task_steer', {'id': id, 'message': 'mail Bob'});
+    final second = await h.call('c4', 'task_steer', {'id': id, 'message': 'add the report'});
+    expect(h.voice.value.tasks, hasLength(2));
+    final next = h.voice.value.tasks.firstWhere((t) => t.id != id);
+    expect([second['ok'], second['id']], [true, next.id], reason: '$second');
+    await h.answers('Sending.');
+    gate.complete();
+    await h.until(() => h.voice.value.tasks.last.state.wire == 'done', 'it is sent');
+    await h.tells('Sent.');
+    // Nothing is open any more: other work starts at once.
+    await h.says('look prices up');
+    const other = {'title': 'Prices', 'instructions': 'look prices up'};
+    expect((await h.call('c5', 'task_start', other))['ok'], isTrue);
+    await h.answers('On it.');
+    // What is said of the old one is for the one that went on with it.
+    await h.says('mail Bob once more');
+    final late = await h.call('c6', 'task_steer', {'id': id, 'message': 'mail Bob once more'});
+    expect([late['ok'], late['error'], late['id']], [false, 'not-running', next.id]);
+    expect(h.voice.value.tasks, hasLength(3));
+    end(c, h);
+  });
+
+  test(
+    'guard: a task that goes is not started a second time; other work says that it is',
+    () async {
+      final c = await taskChat();
+      c.hold('notes');
+      c.hold('prices');
+      final h = await liveTasks(c);
+      await h.says('write notes');
+      const notes = {'title': 'Notes', 'instructions': 'write notes'};
+      final id = (await h.call('c1', 'task_start', notes))['id'];
+      await h.answers('On it.');
+      await h.says('write notes and look prices up');
+      final again = await h.call('c2', 'task_start', notes);
+      expect(again['error'], 'open-tasks');
+      expect(again['open'], [
+        {'id': id, 'title': '| Notes', 'state': 'running', 'asked': '| write notes'},
+      ]);
+      const prices = {'title': 'Prices', 'instructions': 'look prices up', 'separate': true};
+      expect((await h.call('c3', 'task_start', prices))['ok'], isTrue);
+      expect(states(h), ['Notes: running', 'Prices: running']);
       end(c, h);
     },
   );

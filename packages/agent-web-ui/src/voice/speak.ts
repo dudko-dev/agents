@@ -6,6 +6,8 @@
  * list's Listen button are built on it.
  */
 
+import { rampDown } from './fade.js'
+
 /** Where a reading is: making its audio, playing, paused. */
 export type ReadAloudState = 'loading' | 'playing' | 'paused'
 
@@ -15,6 +17,12 @@ export interface SpeechPlayback {
   resume(): void
   /** End it now; `done` then resolves. */
   stop(): void
+  /**
+   * End it with the sound dying away over `ms`: nothing more of the text is said, and what sounds is
+   * turned down. Gives a promise that resolves once it is silent, and nothing when it stopped at
+   * once. An engine that cannot fade has none (the browser's voices): `stop` is all it has.
+   */
+  fadeOut?(ms: number): Promise<void> | undefined
   /** Resolves when the reading ends - read to the end, or stopped; rejects when it failed. */
   readonly done: Promise<void>
 }
@@ -525,6 +533,8 @@ export type SynthesizeSpeech = (
 export interface AudioLike {
   src: string
   paused: boolean
+  /** What `fadeOut` turns down; without it the sound stops at once. */
+  volume?: number
   play(): Promise<void>
   pause(): void
   onended: (() => void) | null
@@ -545,6 +555,8 @@ export interface AudioSpeakerOptions {
    * gesture. Call `speak` from the click handler for it to count.
    */
   unlock?: boolean
+  /** The timers of `fadeOut` (tests). */
+  setTimer?: (run: () => void, ms: number) => () => void
 }
 
 /** A WAV of a few samples of silence: what unlocks an audio element inside a tap. */
@@ -582,6 +594,13 @@ export const createAudioSpeaker =
       revoke: (u: string) => URL.revokeObjectURL(u),
     }
     const audio = options.createAudio?.() ?? (new Audio() as unknown as AudioLike)
+    const setTimer =
+      options.setTimer ??
+      ((run: () => void, ms: number) => {
+        const id = setTimeout(run, ms)
+        return () => clearTimeout(id)
+      })
+    let fading: { end: () => void; silent: Promise<void> } | undefined
     const controller = new AbortController()
     const pieces = splitForSpeech(text, options.maxChars ?? 2000)
     let settle!: () => void
@@ -619,7 +638,7 @@ export const createAudioSpeaker =
       else settle()
     }
     const playFrom = async (i: number) => {
-      if (over) return
+      if (over || fading) return
       if (i >= pieces.length) return end()
       onState(i === 0 || !current ? 'loading' : 'playing')
       let blob: Blob
@@ -628,7 +647,7 @@ export const createAudioSpeaker =
       } catch (err) {
         return end(err instanceof Error ? err : new Error(String(err)))
       }
-      if (over) return
+      if (over || fading) return
       // The next piece is made while this one plays.
       if (i + 1 < pieces.length) make(i + 1)
       release()
@@ -656,13 +675,13 @@ export const createAudioSpeaker =
     }
     return {
       pause: () => {
-        if (over) return
+        if (over || fading) return
         paused = true
         audio.pause()
         onState('paused')
       },
       resume: () => {
-        if (over || !paused) return
+        if (over || fading || !paused) return
         paused = false
         if (current)
           audio.play().then(
@@ -671,7 +690,26 @@ export const createAudioSpeaker =
           )
         else onState('loading')
       },
-      stop: () => end(),
+      stop: () => (fading ? fading.end() : end()),
+      fadeOut: (ms) => {
+        if (fading || over) return fading?.silent
+        let silenced!: () => void
+        const silent = new Promise<void>((resolve) => (silenced = resolve))
+        const ramp = audio.paused
+          ? undefined
+          : rampDown(audio, ms, setTimer, () => {
+              fading = undefined
+              end()
+              silenced()
+            })
+        if (!ramp) return void end()
+        // Nothing of it is made or begun any more.
+        fading = { end: ramp, silent }
+        controller.abort()
+        audio.onended = null
+        audio.onerror = null
+        return silent
+      },
       done,
     }
   }

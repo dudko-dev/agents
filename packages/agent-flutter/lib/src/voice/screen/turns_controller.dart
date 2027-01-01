@@ -93,6 +93,7 @@ class VoiceTurnsController extends ChangeNotifier implements AgentChatTurns {
     final next = create(
       VoiceTurnsChoice(
         autopilot: autopilot,
+        bargeIn: _options.bargeIn,
         send: _sender == null ? null : (words) => _sender?.call(words) ?? Future.value(false),
       ),
     );

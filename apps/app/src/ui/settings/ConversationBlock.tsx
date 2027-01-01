@@ -40,6 +40,8 @@ export interface TalkSettings {
   /** Several things at once, and the tokens they may spend together (0: no limit). */
   tasks: boolean
   taskTokens: number
+  /** Voice turn by turn: the person's voice may stop a reading (with headphones). */
+  turnsBargeIn: boolean
   /** A Google key is connected: the streamed way can work. */
   googleKey: boolean
   /** The routed speech to text and read aloud: the other way. */
@@ -327,6 +329,14 @@ export const ConversationBlock = ({ talk }: { talk: TalkSettings }) => {
             )}
           </>
         )}
+        {turns &&
+          row(
+            t('talk.bargeIn'),
+            t('talk.bargeInHint'),
+            talk.turnsBargeIn,
+            (voiceTurnsBargeIn) => onChange({ voiceTurnsBargeIn }),
+            'talk-bargein',
+          )}
       </div>
     </div>
   )

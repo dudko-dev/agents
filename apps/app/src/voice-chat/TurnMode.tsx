@@ -82,6 +82,7 @@ export const TurnMode = memo(function TurnMode({
       autopilot,
       approvals: talk.strict ? 'card' : 'voice',
       words: voiceWordsOf(t),
+      ...(choice.bargeIn ? { bargeIn: choice.bargeIn } : {}),
       silenceTimeoutMs: talk.silenceMinutes * 60_000,
       maxDurationMs: talk.maxMinutes * 60_000,
       ...(choice.send ? { send: choice.send } : {}),
@@ -110,6 +111,8 @@ export const TurnMode = memo(function TurnMode({
       maxMinutes: talk.maxMinutes,
       inSettings: true,
     },
+    // Over a loudspeaker the assistant hears itself: by voice only where the person said so.
+    bargeIn: talk.turnsBargeIn ? 'confirmed' : 'off',
     warnAutopilot: warn,
     // A stricter mode of the chat keeps its cards: nothing runs by itself then.
     showAutopilot: carries(mode),

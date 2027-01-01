@@ -8,6 +8,7 @@ import '../../l10n/labels.dart';
 import '../../theme/theme.dart';
 import '../../widgets/icons.dart';
 import '../../widgets/parts.dart';
+import '../session/turns.dart' show VoiceTurnsBargeIn;
 import 'dialog.dart';
 import 'parts.dart';
 import 'turns_options.dart';
@@ -72,7 +73,10 @@ class VoiceTurnsStartDialog extends StatelessWidget {
       onEscape: onCancel,
       words: [
         const _Heading(),
-        Text(l.t('turns.lead'), style: t.text().copyWith(height: 1.45)),
+        Text(
+          l.t(options.bargeIn == VoiceTurnsBargeIn.off ? 'turns.lead' : 'turns.leadBargeIn'),
+          style: t.text().copyWith(height: 1.45),
+        ),
         if (options.engines case final engines?)
           Container(
             key: const ValueKey('turns-engines'),
@@ -125,7 +129,10 @@ class VoiceTurnsStartDialog extends StatelessWidget {
               ],
             ),
           ),
-        Text(voiceLimitNotes(l, options.limits), style: quiet),
+        Text(
+          voiceLimitNotes(l, options.limits, headphones: options.bargeIn != VoiceTurnsBargeIn.off),
+          style: quiet,
+        ),
         if (options.warnAutopilot)
           VoiceAutopilotWarning(
             key: const ValueKey('voice-autopilot-warning'),

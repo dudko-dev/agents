@@ -2683,7 +2683,7 @@ await dispatcher.execute('task_status', {}) // the result for the model, never a
 
 | Tool | Arguments | What the model gets |
 | --- | --- | --- |
-| `task_start` | `title`, `instructions` | `{ ok, id, state }` at once. A full board: `error: 'busy'` with `running` and `waiting` |
+| `task_start` | `title`, `instructions` | `{ ok, id, state }` at once. A full board: `error: 'busy'` with `running` and `waiting`. With tasks in `openTasks`: `error: 'open-tasks'` unless `separate: true` |
 | `task_status` | `id`, or none for all | the task: `state`, `summary`, `pending` (counts), `calls`, and `trouble`, `undelivered`, `budgetExceeded` when there are any. All tasks: those going first, then the newest finished |
 | `task_steer` | `id`, `message` | whether the message was accepted, and that it is read at the task's next step, not at once |
 | `task_stop` | `id`, or `all: true` | how each task ended - stopped, or before that by itself or with a failure - and what it had already done. Still winding down after `stopWaitMs`: it says so |
@@ -2738,6 +2738,32 @@ that succeeded and that the board no longer lists; failed and unanswered ones it
 | `maxResultChars` | 2000 | the longest answer given to the model |
 | `maxTasks` | 10 | tasks in one answer; `omitted` counts the rest |
 | `stopWaitMs` | 5000 | how long `task_stop` waits for a run to end |
+| `openTasks` | none | the tasks that `task_start` must not do a second time: `() => [{ id, state?, asked? }]`, asked at each call (below) |
+
+**The same work is not started twice.** Asked again for a thing, a model tends to start a task for it
+anew, which begins from nothing. With `openTasks` the dispatcher lets the model tell the two apart: it
+names the tasks that are not over with (going, or ended short of what was asked), and `task_start`
+then answers such a call with nothing started:
+
+```ts
+createTaskDispatcher({
+  board,
+  tools,
+  openTasks: () =>
+    board
+      .list()
+      .filter((t) => !['done', 'failed', 'stopped'].includes(t.state))
+      .map((t) => ({ id: t.id })),
+})
+// task_start { title, instructions }
+// -> { ok: false, error: 'open-tasks', message, note, open: [{ id, title, state, asked? }], omitted? }
+```
+
+The model then goes on with one of them (`task_steer`) or, for other work, repeats the call with
+`separate: true`, which `task_start` takes only when `openTasks` is set. Nothing compares the words:
+the model decides. A host that knows what ended short of the request says so with
+`state: 'unfinished'`, and carries out `task_steer` on such a task by starting its continuation
+(the board's own `steer` reaches a task that goes).
 
 **News.** `subscribe(listener)` tells your code when a task `finished`, `failed`, was `stopped`,
 `needs-approval` or `needs-answer`: `{ reason, id, task, note, tool?, asked? }`, once per change.

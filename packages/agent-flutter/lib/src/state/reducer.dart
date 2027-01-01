@@ -2094,15 +2094,21 @@ Json agentStateReducer(Json state, AgentAction action) {
     case SpokenAction(:final id, :final spoken):
       final before = _l(state, 'messages');
       final messages = _mapped(before, (m) {
+        if (m['id'] != id || m['role'] != 'assistant' || isTruthy(m['pending'])) return m;
+        // Nothing of it was heard: it stays as it is, not an empty message, and the agent is told.
+        if (spoken.isEmpty) {
+          return isTruthy(m['unheard']) || m['written'] != null ? m : spread(m, {'unheard': true});
+        }
         final content = '${m['content'] ?? ''}';
-        return m['id'] == id &&
-                m['role'] == 'assistant' &&
-                !isTruthy(m['pending']) &&
-                spoken.trim().isNotEmpty &&
-                spoken.length < content.length &&
-                content.startsWith(spoken)
-            ? spread(m, {'content': spoken, 'written': m['written'] ?? content})
-            : m;
+        if (spoken.trim().isEmpty ||
+            spoken.length >= content.length ||
+            !content.startsWith(spoken)) {
+          return m;
+        }
+        return spread(without(m, const ['unheard']), {
+          'content': spoken,
+          'written': m['written'] ?? content,
+        });
       });
       return identical(messages, before) ? state : spread(state, {'messages': messages});
     case HeardAction(:final id, :final offset):

@@ -1310,9 +1310,11 @@ only, so what the agent says goes to each system's own player for raw samples:
 | Windows    | `record_windows`                                | nothing                                            | `waveOut` by `dart:ffi`                           |
 | Linux      | `parecord`                                      | PulseAudio's filter modules; PipeWire: none        | `pacat` (`pulseaudio-utils`, as for the recorder) |
 
-- **Speaking over the agent** (barge-in) stops the sound at once. Where nothing cancels the echo
-  the microphone would hear the agent and stop it: there what is heard while the agent sounds is
-  replaced by silence, `liveAudioBargeIn` is false, and a button stops the agent.
+- **Speaking over the agent** (barge-in) lets its voice die away in 150 ms, on the web, Android,
+  iOS and macOS, and with a provider's read aloud; on Windows and Linux the streamed voice stops at
+  once, as a device's own voice does everywhere. Where nothing cancels the echo the microphone
+  would hear the agent and stop it: there what is heard while the agent sounds is replaced by
+  silence, `liveAudioBargeIn` is false, and a button stops the agent.
 - **An open microphone hears, and the agent is heard.** Five seconds without a sound from the
   microphone (a phone call, another program that took it), or with a loudspeaker that stands still
   in the middle of an answer, end the session. A shorter interruption is waited out.
@@ -1346,10 +1348,13 @@ of the two is on at a time. It asks once per chat, naming what recognises speech
 before the microphone first opens the app asks, as for a conversation, who gets the sound and whom
 your messages go to, and a "no" switches the mode off.
 
-In the web build talking over the reading stops it, and the screen is kept awake where the browser
-can. On Android, iOS, macOS, Linux and Windows the microphone hears nothing while the answer is
-read (headphones on Android are the exception), so a button stops the reading; the app does not
-keep the screen on.
+While the answer is read the microphone is closed, so that a loudspeaker is not taken for you: the
+stop button ends the reading, and it listens. **Interrupt the reading by voice** (Settings → Voice,
+off by default) is for headphones: your words then stop the reading, and the words being read are
+taken for their echo and dropped. On Android, iOS, macOS, Linux and Windows the microphone hears
+nothing over the agent's sound where nothing cancels the echo (headphones on Android are the
+exception), so there a button stops the reading. The web build keeps the screen awake where the
+browser can; the others do not keep it on.
 
 It ends when you press the button again, when you open Settings or another screen over the chat,
 when you leave the app (not the web build), when a conversation starts, when the sound would go to
@@ -1404,8 +1409,8 @@ Tasks go on when the conversation ends, when another screen covers the chat or a
 read, while the app is open; they can be stopped from the list, and their questions are answered
 in the chat. On a phone they run while the system lets the app run in the background, as the
 chat's answer does. Whatever ends the chat's answers ends them too: removing a key, a server or an
-MCP server, connecting an agent on a server, a restore, Delete everything, a withdrawn consent and
-quitting.
+MCP server, switching an MCP server (or its skills or apps) off or signing out of it, connecting an
+agent on a server, a restore, Delete everything, a withdrawn consent and quitting.
 
 Before the first conversation that sends sound to a provider the app asks, naming who gets the
 sound and who reads the answers. That permission is kept in this setting, apart from the consent

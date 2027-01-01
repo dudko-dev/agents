@@ -1,4 +1,5 @@
 import type { VoiceFrame } from './endpointer.js'
+import { VOICE_FADE_OUT_MS } from './fade.js'
 import {
   createAudioSpeaker,
   type AudioLike,
@@ -73,6 +74,15 @@ export interface SpeechQueueOptions {
    * sound like a voice (default 100), so that a breath does not stop the agent. 0: loudness alone.
    */
   bargeInVoicedMs?: number
+  /**
+   * The sentence the person speaks over dies away over this long instead of stopping mid-syllable
+   * (default `VOICE_FADE_OUT_MS`, 150; 0: at once). Only a voice that can be turned down fades:
+   * `synthesize` on an element whose `volume` can be set (not on iOS), or a `speak` with `fadeOut`;
+   * the browser's own voices stop at once. `interrupt()` and `remove` always do.
+   */
+  fadeOutMs?: number
+  /** The timers of the fade (tests). */
+  setTimer?: (run: () => void, ms: number) => () => void
   /** Asked before an item starts; call `kick()` when the answer may have changed. */
   canStart?: (item: { urgent: boolean }) => boolean
   /** The agent began or stopped making sound. */
@@ -91,8 +101,11 @@ export interface SpeechQueue {
   readonly doubted: boolean
   /** Stop it as `hear` does: what was heard turned out to be words. */
   bargeIn(): void
-  /** Stop the sentence playing and drop those that wait - all but the uninterruptible. */
-  interrupt(): void
+  /**
+   * Stop the sentence playing and drop those that wait - all but the uninterruptible. `fade`: it
+   * dies away, as when spoken over.
+   */
+  interrupt(fade?: boolean): void
   /** Take items out: cut when it plays, dropped when it waits. */
   remove(...items: readonly SpeechItem[]): void
   /** Look again whether the next item may start. */
@@ -100,6 +113,8 @@ export interface SpeechQueue {
   /** Call inside the person's tap: iOS lets an element play later only then. */
   unlock(): void
   readonly speaking: boolean
+  /** The item playing now. */
+  readonly current: SpeechItem | undefined
   /** The item playing now may be spoken over. */
   readonly interruptible: boolean
   /** Something that may be spoken over plays or waits. */
@@ -140,6 +155,9 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
   if (!synthesize && !speak) throw new TypeError('createSpeechQueue needs synthesize or speak')
   const bargeInMs = options.bargeInMs ?? BARGE_IN_MS
   const bargeInVoicedMs = options.bargeInVoicedMs ?? BARGE_IN_VOICED_MS
+  const fadeOutMs = options.fadeOutMs ?? VOICE_FADE_OUT_MS
+  /** A cut sentence still dying away: nothing starts, and the agent still sounds, until it has. */
+  let dying: SpeechPlayback | undefined
   let voiced = 0
   let doubted = false
   let waiting: Item[] = []
@@ -159,6 +177,7 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
       createAudio: () =>
         (element ??= options.createAudio?.() ?? (new Audio() as unknown as QueueAudioLike)),
       objectUrl: options.objectUrl,
+      setTimer: options.setTimer,
       unlock,
     })
 
@@ -247,7 +266,7 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
     if (pumping || disposed) return
     pumping = true
     try {
-      while (!playing) {
+      while (!playing && !dying) {
         const next = waiting[0]
         if (!next || !(options.canStart?.({ urgent: !!next.options.urgent }) ?? true)) break
         if (!next.speech) {
@@ -269,10 +288,10 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
     }
     const next = waiting.find((i) => i.speech)
     if (next) prepare(next)
-    if (!playing) setSpeaking(false)
+    if (!playing && !dying) setSpeaking(false)
   }
 
-  const stopPlaying = () => {
+  const stopPlaying = (fade = false) => {
     const item = playing
     if (!item) return
     const part = playback?.part()
@@ -280,14 +299,31 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
     playing = undefined
     playback = undefined
     settle(item, 'cut', heardOf(item.text, part))
+    if (!handle) return
+    const silent = fade && fadeOutMs > 0 ? handle.fadeOut?.(fadeOutMs) : undefined
+    // `stop` of one that faded at once does nothing.
+    if (!silent) return handle.stop()
+    dying = handle
+    void silent.then(() => {
+      if (dying !== handle) return
+      dying = undefined
+      pump()
+    })
+  }
+
+  /** What still dies away is silent now. */
+  const hush = () => {
+    const handle = dying
+    dying = undefined
     handle?.stop()
   }
 
-  const interrupt = () => {
+  const interrupt = (fade = false) => {
     const stays = (i: Item) => i.options.interruptible === false
     const dropped = waiting.filter((i) => !stays(i))
     waiting = waiting.filter(stays)
-    if (playing && !stays(playing)) stopPlaying()
+    if (!fade) hush()
+    if (playing && !stays(playing)) stopPlaying(fade)
     for (const item of dropped) settle(item, 'dropped', '')
     over = 0
     voiced = 0
@@ -295,7 +331,7 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
     pump()
   }
   const bargeIn = () => {
-    interrupt()
+    interrupt(true)
     options.onBargeIn?.()
   }
 
@@ -344,7 +380,7 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
     bargeIn() {
       if (playing && playing.options.interruptible !== false) bargeIn()
     },
-    interrupt,
+    interrupt: (fade) => interrupt(fade),
     remove(...items) {
       const dropped = waiting.filter((i) => items.includes(i))
       waiting = waiting.filter((i) => !items.includes(i))
@@ -354,12 +390,15 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
     },
     kick: pump,
     unlock() {
-      if (!synthesize || disposed || playing || unlocking) return
+      if (!synthesize || disposed || playing || dying || unlocking) return
       unlocking = audioSpeaker(() => new Promise<Blob>(() => {}), true)('.', { onState: () => {} })
       unlocking.done.catch(() => {})
     },
     get speaking() {
       return speaking
+    },
+    get current() {
+      return playing
     },
     get interruptible() {
       return !!playing && playing.options.interruptible !== false
@@ -374,6 +413,7 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
       unlocking = undefined
       const dropped = waiting
       waiting = []
+      hush()
       stopPlaying()
       for (const item of dropped) settle(item, 'dropped', '')
       setSpeaking(false)

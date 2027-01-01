@@ -1,8 +1,9 @@
 // Voice turn by turn, in the ordinary chat: a port of agent-web-ui's `voice/turns.ts`
 // (`createVoiceTurns`). The microphone listens, a pause ends the phrase, after a short countdown
 // what was said goes as the person's text message, the agent works with the microphone closed, and
-// the answer is read aloud - speaking over it stops the reading. No model talks here: speech to
-// text, the chat's own run, text to speech, in strict order.
+// the answer is read aloud, with the microphone closed too unless `bargeIn` says that the person's
+// voice may stop the reading. No model talks here: speech to text, the chat's own run, text to
+// speech, in strict order.
 //
 // The listening, the recording, the echo guards and the sentence-by-sentence reading are those of
 // the chained transport; this file decides only whose turn it is. No widgets.
@@ -39,6 +40,9 @@ const voiceTurnsCountdownMs = 2000;
 /// A dictated message has pauses of its own: the phrase ends a little later than in a talk.
 const _turnEndpointer = EndpointerOptions(silenceMs: 900, minSilenceMs: 600);
 const _echoGuardMs = 250;
+
+/// With [VoiceTurnsBargeIn.off]: the wait after a reading before the microphone is opened again.
+const voiceTurnsEchoTailMs = 600;
 const _decideTimeoutMs = 4000;
 
 enum VoiceTurnsStatus {
@@ -57,11 +61,24 @@ enum VoiceTurnsStatus {
   /// A request for approval: the microphone is open for a yes or a no.
   asking,
 
-  /// The answer is read aloud; speaking stops it.
+  /// The answer is read aloud (`bargeIn`: what stops it).
   reading,
 
   /// The person writes in the message box: the microphone is closed until they send or go on.
   paused,
+}
+
+/// What the person's voice does to a reading.
+enum VoiceTurnsBargeIn {
+  /// Nothing: the microphone is closed while an answer is read, and `stopReading` ends it.
+  off,
+
+  /// Recognised words stop it. For headphones: sound alone stops nothing, and words of the
+  /// sentences being read are taken for its echo and dropped.
+  confirmed,
+
+  /// Any speech stops it at once.
+  instant,
 }
 
 enum VoiceTurnsCloseReason { stopped, silence, time, left, error }
@@ -108,6 +125,7 @@ class VoiceTurnsSnapshot {
     this.hearing = false,
     this.countdown,
     this.reading,
+    this.bargeIn,
     this.unfinished = false,
     this.waiting,
     this.approvalId,
@@ -129,6 +147,9 @@ class VoiceTurnsSnapshot {
 
   /// With `reading`.
   final VoiceTurnsReading? reading;
+
+  /// The person's voice can stop a reading ([VoiceTurns.bargeIn]); null: only `stopReading` does.
+  final VoiceTurnsBargeIn? bargeIn;
 
   /// The last answer's reading stopped before its end (`ChatMessageView.heardUpTo`).
   final bool unfinished;
@@ -155,6 +176,7 @@ class VoiceTurnsSnapshot {
       other.hearing == hearing &&
       other.countdown == countdown &&
       other.reading == reading &&
+      other.bargeIn == bargeIn &&
       other.unfinished == unfinished &&
       other.waiting == waiting &&
       other.approvalId == approvalId &&
@@ -170,6 +192,7 @@ class VoiceTurnsSnapshot {
     hearing,
     countdown,
     reading,
+    bargeIn,
     unfinished,
     waiting,
     approvalId,
@@ -227,6 +250,32 @@ bool isOwnReading(String said, String read) {
   return false;
 }
 
+final _digit = RegExp(r'\p{N}', unicode: true);
+
+/// The same word as an echo may give it back: another form, or a short one with an ending.
+bool _isEchoWord(String a, String b) {
+  if (isSameWord(a, b)) return true;
+  if (_digit.hasMatch('$a$b')) return false;
+  final (short, long) = a.length < b.length ? (a, b) : (b, a);
+  return short.length == 3 && long.startsWith(short) && long.length - short.length < 3;
+}
+
+/// The tolerant test of [VoiceTurnsBargeIn.confirmed], against the sentences being read: a
+/// recognizer gives an echo back with other endings and with words of its own, so half of the
+/// words found there is enough. It takes half of all the words and half of the telling ones: the
+/// little words any sentence has are not enough by themselves, and one telling word does not claim
+/// a phrase.
+bool isReadingEcho(String said, String read) {
+  final heard = wordsOf(said);
+  final text = wordsOf(read);
+  bool half(List<VoiceWord> words) {
+    final found = words.where((h) => text.any((t) => _isEchoWord(t.word, h.word))).length;
+    return found > 0 && found * 2 >= words.length;
+  }
+
+  return half(heard) && half(heard.where((w) => w.telling).toList());
+}
+
 class _Segment {
   _Segment(this.text);
   final String text;
@@ -241,6 +290,14 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
   /// [input]: the microphone (its detector and `record`); a [PausableVoiceDetector] lets it go
   /// while the agent works. [transcribe] is the speech-to-text call, [lang] the person's language
   /// (BCP-47). [synthesize] with [createPlayer], or [speak], reads the answers.
+  ///
+  /// [bargeIn]: what the person's voice does to a reading (default: nothing - the microphone is
+  /// closed while an answer is read, as while the agent works). [echoTailMs]: how long after a
+  /// reading its tail (the loudspeaker's, the room's) may still be heard: with
+  /// [VoiceTurnsBargeIn.off] the microphone opens after it; with [VoiceTurnsBargeIn.confirmed]
+  /// what begins within it is judged as heard over the reading. [bargeInMs] with
+  /// [VoiceTurnsBargeIn.instant]: speech this long stops a reading, which dies away over
+  /// [fadeOutMs] when the person's voice stops it.
   ///
   /// [countdownMs]: the wait before a phrase is sent. [autopilot]: the calls the agent asks about
   /// run without a question, as in a conversation (off by default). [approvals]:
@@ -273,6 +330,9 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     this.speak,
     this.bargeInMs = bargeInAfterMs,
     this.bargeInVoicedMs = bargeInAfterVoicedMs,
+    this.bargeIn = VoiceTurnsBargeIn.off,
+    this.echoTailMs = voiceTurnsEchoTailMs,
+    this.fadeOutMs = voiceFadeOutMs,
     this.now = voiceNow,
     this.setTimer = voiceTimer,
   }) : _wantsAutopilot = autopilot;
@@ -298,6 +358,9 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
   final SpeakText? speak;
   final num bargeInMs;
   final num bargeInVoicedMs;
+  final VoiceTurnsBargeIn bargeIn;
+  final num echoTailMs;
+  final num fadeOutMs;
   final num Function() now;
   final VoiceSetTimer setTimer;
 
@@ -316,6 +379,15 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
   var _due = false;
   VoiceTurnsReading? _reading;
   var _readingText = '';
+
+  /// Completes once the last reading's place is marked.
+  Future<void> _marked = Future.value();
+
+  /// When the last reading's sound ended.
+  num _soundEnded = double.negativeInfinity;
+
+  /// The microphone waits out that sound's tail ([VoiceTurnsBargeIn.off]).
+  void Function()? _opening;
   VoiceTurnsWaiting? _waiting;
   String? _asked;
   var _autopilot = false;
@@ -371,6 +443,7 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
       seconds: _seconds,
       countdown: countdown == null ? null : (ms: countdownMs, secondsLeft: countdown.secondsLeft),
       reading: _reading,
+      bargeIn: _on && bargeIn != VoiceTurnsBargeIn.off ? bargeIn : null,
       unfinished: _on && _lastAnswer()?.heardUpTo != null,
       waiting: _waiting,
       approvalId: _asked,
@@ -413,14 +486,30 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
 
   // ── the microphone ──
 
+  void _stopOpening() {
+    _opening?.call();
+    _opening = null;
+  }
+
   void _mute() {
+    _stopOpening();
     _transport?.mute(true).ignore();
     _talking.clear();
-    _overReading.clear();
+    // (`_overReading` stays: a recognition still going is judged when it comes.)
     _partial = '';
   }
 
   Future<void> _unmute() async {
+    _stopOpening();
+    // With nothing heard over a reading, its tail is not heard either: the microphone waits.
+    final wait = bargeIn == VoiceTurnsBargeIn.off ? _soundEnded + echoTailMs - now() : 0;
+    if (wait > 0) {
+      _opening = setTimer(() {
+        _opening = null;
+        unawaited(_unmute());
+      }, wait);
+      return;
+    }
     final mine = _session;
     try {
       await _transport?.mute(false);
@@ -511,10 +600,12 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
   ChatMessageView? _lastAnswer() =>
       chat.value.messages.reversed.where((m) => m.role == 'assistant').firstOrNull;
 
-  void _stopSound() {
+  /// [fade]: the person's words stop it, so it dies away ([fadeOutMs]).
+  void _stopSound([bool fade = false]) {
     if (_reading == null) return;
     _reading = null;
-    _transport?.interrupt();
+    _soundEnded = now();
+    _transport?.interrupt(fade: fade);
   }
 
   Future<void> _read(String messageId, int from, bool byVoice) async {
@@ -522,7 +613,11 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     final content = message?.content ?? '';
     final text = from < content.length ? content.substring(from) : '';
     final over = _transport;
-    if (over == null || message == null || speakableText(text).trim().isEmpty) return _listen();
+    // Nothing to say: a reading that goes on is left as it is, and its microphone with it.
+    if (over == null || message == null || speakableText(text).trim().isEmpty) {
+      if (_reading == null) _listen();
+      return;
+    }
     _stopSound();
     _stopCountdown();
     final mine = VoiceTurnsReading(messageId: messageId, from: from, byVoice: byVoice);
@@ -530,21 +625,27 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     _reading = mine;
     _readingText = speakableText(text);
     _seen.add(messageId);
+    if (bargeIn == VoiceTurnsBargeIn.off) _mute();
     _to(VoiceTurnsStatus.reading);
-    await _unmute();
-    if (!identical(_reading, mine)) return;
-    chat.markHeard(messageId, null);
-    final result = await over.say(text);
-    // Where it stopped is kept, whatever stopped it.
-    if (!result.completed) {
-      chat.markHeard(
-        messageId,
-        resumeOffset(content, from + result.spoken.length),
-        sessionId: sessionId,
-      );
+    if (bargeIn != VoiceTurnsBargeIn.off) {
+      await _unmute();
+      if (!identical(_reading, mine)) return;
     }
+    chat.markHeard(messageId, null);
+    final marked = _marked = over.say(text).then((result) {
+      // Where it stopped is kept, whatever stopped it.
+      if (!result.completed) {
+        chat.markHeard(
+          messageId,
+          resumeOffset(content, from + result.spoken.length),
+          sessionId: sessionId,
+        );
+      }
+    });
+    await marked;
     if (!identical(_reading, mine)) return;
     _reading = null;
+    _soundEnded = now();
     _listen();
   }
 
@@ -686,29 +787,39 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
 
   // ── what was heard ──
 
-  void _heard(String text) {
+  /// [interrupting]: these words are what stops the reading going on
+  /// ([VoiceTurnsBargeIn.confirmed]).
+  void _heard(String text, bool interrupting) {
+    // The answer whose reading these words stop, or the last one where its reading stopped.
     final answer = _lastAnswer();
+    final unfinished = interrupting
+        ? _reading?.messageId
+        : answer?.heardUpTo != null
+        ? answer!.id
+        : null;
     if (isVoicePhrase(text, words.stopPhrases)) {
-      _stopSound();
+      _stopSound(true);
       _stopCountdown();
       _segments = [];
       return _listen();
     }
     final segment = _Segment(text);
     _segments.add(segment);
-    if (answer != null && answer.heardUpTo != null) {
+    if (unfinished != null) {
       final mine = _session;
       segment.intent = chat
           .decide(turnIntentQuestion(text), signal: _decisions.signal, timeoutMs: _decideTimeoutMs)
           .then<String?>((v) => v, onError: (Object _) => null)
-          .then((intent) {
+          .then((intent) async {
+            // The place of the reading these words stopped.
+            await _marked;
             segment.intent = null;
             if (mine != _session || !_segments.contains(segment)) return;
             if (intent == 'finish' || intent == 'stop') {
               _segments.remove(segment);
               if (_segments.isEmpty) {
                 _stopCountdown();
-                if (intent == 'finish') return _finish(answer.id, true);
+                if (intent == 'finish') return _finish(unfinished, true);
                 return _listen();
               }
             }
@@ -722,9 +833,13 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     if (_status == VoiceTurnsStatus.listening ||
         _status == VoiceTurnsStatus.countdown ||
         _status == VoiceTurnsStatus.reading) {
-      // Heard just before the reading was to sound: it does not sound over what is to be sent.
-      _stopSound();
+      // Said over the reading, or heard just before it was to sound: it does not sound over what
+      // is to be sent. A reading stopped so leaves the microphone open: the countdown is held by
+      // speaking.
+      final stopped = _reading != null;
+      _stopSound(true);
       _startCountdown();
+      if (stopped) unawaited(_unmute());
     } else {
       _publish();
     }
@@ -737,6 +852,17 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     if (message == null || from == null) return;
     if (_status == VoiceTurnsStatus.paused) _status = VoiceTurnsStatus.listening;
     unawaited(_read(message.id, from, byVoice));
+  }
+
+  /// Whether what was heard over a reading ([read], [near] its sentences then) is the reading.
+  bool _isOwn(String said, String read, String? near) {
+    if (bargeIn != VoiceTurnsBargeIn.confirmed || near == null) return isOwnReading(said, read);
+    // "Stop" must stop: it is the reading's only where the very word is being read.
+    if (isVoicePhrase(said, words.stopPhrases)) {
+      final text = {for (final w in wordsOf(near)) w.word};
+      return wordsOf(said).every((w) => text.contains(w.word));
+    }
+    return isOwnReading(said, read) || isReadingEcho(said, near);
   }
 
   // ── the chat ──
@@ -795,6 +921,7 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     _status = VoiceTurnsStatus.off;
     _closed = (reason: reason, error: error);
     _stopCountdown();
+    _stopOpening();
     _silence?.call();
     _ending?.call();
     _ticking?.call();
@@ -837,6 +964,7 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     _closed = null;
     _problem = null;
     _seconds = 0;
+    _soundEnded = double.negativeInfinity;
     _startedAt = now();
     _decisions = AbortController();
     _handled.clear();
@@ -882,6 +1010,8 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
       speak: speak,
       bargeInMs: bargeInMs,
       bargeInVoicedMs: bargeInVoicedMs,
+      stopOn: bargeIn == VoiceTurnsBargeIn.confirmed ? VoiceStopOn.words : VoiceStopOn.sound,
+      fadeOutMs: fadeOutMs,
       lang: lang,
       endpointer: endpointer ?? _turnEndpointer,
       openingGuardMs: openingGuardMs,
@@ -965,7 +1095,7 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     _listen();
   }
 
-  /// Stop the reading; where it stopped is kept.
+  /// Stop the reading; where it stopped is kept. The microphone then listens.
   void stopReading() {
     if (_status != VoiceTurnsStatus.reading) return;
     _stopSound();
@@ -1042,7 +1172,9 @@ class _Handlers extends VoiceTransportHandlers {
   @override
   void onUtteranceStart({required String id, required VoiceSource source, required num agoMs}) {
     t._talking.add(id);
-    if (t._reading != null) t._overReading[id] = t._readingText;
+    final tail =
+        t.bargeIn == VoiceTurnsBargeIn.confirmed && t.now() - agoMs < t._soundEnded + t.echoTailMs;
+    if (t._reading != null || tail) t._overReading[id] = t._readingText;
     t._problem = null;
     t._approvals?.utteranceStarted(id: id, source: source, at: t.now() - agoMs);
     if (t._status == VoiceTurnsStatus.countdown) {
@@ -1063,19 +1195,25 @@ class _Handlers extends VoiceTransportHandlers {
   }
 
   @override
-  void onTranscript(String id, String raw, {bool incomplete = false}) {
+  void onTranscript(String id, String raw, {bool incomplete = false, String? over}) {
     t._talking.remove(id);
     t._partial = '';
-    final over = t._overReading.remove(id);
+    final read = t._overReading.remove(id);
     // Its own voice through the loudspeaker is nobody's message.
-    final text = over != null && isOwnReading(raw, over) ? '' : raw.trim();
+    final text = read != null && t._isOwn(raw, read, over) ? '' : raw.trim();
     // A yes or a no belongs to the request; nothing said meanwhile becomes a message.
     if (t._status == VoiceTurnsStatus.asking) {
       t._approvals?.utteranceEnded(id, text, incomplete: incomplete);
       return t._publish();
     }
     t._approvals?.utteranceEnded(id, '');
-    if (text.isNotEmpty && t._status != VoiceTurnsStatus.paused) return t._heard(text);
+    final interrupting =
+        t.bargeIn == VoiceTurnsBargeIn.confirmed &&
+        t._status == VoiceTurnsStatus.reading &&
+        read != null;
+    if (text.isNotEmpty && t._status != VoiceTurnsStatus.paused) {
+      return t._heard(text, interrupting);
+    }
     if (t._status == VoiceTurnsStatus.listening && t._segments.isNotEmpty) {
       return t._startCountdown();
     }
@@ -1101,13 +1239,15 @@ class _Handlers extends VoiceTransportHandlers {
   void onReconnecting(bool reconnecting) {}
 
   @override
-  void onError(Object error, {required bool fatal}) {
+  void onError(Object error, {required bool fatal, String? utterance}) {
     if (fatal) {
       t._end(VoiceTurnsCloseReason.error, error);
       return;
     }
-    t._problem = t._reading != null ? VoiceTurnsProblem.speech : VoiceTurnsProblem.transcribe;
-    if (t._reading != null) t._transport?.interrupt();
+    // A recognition that failed says nothing of a reading: it goes on.
+    final speech = utterance == null && t._reading != null;
+    t._problem = speech ? VoiceTurnsProblem.speech : VoiceTurnsProblem.transcribe;
+    if (speech) t._transport?.interrupt();
     t._publish();
   }
 }

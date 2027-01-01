@@ -211,7 +211,7 @@ const shot = async (page: Page, name: string) => {
 // The pictures are a phone's (a finger's sizes), with the page moving as it does for a person.
 if (RENDERS) test.use({ deviceScaleFactor: 2, isMobile: true, hasTouch: true, motion: true })
 
-test('a phrase is sent as a message after the countdown, the answer is read, speaking stops it, and the rest is read from there', async ({
+test('a phrase is sent as a message after the countdown, the answer is read, the person’s words stop it, and the rest is read from there', async ({
   page,
 }) => {
   const gemini = await open(page)
@@ -219,12 +219,19 @@ test('a phrase is sent as a message after the countdown, the answer is read, spe
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('tab', { name: 'Voice' }).click()
   await page.getByRole('switch', { name: 'A Listen button on each answer' }).click()
+  // Off unless turned on: over a loudspeaker the assistant would hear itself.
+  const byVoice = page.getByRole('switch', { name: 'Interrupt the reading by voice' })
+  await expect(byVoice).not.toBeChecked()
+  await byVoice.click()
+  await expect(byVoice).toBeChecked()
   await page.getByRole('button', { name: 'Back to the chat' }).click()
 
   await mode(page).click()
   await expect(dialog(page)).toContainText('Recognition: Google AI')
   await expect(dialog(page)).toContainText('Voice: ')
   await expect(dialog(page)).toContainText('Autopilot will be on for this mode')
+  await expect(dialog(page)).toContainText('Speak to interrupt the reading')
+  await expect(dialog(page)).toContainText('more reliably with headphones')
   await shot(page, '01-start')
   await page.waitForTimeout(800)
   await dialog(page).getByRole('button', { name: 'Start', exact: true }).click()
@@ -296,6 +303,36 @@ test('a phrase is sent as a message after the countdown, the answer is read, spe
   await mode(page).click()
   await expect(page.locator('.awr-face')).toHaveCount(0)
   await expect.poll(() => live(page)).toBe(0)
+})
+
+test('by default nothing is heard over the reading: the stop button ends it', async ({ page }) => {
+  await open(page)
+  await mode(page).click()
+  await expect(dialog(page)).toContainText('the stop button ends the reading')
+  await expect(dialog(page)).not.toContainText('headphones')
+  await shot(page, '12-start-closed')
+  await page.waitForTimeout(800)
+  await dialog(page).getByRole('button', { name: 'Start', exact: true }).click()
+  await expect(title(page)).toHaveText('Listening')
+  await page.waitForTimeout(700)
+
+  await say(page, 'plan my trip')
+  await expect(title(page)).toHaveText('Reading the answer')
+  await expect(page.locator('.awr-face__hint')).toHaveText('Press stop to interrupt')
+  await expect.poll(() => live(page), 'no microphone').toBe(0)
+  await say(page, 'wait')
+  await page.waitForTimeout(2500)
+  await expect(title(page)).toHaveText('Reading the answer')
+  await shot(page, '13-reading-closed')
+  // Nobody recorded it, so nobody writes it down.
+  phrases = []
+
+  await page.locator('.awr-face__slot').getByRole('button', { name: 'Stop reading' }).click()
+  await expect(title(page)).toHaveText('Listening')
+  await expect(page.locator('.awr-readmark')).toHaveText('read up to here')
+  await expect.poll(() => live(page)).toBeGreaterThan(0)
+  await page.waitForTimeout(2600)
+  await expect(page.locator('.awr-msg--user')).toHaveCount(1)
 })
 
 test('tapping the message box pauses; the waveform button ends it; a request for approval is asked by voice', async ({

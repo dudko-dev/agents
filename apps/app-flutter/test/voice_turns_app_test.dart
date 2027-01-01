@@ -20,6 +20,7 @@ import 'package:dudko_agent_app/voice_chat/turns.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_flutter/voice_screen.dart';
 import 'package:dudko_agent_flutter/voice_session.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -35,8 +36,11 @@ const _question = 'What is the capital of France?';
 
 /// A voice that has said everything at once.
 class _Said implements SpeechPlayback {
+  /// A sentence that goes on until this completes.
+  static Completer<void>? hold;
+
   @override
-  Future<void> get done async {}
+  Future<void> get done => hold?.future ?? Future.value();
   @override
   void pause() {}
   @override
@@ -74,7 +78,9 @@ class _Setup {
   Completer<bool>? hold;
   var autopilot = false;
   var strict = false;
+  var bargeIn = false;
   var canSpeak = true;
+  final reading = <bool Function()>[];
   final asks = <String>[];
   final saved = <Map<String, Object?>>[];
   final said = <String>[];
@@ -96,6 +102,7 @@ TurnMode _mode(AgentController chat, _Setup s) => TurnMode(
       approvalMode: 'ask-writes',
       tasks: false,
       taskTokens: 0,
+      turnsBargeIn: s.bargeIn,
     ),
     save: (patch) {
       s.saved.add(patch);
@@ -124,7 +131,7 @@ TurnMode _mode(AgentController chat, _Setup s) => TurnMode(
       return s.allowRun;
     },
     audio: (reading, onProblem) => (
-      input: turnsInput(audio: PausableFakeAudio.new, reading: reading),
+      input: turnsInput(audio: PausableFakeAudio.new, reading: (s.reading..add(reading)).last),
       transcribe: (_, {required lang, required signal}) async => _question,
       synthesize: null,
       createPlayer: null,
@@ -272,6 +279,62 @@ void main() {
     addTearDown(strict.dispose);
     expect(strict.approvals, VoiceTurnsApprovals.card);
   });
+
+  test('barge-in is off until switched on, and then the mode hears over a reading', () async {
+    final (:mode, chat: _, :setup) = await _unit();
+    VoiceTurns made() {
+      final options = mode.screen.options;
+      final turns = options.create!(VoiceTurnsChoice(bargeIn: options.bargeIn));
+      addTearDown(turns.dispose);
+      return turns;
+    }
+
+    expect(mode.screen.options.bargeIn, VoiceTurnsBargeIn.off);
+    expect(made().bargeIn, VoiceTurnsBargeIn.off);
+    setup.bargeIn = true;
+    mode.refresh();
+    expect(mode.screen.options.bargeIn, VoiceTurnsBargeIn.confirmed);
+    expect(made().bargeIn, VoiceTurnsBargeIn.confirmed);
+  });
+
+  for (final bargeIn in [false, true]) {
+    test('what silences the microphone over a reading, barge-in ${bargeIn ? 'on' : 'off'}: '
+        'always on Android, whose microphone knows of headphones', () async {
+      final speech = Completer<void>();
+      final setup = _Setup()..bargeIn = bargeIn;
+      final (:mode, chat: _, setup: _) = await _unit(setup);
+      mode.screen.options = VoiceTurnsScreenOptions(
+        create: mode.screen.options.create,
+        bargeIn: mode.screen.options.bargeIn,
+        consentKey: mode.screen.options.consentKey,
+        confirm: false,
+      );
+      _Said.hold = speech;
+      addTearDown(() {
+        _Said.hold = null;
+        if (!speech.isCompleted) speech.complete();
+      });
+      mode.screen.toggle();
+      await _until(() => _status(mode) == VoiceTurnsStatus.listening);
+      final mic = FakeLiveAudio.listening.single;
+      await mic.hear(500, loud: false);
+      await mic.hear(700, loud: true);
+      await mic.hear(1500, loud: false);
+      await _until(() => _status(mode) == VoiceTurnsStatus.reading);
+      // What the microphone is told of the reading, by which it silences what it hears (on
+      // Android only without headphones).
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      for (final platform in [TargetPlatform.android, TargetPlatform.macOS]) {
+        debugDefaultTargetPlatformOverride = platform;
+        expect(
+          setup.reading.last(),
+          platform == TargetPlatform.android || !bargeIn,
+          reason: platform.name,
+        );
+      }
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
 
   test('no recognition: no engine, the button says what is missing; no voice: no button', () async {
     final (:mode, chat: _, :setup) = await _unit();
