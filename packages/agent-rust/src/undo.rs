@@ -26,7 +26,7 @@ use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::panic::AssertUnwindSafe;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 use tokio::sync::watch;
@@ -300,6 +300,8 @@ struct Limits {
 struct Budget {
     limits: Limits,
     chars: AtomicUsize,
+    /// Changes kept so far by all tasks of the desk: what tells which change came later.
+    order: AtomicU64,
 }
 
 impl Budget {
@@ -388,6 +390,8 @@ struct Change {
     undo: UndoFn,
     /// Its number among the changes of the task, from 1.
     n: u64,
+    /// The same among the changes of all tasks of the desk.
+    order: u64,
 }
 
 struct Fixed {
@@ -545,6 +549,27 @@ impl Journal {
         }
     }
 
+    /// Whether a later change of another task still holds this thing: what looks as before now
+    /// may be that change's doing, and undoing it brings this one back. A setting and an app
+    /// action tell of this themselves (their names here are labels).
+    fn changed_later(&self, order: u64, item: &TaskUndoItem) -> bool {
+        if matches!(item.kind, TaskUndoKind::Setting | TaskUndoKind::Action) {
+            return false;
+        }
+        let Some(desk) = self.desk.upgrade() else {
+            return false;
+        };
+        desk.all()
+            .iter()
+            .filter(|other| !std::ptr::eq(Arc::as_ptr(other), self))
+            .any(|other| {
+                let st = other.state.lock().unwrap();
+                st.changes
+                    .iter()
+                    .any(|c| c.order > order && c.item == *item)
+            })
+    }
+
     fn bump(&self) {
         self.ended.send_modify(|n| *n = n.wrapping_add(1));
     }
@@ -596,7 +621,7 @@ impl Journal {
         let mut unavailable = vec![];
         let mut failed = vec![];
         for n in order {
-            let (item, undo) = {
+            let (item, made, undo) = {
                 let mut st = self.state.lock().unwrap();
                 // Let go of meanwhile (expired, forgotten).
                 let Some(c) = st.changes.iter().find(|c| c.n == n) else {
@@ -607,19 +632,23 @@ impl Journal {
                 if busy.contains(&c.item) || st.gone.contains(&c.item) {
                     continue;
                 }
-                let found = (c.item.clone(), c.undo.clone());
+                let found = (c.item.clone(), c.order, c.undo.clone());
                 st.putting = Some(n);
                 found
             };
             let how = AssertUnwindSafe(async { undo().await })
                 .catch_unwind()
                 .await;
+            // What looks as before only because of a later task is not final: the version
+            // stays, and a later undo judges it again.
+            let held =
+                matches!(how, Ok(Ok(UndoOutcome::Already))) && self.changed_later(made, &item);
             let mut st = self.state.lock().unwrap();
             st.putting = None;
             let (list, back) = match how {
                 Ok(Ok(UndoOutcome::Undone)) => (&mut undone, Some(true)),
-                Ok(Ok(UndoOutcome::Already)) => (&mut already, Some(false)),
-                Ok(Ok(UndoOutcome::Changed)) => (&mut changed, None),
+                Ok(Ok(UndoOutcome::Already)) if !held => (&mut already, Some(false)),
+                Ok(Ok(UndoOutcome::Already | UndoOutcome::Changed)) => (&mut changed, None),
                 Ok(Ok(UndoOutcome::Unavailable)) => (&mut unavailable, None),
                 Ok(Err(_)) | Err(_) => (&mut failed, None),
             };
@@ -736,6 +765,7 @@ impl CallUndo {
                 at: Instant::now(),
                 undo,
                 n,
+                order: journal.budget.order.fetch_add(1, Ordering::SeqCst),
             });
             drop(st);
             drop(call);
@@ -959,6 +989,7 @@ pub fn create_undo_desk(options: TaskUndoOptions) -> Result<UndoDesk> {
         budget: Arc::new(Budget {
             limits,
             chars: AtomicUsize::new(0),
+            order: AtomicU64::new(0),
         }),
         journals: Mutex::default(),
         watching: AtomicBool::new(false),
@@ -1554,6 +1585,56 @@ mod tests {
             render_task_undo(&third),
             "Nothing more was put back. An earlier undo had put back 1 change: not touched again."
         );
+    }
+
+    /// A change of `name` whose way back answers `outcome`, counting how often it is asked.
+    fn answers(
+        kind: TaskUndoKind,
+        name: &str,
+        outcome: UndoOutcome,
+        asked: &Arc<AtomicU32>,
+    ) -> UndoableChange {
+        let asked = asked.clone();
+        UndoableChange::new(kind, name, 1, move || {
+            asked.fetch_add(1, Ordering::SeqCst);
+            async move { Ok(outcome) }
+        })
+    }
+
+    #[tokio::test]
+    async fn guard_only_another_tasks_later_change_of_the_thing_holds_it() {
+        use TaskUndoKind::{Action, File, Lesson, Other, Setting};
+        // What the later change is of, whether another task made it, and how often the earlier
+        // one, found as before, is asked about by two undos: once is final.
+        for (kind, later_name, another, times) in [
+            (File, "x", true, 2),
+            (Lesson, "x", true, 2),
+            (Other, "x", true, 2),
+            (Setting, "x", true, 1),
+            (Action, "x", true, 1),
+            (File, "y", true, 1),
+            (File, "x", false, 1),
+        ] {
+            let desk = desk(Default::default());
+            let first = desk.open("a");
+            let second = desk.open("b");
+            let asked = Arc::new(AtomicU32::new(0));
+            let quiet = Arc::new(AtomicU32::new(0));
+            call(&first, answers(kind, "x", UndoOutcome::Already, &asked)).unwrap();
+            let later = if another { &second } else { &first };
+            call(
+                later,
+                answers(kind, later_name, UndoOutcome::Changed, &quiet),
+            )
+            .unwrap();
+            desk.undo("a", None).await.unwrap();
+            desk.undo("a", None).await.unwrap();
+            assert_eq!(
+                asked.load(Ordering::SeqCst),
+                times,
+                "{kind:?} {later_name} {another}"
+            );
+        }
     }
 
     #[tokio::test]

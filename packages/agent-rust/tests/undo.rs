@@ -871,6 +871,44 @@ async fn guard_a_file_that_cannot_be_read_is_not_called_undoable() {
 }
 
 #[tokio::test]
+async fn guard_what_looks_as_before_only_by_a_later_task_is_judged_again() {
+    let (vfs, _) = workspace();
+    put(&vfs, "/w.txt", "before").await;
+    let desk = desk();
+    // The first task makes a file and rewrites one; the second takes both back by hand.
+    let made = vec![write("/f.txt", "new"), write("/w.txt", "after")];
+    task(&desk, "first", &vfs, made).await;
+    let back = vec![delete("/f.txt"), write("/w.txt", "before")];
+    task(&desk, "second", &vfs, back).await;
+    let report = undo(&desk, "first").await;
+    assert_eq!(names(&report.changed), ["/w.txt", "/f.txt"]);
+    assert!(report.already.is_empty(), "{report:?}");
+    let plan = desk.undoable("first").unwrap();
+    assert_eq!(names(&plan.items), ["/w.txt", "/f.txt"]);
+
+    undo(&desk, "second").await;
+    assert_eq!(text_of(&vfs, "/f.txt").await.as_deref(), Some("new"));
+    assert_eq!(text_of(&vfs, "/w.txt").await.as_deref(), Some("after"));
+    let report = undo(&desk, "first").await;
+    assert_eq!(names(&report.undone), ["/w.txt", "/f.txt"]);
+    assert_eq!(text_of(&vfs, "/f.txt").await, None);
+    assert_eq!(text_of(&vfs, "/w.txt").await.as_deref(), Some("before"));
+}
+
+#[tokio::test]
+async fn guard_an_earlier_tasks_change_holds_nothing_of_a_later_one() {
+    let (vfs, _) = workspace();
+    let desk = desk();
+    task(&desk, "first", &vfs, vec![write("/f.txt", "one")]).await;
+    task(&desk, "second", &vfs, vec![write("/f.txt", "two")]).await;
+    // The person puts the words back themselves.
+    put(&vfs, "/f.txt", "one").await;
+    let report = undo(&desk, "second").await;
+    assert_eq!(names(&report.already), ["/f.txt"]);
+    assert!(desk.undoable("second").unwrap().items.is_empty(), "final");
+}
+
+#[tokio::test]
 async fn guard_a_call_the_person_refused_is_not_on_the_journal() {
     let (_server, mut config) = scripted(vec![("send", json!({}))], Arc::default()).await;
     config.tools.insert("send".into(), host_tool(false));

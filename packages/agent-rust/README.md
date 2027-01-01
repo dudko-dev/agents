@@ -1414,11 +1414,13 @@ changes, the last first. The task is closed: it changes nothing more, and a run 
 afterwards is cancelled. The report is built from what was found and done, by no model: `undone`,
 `already` (as before), `partly` (some of a thing's changes went back and others did not: it is
 neither as before the task nor as the task left it), `changed` (not as the task left it - changed
-since by the person or another task, or the task's write failed: left as it is), `busy` (a call of
-the task is still changing it, or wrote to it after the plan was read: left alone, ask again),
-`unavailable`, `failed` (another `undo` tries again), `lost` (no earlier version kept: the thing is
-left as it is, and an older version of it is not put in its place), `irreversible`, and `before`
-(changes an earlier undo put back, not touched again). `render_task_undo` says it in English.
+since by the person or another task, or the task's write failed: left as it is. What looks as
+before only because a later task changed it is `changed` too, and is judged again once that task is
+undone), `busy` (a call of the task is still changing it, or wrote to it after the plan was read:
+left alone, ask again), `unavailable`, `failed` (another `undo` tries again), `lost` (no earlier
+version kept: the thing is left as it is, and an older version of it is not put in its place),
+`irreversible`, and `before` (changes an earlier undo put back, not touched again).
+`render_task_undo` says it in English.
 
 **Limits.** In memory only: after a restart nothing can be undone. 8 000 000 characters of saved
 versions a task, 24 000 000 in all, 200 changes a task, 24 hours (`TaskUndoOptions`);
