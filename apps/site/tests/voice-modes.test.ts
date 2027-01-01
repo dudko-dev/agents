@@ -24,7 +24,7 @@ test("the words on the message box are the mode's own labels", () => {
     'Speak. I send it after a pause',
     'Say “finish reading” to hear the rest',
     'The microphone is closed until the answer',
-    'Speak to interrupt',
+    'Press stop to interrupt',
     'Heard “finish reading”',
     'Send now',
     'Cancel',
