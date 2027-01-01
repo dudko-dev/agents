@@ -467,6 +467,14 @@ Neither one keeps sound: the chat holds what was said as text.
 | With autopilot off | each request is asked aloud; `approvals.read` lets a spoken reply answer | a spoken yes allows once, a spoken no declines |
 | A press only | `approvals.strict: 'button-only'`, or no `approvals.read`; always for a skill | `approvals: 'card'`; always for a skill, an app or a change of the app |
 
+One option of both lets a host narrow this; it widens nothing, and by default it is off.
+`needsPress(request)`: `true` and only a press of the request's card allows it, with autopilot on
+or off. A conversation still asks it aloud, says that it is answered on the screen and takes a
+spoken no; turn by turn leaves it to its card. A function that throws keeps the press. Use it
+where a sound that is not the person's - a page, a video - must never answer.
+
+A card shows every argument of a call with its line breaks kept; aloud it is said in one line.
+
 With autopilot on some things are still asked: a change of the app's settings, an app's own call, a
 server's skill, an explicit rule and a read the chat asks about. A chat set stricter than asking
 about writes (`approvalMode`) keeps asking. A conversation with `announce: true` says an action

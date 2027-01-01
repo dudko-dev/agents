@@ -3,12 +3,14 @@
 // webview only draws the chat. The theme follows VS Code's (`webview.css` maps the chat's
 // `--awr-*` tokens to the editor's colours).
 import '@dudko.dev/agent-web-element'
+import type { SpeakText } from '@dudko.dev/agent-web-ui'
 import { createBridgeFetch } from '../bridge.ts'
 import { REVIEW_COMMAND, REVIEW_DESCRIPTION } from '../review-command.ts'
 import { BRIDGE_BASE_URL, hostMessageOf, type WebviewMessage } from '../protocol.ts'
 import { testRunView } from '../test-run.ts'
 import { createSetupUi } from './setup-ui.ts'
 import { createChatsUi } from './chats-ui.ts'
+import { createReadAloud } from './read-aloud.ts'
 import { isThinkingSetting, thinkingLevelsFor, thinkingSettingOf } from '../thinking.ts'
 import { applyVscodeTheme } from './theme.ts'
 
@@ -158,6 +160,26 @@ const sharing = () => ({ extra: () => editorContext })
 /** The chat's language. */
 let chatLang = 'en'
 
+/** The Listen button under the answers: this computer's voices, or the provider's. */
+const readAloud = createReadAloud(
+  (message) => vscode.postMessage(message),
+  () => setup.state(),
+  () => followReadAloud(),
+)
+/** What reads now, as last given to the chat (set again only when it changed). */
+let shownSpeak: SpeakText | undefined
+/** The element's other options: the Thinking chip, and read aloud when something can read. */
+const optionsOf = () => {
+  shownSpeak = readAloud.speaker()
+  return {
+    showThinking: true,
+    ...(shownSpeak ? { readAloud: { speak: shownSpeak, lang: chatLang } } : {}),
+  }
+}
+const followReadAloud = (): void => {
+  if (chat && readAloud.speaker() !== shownSpeak) chat.options = optionsOf()
+}
+
 /** One `<dd-agent-chat>` on the gateway through the bridge, on the session given. */
 const makeChat = (sessionId: string | undefined): ChatElement => {
   const el = document.createElement('dd-agent-chat') as ChatElement
@@ -174,7 +196,7 @@ const makeChat = (sessionId: string | undefined): ChatElement => {
   el.composer = composerOf()
   // The Thinking chip under the message box (the element's own, off unless asked for): the
   // levels before the level (a level not offered is ignored), both before `backend`.
-  el.options = { showThinking: true }
+  el.options = optionsOf()
   const t = thinkingOf()
   el.thinkingLevels = t.levels
   el.thinking = t.level
@@ -235,6 +257,7 @@ const mount = (lang: string, sessionId: string | undefined): void => {
   // The quick model switch follows the host's setup (⚙ → Models changes it too), and so does the
   // Thinking chip (the setting, and the levels of the chat's provider).
   setup.onChange(() => {
+    followReadAloud()
     followThinking()
     const next = JSON.stringify(setup.quickModel() ?? null)
     if (next === shownQuick || !chat) return
@@ -262,6 +285,8 @@ window.addEventListener('message', (event: MessageEvent<unknown>) => {
     startNewChat()
   } else if (message.type === 'chats') {
     chats.receive(message)
+  } else if (message.type === 'speech') {
+    readAloud.receive(message)
   } else if (message.type === 'open-chat') {
     if (chat) chat.session = message.sessionId
     chats.setCurrent(message.sessionId)

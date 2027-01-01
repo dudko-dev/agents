@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The card of a voice conversation keeps the line breaks of what a call is given: code and text of
+  several lines were shown as one line. What is said aloud is unchanged.
+
 ## 0.10.0
 
 - `McpServersPanel(confirmClose:)`: asked before a server is switched off, its skills or apps are

@@ -556,12 +556,16 @@ const pl: Catalog = {
   'talk.max': 'Najdłuższa rozmowa',
   'talk.minutes': '{count} min',
   'talk.strict': 'Do „tak” na głos potrzebna liczba',
-  'talk.strictHint': 'Aby zezwolić na działanie głosem, powiedz „tak” i usłyszaną liczbę.',
+  'talk.strictHint':
+    'W rozmowie powiedz „tak” i usłyszaną liczbę; w trybie Na zmianę zezwala tylko przycisk.',
+  'talk.needsPress': 'Na to zezwala tylko przycisk: „tak” na głos nie wystarczy.',
   'talk.bargeIn': 'Przerywanie czytania głosem',
   'talk.bargeInHint': 'W słuchawkach. Przez głośnik asystent słyszy sam siebie.',
   'talk.tasks': 'Kilka rzeczy naraz',
   'talk.tasksHint':
     'Do 3 zadań działa w tle podczas rozmowy. Każde pyta, zanim coś zmieni; możesz zapytać, jak idzie, albo je zatrzymać. Wyłączone: jedna rzecz naraz.',
+  'talk.tasksHintOne':
+    'Zadania działają w tle podczas rozmowy, po jednym: pozostałe czekają na swoją kolej. Każde pyta, zanim coś zmieni; możesz zapytać, jak idzie, albo je zatrzymać.',
   'talk.taskTokens': 'Budżet tokenów zadań',
   'talk.taskTokensHint':
     'Na wszystkie zadania jednej rozmowy razem. Gdy się wyczerpie, pojawi się pytanie, czy kontynuować.',

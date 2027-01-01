@@ -519,6 +519,41 @@ test('guard: strict "button-only": no spoken yes allows; a spoken no and the but
   assert.equal(no.result()?.decision, 'deny')
 })
 
+test('guard: a request’s own strictness makes the conversation’s stricter, never looser', async () => {
+  for (const [conversation, own, expected] of [
+    ['off', 'button-only', 'button-only'],
+    ['code', 'button-only', 'button-only'],
+    ['button-only', 'off', 'button-only'],
+    ['button-only', undefined, 'button-only'],
+    ['code', 'off', 'code'],
+    ['off', undefined, 'off'],
+  ] as const) {
+    const h = setup({ strict: conversation })
+    void h.approvals.request({
+      id: 'a',
+      question: ({ code }) => `Send? Say yes ${code ?? ''}`,
+      ...(own ? { strict: own } : {}),
+    })
+    assert.equal(h.approvals.pending?.strict, expected, `${conversation} + ${own}`)
+  }
+})
+
+test('guard: no spoken yes allows a request that is button-only by itself', async () => {
+  for (const [reply, decision] of [
+    ['yes', undefined],
+    ['no', 'deny'],
+  ] as const) {
+    const h = setup()
+    let result: VoiceApprovalResult | undefined
+    void h.approvals
+      .request({ id: 'a', question: 'Type the password?', strict: 'button-only' })
+      .then((r) => (result = r))
+    await h.ask()
+    await h.hear(reply)
+    assert.equal(result?.decision, decision, reply)
+  }
+})
+
 test('without a reader nothing spoken is an answer', async () => {
   const h = setup({ read: undefined })
   h.request()

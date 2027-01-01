@@ -7,10 +7,12 @@ import {
   BRIDGE_LIMITS,
   CONTEXT_VALUE_CHARS,
   SETUP_KEY_CHARS,
+  SPEECH_AUDIO_MAX_CHARS,
   bridgePathOf,
   hostMessageOf,
   webviewMessageOf,
 } from '../src/protocol.ts'
+import { SPEAK_MAX_CHARS } from '../src/setup-names.ts'
 
 const fetchMsg = (over: Record<string, unknown> = {}) => ({
   type: 'fetch',
@@ -351,4 +353,45 @@ test('guard: chats and MCP messages - ids and names from a closed set, the comma
     hostMessageOf({ type: 'mcp', servers: [{ ...server, file: 42 }], skipped: [] }),
     undefined,
   )
+})
+
+test('guard: speak messages are checked both ways', () => {
+  assert.deepEqual(webviewMessageOf({ type: 'speak', id: 'a1', text: 'line\none' }), {
+    type: 'speak',
+    id: 'a1',
+    text: 'line\none',
+  })
+  for (const bad of [
+    { type: 'speak', id: '../a', text: 'x' },
+    { type: 'speak', id: 'a1', text: '' },
+    { type: 'speak', id: 'a1', text: 5 },
+    { type: 'speak', id: 'a1', text: 'a\0b' },
+    { type: 'speak', id: 'a1', text: 'x'.repeat(SPEAK_MAX_CHARS + 1) },
+    { type: 'speak-cancel', id: '' },
+  ]) {
+    assert.equal(webviewMessageOf(bad), undefined, JSON.stringify(bad).slice(0, 60))
+  }
+  // The page cannot name a provider, a model or a voice.
+  assert.deepEqual(
+    webviewMessageOf({ type: 'speak', id: 'a1', text: 'x', provider: 'openai', model: 'm' }),
+    { type: 'speak', id: 'a1', text: 'x' },
+  )
+  assert.deepEqual(
+    hostMessageOf({ type: 'speech', id: 'a1', audio: 'AAAA', mediaType: 'audio/mpeg' }),
+    { type: 'speech', id: 'a1', audio: 'AAAA', mediaType: 'audio/mpeg' },
+  )
+  assert.equal(hostMessageOf({ type: 'speech', id: 'a1', error: 'e'.repeat(900) })?.type, 'speech')
+  for (const bad of [
+    { type: 'speech', id: 'a1' },
+    { type: 'speech', id: 'a1', audio: 'AAAA', mediaType: 'text/html' },
+    { type: 'speech', id: 'a1', audio: '<svg>', mediaType: 'audio/mpeg' },
+    {
+      type: 'speech',
+      id: 'a1',
+      audio: 'A'.repeat(SPEECH_AUDIO_MAX_CHARS + 1),
+      mediaType: 'audio/wav',
+    },
+  ]) {
+    assert.equal(hostMessageOf(bad), undefined, bad.mediaType)
+  }
 })

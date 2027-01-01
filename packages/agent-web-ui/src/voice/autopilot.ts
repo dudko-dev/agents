@@ -26,13 +26,44 @@ export interface VoiceAutopilotContext {
   earlier: boolean
   /** Announce what cannot be undone before it runs (default false). */
   announce?: boolean
+  /** The request takes a press of its card: nothing but a person answers it (default false). */
+  needsPress?: boolean
+}
+
+/**
+ * What a host narrows of a voice mode's own answering of requests (`createVoiceChat`,
+ * `createVoiceTurns`). It widens nothing; without it nothing changes.
+ */
+export interface VoiceApprovalLimits {
+  /**
+   * `true` (or a throw): only a press of its card allows this request - no spoken yes, no
+   * autopilot. In a conversation it is still asked aloud and a spoken no refuses it; turn by turn
+   * leaves it to its card. For what a sound that is not the person's must never answer.
+   */
+  needsPress?: (request: ApprovalView) => boolean
+}
+
+/** `needsPress` of a request; a host's function that throws keeps the press. */
+export const voiceNeedsPress = (limits: VoiceApprovalLimits, request: ApprovalView): boolean => {
+  try {
+    return limits.needsPress?.(request) === true
+  } catch {
+    return true
+  }
 }
 
 export const voiceAutopilotStep = (
   request: ApprovalView,
-  { autopilot, mode, undoable, earlier, announce = false }: VoiceAutopilotContext,
+  {
+    autopilot,
+    mode,
+    undoable,
+    earlier,
+    announce = false,
+    needsPress = false,
+  }: VoiceAutopilotContext,
 ): VoiceAutopilotStep => {
-  if (!autopilot || earlier) return 'ask'
+  if (!autopilot || earlier || needsPress) return 'ask'
   if (mode !== 'autopilot' && mode !== 'ask-writes') return 'ask'
   // A change of the app, an app's own call, a server's skill, an explicit rule, code under a
   // server's skill, a tool outside what a schedule's run was allowed: each is a person's to

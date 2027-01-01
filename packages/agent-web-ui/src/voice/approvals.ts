@@ -53,6 +53,11 @@ export interface VoiceApprovalRequest {
   question: string | ((context: { attempt: number; code?: string }) => string)
   /** Everything about it, for a screen: the question says it short. */
   detail?: string
+  /**
+   * How this one request is answered, where it is stricter than the conversation's `strict`
+   * (`'button-only'`: no spoken yes allows it, a spoken no still refuses). It never loosens it.
+   */
+  strict?: VoiceApprovalStrictness
 }
 
 export type VoiceApprovalReason =
@@ -213,7 +218,13 @@ export const createVoiceApprovals = (
   options: VoiceApprovalOptions,
   deps: VoiceApprovalsDeps,
 ): VoiceApprovals => {
-  const strict = options.strict ?? 'off'
+  const ranks: readonly VoiceApprovalStrictness[] = ['off', 'code', 'button-only']
+  /** The conversation's strictness, or the request's where that is stricter. */
+  const strictOf = (request: VoiceApprovalRequest): VoiceApprovalStrictness => {
+    const own = request.strict ?? 'off'
+    const all = options.strict ?? 'off'
+    return ranks.indexOf(own) > ranks.indexOf(all) ? own : all
+  }
   const timeoutMs = options.timeoutMs ?? VOICE_APPROVAL_TIMEOUT_MS
   const maxAsks = Math.max(1, options.maxAsks ?? VOICE_APPROVAL_MAX_ASKS)
   const echoGuardMs = Math.max(0, options.echoGuardMs ?? VOICE_APPROVAL_ECHO_GUARD_MS)
@@ -230,7 +241,7 @@ export const createVoiceApprovals = (
       question: c.question,
       ...(c.request.detail ? { detail: c.request.detail } : {}),
       attempt: c.attempt,
-      strict,
+      strict: strictOf(c.request),
       waiting: c.askedAt !== undefined,
     }
   const changed = () => deps.onChange?.(pendingOf(current))
@@ -285,7 +296,7 @@ export const createVoiceApprovals = (
     c.said = []
     c.incomplete = false
     c.version++
-    if (strict === 'code') {
+    if (strictOf(c.request) === 'code') {
       const last = c.code
       do c.code = (options.createCode ?? randomCode)()
       while (!options.createCode && c.code === last)
@@ -363,6 +374,7 @@ export const createVoiceApprovals = (
       }
       return
     }
+    const strict = strictOf(c.request)
     if (verdict === 'allow' && strict === 'button-only') return
     // "Send it" may have been "don't send it": asked again.
     if (verdict === 'allow' && !c.incomplete && (strict !== 'code' || saysCode(reply, c.code!)))
