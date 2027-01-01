@@ -340,9 +340,9 @@ class ApprovalEvents {
 }
 
 /// Run the gate for one call. Completes when the call may proceed; throws [ToolDeniedError]
-/// otherwise. [canUndo] is asked only when a person is: the request then says `undoable`, and true
-/// comes back when that request was allowed.
-Future<bool> gateToolCall(
+/// otherwise. [canUndo] is asked only when a person is: the request then says `undoable`, and
+/// [allowedUndoable] is told when that request was allowed.
+Future<void> gateToolCall(
   ApprovalState state, {
   required String toolName,
   required Object? input,
@@ -358,6 +358,7 @@ Future<bool> gateToolCall(
   ToolChangeView? change,
   CallConsent? call,
   FutureOr<bool> Function()? canUndo,
+  void Function()? allowedUndoable,
   required ApprovalEvents events,
   AbortSignal? signal,
 }) async {
@@ -376,7 +377,7 @@ Future<bool> gateToolCall(
   // A call the tool refuses anyway is left to it: a question about it would promise it.
   if (permission == ToolPermission.allow ||
       (permission == ToolPermission.ask && (call?.refused ?? false))) {
-    return false;
+    return;
   }
   // Asked only because the run acts on an MCP server's skill: the request says which.
   final bySkill =
@@ -472,7 +473,7 @@ Future<bool> gateToolCall(
     automatic: false,
   );
   if (!decision.approved) throw ToolDeniedError(decision.reason);
-  return undoable;
+  if (undoable) allowedUndoable?.call();
 }
 
 /// Put a question no policy answers to `onRequest`, under the same `timeoutMs` and events as a tool

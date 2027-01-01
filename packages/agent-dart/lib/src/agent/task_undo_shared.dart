@@ -101,10 +101,11 @@ abstract interface class UndoRecord {
 
 /// Whether saved versions of this many characters fit now.
 abstract interface class UndoRoom {
-  /// [of]: what they are the way back of. A thing with a version that was let go takes no more, a
-  /// change that goes on from the last one is judged by what the two hold together, and one whose
-  /// [UndoSubject.inverse] the run's rules refuse cannot be undone.
-  bool fits(int size, [UndoSubject? of]);
+  /// [of]: what they are the way back of - the same kind and name (or key) as the change that will
+  /// be recorded. A thing with a version that was let go takes no more, a change that goes on from
+  /// the last one is judged by what the two hold together, and one whose [UndoSubject.inverse] the
+  /// run's rules refuse cannot be undone.
+  bool fits(int size, UndoSubject of);
 }
 
 /// What a tool marked with [withUndo] reports its changes to (`toolUndoOf(options)`).
@@ -162,6 +163,7 @@ class TaskUndoPlan {
     required this.irreversible,
     required this.lost,
     required this.denied,
+    this.partly = const [],
     required this.upTo,
   });
 
@@ -180,6 +182,10 @@ class TaskUndoPlan {
   /// Things the rules do not let it put back.
   final List<TaskUndoItem> denied;
 
+  /// Of [items]: those it can put back only in part, because the rules keep an earlier change of
+  /// them. A card says "only in part" of these.
+  final List<TaskUndoItem> partly;
+
   /// How far the journal had got: an undo given the plan takes back nothing newer.
   final int upTo;
 
@@ -189,6 +195,7 @@ class TaskUndoPlan {
     'irreversible': [for (final i in irreversible) i.toJson()],
     'lost': [for (final i in lost) i.toJson()],
     'denied': [for (final i in denied) i.toJson()],
+    if (partly.isNotEmpty) 'partly': [for (final i in partly) i.toJson()],
     'upTo': upTo,
   };
 }
@@ -287,7 +294,7 @@ class TaskUndone {
 abstract interface class TaskUndoJournal implements UndoRoom {
   /// [denies]: the tools the run's rules refuse - a way back that takes one of them is none.
   @override
-  bool fits(int size, [UndoSubject? of, bool Function(String tool)? denies]);
+  bool fits(int size, UndoSubject of, [bool Function(String tool)? denies]);
 
   /// A call that may change something is about to run. [declared]: it tells of what it changes (a
   /// tool marked with [withUndo], a change of the app with a way back). Throws once an undo of the
@@ -540,25 +547,23 @@ class UndoDesk {
   ({UndoableChange? joined, _Change? replaced, int size, List<String?> needs})? _place(
     _Journal j,
     int size,
-    UndoSubject? of,
+    UndoSubject of,
   ) {
     _sweep();
     if (j.closed || j.forgotten || size < 0) return null;
     UndoableChange? joined;
     _Change? replaced;
-    if (of != null) {
-      final id = _keyOf(of);
-      // With a version of the thing that is not kept, no later one is a way back.
-      if (j.gone.contains(id) || j.awaiting.any((r) => r.id == id)) return null;
-      final join = of.join;
-      if (join != null) {
-        for (final last in j.changes.reversed) {
-          if (last.id != id) continue;
-          final way = last.way;
-          if (last.settled && way != null) joined = join(way);
-          if (joined != null) replaced = last;
-          break;
-        }
+    final id = _keyOf(of);
+    // With a version of the thing that is not kept, no later one is a way back.
+    if (j.gone.contains(id) || j.awaiting.any((r) => r.id == id)) return null;
+    final join = of.join;
+    if (join != null) {
+      for (final last in j.changes.reversed) {
+        if (last.id != id) continue;
+        final way = last.way;
+        if (last.settled && way != null) joined = join(way);
+        if (joined != null) replaced = last;
+        break;
       }
     }
     final holds = joined?.size ?? size;
@@ -572,11 +577,11 @@ class UndoDesk {
       joined: joined,
       replaced: replaced,
       size: holds,
-      needs: [(joined ?? of)?.inverse, ...?replaced?.tools],
+      needs: [(joined ?? of).inverse, ...?replaced?.tools],
     );
   }
 
-  bool _fits(_Journal j, int size, UndoSubject? of, bool Function(String tool)? denies) {
+  bool _fits(_Journal j, int size, UndoSubject of, bool Function(String tool)? denies) {
     final kept = _place(j, size, of);
     return kept != null &&
         !(denies != null && kept.needs.any((tool) => tool != null && denies(tool)));
@@ -594,12 +599,19 @@ class UndoDesk {
             other.changes.any((c) => c.order > change.order && c.id == change.id),
       );
 
-  /// The things of the journal the rules refuse to put back.
-  Set<String> _refusedIn(_Journal j, bool Function(String tool)? denies) => {
-    if (denies != null)
-      for (final c in j.changes)
-        if (c.tools.any(denies)) c.id,
-  };
+  /// The changes the rules do not let it put back: one that takes a refused tool, and every
+  /// earlier one of its thing, which can only be reached through it. Later ones go back.
+  Set<_Change> _refusedIn(_Journal j, bool Function(String tool)? denies) {
+    final refused = <_Change>{};
+    if (denies == null) return refused;
+    final blocked = <String>{};
+    for (final change in j.changes.reversed) {
+      if (!blocked.contains(change.id) && !change.tools.any(denies)) continue;
+      blocked.add(change.id);
+      refused.add(change);
+    }
+    return refused;
+  }
 
   List<TaskUndoIrreversible> _fixedOf(_Journal j, String? Function(String tool) label) {
     final by = <String?, TaskUndoIrreversible>{};
@@ -654,7 +666,7 @@ class UndoDesk {
     final refused = _refusedIn(j, denies);
     for (final change in j.changes.reversed.toList()) {
       if (held.contains(change.id)) continue;
-      if (refused.contains(change.id)) {
+      if (refused.contains(change)) {
         denied.add(change.item);
         continue;
       }
@@ -695,14 +707,16 @@ class UndoDesk {
         if (told.add(_keyOf(item))) item,
     ];
     final worse = {
-      for (final i in [...busy, ...failed, ...changed, ...unavailable, ...j.lost]) _keyOf(i),
+      for (final i in [...busy, ...failed, ...changed, ...unavailable, ...denied, ...j.lost])
+        _keyOf(i),
     };
     final partly = pick(undone.where((item) => worse.contains(_keyOf(item))));
     final stillBusy = pick(busy);
-    final notAllowed = pick(denied);
+    // Before what the rules keep: an error or a change since is not hidden by a refusal.
     final didFail = pick(failed);
     final wasChanged = pick(changed);
     final gone = pick(unavailable);
+    final notAllowed = pick(denied);
     final lost = pick(j.lost);
     return TaskUndoReport(
       undone: _shown(pick(undone)),
@@ -750,13 +764,18 @@ class UndoDesk {
         if (!waiting.contains(c.id)) c,
     ];
     final refused = _refusedIn(j, denies);
-    final offered = newest.where((c) => !refused.contains(c.id));
+    final offered = newest.where((c) => !refused.contains(c)).toList();
+    final kept = newest.where(refused.contains).toList();
+    final reached = {for (final c in offered) c.id};
+    final held = {for (final c in kept) c.id};
     return TaskUndoPlan(
       items: _shown(_once(offered.map((c) => c.item))),
       tools: {for (final c in offered) ...c.tools}.toList(),
       irreversible: _fixedOf(j, label),
       lost: _shown(_once(j.lost)),
-      denied: _shown(_once(newest.where((c) => refused.contains(c.id)).map((c) => c.item))),
+      // A thing with changes on both sides is told of once: as put back only in part.
+      denied: _shown(_once(kept.where((c) => !reached.contains(c.id)).map((c) => c.item))),
+      partly: _shown(_once(offered.where((c) => held.contains(c.id)).map((c) => c.item))),
       upTo: j.recorded,
     );
   }
@@ -815,7 +834,7 @@ class _TaskJournal implements TaskUndoJournal {
   final _Journal _journal;
 
   @override
-  bool fits(int size, [UndoSubject? of, bool Function(String tool)? denies]) =>
+  bool fits(int size, UndoSubject of, [bool Function(String tool)? denies]) =>
       _desk._fits(_journal, size, of, denies);
 
   @override
@@ -874,7 +893,7 @@ class _JournalCall implements ToolUndoCall {
   }
 
   @override
-  bool fits(int size, [UndoSubject? of]) => _desk._fits(_journal, size, of, null);
+  bool fits(int size, UndoSubject of) => _desk._fits(_journal, size, of, null);
 
   void _doubt() {
     if (_doubted) return;
@@ -991,7 +1010,7 @@ String renderTaskUndo(TaskUndoReport report) {
     if (undone.isNotEmpty) 'Put back as before the task: ${_plural(undone.length, 'thing')}.',
     if (already.isNotEmpty) 'As before the task already: ${_plural(already.length, 'thing')}.',
     if (partly.isNotEmpty)
-      'Put back only in part, so not as it was before the task (the rest had been changed since, or could not be put back): ${_plural(partly.length, 'thing')}.',
+      'Put back only in part, so not as it was before the task (the rest had been changed since, is not allowed by the rules here, or could not be put back): ${_plural(partly.length, 'thing')}.',
     if (changed.isNotEmpty)
       'Not put back, because it is not as the task left it (changed since, or its write failed): ${_plural(changed.length, 'thing')}, left as it is now.',
     if (busy.isNotEmpty)

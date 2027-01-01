@@ -329,13 +329,14 @@ const _maxRefusals = 3;
 Map<String, Object?> _unchanged(String reason) => {'changed': false, 'reason': reason};
 
 typedef _ChangeGate =
-    Future<bool> Function(
+    Future<void> Function(
       Object? input,
       ToolChangeView? change,
       AbortSignal? signal,
       String toolCallId,
       // The way back; null: the change cannot be undone.
       UndoableChange? back,
+      void Function() allowedUndoable,
     );
 
 /// The `execute` of a tool that is asked every time: check, ask, apply. The answer to a refusal is
@@ -367,7 +368,7 @@ ToolExecute _consented(
   // The gate's refusal as a result; null when the person allowed it.
   Future<Object?> refused(ToolChangeView? change, [UndoableChange? back]) async {
     try {
-      told = await gate(input, change, options.abortSignal, options.toolCallId, back);
+      await gate(input, change, options.abortSignal, options.toolCallId, back, () => told = true);
       return null;
     } on ToolDeniedError catch (err) {
       if (stopped()) rethrow;
@@ -436,13 +437,13 @@ ToolExecute _consented(
 class _MountedRoom implements UndoRoom, MountedFileNames {
   _MountedRoom(this._fits, this.fileTools);
 
-  final bool Function(int size, UndoSubject? of) _fits;
+  final bool Function(int size, UndoSubject of) _fits;
 
   @override
   final ({String? write, String? delete}) fileTools;
 
   @override
-  bool fits(int size, [UndoSubject? of]) => _fits(size, of);
+  bool fits(int size, UndoSubject of) => _fits(size, of);
 }
 
 class _MountedUndo extends _MountedRoom implements ToolUndo {
@@ -585,7 +586,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
     return (vfs == null ? null : fileNames[vfs]) ?? (write: null, delete: null);
   }
 
-  Future<bool> gate(
+  Future<void> gate(
     String toolName,
     Object? input,
     bool readOnly, {
@@ -600,6 +601,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
     CallConsent? call,
     // The caller tells the journal of what it changes: without that nothing is called undoable.
     bool records = false,
+    void Function()? allowedUndoable,
   }) {
     final journal = readOnly || !records ? null : o.control?.undo;
     // A way back that takes a tool the rules refuse is none.
@@ -618,7 +620,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
       } else {
         final check = undoCheckOf(tools[toolName]);
         if (check != null) {
-          bool fits(int size, UndoSubject? of) => journal.fits(size, of, denies);
+          bool fits(int size, UndoSubject of) => journal.fits(size, of, denies);
           final names = fileToolsOf(tools[toolName]);
           canUndo = () => check(input, _MountedRoom(fits, names));
         }
@@ -640,6 +642,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
       change: change,
       call: call,
       canUndo: canUndo,
+      allowedUndoable: allowedUndoable,
       events: approvalEvents,
       signal: signal ?? o.signal,
     );
@@ -665,7 +668,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
           name,
           readOnly,
           consent,
-          (input, change, signal, toolCallId, back) => gate(
+          (input, change, signal, toolCallId, back, allowedUndoable) => gate(
             name,
             input,
             readOnly,
@@ -675,6 +678,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
             change: change,
             back: back,
             records: true,
+            allowedUndoable: allowedUndoable,
           ),
           refusals,
         ),
@@ -730,7 +734,17 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
             approveSite: approveSite,
             approveRecorded: kept == null
                 ? null
-                : (toolName, toolInput, ro) => gate(toolName, toolInput, ro, records: true),
+                : (toolName, toolInput, ro) async {
+                    var told = false;
+                    await gate(
+                      toolName,
+                      toolInput,
+                      ro,
+                      records: true,
+                      allowedUndoable: () => told = true,
+                    );
+                    return told;
+                  },
             undo: kept == null ? null : _MountedUndo(kept, fileToolsOf(t)),
           );
           final forTool = options.withRun(agentRun);
@@ -769,6 +783,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
           mcpSkills: t.codeExecution ? o.mcpSkills?.call() : null,
         );
         if (permission == ToolPermission.allow || (site?.covered ?? false)) return run();
+        var told = false;
         return gate(
           name,
           input,
@@ -779,7 +794,8 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
           codeExecution: t.codeExecution,
           call: own,
           records: true,
-        ).then(run);
+          allowedUndoable: () => told = true,
+        ).then((_) => run(told));
       }
 
       final consentOfSite = builtin ? null : siteConsentOf(t);

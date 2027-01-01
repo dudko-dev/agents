@@ -813,11 +813,17 @@ final rename = withUndo(
       return 'renamed';
     },
   ),
-  (input, room) => room.fits(1000),
+  // The same kind and name as the change it will record, and its `inverse` if it has one.
+  (input, room) =>
+      room.fits(1000, UndoSubject(kind: 'other', name: 'card ${(input as Map)['id']}')),
 );
 ```
 
-The mark is a promise: a change the tool makes and does not record is taken as not made.
+The mark is a promise: a change the tool makes and does not record is taken as not made. Ask
+`fits` about the thing itself - the `kind` and `name` (or `key`) you will record, with the `inverse`
+you will pass: a thing whose earlier version is not kept takes no later one, and a rule may refuse
+what putting it back takes. Asked about anything else, a call can be announced undoable and then
+refused.
 
 **Say what came of it.** `record` answers with an `UndoRecord`, whose `settle(UndoMade.made |
 notMade | unknown)` takes the first word. A change that was not made is dropped. One that may or may
@@ -835,7 +841,11 @@ the `tool.approval-requested` event) is `true` when it can be undone, and absent
 also when the earlier version does not fit the limits, when an earlier version of the same thing was
 not kept (it did not fit, expired, or was the 201st), and when putting it back takes a tool that the
 rules refuse. A lesson whose `SKILL.md` a person added their own lines to cannot be put back word for
-word, so a change of it is not undoable either. A host that runs some writes without asking because
+word, so a change of it is not undoable either. Nor is a new or a forgotten lesson of a `SkillStore`
+of your own: taking it back means `remove` (or a `save` that brings everything back), and what your
+`remove` takes with a lesson cannot be known - a store whose `remove` takes only what `save` wrote,
+and whose `save` brings a removed lesson back whole, says so by implementing
+`RemovesOnlyWhatItSaved`. Writing over a lesson removes nothing and is undoable with any store. A host that runs some writes without asking because
 they can be taken back decides by this field. A call that was allowed as undoable and no longer can
 be by the time it runs fails with nothing done. In a task that keeps undo, a setting whose earlier
 value its own rules would refuse now is not said to be undoable, and neither is an app action whose
@@ -845,8 +855,10 @@ task's to take away. An action that turns out to be done by the time the person 
 **The answer** (`TaskUndoReport`) is built from what was found and done, by no model: `undone`,
 `already` (as before), `partly` (some of a thing's changes went back and others did not: it is
 neither as before the task nor as the task left it), `changed` (not as the task left it - changed
-since by the person or another task, or the task's write failed: left as it is. What looks as before
-only because a later task changed it is `changed` too, and is judged again once that task is undone),
+since by the person or another task, or the task's write failed: left as it is. A file that no longer
+holds what the task left is `changed` even where it looks as it did before the task. What looks as
+before only because a later task changed it is `changed` too, and is judged again once that task is
+undone),
 `busy` (a call of the task is still changing it, because its tool does not heed the stop, or wrote to
 it after the plan was read: left alone, ask again), `denied` (putting it back takes a tool that the
 rules refuse: left as it is), `unavailable`, `failed` (another `undo` tries again), `lost` (there is
@@ -863,11 +875,23 @@ Where it is not known whether it happened (the state cannot be read), it is repo
 nothing written in between - a long file written in parts - are kept as one way back: the version
 before the first, compared with what the task left last.
 
+**Which file is which.** A file is its path in its workspace. Two `VirtualFileSystem` objects are
+one workspace only where that is certain: both `VirtualFileSystem` itself over the same
+`MemoryVfsStore` and namespace, neither class extended. Every other pair - a subclass, a store of
+your own or of another package, even the same one - is two: where the two hold one file all the same,
+a task's undo finds it changed by another and leaves it. Make one `VirtualFileSystem` per workspace
+and hand that one to every agent. Changes and undos of one path run one at a time across all file
+systems over the same store object and namespace.
+
+Lessons have no such turn: two tasks that save one lesson at the very same moment can each keep the
+version from before both, and undoing one then takes the other's words with it.
+
 A setting is told by its value and by the agent's own writes of it: one that a later task has set is
 not taken back by an earlier one, even to the same value. An app action is the latest run's: only the
 last run of it with the same input is taken back. The program keeps that history, whichever
 `createHostSettings` call made the tools, and `HostSettings.undo` (the "Undo" under an answer) counts
-in it when it had something to write. It waits for no write of a task. While a task keeps versions, a
+in it when it had something to write, over the latest write that had returned. It waits for no write
+of a task. While a task keeps versions, a
 write of a setting and a task's undo of it run one after the other. The person picking that same value
 again in the app looks no different, so it is taken back with the task.
 
@@ -879,7 +903,10 @@ that is still going. Saved versions are in no event, log, checkpoint, model requ
 (`board.undo(id, board.undoable(id))`), so that nothing written after that is taken back unseen. It
 knows no rules either: a host with `deny` rules passes them to both, as `bool denies(String tool)` -
 `board.undoable(id, denies)` lists what they keep in `plan.denied`, and `board.undo(id, plan, denies)`
-leaves those as they are (the dispatcher does this itself).
+leaves those as they are (the dispatcher does this itself). A rule keeps back the change that takes
+the refused tool and the earlier ones of the same thing; later ones go back. Such a thing is in
+`plan.items` and in `plan.partly` - say "only in part" of it on your card - and in the report's
+`partly`.
 
 ### `task_undo` for the dispatcher
 
@@ -910,8 +937,8 @@ is what tells one turn from the next: without it nothing is undone. Then the cha
 apply, as to any change: the strictest of what `task_undo`, each tool whose change is taken back
 and each tool whose kind of change putting it back makes need (a file that `run_js` wrote needs
 `fs_write` too, and deleting a file that the task created needs `fs_delete`). What a `deny` rule
-refuses is left as it is and reported as `denied`; the rest is put back, and when all of it is refused
-nothing is done. A setting or an action of the app is asked about every time, on autopilot too, as
+refuses is left as it is and reported as `denied` (as `partly` where later changes of the same thing
+went back); the rest is put back, and when all of it is refused nothing is done. A setting or an action of the app is asked about every time, on autopilot too, as
 making the change was. If a task does not end within `stopWaitMs`, nothing is undone and the model is
 told to say so. A refusal after the task was stopped for the undo says that it was stopped. Without
 `undo` the dispatcher has no such tool and its prompt is unchanged.
@@ -1159,6 +1186,11 @@ Every feature of the browser core is here, or has an analogue below.
   time the board or its journal is used (a timer would keep a command-line program running for as
   long as a version is held), so it may stay in memory longer; it is never used past its age. A
   board that is thrown away takes its versions with it: there is nothing to dispose.
+- **Undo tells of a thing once**: one the rules keep back only in part is in the report's `partly`
+  (and in the plan's `partly`, which the browser core's plan has no field for), not in `denied` as
+  well; an error or a change since is told rather than the refusal. A file that does not hold what
+  the task left is never reported as "as before already", and whether two file systems are one is
+  decided as above ("Which file is which").
 - **Undo keeps a digest of what a change left**, not its text, for a file and a lesson: only the
   version before takes room under `maxTaskChars` and `maxChars`.
 - **`plan.thought-delta`** is not emitted: the Node core streams the planner's `thought` from its

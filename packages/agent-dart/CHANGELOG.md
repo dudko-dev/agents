@@ -16,8 +16,12 @@
   `TaskInfo.undone` is the count once something of a task was put back. A change that failed is not
   put back (a tool says how one came out: `UndoRecord.settle`); several changes of one file with
   nothing written in between are one way back; and an undo needs the permission of the tool its way
-  back amounts to - what the rules refuse is left and reported as `denied`. With the option off
-  nothing changes: no journal, no tool, the same prompts.
+  back amounts to - what the rules refuse is left and reported as `denied`, or `partly` where later
+  changes of the thing went back (`TaskUndoPlan.partly` says it before). A new or a forgotten lesson
+  of a `SkillStore` of your own is undoable only where the store says `RemovesOnlyWhatItSaved`. Two
+  `VirtualFileSystem` objects are one workspace only where that is certain (the class itself over
+  one `MemoryVfsStore`). With the option off nothing changes: no journal, no tool, the same
+  prompts.
 
 ## 0.3.5
 

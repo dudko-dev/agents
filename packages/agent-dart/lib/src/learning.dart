@@ -43,6 +43,14 @@ abstract class SkillStore {
   FutureOr<bool> remove(String name);
 }
 
+/// A [SkillStore] that says its `remove` takes away only what `save` wrote, and `save` brings a
+/// removed lesson back whole. Only then can the undo of a task take back a lesson that was new in
+/// it, or one it forgot ([MemorySkillStore] and [VfsSkillStore] themselves need not say it). A
+/// store whose `remove` takes a whole folder, with files of the person's own in it, must not.
+abstract interface class RemovesOnlyWhatItSaved {
+  bool get removesOnlyWhatItSaved;
+}
+
 /// Lives as long as the agent: the open session.
 class MemorySkillStore implements SkillStore {
   final _skills = <String, Skill>{};
@@ -351,9 +359,18 @@ Future<Learning> createLearning(
   Future<String?> look(VfsSkillStore files, String name) async =>
       (await files.vfs.read('${files.dir}/$name/SKILL.md'))?.content;
 
+  // Whether a `remove` of this store is known to take only what its `save` wrote.
+  bool removesItsOwn() => switch (store as Object) {
+    final RemovesOnlyWhatItSaved says => says.removesOnlyWhatItSaved,
+    final built => built.runtimeType == MemorySkillStore || built.runtimeType == VfsSkillStore,
+  };
+
   // Whether what is there can be put back word for word: not when a person added their own lines
   // to the lesson's file. Of a store that shows only a skill's fields, those are all there is.
-  Future<bool> restorable(String name, Skill? before) async {
+  Future<bool> restorable(String name, Skill? before, bool forgetting) async {
+    // A new lesson goes back by `remove`, a forgotten one by `save`: what another's `remove` takes
+    // with it cannot be known. Writing over a lesson removes nothing.
+    if ((before == null || forgetting) && !removesItsOwn()) return false;
     if (folder == null) return true;
     try {
       return await look(folder, name) == (before == null ? null : _markdownOf(before));
@@ -370,7 +387,8 @@ Future<Learning> createLearning(
     return UndoableChange(
       kind: 'lesson',
       name: name,
-      // Of what is left only digests are held.
+      // Of what is left only digests are held, so only the version to go back to counts (the
+      // browser core holds the text left too, and counts both).
       size: before?.content.length ?? 0,
       // A new lesson is forgotten again; another is saved as it was.
       inverse: before == null ? forgetSkillToolName : saveSkillToolName,
@@ -426,7 +444,7 @@ Future<Learning> createLearning(
       final stored = await storedLesson(name);
       before = stored == null ? null : lessonOf(stored);
       nothing = before == null && after == null;
-      if (!nothing) exactly = await restorable(name, before);
+      if (!nothing) exactly = await restorable(name, before, after == null);
     } catch (_) {
       // No version to go back to.
     }
@@ -463,12 +481,12 @@ Future<Learning> createLearning(
     record.settle(done ? UndoMade.made : UndoMade.notMade);
   }
 
-  Future<bool> canUndoLesson(Object? input, UndoRoom room) async {
+  Future<bool> canUndoLesson(Object? input, UndoRoom room, bool forgetting) async {
     final name = input is Map ? normalizeSkillName('${input['name'] ?? ''}') : null;
     if (name == null) return false;
     final stored = await storedLesson(name);
     final before = stored == null ? null : lessonOf(stored);
-    if (!await restorable(name, before)) return false;
+    if (!await restorable(name, before, forgetting)) return false;
     return room.fits(
       before?.content.length ?? 0,
       UndoSubject(
@@ -640,8 +658,7 @@ Future<Learning> createLearning(
       },
     ),
   };
-  for (final name in [saveSkillToolName, forgetSkillToolName]) {
-    withUndo(tools[name]!, canUndoLesson);
-  }
+  withUndo(tools[saveSkillToolName]!, (input, room) => canUndoLesson(input, room, false));
+  withUndo(tools[forgetSkillToolName]!, (input, room) => canUndoLesson(input, room, true));
   return Learning._(tools, learned, forget, reload);
 }

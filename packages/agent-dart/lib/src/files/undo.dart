@@ -30,7 +30,9 @@ FileToolNames namesFor(FileToolNames made, Object? undo) {
 
 final _turns = Expando<RecordedTurns>('fileTurns');
 
-/// Changes of one path of a file system, one after the other where one of them is [recorded].
+/// Changes of one path of a workspace, one after the other where one of them is [recorded]: of
+/// every file system over the same store and namespace, whatever its class - one wait too many
+/// does no harm, a write under a restore does.
 Future<T> inFileTurn<T>(
   VirtualFileSystem vfs,
   String path,
@@ -43,22 +45,45 @@ Future<T> inFileTurn<T>(
   } catch (_) {
     return fn(); // the file system refuses the path itself
   }
-  return (_turns[vfs] ??= RecordedTurns()).run(key, recorded, fn);
+  return (_turns[fileStoreOf(vfs) ?? vfs] ??= RecordedTurns()).run(
+    '${vfs.namespace}\n$key',
+    recorded,
+    fn,
+  );
 }
 
-/// A version that was put back has a new time: the times it had before.
-final _putBack = Expando<Map<String, ({int now, Set<int> was})>>('filesPutBack');
+int _lastId = 0;
+
+/// One workspace, as far as that is certain: what an undo keeps of its files is kept with it.
+class _Workspace {
+  final id = ++_lastId;
+
+  /// A version that was put back has a new time: the times it had before, by path.
+  final putBack = <String, ({int now, Set<int> was})>{};
+}
+
+final _own = Expando<_Workspace>('fileSystems');
+final _shared = Expando<Map<String, _Workspace>>('workspaces');
+
+/// Two file systems are one workspace only when that is certain: the built-in file system over the
+/// built-in store in memory, nothing of either replaced, the same store and namespace. Every other
+/// one is its own, and the same path in two of them is two things: where they hold one file all the
+/// same, it is told of as changed since, never as put back or as before.
+_Workspace _workspaceOf(VirtualFileSystem vfs) {
+  final store = fileStoreOf(vfs);
+  if (vfs.runtimeType == VirtualFileSystem && store.runtimeType == MemoryVfsStore) {
+    return (_shared[store!] ??= {})[vfs.namespace] ??= _Workspace();
+  }
+  return _own[vfs] ??= _Workspace();
+}
 
 bool _wasWrittenAt(VirtualFileSystem vfs, VirtualFile file, int at) {
   if (file.updatedAt == at) return true;
-  final known = _putBack[vfs]?[file.path];
+  final known = _workspaceOf(vfs).putBack[file.path];
   return known != null && known.now == file.updatedAt && known.was.contains(at);
 }
 
-/// One file system from another: the same path in two of them is two things.
-final _ids = Expando<int>('fileSystems');
-int _lastId = 0;
-String _keyFor(VirtualFileSystem vfs, String path) => '${_ids[vfs] ??= ++_lastId}$path';
+String _keyFor(VirtualFileSystem vfs, String path) => '${_workspaceOf(vfs).id}$path';
 
 Digest _digest(String text) => sha256.convert(utf8.encode(text));
 
@@ -74,7 +99,7 @@ Future<void> _restore(VirtualFileSystem vfs, String path, VirtualFile file) asyn
   await vfs.write(path, file.content, mimeType: file.mimeType, encoding: file.encoding);
   final now = await _readOrNull(vfs, path);
   if (now == null) return;
-  final paths = _putBack[vfs] ??= {};
+  final paths = _workspaceOf(vfs).putBack;
   final known = paths[now.path];
   final was = known != null && known.now == file.updatedAt ? known.was : <int>{};
   was.add(file.updatedAt);
@@ -168,16 +193,10 @@ class _FileWay {
     if (failed != null) return failed;
     final now = await vfs.read(path);
     final was = before;
-    if (now == null) {
-      if (was == null) return UndoOutcome.already;
-      // Gone, and it was not this change that deleted it.
-      if (left.text != null) return UndoOutcome.changed;
-      await _restore(vfs, path, was);
-      return UndoOutcome.undone;
-    }
-    if (!isLeft(now)) {
-      return was != null && _sameFile(now, was) ? UndoOutcome.already : UndoOutcome.changed;
-    }
+    // Anything but what this change left is not ours to touch, and not called as before either,
+    // however much it looks it: where two file systems are one workspace without it being certain,
+    // another task may be the one who wrote it, and undoing that one would bring this change back.
+    if (!isLeft(now)) return UndoOutcome.changed;
     if (was != null) {
       await _restore(vfs, path, was);
     } else {
@@ -193,6 +212,8 @@ class _FileChange extends UndoableChange {
         kind: 'file',
         name: way.path,
         key: _keyFor(way.vfs, way.path),
+        // Only the version to go back to is held, so only it counts (the browser core holds the
+        // text left too, and counts both).
         size: way.before?.content.length ?? 0,
         undo: way.back,
         join: way.join,
@@ -247,7 +268,8 @@ Future<T> changeFile<T>(
     rethrow;
   }
   if (nothing(out)) {
-    left.failed = UndoOutcome.already;
+    // The file was there when it was read: somebody else took it since.
+    left.failed = UndoOutcome.changed;
     record.settle(UndoMade.notMade);
     return out;
   }

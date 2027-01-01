@@ -526,11 +526,14 @@ class HostSettings {
   /// (`TaskBoard.undo`). Never a tool of the agent that made the change. It is in no queue: it
   /// never waits for a write that does not answer.
   Future<HostUndoResult> undo(HostChange change) async {
+    final key = _keyOfChange(change);
+    // It writes over the newest write that had returned: one still on its way is not this one's,
+    // nor is one made while this waits. Picked now, taken out by its number.
+    final over = _inForce[key]?.reversed.where((w) => !_onItsWay.contains(w)).firstOrNull;
     final (how, wrote) = await _takeBack(change);
     // What was written back is no longer in force for a task either; nothing written, nothing is:
     // the one in force may be another task's.
-    final held = _inForce[_keyOfChange(change)];
-    if (wrote && held != null && held.isNotEmpty) held.removeLast();
+    if (wrote) _drop(key, over);
     return how;
   }
 
@@ -569,7 +572,16 @@ class HostSettings {
 /// lists change.
 final _inForce = <String, List<int>>{};
 int _writes = 0;
+
+/// Of these: asked for and not yet returned.
+final _onItsWay = <int>{};
 List<int> _heldAt(String key) => _inForce.putIfAbsent(key, () => []);
+void _onWay(String key, _Write mine) {
+  _heldAt(key).add(mine.number = ++_writes);
+  _onItsWay.add(_writes);
+}
+
+void _returned(_Write mine) => _onItsWay.remove(mine.number);
 String _settingKey(String id) => 'setting:$id';
 String _actionKey(String id, HostActionInput input) => 'action:$id:${jsonEncode(input)}';
 String _keyOfChange(HostChange c) =>
@@ -585,7 +597,7 @@ final _turns = RecordedTurns();
 Future<T> _inTurn<T>(String key, Future<T> Function() change) =>
     _journaled ? _turns.run(key, true, change) : change();
 
-/// This write is not in force: it was not made.
+/// This write is not in force: it was not made, or it was taken back.
 void _drop(String key, int? number) => _inForce[key]?.remove(number);
 
 const getAppSettingsTool = 'get_app_settings';
@@ -898,7 +910,7 @@ HostSettings createHostSettings(
   late final HostSettings self;
 
   // A change about to be made, with its way back, for the undo journal of the task it belongs to.
-  // `mine` gets its number among the changes in force once it is made.
+  // `mine` gets its number among the changes in force as it is asked of the app.
   UndoableChange wayBack(HostChange change, _Write mine) {
     final key = _keyOfChange(change);
     return UndoableChange(
@@ -915,13 +927,14 @@ HostSettings createHostSettings(
           if (change.kind == 'setting' && top != null && top > mine.number!) {
             return UndoOutcome.changed;
           }
-          if (latest && held.isNotEmpty) held.removeLast();
+          if (latest) held.remove(mine.number);
           return UndoOutcome.already;
         }
         // Done again since, perhaps with the same value: not this change's to take back.
         if (!latest) return UndoOutcome.changed;
         final (how, wrote) = await self._takeBack(change);
-        if (wrote && held.isNotEmpty) held.removeLast();
+        // By its number: the person's own Undo may have taken another out while this waited.
+        if (wrote) held.remove(mine.number);
         // Found as before by the time of the write: nothing was put back.
         if (how == HostUndoResult.undone && !wrote) return UndoOutcome.already;
         return switch (how) {
@@ -1016,12 +1029,14 @@ HostSettings createHostSettings(
           return _unchanged('that value can no longer be set');
         }
         final record = doing();
-        if (_journaled) _heldAt(key).add(mine.number = ++_writes);
+        if (_journaled) _onWay(key, mine);
         try {
           await s._write(value);
         } catch (_) {
           if (_journaled) await writeFailed(s, current, value, mine.number, record);
           return _unchanged('the app could not change it');
+        } finally {
+          _returned(mine);
         }
         record?.settle(UndoMade.made);
         return made.toJson();
@@ -1147,7 +1162,7 @@ HostSettings createHostSettings(
               return _unchanged('the app had done it by the time the user allowed it');
             }
             final record = doing();
-            if (_journaled) _heldAt(key).add(mine.number = ++_writes);
+            if (_journaled) _onWay(key, mine);
             try {
               outcome = await action.run(input);
             } catch (_) {
@@ -1167,6 +1182,8 @@ HostSettings createHostSettings(
                 });
               }
               return _unchanged('the app could not do it');
+            } finally {
+              _returned(mine);
             }
             final said = outcome.message;
             final message = said == null || said.isEmpty ? null : _line(said, 400);
