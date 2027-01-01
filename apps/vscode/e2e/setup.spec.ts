@@ -705,13 +705,16 @@ test("read aloud: this computer's voices when it has some, a provider's with its
   // The provider's speech endpoint: a fetch in the host, never the page.
   let status = 200
   const asked: string[] = []
+  const askedAt: string[] = []
   const speech = createSpeech({
     engine: () => readAloudEngineOf(h.settings.get('readAloud.engine')),
     voice: () => '',
     key: async (p) => h.secrets.get(`dudkoAgent.apiKey.${p}`),
-    baseUrlOf: () => undefined,
+    // Wired as the extension wires it: where the person's settings use that provider's key.
+    baseUrlOf: h.setup.keyAddressOf,
     list: async () => [{ id: 'acme-voice-mini-tts', label: 'Voice' }],
-    fetch: async (_input, init) => {
+    fetch: async (input, init) => {
+      askedAt.push(new URL(String(input)).origin)
       asked.push((JSON.parse(String(init?.body)) as { input: string }).input)
       return status === 200
         ? new Response(wav(), { headers: { 'content-type': 'audio/wav' } })
@@ -762,6 +765,27 @@ test("read aloud: this computer's voices when it has some, a provider's with its
   await expect(listen).toBeVisible()
   await expect(chat.getByRole('button', { name: 'Stop reading' })).toHaveCount(0)
   await expect(chat.locator('.awr-readaloud__error')).toHaveCount(0)
+  expect(new Set(askedAt)).toEqual(new Set(['https://api.openai.com']))
+
+  // OpenAI used through a gateway by the planner, while the chat is on another provider: the key
+  // and the text go to the gateway, not to the provider's own address.
+  h.settings.set('planner.provider', 'openai')
+  h.settings.set('planner.baseUrl', 'https://gateway.example/v1')
+  askedAt.length = 0
+  await listen.click()
+  await expect.poll(() => askedAt.length).toBeGreaterThan(0)
+  await expect(chat.getByRole('button', { name: 'Stop reading' })).toHaveCount(0)
+  expect(new Set(askedAt)).toEqual(new Set(['https://gateway.example']))
+
+  // Two addresses for one key: nothing goes anywhere, said under the answer.
+  h.settings.set('synthesizer.provider', 'openai')
+  askedAt.length = 0
+  await listen.click()
+  await expect(chat.getByRole('alert')).toContainText('more than one address')
+  expect(askedAt).toEqual([])
+  h.settings.delete('planner.provider')
+  h.settings.delete('planner.baseUrl')
+  h.settings.delete('synthesizer.provider')
 
   // The provider refuses: said under the answer, in words.
   status = 401

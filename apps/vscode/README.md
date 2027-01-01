@@ -310,10 +310,16 @@ blocks are not spelled out. Whose voice is `dudkoAgent.readAloud.engine` (⚙ �
   extension. VS Code on Linux usually has no voice at all, and then there is **no button** - pick a
   provider there. A voice your system marks as a network voice is the system vendor's service.
 - **OpenAI** or **Google** (`openai`, `google`): the extension host sends the answer's text to that
-  provider's text-to-speech, with the key you saved for it (⚙ → Keys; no key, no button) and at the
-  address that key is used at, and the chat plays what comes back. It is billed to your key. The
-  model is picked from your key's own model list; the voice is the provider's default or
-  `dudkoAgent.readAloud.voice`. Nothing of the audio is stored.
+  provider's text-to-speech, with the key you saved for it (⚙ → Keys; no key, no button), and the
+  chat plays what comes back. It is billed to your key. The model is picked from your key's own
+  model list; the voice is the provider's default or `dudkoAgent.readAloud.voice`. Nothing of the
+  audio is stored, and at most 12,000 characters are sent to be read in any minute.
+
+  The text and the key go to the address your **user settings** use that key at: the base URL of the
+  model, the planner, the answer model or the code index that runs on that provider, else the
+  provider's own. A workspace's settings never change it. If your settings use the key at more than
+  one address (a proxy for the planner, say, and the provider's own for the model), nothing is sent
+  and the chat says so.
 
 **There is no dictation and no voice conversation**, unlike the web app and the Chrome extension:
 VS Code does not let an extension's view use the microphone, and the extension ships no recording

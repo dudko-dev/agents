@@ -375,10 +375,13 @@ one outside or through a link never shown, even when the index holds it; the fal
 matches guarded too.
 
 Read aloud (`speech.test.ts`) - with `device` or `off`, no key, no voice model in the key's
-listing, or a text over the cap, nothing is sent; the key goes only to the address it is used at,
-never through a redirect; the provider's own error text never reaches the page; the page names no
-provider, model or voice; a few pieces in the making at most, aborted by a cancel or a closed view;
-both ends check the messages (`speech` only as base64 of an `audio/*` type); the settings are user
+listing, or a text over the cap, nothing is sent; the key goes only to the address the person's
+USER settings use it at (`setup.ts`'s `keyAddressOf`: every role and the code index; a workspace's
+settings never decide; two addresses: no request), never through a redirect; the provider's own
+error text never reaches the page; the page names no provider, model or voice; at most
+`SPEAK_CHARS_PER_MINUTE` characters in any minute, counted before they go; a few pieces in the
+making at most - a cancel or a closed view aborts them, and a slot is free only when its call has
+settled; both ends check the messages (`speech` only as base64 of an `audio/*` type); the settings are user
 settings, restricted in an untrusted workspace; the policy plays `blob:` audio and still connects
 nowhere (`e2e/setup.spec.ts` plays it under that policy). There is no microphone anywhere in the
 extension: a webview gets none (VS Code's frames do not delegate it), and no recorder is shipped.

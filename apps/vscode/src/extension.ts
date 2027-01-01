@@ -331,13 +331,13 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     changed: () => runner.invalidate(),
   })
 
-  // The Listen button with a provider's voice: the setting picks it, the key and the address are
-  // the chat's for that provider.
+  // The Listen button with a provider's voice: the setting picks it; the key is the chat's for that
+  // provider, the address the one the person's own settings use that key at.
   const speech = createSpeech({
     engine: () => readAloudEngineOf(config().get('readAloud.engine')),
     voice: () => config().get<string>('readAloud.voice') ?? '',
     key: (provider) => keys.get(provider),
-    baseUrlOf: (provider) => setup.baseUrlOf(provider),
+    baseUrlOf: setup.keyAddressOf,
     list: (provider, key, baseURL) =>
       listModels(provider, key, baseURL !== undefined ? { baseURL } : {}),
   })

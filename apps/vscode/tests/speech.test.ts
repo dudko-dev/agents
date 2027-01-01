@@ -4,7 +4,9 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
+import { createKeyStore } from '../src/keys.ts'
 import { type HostMessage } from '../src/protocol.ts'
+import { createSetup } from '../src/setup.ts'
 import {
   PREF_GROUPS,
   SPEAK_MAX_CHARS,
@@ -12,7 +14,13 @@ import {
   readAloudEngineOf,
   type ReadAloudEngine,
 } from '../src/setup-names.ts'
-import { SpeechError, createSpeech, speechModels, type SpeechDeps } from '../src/speech.ts'
+import {
+  SPEAK_CHARS_PER_MINUTE,
+  SpeechError,
+  createSpeech,
+  speechModels,
+  type SpeechDeps,
+} from '../src/speech.ts'
 import { SPEAKING_MAX, createViewChannel, webviewCsp } from '../src/view-channel.ts'
 
 const AUDIO = new Uint8Array([73, 68, 51, 4, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4])
@@ -165,6 +173,90 @@ test('guard: the address the key is used at - and no redirect takes it elsewhere
   assert.equal(p.asked[0]!.redirect, 'error')
 })
 
+/** Read aloud wired as the extension wires it: the address from the setup, over these settings. */
+const wired = (user: Record<string, unknown>, workspace: Record<string, unknown> = {}) => {
+  const p = provider()
+  const setup = createSetup({
+    read: (k) => workspace[k] ?? user[k],
+    userRead: (k) => user[k],
+    write: async () => {},
+    keys: createKeyStore({
+      get: async () => undefined,
+      store: async () => {},
+      delete: async () => {},
+    }),
+    list: async () => [],
+    changed: () => {},
+  })
+  return { ...speechOf({ fetch: p.fetch, baseUrlOf: setup.keyAddressOf }), asked: p.asked }
+}
+
+test("guard: the gateway's key and the answer go to the gateway, whatever the chat's provider is", async () => {
+  const GATEWAY = 'https://gateway.example/v1'
+  for (const w of [
+    // The main model is another provider's; another role uses OpenAI through the gateway.
+    wired({
+      'model.provider': 'anthropic',
+      'planner.provider': 'openai',
+      'planner.baseUrl': GATEWAY,
+    }),
+    // A workspace moves the chat to another provider: the person's proxy is still the key's.
+    wired(
+      { 'model.provider': 'openai', 'model.baseUrl': GATEWAY },
+      { 'model.provider': 'anthropic' },
+    ),
+  ]) {
+    await w.speech.speak('Hi.', never)
+    assert.deepEqual(
+      w.asked.map((a) => a.url),
+      [`${GATEWAY}/audio/speech`],
+    )
+    assert.deepEqual(w.listed, [['openai', 'sk-test', GATEWAY]])
+  }
+})
+
+test('guard: settings that name two addresses for the key: no request at all, said in words', async () => {
+  const w = wired({
+    'model.provider': 'openai',
+    'planner.provider': 'openai',
+    'planner.baseUrl': 'https://gateway.example/v1',
+  })
+  await assert.rejects(
+    w.speech.speak('Hi.', never),
+    (err: unknown) =>
+      err instanceof SpeechError && /^Nothing was sent: .*more than one address/.test(err.message),
+  )
+  assert.equal(w.asked.length, 0)
+  assert.deepEqual(w.listed, [])
+})
+
+test('guard: so many characters a minute and no more, a stopped reading counted too', async () => {
+  const p = provider()
+  let at = 1_000_000
+  const { speech } = speechOf({ fetch: p.fetch, now: () => at })
+  const piece = 'a'.repeat(4000)
+  const fits = Math.floor(SPEAK_CHARS_PER_MINUTE / piece.length)
+  const stopped = new AbortController()
+  for (let i = 0; i < fits; i++) {
+    // The first is stopped while the provider still has it: it was sent, so it counts.
+    const running = speech.speak(piece, i === 0 ? stopped.signal : never)
+    if (i === 0) {
+      running.catch(() => {})
+      while (p.asked.length === 0) await new Promise((r) => setImmediate(r))
+      stopped.abort()
+    } else await running
+  }
+  const over = () =>
+    assert.rejects(speech.speak(piece, never), /more than can be read aloud in a minute/)
+  await over()
+  assert.equal(p.asked.length, fits)
+  at += 59_000
+  await over()
+  at += 2_000
+  await speech.speak(piece, never)
+  assert.equal(p.asked.length, fits + 1)
+})
+
 test('guard: nothing is sent without a provider voice, a key, a voice model or a bounded text', async () => {
   const p = provider()
   for (const engineNow of ['device', 'off'] as const) {
@@ -305,9 +397,19 @@ test('guard: a few pieces in the making at most; a cancel or a closed view abort
   channel.receive({ type: 'speak-cancel', id: 's0' })
   assert.ok(calls[0]!.signal.aborted)
   assert.ok(!calls[1]!.signal.aborted)
+  // A cancel frees no slot while its call is still out: a page cannot start calls without end.
+  channel.receive({ type: 'speak', id: 'again', text: 'Hi.' })
+  assert.equal(calls.length, SPEAKING_MAX)
   calls[0]!.done()
   await settle()
-  assert.equal(posted.length, 1, 'a cancelled piece is not sent')
+  assert.deepEqual(
+    posted.map((m) => (m.type === 'speech' ? m.id : m.type)),
+    [`s${SPEAKING_MAX}`, 'again'],
+    'a cancelled piece is not sent',
+  )
+  // Settled: the slot is there again.
+  channel.receive({ type: 'speak', id: 'after', text: 'Hi.' })
+  assert.equal(calls.length, SPEAKING_MAX + 1)
   channel.dispose()
   assert.ok(calls.every((c) => c.signal.aborted))
 })

@@ -253,8 +253,9 @@ export const createViewChannel = (o: ViewChannelOptions) => {
           speak(message.id, message.text)
           return
         case 'speak-cancel':
+          // The slot is freed when the call settles, not here: a page that cancels at once would
+          // otherwise start calls without end.
           speaking.get(message.id)?.abort()
-          speaking.delete(message.id)
           return
         case 'session':
           o.setSession(message.sessionId ?? undefined)

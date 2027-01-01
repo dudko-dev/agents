@@ -1,7 +1,7 @@
 // Read aloud with the person's own provider (`dudkoAgent.readAloud.engine`: openai or google): the
 // text of an answer goes to that provider's text-to-speech with the key from SecretStorage, at the
-// address that key is used at (the provider's own, or the proxy the person set for the chat), and
-// the audio goes back to the webview. The webview names no provider, no model and no voice: it
+// address the person's settings use that key at (the provider's own, or their proxy; more than one:
+// nothing is sent), and the audio goes back to the webview. The webview names no provider, no model and no voice: it
 // sends a text, the person's settings decide the rest. With the engine `device` or `off` nothing is
 // sent from here. Nothing is stored. No `vscode` here: tested in Node (`tests/speech.test.ts`).
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
@@ -81,6 +81,11 @@ const words = (provider: SpeechProvider, status: number | undefined): string => 
   return `Could not get the audio from ${name}.`
 }
 
+/**
+ * Characters sent to be spoken in any minute, whatever asked: far over what is listened to, and a
+ * bound on what a page gone wrong can spend on the person's key (a cancel gives nothing back).
+ */
+export const SPEAK_CHARS_PER_MINUTE = 12_000
 /** A listing is read again after this (ms). */
 const LISTING_TTL_MS = 10 * 60 * 1000
 /** Voice models tried before giving up (a listing can hold one the key may not use). */
@@ -92,7 +97,10 @@ export interface SpeechDeps {
   /** `dudkoAgent.readAloud.voice` now ('' = the provider's default). */
   voice: () => string
   key: (provider: SpeechProvider) => Promise<string | undefined>
-  /** The address the provider's key is used at, when the person set one (`setup.ts`). */
+  /**
+   * The address the provider's key is used at, when the person set one (`setup.ts`'s
+   * `keyAddressOf`). It throws, in words for the person, when no one address is theirs.
+   */
   baseUrlOf: (provider: SpeechProvider) => string | undefined
   /** The provider's listing (`models.ts`'s `listModels`). */
   list: (provider: SpeechProvider, key: string, baseURL?: string) => Promise<ListedModel[]>
@@ -107,6 +115,17 @@ export interface Speech {
 export const createSpeech = (deps: SpeechDeps): Speech => {
   const now = deps.now ?? Date.now
   const listings = new Map<string, { at: number; ids: string[] }>()
+  /** What was sent in the last minute. */
+  let sent: { at: number; chars: number }[] = []
+  /** Counted before it goes, with no `await` between the check and the count. */
+  const spend = (chars: number): void => {
+    const since = now() - 60_000
+    sent = sent.filter((s) => s.at > since)
+    if (sent.reduce((n, s) => n + s.chars, chars) > SPEAK_CHARS_PER_MINUTE) {
+      throw new SpeechError('That is more than can be read aloud in a minute. Try again shortly.')
+    }
+    sent.push({ at: now(), chars })
+  }
   // A redirect would take the key to another host: refused.
   const noRedirect: typeof fetch = (input, init) =>
     (deps.fetch ?? fetch)(input, { ...init, redirect: 'error' })
@@ -139,7 +158,13 @@ export const createSpeech = (deps: SpeechDeps): Speech => {
       if (!key) {
         throw new SpeechError(`No ${PROVIDER_LABELS[provider]} key is saved: add it in the ⚙.`)
       }
-      const baseURL = deps.baseUrlOf(provider)
+      let baseURL: string | undefined
+      try {
+        baseURL = deps.baseUrlOf(provider)
+      } catch (err) {
+        // The settings' own words (`SettingsError`): which setting to fix.
+        throw new SpeechError(err instanceof Error ? err.message : 'Check your base URL settings.')
+      }
       const ids = await idsOf(provider, key, baseURL)
       if (ids.length === 0) {
         throw new SpeechError(
@@ -149,6 +174,8 @@ export const createSpeech = (deps: SpeechDeps): Speech => {
       const own = deps.voice().trim()
       const voice = VOICE_NAME.test(own) ? own : DEFAULT_VOICE[provider]
       const options = { apiKey: key, fetch: noRedirect, ...(baseURL ? { baseURL } : {}) }
+      signal.throwIfAborted()
+      spend(text.length)
       let failed: unknown
       for (const id of ids.slice(0, TRIES)) {
         signal.throwIfAborted()
