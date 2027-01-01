@@ -523,8 +523,9 @@ class HostSettings {
   }
 
   /// The person's own "Undo" under the answer, and what an undo of a whole task uses
-  /// (`TaskBoard.undo`). Never a tool of the agent that made the change. It is in no queue: it
-  /// never waits for a write that does not answer.
+  /// (`TaskBoard.undo`). Never a tool of the agent that made the change. It is in no queue of the
+  /// writes: it never waits for one that does not answer. While a task keeps versions, an action is
+  /// taken back by one at a time: a second Undo of it waits, and then reads how things are.
   Future<HostUndoResult> undo(HostChange change) async {
     final key = _keyOfChange(change);
     // It writes over the newest write that had returned: one still on its way is not this one's,
@@ -537,8 +538,14 @@ class HostSettings {
     return how;
   }
 
-  /// What [undo] does; the second of the answer: the app was asked to change something.
-  Future<(HostUndoResult, bool)> _takeBack(HostChange change) async {
+  /// What [undo] does; the second of the answer: the app was asked to change something. An app's
+  /// `undo.run` is not to be run twice at once; the value of a setting may be written twice.
+  Future<(HostUndoResult, bool)> _takeBack(HostChange change) =>
+      _journaled && change.kind == 'action'
+      ? _takingBack.run(_keyOfChange(change), true, () => _takeBackNow(change))
+      : _takeBackNow(change);
+
+  Future<(HostUndoResult, bool)> _takeBackNow(HostChange change) async {
     switch (await changeState(change)) {
       case HostChangeState.undone:
         return (HostUndoResult.undone, false);
@@ -594,6 +601,9 @@ var _journaled = false;
 
 /// What is done to one of them, one after the other.
 final _turns = RecordedTurns();
+
+/// The actions being taken back.
+final _takingBack = RecordedTurns();
 Future<T> _inTurn<T>(String key, Future<T> Function() change) =>
     _journaled ? _turns.run(key, true, change) : change();
 

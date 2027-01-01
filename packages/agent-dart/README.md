@@ -884,8 +884,9 @@ lands in another. Where two of those hold one file all the same, a task's undo s
 where it holds what the task left, and a file of which not everything went back is reported as put
 back in part. Changes and undos of one path run one at a time, in whichever workspace.
 
-Lessons have no such turn: two tasks that save one lesson at the very same moment can each keep the
-version from before both, and undoing one then takes the other's words with it.
+A lesson has a turn too: while a task keeps versions, changes and undos of one lesson name run one
+at a time, so an undo writes over no save it did not see - one made meanwhile comes after it, or is
+found and left as `changed`. Two programs that share a store have no such turn.
 
 A setting is told by its value and by the agent's own writes of it: one that a later task has set is
 not taken back by an earlier one, even to the same value. An app action is the latest run's: only the
@@ -893,7 +894,9 @@ last run of it with the same input is taken back. The program keeps that history
 `createHostSettings` call made the tools, and `HostSettings.undo` (the "Undo" under an answer) counts
 in it when it had something to write, over the latest write that had returned. It waits for no write
 of a task. While a task keeps versions, a
-write of a setting and a task's undo of it run one after the other. The person picking that same value
+write of a setting and a task's undo of it run one after the other, and an app action's `undo.run` is
+not run twice at once: an Undo under the answer pressed while the task's undo takes the action back
+(or the other way round) waits, and then finds it taken back. The person picking that same value
 again in the app looks no different, so it is taken back with the task.
 
 **Limits.** In memory only: once the app is closed nothing can be undone. 8 000 000 characters of

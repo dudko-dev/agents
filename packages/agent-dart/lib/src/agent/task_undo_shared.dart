@@ -726,15 +726,13 @@ class UndoDesk {
       for (final item in _once(items))
         if (!_among(partly, item) && told.add(_keyOf(item))) item,
     ];
-    // What was left is said of a path once. A retry may help what failed, and the rules are the
-    // same the next time: they come last.
-    List<TaskUndoItem> left(Iterable<TaskUndoItem> items) => pick(_onceTold(items));
-    final stillBusy = left(busy);
-    final didFail = left(failed);
-    final wasChanged = left(changed);
-    final gone = left(unavailable);
-    final notAllowed = left(denied);
-    final lost = left(j.lost);
+    // A retry may help what failed, and the rules are the same the next time: they come last.
+    final stillBusy = pick(busy);
+    final didFail = pick(failed);
+    final wasChanged = pick(changed);
+    final gone = pick(unavailable);
+    final notAllowed = pick(denied);
+    final lost = pick(j.lost);
     return TaskUndoReport(
       undone: _shown(pick(undone)),
       // Not "as before" where something else of the same path was left.

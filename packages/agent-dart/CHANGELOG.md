@@ -22,6 +22,7 @@
   `VirtualFileSystem` objects are one workspace only where that is certain (the class itself over
   one store object and namespace). With the option off nothing changes: no journal, no tool, the
   same prompts.
+
 ## 0.3.6
 
 - An answer to a spoken request is written for the ear: a run with `RunOptions.byVoice` is also told

@@ -4587,8 +4587,8 @@ void main() {
         final report = await t.undone(id);
         expect((await one.read('/a.md'))?.content, 'v1');
         expect([report.undone, report.already, report.partly].map(_names), everyElement(isEmpty));
-        // One file, said once.
-        expect(_names(report.changed), ['/a.md']);
+        // Known as two, it is two in the answer, as it is in the plan.
+        expect(_names(report.changed), ['/a.md', '/a.md']);
         expect(renderTaskUndo(report), isNot(contains('As before the task')));
         expect(renderTaskUndo(report), isNot(contains('Put back as before')));
       });
@@ -4686,6 +4686,18 @@ void main() {
         expect(await two.read('/a.md'), isNull);
       });
     }
+
+    test('guard: two files of one name are two things in the answer, as in the plan', () async {
+      final store = MemoryVfsStore();
+      final one = VirtualFileSystem(store: store);
+      final two = VirtualFileSystem(store: store, namespace: 'docs');
+      final t = await _setUp(fileTools: false, tools: both(one, two));
+      final id = await t.run([_write('/a.md', 'x'), docs('y')]);
+      await one.write('/a.md', 'by the person');
+      await two.write('/a.md', 'also by the person');
+      expect(_names(t.tasks.undoable(id)!.items), ['/a.md', '/a.md']);
+      expect(_names((await t.undone(id)).changed), ['/a.md', '/a.md']);
+    });
 
     test('guard: a change through another identity waits for the undo under way', () async {
       final (one, two) = twoWays['two stores over one backend']!();
@@ -4978,6 +4990,75 @@ void main() {
     }
   });
 
+  // ── a lesson has one change at a time ──
+
+  group('a lesson changes one step at a time', () {
+    const first = 'first';
+    const second = 'second';
+    Future<(_HeldStore, _Bench)> setUpHeld() async {
+      final store = _HeldStore();
+      await store.save(_kept('tip'));
+      final (_, toolApproval) = _asking();
+      final t = await _setUp(
+        learning: LearningConfig(store: store),
+        toolApproval: toolApproval,
+      );
+      return (store, t);
+    }
+
+    String now(_HeldStore store) => store.list().single.content;
+
+    test('guard: a save made while the undo writes comes after it', () async {
+      final (store, t) = await setUpHeld();
+      final one = await t.run([_lesson('tip', first)]);
+      final gate = store.holdNext();
+      final undoing = t.undone(one);
+      await store.held.future;
+      final two = t.start([_lesson('tip', second)]);
+      await _pause(50);
+      gate.complete();
+      expect(_names((await undoing).undone), ['tip']);
+      await t.tasks.wait(two);
+      expect(now(store), endsWith(second));
+      // The version that later save found is the one the undo put back.
+      await t.undone(two);
+      expect(now(store), _kept('tip').content);
+    });
+
+    test('guard: an undo waits for a save under way and leaves what it wrote', () async {
+      final (store, t) = await setUpHeld();
+      final one = await t.run([_lesson('tip', first)]);
+      final gate = store.holdNext();
+      final two = t.start([_lesson('tip', second)]);
+      await store.held.future;
+      final undoing = t.undone(one);
+      await _pause(50);
+      gate.complete();
+      final report = await undoing;
+      expect([report.undone, report.changed].map(_names), [
+        <String>[],
+        ['tip'],
+      ]);
+      await t.tasks.wait(two);
+      expect(now(store), endsWith(second));
+    });
+
+    test("guard: the person's forget during the undo of a new lesson takes out no other", () async {
+      final (store, t) = await setUpHeld();
+      final one = await t.run([_lesson('fresh')]);
+      await t.run([_lesson('later')]);
+      final gate = store.holdNext();
+      final undoing = t.undone(one);
+      await store.held.future;
+      final forgetting = t.agent.forgetSkill('fresh');
+      await _pause(20);
+      gate.complete();
+      await undoing;
+      await forgetting;
+      expect([for (final s in t.agent.listLearnedSkills()) s.name], ['tip', 'later']);
+    });
+  });
+
   // ── the card's Undo and a write still on its way ──
 
   group("the card's Undo and a write still on its way", () {
@@ -5074,6 +5155,62 @@ void main() {
       await undoing;
       expect(_names((await t.undone(first)).undone), ['Theme']);
       expect(app.theme, 'light');
+    });
+
+    for (final cardFirst in [true, false]) {
+      final which = cardFirst ? "the card's Undo" : 'the undo of the task';
+      test("guard: an app's action is taken back once, $which first", () async {
+        final app = _Counter();
+        final (_, toolApproval) = _asking();
+        final t = await _setUp(tools: app.settings.tools, toolApproval: toolApproval);
+        final id = await t.run([_act('add')]);
+        final card = cardOf(app.settings, t, 'run_app_action');
+        final gate = app.gate = Completer<void>();
+        late Future<HostUndoResult> clicked;
+        late Future<TaskUndoReport> undoing;
+        if (cardFirst) {
+          clicked = app.settings.undo(card);
+          await app.reached.future;
+          undoing = t.undone(id);
+        } else {
+          undoing = t.undone(id);
+          await app.reached.future;
+          clicked = app.settings.undo(card);
+        }
+        await _pause(20);
+        gate.complete();
+        expect(await clicked, HostUndoResult.undone);
+        final report = await undoing;
+        expect((app.count, app.takenBack), (0, 1));
+        expect(
+          [report.undone, report.already].map(_names),
+          cardFirst
+              ? [
+                  <String>[],
+                  ['Add one'],
+                ]
+              : [
+                  ['Add one'],
+                  <String>[],
+                ],
+        );
+      });
+    }
+
+    test("an action the card's Undo failed to take back is still the task's undo's", () async {
+      final app = _Counter();
+      final (_, toolApproval) = _asking();
+      final t = await _setUp(tools: app.settings.tools, toolApproval: toolApproval);
+      final id = await t.run([_act('add')]);
+      final gate = app.gate = Completer<void>();
+      final clicked = app.settings.undo(cardOf(app.settings, t, 'run_app_action'));
+      await app.reached.future;
+      final undoing = t.undone(id);
+      await _pause(20);
+      gate.completeError(StateError('offline'));
+      await expectLater(clicked, throwsStateError);
+      expect(_names((await undoing).undone), ['Add one']);
+      expect((app.count, app.takenBack), (0, 2));
     });
 
     test("guard: the card's own Undo of an action takes its write out", () async {
@@ -5438,6 +5575,77 @@ class _InFolder extends VirtualFileSystem {
   }) => super.write('$folder$path', content, mimeType: mimeType, encoding: encoding);
   @override
   Future<bool> delete(String path) => super.delete('$folder$path');
+}
+
+/// A notebook whose next write waits until it is let go.
+class _HeldStore implements SkillStore, RemovesOnlyWhatItSaved {
+  final _under = MemorySkillStore();
+  Completer<void>? _gate;
+
+  /// Completed when a write has come to the gate.
+  var held = Completer<void>();
+
+  Completer<void> holdNext() {
+    held = Completer<void>();
+    return _gate = Completer<void>();
+  }
+
+  Future<void> _pass() async {
+    final gate = _gate;
+    if (gate == null) return;
+    _gate = null;
+    held.complete();
+    await gate.future;
+  }
+
+  @override
+  bool get removesOnlyWhatItSaved => true;
+  @override
+  List<Skill> list() => _under.list();
+  @override
+  Future<void> save(Skill skill) async {
+    await _pass();
+    _under.save(skill);
+  }
+
+  @override
+  Future<bool> remove(String name) async {
+    await _pass();
+    return _under.remove(name);
+  }
+}
+
+/// An app that counts: one action that can be taken back, and the taking back can be held.
+class _Counter {
+  var count = 0;
+  var takenBack = 0;
+  Completer<void>? gate;
+  final reached = Completer<void>();
+
+  late final settings = createHostSettings(
+    HostSettingsDeclaration(
+      actions: [
+        HostAction(
+          id: 'add',
+          label: 'Add one',
+          run: (_) {
+            count++;
+            return const HostActionOutcome.done();
+          },
+          undo: HostActionUndo(
+            state: (_) => count > 0 ? HostUndoState.applied : HostUndoState.undone,
+            run: (_) async {
+              if (takenBack++ == 0 && gate != null) {
+                reached.complete();
+                await gate!.future;
+              }
+              count--;
+            },
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// A notebook of the host's own: nothing is known of what its `remove` takes.

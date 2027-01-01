@@ -285,4 +285,76 @@ void main() {
     release.complete();
     await hung;
   });
+
+  test('off: an Undo of an app action waits for no other', () async {
+    var done = false;
+    var takenBack = 0;
+    final release = Completer<void>();
+    final settings = createHostSettings(
+      HostSettingsDeclaration(
+        actions: [
+          HostAction(
+            id: 'do_it',
+            label: 'Do it',
+            run: (_) {
+              done = true;
+              return const HostActionOutcome.done();
+            },
+            undo: HostActionUndo(
+              state: (_) => done ? HostUndoState.applied : HostUndoState.undone,
+              run: (_) async {
+                takenBack++;
+                await release.future;
+                done = false;
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+    final consent = consentEveryTimeOf(settings.tools['run_app_action']!)!;
+    final asked = await consent.prepare({'action': 'do_it'}, false) as ConsentAsk;
+    final card = settings.changeOf('run_app_action', await asked.apply(() => null))!;
+    final both = [settings.undo(card), settings.undo(card)];
+    await pumpEventQueue();
+    expect(takenBack, 2);
+    release.complete();
+    await Future.wait(both);
+  });
+
+  test('off: a lesson is forgotten without waiting for another write of it', () async {
+    final store = _Stuck();
+    store.save(
+      Skill(
+        name: 'tip',
+        description: 'When it fails',
+        content: 'Pass format "jpg" from the first call on.',
+        origin: SkillOrigin(at: 1, revision: 1),
+      ),
+    );
+    final learning = await createLearning(LearningConfig(store: store), [], (_) {});
+    final both = [learning.forget('tip'), learning.forget('tip')];
+    await pumpEventQueue();
+    expect(store.removals, 2);
+    store.release.complete();
+    await Future.wait(both);
+  });
+}
+
+/// A notebook whose removals wait until let go.
+class _Stuck implements SkillStore {
+  final _under = MemorySkillStore();
+  final release = Completer<void>();
+  var removals = 0;
+
+  @override
+  List<Skill> list() => _under.list();
+  @override
+  void save(Skill skill) => _under.save(skill);
+  @override
+  Future<bool> remove(String name) async {
+    removals++;
+    await release.future;
+    return _under.remove(name);
+  }
 }

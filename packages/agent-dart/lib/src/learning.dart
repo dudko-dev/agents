@@ -29,6 +29,10 @@ import 'tools/wrap.dart' show toolRunContextOf, toolUndoOf;
 
 const saveSkillToolName = 'save_skill';
 const forgetSkillToolName = 'forget_skill';
+
+/// One change of a lesson at a time where one of them is recorded, by its name, whichever the
+/// store: an undo writes over no save it did not see.
+final _lessonTurns = RecordedTurns();
 const defaultMaxLearnedSkills = 50;
 const defaultMaxSkillChars = 6000;
 const maxSkillDescriptionChars = 300;
@@ -392,7 +396,7 @@ Future<Learning> createLearning(
       size: before?.content.length ?? 0,
       // A new lesson is forgotten again; another is saved as it was.
       inverse: before == null ? forgetSkillToolName : saveSkillToolName,
-      undo: () async {
+      undo: () => _lessonTurns.run(name, true, () async {
         final now = await storedLesson(name);
         final inFiles = folder != null;
         if (!_isLeft(now, left, inFiles)) {
@@ -421,7 +425,7 @@ Future<Learning> createLearning(
           skills.add(before);
         }
         return UndoOutcome.undone;
-      },
+      }),
     );
   }
 
@@ -432,7 +436,7 @@ Future<Learning> createLearning(
     String name,
     Skill? after,
     FutureOr<bool> Function() write,
-  ) async {
+  ) => _lessonTurns.run(name, undo != null, () async {
     if (undo == null) {
       await write();
       return;
@@ -479,7 +483,7 @@ Future<Learning> createLearning(
       rethrow;
     }
     record.settle(done ? UndoMade.made : UndoMade.notMade);
-  }
+  });
 
   Future<bool> canUndoLesson(Object? input, UndoRoom room, bool forgetting) async {
     final name = input is Map ? normalizeSkillName('${input['name'] ?? ''}') : null;
@@ -589,8 +593,8 @@ Future<Learning> createLearning(
     var at = skills.indexWhere((s) => s.name == name && s.learned);
     if (at < 0) return false;
     await changeLesson(undo, name, null, () => store.remove(name));
-    // Looked up again where telling the journal read the store: the list may have changed.
-    if (undo != null) at = skills.indexWhere((s) => s.name == name && s.learned);
+    // Looked up again: the list may have changed while this waited for its turn and the store.
+    at = skills.indexWhere((s) => s.name == name && s.learned);
     if (at >= 0) skills.removeAt(at);
     emit?.call(JsonAgentEvent({'type': 'skill.forgotten', 'name': name}));
     return true;
