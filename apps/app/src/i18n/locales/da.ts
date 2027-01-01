@@ -544,6 +544,8 @@ const da: Catalog = {
   'talk.tasks': 'Flere ting på én gang',
   'talk.tasksHint':
     'Op til 3 opgaver arbejder i baggrunden, mens du taler. Hver af dem spørger, før den ændrer noget, og du kan høre, hvordan det går, eller stoppe den. Fra: én ting ad gangen.',
+  'talk.tasksHintOne':
+    'Opgaverne arbejder i baggrunden, mens du taler, én ad gangen: de andre venter på deres tur. Hver af dem spørger, før den ændrer noget, og du kan høre, hvordan det går, eller stoppe den.',
   'talk.taskTokens': 'Token-budget for opgaverne',
   'talk.taskTokensHint':
     'For alle opgaver i en samtale tilsammen. Når det er brugt op, bliver du spurgt, om der skal fortsættes.',

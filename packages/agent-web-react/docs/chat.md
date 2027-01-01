@@ -555,6 +555,7 @@ const voice = useVoiceChat({
 | `confirm` | `false`: the button starts at once (the autopilot warning is asked anyway) |
 | `needsChat` | Something in the transcript waits that the voice view does not show: the screen gives way to the chat. For the background tasks it does so by itself (below) |
 | `levels` | `{ subscribe }` for the level, to move the circle and the wave without rendering |
+| `microphoneHelp` | `{ action, onAction, text? }`, for a page that cannot ask for the microphone itself ([below](#when-the-page-cannot-ask-for-the-microphone)) |
 | `tasks`, `onStopTask` | The background tasks (`VoiceChatSnapshot.tasks`) and the tap on Stop (`voice.stopTask`). The list below is shown in the places of `renderTasks`, with nothing more to do |
 | `renderTasks` | `(place) => node`, your own list of background tasks, `null` when there is none: `'side'` is a column beside a wide chat, `'screen'` the room under the words, `'dock'` above the message box of a narrow chat. A running conversation keeps the place, so what you add moves neither the circle nor the buttons; with no conversation it is there while you return something |
 | `buttonPlace` | Where the button stands. `'send'` (default): in Send's place while the message box is empty - no text, no file, nothing running; Send again as soon as something is typed or attached. `'toolbar'`: a button of its own in the message box's toolbar; on a bar where it would cut the model's name further, it stands in Send's place. `'header'`: in the chat's header |
@@ -659,6 +660,7 @@ missing, with "Set up recognition" (`onSetUp`).
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `create`                                                             | Makes the mode inside the tap; spread `choice` (`autopilot`, `send`) into `createVoiceTurns`. `send` is the message box's own way of sending: attachments, page context and refusals apply |
 | `onSetUp`                                                            | With no `create`: the button of the dialog that says what is missing                                                                                                                       |
+| `microphoneHelp`                                                     | `{ action, onAction, text? }`, for a page that cannot ask for the microphone itself ([below](#when-the-page-cannot-ask-for-the-microphone))                                                |
 | `engines`                                                            | `{ recognition, voice, note? }`: what the start dialog names                                                                                                                               |
 | `onSettings`                                                         | "Change in settings" of the start dialog                                                                                                                                                   |
 | `limits`, `warnAutopilot`, `approvalModeName`, `confirm`             | As for the conversation's dialog; the dialog comes once per chat                                                                                                                           |
@@ -684,6 +686,27 @@ The face draws three shapes: bars from the microphone's level while it listens, 
 the answer is read, running dots while the agent works; with reduced motion, a still one. Its
 height is the same in every state. Parts for a layout of your own: `VoiceTurnsFace`,
 `VoiceTurnsSlot`, `TurnsWave`, `VoiceTurnsSetupDialog`, `voiceTurnsTitle`.
+
+### When the page cannot ask for the microphone
+
+Some places cannot show the browser's permission prompt: the side panel of a browser extension is
+one. `getUserMedia` is then refused (`NotAllowedError`) until the permission was given somewhere
+else, and "allow it in the browser's settings" leads nowhere. Give both voice modes the way there:
+
+```tsx
+const microphoneHelp = {
+  action: 'Allow the microphone…',
+  text: 'The browser asks in a tab of its own: allow it there, then try again here.',
+  onAction: () => window.open(pageThatAsks), // in the person's click
+}
+
+useVoiceChat({ ..., microphoneHelp })
+useVoiceTurns({ ..., microphoneHelp })
+```
+
+It shows only after a refusal: as a button beside "Try again" on the conversation's screen and bar,
+and in the line that says why turn by turn stopped. `text` stands where the labels' `micDenied`
+would; without it `micDenied` is said, and you may word that label yourself (`labels`).
 
 ## Talking to the agent while it works
 

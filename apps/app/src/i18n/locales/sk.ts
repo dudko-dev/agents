@@ -557,6 +557,8 @@ const sk: Catalog = {
   'talk.tasks': 'Viac vecí naraz',
   'talk.tasksHint':
     'Počas rozhovoru pracujú na pozadí až 3 úlohy. Každá sa opýta, skôr než niečo zmení; môžete sa opýtať, ako to ide, alebo ju zastaviť. Vypnuté: jedna vec po druhej.',
+  'talk.tasksHintOne':
+    'Počas rozhovoru pracujú úlohy na pozadí, jedna po druhej: ostatné čakajú, kým na ne príde rad. Každá sa opýta, skôr než niečo zmení; môžete sa opýtať, ako to ide, alebo ju zastaviť.',
   'talk.taskTokens': 'Rozpočet tokenov úloh',
   'talk.taskTokensHint':
     'Pre všetky úlohy jedného rozhovoru spolu. Keď sa minie, opýtame sa vás, či pokračovať.',

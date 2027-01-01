@@ -554,6 +554,8 @@ const hu: Catalog = {
   'talk.tasks': 'Több dolog egyszerre',
   'talk.tasksHint':
     'Beszélgetés közben legfeljebb 3 feladat dolgozik a háttérben. Mindegyik kérdez, mielőtt módosít valamit; megkérdezheti, hogy áll, vagy leállíthatja. Kikapcsolva: egyszerre egy dolog.',
+  'talk.tasksHintOne':
+    'Beszélgetés közben a feladatok a háttérben dolgoznak, egyszerre egy: a többi a sorára vár. Mindegyik kérdez, mielőtt módosít valamit; megkérdezheti, hogy áll, vagy leállíthatja.',
   'talk.taskTokens': 'A feladatok tokenkerete',
   'talk.taskTokensHint':
     'Egy beszélgetés összes feladatára együtt. Ha elfogyott, megkérdezzük, folytassuk-e.',

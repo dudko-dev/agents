@@ -563,6 +563,8 @@ const es: Catalog = {
   'talk.tasks': 'Varias cosas a la vez',
   'talk.tasksHint':
     'Hasta 3 tareas trabajan en segundo plano mientras habla. Cada una pregunta antes de cambiar algo, y puede preguntar cómo va o detenerla. Desactivado: una cosa cada vez.',
+  'talk.tasksHintOne':
+    'Las tareas trabajan en segundo plano mientras habla, de una en una: las demás esperan su turno. Cada una pregunta antes de cambiar algo, y puede preguntar cómo va o detenerla.',
   'talk.taskTokens': 'Presupuesto de tokens de las tareas',
   'talk.taskTokensHint':
     'Para todas las tareas de una conversación juntas. Cuando se agota, se le pregunta si hay que continuar.',

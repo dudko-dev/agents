@@ -564,6 +564,8 @@ const ro: Catalog = {
   'talk.tasks': 'Mai multe lucruri deodată',
   'talk.tasksHint':
     'Până la 3 sarcini lucrează în fundal în timp ce vorbiți. Fiecare întreabă înainte de a schimba ceva și puteți întreba cum merge sau o puteți opri. Dezactivat: câte un lucru pe rând.',
+  'talk.tasksHintOne':
+    'Sarcinile lucrează în fundal în timp ce vorbiți, pe rând: celelalte își așteaptă rândul. Fiecare întreabă înainte de a schimba ceva și puteți întreba cum merge sau o puteți opri.',
   'talk.taskTokens': 'Bugetul de tokeni al sarcinilor',
   'talk.taskTokensHint':
     'Pentru toate sarcinile unei conversații la un loc. Când se termină, sunteți întrebat dacă să continue.',

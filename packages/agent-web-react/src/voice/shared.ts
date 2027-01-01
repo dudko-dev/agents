@@ -14,6 +14,20 @@ export interface VoiceWay {
   note?: string
 }
 
+/**
+ * The way to the microphone where the page itself cannot ask for it (a browser extension's side
+ * panel cannot show the permission prompt): both voice modes offer it, and only when access to the
+ * microphone was refused.
+ */
+export interface VoiceMicrophoneHelp {
+  /** The button's words. */
+  action: string
+  /** Open the place where the browser asks. Called in the person's click. */
+  onAction: () => void
+  /** Said with the button, in place of the labels' `micDenied`. */
+  text?: string
+}
+
 /** When a conversation ends by itself, as the dialog says it. */
 export interface VoiceLimits {
   silenceMinutes?: number

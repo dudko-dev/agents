@@ -541,6 +541,8 @@ const tr: Catalog = {
   'talk.tasks': 'Aynı anda birkaç iş',
   'talk.tasksHint':
     'Siz konuşurken arka planda en fazla 3 görev çalışır. Her biri bir şeyi değiştirmeden önce sorar; nasıl gittiğini sorabilir veya durdurabilirsiniz. Kapalı: her seferinde tek iş.',
+  'talk.tasksHintOne':
+    'Siz konuşurken görevler arka planda teker teker çalışır: diğerleri sırasını bekler. Her biri bir şeyi değiştirmeden önce sorar; nasıl gittiğini sorabilir veya durdurabilirsiniz.',
   'talk.taskTokens': 'Görevlerin token bütçesi',
   'talk.taskTokensHint':
     'Bir konuşmanın tüm görevleri için toplam. Bittiğinde devam edilsin mi diye sorulur.',

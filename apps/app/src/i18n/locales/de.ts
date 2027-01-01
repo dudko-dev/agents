@@ -565,6 +565,8 @@ const de: Catalog = {
   'talk.tasks': 'Mehreres gleichzeitig',
   'talk.tasksHint':
     'Bis zu 3 Aufgaben arbeiten im Hintergrund, während Sie sprechen. Jede fragt, bevor sie etwas ändert; Sie können nach dem Stand fragen oder sie stoppen. Aus: eines nach dem anderen.',
+  'talk.tasksHintOne':
+    'Aufgaben arbeiten im Hintergrund, während Sie sprechen, immer nur eine: Die anderen warten, bis sie an der Reihe sind. Jede fragt, bevor sie etwas ändert; Sie können nach dem Stand fragen oder sie stoppen.',
   'talk.taskTokens': 'Token-Budget der Aufgaben',
   'talk.taskTokensHint':
     'Für alle Aufgaben eines Gesprächs zusammen. Ist es aufgebraucht, werden Sie gefragt, ob es weitergehen soll.',

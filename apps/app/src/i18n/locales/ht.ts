@@ -536,6 +536,8 @@ const ht: Catalog = {
   'talk.tasks': 'Plizyè bagay an menm tan',
   'talk.tasksHint':
     'Jiska 3 travay ap fèt nan background pandan w ap pale. Chak mande anvan li chanje yon bagay, epi ou ka mande kijan sa ap mache oswa kanpe l. Etenn: yon sèl bagay alafwa.',
+  'talk.tasksHintOne':
+    'Travay yo ap fèt nan background pandan w ap pale, youn alafwa: lòt yo ap tann tou pa yo. Chak mande anvan li chanje yon bagay, epi ou ka mande kijan sa ap mache oswa kanpe l.',
   'talk.taskTokens': 'Bidjè token pou travay yo',
   'talk.taskTokensHint':
     'Pou tout travay yon konvèsasyon ansanm. Lè li fini, yo mande w si pou yo kontinye.',

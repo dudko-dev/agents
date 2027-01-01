@@ -547,6 +547,8 @@ const nb: Catalog = {
   'talk.tasks': 'Flere ting på én gang',
   'talk.tasksHint':
     'Opptil 3 oppgaver arbeider i bakgrunnen mens du snakker. Hver av dem spør før den endrer noe, og du kan spørre hvordan det går, eller stoppe den. Av: én ting om gangen.',
+  'talk.tasksHintOne':
+    'Oppgavene arbeider i bakgrunnen mens du snakker, én om gangen: de andre venter på tur. Hver av dem spør før den endrer noe, og du kan spørre hvordan det går, eller stoppe den.',
   'talk.taskTokens': 'Tokenbudsjett for oppgavene',
   'talk.taskTokensHint':
     'For alle oppgavene i en samtale til sammen. Når det er brukt opp, blir du spurt om det skal fortsette.',

@@ -21,6 +21,7 @@ import {
 import {
   SettledButton,
   useVoiceChat,
+  type VoiceMicrophoneHelp,
   type VoiceStartChoice,
 } from '@dudko.dev/agent-web-react/voice'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -95,6 +96,10 @@ export interface ConversationProps {
   run: AgentController['run']
   /** Where the runs of background tasks are told, as the chat's own are. */
   taskRuns: TaskRuns
+  /** How many of those tasks the host lets run at once. */
+  tasksAtOnce: number
+  /** The host's way to the microphone, where the page cannot ask for it. */
+  microphoneHelp?: VoiceMicrophoneHelp
   talk: TalkSettings
   /** The chat's approval mode now. */
   mode: ToolApprovalMode
@@ -126,6 +131,8 @@ export const Conversation = memo(function Conversation({
   controller,
   run,
   taskRuns,
+  tasksAtOnce,
+  microphoneHelp,
   talk,
   mode,
   labels,
@@ -243,7 +250,9 @@ export const Conversation = memo(function Conversation({
     const chat = chatOf(controller, run)
     // (Those that go are still asked after and stopped in it with the switch off.)
     const board =
-      talk.tasks || voiceTasksGo() ? voiceTaskBoard(controller, talk.taskTokens) : undefined
+      talk.tasks || voiceTasksGo()
+        ? voiceTaskBoard(controller, talk.taskTokens, tasksAtOnce)
+        : undefined
     let voice: VoiceChat
     try {
       voice = createVoiceChat({
@@ -376,6 +385,7 @@ export const Conversation = memo(function Conversation({
     levels,
     disabled,
     labels: words,
+    ...(microphoneHelp ? { microphoneHelp } : {}),
   })
 
   const offered = useRef(false)

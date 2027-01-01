@@ -567,6 +567,8 @@ const fr: Catalog = {
   'talk.tasks': 'Plusieurs choses à la fois',
   'talk.tasksHint':
     'Jusqu’à 3 tâches travaillent en arrière-plan pendant que vous parlez. Chacune demande avant de changer quoi que ce soit, et vous pouvez demander où elle en est ou l’arrêter. Désactivé : une chose à la fois.',
+  'talk.tasksHintOne':
+    'Les tâches travaillent en arrière-plan pendant que vous parlez, une à la fois : les autres attendent leur tour. Chacune demande avant de changer quoi que ce soit, et vous pouvez demander où elle en est ou l’arrêter.',
   'talk.taskTokens': 'Budget de jetons des tâches',
   'talk.taskTokensHint':
     'Pour toutes les tâches d’une conversation. Une fois épuisé, on vous demande s’il faut continuer.',

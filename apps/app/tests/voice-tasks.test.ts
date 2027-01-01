@@ -87,6 +87,26 @@ describe('the board of a chat’s background tasks', () => {
     off()
   })
 
+  test('guard: a host that answers one chat at a time has one task at a time', async () => {
+    // The extension: a run's tools act on the tabs the person has open.
+    const { controller, endAll } = controllerOf()
+    const board = voiceTaskBoard(controller, 0, 1)!
+    start(board, 2)
+    assert.deepEqual(
+      board.list().map((t) => t.state),
+      ['running', 'queued'],
+    )
+    await settled()
+    endAll()
+    await settled()
+    assert.deepEqual(
+      board.list().map((t) => t.state),
+      ['done', 'running'],
+    )
+    board.stopAll()
+    await settled()
+  })
+
   test('guard: a model on this device has one task at a time, the other waits', async () => {
     const { controller } = controllerOf({ provider: 'webllm' })
     const board = voiceTaskBoard(controller, 0)!

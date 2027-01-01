@@ -562,6 +562,8 @@ const pl: Catalog = {
   'talk.tasks': 'Kilka rzeczy naraz',
   'talk.tasksHint':
     'Do 3 zadań działa w tle podczas rozmowy. Każde pyta, zanim coś zmieni; możesz zapytać, jak idzie, albo je zatrzymać. Wyłączone: jedna rzecz naraz.',
+  'talk.tasksHintOne':
+    'Zadania działają w tle podczas rozmowy, po jednym: pozostałe czekają na swoją kolej. Każde pyta, zanim coś zmieni; możesz zapytać, jak idzie, albo je zatrzymać.',
   'talk.taskTokens': 'Budżet tokenów zadań',
   'talk.taskTokensHint':
     'Na wszystkie zadania jednej rozmowy razem. Gdy się wyczerpie, pojawi się pytanie, czy kontynuować.',

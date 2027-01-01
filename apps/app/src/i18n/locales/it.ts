@@ -561,6 +561,8 @@ const it: Catalog = {
   'talk.tasks': 'Più cose insieme',
   'talk.tasksHint':
     'Fino a 3 attività lavorano in background mentre parla. Ognuna chiede prima di modificare qualcosa, e può chiedere a che punto è o fermarla. Disattivato: una cosa alla volta.',
+  'talk.tasksHintOne':
+    'Le attività lavorano in background mentre parla, una alla volta: le altre aspettano il proprio turno. Ognuna chiede prima di modificare qualcosa, e può chiedere a che punto è o fermarla.',
   'talk.taskTokens': 'Budget di token delle attività',
   'talk.taskTokensHint':
     'Per tutte le attività di una conversazione insieme. Quando è esaurito, le viene chiesto se continuare.',

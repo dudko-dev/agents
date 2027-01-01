@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import type { AgentToolSet, ToolApprovalMode, ToolPermission } from '@dudko.dev/agent-web'
 import type { AgentLabelsOverride, PageContextOptions } from '@dudko.dev/agent-web-ui'
+import type { VoiceMicrophoneHelp } from '@dudko.dev/agent-web-react/voice'
 import type { Locale } from '../i18n/detect.ts'
 import type { SwitchTexts } from '../switch/texts/en.ts'
 
@@ -185,6 +186,12 @@ export interface AppHost {
    * true only of the host - e.g. how to allow the microphone where the browser shows no prompt.
    */
   chatLabels?: AgentLabelsOverride
+  /**
+   * Where the microphone is allowed when the page cannot ask for it itself (an extension's side
+   * panel): both voice modes offer the way there after a refusal. None on the web, where the
+   * browser shows its own prompt.
+   */
+  microphoneHelp?: VoiceMicrophoneHelp
   /**
    * What the screens of the storage move (`switch/`) say otherwise here, over the app's words of
    * the same keys, in the page's language: where the app is not a tab (an extension's side panel).

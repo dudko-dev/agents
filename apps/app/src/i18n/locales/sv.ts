@@ -550,6 +550,8 @@ const sv: Catalog = {
   'talk.tasks': 'Flera saker samtidigt',
   'talk.tasksHint':
     'Upp till 3 uppgifter arbetar i bakgrunden medan du pratar. Var och en frågar innan den ändrar något, och du kan fråga hur det går eller stoppa den. Av: en sak i taget.',
+  'talk.tasksHintOne':
+    'Uppgifterna arbetar i bakgrunden medan du pratar, en i taget: de andra väntar på sin tur. Var och en frågar innan den ändrar något, och du kan fråga hur det går eller stoppa den.',
   'talk.taskTokens': 'Tokenbudget för uppgifterna',
   'talk.taskTokensHint':
     'För alla uppgifter i ett samtal tillsammans. När den är slut får du frågan om det ska fortsätta.',

@@ -556,6 +556,8 @@ const hr: Catalog = {
   'talk.tasks': 'Više stvari odjednom',
   'talk.tasksHint':
     'Do 3 zadatka rade u pozadini dok razgovarate. Svaki pita prije nego što nešto promijeni, a možete pitati kako ide ili ga zaustaviti. Isključeno: jedna po jedna stvar.',
+  'talk.tasksHintOne':
+    'Zadaci rade u pozadini dok razgovarate, jedan po jedan: ostali čekaju svoj red. Svaki pita prije nego što nešto promijeni, a možete pitati kako ide ili ga zaustaviti.',
   'talk.taskTokens': 'Proračun tokena za zadatke',
   'talk.taskTokensHint':
     'Za sve zadatke jednog razgovora zajedno. Kad se potroši, pitat ćemo vas treba li nastaviti.',

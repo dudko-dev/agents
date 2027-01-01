@@ -563,6 +563,8 @@ const ptBR: Catalog = {
   'talk.tasks': 'Várias coisas ao mesmo tempo',
   'talk.tasksHint':
     'Até 3 tarefas trabalham em segundo plano enquanto você fala. Cada uma pergunta antes de mudar algo, e você pode perguntar como está indo ou interrompê-la. Desativado: uma coisa por vez.',
+  'talk.tasksHintOne':
+    'As tarefas trabalham em segundo plano enquanto você fala, uma de cada vez: as outras esperam a vez. Cada uma pergunta antes de mudar algo, e você pode perguntar como está indo ou interrompê-la.',
   'talk.taskTokens': 'Orçamento de tokens das tarefas',
   'talk.taskTokensHint':
     'Para todas as tarefas de uma conversa juntas. Quando acaba, perguntamos se é para continuar.',

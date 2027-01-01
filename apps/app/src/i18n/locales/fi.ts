@@ -548,6 +548,8 @@ const fi: Catalog = {
   'talk.tasks': 'Useita asioita yhtä aikaa',
   'talk.tasksHint':
     'Enintään 3 tehtävää toimii taustalla, kun puhut. Jokainen kysyy ennen kuin muuttaa jotain, ja voit kysyä, miten se etenee, tai pysäyttää sen. Pois: yksi asia kerrallaan.',
+  'talk.tasksHintOne':
+    'Tehtävät toimivat taustalla, kun puhut, yksi kerrallaan: muut odottavat vuoroaan. Jokainen kysyy ennen kuin muuttaa jotain, ja voit kysyä, miten se etenee, tai pysäyttää sen.',
   'talk.taskTokens': 'Tehtävien tokenibudjetti',
   'talk.taskTokensHint':
     'Yhden keskustelun kaikille tehtäville yhteensä. Kun se on käytetty, sinulta kysytään, jatketaanko.',

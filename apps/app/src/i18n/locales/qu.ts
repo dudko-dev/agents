@@ -559,6 +559,8 @@ const qu: Catalog = {
   'talk.tasks': 'Achka ruwaykuna kuska',
   'talk.tasksHint':
     '3 ruwaykama qhipapi llamkʼan rimanaykikama. Sapa huk tapun manaraq imatapas tikrachkaptin; imaynataq purichkan tapuyta otaq sayachiyta atinki. Wañusqa: hukmanta huk.',
+  'talk.tasksHintOne':
+    'Ruwaykunaqa qhipapi llamkʼanku rimanaykikama, hukmanta huk: wakinqa turnonta suyanku. Sapa huk tapun manaraq imatapas tikrachkaptin; imaynataq purichkan tapuyta otaq sayachiyta atinki.',
   'talk.taskTokens': 'Ruwaykunapa token qullqin',
   'talk.taskTokensHint':
     'Huk rimanakuypa tukuy ruwayninkunapaq kuska. Tukukuptinqa tapusunki qatinachu manachu.',

@@ -545,6 +545,8 @@ const gn: Catalog = {
   'talk.tasks': 'Heta mbaʼe oñondive',
   'talk.tasksHint':
     '3 peve tembiapo ombaʼapo tapykuépe reñeʼẽ aja. Peteĩteĩ oporandu omoambue mboyve mbaʼe, ha ikatu reporandu mbaʼéichapa oho térã rejoko. Mboguepyre: peteĩ mbaʼe peteĩ jey.',
+  'talk.tasksHintOne':
+    'Tembiapo ombaʼapo tapykuépe reñeʼẽ aja, peteĩ peteĩ: ambuekuéra ohaʼarõ hiʼára. Peteĩteĩ oporandu omoambue mboyve mbaʼe, ha ikatu reporandu mbaʼéichapa oho térã rejoko.',
   'talk.taskTokens': 'Token presupuesto tembiapo peg̃uarã',
   'talk.taskTokensHint':
     'Opaite tembiapo peteĩ ñemongeta pegua oñondive. Opávo, oñeporandúta ndéve oñemotenondépa.',

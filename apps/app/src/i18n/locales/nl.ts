@@ -554,6 +554,8 @@ const nl: Catalog = {
   'talk.tasks': 'Meerdere dingen tegelijk',
   'talk.tasksHint':
     'Tot 3 taken werken op de achtergrond terwijl u praat. Elke taak vraagt het voordat er iets verandert, en u kunt vragen hoe het gaat of de taak stoppen. Uit: één ding tegelijk.',
+  'talk.tasksHintOne':
+    'Taken werken op de achtergrond terwijl u praat, één tegelijk: de andere wachten op hun beurt. Elke taak vraagt het voordat er iets verandert, en u kunt vragen hoe het gaat of de taak stoppen.',
   'talk.taskTokens': 'Tokenbudget van de taken',
   'talk.taskTokensHint':
     'Voor alle taken van een gesprek samen. Als het op is, wordt u gevraagd of het verder moet.',

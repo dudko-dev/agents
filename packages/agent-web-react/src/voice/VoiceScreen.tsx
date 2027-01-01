@@ -9,7 +9,13 @@ import { forwardRef, useRef, type ReactNode } from 'react'
 import { useLabels } from '../index.js'
 import { XIcon } from '../components/icons.js'
 import { motionOf } from '../components/flip.js'
-import { MicControl, orbModeOf, Overheard, type VoiceViewProps } from './controls.js'
+import {
+  MicControl,
+  microphoneHelpOf,
+  orbModeOf,
+  Overheard,
+  type VoiceViewProps,
+} from './controls.js'
 import { KeyboardIcon } from './icons.js'
 import { Reserved } from './Reserved.js'
 import { SettledButton } from './SettledButton.js'
@@ -46,6 +52,7 @@ export const VoiceScreen = forwardRef<HTMLDivElement, VoiceScreenProps>(
       onAnswer,
       tasks,
       levels,
+      microphoneHelp,
       labels,
       className,
     },
@@ -57,8 +64,11 @@ export const VoiceScreen = forwardRef<HTMLDivElement, VoiceScreenProps>(
     const approval =
       onAnswer && !failed && phase !== 'closing' ? state.approval : (undefined as undefined)
     const card = Boolean(approval)
+    const help = microphoneHelpOf(state, microphoneHelp)
     // A failure says how to put it right where the words stand: it is read whole.
-    const caption = failed ? { text: voiceHintText(state, L), interim: '' } : voiceCaption(state)
+    const caption = failed
+      ? { text: help?.text ?? voiceHintText(state, L), interim: '' }
+      : voiceCaption(state)
     // Words or a card that take what they need leave the circle less room.
     const tall = card || failed
     const name = voiceAssistantName(state, L)
@@ -192,8 +202,16 @@ export const VoiceScreen = forwardRef<HTMLDivElement, VoiceScreenProps>(
           <div className="awr-voicescreen__controls">
             {failed ? (
               <>
+                {help && (
+                  <SettledButton className="awr-btn awr-btn--primary" onClick={help.onAction}>
+                    {help.action}
+                  </SettledButton>
+                )}
                 {onRetry && (
-                  <SettledButton className="awr-btn awr-btn--primary" onClick={onRetry}>
+                  <SettledButton
+                    className={cx('awr-btn', !help && 'awr-btn--primary')}
+                    onClick={onRetry}
+                  >
                     {L.voice.retry}
                   </SettledButton>
                 )}

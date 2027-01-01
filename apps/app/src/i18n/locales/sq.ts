@@ -548,6 +548,8 @@ const sq: Catalog = {
   'talk.tasks': 'Disa gjëra njëherësh',
   'talk.tasksHint':
     'Deri në 3 detyra punojnë në sfond ndërsa flisni. Secila pyet para se të ndryshojë diçka, dhe mund të pyesni si po shkon ose ta ndalni. Joaktive: një gjë në një kohë.',
+  'talk.tasksHintOne':
+    'Detyrat punojnë në sfond ndërsa flisni, një nga një: të tjerat presin radhën e tyre. Secila pyet para se të ndryshojë diçka, dhe mund të pyesni si po shkon ose ta ndalni.',
   'talk.taskTokens': 'Buxheti i tokenëve të detyrave',
   'talk.taskTokensHint':
     'Për të gjitha detyrat e një bisede së bashku. Kur mbaron, pyeteni nëse duhet vazhduar.',

@@ -1,3 +1,8 @@
+# Unreleased
+
+### :tada: Enhancements
+- `styles.css`: the way to the microphone in a voice conversation's bar (`.awr-voicebar__allow`, `.awr-voicebar.has-help`) and in the line that says why turn by turn stopped (`.awr-turnsclosed.has-help`, `.awr-turnsclosed__help`)
+
 # 1.18.0 / 2027-01-01
 
 ### :tada: Enhancements

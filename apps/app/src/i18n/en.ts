@@ -567,6 +567,8 @@ export const en = {
   'talk.tasks': 'Several things at once',
   'talk.tasksHint':
     'Up to 3 tasks work in the background while you talk. Each asks before it changes something, and you can ask how it is going or stop it. Off: one thing at a time.',
+  'talk.tasksHintOne':
+    'Tasks work in the background while you talk, one at a time: the others wait their turn. Each asks before it changes something, and you can ask how it is going or stop it.',
   'talk.taskTokens': 'Token budget of the tasks',
   'talk.taskTokensHint':
     'For all tasks of one conversation together. When it is used up, you are asked whether to go on.',

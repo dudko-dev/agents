@@ -562,6 +562,8 @@ const ca: Catalog = {
   'talk.tasks': 'Diverses coses alhora',
   'talk.tasksHint':
     'Fins a 3 tasques treballen en segon pla mentre parleu. Cadascuna pregunta abans de canviar res, i podeu demanar com va o aturar-la. Desactivat: una cosa cada vegada.',
+  'talk.tasksHintOne':
+    'Les tasques treballen en segon pla mentre parleu, d’una en una: les altres esperen el seu torn. Cadascuna pregunta abans de canviar res, i podeu demanar com va o aturar-la.',
   'talk.taskTokens': 'Pressupost de tokens de les tasques',
   'talk.taskTokensHint':
     'Per a totes les tasques d’una conversa juntes. Quan s’esgota, se us pregunta si cal continuar.',

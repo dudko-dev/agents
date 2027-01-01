@@ -12,7 +12,11 @@ import {
   type AgentChatTurns,
   type AgentLabelsOverride,
 } from '@dudko.dev/agent-web-react'
-import { useVoiceTurns, type VoiceTurnsChoice } from '@dudko.dev/agent-web-react/voice'
+import {
+  useVoiceTurns,
+  type VoiceMicrophoneHelp,
+  type VoiceTurnsChoice,
+} from '@dudko.dev/agent-web-react/voice'
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n/react.tsx'
 import type { TalkSettings } from '../ui/settings/ConversationBlock.tsx'
@@ -40,6 +44,8 @@ export interface TurnModeProps {
   talking: boolean
   /** Settings → Voice: what recognises speech and reads the answers. */
   onSettings: () => void
+  /** The host's way to the microphone, where the page cannot ask for it. */
+  microphoneHelp?: VoiceMicrophoneHelp
   onTurns: (turns: AgentChatTurns | undefined) => void
   /** The mode holds the microphone. */
   onActive: (active: boolean) => void
@@ -55,6 +61,7 @@ export const TurnMode = memo(function TurnMode({
   covered,
   talking,
   onSettings,
+  microphoneHelp,
   onTurns,
   onActive,
 }: TurnModeProps) {
@@ -120,6 +127,7 @@ export const TurnMode = memo(function TurnMode({
     showButton: reads || !chain.stt,
     disabled,
     labels,
+    ...(microphoneHelp ? { microphoneHelp } : {}),
   })
 
   const active = turns.snapshot.status !== 'off'

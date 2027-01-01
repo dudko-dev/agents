@@ -1650,6 +1650,8 @@ export const ChatScreen = ({
           controller={chatController}
           run={tracked}
           taskRuns={taskRuns}
+          tasksAtOnce={host.features.chatsAtOnce}
+          {...(host.microphoneHelp ? { microphoneHelp: host.microphoneHelp } : {})}
           talk={talk}
           mode={agent.approvalMode}
           labels={labels}
@@ -1674,6 +1676,7 @@ export const ChatScreen = ({
           covered={covered}
           talking={talking}
           onSettings={onVoiceSettings}
+          {...(host.microphoneHelp ? { microphoneHelp: host.microphoneHelp } : {})}
           onTurns={setTurnsVoice}
           onActive={turnsActive}
         />
