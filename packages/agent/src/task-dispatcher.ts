@@ -958,10 +958,15 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
       undoPermission(names, permitted(undo, undo.mode()), items)
     // Refused by the mode or a rule: the task is not even stopped.
     if (permission(['task_undo']) === 'deny') return refusal('not-allowed', UNDO_NOT_ALLOWED)
-    // What else the words could mean: the other tasks with something to put back, newest first.
+    // What else the words could mean: the other tasks that changed something, newest first - also
+    // one with nothing that can be put back, or "undo that" meant for it would take an older one.
+    const changedSomething = (other: string): boolean => {
+      const p = board.undoable(other)
+      return !!p && (p.items.length > 0 || p.irreversible.length > 0 || p.lost.length > 0)
+    }
     const others = board
       .list()
-      .filter((t) => t.id !== id && board.undoable(t.id)?.items.length)
+      .filter((t) => t.id !== id && changedSomething(t.id))
       .reverse()
       .map((t) => t.title)
     if (!(await askUndo?.(id, title, others, signal))) {
@@ -978,7 +983,7 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
       stopped = ` ${UNDO_STOPPED}`
     }
     const plan = board.undoable(id)
-    if (!plan) return refusal('unknown-task', NO_SUCH_TASK)
+    if (!plan) return refusal('unknown-task', NO_SUCH_TASK + stopped)
     // With nothing to put back nobody is asked: the answer only says what there was.
     if (plan.items.length) {
       const needs = permission(['task_undo', ...plan.tools], plan.items)
@@ -990,7 +995,7 @@ export const createTaskDispatcher = (options: TaskDispatcherOptions): TaskDispat
     if (signal?.aborted) return refusal('cancelled', UNDO_TAKEN_BACK + stopped)
     // Only what was asked about: a tool still writing while the card was open is left for later.
     const report = await board.undo(id, plan)
-    if (!report) return refusal('unknown-task', NO_SUCH_TASK)
+    if (!report) return refusal('unknown-task', NO_SUCH_TASK + stopped)
     return {
       ok: true,
       note: TASK_DISPATCHER_NOTE,

@@ -1300,3 +1300,111 @@ test('guard: the answer of task_undo names what was put back only in part', asyn
   const answer = await dispatcher.execute('task_undo', { id })
   assert.deepEqual(answer.undo, { partly: ['| other a'] })
 })
+
+test('guard: as before only because a later task changed it is not final', async () => {
+  const desk = createUndoDesk()
+  let now: UndoOutcome = 'already'
+  const first = desk.open('a').begin('w', true)
+  first.record({ kind: 'file', name: 'f', size: 1, undo: () => now })
+  first.end('done')
+  const second = desk.open('b').begin('w', true)
+  second.record(change('f'))
+  second.end('done')
+  const early = await desk.undo('a', label)
+  assert.deepEqual([names(early.changed), early.already], [['f'], []])
+  await desk.undo('b', label)
+  now = 'undone'
+  assert.deepEqual(names((await desk.undo('a', label)).undone), ['f'])
+})
+
+test('guard: what an earlier task changed does not keep a thing from being as before', async () => {
+  const desk = createUndoDesk()
+  const first = desk.open('a').begin('w', true)
+  first.record(change('f'))
+  first.end('done')
+  const second = desk.open('b').begin('w', true)
+  second.record(change('f', 1, 'already'))
+  // A setting and an action tell of later writes themselves: their names here are only labels.
+  second.record({ ...change('s', 1, 'already'), kind: 'setting' })
+  second.record({ ...change('t', 1, 'already'), kind: 'action' })
+  second.end('done')
+  const third = desk.open('c').begin('w', true)
+  third.record({ ...change('s'), kind: 'setting' })
+  third.record({ ...change('t'), kind: 'action' })
+  third.end('done')
+  const report = await desk.undo('b', label)
+  assert.deepEqual([names(report.already), report.changed], [['t', 's', 'f'], []])
+})
+
+test('guard: the plan offers nothing of a thing one of whose versions was not kept', async () => {
+  const desk = createUndoDesk({ maxTaskChars: 10 })
+  const journal = desk.open('t')
+  const one = journal.begin('w', true)
+  one.record(change('a', 5))
+  one.record(change('a', 50))
+  one.end('done')
+  const two = journal.begin('v', true)
+  two.record(change('b'))
+  two.end('done')
+  const plan = desk.plan('t', label)
+  assert.deepEqual([names(plan.items), plan.tools, names(plan.lost)], [['b'], ['v'], ['a']])
+})
+
+test('guard: a version past its time is neither offered nor used, also when no timer fired', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000 })
+  const done: string[] = []
+  // A desk each: reading one of them must not be what expires the other's.
+  const [planned, undone] = ['a', 'b'].map((name) => {
+    const desk = createUndoDesk({ maxAgeMs: 60_000 })
+    const call = desk.open('t').begin('w', true)
+    call.record(change(name, 1, 'undone', done))
+    call.end('done')
+    return desk
+  })
+  // A computer that slept: the time has passed and the timer has not run.
+  t.mock.timers.setTime(62_000)
+  const plan = planned.plan('t', label)
+  assert.deepEqual([plan.items, names(plan.lost)], [[], ['a']])
+  assert.deepEqual(names((await undone.undo('t', label)).lost), ['b'])
+  assert.deepEqual(done, [])
+})
+
+test('guard: an answer about words the person has gone beyond is no yes', async () => {
+  for (const later of [
+    { words: 'No, keep it', turn: 2 },
+    { words: 'Undo it - no, wait, keep it', turn: 1 },
+    undefined,
+  ]) {
+    let now: { words: string; turn: number } | undefined = { words: 'Undo it', turn: 1 }
+    const ask = createUndoAsk({
+      said: () => now,
+      decide: async () => {
+        now = later
+        return 'undo'
+      },
+      mode: () => 'ask-writes',
+    })
+    assert.equal(await ask('t', 'The report', []), false)
+  }
+})
+
+test('guard: a late answer of an old turn does not give the newer turn a second task', async () => {
+  let turn = 1
+  let calls = 0
+  let release = (): void => {}
+  const slow = new Promise<void>((resolve) => (release = resolve))
+  const ask = createUndoAsk({
+    said: () => ({ words: 'Undo it', turn }),
+    decide: async () => {
+      if ((calls += 1) === 1) await slow
+      return 'undo'
+    },
+    mode: () => 'ask-writes',
+  })
+  const old = ask('a', 'A', [])
+  turn = 2
+  assert.equal(await ask('b', 'B', []), true)
+  release()
+  assert.equal(await old, false)
+  assert.equal(await ask('c', 'C', []), false)
+})

@@ -1331,13 +1331,15 @@ test('guard: a refusal after the task was stopped for the undo says so', async (
   assert.equal(again.message, 'Nothing was undone: it was not allowed.')
 })
 
-test('guard: the judge is told only of tasks with something to put back', async () => {
+test('guard: the judge is told of every other task that changed something, undoable or not', async () => {
   const t = await setUp({ tools: { mail: mail() } })
+  // One that only reads is no task "that" could mean; one that sent a mail is.
+  await t.run(['fs_read', { path: '/none.md' }])
   await t.run(['mail', {}])
   const id = await t.run(write('/a.md', 'a'))
   const d = dispatcherOf(t)
   await d.call(id)
-  assert.doesNotMatch((d.judged[0] as { context: string }).context, /Other tasks/)
+  assert.match((d.judged[0] as { context: string }).context, /newest first: \["The report"\]\n/)
 })
 
 // ── guards of the file and of the consent ───────────────────────────────────
@@ -1435,4 +1437,272 @@ test('guard: a file the person edited between two writes of the task is said to 
   assert.deepEqual(answer.undo, { partly: ['| file /a.md'] })
   assert.doesNotMatch(answer.message ?? '', /Nothing was put back/)
   assert.equal(await t.text('/a.md'), 'by the person')
+})
+
+// ── settings and actions: who wrote what ────────────────────────────────────
+
+const outputs = (t: Awaited<ReturnType<typeof setUp>>, tool: string): unknown[] =>
+  t.events.flatMap((e) => (e.type === 'step.tool-result' && e.name === tool ? [e.output] : []))
+
+const themeSettings = (
+  app: { theme: string },
+  write: (value: string) => void | Promise<void> = (value) => void (app.theme = value),
+  read: () => string = () => app.theme,
+) =>
+  createHostSettings({
+    settings: [
+      {
+        id: 'theme',
+        label: 'Theme',
+        description: 'theme',
+        type: 'choice',
+        choices: ['light', 'dark', 'blue'].map((value) => ({ value, label: value })),
+        read,
+        write,
+      },
+    ],
+  })
+const setTheme = (value: string): Call => ['set_app_setting', { setting: 'theme', value }]
+const withSettings = (settings: ReturnType<typeof createHostSettings>) =>
+  setUp({ tools: settings.tools, toolApproval: asking().toolApproval })
+
+test('guard: the history of a setting outlives the instance that made the tools', async () => {
+  const app = { theme: 'light' }
+  const before = await withSettings(themeSettings(app))
+  const first = await before.run(setTheme('dark'))
+  app.theme = 'light'
+  // The host's words changed: it made the tools anew.
+  const after = await withSettings(themeSettings(app))
+  await after.run(setTheme('dark'))
+  assert.deepEqual(names((await before.undone(first)).changed), ['Theme'])
+  assert.equal(app.theme, 'dark')
+})
+
+test('guard: the card’s own Undo takes its write out, so an earlier task can still be undone', async () => {
+  const app = { theme: 'light' }
+  const settings = themeSettings(app)
+  const t = await withSettings(settings)
+  const first = await t.run(setTheme('dark'))
+  await t.run(setTheme('blue'))
+  const later = settings.changeOf('set_app_setting', outputs(t, 'set_app_setting').at(-1))!
+  assert.equal(await settings.undo(later), 'undone')
+  assert.equal(app.theme, 'dark')
+  assert.deepEqual(names((await t.undone(first)).undone), ['Theme'])
+  assert.equal(app.theme, 'light')
+})
+
+test('guard: a setting as before only because a later task set it is judged again after that one', async () => {
+  const app = { theme: 'light' }
+  const t = await withSettings(themeSettings(app))
+  const first = await t.run(setTheme('dark'))
+  const second = await t.run(setTheme('light'))
+  const early = await t.undone(first)
+  assert.deepEqual([names(early.changed), early.already], [['Theme'], []])
+  assert.deepEqual(names((await t.undone(second)).undone), ['Theme'])
+  assert.equal(app.theme, 'dark')
+  assert.deepEqual(names((await t.undone(first)).undone), ['Theme'])
+  assert.equal(app.theme, 'light')
+})
+
+test('guard: a file as before only because a later task wrote it is judged again after that one', async () => {
+  const t = await setUp()
+  await t.vfs.write('/a.md', 'old')
+  const first = await t.run(write('/a.md', 'new'))
+  const second = await t.run(write('/a.md', 'old'))
+  assert.deepEqual(names((await t.undone(first)).changed), ['/a.md'])
+  assert.deepEqual(names((await t.undone(second)).undone), ['/a.md'])
+  assert.equal(await t.text('/a.md'), 'new')
+  assert.deepEqual(names((await t.undone(first)).undone), ['/a.md'])
+  assert.equal(await t.text('/a.md'), 'old')
+})
+
+test('guard: a write of a setting waits for the one going on: a slow undo never lands over it', async () => {
+  const app = { theme: 'light' }
+  let slow: Promise<void> | undefined
+  let release = (): void => {}
+  let began = (): void => {}
+  const writing = new Promise<void>((resolve) => (began = resolve))
+  let carded = (): void => {}
+  const card = new Promise<void>((resolve) => (carded = resolve))
+  const settings = themeSettings(app, (value) => {
+    if (value !== 'light' || !slow) return void (app.theme = value)
+    began()
+    return slow.then(() => void (app.theme = value))
+  })
+  let cards = 0
+  const { toolApproval } = asking(() => (cards += 1) === 2 && carded())
+  const t = await setUp({ tools: settings.tools, toolApproval })
+  const first = await t.run(setTheme('dark'))
+  slow = new Promise<void>((resolve) => (release = resolve))
+  const undoing = t.undone(first)
+  await writing
+  const second = t.run(setTheme('blue'))
+  await card
+  for (let i = 0; i < 5; i += 1) await new Promise<void>((resolve) => setImmediate(resolve))
+  release()
+  await undoing
+  await second
+  const outcome = outputs(t, 'set_app_setting').at(-1) as { changed: boolean }
+  // Never "changed" with the setting left as it was before it.
+  assert.deepEqual([outcome.changed, app.theme], [false, 'light'])
+})
+
+test('guard: a read that fails after a failed write leaves the answer as it is', async () => {
+  const app = { theme: 'light' }
+  let broken = false
+  const settings = themeSettings(
+    app,
+    () => {
+      broken = true
+      throw new Error('no')
+    },
+    () => {
+      if (broken) throw new Error('gone')
+      return app.theme
+    },
+  )
+  const t = await withSettings(settings)
+  await t.run(setTheme('dark'))
+  assert.deepEqual(outputs(t, 'set_app_setting'), [
+    { changed: false, reason: 'the app could not change it' },
+  ])
+})
+
+test('guard: a setting whose earlier value would be refused is not called undoable', async () => {
+  const app = { web: true }
+  const settings = createHostSettings({
+    settings: [
+      {
+        id: 'web',
+        label: 'Web search',
+        type: 'boolean',
+        check: (on) => (on ? 'no connected provider can search the web' : undefined),
+        read: () => app.web,
+        write: (value) => void (app.web = value),
+      },
+    ],
+  })
+  const { asked, toolApproval } = asking()
+  const t = await setUp({ tools: settings.tools, toolApproval })
+  const id = await t.run(['set_app_setting', { setting: 'web', value: 'off' }])
+  assert.deepEqual([app.web, asked[0].undoable, t.tasks.undoable(id)?.items], [false, undefined, []])
+  assert.deepEqual(
+    t.tasks.undoable(id)?.irreversible.map((x) => x.calls),
+    [1],
+  )
+})
+
+const tags = (list: string[]) =>
+  createHostSettings({
+    actions: [
+      {
+        id: 'add_tag',
+        label: 'Add a tag',
+        input: { tag: { type: 'string' } },
+        run: ({ tag }) => {
+          list.push(String(tag))
+          return { status: 'done' as const }
+        },
+        undo: {
+          state: ({ tag }) => (list.includes(String(tag)) ? 'applied' : 'undone'),
+          run: ({ tag }) => void list.splice(list.lastIndexOf(String(tag)), 1),
+        },
+      },
+    ],
+  })
+const addTag: Call = ['run_app_action', { action: 'add_tag', tag: 'x' }]
+
+test('guard: an action whose effect is there already is not called undoable', async () => {
+  const list = ['x']
+  const { asked, toolApproval } = asking()
+  const t = await setUp({ tools: tags(list).tools, toolApproval })
+  const id = await t.run(addTag)
+  assert.deepEqual([asked[0].undoable, t.tasks.undoable(id)?.items], [undefined, []])
+  await t.undone(id)
+  assert.deepEqual(list, ['x', 'x'])
+})
+
+test('guard: an action done by the time it is allowed is not run as one that can be undone', async () => {
+  const list: string[] = []
+  const { toolApproval } = asking(() => list.push('x'))
+  const t = await setUp({ tools: tags(list).tools, toolApproval })
+  const id = await t.run(addTag)
+  assert.deepEqual(list, ['x'])
+  assert.equal((outputs(t, 'run_app_action')[0] as { changed: boolean }).changed, false)
+  await t.undone(id)
+  assert.deepEqual(list, ['x'])
+})
+
+test('guard: the same action run again since, by the assistant, is not taken back', async () => {
+  const list: string[] = []
+  const settings = tags(list)
+  const t = await withSettings(settings)
+  const id = await t.run(addTag)
+  await t.agent.run(goalOf(addTag))
+  assert.deepEqual(names((await t.undone(id)).changed), ['Add a tag'])
+  assert.deepEqual(list, ['x', 'x'])
+  // The person takes the later one back under its answer: the task's own is the last again.
+  const later = settings.changeOf('run_app_action', {
+    changed: true,
+    kind: 'action',
+    id: 'add_tag',
+    label: 'Add a tag',
+    input: { tag: 'x' },
+    undoable: true,
+  })!
+  assert.equal(await settings.undo(later), 'undone')
+  assert.deepEqual(names((await t.undone(id)).undone), ['Add a tag'])
+  assert.deepEqual(list, [])
+})
+
+test('guard: a task gone after it was stopped for the undo: the refusal says it was stopped', async () => {
+  let began = (): void => {}
+  const beginning = new Promise<void>((resolve) => (began = resolve))
+  const t = await setUp({
+    tools: {
+      hang: defineTool({
+        description: 'h',
+        inputSchema: z.object({}),
+        execute: (_, { abortSignal }) =>
+          new Promise<string>((resolve) => {
+            began()
+            abortSignal?.addEventListener('abort', () => resolve('stopped'))
+          }),
+      }),
+    },
+  })
+  const { id } = t.tasks.start(goalOf(['hang', {}]), { title: 'The report' })
+  await beginning
+  const dispatcher = createTaskDispatcher({
+    board: { ...t.tasks, undoable: () => undefined },
+    tools: () => t.agent.listTools(),
+    undo: { said: says('Undo that'), decide: async () => 'undo', mode: () => 'ask-writes' },
+  })
+  const answer = await dispatcher.execute('task_undo', { id })
+  assert.equal(answer.error, 'unknown-task')
+  assert.match(answer.message ?? '', /The task itself was stopped\.$/)
+})
+
+test('guard: an action whose state cannot be read is not called undoable', async () => {
+  let ran = 0
+  const settings = createHostSettings({
+    actions: [
+      {
+        id: 'clear',
+        label: 'Clear',
+        run: () => ((ran += 1), { status: 'done' as const }),
+        undo: {
+          state: () => {
+            throw new Error('unknown')
+          },
+          run: () => assert.fail('taken back without knowing what was there'),
+        },
+      },
+    ],
+  })
+  const { asked, toolApproval } = asking()
+  const t = await setUp({ tools: settings.tools, toolApproval })
+  const id = await t.run(['run_app_action', { action: 'clear' }])
+  assert.deepEqual([ran, asked[0].undoable, t.tasks.undoable(id)?.items], [1, undefined, []])
+  await t.undone(id)
 })

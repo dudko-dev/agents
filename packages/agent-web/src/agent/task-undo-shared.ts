@@ -9,7 +9,8 @@
  *    before it changes anything (`ToolUndo.record`). A call of any other tool that may change
  *    something is counted as one that cannot be undone;
  *  - what is there now is compared with what the task left. Changed since, by the person or by
- *    another task: left as it is, and said;
+ *    another task: left as it is, and said. What looks as before only because a later task changed
+ *    it is judged again once that task is undone;
  *  - the saved versions live in memory only, limited in size, number and time. They are in no
  *    event, log, checkpoint or answer: a report has names and counts;
  *  - nothing is undone twice, a step that fails does not hold up the others, and once an undo has
@@ -199,6 +200,8 @@ interface Change extends TaskUndoItem {
   undo: (() => UndoOutcome | Promise<UndoOutcome>) | undefined
   /** Its number among the changes of the task, from 1. */
   n: number
+  /** The same among the changes of all tasks of the board. */
+  order: number
 }
 
 interface Journal {
@@ -268,6 +271,7 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
 
   const journals = new Map<string, Journal>()
   let chars = 0
+  let order = 0
   let timer: ReturnType<typeof setTimeout> | undefined
 
   const lose = (j: Journal, item: TaskUndoItem): void => {
@@ -312,6 +316,18 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
     size >= 0 &&
     j.chars + size <= maxTaskChars &&
     chars + size <= maxChars
+
+  /**
+   * Whether a later change of another task still holds this thing: what looks as before now may be
+   * that change's doing, and undoing it brings this one back. A setting and an action tell of this
+   * themselves (their names here are labels).
+   */
+  const changedLater = (j: Journal, change: Change): boolean =>
+    change.kind !== 'setting' &&
+    change.kind !== 'action' &&
+    [...journals.values()].some(
+      (other) => other !== j && other.changes.some((c) => c.order > change.order && same(c, change)),
+    )
 
   const fixedOf = (j: Journal, label: (tool: string) => string | undefined) => {
     const by = new Map<string | undefined, TaskUndoIrreversible>()
@@ -365,6 +381,8 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
       try {
         j.putting = change
         how = await change.undo()
+        // Not final then: the version stays, and a later undo judges it again.
+        if (how === 'already' && changedLater(j, change)) how = 'changed'
       } catch {
         how = 'failed'
       }
@@ -479,6 +497,7 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
                   at: Date.now(),
                   undo,
                   n: (j.recorded += 1),
+                  order: (order += 1),
                 })
                 j.chars += size
                 chars += size
@@ -504,9 +523,12 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
       }
     },
     plan(id, label) {
+      // A timer fires late where a page or a computer slept.
+      sweep()
       const j = journals.get(id)
       if (!j) return { items: [], tools: [], irreversible: [], lost: [], upTo: 0 }
-      const newest = [...j.changes].reverse()
+      // A thing with a version that is not kept is left as it is: it is not offered.
+      const newest = [...j.changes].reverse().filter((c) => !j.gone.has(keyOf(c)))
       return {
         items: once(newest),
         tools: [...new Set(newest.flatMap((c) => (c.under ? [c.tool, c.under] : [c.tool])))],
@@ -519,6 +541,7 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
       const j = journals.get(id)
       if (!j) return Promise.reject(new Error('there is no such task'))
       j.closed = true
+      sweep()
       j.going ??= undoAll(j, label, upTo).finally(() => {
         j.going = undefined
       })
@@ -747,6 +770,9 @@ export const createUndoAsk = (
       }),
     )
     if (answer !== 'undo' && answer !== 'several') return false
+    // The judge took its time: an answer about words the person has since gone beyond is no yes.
+    const now = undo.said()
+    if (now?.turn !== turn || String(now.words).trim() !== words) return false
     // Read again: another call of this turn may have been answered meanwhile.
     const taken = spent?.turn === turn ? spent : { turn, tasks: new Map<string, string>() }
     if (answer === 'undo' && taken.tasks.size && !taken.tasks.has(id)) return false

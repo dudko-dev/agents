@@ -42,7 +42,8 @@ export interface ToolChangeView {
  */
 export interface ConsentEveryTime {
   /** Before anyone is asked: check the call against the host's data. */
-  prepare: (input: unknown) => ConsentPrepared | Promise<ConsentPrepared>
+  /** `records`: the run is a task that keeps what it takes to undo the change. */
+  prepare: (input: unknown, records?: boolean) => ConsentPrepared | Promise<ConsentPrepared>
 }
 
 export type ConsentPrepared =
