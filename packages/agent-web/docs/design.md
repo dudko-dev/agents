@@ -382,17 +382,27 @@ Changes of one file that follow one another with nothing in between are one vers
 first and the last and nothing between: otherwise a long file written in parts would take as much room
 as the square of its length.
 
-A change of a file waits its turn only where one that the journal records is in flight for that path:
-with undo off nothing waits that did not before, and a write that never ends holds up no deletion.
+A change of a file waits its turn only where one that the journal records is in flight for that file -
+that path of that workspace: with undo off nothing waits that did not before, another workspace never
+waits, and a write that never ends holds up only what is journaled after it on the same file, and
+what follows that. A lesson's changes take turns the same way, so that an undo, which looks and then
+writes, writes over no save in between.
 
 Two file systems can be one workspace under two identities, or look like one and be two: a store per
 project, a view that puts its paths in a folder. Writing one's text into the other loses a file, and
 no sign from outside tells them apart, so they share an identity only where the package can see every
-step from a path to the stored record. What that rule costs - one workspace known as two - is paid in
-words, not in data: a version put back is remembered by path and time, so a chain that crossed the
-two still goes back to its start, each change is compared through its own file system, and the plan
-and the report treat the files of one path as one thing wherever not all of them go back. The turns
-are by path alone, for the same reason.
+step from a path to the stored record. One object is taken for one workspace for its life; a store
+that changes what it holds under the object cannot be seen from outside.
+
+What that rule costs - one workspace known as two - is paid in words, not in data. The turns and the
+versions an undo put back are each identity's own: a shared one would let one project's stuck write
+hold up another's, and a time put back in one project vouch for a file of another. So a chain that
+crossed the two may end in `changed`, which is safe, and each change is compared through its own file
+system. Only the words look wider: the plan and the report treat the files of one name as one thing
+wherever not all of them go back and they may be one - their database or memory store and namespace
+the same or not known -, and "as before" is not final while a later task may have done it through the
+other. Where they cannot be one, each is told of: one word for both would hide that one went back and
+one did not.
 
 The words of the person are counted by turn, not by text or by a timer: two "undo that" said in two
 turns are two asks, and two calls in one turn are one.

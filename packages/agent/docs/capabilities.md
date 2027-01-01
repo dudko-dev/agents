@@ -1832,7 +1832,9 @@ put back and is reported as perhaps done; with nothing said, a call that ended w
 call that failed leaves it unknown. A change may also carry `key` (what tells two things of one name
 apart), `inverse` (the tool whose kind of change `undo` makes: the rules for it apply to putting
 back) and `join(earlier)` (one way back for this change and the task's earlier one of the same
-thing).
+thing). Things with different `key`s are told of apart, whatever their names. (`workspace`, which the
+browser package's file tools set, tells the report that two `key`s may stand for one file; leave it
+out.)
 
 A `DirSkillStore` lesson is put back only word for word: when a person added their own lines to its
 `SKILL.md`, a change of it is not undoable, and one made before that is left as `changed`. Taking back
@@ -1844,7 +1846,9 @@ With a lesson store of your own (a wrapper around `DirSkillStore` is one), writi
 undoable; a new lesson or a forgotten one only when the store says `removesOnlyWhatItSaved: true`:
 its `remove` takes away only what `save` wrote, and `save` brings a removed lesson back whole. A
 store whose `remove` takes a whole folder must not say it. `MemorySkillStore` and `DirSkillStore`
-themselves need no such word.
+themselves need no such word. A lesson's changes and its undo take turns - by its name in a
+`DirSkillStore`'s folder, else in the store object - so an undo does not write over a save it did not
+see.
 
 Everything else that may change something - an MCP server's tool, a tool without the mark, a
 subagent tool of your own - is counted as **cannot be undone**, with the tool's name and how many
@@ -1861,7 +1865,8 @@ and left (also what looks as before only because a later task changed it: it is 
 that task is undone), what a call is still changing (`busy`: its tool does not heed the stop; an undo waits
 `waitMs`, 10 seconds, and leaves it), what the rules do not let it put back (`denied`: that change and
 the earlier ones of the same thing stay, later ones still go back and the thing is `partly`), what failed
-and what cannot be undone (`renderTaskUndo` says it in words). Each thing is in one list: `partly`
+and what cannot be undone (`renderTaskUndo` says it in words; `askAgain` on the report says that
+something of a `partly` thing was busy). Each thing is in one list: `partly`
 where something of it went back and something did not, else the first of `busy`, `failed`, `changed`,
 `unavailable`, `denied` and `lost` that applies. A thing with a version that could not
 be kept is left as it is, and a change that failed is not one of the task. `board.undo` asks nobody

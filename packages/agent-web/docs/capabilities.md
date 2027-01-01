@@ -3060,7 +3060,9 @@ rules refuse. A lesson whose `SKILL.md` a person added their own lines to cannot
 word, so a change of it is not undoable either. With a lesson store of your own, a new lesson or a
 forgotten one is undoable only when the store says `removesOnlyWhatItSaved: true` - its `remove`
 takes away only what `save` wrote, and `save` brings a removed lesson back whole. Writing over a
-lesson needs no such word, and `MemorySkillStore` and `VfsSkillStore` need none at all. A host that runs some writes without asking
+lesson needs no such word, and `MemorySkillStore` and `VfsSkillStore` need none at all. A lesson's
+changes and its undo take turns - by its name in a `VfsSkillStore`'s folder, else in the store object
+- so an undo does not write over a save it did not see. A host that runs some writes without asking
 because they can be taken back decides by this field. A call that was allowed as undoable and no
 longer can be by the time it runs fails with nothing done. In a task that keeps undo, a setting whose
 earlier value its own rules would refuse now is not said to be undoable, and neither is an app action
@@ -3080,7 +3082,8 @@ do the earlier ones of the same thing; later ones still go back, and the thing i
 `failed` (another `undo` tries again), `lost` (there is no saved version to go back to: the
 thing is left as it is, and an older version of it is not put in its place), `irreversible`, and
 `before` (put back by an earlier undo, not touched again). Each thing is in one list: `partly` where
-something of it went back and something did not, else the first of `busy`, `failed`, `changed`,
+something of it went back and something did not (with `askAgain` on the report where part of it was
+busy), else the first of `busy`, `failed`, `changed`,
 `unavailable`, `denied` and `lost` that applies. `renderTaskUndo(report)` says it in
 English. The task's `summary` and `TaskInfo.undone` say it too; a task of which nothing was put back
 has no `undone`.
@@ -3097,16 +3100,26 @@ workspace's file never goes into another's. Two file systems are taken for one w
 that is certain: they use the package's own `read`, `write` and `delete`, over one store object and
 `namespace`, or over an unchanged `IndexedDBVfsStore`, one database and `namespace`. A view, a
 subclass or a proxy with a way of its own to the files is a workspace by itself, and so are two store
-objects of yours over one backend. So give one workspace to the tools as one object. Known as two, a
-file changed through both is still put back or left by what it holds, but is listed once for each.
-And where two files of one path go differently - they may be one - the report says `partly`, never
-that the path is as before.
+objects of yours over one backend. So give one workspace to the tools as one object, and **keep one
+object to one workspace for its life**: a store that follows whatever project is open would have an
+undo write one project's text into another's, and the library cannot see it.
+
+Known as two, a file changed through both is still put back or left by what it holds, but is listed
+once for each; changes through the two do not wait for each other; and a version one of them put back
+is not taken for the other's, which may then be `changed`. Where two files of one name go differently
+and may be one - their database or memory store and their namespace are the same, or not known - the
+report says `partly`, never that the path is as before. Two databases, two memory stores and two
+namespaces are told of apart.
 
 A setting is told by its value and by the agent's own writes of it: one that a later task has set is
 not taken back by an earlier one, even to the same value. An app action is the latest run's: only the
 last run of it with the same arguments is taken back. The page keeps that history, whichever instance
 of `createHostSettings` made the tools, and the card's own Undo (`settings.undo`) counts in it: it
-takes out the newest write that had returned, never one still on its way. The person picking that same value again in the app looks no different, so it is taken back with the task.
+takes out the newest write that had returned, never one still on its way. While a task keeps
+versions, an app action is taken back by one at a time: a second Undo of it, the card's or a task's,
+waits for the first and then reads how things are, so `undo.run` does not run twice at once. The
+person picking that same value again in the app looks no different, so it is taken back with the
+task.
 
 **Limits.** In memory only: after a reload nothing can be undone. 8 000 000 characters of saved
 versions a task, 24 000 000 in all, 200 changes a task, 24 hours; a finished task the board drops

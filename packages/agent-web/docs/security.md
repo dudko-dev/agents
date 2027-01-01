@@ -1594,7 +1594,9 @@ holds:
   several. A model can still pick the wrong task for them.
 - **Only the task's own changes**, in reverse order. A file is its workspace and its path: a version of
   one file system is never written into another - two are taken for one workspace only where that is
-  certain (the package's own way to one store object, or to one database). A thing changed since - by the person, or by
+  certain (the package's own way to one store object, or to one database). One object must stay one
+  workspace for its life: a store of the host's that switches projects under it cannot be told apart,
+  and an undo would write one's text into the other. A thing changed since - by the person, or by
   another task, even with the same text - is left as it is and reported. So is a thing a call is
   still changing, one written after the card was read, and one with a version that could not be kept.
   A thing put back only in part is said to be. Of an app action only the latest run is taken back, and
