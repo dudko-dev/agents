@@ -1360,7 +1360,12 @@ brought back. A lesson whose write failed is judged by its store the same way.
 
 A file is one thing by its workspace and its path: one path in two stores, or in two namespaces of
 one, is two files, and two `VirtualFileSystem`s given the same store (one `Arc`) and namespace are
-the same workspace.
+the same workspace. Two store objects over the same files (a store made for every run, say) count
+as two: each change goes back by itself, and where not everything of a path did, the plan and the
+report name it once, as `partly`. So that a write through one cannot land in the middle of an undo
+through the other, changes of one file take turns by namespace and path, whichever the store,
+while one of them is kept for an undo: give unrelated workspaces namespaces of their own if a slow
+store in one must not make another wait.
 
 **Lessons of your own store.** Writing over a lesson is undoable with any `SkillStore`. A new
 lesson goes back by `remove` and a forgotten one by `save`, and what your `remove` takes with it
@@ -1448,7 +1453,9 @@ undoable, and writing one that was there is.
 `UndoDenies` (`Arc::new(|tool| …)`, `true` for a tool you refuse). A change that takes such a tool
 is kept back, and so are the earlier changes of its thing, which are reached only through it; the
 later ones go back. A report names a thing once: as `partly` when some of it went back, else by
-what came of it - `denied` only where nothing else did, so it hides no `changed` or `failed`.
+what came of it - `denied` only where nothing else did, so it hides no `changed` or `failed`. The
+plan of `undoable` lists a thing once too: `items` go back, `partly` only in part, `denied` and
+`lost` not.
 
 **An undo** stops the task's runs first and waits for them (`wait_ms`), then puts back its own
 changes, the last first. The task is closed: it changes nothing more, and a run given its journal
@@ -1477,8 +1484,8 @@ they expire, and while that room is full a new change is not undoable; its journ
 and calls it saw, stays until `drop_task`, however many there are.
 
 The journal is the host's: `undo` asks nobody, so
-ask the person first, and give it the plan you showed them, so that nothing written after that is
-taken back unseen. The undo goes straight to the file system and the skill store - it does not
+ask the person first - `items` and `partly` are what it would touch - and give it the plan you
+showed them, so that nothing written after that is taken back unseen. The undo goes straight to the file system and the skill store - it does not
 pass the consent gate, and it emits no event.
 
 ## Storage

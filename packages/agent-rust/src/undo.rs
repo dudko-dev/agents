@@ -390,6 +390,9 @@ pub struct TaskUndoIrreversible {
 pub struct TaskUndoPlan {
     /// What it would try to put back, each once, the last changed first.
     pub items: Vec<TaskUndoItem>,
+    /// What it would put back only in part: something of it stays, as the rules refuse what it
+    /// takes or its earlier version is not kept. In none of the other lists.
+    pub partly: Vec<TaskUndoItem>,
     /// The names of the tools that made those changes: for the consent rules, never for a model.
     pub tools: Vec<String>,
     /// What cannot be undone, by tool.
@@ -548,6 +551,18 @@ struct Thing {
 }
 
 type ThingId = (TaskUndoKind, String);
+
+impl Thing {
+    /// What it is told of as where something of it stays: a file goes by its path there. Two file
+    /// systems over different stores can be the same files, and nothing may be said to be as
+    /// before the task where part of it was left.
+    fn told_as(&self) -> ThingId {
+        match self.item.kind {
+            TaskUndoKind::File => (self.item.kind, self.item.name.clone()),
+            _ => self.id.clone(),
+        }
+    }
+}
 
 struct Change {
     thing: Thing,
@@ -1040,29 +1055,31 @@ impl Journal {
         // was put back and another was not, else by the worst that came of it. What the rules
         // keep back comes after what went wrong: it hides no change and no failure.
         let st = self.state.lock().unwrap();
-        let worse: HashSet<&ThingId> = busy
+        let worse: HashSet<ThingId> = busy
             .iter()
             .chain(&failed)
             .chain(&changed)
             .chain(&unavailable)
             .chain(&denied)
             .chain(&st.lost)
-            .map(|thing| &thing.id)
+            .map(Thing::told_as)
+            .collect();
+        let mut in_part: HashSet<ThingId> = HashSet::new();
+        let partly: Vec<TaskUndoItem> = undone
+            .iter()
+            .filter(|t| worse.contains(&t.told_as()) && in_part.insert(t.told_as()))
+            .map(|t| t.item.clone())
             .collect();
         let mut told: HashSet<ThingId> = HashSet::new();
         let mut pick = |things: &[Thing]| -> Vec<TaskUndoItem> {
             things
                 .iter()
-                .filter(|thing| told.insert(thing.id.clone()))
-                .map(|thing| thing.item.clone())
+                .filter(|t| !in_part.contains(&t.told_as()) && told.insert(t.id.clone()))
+                .map(|t| t.item.clone())
                 .collect()
         };
-        let in_part: Vec<Thing> = undone
-            .iter()
-            .filter(|thing| worse.contains(&thing.id))
-            .cloned()
-            .collect();
-        let partly = pick(&in_part);
+        // Not "as before" where something else of the same path was left.
+        already.retain(|t| !worse.contains(&t.told_as()));
         let busy = pick(&busy);
         let failed = pick(&failed);
         let changed = pick(&changed);
@@ -1568,37 +1585,54 @@ impl UndoDesk {
     }
 
     /// What [`UndoDesk::undo`] would try, for a consent card (`undoable`). `denies`: the tools
-    /// your rules refuse - what takes one of them is listed as `denied`. `None`: no such task.
+    /// your rules refuse - what takes one of them is listed as `denied`, or as `partly` where
+    /// later changes of the same thing still go back. `None`: no such task.
     pub fn undoable(&self, id: &str, denies: Option<&UndoDenies>) -> Option<TaskUndoPlan> {
         let journal = self.0.of(id)?;
         let st = journal.state.lock().unwrap();
         let refused = st.refused(denies);
-        // A thing is in both lists where later changes of it go back and earlier ones do not.
-        let mut seen: HashSet<(bool, &ThingId)> = HashSet::new();
-        let mut items: Vec<TaskUndoItem> = vec![];
-        let mut denied: Vec<TaskUndoItem> = vec![];
+        // A thing with a change that did not fit, its outcome not yet known, is not offered.
+        let (offered, kept): (Vec<&Change>, Vec<&Change>) = st
+            .changes
+            .iter()
+            .rev()
+            .filter(|c| !st.waiting(&c.thing.id))
+            .partition(|c| !refused.contains(&c.n));
+        // What is offered while something of it stays goes back only in part.
+        let left: HashSet<ThingId> = kept
+            .iter()
+            .map(|c| &c.thing)
+            .chain(&st.lost)
+            .map(Thing::told_as)
+            .collect();
+        let mut in_part: HashSet<ThingId> = HashSet::new();
+        let partly: Vec<TaskUndoItem> = offered
+            .iter()
+            .map(|c| &c.thing)
+            .filter(|t| left.contains(&t.told_as()) && in_part.insert(t.told_as()))
+            .map(|t| t.item.clone())
+            .collect();
+        // Each thing in one list, once.
+        let rest = |things: Vec<&Thing>| -> Vec<TaskUndoItem> {
+            let mut seen: HashSet<&ThingId> = HashSet::new();
+            things
+                .into_iter()
+                .filter(|t| !in_part.contains(&t.told_as()) && seen.insert(&t.id))
+                .map(|t| t.item.clone())
+                .collect()
+        };
+        let items = rest(offered.iter().map(|c| &c.thing).collect());
+        let denied = rest(kept.iter().map(|c| &c.thing).collect());
+        let lost = rest(st.lost.iter().collect());
         let mut tools: Vec<String> = vec![];
-        for c in st.changes.iter().rev() {
-            // A thing with a change that did not fit, its outcome not yet known, is not offered.
-            if st.waiting(&c.thing.id) {
-                continue;
-            }
-            let offered = !refused.contains(&c.n);
-            if seen.insert((offered, &c.thing.id)) {
-                let list = if offered { &mut items } else { &mut denied };
-                list.push(c.thing.item.clone());
-            }
-            if offered {
-                for tool in &c.tools {
-                    if !tools.contains(tool) {
-                        tools.push(tool.clone());
-                    }
-                }
+        for tool in offered.iter().flat_map(|c| &c.tools) {
+            if !tools.contains(tool) {
+                tools.push(tool.clone());
             }
         }
-        let lost = st.lost.iter().map(|thing| thing.item.clone()).collect();
         Some(TaskUndoPlan {
             items,
+            partly,
             tools,
             irreversible: st.irreversible(),
             lost,
@@ -2795,17 +2829,29 @@ mod tests {
 
     #[test]
     fn guard_two_things_of_one_name_are_told_apart_by_their_key() {
-        let desk = desk(TaskUndoOptions {
-            max_task_chars: Some(10),
-            ..Default::default()
-        });
-        let taken = Arc::new(AtomicU32::new(0));
-        let journal = desk.open("t");
-        call(&journal, back("add", 50, &taken).with_key("1")).unwrap();
-        call(&journal, back("add", 1, &taken).with_key("2")).unwrap();
-        let plan = desk.undoable("t", None).unwrap();
-        assert_eq!(names(&plan.items), ["add"]);
-        assert_eq!(names(&plan.lost), ["add"]);
+        // A file goes by its path where something of it stays: it is then told as one, in part.
+        for (kind, apart) in [(TaskUndoKind::Other, true), (TaskUndoKind::File, false)] {
+            let desk = desk(TaskUndoOptions {
+                max_task_chars: Some(10),
+                ..Default::default()
+            });
+            let journal = desk.open("t");
+            for (key, size) in [("1", 50), ("2", 1)] {
+                let mut change =
+                    UndoableChange::new(kind, "add", size, || async { Ok(UndoOutcome::Undone) });
+                change = change.with_key(key);
+                call(&journal, change).unwrap();
+            }
+            let plan = desk.undoable("t", None).unwrap();
+            let (items, lost, partly) = if apart {
+                (vec!["add"], vec!["add"], vec![])
+            } else {
+                (vec![], vec![], vec!["add"])
+            };
+            assert_eq!(names(&plan.items), items, "{kind:?}");
+            assert_eq!(names(&plan.lost), lost, "{kind:?}");
+            assert_eq!(names(&plan.partly), partly, "{kind:?}");
+        }
     }
 
     #[test]

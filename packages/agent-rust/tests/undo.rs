@@ -180,11 +180,19 @@ impl VfsStore for Flaky {
     }
 }
 
+/// A namespace of a test's own: changes take turns, and versions put back are remembered, by
+/// namespace and path, whichever the store.
+fn namespace() -> String {
+    static NAMESPACES: AtomicU32 = AtomicU32::new(0);
+    format!("test{}", NAMESPACES.fetch_add(1, Ordering::SeqCst))
+}
+
 /// A workspace whose clock moves on with every write, over a store that can fail.
 fn workspace() -> (Arc<VirtualFileSystem>, Arc<Flaky>) {
     let store = Arc::new(Flaky::default());
     let time = AtomicU64::new(1);
     let vfs = VirtualFileSystem::new()
+        .with_namespace(namespace())
         .with_store(store.clone())
         .with_clock(move || time.fetch_add(1, Ordering::SeqCst));
     (Arc::new(vfs), store)
@@ -727,9 +735,11 @@ async fn guard_one_path_in_two_workspaces_is_two_files() {
 fn twice() -> (Arc<VirtualFileSystem>, Arc<VirtualFileSystem>) {
     let store = Arc::new(MemoryVfsStore::new());
     let time = Arc::new(AtomicU64::new(1));
+    let namespace = namespace();
     let one = || {
         let time = time.clone();
         let vfs = VirtualFileSystem::new()
+            .with_namespace(namespace.clone())
             .with_store(store.clone())
             .with_clock(move || time.fetch_add(1, Ordering::SeqCst));
         Arc::new(vfs)
@@ -763,6 +773,140 @@ async fn guard_what_was_put_back_through_one_counts_through_the_other() {
     // What the second undo put back is still the version the first task left.
     assert_eq!(names(&undo(&desk, "first").await.undone), ["/a.md"]);
     assert_eq!(text_of(&one, "/a.md").await.as_deref(), Some("old"));
+}
+
+/// A store object of its own over somebody else's files.
+struct Over(Arc<dyn VfsStore>);
+
+impl VfsStore for Over {
+    fn get(&self, key: &str) -> BoxFuture<'_, dudko_agent::Result<Option<VirtualFile>>> {
+        self.0.get(key)
+    }
+    fn put(&self, key: &str, file: VirtualFile) -> BoxFuture<'_, dudko_agent::Result<()>> {
+        self.0.put(key, file)
+    }
+    fn delete(&self, key: &str) -> BoxFuture<'_, dudko_agent::Result<()>> {
+        self.0.delete(key)
+    }
+    fn all(&self, prefix: &str) -> BoxFuture<'_, dudko_agent::Result<Vec<VirtualFile>>> {
+        self.0.all(prefix)
+    }
+}
+
+/// Two file systems over the same files that nothing tells to be one: a store object each, as
+/// where a host makes its store for every run.
+fn two_ways() -> (Arc<VirtualFileSystem>, Arc<VirtualFileSystem>) {
+    let backing: Arc<dyn VfsStore> = Arc::new(MemoryVfsStore::new());
+    let time = Arc::new(AtomicU64::new(1));
+    let namespace = namespace();
+    let one = || {
+        let time = time.clone();
+        let vfs = VirtualFileSystem::new()
+            .with_namespace(namespace.clone())
+            .with_store(Arc::new(Over(backing.clone())))
+            .with_clock(move || time.fetch_add(1, Ordering::SeqCst));
+        Arc::new(vfs)
+    };
+    (one(), one())
+}
+
+#[tokio::test]
+async fn guard_a_file_reached_by_two_stores_goes_back_whole() {
+    let (one, two) = two_ways();
+    put(&one, "/a.md", "v0").await;
+    let desk = desk();
+    let calls = vec![write("/a.md", "v1"), docs_write("v2")];
+    run_two(&one, &two, Some(desk.open("t")), calls).await;
+    let report = undo(&desk, "t").await;
+    assert_eq!(text_of(&one, "/a.md").await.as_deref(), Some("v0"));
+    // Two things as far as anything tells, and all of both went back.
+    assert_eq!(names(&report.undone), ["/a.md", "/a.md"], "{report:?}");
+    assert!(
+        report.partly.is_empty() && report.changed.is_empty(),
+        "{report:?}"
+    );
+}
+
+/// A task writes `v1` through one and `v2` through the other, the person writing `between` before
+/// the second write and `after` after it.
+async fn written_through_both(
+    between: Option<&str>,
+    after: Option<&str>,
+) -> (TaskUndoReport, Option<String>) {
+    let (one, two) = two_ways();
+    put(&one, "/a.md", "v0").await;
+    let desk = desk();
+    let journal = desk.open("t");
+    let first = vec![write("/a.md", "v1")];
+    run_two(&one, &two, Some(journal.clone()), first).await;
+    if let Some(text) = between {
+        put(&one, "/a.md", text).await;
+    }
+    run_two(&one, &two, Some(journal), vec![docs_write("v2")]).await;
+    if let Some(text) = after {
+        put(&one, "/a.md", text).await;
+    }
+    let report = undo(&desk, "t").await;
+    (report, text_of(&one, "/a.md").await)
+}
+
+#[tokio::test]
+async fn guard_a_path_not_all_of_which_went_back_is_named_once_as_in_part() {
+    let (report, left) = written_through_both(Some("by the person"), None).await;
+    assert_eq!(left.as_deref(), Some("by the person"));
+    assert_eq!(names(&report.partly), ["/a.md"], "{report:?}");
+    assert!(
+        report.undone.is_empty() && report.already.is_empty() && report.changed.is_empty(),
+        "{report:?}"
+    );
+}
+
+#[tokio::test]
+async fn guard_nothing_is_said_to_be_as_before_where_the_file_is_not() {
+    // The text between the task's two writes: as it was before the second, not before the task.
+    let (report, left) = written_through_both(None, Some("v1")).await;
+    assert_eq!(left.as_deref(), Some("v1"));
+    assert_eq!(names(&report.changed), ["/a.md"], "{report:?}");
+    assert!(
+        report.undone.is_empty() && report.already.is_empty() && report.partly.is_empty(),
+        "{report:?}"
+    );
+}
+
+#[tokio::test]
+async fn guard_a_plan_offers_what_goes_back_in_part_as_that() {
+    // The task creates the file, then writes over what the person put there: taking back the
+    // creation takes the deletion, which is refused.
+    let (vfs, _) = workspace();
+    let desk = desk();
+    let journal = desk.open("t");
+    run_calls(&vfs, journal.clone(), vec![write("/n.md", "one")]).await;
+    put(&vfs, "/n.md", "by the person").await;
+    run_calls(&vfs, journal, vec![write("/n.md", "two")]).await;
+    let denies: UndoDenies = Arc::new(|tool| tool == "fs_delete");
+    let plan = desk.undoable("t", Some(&denies)).unwrap();
+    assert_eq!(names(&plan.partly), ["/n.md"], "{plan:?}");
+    assert!(
+        plan.items.is_empty() && plan.denied.is_empty() && plan.lost.is_empty(),
+        "{plan:?}"
+    );
+    assert_eq!(plan.tools, ["fs_write"]);
+}
+
+#[tokio::test]
+async fn guard_a_path_not_kept_under_one_identity_is_not_offered_whole_under_another() {
+    let (one, two) = two_ways();
+    let desk = create_undo_desk(TaskUndoOptions {
+        max_task_chars: Some(20),
+        ..Default::default()
+    })
+    .unwrap();
+    // A small version under one identity, one too long to keep under the other.
+    let calls = vec![docs_write("y"), write("/a.md", &"x".repeat(30))];
+    run_two(&one, &two, Some(desk.open("t")), calls).await;
+    let plan = desk.undoable("t", None).unwrap();
+    assert_eq!(names(&plan.partly), ["/a.md"], "{plan:?}");
+    assert!(plan.items.is_empty() && plan.lost.is_empty(), "{plan:?}");
 }
 
 #[tokio::test]
@@ -973,20 +1117,26 @@ async fn guard_a_change_made_while_the_file_is_put_back_comes_after_it() {
     let cases = calls()
         .into_iter()
         .zip([Some("theirs"), None, Some("theirs")]);
-    for ((call, left), again) in cases.flat_map(|case| [(case.clone(), false), (case, true)]) {
+    let through = ["the same", "another over the store", "another store object"];
+    for ((call, left), how) in cases.flat_map(|case| through.map(|how| (case.clone(), how))) {
         let (vfs, store) = workspace();
         put(&vfs, "/a.txt", "old").await;
         let desk = desk();
         task(&desk, "t", &vfs, vec![write("/a.txt", "new")]).await;
         let (server, mut config) = scripted(vec![call.clone()], Arc::default()).await;
-        let reached = if again {
+        let reached = if how == "the same" {
+            vfs.clone()
+        } else {
             let time = AtomicU64::new(1000);
+            let second: Arc<dyn VfsStore> = match how {
+                "another over the store" => store.clone(),
+                _ => Arc::new(Over(store.clone())),
+            };
             let second = VirtualFileSystem::new()
-                .with_store(store.clone())
+                .with_namespace(vfs.namespace())
+                .with_store(second)
                 .with_clock(move || time.fetch_add(1, Ordering::SeqCst));
             Arc::new(second)
-        } else {
-            vfs.clone()
         };
         mount(&mut config, &reached);
         #[cfg(feature = "sandbox")]
@@ -1008,7 +1158,11 @@ async fn guard_a_change_made_while_the_file_is_put_back_comes_after_it() {
         store.go.notify_one();
         assert_eq!(names(&undoing.await.unwrap().undone), ["/a.txt"]);
         other.await.unwrap();
-        assert_eq!(text_of(&vfs, "/a.txt").await.as_deref(), left, "{call:?}");
+        assert_eq!(
+            text_of(&vfs, "/a.txt").await.as_deref(),
+            left,
+            "{call:?}, {how}"
+        );
     }
 }
 
@@ -2561,8 +2715,9 @@ async fn guard_a_change_the_rules_refuse_keeps_back_the_ones_before_it_not_those
     run_calls(&vfs, journal, vec![write("/c.txt", "B")]).await;
     let no_delete = refusing("fs_delete");
     let plan = desk.undoable("t", Some(&no_delete)).unwrap();
-    assert_eq!(names(&plan.items), ["/c.txt"]);
-    assert_eq!(names(&plan.denied), ["/c.txt"]);
+    // Offered once, as what goes back only in part.
+    assert_eq!(names(&plan.partly), ["/c.txt"]);
+    assert!(plan.items.is_empty() && plan.denied.is_empty(), "{plan:?}");
     assert_eq!(plan.tools, ["fs_write"]);
     let report = desk.undo("t", None, Some(&no_delete)).await.unwrap();
     assert!(report.undone.is_empty(), "{report:?}");
