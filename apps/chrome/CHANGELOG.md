@@ -2,7 +2,7 @@
 
 The extension's own versions (`manifest.json`), newest first. Not published on the site.
 
-## Unreleased
+## 1.8.0 / 2027-01-01
 
 - **Voice modes in the side panel, as in the web app**: turn by turn (the waveform button under the
   message box) and the voice conversation (Settings → Voice, on by default). A mode that is refused
