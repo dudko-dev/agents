@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0
 
 - `McpServersPanel(confirmClose:)`: asked before a server is switched off, its skills or apps are
   switched off, or it is signed out, so a host can stop what is answering first.

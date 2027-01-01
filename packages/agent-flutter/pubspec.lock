@@ -135,7 +135,7 @@ packages:
       path: "../agent-dart"
       relative: true
     source: path
-    version: "0.3.4"
+    version: "0.3.5"
   dudko_agent_store:
     dependency: "direct main"
     description:

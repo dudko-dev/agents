@@ -1,3 +1,8 @@
+# 1.15.1 / 2027-01-01
+
+### :bug: Fixes
+- Built over `@dudko.dev/agent-web-ui` 1.18.0 and `@dudko.dev/agent-web-react` 1.16.0: the dialog a voice mode starts with opens with nothing ringed, a voice spoken over dies away, and voice turn by turn closes the microphone while an answer is read
+
 # 1.15.0 / 2026-12-31
 
 ### :boom: Changes

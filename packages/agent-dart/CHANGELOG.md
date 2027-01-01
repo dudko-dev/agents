@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.5
 
 - `createTaskDispatcher(openTasks:)`: while there are tasks that are not over with, `task_start`
   starts nothing and answers `open-tasks` with them, unless the call says `separate: true`; the
