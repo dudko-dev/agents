@@ -33,9 +33,8 @@ test('guard: running code on a page takes a press; other page actions take a spo
   assert.equal(asks(pageGateName('page_click', 'https://a_secret')), false)
 })
 
-test('guard: both voice modes get the press rule, and an autopilot that follows the chat', () => {
-  assert.equal(VOICE_APPROVALS.needsPress, needsPress)
-  assert.equal(VOICE_APPROVALS.autopilotFollowsChat, true)
+test('guard: both voice modes get the press rule, and no rule for the autopilot', () => {
+  assert.deepEqual(VOICE_APPROVALS, { needsPress })
 })
 
 test('guard: in the chat’s Auto a voice autopilot runs what Auto runs, and no card’s call', () => {

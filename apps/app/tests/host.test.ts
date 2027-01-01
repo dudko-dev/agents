@@ -40,7 +40,7 @@ describe('the host seam (src/host/)', () => {
     assert.equal(host.chatLabels, undefined)
     // The browser's cross-origin rule holds for the page: the extension alone says otherwise.
     assert.equal(host.siteAccess, undefined)
-    // A spoken yes and a voice mode's autopilot are as the library has them.
+    // A spoken yes and a voice mode's autopilot answer as the library has them.
     assert.equal(host.voiceApprovals, undefined)
     assert.ok(PROVIDER_ORDER.includes('webllm'))
   })

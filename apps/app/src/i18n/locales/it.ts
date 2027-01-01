@@ -573,8 +573,6 @@ const it: Catalog = {
   'talk.autopilot': 'Pilota automatico nelle conversazioni',
   'talk.autopilotHint':
     'Le azioni vengono eseguite senza domande, anche quelle irreversibili. Un avviso compare una volta.',
-  'talk.autopilotHintChat':
-    'Solo in modalità «Auto»: allora le azioni vengono eseguite come quando scrive. Ciò che viene chiesto quando scrive viene ancora chiesto.',
   'talk.consentTitle': 'Inviare l’audio a {provider}?',
   'talk.consentKept':
     'L’audio non viene conservato. Ciò che è stato detto diventa normali messaggi della chat.',

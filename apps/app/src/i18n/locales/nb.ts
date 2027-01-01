@@ -559,8 +559,6 @@ const nb: Catalog = {
   'talk.autopilot': 'Autopilot i samtaler',
   'talk.autopilotHint':
     'Handlinger kjøres uten spørsmål, også de som ikke kan angres. En advarsel vises én gang.',
-  'talk.autopilotHintChat':
-    'Bare i modusen «Auto»: da kjøres handlinger som når du skriver. Det det spørres om når du skriver, spørres det fortsatt om.',
   'talk.consentTitle': 'Sende lyden til {provider}?',
   'talk.consentKept': 'Lyden lagres ikke. Det som ble sagt, blir vanlige meldinger i chatten.',
   'talk.consentAllow': 'Tillat og start',

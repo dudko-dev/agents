@@ -317,12 +317,7 @@ export const ConversationBlock = ({ talk }: { talk: TalkSettings }) => {
           <>
             {row(
               t('talk.autopilot'),
-              // Where the autopilot runs only what the chat's Auto would, that is what it says.
-              t(
-                host.voiceApprovals?.autopilotFollowsChat
-                  ? 'talk.autopilotHintChat'
-                  : 'talk.autopilotHint',
-              ),
+              t('talk.autopilotHint'),
               talk.autopilot,
               (voiceChatAutopilot) => onChange({ voiceChatAutopilot }),
               'talk-autopilot',

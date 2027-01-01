@@ -119,8 +119,8 @@ Pages (on a site you allowed - see "Page access"):
 
 "Asks first" is the chat's consent card (Allow once / Deny), in the chat's default mode, Ask before
 changes. The chat's mode switch can change that for the conversation (Ask always, Auto, Read only):
-in Auto, opening or moving a tab and opening a window run with no card. Focusing runs without a card
-in every mode. Closing a tab or a window asks every time, in any mode, and its card has no "Always
+in Auto, and on a voice mode's autopilot (see "Voice"), opening or moving a tab and opening a window
+run with no card. Focusing runs without a card in every mode. Closing a tab or a window asks every time, in any mode, and its card has no "Always
 allow". The title (and for a window the number of tabs) on the card is checked against the real tab
 before anything is closed or moved: if it differs, nothing happens.
 
@@ -224,10 +224,13 @@ and two voice modes, each with its own button under the message box:
 
 Their buttons, settings, consents and limits are the app's. In the extension:
 
-- The cards are the chat's: what asks in the chat asks in a voice mode too. A voice mode's
-  autopilot runs something by itself only while the chat's mode is **Auto**, and only what Auto runs
-  without a card (opening and moving tabs and new windows; closing and an Ask site still ask). In
-  every other mode each request waits for you.
+- The cards are the chat's. A voice mode's **autopilot** (on by default, after a warning) runs what
+  the chat's **Auto** mode runs, also while the chat itself is on Ask before changes: **opening and
+  moving tabs and opening a window happen with no card**. Closing a tab or a window, every read and
+  action on an Ask site, typing into a password, card or one-time-code field, running code on a page
+  and calling a site's own tool still ask. To be asked about tabs and windows too, turn off
+  **Autopilot in conversations** (Settings → Voice); it covers both voice modes. While the chat is on
+  Ask always or Read only, the autopilot runs nothing by itself.
 - You answer with a press, or with a spoken yes or no (a yes allows once). Three kinds of card take
   **the button only**, and say so: typing into a password, card or one-time-code field, closing a
   tab or a window, and (in a build you load yourself) running code on a page. A page you have open

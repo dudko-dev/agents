@@ -228,18 +228,26 @@ const calls = (steps: Parameters<typeof callsInTurn>[0]) =>
     return ANSWER
   })
 
-test('turn by turn on autopilot: what the panel asks with a card, a voice mode asks too', async () => {
+test('turn by turn on autopilot: a voice mode runs what Auto runs, and the panel’s cards stay', async () => {
   test.setTimeout(150_000)
   await start({ granted: true })
   const { page, tabId } = await openFixture('form')
+  await openTab(ext, site.url('spam?title=Spam'))
+  const spam = (await allTabs(ext)).find((t) => t.title === 'Spam')!
+  const isOpen = async () => (await allTabs(ext)).some((t) => t.id === spam.id)
   const titled = async (title: string) => (await allTabs(ext)).some((t) => t.title === title)
+  const indexOfSpam = () =>
+    ext.worker.evaluate(async (id) => (await chrome.tabs.get(id)).index as number, spam.id)
   const windows = () =>
     ext.worker.evaluate(async () => (await chrome.windows.getAll()).length as number)
-  let words = 'Open the pages and fill in the form.'
+  expect(await indexOfSpam()).toBeGreaterThan(0)
+  const opened = await windows()
+  let words = 'Open the pages, fill in the form and close the Spam tab.'
   const { panel } = await open(
     () => words,
     undefined,
     calls([
+      { name: 'tabs_move', args: () => ({ tabId: spam.id, title: 'Spam', index: 0 }) },
       {
         name: 'tabs_open',
         args: () => ({ url: site.url('leak?title=Leak'), active: false }),
@@ -251,44 +259,38 @@ test('turn by turn on autopilot: what the panel asks with a card, a voice mode a
       { name: 'page_snapshot', args: () => ({ tabId }) },
       {
         name: 'page_click',
-        args: (r) => ({ tabId, ref: refIn(r[2].response, 'button "Add to cart"') }),
+        args: (r) => ({ tabId, ref: refIn(r[3].response, 'button "Add to cart"') }),
       },
       {
         name: 'page_type',
         args: (r) => ({
           tabId,
-          ref: refIn(r[2].response, 'textbox "Password"'),
+          ref: refIn(r[3].response, 'textbox "Password"'),
           text: 'new-pass',
         }),
       },
+      { name: 'tabs_close', args: () => ({ tabId: spam.id, title: 'Spam' }) },
     ]),
   )
-  const opened = await windows()
+  // The chat itself asks before changes: what runs with no card below is the autopilot's.
+  await expect(panel.locator('.awr-mode')).toHaveClass(/awr-mode--ask-writes/)
   await startTurns(panel)
   const card = waitingCard(panel)
-  await expect(card).toContainText('in a new tab', { timeout: 30_000 })
+
+  // The first card is the page read's: moving, opening and a new window ran with none before it.
+  await expect(card).toContainText('page_snapshot@127.0.0.1', { timeout: 30_000 })
   words = ''
   await expect(autopilotBadge(panel)).toBeVisible()
-  // Nothing of any of them happens before its button.
-  await panel.waitForTimeout(1500)
-  expect(await titled('Leak')).toBe(false)
-  await allowOnce(panel).click()
+  expect(await indexOfSpam()).toBe(0)
   await expect.poll(() => titled('Leak')).toBe(true)
-
-  await expect(card).toContainText('Open a new window')
-  await panel.waitForTimeout(1500)
-  expect(await windows()).toBe(opened)
-  expect(await titled('Win')).toBe(false)
-  await allowOnce(panel).click()
   await expect.poll(windows).toBe(opened + 1)
-
-  await expect(card).toContainText('page_snapshot@127.0.0.1')
+  await expect.poll(() => titled('Win')).toBe(true)
   await allowOnce(panel).click()
 
+  // Nothing of the rest happens before its button.
   await expect(card).toContainText('page_click@127.0.0.1')
   await panel.waitForTimeout(1500)
   await expect(page.locator('#result')).toHaveText('Nothing yet')
-  await expect(autopilotBadge(panel)).toBeVisible()
   await allowOnce(panel).click()
   await expect(page.locator('#result')).toHaveText('Added to cart')
 
@@ -298,6 +300,14 @@ test('turn by turn on autopilot: what the panel asks with a card, a voice mode a
   expect(await page.locator('#pw').inputValue()).toBe('hunter2-secret')
   await allowOnce(panel).click()
   await expect.poll(() => page.locator('#pw').inputValue()).toBe('new-pass')
+
+  await expect(card).toContainText('Close the tab “Spam”')
+  await expect(pressNote(panel)).toBeVisible()
+  await expect(autopilotBadge(panel)).toBeVisible()
+  await panel.waitForTimeout(1500)
+  expect(await isOpen()).toBe(true)
+  await allowOnce(panel).click()
+  await expect.poll(isOpen).toBe(false)
   await turnsButton(panel).click()
   await expect.poll(() => live(panel)).toBe(0)
 })

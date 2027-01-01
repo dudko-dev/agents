@@ -579,8 +579,6 @@ export const en = {
   'talk.autopilot': 'Autopilot in conversations',
   'talk.autopilotHint':
     'Actions run without questions, also ones that cannot be undone. A warning is shown once.',
-  'talk.autopilotHintChat':
-    'Only in the “Auto” mode: actions then run as when you type. What asks when you type still asks.',
   'talk.consentTitle': 'Send the sound to {provider}?',
   'talk.consentKept':
     'The sound is not stored. What was said becomes ordinary messages of the chat.',

@@ -574,8 +574,6 @@ const pl: Catalog = {
   'talk.autopilot': 'Autopilot w rozmowach',
   'talk.autopilotHint':
     'Działania są wykonywane bez pytań, także nieodwracalne. Ostrzeżenie pojawia się raz.',
-  'talk.autopilotHintChat':
-    'Tylko w trybie „Auto”: wtedy działania są wykonywane tak jak przy pisaniu. To, o co aplikacja pyta przy pisaniu, nadal wymaga zgody.',
   'talk.consentTitle': 'Wysyłać dźwięk do {provider}?',
   'talk.consentKept':
     'Dźwięk nie jest przechowywany. To, co powiedziano, staje się zwykłymi wiadomościami czatu.',

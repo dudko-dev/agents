@@ -99,20 +99,16 @@ export const AUTOPILOT_WARNING = 2
 /**
  * Whether the start dialog warns that autopilot will be on: the setting is on, the chat asks
  * about changes, and this warning was not accepted before (`seen` is the one that was, 0 none).
- * Never where the host's autopilot follows the chat's mode (`followsChat`): it runs nothing the
- * chat asks about, so what the warning says would not be true.
  */
 export const warnsAutopilot = ({
   setting,
   mode,
   seen,
-  followsChat = false,
 }: {
   setting: boolean
   mode: ToolApprovalMode
   seen: number
-  followsChat?: boolean | undefined
-}): boolean => setting && mode === 'ask-writes' && !followsChat && seen < AUTOPILOT_WARNING
+}): boolean => setting && mode === 'ask-writes' && seen < AUTOPILOT_WARNING
 
 /**
  * The `autopilot` of `createVoiceChat`, always given (its own default is on). On only with the
@@ -124,16 +120,14 @@ export const autopilotFor = ({
   mode,
   seen,
   accepted,
-  followsChat,
 }: {
   setting: boolean
   mode: ToolApprovalMode
   seen: number
   accepted: boolean
-  followsChat?: boolean | undefined
 }): boolean => {
   if (!setting || !carries(mode)) return false
-  return warnsAutopilot({ setting, mode, seen, followsChat }) ? accepted : true
+  return warnsAutopilot({ setting, mode, seen }) ? accepted : true
 }
 
 /** Where each of the app's languages is spoken, for a locale the browser names no region of. */

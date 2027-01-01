@@ -22,10 +22,7 @@ export const needsPress = ({ name }: { name: string }): boolean => {
 }
 
 /**
- * `autopilotFollowsChat`: what the panel asks about when the person types, it asks about in a voice
- * mode too. The voice modes' autopilot runs something only while the chat's own mode is Auto.
+ * The voice modes' autopilot is the chat's Auto mode, as in the web app: what has no rule of its
+ * own runs (opening and moving tabs, new windows), and every card a rule asks for stays.
  */
-export const VOICE_APPROVALS: VoiceApprovalLimits = {
-  needsPress,
-  autopilotFollowsChat: true,
-}
+export const VOICE_APPROVALS: VoiceApprovalLimits = { needsPress }

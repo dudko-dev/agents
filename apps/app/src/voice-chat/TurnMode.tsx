@@ -46,7 +46,7 @@ export interface TurnModeProps {
   onSettings: () => void
   /** The host's way to the microphone, where the page cannot ask for it. */
   microphoneHelp?: VoiceMicrophoneHelp
-  /** What the host leaves to a press, and to the chat's own mode (`AppHost.voiceApprovals`). */
+  /** What the host leaves to a press (`AppHost.voiceApprovals`). */
   hostApprovals?: VoiceApprovalLimits
   onTurns: (turns: AgentChatTurns | undefined) => void
   /** The mode holds the microphone. */
@@ -75,13 +75,7 @@ export const TurnMode = memo(function TurnMode({
   modeRef.current = mode
   const { chain } = talk
   const reads = Boolean(chain.tts && (chain.tts.engine !== 'device' || speechSynthesisSupported()))
-  const followsChat = hostApprovals?.autopilotFollowsChat
-  const warn = warnsAutopilot({
-    setting: talk.autopilot,
-    mode,
-    seen: talk.autopilotSeen,
-    followsChat,
-  })
+  const warn = warnsAutopilot({ setting: talk.autopilot, mode, seen: talk.autopilotSeen })
 
   /** Inside the person's tap: nothing is awaited before the microphone is asked for. */
   const create = (choice: VoiceTurnsChoice) => {
@@ -91,7 +85,6 @@ export const TurnMode = memo(function TurnMode({
       mode: modeRef.current,
       seen: talk.autopilotSeen,
       accepted: choice.autopilot,
-      followsChat,
     })
     const turns = createVoiceTurns({
       chat: turnsChatOf(controller, run),

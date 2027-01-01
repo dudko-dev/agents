@@ -575,8 +575,6 @@ const pt: Catalog = {
   'talk.autopilot': 'Piloto automático nas conversas',
   'talk.autopilotHint':
     'As ações correm sem perguntas, incluindo as irreversíveis. É mostrado um aviso uma vez.',
-  'talk.autopilotHintChat':
-    'Só no modo «Auto»: então as ações correm como quando escreve. O que é perguntado quando escreve continua a ser perguntado.',
   'talk.consentTitle': 'Enviar o som para {provider}?',
   'talk.consentKept':
     'O som não é guardado. O que foi dito passa a ser mensagens normais da conversa.',

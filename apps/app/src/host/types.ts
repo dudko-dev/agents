@@ -195,8 +195,7 @@ export interface AppHost {
   microphoneHelp?: VoiceMicrophoneHelp
   /**
    * What both voice modes leave to the person here (`createVoiceChat` / `createVoiceTurns`):
-   * which requests take a press of their card, and whether the voice autopilot runs only what the
-   * chat's own Auto would. It narrows only. None on the web.
+   * which requests take a press of their card. It narrows only. None on the web.
    */
   voiceApprovals?: VoiceApprovalLimits
   /**

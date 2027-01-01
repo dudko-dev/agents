@@ -562,8 +562,6 @@ const sv: Catalog = {
   'talk.autopilot': 'Autopilot i samtal',
   'talk.autopilotHint':
     'Åtgärder körs utan frågor, även sådana som inte går att ångra. En varning visas en gång.',
-  'talk.autopilotHintChat':
-    'Bara i läget ”Auto”: då körs åtgärder som när du skriver. Det som frågas när du skriver frågas det fortfarande om.',
   'talk.consentTitle': 'Skicka ljudet till {provider}?',
   'talk.consentKept': 'Ljudet sparas inte. Det som sagts blir vanliga meddelanden i chatten.',
   'talk.consentAllow': 'Tillåt och starta',

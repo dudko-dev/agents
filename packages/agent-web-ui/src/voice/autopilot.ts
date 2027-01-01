@@ -32,7 +32,7 @@ export interface VoiceAutopilotContext {
 
 /**
  * What a host narrows of a voice mode's own answering of requests (`createVoiceChat`,
- * `createVoiceTurns`). Neither widens anything; without them nothing changes.
+ * `createVoiceTurns`). It widens nothing; without it nothing changes.
  */
 export interface VoiceApprovalLimits {
   /**
@@ -41,12 +41,6 @@ export interface VoiceApprovalLimits {
    * leaves it to its card. For what a sound that is not the person's must never answer.
    */
   needsPress?: (request: ApprovalView) => boolean
-  /**
-   * The autopilot runs only what the chat's own `'autopilot'` mode would: in `'ask-writes'` every
-   * request is the person's, and one they were asked in it stays theirs. For a host whose chat
-   * mode decides what is asked (default false).
-   */
-  autopilotFollowsChat?: boolean
 }
 
 /** `needsPress` of a request; a host's function that throws keeps the press. */

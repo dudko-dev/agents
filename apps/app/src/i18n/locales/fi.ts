@@ -560,8 +560,6 @@ const fi: Catalog = {
   'talk.autopilot': 'Autopilotti keskusteluissa',
   'talk.autopilotHint':
     'Toiminnot tehdään kysymättä, myös peruuttamattomat. Varoitus näytetään kerran.',
-  'talk.autopilotHintChat':
-    'Vain ”Auto”-tilassa: silloin toiminnot tehdään kuten kirjoittaessa. Mistä kysytään kirjoittaessa, kysytään edelleen.',
   'talk.consentTitle': 'Lähetetäänkö ääni palveluun {provider}?',
   'talk.consentKept': 'Ääntä ei säilytetä. Sanotusta tulee keskustelun tavallisia viestejä.',
   'talk.consentAllow': 'Salli ja aloita',

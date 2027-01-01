@@ -467,15 +467,11 @@ Neither one keeps sound: the chat holds what was said as text.
 | With autopilot off | each request is asked aloud; `approvals.read` lets a spoken reply answer | a spoken yes allows once, a spoken no declines |
 | A press only | `approvals.strict: 'button-only'`, or no `approvals.read`; always for a skill | `approvals: 'card'`; always for a skill, an app or a change of the app |
 
-Two options of both let a host narrow this; neither widens anything, and by default both are off.
-
-- `needsPress(request)`: `true` and only a press of the request's card allows it, with autopilot on
-  or off. A conversation still asks it aloud, says that it is answered on the screen and takes a
-  spoken no; turn by turn leaves it to its card. A function that throws keeps the press. Use it
-  where a sound that is not the person's - a page, a video - must never answer.
-- `autopilotFollowsChat: true`: the autopilot runs only what the chat's own `'autopilot'` mode
-  would. While the chat asks about writes, every request is yours, and one asked that way stays
-  yours after the mode changes.
+One option of both lets a host narrow this; it widens nothing, and by default it is off.
+`needsPress(request)`: `true` and only a press of the request's card allows it, with autopilot on
+or off. A conversation still asks it aloud, says that it is answered on the screen and takes a
+spoken no; turn by turn leaves it to its card. A function that throws keeps the press. Use it
+where a sound that is not the person's - a page, a video - must never answer.
 
 A card shows every argument of a call with its line breaks kept; aloud it is said in one line.
 

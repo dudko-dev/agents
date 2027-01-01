@@ -575,8 +575,6 @@ const ptBR: Catalog = {
   'talk.autopilot': 'Piloto automático nas conversas',
   'talk.autopilotHint':
     'As ações são executadas sem perguntas, inclusive as irreversíveis. Um aviso aparece uma vez.',
-  'talk.autopilotHintChat':
-    'Só no modo “Auto”: então as ações são executadas como quando você digita. O que é perguntado quando você digita continua sendo perguntado.',
   'talk.consentTitle': 'Enviar o som para {provider}?',
   'talk.consentKept': 'O som não é armazenado. O que foi dito vira mensagens comuns do chat.',
   'talk.consentAllow': 'Permitir e começar',

@@ -574,8 +574,6 @@ const ca: Catalog = {
   'talk.autopilot': 'Pilot automàtic a les converses',
   'talk.autopilotHint':
     'Les accions s’executen sense preguntes, també les irreversibles. Es mostra un avís una vegada.',
-  'talk.autopilotHintChat':
-    'Només en el mode «Auto»: llavors les accions s’executen com quan escriviu. El que es pregunta quan escriviu es continua preguntant.',
   'talk.consentTitle': 'Voleu enviar el so a {provider}?',
   'talk.consentKept': 'El so no es desa. El que s’ha dit passa a ser missatges corrents del xat.',
   'talk.consentAllow': 'Permet i comença',

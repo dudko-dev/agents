@@ -194,15 +194,6 @@ describe('autopilot: always given, never assumed', () => {
     }
   })
 
-  test('guard: a host whose autopilot follows the chat warns of nothing on Ask', () => {
-    const on = { setting: true, mode: 'ask-writes', seen: 0 } as const
-    // Nothing runs by itself there that would not when typed, so there is nothing to accept.
-    assert.equal(warnsAutopilot({ ...on, followsChat: true }), false)
-    assert.equal(autopilotFor({ ...on, accepted: false, followsChat: true }), true)
-    assert.equal(warnsAutopilot({ ...on, followsChat: false }), true)
-    assert.equal(autopilotFor({ ...on, accepted: false, followsChat: false }), false)
-  })
-
   test('setting off: no warning either', () => {
     assert.equal(warnsAutopilot({ setting: false, mode: 'ask-writes', seen: 0 }), false)
   })

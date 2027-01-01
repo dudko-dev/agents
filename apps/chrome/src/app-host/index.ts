@@ -42,7 +42,7 @@ import './browser.css'
  * - the models on this device (search by meaning, speech to text), their runtime bundled;
  * - the MCP sign-in through Chrome's own flow (`chrome.identity.launchWebAuthFlow`);
  * - the way to the microphone (`mic.html`), which both voice modes offer when Chrome refused it;
- * - what those modes leave to a press (`voice-approvals.ts`), their autopilot held to the chat's.
+ * - what those modes leave to a press (`voice-approvals.ts`).
  *
  * And turns off what an extension must not carry: the PWA (Chrome updates the extension), "Chat on
  * this device" (WebLLM downloads each model's library - code), PDF → Markdown and raster → SVG

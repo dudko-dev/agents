@@ -1882,9 +1882,6 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       return end(t, 'left')
     t.messages = s.messages
     t.left = s.isRunning ? undefined : (t.left ?? s.messages)
-    // What waits while the chat's own mode asks is the person's, whatever the mode is next.
-    if (options.autopilotFollowsChat && s.approvalMode !== 'autopilot')
-      for (const { id } of s.pendingApprovals) t.earlier.add(id)
     session.setWorking(
       s.isRunning ||
         s.pendingApprovals.length > 0 ||

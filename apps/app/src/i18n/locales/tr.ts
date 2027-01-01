@@ -553,8 +553,6 @@ const tr: Catalog = {
   'talk.autopilot': 'Konuşmalarda otopilot',
   'talk.autopilotHint':
     'İşlemler, geri alınamayanlar da, sorulmadan çalışır. Bir kez uyarı gösterilir.',
-  'talk.autopilotHintChat':
-    'Yalnızca “Otomatik” modunda: o zaman işlemler yazarken olduğu gibi çalışır. Yazarken sorulan şey yine sorulur.',
   'talk.consentTitle': 'Ses {provider} hizmetine gönderilsin mi?',
   'talk.consentKept': 'Ses saklanmaz. Söylenenler sohbetin olağan iletileri olur.',
   'talk.consentAllow': 'İzin ver ve başlat',

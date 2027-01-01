@@ -2,7 +2,7 @@
 
 ### :tada: Enhancements
 - `styles.css`: the way to the microphone in a voice conversation's bar (`.awr-voicebar__allow`, `.awr-voicebar.has-help`) and in the line that says why turn by turn stopped (`.awr-turnsclosed.has-help`, `.awr-turnsclosed__help`)
-- `createVoiceChat` and `createVoiceTurns` take `needsPress(request)`: such a request is allowed by a press of its card alone - no spoken yes, no autopilot; a spoken no still declines in a conversation. And `autopilotFollowsChat`: the autopilot runs only what the chat's own `'autopilot'` mode would. Both are off by default. `VoiceApprovalRequest.strict` makes one request stricter than its conversation (never looser); `voiceAutopilotStep` takes `needsPress`
+- `createVoiceChat` and `createVoiceTurns` take `needsPress(request)`: such a request is allowed by a press of its card alone - no spoken yes, no autopilot; a spoken no still declines in a conversation. Off by default. `VoiceApprovalRequest.strict` makes one request stricter than its conversation (never looser); `voiceAutopilotStep` takes `needsPress`
 
 ### :bug: Fixes
 - The card of a voice conversation keeps the line breaks of what a call is given (`describeVoiceCall` with `full`): code and text of several lines, and a tool's own summary, were shown as one line, where a `// comment` seemed to cover the code after it. What is said aloud is unchanged

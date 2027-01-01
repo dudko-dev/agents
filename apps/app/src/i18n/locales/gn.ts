@@ -557,8 +557,6 @@ const gn: Catalog = {
   'talk.autopilot': 'Piloto automático ñemongetápe',
   'talk.autopilotHint':
     'Tembiapo ojapo porandu’ỹre, avei ndaikatúiva ojevy. Peteĩ kyhyje’ỹrã ojehechauka peteĩ jey.',
-  'talk.autopilotHintChat':
-    '“Auto”-pe añónte: upéicharõ tembiapo ojapo ehai jave guáicha. Ehai jave ojeporandúva gueteri ojeporandu.',
   'talk.consentTitle': 'Oñemondóta ñe’ẽpu {provider}-pe?',
   'talk.consentKept': 'Ñe’ẽpu noñeñongatúi. Ojejéva oiko chat marandu katuíramo.',
   'talk.consentAllow': 'Emoneĩ ha eñepyrũ',

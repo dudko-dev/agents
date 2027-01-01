@@ -566,8 +566,6 @@ const hu: Catalog = {
   'talk.autopilot': 'Robotpilóta a beszélgetésekben',
   'talk.autopilotHint':
     'A műveletek kérdés nélkül futnak, a visszavonhatatlanok is. Egyszer figyelmeztetés jelenik meg.',
-  'talk.autopilotHintChat':
-    'Csak „Auto” módban: ekkor a műveletek úgy futnak, mint gépeléskor. Amit gépeléskor megkérdez, azt itt is megkérdezi.',
   'talk.consentTitle': 'Elküldhető a hang ide: {provider}?',
   'talk.consentKept':
     'A hangot nem tároljuk. Az elhangzottak a csevegés közönséges üzenetei lesznek.',

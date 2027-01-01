@@ -592,12 +592,11 @@ request shown elsewhere), `onNoRoom` (a card higher than the box the list scroll
 The assistant is named by the state and before the words it says (`state.assistantName`, else the
 `voice.assistantName` label), so the person knows what to call it.
 
-**What a voice may not answer.** `createVoiceChat` (and `createVoiceTurns`) take two options that
-only narrow what the voice mode does by itself, both off by default. `needsPress: (request) =>
-boolean` leaves a request to a press of its card: no spoken yes and no autopilot allow it (a spoken
-no still declines in a conversation). `autopilotFollowsChat: true` lets the autopilot run only what
-the chat's own `'autopilot'` mode would run. The card of a request (`approval.detail`) shows every
-argument with its line breaks kept, without the characters that hide or reorder text.
+**What a voice may not answer.** `createVoiceChat` (and `createVoiceTurns`) take `needsPress:
+(request) => boolean`, off by default: such a request is left to a press of its card, and no spoken
+yes and no autopilot allow it (a spoken no still declines in a conversation). The card of a request
+(`approval.detail`) shows every argument with its line breaks kept, without the characters that hide
+or reorder text.
 
 What it keeps:
 

@@ -548,8 +548,6 @@ const ht: Catalog = {
   'talk.autopilot': 'Pilòt otomatik nan konvèsasyon',
   'talk.autopilotHint':
     'Aksyon yo fèt san kesyon, menm sa ki pa ka defèt. Yon avètisman parèt yon fwa.',
-  'talk.autopilotHintChat':
-    'Sèlman nan mòd “Oto”: lè sa a aksyon yo fèt tankou lè w ap tape. Sa yo mande lè w ap tape, y ap toujou mande l.',
   'talk.consentTitle': 'Voye son an bay {provider}?',
   'talk.consentKept': 'Son an pa sere. Sa ki te di vin mesaj òdinè nan chat la.',
   'talk.consentAllow': 'Pèmèt epi kòmanse',

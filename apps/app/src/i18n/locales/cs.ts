@@ -566,8 +566,6 @@ const cs: Catalog = {
   'talk.tokensNone': 'Bez omezení',
   'talk.autopilot': 'Autopilot v rozhovorech',
   'talk.autopilotHint': 'Akce běží bez dotazů, i ty nevratné. Varování se zobrazí jednou.',
-  'talk.autopilotHintChat':
-    'Jen v režimu „Auto“: akce pak běží jako při psaní. Na co se aplikace ptá při psaní, na to se ptá i tady.',
   'talk.consentTitle': 'Posílat zvuk do {provider}?',
   'talk.consentKept': 'Zvuk se neukládá. Co zaznělo, se stane běžnými zprávami chatu.',
   'talk.consentAllow': 'Povolit a začít',

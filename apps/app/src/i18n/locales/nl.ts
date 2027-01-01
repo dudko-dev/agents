@@ -567,8 +567,6 @@ const nl: Catalog = {
   'talk.autopilot': 'Automatische piloot in gesprekken',
   'talk.autopilotHint':
     'Acties lopen zonder vragen, ook onomkeerbare. Eenmaal verschijnt een waarschuwing.',
-  'talk.autopilotHintChat':
-    'Alleen in de modus „Auto”: dan lopen acties zoals bij het typen. Waar bij het typen naar wordt gevraagd, wordt nog steeds gevraagd.',
   'talk.consentTitle': 'Geluid naar {provider} sturen?',
   'talk.consentKept':
     'Het geluid wordt niet bewaard. Wat gezegd is, wordt gewone berichten van de chat.',

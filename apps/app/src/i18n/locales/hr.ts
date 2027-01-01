@@ -568,8 +568,6 @@ const hr: Catalog = {
   'talk.autopilot': 'Autopilot u razgovorima',
   'talk.autopilotHint':
     'Radnje se izvršavaju bez pitanja, i one nepovratne. Upozorenje se prikazuje jednom.',
-  'talk.autopilotHintChat':
-    'Samo u načinu „Auto”: tada se radnje izvršavaju kao kad tipkate. Ono što se pita kad tipkate i dalje se pita.',
   'talk.consentTitle': 'Slati zvuk u {provider}?',
   'talk.consentKept': 'Zvuk se ne pohranjuje. Izgovoreno postaje obične poruke razgovora.',
   'talk.consentAllow': 'Dopusti i pokreni',

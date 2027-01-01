@@ -576,8 +576,6 @@ const de: Catalog = {
   'talk.autopilot': 'Autopilot in Gesprächen',
   'talk.autopilotHint':
     'Aktionen laufen ohne Rückfragen, auch unumkehrbare. Ein Hinweis erscheint einmal.',
-  'talk.autopilotHintChat':
-    'Nur im Modus „Auto“: Dann laufen Aktionen wie beim Tippen. Wonach beim Tippen gefragt wird, wird weiterhin gefragt.',
   'talk.consentTitle': 'Ton an {provider} senden?',
   'talk.consentKept':
     'Der Ton wird nicht gespeichert. Das Gesagte wird zu gewöhnlichen Nachrichten im Chat.',

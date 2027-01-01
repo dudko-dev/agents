@@ -835,30 +835,6 @@ describe('requests for approval', () => {
     assert.deepEqual(h.approved, ['a1'])
   })
 
-  test('guard: an autopilot that follows the chat runs only what the chat’s own would', async () => {
-    const h = await setup({ autopilot: true, autopilotFollowsChat: true })
-    h.state.approvalMode = 'ask-writes'
-    await h.say('Save it')
-    await h.clock.advance(2100)
-    h.ask('a1', { name: 'fs_write', args: { path: 'a.txt' } })
-    await settled()
-    assert.deepEqual(h.approved, [])
-    assert.equal(h.turns.getSnapshot().autopilot, true)
-    // A second card: with two open, neither is being answered by voice.
-    h.ask('a2', { name: 'fs_write', args: { path: 'b.txt' } })
-    await settled()
-    assert.deepEqual(h.approved, [])
-    // The chat switched to its own autopilot: what was already asked stays the person's.
-    h.state.approvalMode = 'autopilot'
-    h.changed()
-    await settled()
-    assert.deepEqual(h.approved, [])
-    // One asked now is the chat's autopilot's, and the voice's runs it.
-    h.ask('a3', { name: 'fs_write', args: { path: 'c.txt' } })
-    await settled()
-    assert.deepEqual(h.approved, ['a3'])
-  })
-
   test('a question of the agent’s waits for its card', async () => {
     const h = await working()
     h.state.pendingQuestions = [{ id: 'q1' }]

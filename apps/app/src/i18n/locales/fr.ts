@@ -578,8 +578,6 @@ const fr: Catalog = {
   'talk.autopilot': 'Pilote automatique en conversation',
   'talk.autopilotHint':
     'Les actions s’exécutent sans questions, y compris les irréversibles. Un avertissement s’affiche une fois.',
-  'talk.autopilotHintChat':
-    'Seulement en mode « Auto » : les actions s’exécutent alors comme quand vous écrivez. Ce qui est demandé à l’écrit l’est toujours.',
   'talk.consentTitle': 'Envoyer le son à {provider} ?',
   'talk.consentKept':
     'Le son n’est pas conservé. Ce qui est dit devient des messages ordinaires de la discussion.',

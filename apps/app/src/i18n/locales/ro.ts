@@ -575,8 +575,6 @@ const ro: Catalog = {
   'talk.autopilot': 'Pilot automat în conversații',
   'talk.autopilotHint':
     'Acțiunile rulează fără întrebări, inclusiv cele ireversibile. Avertismentul apare o singură dată.',
-  'talk.autopilotHintChat':
-    'Doar în modul „Auto”: atunci acțiunile rulează ca atunci când scrieți. Ce se întreabă când scrieți se întreabă în continuare.',
   'talk.consentTitle': 'Trimiteți sunetul către {provider}?',
   'talk.consentKept': 'Sunetul nu este păstrat. Ce s-a spus devine mesaje obișnuite ale chatului.',
   'talk.consentAllow': 'Permite și începe',

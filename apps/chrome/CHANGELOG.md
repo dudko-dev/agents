@@ -7,10 +7,12 @@ The extension's own versions (`manifest.json`), newest first. Not published on t
 - **Voice modes in the side panel, as in the web app**: turn by turn (the waveform button under the
   message box) and the voice conversation (Settings → Voice, on by default). A mode that is refused
   the microphone offers **Allow the microphone…**, which opens the extension's page where Chrome
-  asks. What asks in the chat asks in a voice mode too: its autopilot runs something by itself only
-  while the chat is on Auto. Typing into a password or card field, closing a tab or a window and
-  running code on a page are answered by the button only, never by a spoken yes. A conversation's
-  tasks run one at a time.
+  asks. A voice mode's autopilot (on by default, after a warning) runs what the chat's Auto mode
+  runs, also while the chat asks before changes: opening and moving tabs and opening a window happen
+  with no card, while closing a tab or a window, an Ask site, password and card fields and code on a
+  page still ask. Typing into a password or card field, closing a tab or a window and running code
+  on a page are answered by the button only, never by a spoken yes. A conversation's tasks run one
+  at a time.
 - **"Delete everything" says when it is not done**: where something still holds your data after a
   few seconds, it says so and offers Try again, and the panel starts over only once all of it is
   deleted. It can no longer stay waiting with every button off.

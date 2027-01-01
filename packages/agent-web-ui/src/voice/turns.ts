@@ -777,9 +777,6 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
     if (!on()) return
     const s = chat.getSnapshot()
     if (chat.disposed || s.sessionId !== chatId) return void end('left')
-    // What waits while the chat's own mode asks is the person's, whatever the mode is next.
-    if (options.autopilotFollowsChat && s.approvalMode !== 'autopilot')
-      for (const { id } of s.pendingApprovals) earlier.add(id)
     const was = running
     running = s.isRunning
     // (Looked at again once the microphone is open.)

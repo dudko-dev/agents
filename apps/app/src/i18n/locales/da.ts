@@ -555,8 +555,6 @@ const da: Catalog = {
   'talk.autopilot': 'Autopilot i samtaler',
   'talk.autopilotHint':
     'Handlinger kører uden spørgsmål, også dem, der ikke kan fortrydes. En advarsel vises én gang.',
-  'talk.autopilotHintChat':
-    'Kun i tilstanden „Auto“: så kører handlinger, som når du skriver. Det, der spørges om, når du skriver, spørges der stadig om.',
   'talk.consentTitle': 'Send lyden til {provider}?',
   'talk.consentKept': 'Lyden gemmes ikke. Det sagte bliver til almindelige beskeder i chatten.',
   'talk.consentAllow': 'Tillad og start',

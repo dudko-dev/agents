@@ -571,8 +571,6 @@ const qu: Catalog = {
   'talk.autopilot': 'Rimanakuypi piloto automático',
   'talk.autopilotHint':
     'Ruwaykunaqa mana tapuspa purin, mana kutichiy atiqkunapas. Huk kutilla yuyampay rikurin.',
-  'talk.autopilotHintChat':
-    '“Auto” nisqapi sapallan: chaypacha ruwaykunaqa qillqashaptiyki hina purin. Qillqaptiyki tapusqanqa tapukunraqmi.',
   'talk.consentTitle': '{provider}-man kunkata apachisunchu?',
   'talk.consentKept': 'Kunkaqa mana waqaychakunchu. Nisqaqa chatpa sapa kuti willakuynin tukun.',
   'talk.consentAllow': 'Saqilly hinaspa qallariy',

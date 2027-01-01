@@ -101,7 +101,7 @@ export interface ConversationProps {
   tasksAtOnce: number
   /** The host's way to the microphone, where the page cannot ask for it. */
   microphoneHelp?: VoiceMicrophoneHelp
-  /** What the host leaves to a press, and to the chat's own mode (`AppHost.voiceApprovals`). */
+  /** What the host leaves to a press (`AppHost.voiceApprovals`). */
   hostApprovals?: VoiceApprovalLimits
   talk: TalkSettings
   /** The chat's approval mode now. */
@@ -179,13 +179,7 @@ export const Conversation = memo(function Conversation({
     canSpeak: speechSynthesisSupported(),
   })
   const way = wayOf(talk.way, ways)
-  const followsChat = hostApprovals?.autopilotFollowsChat
-  const warn = warnsAutopilot({
-    setting: talk.autopilot,
-    mode,
-    seen: talk.autopilotSeen,
-    followsChat,
-  })
+  const warn = warnsAutopilot({ setting: talk.autopilot, mode, seen: talk.autopilotSeen })
 
   /** What the screen is drawn from, as the conversation stands. */
   const show = useCallback(
@@ -331,7 +325,6 @@ export const Conversation = memo(function Conversation({
       mode,
       seen: talk.autopilotSeen,
       accepted: choice.autopilot,
-      followsChat,
     })
     askThenBegin({ way: picked, autopilot }, warn)
   }
