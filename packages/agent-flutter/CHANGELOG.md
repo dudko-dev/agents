@@ -9,7 +9,7 @@
   that is not WAV without a `decodeReference`) or the detector gives no speech bands, it behaves
   exactly like `off`, which stays the default. After `strikes` (2) readings taken for you the
   microphone is closed over readings for the session (`VoiceTurnsSnapshot.bargeInFallback`).
-- New: `VoiceTurns(echoGate:)` (`VoiceTurnsEchoGateOptions`), `createEchoGate` and
+- New: `VoiceTurns(echoGate:)` (`VoiceTurnsEchoGateOptions`), `EchoGate` and
   `EchoGateOptions`, `BandMeter`, `VoiceFrame.bands` (filled by `EnergyVoiceDetector`),
   `wavSamples` and `EchoReferenceSound`, `DuckableSound` (a player that can be turned down;
   `rampVolume(to:)`).

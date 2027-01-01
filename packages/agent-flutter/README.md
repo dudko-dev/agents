@@ -1203,7 +1203,7 @@ VoiceTurnsBargeIn.confirmed` use headphones: over a loudspeaker the assistant he
 recogniser can turn its own voice into words that were never read.
 
 **Interrupting over a loudspeaker: `VoiceTurnsBargeIn.auto`.** The microphone stays open while an
-answer is read, and what is played is compared with what is heard. An echo gate (`createEchoGate`,
+answer is read, and what is played is compared with what is heard. An echo gate (`EchoGate`,
 no microphone and no clock of its own) follows both in four speech bands, finds how late the reading
 comes back (up to 600 ms, a Bluetooth speaker included) and how loud, and says "a voice" only for
 sound that is 6 dB above the echo expected and does not move with it, for 200 ms. Nothing is sent on

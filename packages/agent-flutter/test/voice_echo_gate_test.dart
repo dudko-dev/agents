@@ -7,7 +7,6 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:dudko_agent_flutter/src/voice/session/echo_reference.dart' show wavSamples;
 import 'package:dudko_agent_flutter/voice_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 
