@@ -16,7 +16,15 @@ import 'dart:async';
 import 'dart:convert';
 
 import '../agent/task_undo_shared.dart'
-    show RecordedTurns, UndoMade, UndoOutcome, UndoRecord, UndoableChange;
+    show
+        RecordedTurns,
+        TaskUndoOptions,
+        UndoMade,
+        UndoOutcome,
+        UndoRecord,
+        UndoableChange,
+        turnWaitBounded,
+        withTurnWait;
 import '../json.dart';
 import '../learning.dart' show findSecret;
 import '../tools/approval.dart' show cleanApprovalSummary;
@@ -525,13 +533,21 @@ class HostSettings {
   /// The person's own "Undo" under the answer, and what an undo of a whole task uses
   /// (`TaskBoard.undo`). Never a tool of the agent that made the change. It is in no queue of the
   /// writes: it never waits for one that does not answer. While a task keeps versions, an action is
-  /// taken back by one at a time: a second Undo of it waits, and then reads how things are.
+  /// taken back by one at a time: a second Undo of it waits, and then reads how things are. Where
+  /// that wait is longer than [TaskUndoOptions.waitMs], it throws [UndoStillBusyError] and takes
+  /// nothing back: ask again in a moment.
   Future<HostUndoResult> undo(HostChange change) async {
     final key = _keyOfChange(change);
     // It writes over the newest write that had returned: one still on its way is not this one's,
     // nor is one made while this waits. Picked now, taken out by its number.
     final over = _inForce[key]?.reversed.where((w) => !_onItsWay.contains(w)).firstOrNull;
-    final (how, wrote) = await _takeBack(change);
+    // A task's undo comes with the bound of its board.
+    final (how, wrote) = await (turnWaitBounded
+        ? _takeBack(change)
+        : withTurnWait(
+            Duration(milliseconds: const TaskUndoOptions().waitMs),
+            () => _takeBack(change),
+          ));
     // What was written back is no longer in force for a task either; nothing written, nothing is:
     // the one in force may be another task's.
     if (wrote) _drop(key, over);
@@ -542,7 +558,7 @@ class HostSettings {
   /// `undo.run` is not to be run twice at once; the value of a setting may be written twice.
   Future<(HostUndoResult, bool)> _takeBack(HostChange change) =>
       _journaled && change.kind == 'action'
-      ? _takingBack.run(_keyOfChange(change), true, () => _takeBackNow(change))
+      ? _takingBack.run(_keyOfChange(change), true, (_) => _takeBackNow(change))
       : _takeBackNow(change);
 
   Future<(HostUndoResult, bool)> _takeBackNow(HostChange change) async {
@@ -590,7 +606,17 @@ void _onWay(String key, _Write mine) {
 
 void _returned(_Write mine) => _onItsWay.remove(mine.number);
 String _settingKey(String id) => 'setting:$id';
-String _actionKey(String id, HostActionInput input) => 'action:$id:${jsonEncode(input)}';
+String _actionKey(String id, HostActionInput input) => 'action:$id:${jsonEncode(_sorted(input))}';
+
+/// The same text however the keys of an input are ordered: a card's copy of it may have them in
+/// another order than the call had.
+Object? _sorted(Object? value) => switch (value) {
+  final Map<Object?, Object?> map => {
+    for (final k in [for (final k in map.keys) '$k']..sort()) k: _sorted(map[k]),
+  },
+  final List<Object?> list => [for (final v in list) _sorted(v)],
+  _ => value,
+};
 String _keyOfChange(HostChange c) =>
     c.kind == 'setting' ? _settingKey(c.id) : _actionKey(c.id, c.input!);
 
@@ -604,8 +630,8 @@ final _turns = RecordedTurns();
 
 /// The actions being taken back.
 final _takingBack = RecordedTurns();
-Future<T> _inTurn<T>(String key, Future<T> Function() change) =>
-    _journaled ? _turns.run(key, true, change) : change();
+Future<T> _inTurn<T>(String key, Future<T> Function(bool waited) change) =>
+    _journaled ? _turns.run(key, true, change) : change(false);
 
 /// This write is not in force: it was not made, or it was taken back.
 void _drop(String key, int? number) => _inForce[key]?.remove(number);
@@ -928,7 +954,7 @@ HostSettings createHostSettings(
       name: change.label,
       key: key,
       size: jsonEncode(change.toJson()).length,
-      undo: () => _inTurn(key, () async {
+      undo: () => _inTurn(key, (_) async {
         final held = _heldAt(key);
         final top = held.lastOrNull;
         final latest = top == mine.number;
@@ -1027,7 +1053,7 @@ HostSettings createHostSettings(
       ),
       key: 'setting:${s.id}=${jsonEncode(value)}',
       back: records && offered ? wayBack(made, mine) : null,
-      apply: (doing) => _inTurn(key, () async {
+      apply: (doing) => _inTurn(key, (waited) async {
         // What the person saw was "from → to": anything else by now is not what they allowed.
         if (!_same(await s._read(), current)) {
           return _unchanged(
@@ -1038,7 +1064,7 @@ HostSettings createHostSettings(
         if (again.value == null || await s._check(value) != null) {
           return _unchanged('that value can no longer be set');
         }
-        final record = doing();
+        final record = doing(waited);
         if (_journaled) _onWay(key, mine);
         try {
           await s._write(value);
@@ -1171,7 +1197,7 @@ HostSettings createHostSettings(
             if (offered && records && await stateNow() == HostUndoState.applied) {
               return _unchanged('the app had done it by the time the user allowed it');
             }
-            final record = doing();
+            final record = doing(false);
             if (_journaled) _onWay(key, mine);
             try {
               outcome = await action.run(input);

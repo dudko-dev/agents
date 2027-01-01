@@ -31,9 +31,21 @@ import '../tools/approval.dart';
 import '../tools/tool.dart';
 import 'decide.dart';
 
+/// What is known of the workspace a file is in, for one that two keys may both stand for (a file
+/// reached through two objects). A part that cannot be known is left null.
+class UndoWorkspace {
+  const UndoWorkspace({this.backend, this.namespace});
+
+  /// The store that holds it.
+  final String? backend;
+
+  /// What is put before a path there.
+  final String? namespace;
+}
+
 /// What a change was made to. The name may be a model's (a file's path): text to show, as data.
 class TaskUndoItem {
-  const TaskUndoItem({required this.kind, required this.name, this.key});
+  const TaskUndoItem({required this.kind, required this.name, this.key, this.workspace});
 
   /// `'file'` | `'lesson'` | `'setting'` | `'action'` | `'other'`
   final String kind;
@@ -42,6 +54,11 @@ class TaskUndoItem {
   /// Which thing it is, where two may go by one [name] (an action run with another input); the
   /// name itself by default. Never shown: no report, plan, event or answer has it.
   final String? key;
+
+  /// Set by the file tools. Two things of one [kind] and [name] that have it, in workspaces that
+  /// may be one, are told as one where something of them is put back and something is not. Without
+  /// it a thing is told apart by its [key] alone. Never shown.
+  final UndoWorkspace? workspace;
 
   Map<String, Object?> toJson() => {'kind': kind, 'name': name};
 }
@@ -52,7 +69,14 @@ enum UndoOutcome { undone, already, changed, unavailable }
 
 /// A thing, or a change of it as it would be recorded.
 class UndoSubject extends TaskUndoItem {
-  const UndoSubject({required super.kind, required super.name, super.key, this.inverse, this.join});
+  const UndoSubject({
+    required super.kind,
+    required super.name,
+    super.key,
+    super.workspace,
+    this.inverse,
+    this.join,
+  });
 
   /// The tool whose work the way back does, where the rules may treat it apart (a file that was
   /// made is deleted again): an undo needs its consent too, and one the rules refuse is not offered.
@@ -70,6 +94,7 @@ class UndoableChange extends UndoSubject {
     required super.kind,
     required super.name,
     super.key,
+    super.workspace,
     super.inverse,
     super.join,
     required this.size,
@@ -230,6 +255,7 @@ class TaskUndoReport {
     this.lost = const [],
     this.irreversible = const [],
     this.before = 0,
+    this.askAgain = false,
   });
 
   /// Put back now.
@@ -253,6 +279,9 @@ class TaskUndoReport {
   /// A call that changes it has not ended yet: not touched; another undo tries again.
   final List<TaskUndoItem> busy;
 
+  /// Something of a [partly] thing was still being written: another undo in a moment may do more.
+  final bool askAgain;
+
   /// The rules do not allow what it takes: not touched.
   final List<TaskUndoItem> denied;
 
@@ -273,6 +302,7 @@ class TaskUndoReport {
       'unavailable': all(unavailable),
       'failed': all(failed),
       'busy': all(busy),
+      if (askAgain) 'askAgain': true,
       'denied': all(denied),
       'lost': all(lost),
       'irreversible': [for (final i in irreversible) i.toJson()],
@@ -321,18 +351,52 @@ class UndoNotKeptError extends NamedError {
       'Nothing was done: the change was allowed as one that can be undone, and it no longer can be. Call the tool again to have it decided anew.';
 }
 
+/// A change gave up waiting for its turn.
+class UndoStillBusyError extends NamedError {
+  @override
+  String get name => 'UndoStillBusyError';
+  @override
+  String get message => 'Another change of it has not ended yet: ask again in a moment.';
+}
+
+/// How long a change waits for its turn inside [withTurnWait]; nowhere else: as long as it takes.
+const _turnWait = #dudkoAgentUndoTurnWait;
+
+/// [body], in which a change waits for its turn at most [wait]: [UndoStillBusyError] after that,
+/// and that change is never made.
+T withTurnWait<T>(Duration wait, T Function() body) =>
+    runZoned(body, zoneValues: {_turnWait: wait});
+
+/// Whether a wait has such a bound already.
+bool get turnWaitBounded => Zone.current[_turnWait] != null;
+
 /// Changes of one thing, one after the other where one of them is recorded: a recorded one (a
 /// task's change, or an undo) waits for every change of the thing that began before it, and any
 /// other waits for the recorded ones. Where nothing is recorded - no board with undo - nothing
-/// waits for anything.
+/// waits for anything. [change] is told whether it had to wait.
 class RecordedTurns {
   final _recorded = <String, Future<void>>{};
   final _others = <String, Set<Future<void>>>{};
 
-  Future<T> run<T>(String key, bool recorded, Future<T> Function() change) {
+  Future<T> run<T>(String key, bool recorded, Future<T> Function(bool waited) change) {
     final before = [?_recorded[key], if (recorded) ...?_others[key]];
-    final out = before.isEmpty ? Future.sync(change) : Future.wait(before).then((_) => change());
-    final done = out.then<void>((_) {}, onError: (Object _) {});
+    Future<void>? ahead;
+    final Future<T> out;
+    if (before.isEmpty) {
+      out = Future.sync(() => change(false));
+    } else {
+      ahead = Future.wait(before).then((_) {});
+      final wait = Zone.current[_turnWait] as Duration?;
+      final turn = wait == null
+          ? ahead
+          : ahead.timeout(wait, onTimeout: () => throw UndoStillBusyError());
+      out = turn.then((_) => change(true));
+    }
+    // One that gave up keeps its place: those behind it still wait for the ones before it.
+    final done = Future.wait([
+      ?ahead,
+      out.then<void>((_) {}, onError: (Object _) {}),
+    ]).then<void>((_) {});
     if (recorded) {
       _recorded[key] = done;
       unawaited(
@@ -453,18 +517,32 @@ class _Journal {
 }
 
 String _keyOf(TaskUndoItem i) => '${i.kind}\n${i.key ?? i.name}';
-TaskUndoItem _keyed(TaskUndoItem i) => TaskUndoItem(kind: i.kind, name: i.name, key: i.key);
+TaskUndoItem _keyed(TaskUndoItem i) =>
+    TaskUndoItem(kind: i.kind, name: i.name, key: i.key, workspace: i.workspace);
 
-/// As a report or a plan has them: without the key.
+/// As a report or a plan has them: without the key and the workspace.
 List<TaskUndoItem> _shown(Iterable<TaskUndoItem> items) => [
   for (final i in items) TaskUndoItem(kind: i.kind, name: i.name),
 ];
 
-/// Whether two are told of as one where something of them is put back and something is not. A file
-/// goes by its path here: one workspace can be known by two identities, and nothing may be said to
-/// be as before the task where part of it was left.
-bool _toldAsOne(TaskUndoItem a, TaskUndoItem b) =>
-    _keyOf(a) == _keyOf(b) || a.kind == 'file' && b.kind == 'file' && a.name == b.name;
+/// Two parts of a workspace are the same wherever one of them is not known.
+bool _mayBe(String? a, String? b) => a == null || b == null || a == b;
+
+/// Whether two are told of as one where something of them is put back and something is not: one
+/// identity, or one kind and name in workspaces that may be one. Nothing may be said to be as before
+/// the task where part of it was left; two that cannot be one are each told of.
+bool _toldAsOne(TaskUndoItem a, TaskUndoItem b) {
+  if (_keyOf(a) == _keyOf(b)) return true;
+  final x = a.workspace;
+  final y = b.workspace;
+  return a.kind == b.kind &&
+      a.name == b.name &&
+      x != null &&
+      y != null &&
+      _mayBe(x.backend, y.backend) &&
+      _mayBe(x.namespace, y.namespace);
+}
+
 bool _among(Iterable<TaskUndoItem> items, TaskUndoItem item) =>
     items.any((other) => _toldAsOne(other, item));
 
@@ -614,7 +692,7 @@ class UndoDesk {
       _journals.values.any(
         (other) =>
             !identical(other, j) &&
-            other.changes.any((c) => c.order > change.order && c.id == change.id),
+            other.changes.any((c) => c.order > change.order && _toldAsOne(c.item, change.item)),
       );
 
   /// The changes the rules do not let it put back: one that takes a refused tool, and every
@@ -695,9 +773,20 @@ class UndoDesk {
       UndoOutcome? how;
       try {
         j.putting = change;
-        how = await way.undo();
+        how = await withTurnWait(
+          Duration(milliseconds: math.min(_waitMs, _maxTimerMs)),
+          () async => await way.undo(),
+        );
         // Not final then: the version stays, and a later undo judges it again.
         if (how == UndoOutcome.already && _changedLater(j, change)) how = UndoOutcome.changed;
+      } on UndoStillBusyError {
+        // Another change of it has not ended: neither this step nor an earlier one of the thing.
+        j.putting = null;
+        held.add(change.id);
+        busy.add(change.item);
+        // Let go of while it waited: no way back any more, and named as that.
+        if (!j.changes.contains(change)) _lose(j, change.item);
+        continue;
       } catch (_) {
         how = null;
       }
@@ -746,6 +835,8 @@ class UndoDesk {
       lost: _shown(lost),
       irreversible: _fixedOf(j, label),
       before: before,
+      // Something of a thing put back in part was still being written.
+      askAgain: partly.any((item) => _among(busy, item)),
     );
   }
 
@@ -1026,6 +1117,7 @@ String _plural(int n, String word) => '$n $word${n == 1 ? '' : 's'}';
 String renderTaskUndo(TaskUndoReport report) {
   final TaskUndoReport(:undone, :already, :partly, :changed, :unavailable, :failed) = report;
   final TaskUndoReport(:busy, :denied, :lost, :irreversible, :before) = report;
+  final again = report.askAgain ? ' Part of it is still being written: ask again in a moment.' : '';
   final calls = irreversible.fold(0, (n, t) => n + t.calls);
   final unsure = irreversible.fold(0, (n, t) => n + t.unsure);
   final names = [for (final t in irreversible) ?t.tool];
@@ -1036,7 +1128,7 @@ String renderTaskUndo(TaskUndoReport report) {
     if (undone.isNotEmpty) 'Put back as before the task: ${_plural(undone.length, 'thing')}.',
     if (already.isNotEmpty) 'As before the task already: ${_plural(already.length, 'thing')}.',
     if (partly.isNotEmpty)
-      'Put back only in part, so not as it was before the task (the rest had been changed since, is not allowed by the rules here, or could not be put back): ${_plural(partly.length, 'thing')}.',
+      'Put back only in part, so not as it was before the task (the rest had been changed since, is not allowed by the rules here, or could not be put back): ${_plural(partly.length, 'thing')}.$again',
     if (changed.isNotEmpty)
       'Not put back, because it is not as the task left it (changed since, or its write failed): ${_plural(changed.length, 'thing')}, left as it is now.',
     if (busy.isNotEmpty)

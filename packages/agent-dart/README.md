@@ -880,13 +880,26 @@ before the first, compared with what the task left last.
 **Which file is which.** A file is its path in its workspace. Two `VirtualFileSystem` objects are
 one workspace only where that is certain: both `VirtualFileSystem` itself, no class extending it,
 over one store object and namespace. Every other one is a workspace of its own, so no text of one
-lands in another. Where two of those hold one file all the same, a task's undo still puts it back
-where it holds what the task left, and a file of which not everything went back is reported as put
-back in part. Changes and undos of one path run one at a time, in whichever workspace.
+lands in another (keep one object to one workspace for its life). Where two of those hold one file
+all the same, each knows only what it wrote: a version the other put back is not taken for the
+task's, and the file is reported as put back in part. Two files of one path that cannot be one - in
+two `MemoryVfsStore`s, or in two namespaces - are each told of on their own. Changes and undos of one
+file run one at a time: one path in one workspace.
 
-A lesson has a turn too: while a task keeps versions, changes and undos of one lesson name run one
-at a time, so an undo writes over no save it did not see - one made meanwhile comes after it, or is
-found and left as `changed`. Two programs that share a store have no such turn.
+A lesson has a turn too: while a task keeps versions, `save_skill`, `forget_skill`,
+`forgetSkill` and an undo of one lesson - one name in one store, or in one folder of a
+`VfsSkillStore` - run one at a time, so an undo writes over none of those unseen: one made meanwhile
+comes after it, or is found and left as `changed`. Nothing else takes this turn. A `store.save` of
+your own, or an edit of `SKILL.md`, that lands while the undo is writing is written over, and the
+lesson is reported as put back. Two programs that share a store have no turn either.
+
+**Nothing waits without end for a turn.** An undo waits `waitMs` for a change of the same file,
+lesson, setting or action that has not ended, then reports that thing `busy`, leaves it as it is and
+goes on with the rest; ask again in a moment (where part of the thing did go back, it is in `partly`
+and `askAgain` is `true`). `HostSettings.undo` does the same for an action already being taken back:
+after the default `waitMs` it throws `UndoStillBusyError`. The bound is on waiting for another
+change, not on the undo's own write: a store or an `undo.run` that never answers that one keeps
+`undo` waiting. A call of a run that is stopped while it waits for its turn changes nothing.
 
 A setting is told by its value and by the agent's own writes of it: one that a later task has set is
 not taken back by an earlier one, even to the same value. An app action is the latest run's: only the
@@ -896,8 +909,9 @@ in it when it had something to write, over the latest write that had returned. I
 of a task. While a task keeps versions, a
 write of a setting and a task's undo of it run one after the other, and an app action's `undo.run` is
 not run twice at once: an Undo under the answer pressed while the task's undo takes the action back
-(or the other way round) waits, and then finds it taken back. The person picking that same value
-again in the app looks no different, so it is taken back with the task.
+(or the other way round) waits, and then finds it taken back - or, after `waitMs`, says that it is
+still busy and runs nothing. The person picking that same value again in the app looks no different,
+so it is taken back with the task.
 
 **Limits.** In memory only: once the app is closed nothing can be undone. 8 000 000 characters of
 saved versions a task (the version before each thing's first change), 24 000 000 in all, 200 changes a task, 24 hours; a finished task the board

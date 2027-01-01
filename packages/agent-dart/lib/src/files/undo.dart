@@ -10,6 +10,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart' show Digest, sha256;
 
+import '../abort.dart';
 import '../agent/task_undo_shared.dart';
 import 'vfs.dart';
 
@@ -30,45 +31,90 @@ FileToolNames namesFor(FileToolNames made, Object? undo) {
 
 final _turns = RecordedTurns();
 
-/// Changes of one path, one after the other where one of them is [recorded]. By path, whichever the
-/// workspace: one known by two identities still has one change at a time.
-Future<T> inFileTurn<T>(String path, bool recorded, Future<T> Function() fn) {
+/// Changes of one file, one after the other where one of them is [recorded]. One file is a path in
+/// one workspace: a write that never ends in another holds nothing up. [fn] is told whether it had
+/// to wait.
+Future<T> inFileTurn<T>(
+  VirtualFileSystem vfs,
+  String path,
+  bool recorded,
+  Future<T> Function(bool waited) fn,
+) {
   final String key;
   try {
-    key = normalizePath(path);
+    key = _keyFor(vfs, normalizePath(path));
   } catch (_) {
-    return fn(); // the file system refuses the path itself
+    return fn(false); // the file system refuses the path itself
   }
   return _turns.run(key, recorded, fn);
 }
 
-int _lastId = 0;
+/// A file system as an undo knows it, settled the first time it is asked: keep one object to one
+/// workspace for its life.
+class _Workspace {
+  _Workspace(this.id, this.at);
 
-final _own = Expando<int>('fileSystems');
-final _shared = Expando<Map<String, int>>('workspaces');
+  /// Two objects have one only where it is certain that they are of one set of files.
+  final int id;
 
-/// Which files [vfs] is of, for the undo of a task, which must never put the text of one
-/// workspace's file into another's. Two share an answer only where it is certain that they are one:
-/// the package's own way to their files - [VirtualFileSystem] itself, no class over it - to one
-/// store object and namespace. Any other is a workspace of its own.
-int _workspaceOf(VirtualFileSystem vfs) {
-  final store = fileStoreOf(vfs);
-  if (vfs.runtimeType == VirtualFileSystem && store != null) {
-    return (_shared[store] ??= {})[vfs.namespace] ??= ++_lastId;
-  }
-  return _own[vfs] ??= ++_lastId;
+  /// What is known of where those files are.
+  final UndoWorkspace at;
 }
 
-/// A version that was put back has a new time: by that time and the path, the times it had before.
-/// By path, not by workspace: one workspace may be known by two identities, and the text is compared
-/// through the change's own file system whatever this says.
-final _putBack = <String, Set<int>>{};
-String _versionOf(VirtualFile file) => '${file.updatedAt}\n${file.path}';
+int _lastId = 0;
 
-bool _wasWrittenAt(VirtualFile file, int at) =>
-    file.updatedAt == at || (_putBack[_versionOf(file)]?.contains(at) ?? false);
+final _workspaces = Expando<_Workspace>('fileSystems');
+final _shared = Expando<Map<String, int>>('namespaces');
+final _stores = Expando<int>('stores');
 
-String _keyFor(VirtualFileSystem vfs, String path) => '${_workspaceOf(vfs)}$path';
+_Workspace _workspaceOf(VirtualFileSystem vfs) => _workspaces[vfs] ??= _settle(vfs);
+
+_Workspace _settle(VirtualFileSystem vfs) {
+  final store = fileStoreOf(vfs);
+  // Only the package's own way to files - [VirtualFileSystem] itself, no class over it - is known
+  // to lead where its store and namespace say.
+  if (vfs.runtimeType != VirtualFileSystem || store == null) {
+    return _Workspace(++_lastId, const UndoWorkspace());
+  }
+  return _Workspace(
+    (_shared[store] ??= {})[vfs.namespace] ??= ++_lastId,
+    UndoWorkspace(
+      // The package's own store holds its files itself; one of a host's may share its backend.
+      backend: store.runtimeType == MemoryVfsStore
+          ? 'memory ${_stores[store] ??= ++_lastId}'
+          : null,
+      namespace: vfs.namespace,
+    ),
+  );
+}
+
+/// A number for the workspace of [vfs]: what is told apart by it is never taken for one another.
+int workspaceIdOf(VirtualFileSystem vfs) => _workspaceOf(vfs).id;
+
+/// A version that was put back has a new time: by that time, the times it had before. One for a
+/// thing, held by the changes that go by it and by nothing else, so it goes with their journals.
+class _PutBack {
+  final at = <int, Set<int>>{};
+}
+
+final _putBack = <String, WeakReference<_PutBack>>{};
+final _letGo = Finalizer<String>((key) {
+  if (_putBack[key]?.target == null) _putBack.remove(key);
+});
+
+_PutBack _putBackOf(String key) {
+  final known = _putBack[key]?.target;
+  if (known != null) return known;
+  final made = _PutBack();
+  _putBack[key] = WeakReference(made);
+  _letGo.attach(made, key);
+  return made;
+}
+
+/// What is remembered of, by its key (a test's).
+Iterable<String> get putBackMemories => _putBack.keys;
+
+String _keyFor(VirtualFileSystem vfs, String path) => '${_workspaceOf(vfs).id}\n$path';
 
 Digest _digest(String text) => sha256.convert(utf8.encode(text));
 
@@ -80,12 +126,15 @@ Future<VirtualFile?> _readOrNull(VirtualFileSystem vfs, String path) async {
   }
 }
 
-Future<void> _restore(VirtualFileSystem vfs, String path, VirtualFile file) async {
+Future<void> _restore(VirtualFileSystem vfs, String path, VirtualFile file, _PutBack memory) async {
   await vfs.write(path, file.content, mimeType: file.mimeType, encoding: file.encoding);
   final now = await _readOrNull(vfs, path);
   if (now == null) return;
-  final key = _versionOf(now);
-  _putBack[key] = {...?_putBack[key], ...?_putBack[_versionOf(file)], file.updatedAt};
+  memory.at[now.updatedAt] = {
+    ...?memory.at[now.updatedAt],
+    ...?memory.at[file.updatedAt],
+    file.updatedAt,
+  };
 }
 
 bool _sameFile(VirtualFile a, VirtualFile b) =>
@@ -112,7 +161,7 @@ Future<void> _failed(
   }
   final asItWas = before == null
       ? now == null
-      : now != null && _sameFile(now, before) && _wasWrittenAt(now, before.updatedAt);
+      : now != null && _sameFile(now, before) && now.updatedAt == before.updatedAt;
   if (asItWas) {
     left.failed = UndoOutcome.already;
     record.settle(UndoMade.notMade);
@@ -140,7 +189,7 @@ class _Left {
 }
 
 class _FileWay {
-  _FileWay(this.vfs, this.path, this.before, this.left, this.tools, this.under);
+  _FileWay(this.vfs, this.path, this.before, this.left, this.tools, this.under, this.putBack);
 
   final VirtualFileSystem vfs;
   final String path;
@@ -148,6 +197,7 @@ class _FileWay {
   final _Left left;
   final FileToolNames tools;
   final String? under;
+  final _PutBack putBack;
 
   UndoableChange change() => _FileChange(
     this,
@@ -160,16 +210,19 @@ class _FileWay {
     final text = left.text;
     if (text == null) return now == null;
     final at = left.writtenAt;
-    return now != null && at != null && _digest(now.text) == text && _wasWrittenAt(now, at);
+    return now != null &&
+        at != null &&
+        _digest(now.text) == text &&
+        (now.updatedAt == at || (putBack.at[now.updatedAt]?.contains(at) ?? false));
   }
 
   UndoableChange? join(UndoableChange earlier) {
     // Nobody wrote in between: the file is, before this change, as the earlier one left it.
     if (earlier is! _FileChange || !earlier.way.isLeft(before)) return null;
-    return _FileWay(vfs, path, earlier.way.before, left, tools, under).change();
+    return _FileWay(vfs, path, earlier.way.before, left, tools, under, putBack).change();
   }
 
-  Future<UndoOutcome> back() => inFileTurn(path, true, () async {
+  Future<UndoOutcome> back() => inFileTurn(vfs, path, true, (_) async {
     // A write that outlived its call, and failed after all.
     final failed = left.failed;
     if (failed != null) return failed;
@@ -182,7 +235,7 @@ class _FileWay {
     // Made and deleted again by the task itself: nothing was there, and nothing is.
     if (was == null && now == null) return UndoOutcome.already;
     if (was != null) {
-      await _restore(vfs, path, was);
+      await _restore(vfs, path, was, putBack);
     } else {
       await vfs.delete(path);
     }
@@ -196,6 +249,7 @@ class _FileChange extends UndoableChange {
         kind: 'file',
         name: way.path,
         key: _keyFor(way.vfs, way.path),
+        workspace: _workspaceOf(way.vfs).at,
         // Only the version to go back to is held, so only it counts (the browser core holds the
         // text left too, and counts both).
         size: way.before?.content.length ?? 0,
@@ -208,7 +262,8 @@ class _FileChange extends UndoableChange {
 }
 
 /// Make one change of a file inside its turn ([inFileTurn]), telling [undo] of it first. [body]:
-/// the text the file will hold; null for a deletion.
+/// the text the file will hold; null for a deletion. A call stopped by [stop] before the change
+/// begins makes none, where it is recorded.
 Future<T> changeFile<T>(
   VirtualFileSystem vfs,
   String rawPath,
@@ -218,6 +273,7 @@ Future<T> changeFile<T>(
   required FileToolNames tools,
   bool? told,
   String? under,
+  AbortSignal? stop,
 }) async {
   if (undo == null) return change();
   final path = normalizePath(rawPath);
@@ -228,8 +284,14 @@ Future<T> changeFile<T>(
     before = await vfs.read(path);
   } catch (_) {
     // No version to go back to.
+    stop?.throwIfAborted();
     final record = undo.record(
-      TaskUndoItem(kind: 'file', name: path, key: _keyFor(vfs, path)),
+      TaskUndoItem(
+        kind: 'file',
+        name: path,
+        key: _keyFor(vfs, path),
+        workspace: _workspaceOf(vfs).at,
+      ),
       told,
     );
     try {
@@ -241,9 +303,12 @@ Future<T> changeFile<T>(
       rethrow;
     }
   }
+  // Stopped while the version before was read: nothing is recorded, and nothing done.
+  stop?.throwIfAborted();
   if (before == null && body == null) return change();
   final left = _Left(body == null ? null : _digest(body));
-  final record = undo.record(_FileWay(vfs, path, before, left, tools, under).change(), told);
+  final way = _FileWay(vfs, path, before, left, tools, under, _putBackOf(_keyFor(vfs, path)));
+  final record = undo.record(way.change(), told);
   final T out;
   try {
     out = await change();
@@ -282,6 +347,8 @@ Future<bool> canUndoFile(
   // The change as it would be recorded: what it joins and what taking it back needs count with the
   // earlier changes of the file. What the change will leave need not be known.
   final left = _Left(op == 'delete' ? null : _digest(''));
-  final way = _FileWay(vfs, path, before, left, tools, null);
+  // Only asked about: nothing new is remembered.
+  final memory = _putBack[_keyFor(vfs, path)]?.target ?? _PutBack();
+  final way = _FileWay(vfs, path, before, left, tools, null, memory);
   return room.fits(before?.content.length ?? 0, way.change());
 }

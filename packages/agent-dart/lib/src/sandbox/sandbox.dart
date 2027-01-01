@@ -165,6 +165,7 @@ Sandbox createSandbox(
               ),
             ),
             agentRun?.undo,
+            signal,
           );
     final result = await queue(() async {
       final make = config.worker;

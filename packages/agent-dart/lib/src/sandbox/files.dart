@@ -6,6 +6,7 @@
 
 import 'dart:convert';
 
+import '../abort.dart';
 import '../agent/task_undo_shared.dart';
 import '../files/tools.dart';
 import '../files/undo.dart';
@@ -104,6 +105,7 @@ SandboxHostCall createFileHost(
   SandboxApprove? approve, [
   void Function(VirtualFileInfo file)? onWrite,
   ToolUndo? undo,
+  AbortSignal? signal,
 ]) => (op, args) async {
   Object? arg(int i) => i < args.length ? args[i] : null;
   switch (op) {
@@ -122,10 +124,10 @@ SandboxHostCall createFileHost(
       }
       final asked = approve?.call(write, {'path': path, 'content': content}, false);
       final allowed = await (asked as Future<Object?>?);
-      final info = await inFileTurn(
-        path,
-        undo != null,
-        () => changeFile(
+      final info = await inFileTurn(files.vfs, path, undo != null, (waited) async {
+        // Stopped while it waited for its turn: nothing is written.
+        if (waited) signal?.throwIfAborted();
+        return changeFile(
           files.vfs,
           path,
           content,
@@ -135,8 +137,9 @@ SandboxHostCall createFileHost(
           told: allowed == true ? true : null,
           // An undo of it needs what the write tool needs, not the program's tool alone.
           under: write,
-        ),
-      );
+          stop: signal,
+        );
+      });
       onWrite?.call(info);
       return null;
     case 'readdir':

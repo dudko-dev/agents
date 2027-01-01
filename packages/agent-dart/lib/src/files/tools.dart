@@ -212,7 +212,9 @@ ToolSet createFileTools(VirtualFileSystem vfs, [FileToolsOptions opts = const Fi
       // Where a change of the file is recorded, no other one runs alongside it.
       final info = await serialised(
         path,
-        () => inFileTurn(path, undo != null, () async {
+        () => inFileTurn(vfs, path, undo != null, (waited) async {
+          // Stopped while it waited for its turn: nothing is written.
+          if (waited) options.abortSignal?.throwIfAborted();
           var body = content;
           if (a['append'] == true) {
             final before = await vfs.read(path);
@@ -222,7 +224,15 @@ ToolSet createFileTools(VirtualFileSystem vfs, [FileToolsOptions opts = const Fi
             if (before != null) body = before.content + content;
           }
           Future<VirtualFileInfo> write() => vfs.write(path, body, mimeType: mimeType);
-          return changeFile(vfs, path, body, undo, write, tools: namesFor(made, undo));
+          return changeFile(
+            vfs,
+            path,
+            body,
+            undo,
+            write,
+            tools: namesFor(made, undo),
+            stop: options.abortSignal,
+          );
         }),
       );
       final run = toolRunContextOf(options);
@@ -250,12 +260,18 @@ ToolSet createFileTools(VirtualFileSystem vfs, [FileToolsOptions opts = const Fi
     execute: (input, options) async {
       final path = '${_args(input)['path'] ?? ''}';
       final undo = toolUndoOf(options);
-      final deleted = await inFileTurn(
-        path,
-        undo != null,
-        () =>
-            changeFile(vfs, path, null, undo, () => vfs.delete(path), tools: namesFor(made, undo)),
-      );
+      final deleted = await inFileTurn(vfs, path, undo != null, (waited) async {
+        if (waited) options.abortSignal?.throwIfAborted();
+        return changeFile(
+          vfs,
+          path,
+          null,
+          undo,
+          () => vfs.delete(path),
+          tools: namesFor(made, undo),
+          stop: options.abortSignal,
+        );
+      });
       final run = toolRunContextOf(options);
       if (deleted) run?.emit(FileDeletedEvent(path: normalizePath(path), step: run.step));
       return {'deleted': deleted};

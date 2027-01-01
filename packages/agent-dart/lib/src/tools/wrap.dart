@@ -406,7 +406,11 @@ ToolExecute _consented(
       var begun = false;
       UndoRecord? record;
       try {
-        final output = await apply(() {
+        final output = await apply((waited) {
+          // Stopped while it waited for its turn, or since the person allowed it: not made.
+          if (journal != null || waited) {
+            (options.abortSignal ?? o.signal)?.throwIfAborted();
+          }
           // Recorded before the app changes anything.
           if (back != null) record = kept?.record(back, told);
           begun = true;

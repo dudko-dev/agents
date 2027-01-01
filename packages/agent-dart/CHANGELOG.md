@@ -20,8 +20,11 @@
   changes of the thing went back (`TaskUndoPlan.partly` says it before). A new or a forgotten lesson
   of a `SkillStore` of your own is undoable only where the store says `RemovesOnlyWhatItSaved`. Two
   `VirtualFileSystem` objects are one workspace only where that is certain (the class itself over
-  one store object and namespace). With the option off nothing changes: no journal, no tool, the
-  same prompts.
+  one store object and namespace; `UndoWorkspace` is what is known of one otherwise). An undo waits
+  `waitMs` at most for another change of the same thing and then reports it `busy`
+  (`TaskUndoReport.askAgain` where part of it did go back); `HostSettings.undo` throws
+  `UndoStillBusyError` there. With the option off nothing changes: no journal, no tool, the same
+  prompts.
 
 ## 0.3.6
 

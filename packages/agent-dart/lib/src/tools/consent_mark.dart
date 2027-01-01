@@ -111,10 +111,11 @@ class ConsentAsk extends ConsentPrepared {
   /// The identity of this change: a refusal of it is remembered for the run.
   final String key;
 
-  /// Once a person allowed it. Calls `doing` right before it asks the app to change anything, and
+  /// Once a person allowed it. Calls `doing` right before it asks the app to change anything, saying
+  /// whether it had to wait for its turn (it throws where the run was stopped: ask for nothing), and
   /// says with what comes back how that went. Answers with the call's result: `changed: true` when
   /// the change was made.
-  final FutureOr<Object?> Function(UndoRecord? Function() doing) apply;
+  final FutureOr<Object?> Function(UndoRecord? Function(bool waited) doing) apply;
 
   /// The change with its way back, for a task's undo journal: known before it is made. Null: it
   /// cannot be undone.
