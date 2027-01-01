@@ -22,9 +22,12 @@ import {
   createEchoGate,
   ECHO_GATE_DUCK_VOLUME,
   ECHO_GATE_FRAME_MS,
+  ECHO_GATE_LONGEST_DELAY_MS,
+  ECHO_GATE_STRIKE_READINGS,
   ECHO_GATE_STRIKES,
   type EchoGate,
   type EchoGateOptions,
+  type EchoGateProbe,
 } from './echo-gate.js'
 import { lagOf, type EndpointerOptions, type VoiceFrame } from './endpointer.js'
 import { isSameWord, wordsOf } from './own-words.js'
@@ -32,6 +35,7 @@ import { isMadeOfVoicePhrases, isVoicePhrase } from './phrases.js'
 import { resumeOffset } from './read-position.js'
 import type { TranscribeAudio } from './recognizer.js'
 import { approvalReplyQuestion } from './reply-question.js'
+import { VOICE_FADE_OUT_MS } from './fade.js'
 import { speakableText } from './speak.js'
 import type { SpeechQueueOptions } from './speech-queue.js'
 import type { VoiceTransportHandlers } from './transport.js'
@@ -43,6 +47,8 @@ const TURN_ENDPOINTER: EndpointerOptions = { silenceMs: 900, minSilenceMs: 600 }
 const ECHO_GUARD_MS = 250
 /** With `bargeIn: 'off'`: the wait after a reading before the microphone is opened again. */
 export const VOICE_TURNS_ECHO_TAIL_MS = 600
+/** With `bargeIn: 'auto'`: a new recording this often while a reading sounds, in ms. */
+export const VOICE_TURNS_TAKE_MS = 250
 const DECIDE_TIMEOUT_MS = 4000
 
 export type VoiceTurnsStatus =
@@ -105,10 +111,17 @@ export interface VoiceTurnsSnapshot {
   /** The person's voice can stop a reading (`bargeIn`); absent: only `stopReading` does. */
   readonly bargeIn?: 'auto' | 'confirmed' | 'instant'
   /**
-   * `bargeIn: 'auto'` gave up for this session: what it took for the person turned out to be the
-   * reading itself (`echoGate.strikes` times), and the microphone is closed over readings.
+   * `bargeIn: 'auto'` gave up for this session, and the microphone is closed over readings: what it
+   * took for the person turned out to be the reading itself (`echoGate.strikes` times), or the
+   * reading comes back later than it can account for.
    */
   readonly bargeInFallback?: true
+  /**
+   * `bargeIn: 'auto'` cannot work here, and is `'off'`: the audio cannot be turned down
+   * (`'volume'`: iOS), or there are no samples of it or of the microphone to compare
+   * (`'reference'`).
+   */
+  readonly bargeInUnavailable?: 'volume' | 'reference'
   /** The last answer's reading stopped before its end (`ChatMessage.heardUpTo`). */
   readonly unfinished?: boolean
   /** The agent waits for the person, and only a card can answer. */
@@ -283,6 +296,63 @@ export const isReadingEcho = (said: string, read: string): boolean => {
   return half(heard) && half(heard.filter((w) => w.telling))
 }
 
+/** Whether every word of what was heard is a word of what was read, as an echo may give it back. */
+const isOnlyReading = (said: string, read: string): boolean => {
+  const heard = wordsOf(said)
+  const text = wordsOf(read)
+  return heard.length > 0 && heard.every((w) => text.some((t) => isEchoWord(t.word, w.word)))
+}
+
+/**
+ * How many words of `heard` from its first run as the reading's words `text` do (one of the
+ * reading's may be missing in between).
+ */
+const leadingRun = (heard: readonly string[], text: readonly string[]): number => {
+  let most = 0
+  for (let start = 0; start < text.length; start++) {
+    let at = start
+    let found = 0
+    while (found < heard.length && at < text.length) {
+      const word = heard[found]!
+      if (isEchoWord(text[at]!, word)) at += 1
+      else if (found && at + 1 < text.length && isEchoWord(text[at + 1]!, word)) at += 2
+      else break
+      found++
+    }
+    most = Math.max(most, found)
+  }
+  return most
+}
+
+/**
+ * What was said over a reading without the reading's own words in the recording (`bargeIn:
+ * 'auto'`: a recording starts a moment before the person does, and goes on while they speak). The
+ * words it begins with that run as the reading's sentences do go, where two telling words or more
+ * are among them. Before and after a stop phrase any of them go: "stop" must stop. All of it the
+ * reading's, or none: left as it is.
+ */
+export const withoutReadingAround = (
+  said: string,
+  read: string,
+  stopPhrases: readonly string[],
+): string => {
+  const heard = wordsOf(said)
+  const words = heard.map((w) => w.word)
+  const text = wordsOf(read).map((w) => w.word)
+  const first = leadingRun(words, text)
+  if (first === heard.length) return said
+  const part = (from: number, to: number) =>
+    said.slice(heard[from]!.from, to < heard.length ? heard[to]!.from : said.length).trim()
+  // A stop phrase between the reading's words, the shortest there is.
+  const inReading = (w: string) => text.some((t) => isEchoWord(t, w))
+  for (let from = first; from >= 0; from--)
+    for (let to = from + 1; to <= heard.length; to++)
+      if (words.slice(to).every(inReading) && isVoicePhrase(part(from, to), stopPhrases))
+        return part(from, to)
+  const telling = heard.slice(0, first).filter((w) => w.telling).length
+  return telling >= 2 ? part(first, heard.length) : said
+}
+
 interface Segment {
   text: string
   /** Being decided: nothing is sent before it is. */
@@ -333,10 +403,13 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
   let partial = ''
   const talking = new Set<string>()
   /**
-   * Utterances that began while an answer was read: what of it was being read, and whether the
-   * echo gate judges them (`'auto'`).
+   * Utterances that began while an answer was read, or in its tail (`after`): what of it was being
+   * read, when they began, and whether the echo gate judges them (`'auto'`).
    */
-  const overReading = new Map<string, { read: string; gated: boolean }>()
+  const overReading = new Map<
+    string,
+    { read: string; gated: boolean; at: number; after: boolean }
+  >()
   // `bargeIn: 'auto'`: nothing of it without a voice whose samples can be had.
   const decode =
     bargeIn === 'auto' && options.synthesize
@@ -353,7 +426,20 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
   let unreadable = false
   /** `'auto'` was given up for this session. */
   let fellBack = false
+  /** Because the reading comes back later than the gate can account for. */
+  let late = false
+  /** The detector told no speech bands. */
+  let unbanded = false
   let strikes = 0
+  /** A strike was counted in the reading going on, and how many readings had none since. */
+  let struck = false
+  let clean = 0
+  /** The reading is turned down now. */
+  let turnedDown = false
+  /** Utterances that turning the reading down showed to be the person's... */
+  const confirmed = new Set<string>()
+  /** ...and those that followed it down: the reading itself. */
+  const echoed = new Set<string>()
   /** The gate takes what is heard now for the person, and when it last did. */
   let voicing = false
   let voicedAt = -Infinity
@@ -405,11 +491,23 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
   let ticking: (() => void) | undefined
 
   const on = () => status !== 'off'
-  /** What the person's voice does to a reading now: `'auto'` is `'off'` without a reference. */
+  /**
+   * What the person's voice does to a reading now: `'auto'` is `'off'` without a reference, and
+   * where the reading cannot be turned down to tell its echo from a voice.
+   */
   const mode = (): VoiceTurnsBargeIn => {
     if (bargeIn !== 'auto') return bargeIn
-    return decode && banded && !unreadable && !fellBack ? 'auto' : 'off'
+    return decode && banded && !unreadable && !fellBack && transport?.duckable ? 'auto' : 'off'
   }
+  /** Why `'auto'` is not to be had here. */
+  const unavailable = () =>
+    bargeIn !== 'auto'
+      ? undefined
+      : !decode || unreadable || unbanded
+        ? ('reference' as const)
+        : transport?.duckable === false
+          ? ('volume' as const)
+          : undefined
   const wordsNow = () =>
     [...segments.map((s) => s.text), partial].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()
 
@@ -425,6 +523,7 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
         ? { bargeIn: mode() as 'auto' | 'confirmed' | 'instant' }
         : {}),
       ...(status !== 'off' && fellBack ? { bargeInFallback: true as const } : {}),
+      ...(status !== 'off' && unavailable() ? { bargeInUnavailable: unavailable()! } : {}),
       ...(countdown ? { countdown: { ms: countdownMs, secondsLeft: countdown.secondsLeft } } : {}),
       ...(reading ? { reading } : {}),
       ...(unfinished ? { unfinished } : {}),
@@ -471,15 +570,21 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
     stopOpening()
     void transport?.mute(true)
     // What had not ended is dropped.
-    for (const id of talking) voiced.delete(id)
+    for (const id of talking) {
+      voiced.delete(id)
+      confirmed.delete(id)
+      echoed.delete(id)
+    }
     talking.clear()
     // (`overReading` stays: a recognition still going is judged when it comes.)
     partial = ''
   }
   const unmute = async () => {
     stopOpening()
-    // With nothing heard over a reading, its tail is not heard either: the microphone waits.
-    const wait = mode() === 'off' ? soundEnded + echoTailMs - now() : 0
+    // With nothing heard over a reading, its tail is not heard either: the microphone waits - as
+    // long as the latest echo takes, where the echo turned out to be late.
+    const tail = late ? Math.max(echoTailMs, ECHO_GATE_LONGEST_DELAY_MS + 200) : echoTailMs
+    const wait = mode() === 'off' ? soundEnded + tail - now() : 0
     if (wait > 0) {
       opening = timer(() => {
         opening = undefined
@@ -587,6 +692,15 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
     reading = mine
     readingText = speakableText(text)
     seen.add(messageId)
+    // Another reading: that nothing of it comes back is to be shown anew, and a strike of long
+    // ago is forgotten.
+    gate?.newReading()
+    turnedDown = false
+    if (strikes) {
+      clean = struck ? 0 : clean + 1
+      if (clean >= ECHO_GATE_STRIKE_READINGS) strikes = clean = 0
+    }
+    struck = false
     const closedOver = mode() === 'off'
     if (closedOver) mute()
     to('reading')
@@ -620,9 +734,18 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
 
   // ── the reading as the reference (`bargeIn: 'auto'`) ──
 
-  /** The reading is turned down while what the gate took for the person is heard or recognised. */
+  /**
+   * The reading is turned down while what the gate took for the person is heard, and while the
+   * words of what was shown to be theirs are awaited. As it goes down, the gate watches whether
+   * the microphone follows.
+   */
   const duck = () => {
-    const lower = reading !== undefined && mode() === 'auto' && (voicing || voiced.size > 0)
+    const lower =
+      reading !== undefined &&
+      mode() === 'auto' &&
+      (voicing || [...voiced].some((id) => talking.has(id) || confirmed.has(id)))
+    if (lower && !turnedDown) gate?.probe(options.fadeOutMs ?? VOICE_FADE_OUT_MS)
+    turnedDown = lower
     transport?.duck(lower ? duckVolume : 1)
   }
 
@@ -637,9 +760,25 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
 
   /** What the gate took for the person was the reading. */
   const strike = () => {
+    struck = true
     if (fellBack || ++strikes < strikeLimit) return
     fellBack = true
     closeOverReading()
+  }
+
+  /** What turning the reading down told of the utterances it was turned down for. */
+  const told = (probed: EchoGateProbe) => {
+    let followed = false
+    for (const id of voiced) {
+      if (confirmed.has(id) || echoed.has(id)) continue
+      if (probed === 'person') confirmed.add(id)
+      else if (talking.has(id)) {
+        echoed.add(id)
+        voiced.delete(id)
+        followed = true
+      }
+    }
+    if (followed) strike()
   }
 
   /** A reading's audio as the gate takes it: had before it sounds, or `'auto'` is given up. */
@@ -667,7 +806,14 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
 
   /** A frame of the microphone through the echo gate: over a reading its echo is no speech. */
   const judge = (frame: VoiceFrame): VoiceFrame => {
-    if (!gate || !frame.bands) return frame
+    if (!gate) return frame
+    if (!frame.bands) {
+      if (!unbanded && !banded) {
+        unbanded = true
+        publish()
+      }
+      return frame
+    }
     const lag = lagOf(frame)
     const at = now() - lag
     const sounding = transport?.sounding
@@ -685,8 +831,18 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
     }
     voicing = verdict === 'voice'
     if (voicing) voicedAt = at
-    const over = mode() === 'auto' && (reading !== undefined || at < soundEnded + echoTailMs)
-    if (voicing && over) for (const id of talking) if (overReading.get(id)?.gated) voiced.add(id)
+    // After a reading, its tail is judged only where the gate can account for the echo: elsewhere
+    // an utterance is looked at as a whole (`EchoGate.apart`).
+    const over =
+      mode() === 'auto' &&
+      (reading !== undefined || (gate.sure && at < soundEnded + Math.max(echoTailMs, gate.tailMs)))
+    if (voicing && over)
+      for (const id of talking) if (overReading.get(id)?.gated && !echoed.has(id)) voiced.add(id)
+    if (turnedDown && gate.probed) told(gate.probed)
+    if (gate.lost && !fellBack) {
+      late = fellBack = true
+      closeOverReading()
+    }
     duck()
     return over ? { ...frame, speech: frame.speech && (voicing || gate.louder) } : frame
   }
@@ -868,10 +1024,13 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
     onUtteranceStart({ id, source, agoMs }) {
       talking.add(id)
       const gated = mode() === 'auto'
-      const tail = (bargeIn === 'confirmed' || gated) && now() - agoMs < soundEnded + echoTailMs
+      const at = now() - agoMs
+      const tailMs = gated && gate ? Math.max(echoTailMs, gate.tailMs) : echoTailMs
+      const tail = (bargeIn === 'confirmed' || gated) && at < soundEnded + tailMs
       if (reading || tail) {
-        overReading.set(id, { read: readingText, gated })
-        if (gated && voicedAt >= now() - agoMs) voiced.add(id)
+        const after = !reading && at >= soundEnded
+        overReading.set(id, { read: readingText, gated, at, after })
+        if (gated && voicedAt >= at) voiced.add(id)
       }
       problem = undefined
       approvals?.utteranceStarted({ id, source, at: now() - agoMs })
@@ -893,10 +1052,23 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
       const over = overReading.get(id)
       overReading.delete(id)
       const byGate = voiced.delete(id)
+      const person = confirmed.delete(id)
+      const followed = echoed.delete(id)
+      const near = context?.over
+      const read = near ?? over?.read ?? ''
+      // The recording of what interrupts begins a moment early: the reading's words go.
+      const said = over?.gated
+        ? withoutReadingAround(raw.trim(), read, words.stopPhrases)
+        : raw.trim()
       // Its own voice through the loudspeaker is nobody's message.
-      const own = over !== undefined && isOwn(raw, over, context?.over)
-      const text = own ? '' : raw.trim()
-      if (own && byGate && raw.trim()) strike()
+      const own = over !== undefined && isOwn(said, over, near)
+      let text = own ? '' : said
+      // The gate took it for a voice and nothing showed that it is the person's: "stop" alone is
+      // taken, which sends nothing. What is all the reading's words counts against the gate.
+      if (over?.gated && !person) {
+        if (own && byGate && !followed && isOnlyReading(raw, read)) strike()
+        if (!isVoicePhrase(text, words.stopPhrases)) text = ''
+      }
       // A yes or a no belongs to the request; nothing said meanwhile becomes a message.
       if (status === 'asking') {
         approvals?.utteranceEnded(id, text, context?.incomplete)
@@ -991,6 +1163,8 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
     talking.clear()
     overReading.clear()
     voiced.clear()
+    confirmed.clear()
+    echoed.clear()
     gate = undefined
     reading = undefined
     waiting = undefined
@@ -1033,8 +1207,11 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
       seconds = 0
       soundEnded = -Infinity
       gate = decode ? createEchoGate(options.echoGate) : undefined
-      banded = unreadable = fellBack = voicing = false
-      strikes = 0
+      banded = unbanded = unreadable = fellBack = late = voicing = false
+      strikes = clean = 0
+      struck = turnedDown = false
+      confirmed.clear()
+      echoed.clear()
       voicedAt = -Infinity
       voiced.clear()
       startedAt = now()
@@ -1088,10 +1265,24 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
         openingGuardMs: options.openingGuardMs,
         bargeInMs: options.bargeInMs,
         ...(bargeIn === 'confirmed' || decode ? { stopOn: 'words' as const } : {}),
+        ...(decode ? { renewWhileSpeakingMs: VOICE_TURNS_TAKE_MS } : {}),
         // What the gate did not take for the person is the reading's echo: it is not written down.
         ...(decode
           ? {
-              skip: (id: string) => !!overReading.get(id)?.gated && !voiced.has(id),
+              skip: (id: string) => {
+                const over = overReading.get(id)
+                if (!over?.gated) return false
+                if (echoed.has(id)) return true
+                if (confirmed.has(id)) return false
+                // Once the reading is gone, what sounds on and is not like it is the person.
+                const gone = over.after || reading === undefined
+                if (gone && (over.after || voiced.has(id)) && gate?.apart(over.at)) {
+                  confirmed.add(id)
+                  return false
+                }
+                // What the gate never took for the person is the reading's echo.
+                return !voiced.has(id)
+              },
             }
           : {}),
         fadeOutMs: options.fadeOutMs,

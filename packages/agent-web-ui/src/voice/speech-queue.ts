@@ -1,5 +1,5 @@
 import type { VoiceFrame } from './endpointer.js'
-import { rampTo, VOICE_FADE_OUT_MS } from './fade.js'
+import { rampTo, settable, VOICE_FADE_OUT_MS } from './fade.js'
 import {
   createAudioSpeaker,
   type AudioLike,
@@ -115,6 +115,11 @@ export interface SpeechQueue {
    * up). It lasts until the agent is silent; nothing where a volume cannot be set (iOS).
    */
   duck(to: number): void
+  /**
+   * Whether what is said can be turned down (iOS keeps an element's volume at 1 whatever is
+   * written); undefined: there is no audio element yet.
+   */
+  readonly duckable: boolean | undefined
   /** With `synthesize`: the audio heard now, how far into it, and the element's volume. */
   readonly sounding: { audio: Blob; ms: number; volume: number } | undefined
   /** Call inside the person's tap: iOS lets an element play later only then. */
@@ -171,6 +176,8 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
   let started = false
   /** The part of its volume the reading is at, and the element's own. */
   let ducked = 1
+  /** Looked at once: the look writes the volume. */
+  let duckable: boolean | undefined
   let own: number | undefined
   let stopRamp: (() => void) | undefined
   const setTimer =
@@ -446,6 +453,11 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
       ducked = target
       // A ramp that was over at once has nothing to stop.
       if (own !== undefined) stopRamp = mine
+    },
+    get duckable() {
+      if (duckable === undefined && element && own === undefined && !dying)
+        duckable = settable(element)
+      return duckable
     },
     get sounding() {
       const item = playing ?? fading

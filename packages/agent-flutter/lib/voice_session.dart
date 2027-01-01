@@ -48,5 +48,6 @@ export 'src/voice/speak.dart'
         SpeechAudioPlayer,
         SpeechPlayback,
         SynthesizeSpeech,
+        TimedSound,
         rampVolume,
         voiceFadeOutMs;

@@ -36,10 +36,14 @@ class _Fading extends FakePlayer implements FadingSound {
   }
 }
 
-/// A player with a volume.
-class _Loud extends FakePlayer implements DuckableSound {
+/// A player with a volume that says where it is.
+class _Loud extends FakePlayer implements DuckableSound, TimedSound {
   _Loud(super.sound);
   double volume = 1;
+  @override
+  var volumeSettable = true;
+  @override
+  Duration? position;
 
   @override
   void setVolume(double value) => volume = value;
@@ -193,9 +197,10 @@ void main() {
         ..enqueue('Four five six.');
       await settled();
       await clock.advance(1500);
-      // Dated a little ahead of the platform's word that it plays.
+      players.last.position = const Duration(milliseconds: 1500);
+      // Dated a little ahead of the position the player tells.
       expect(wordsOf(_recorded(queue.sounding!.audio)), 'One two three.');
-      expect((queue.sounding!.ms, queue.sounding!.volume), (1600, 1));
+      expect((queue.sounding!.ms, queue.sounding!.volume), (1540, 1));
       queue.duck(0.25);
       await clock.advance(75);
       expect(players.last.volume, inExclusiveRange(0.25, 1));
@@ -219,6 +224,94 @@ void main() {
       expect(clock.pending, 0);
     },
   );
+
+  test('sounding: where the sound is, as far as the player tells it', () async {
+    final clock = FakeClock();
+    final players = <_Loud>[];
+    final queue = SpeechQueue(
+      synthesize: (text, {lang, required signal}) async => soundOf(text),
+      createPlayer: () {
+        final player = _Loud(sound);
+        players.add(player);
+        return player;
+      },
+      now: clock.now,
+      setTimer: clock.setTimer,
+    );
+    addTearDown(queue.dispose);
+    expect(queue.timed, isNull, reason: 'no player was made yet');
+    queue
+      ..enqueue('One two three.')
+      ..enqueue('Four five six.');
+    await settled();
+    expect(queue.timed, isTrue);
+    // A player that tells nothing yet is at its start.
+    expect(queue.sounding!.ms, 40);
+    await clock.advance(200);
+    players.last.position = const Duration(milliseconds: 180);
+    expect(queue.sounding!.ms, 220);
+    // A player that stopped telling that it moves is not known to be anywhere: paused by the
+    // system, it must not teach anyone that nothing comes back.
+    await clock.advance(250);
+    expect(queue.sounding!.ms, 220);
+    await clock.advance(20);
+    expect(queue.sounding!.ms, isNull);
+    players.last.position = const Duration(milliseconds: 400);
+    expect(queue.sounding!.ms, 440);
+    // The next sentence starts from its own start.
+    await clock.advance(1000);
+    await sound.end();
+    expect(queue.sounding!.ms, 40);
+  });
+
+  test('sounding: a player that tells no position has none', () async {
+    final queue = queueOf()..enqueue('One two three.');
+    await settled();
+    expect(queue.timed, isFalse);
+    expect(queue.sounding!.ms, isNull);
+  });
+
+  test('duck: a player that is used again gets its own volume back', () async {
+    final clock = FakeClock();
+    final one = _Loud(sound);
+    final queue = SpeechQueue(
+      synthesize: (text, {lang, required signal}) async => soundOf(text),
+      createPlayer: () => one,
+      now: clock.now,
+      setTimer: clock.setTimer,
+    );
+    addTearDown(queue.dispose);
+    queue.enqueue('One two three.');
+    await settled();
+    queue.duck(0.25);
+    await clock.advance(200);
+    expect(one.volume, 0.25);
+    await sound.end();
+    // Silent: nothing is turned down any more, the player's own volume included.
+    expect(one.volume, 1);
+    queue.enqueue('Four.');
+    await settled();
+    expect((one.volume, queue.sounding!.volume), (1, 1));
+  });
+
+  test('duck: a volume that cannot be set is not claimed to be turned down', () async {
+    final clock = FakeClock();
+    final one = _Loud(sound)..volumeSettable = false;
+    final queue = SpeechQueue(
+      synthesize: (text, {lang, required signal}) async => soundOf(text),
+      createPlayer: () => one,
+      now: clock.now,
+      setTimer: clock.setTimer,
+    );
+    addTearDown(queue.dispose);
+    expect(queue.duckable, isNull);
+    queue.enqueue('One two three.');
+    await settled();
+    expect(queue.duckable, isFalse);
+    queue.duck(0.25);
+    await clock.advance(200);
+    expect((one.volume, queue.sounding!.volume), (1, 1));
+  });
 
   test('duck: a player with no volume is left alone', () async {
     final clock = FakeClock();

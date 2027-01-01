@@ -6,7 +6,7 @@ export const VOICE_FADE_OUT_MS = 150
 const STEP_MS = 15
 
 /** Whether the volume can be written: iOS keeps an element's at 1 whatever is written. */
-const settable = (audio: { volume?: number }): boolean => {
+export const settable = (audio: { volume?: number }): boolean => {
   const from = audio.volume
   if (from === undefined) return false
   const other = from > 0 ? from / 2 : 0.5

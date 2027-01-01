@@ -13,7 +13,9 @@ import {
   createVoiceTurns,
   isOwnReading,
   isReadingEcho,
+  ECHO_GATE_LONGEST_DELAY_MS,
   VOICE_TURNS_ECHO_TAIL_MS,
+  withoutReadingAround,
   type VoiceFrame,
   type VoiceTurnsChat,
   type VoiceTurnsOptions,
@@ -983,12 +985,33 @@ const PERSON = bandFrames(speech(12, 31, -12), RATE).filter(
 /** What a recognizer makes of an echo: words, but not the ones that were read. */
 const GARBLED = 'nor sol da mos dis mun'
 
+interface Room {
+  /** The echo's delay, ms (120). */
+  delay?: number
+  /** It comes back only after so much of the reading was heard: a loudspeaker taken into use. */
+  from?: number
+  /** The echo's words are in what is recorded, as a recognizer would write them down. */
+  words?: boolean
+  /** The volume stays 1 whatever is written, as on iOS. */
+  fixedVolume?: boolean
+}
+
 /**
  * `bargeIn: 'auto'` with a microphone that hears the reading back: 120 ms late and 10 dB down,
  * over a quiet room, and the person's voice when they speak.
  */
-const smart = async (options: Partial<VoiceTurnsOptions> = {}, bands = true, reading = READING) => {
+const smart = async (
+  options: Partial<VoiceTurnsOptions> = {},
+  bands = true,
+  reading = READING,
+  around: Room = {},
+) => {
   const echoed = bandFrames(reading, RATE)
+  const delay = around.delay ?? 120
+  /** The words of each sentence of the answer. */
+  const answered = ANSWER.match(/[^.]+\./g)!.map((s) => s.trim().split(/\s+/))
+  /** Which of them sounds. */
+  let sounding = -1
   const transcribed: string[] = []
   const h = await setup(
     {
@@ -1003,30 +1026,52 @@ const smart = async (options: Partial<VoiceTurnsOptions> = {}, bands = true, rea
     },
     false,
   )
-  h.audio.element.volume = 1
+  if (around.fixedVolume)
+    Object.defineProperty(h.audio.element, 'volume', { get: () => 1, set: () => {} })
+  else h.audio.element.volume = 1
   let sentence = ''
   let played = 0
   let spoken = 0
+  /** How much of the reading was heard in all. */
+  let sounded = 0
+  let word = 0
+  /** What was played: the loudspeaker gives it back `delay` later. */
+  const out: ({ bands: number[]; volume: number } | undefined)[] = []
   const volumes: number[] = []
+  /** 20 ms go by: what the reading plays, and what of it comes back now. */
+  const step = async () => {
+    await h.clock.advance(20)
+    const element = h.audio.element
+    if (element.src !== sentence) {
+      sentence = element.src
+      played = 0
+      word = 0
+      if (h.status() === 'reading') sounding++
+    } else if (!element.paused) played += 20
+    element.currentTime = played / 1000
+    const volume = element.volume!
+    volumes.push(volume)
+    // (The fake element stays "playing" after the moment of silence that unlocks it.)
+    const playing = h.status() === 'reading' && !element.paused
+    const now = playing ? echoed[Math.round(played / 20) - 1] : undefined
+    if (playing) sounded += 20
+    out.push(now && { bands: now, volume })
+    return sounded > (around.from ?? 0) ? out.at(-1 - delay / 20) : undefined
+  }
   /** `ms` of the room, with the reading's echo while it plays, and the person when `speaking`. */
   const hear = async (ms: number, speaking = false) => {
     for (let t = 0; t < ms; t += 20) {
-      await h.clock.advance(20)
-      const element = h.audio.element
-      if (element.src !== sentence) {
-        sentence = element.src
-        played = 0
-      } else if (!element.paused) played += 20
-      element.currentTime = played / 1000
-      const volume = element.volume!
-      volumes.push(volume)
-      // (The fake element stays "playing" after the moment of silence that unlocks it.)
-      const playing = h.status() === 'reading' && !element.paused
-      const echo = playing ? echoed[Math.round((played - 120) / 20) - 1] : undefined
+      const back = await step()
+      const echo = back && 0.1 * back.volume * back.volume
       const own = speaking ? PERSON[spoken++ % PERSON.length] : undefined
       const heard = [0, 1, 2, 3].map(
-        (b) => 1e-7 + 0.1 * volume * volume * (echo?.[b] ?? 0) + (own?.[b] ?? 0),
+        (b) => 1e-7 + (echo ? echo * back!.bands[b]! : 0) + (own?.[b] ?? 0),
       )
+      // (A reading turned down is too faint to be made out.)
+      if (around.words && back && back.volume > 0.5 && out.length % 15 === 0) {
+        const words = answered[Math.max(0, sounding) % answered.length]!
+        h.mic.say(words[word++ % words.length]!)
+      }
       const loud = heard.reduce((sum, v) => sum + v, 0) > 1e-5
       h.mic.frame({
         speech: loud,
@@ -1037,12 +1082,26 @@ const smart = async (options: Partial<VoiceTurnsOptions> = {}, bands = true, rea
     }
     await settled()
   }
-  /** The person says `words` for about a second and stops. */
-  const interrupt = async (words: string) => {
+  /** The person says `words` for about a second (`ms` past its start) and stops. */
+  const interrupt = async (words: string, ms = 700) => {
     await hear(300, true)
     h.mic.say(words)
-    await hear(700, true)
+    await hear(ms, true)
     await hear(1800)
+  }
+  /**
+   * A sound the gate takes for a voice and that is gone before turning the reading down says
+   * anything; the recognizer makes `words` of it.
+   */
+  const blip = async (words: string) => {
+    await hear(300, true)
+    h.mic.say(words)
+    await hear(1800)
+  }
+  /** `ms` go by that the microphone does not deliver. */
+  const missing = async (ms: number) => {
+    for (let t = 0; t < ms; t += 20) await step()
+    await settled()
   }
   await h.turns.start()
   await hear(600)
@@ -1060,7 +1119,7 @@ const smart = async (options: Partial<VoiceTurnsOptions> = {}, bands = true, rea
     volumes.length = 0
     transcribed.length = 0
   }
-  return { ...h, hear, interrupt, toAnswer, transcribed, volumes }
+  return { ...h, hear, interrupt, blip, missing, toAnswer, transcribed, volumes }
 }
 
 describe('bargeIn: auto', () => {
@@ -1184,11 +1243,11 @@ describe('bargeIn: auto', () => {
     const h = await smart()
     await h.toAnswer()
     await h.hear(2500)
-    await h.interrupt('north sold the most this month')
+    await h.blip('north sold the most this month')
     assert.equal(h.status(), 'reading', 'its own words stop nothing')
     assert.equal(h.audio.element.volume, 1, 'turned up again')
     assert.equal(h.turns.getSnapshot().bargeInFallback, undefined)
-    await h.interrupt('north sold the most this month')
+    await h.blip('north sold the most this month')
     assert.equal(h.turns.getSnapshot().bargeInFallback, true, 'said in the state')
     assert.equal(h.turns.getSnapshot().bargeIn, undefined)
     assert.equal(h.status(), 'reading', 'the reading goes on')
@@ -1212,6 +1271,361 @@ describe('bargeIn: auto', () => {
     assert.equal(h.turns.getSnapshot().bargeInFallback, undefined)
   })
 
+  /** A recognizer that invents words of its own from whatever it is given. */
+  const invents = (transcribed: string[] = []) => ({
+    transcribe: (async (recorded) => {
+      const text = await recorded.blob.text()
+      transcribed.push(text)
+      return 'delete the old invoices'
+    }) as VoiceTurnsOptions['transcribe'],
+  })
+
+  /** Nothing of the reading was taken for the person: it goes on, and nothing was sent. */
+  const untouched = (h: Awaited<ReturnType<typeof smart>>) => {
+    assert.equal(h.status(), 'reading')
+    assert.equal(h.audio.element.paused, false)
+    assert.equal(h.runs.length, 1, JSON.stringify(h.runs))
+  }
+
+  test('a sound taken for a voice, and unrelated words made of it, sends nothing', async () => {
+    const h = await smart()
+    await h.toAnswer()
+    await h.hear(2500)
+    await h.blip('and delete the old invoices')
+    assert.equal(h.transcribed.length, 1, 'the gate did take it for a voice')
+    untouched(h)
+    for (let i = 0; i < 3; i++) await h.audio.end()
+    await h.hear(3000)
+    await h.clock.advance(5000)
+    assert.equal(h.runs.length, 1)
+    assert.equal(h.turns.getSnapshot().bargeInFallback, undefined, 'no strike for other words')
+  })
+
+  test('the same sound with "stop" stops the reading, and sends nothing', async () => {
+    const h = await smart()
+    await h.toAnswer()
+    await h.hear(2500)
+    await h.blip('stop')
+    assert.equal(h.status(), 'listening')
+    await h.clock.advance(5000)
+    assert.equal(h.runs.length, 1)
+  })
+
+  test('the reading back later than it can be: nothing is sent, and it says it gave up', async () => {
+    for (const delay of [800, 1500]) {
+      const transcribed: string[] = []
+      const h = await smart(invents(transcribed), true, READING, { delay, words: true })
+      await h.toAnswer()
+      transcribed.length = 0
+      await h.hear(9000)
+      untouched(h)
+      assert.equal(h.turns.getSnapshot().bargeInFallback, true, `${delay} ms`)
+      assert.equal(h.mic.state.paused, true)
+      for (let i = 0; i < 3; i++) await h.audio.end()
+      assert.equal(h.status(), 'listening')
+      // Closed for as long as the latest echo takes, not for the usual tail alone.
+      await h.missing(ECHO_GATE_LONGEST_DELAY_MS)
+      assert.equal(h.mic.state.paused, true)
+      await h.missing(400)
+      assert.equal(h.mic.state.paused, false)
+      await h.hear(3000)
+      await h.clock.advance(5000)
+      assert.equal(h.runs.length, 1, `${delay} ms`)
+      assert.deepEqual(transcribed, [], `${delay} ms`)
+    }
+  })
+
+  test('a short reading and a late echo after it: nothing is sent', async () => {
+    const transcribed: string[] = []
+    // A second of reading, heard back 900 ms late: all of the echo comes after it.
+    const h = await smart(invents(transcribed), true, READING, { delay: 900, words: true })
+    await h.toAnswer()
+    transcribed.length = 0
+    await h.hear(800)
+    for (let i = 0; i < 3; i++) await h.audio.end()
+    await h.hear(4000)
+    await h.clock.advance(5000)
+    assert.equal(h.runs.length, 1, JSON.stringify(h.runs))
+  })
+
+  test('frames the microphone does not deliver are no voice', async () => {
+    const h = await smart(invents(), true, READING, { delay: 300 })
+    await h.toAnswer()
+    await h.hear(4000)
+    for (let i = 0; i < 4; i++) {
+      await h.missing(160)
+      await h.hear(1200)
+    }
+    untouched(h)
+    assert.deepEqual([...new Set(h.volumes)], [1])
+    assert.deepEqual(h.transcribed, [])
+  })
+
+  test('headphones, then the loudspeaker: the next reading proves nothing by the last', async () => {
+    // Nothing comes back for the first reading (6 s of it), then it does.
+    const h = await smart(invents(), true, READING, { from: 6000 })
+    await h.toAnswer()
+    await h.hear(5800)
+    for (let i = 0; i < 3; i++) await h.audio.end()
+    await h.hear(1000)
+    h.turns.read(h.last().id)
+    await settled()
+    await h.hear(9000)
+    untouched(h)
+    assert.deepEqual([...new Set(h.volumes)], [1], 'never taken for a voice')
+    assert.deepEqual(h.transcribed, [])
+  })
+
+  test('that nothing comes back is shown anew for each reading', async () => {
+    // Headphones for the first answer; when it is read again, a loudspeaker so far behind that
+    // its echo is later than any delay that is taken.
+    for (const delay of [2700, 2900]) {
+      const h = await smart({}, true, READING, { from: 5000, words: true, delay })
+      await h.toAnswer()
+      await h.hear(4800)
+      h.turns.stopReading()
+      await h.hear(3000)
+      h.turns.read(h.last().id)
+      await settled()
+      h.volumes.length = 0
+      await h.hear(5000)
+      untouched(h)
+      assert.deepEqual([...new Set(h.volumes)], [1], `${delay} ms: never taken for a voice`)
+    }
+  })
+
+  test('the loudspeaker taken into use mid-reading: turned down, it follows, and is dropped', async () => {
+    const h = await smart(invents(), true, READING, { from: 4500 })
+    await h.toAnswer()
+    await h.hear(8000)
+    untouched(h)
+    assert.ok(h.volumes.includes(0.25), 'it was taken for a voice, and turned down for it')
+    assert.equal(h.audio.element.volume, 1, 'turned up again')
+    await h.hear(2000)
+    assert.equal(h.runs.length, 1)
+  })
+
+  test('the same with one strike: closed in the middle of the utterance, nothing written', async () => {
+    const transcribed: string[] = []
+    const h = await smart(
+      {
+        ...invents(transcribed),
+        echoGate: {
+          decodeReference: async () => ({ samples: READING, sampleRate: RATE }),
+          strikes: 1,
+        },
+      },
+      true,
+      READING,
+      { from: 4500 },
+    )
+    await h.toAnswer()
+    transcribed.length = 0
+    await h.hear(8000)
+    assert.equal(h.turns.getSnapshot().bargeInFallback, true)
+    assert.equal(h.mic.state.paused, true)
+    assert.equal(h.mic.open(), 0, 'the recording is let go')
+    assert.equal(h.turns.getSnapshot().hearing, false)
+    assert.equal(h.audio.element.volume, 1)
+    untouched(h)
+    assert.deepEqual(transcribed, [])
+  })
+
+  test('"stop" and a request over the reading: its own words before them are left out', async () => {
+    const h = await smart({}, true, READING, { words: true })
+    await h.toAnswer()
+    await h.hear(2500)
+    await h.interrupt('stop')
+    assert.equal(h.status(), 'listening', JSON.stringify(h.transcribed))
+    await h.clock.advance(5000)
+    assert.equal(h.runs.length, 1)
+    // The recording began a moment before the person: a few words of the reading, not two seconds.
+    const heard = h.transcribed[0]!.split(' ')
+    assert.ok(heard.length <= 4, h.transcribed[0])
+    assert.ok(heard.length >= 2, 'the reading’s words are in it')
+
+    const more = await smart({}, true, READING, { words: true })
+    await more.toAnswer()
+    await more.hear(2500)
+    await more.interrupt('and what about December')
+    await more.clock.advance(2100)
+    assert.equal(more.runs.at(-1)?.text, 'and what about December', more.transcribed[0])
+  })
+
+  test('a person who says the reading’s words is dropped, and counts no strike', async () => {
+    const h = await smart()
+    await h.toAnswer()
+    await h.hear(2500)
+    for (let i = 0; i < 3; i++) await h.interrupt('north sold the most this month')
+    untouched(h)
+    assert.equal(h.turns.getSnapshot().bargeInFallback, undefined)
+    assert.equal(h.turns.getSnapshot().bargeIn, 'auto')
+  })
+
+  test('a sound made into the reading’s words and other ones is dropped, and counts no strike', async () => {
+    const h = await smart()
+    await h.toAnswer()
+    await h.hear(2500)
+    for (let i = 0; i < 3; i++) await h.blip('tomorrow north sold the most please')
+    untouched(h)
+    assert.equal(h.turns.getSnapshot().bargeInFallback, undefined)
+    assert.equal(h.turns.getSnapshot().bargeIn, 'auto')
+  })
+
+  test('a strike is forgotten after three readings without one', async () => {
+    const h = await smart()
+    await h.toAnswer()
+    const again = async () => {
+      h.turns.stopReading()
+      await h.hear(3000)
+      h.turns.read(h.last().id)
+      await settled()
+      await h.hear(2500)
+    }
+    await h.hear(2500)
+    await h.blip('north sold the most this month')
+    // Three readings with no strike, and the next one counts as the first.
+    for (let i = 0; i < 4; i++) await again()
+    await h.blip('north sold the most this month')
+    assert.equal(h.turns.getSnapshot().bargeInFallback, undefined)
+    await again()
+    await h.blip('north sold the most this month')
+    assert.equal(h.turns.getSnapshot().bargeInFallback, true)
+  })
+
+  test('where the volume cannot be set it is off, and says why', async () => {
+    const h = await smart({}, true, READING, { fixedVolume: true })
+    await h.toAnswer()
+    assert.equal(h.turns.getSnapshot().bargeInUnavailable, 'volume')
+    await closed(h)
+    await h.hear(3000)
+    assert.equal(h.runs.length, 1)
+  })
+
+  test('without samples, or bands, it says why it is off', async () => {
+    const none = await smart({ echoGate: { decodeReference: async () => undefined } })
+    await none.toAnswer()
+    assert.equal(none.turns.getSnapshot().bargeInUnavailable, 'reference')
+    const deaf = await smart({}, false)
+    assert.equal(deaf.turns.getSnapshot().bargeInUnavailable, 'reference')
+  })
+
+  test('a sentence whose samples cannot be had closes the microphone over the reading', async () => {
+    let calls = 0
+    let fail = () => {}
+    const h = await smart({
+      ...invents(),
+      echoGate: {
+        decodeReference: async () => {
+          if (++calls < 2) return { samples: READING, sampleRate: RATE }
+          await new Promise<void>((resolve) => (fail = resolve))
+          throw new Error('unreadable')
+        },
+      },
+    })
+    await h.toAnswer()
+    await h.hear(2500)
+    assert.equal(h.turns.getSnapshot().bargeIn, 'auto')
+    fail()
+    await settled()
+    await h.hear(200)
+    assert.equal(h.turns.getSnapshot().bargeIn, undefined)
+    assert.equal(h.turns.getSnapshot().bargeInUnavailable, 'reference')
+    assert.equal(h.mic.state.paused, true)
+    await h.hear(2000, true)
+    untouched(h)
+    assert.deepEqual(h.transcribed, [])
+  })
+
+  test('the reading stopped while a person speaks: their words are sent', async () => {
+    const h = await smart()
+    await h.toAnswer()
+    await h.hear(2500)
+    await h.hear(400, true)
+    h.mic.say('and what about December')
+    h.turns.stopReading()
+    await h.hear(900, true)
+    await h.hear(1800)
+    await h.clock.advance(2100)
+    assert.equal(h.runs.at(-1)?.text, 'and what about December')
+  })
+
+  test('stopped, read again or finished while the gate holds a sound: nothing is sent', async () => {
+    const acts: ((h: Awaited<ReturnType<typeof smart>>) => void)[] = [
+      (h) => h.turns.stopReading(),
+      (h) => h.turns.read(h.last().id),
+      (h) => {
+        h.turns.stopReading()
+        h.turns.finishReading()
+      },
+    ]
+    for (const [i, act] of acts.entries()) {
+      const h = await smart()
+      await h.toAnswer()
+      await h.hear(2500)
+      await h.hear(300, true)
+      h.mic.say('delete the old invoices')
+      act(h)
+      await settled()
+      await h.hear(2500)
+      await h.clock.advance(5000)
+      assert.equal(h.runs.length, 1, `${i}: ${JSON.stringify(h.runs)}`)
+      assert.notEqual(h.status(), 'countdown', `${i}`)
+    }
+  })
+
+  test('in headphones, once nothing was seen to come back, the person is heard', async () => {
+    const h = await smart({}, true, READING, { from: Infinity })
+    await h.toAnswer()
+    await h.hear(4000)
+    // With no delay known the person is to speak longer than the latest echo takes to follow.
+    await h.interrupt('west', 100)
+    assert.equal(h.status(), 'reading', 'too short to be told from the reading')
+    assert.equal(h.runs.length, 1)
+    await h.interrupt('and what about December', 1200)
+    await h.clock.advance(2100)
+    assert.equal(h.runs.at(-1)?.text, 'and what about December')
+
+    const short = await smart({}, true, READING, { from: Infinity })
+    await short.toAnswer()
+    await short.hear(4000)
+    await short.interrupt('stop', 100)
+    assert.equal(short.status(), 'listening', '"stop" needs no proof: it sends nothing')
+  })
+
+  test('the person’s words right after a reading are sent', async () => {
+    const h = await smart()
+    await h.toAnswer()
+    await h.hear(2500)
+    for (let i = 0; i < 3; i++) await h.audio.end()
+    await h.hear(300)
+    await h.interrupt('and what about December')
+    await h.clock.advance(2100)
+    assert.equal(h.runs.at(-1)?.text, 'and what about December')
+  })
+
+  test('the reading’s words around a "stop", and before a request, are left out', () => {
+    const read = 'North sold the most this month. South came second.'
+    const stop = ['stop', 'be quiet']
+    const left = (said: string) => withoutReadingAround(said, read, stop)
+    assert.equal(left('came second stop'), 'stop')
+    assert.equal(left('Second. Stop.'), 'Stop.')
+    assert.equal(left('came second stop the most this month'), 'stop')
+    assert.equal(left('month be quiet South'), 'be quiet')
+    assert.equal(
+      left('sold the most this month and what about December'),
+      'and what about December',
+    )
+    // One telling word of the reading may be the person's own.
+    assert.equal(left('north region please'), 'north region please')
+    assert.equal(left('show me the south'), 'show me the south')
+    // What they say after is theirs, also when it was read.
+    assert.equal(left('tell me why south came second'), 'tell me why south came second')
+    // All of it the reading's: the caller judges that.
+    assert.equal(left('south came second'), 'south came second')
+    assert.equal(left(''), '')
+  })
+
   test('the strikes are an option', async () => {
     const h = await smart({
       echoGate: {
@@ -1221,7 +1635,7 @@ describe('bargeIn: auto', () => {
     })
     await h.toAnswer()
     await h.hear(2500)
-    await h.interrupt('north sold the most this month')
+    await h.blip('north sold the most this month')
     assert.equal(h.turns.getSnapshot().bargeInFallback, true)
   })
 

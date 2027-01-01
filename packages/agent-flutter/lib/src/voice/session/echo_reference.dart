@@ -9,6 +9,9 @@ import '../speak.dart' show SpeechAudio;
 /// A reading's samples, mono, -1 to 1.
 typedef EchoReferenceSound = ({List<double> samples, int sampleRate});
 
+/// An unsigned 24-bit number read as a signed one.
+int _signed24(int value) => value < 0x800000 ? value : value - 0x1000000;
+
 /// The samples of [audio] when it is a WAV file; null when it is anything else.
 EchoReferenceSound? wavSamples(SpeechAudio audio) {
   final bytes = audio.bytes;
@@ -48,8 +51,8 @@ EchoReferenceSound? wavSamples(SpeechAudio audio) {
               : switch (bits) {
                   8 => (bytes[p] - 128) / 128,
                   16 => data.getInt16(p, Endian.little) / 0x8000,
-                  // The top byte carries the sign.
-                  24 => (bytes[p] | bytes[p + 1] << 8 | data.getInt8(p + 2) << 16) / 0x800000,
+                  // Put together unsigned: compiled to JavaScript, `|` and `<<` have no sign.
+                  24 => _signed24(bytes[p] | bytes[p + 1] << 8 | bytes[p + 2] << 16) / 0x800000,
                   _ => data.getInt32(p, Endian.little) / 0x80000000,
                 };
         }

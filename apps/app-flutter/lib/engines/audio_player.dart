@@ -15,17 +15,24 @@ import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
-    show DuckableSound, FadingSound, SpeechAudio, SpeechAudioPlayer, rampVolume;
+    show DuckableSound, FadingSound, SpeechAudio, SpeechAudioPlayer, TimedSound, rampVolume;
+import 'package:flutter/foundation.dart';
 
 /// The source of one piece, and what to do once it is over (delete its file).
 typedef AudioSourceOf =
     Future<({Source source, Future<void> Function()? release})> Function(SpeechAudio audio);
 
+/// Whether a reading can be turned down: a browser on iOS plays at the device's volume and no
+/// other.
+bool readingVolumeSettable({required bool web, required TargetPlatform platform}) =>
+    !(web && platform == TargetPlatform.iOS);
+
 /// The bytes as they are (the web, Android, Windows).
 Future<({Source source, Future<void> Function()? release})> bytesSource(SpeechAudio audio) async =>
     (source: BytesSource(audio.bytes, mimeType: audio.mediaType), release: null);
 
-class AudioPlayersSpeech extends SpeechAudioPlayer implements FadingSound, DuckableSound {
+class AudioPlayersSpeech extends SpeechAudioPlayer
+    implements FadingSound, DuckableSound, TimedSound {
   AudioPlayersSpeech({
     AudioPlayer? player,
     AudioSourceOf sourceOf = bytesSource,
@@ -40,6 +47,8 @@ class AudioPlayersSpeech extends SpeechAudioPlayer implements FadingSound, Ducka
   /// `platformTalkPlayer`); set once, before the first piece. Null: the plugin's own.
   Future<AudioContext> Function()? _context;
   StreamSubscription<void>? _ended;
+  StreamSubscription<Duration>? _moved;
+  Duration? _position;
   Future<void> Function()? _release;
   bool _stopped = false;
 
@@ -50,9 +59,19 @@ class AudioPlayersSpeech extends SpeechAudioPlayer implements FadingSound, Ducka
   void Function()? _endFade;
   Future<void>? _fading;
 
+  /// Where the piece that sounds is, as the platform last told; null until it did.
+  @override
+  Duration? get position => _position;
+
+  @override
+  bool get volumeSettable => readingVolumeSettable(web: kIsWeb, platform: defaultTargetPlatform);
+
   Future<void> _over() async {
     await _ended?.cancel();
     _ended = null;
+    await _moved?.cancel();
+    _moved = null;
+    _position = null;
     final release = _release;
     _release = null;
     if (release != null) await release().catchError((_) {});
@@ -89,6 +108,13 @@ class AudioPlayersSpeech extends SpeechAudioPlayer implements FadingSound, Ducka
       await _over();
       rethrow;
     }
+    // Asked for once it plays: the plugin has no positions to give before.
+    if (_stopped || _ended == null) return;
+    _moved = _player.onPositionChanged.listen(
+      (at) => _position = at,
+      // A platform that will not tell leaves the position unknown.
+      onError: (Object _) {},
+    );
   }
 
   @override

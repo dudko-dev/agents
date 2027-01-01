@@ -2,6 +2,7 @@
 // loudspeaker and a clock moved by the frames. agent-web-ui's `tests/voice-turns.test.ts`, case by
 // case, and what is Dart's own.
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:dudko_agent/dudko_agent.dart' show AbortSignal, ClosedQuestion, RunFile;
@@ -338,39 +339,63 @@ const _garbled = 'nor sol da mos dis mun';
 
 EchoReferenceSound _samples(SpeechAudio _) => (samples: _readingSound, sampleRate: echoRate);
 
-/// A player with a volume.
-class _Loud extends FakePlayer implements DuckableSound {
-  _Loud(super.sound);
+/// A player with a volume that says where it is.
+class _Loud extends FakePlayer implements DuckableSound, TimedSound {
+  _Loud(super.sound, {this.volumeSettable = true});
+  @override
+  final bool volumeSettable;
   double volume = 1;
+  @override
+  Duration position = Duration.zero;
 
   @override
-  void setVolume(double value) => volume = value;
+  void setVolume(double value) {
+    if (volumeSettable) volume = value;
+  }
 }
 
-/// `VoiceTurnsBargeIn.auto` with a microphone that hears the reading back: 120 ms late and 10 dB
-/// down, over a quiet room, and the person's voice when they speak.
+/// One with a volume that does not say where it is.
+class _Untimed extends FakePlayer implements DuckableSound {
+  _Untimed(super.sound);
+
+  @override
+  bool get volumeSettable => true;
+  @override
+  void setVolume(double value) {}
+}
+
+/// `VoiceTurnsBargeIn.auto` with a microphone that hears the reading back: [delay] ms late and
+/// 10 dB down, over a quiet room, and the person's voice when they speak.
 class _Smart {
   _Smart({
     VoiceTurnsEchoGateOptions echoGate = const VoiceTurnsEchoGateOptions(decodeReference: _samples),
     this.bands = true,
     SpeakText? speak,
+    TranscribeAudio? transcribe,
     String noWords = _garbled,
     Float64List? reading,
+    this.delay = 120,
+    this.from = 0,
+    this.words = false,
+    bool fixedVolume = false,
+    bool untimed = false,
   }) : _echoed = bandFrames(reading ?? _readingSound, echoRate) {
     turns = VoiceTurns(
       chat: chat,
       input: mic.input,
-      transcribe: (recorded, {required lang, required signal}) async {
-        final text = wordsOf(recorded);
-        transcribed.add(text);
-        await recognising?.future;
-        return text == nothing ? noWords : text;
-      },
+      transcribe:
+          transcribe ??
+          (recorded, {required lang, required signal}) async {
+            final text = wordsOf(recorded);
+            transcribed.add(text);
+            await recognising?.future;
+            return text == nothing ? noWords : text;
+          },
       synthesize: speak != null ? null : (text, {lang, required signal}) async => soundOf(text),
       createPlayer: speak != null
           ? null
           : () {
-              final player = _Loud(sound);
+              final player = untimed ? _Untimed(sound) : _Loud(sound, volumeSettable: !fixedVolume);
               sound.players.add(player);
               return player;
             },
@@ -390,6 +415,15 @@ class _Smart {
 
   final bool bands;
 
+  /// The echo's delay, ms.
+  final int delay;
+
+  /// It comes back only after so much of the reading was heard: a loudspeaker taken into use.
+  final num from;
+
+  /// The echo's words are in what is recorded, as a recognizer would write them down.
+  final bool words;
+
   /// The reading in the speech bands.
   final List<List<double>> _echoed;
   final chat = _Chat();
@@ -400,47 +434,97 @@ class _Smart {
 
   /// Recognition waits until it is completed.
   Completer<void>? recognising;
-  final volumes = <double>{};
+  final volumes = <double>[];
   late final VoiceTurns turns;
+
+  /// The words of each sentence of the answer.
+  static final _answered = [
+    for (final m in RegExp(r'[^.]+\.').allMatches(_answer)) m[0]!.trim().split(RegExp(r'\s+')),
+  ];
   FakePlayer? _sentence;
+
+  /// Which of them sounds.
+  var _sounding = -1;
   var _played = 0;
   var _spoken = 0;
+
+  /// How much of the reading was heard in all.
+  var _sounded = 0;
+  var _word = 0;
+
+  /// What was played: the loudspeaker gives it back [delay] later.
+  final _out = <({List<double> bands, double volume})?>[];
 
   VoiceTurnsStatus get status => turns.value.status;
   double get volume => sound.now is _Loud ? (sound.now! as _Loud).volume : 1;
 
+  /// 20 ms go by: what the reading plays, and what of it comes back now.
+  Future<({List<double> bands, double volume})?> _step() async {
+    await clock.advance(20);
+    final player = sound.now;
+    if (!identical(player, _sentence)) {
+      _sentence = player;
+      _played = 0;
+      _word = 0;
+      if (player != null && status == VoiceTurnsStatus.reading) _sounding++;
+    } else if (player != null) {
+      _played += 20;
+    }
+    if (player is _Loud) player.position = Duration(milliseconds: _played);
+    final loud = volume;
+    volumes.add(loud);
+    final playing = status == VoiceTurnsStatus.reading && player != null;
+    final at = (_played / 20).round() - 1;
+    final now = playing && at >= 0 && at < _echoed.length ? _echoed[at] : null;
+    if (playing) _sounded += 20;
+    _out.add(now == null ? null : (bands: now, volume: loud));
+    final back = _out.length - 1 - delay ~/ 20;
+    return _sounded > from && back >= 0 ? _out[back] : null;
+  }
+
   /// [ms] of the room, with the reading's echo while it plays, and the person when [speaking].
   Future<void> hear(int ms, {bool speaking = false}) async {
     for (var t = 0; t < ms; t += 20) {
-      await clock.advance(20);
-      final player = sound.now;
-      if (!identical(player, _sentence)) {
-        _sentence = player;
-        _played = 0;
-      } else if (player != null) {
-        _played += 20;
-      }
-      final heardNow = volume;
-      volumes.add(heardNow);
-      final at = ((_played - 120) / 20).round() - 1;
-      final echo = player == null || at < 0 || at >= _echoed.length ? null : _echoed[at];
+      final back = await _step();
+      final echo = back == null ? null : 0.1 * back.volume * back.volume;
       final own = speaking ? _personBands[_spoken++ % _personBands.length] : null;
-      final now = [
+      final heard = [
         for (var b = 0; b < 4; b++)
-          1e-7 + 0.1 * heardNow * heardNow * (echo?[b] ?? 0) + (own?[b] ?? 0),
+          1e-7 + (echo == null ? 0 : echo * back!.bands[b]) + (own?[b] ?? 0),
       ];
-      final loud = now.fold(0.0, (sum, v) => sum + v) > 1e-5;
-      mic.frame(VoiceFrame(speech: loud, ms: 20, voiced: loud, bands: bands ? now : null));
+      // (A reading turned down is too faint to be made out.)
+      if (words && back != null && back.volume > 0.5 && _out.length % 15 == 0) {
+        final sentence = _answered[math.max(0, _sounding) % _answered.length];
+        mic.say(sentence[_word++ % sentence.length]);
+      }
+      final loud = heard.fold(0.0, (sum, v) => sum + v) > 1e-5;
+      mic.frame(VoiceFrame(speech: loud, ms: 20, voiced: loud, bands: bands ? heard : null));
     }
     await settled();
   }
 
-  /// The person says [words] for about a second and stops.
-  Future<void> interrupt(String words) async {
+  /// The person says [words] for about a second ([ms] past its start) and stops.
+  Future<void> interrupt(String words, [int ms = 700]) async {
     await hear(300, speaking: true);
     mic.say(words);
-    await hear(700, speaking: true);
+    await hear(ms, speaking: true);
     await hear(1800);
+  }
+
+  /// A sound the gate takes for a voice and that is gone before turning the reading down says
+  /// anything; the recognizer makes [words] of it.
+  Future<void> blip(String words) async {
+    await hear(300, speaking: true);
+    mic.say(words);
+    await hear(1800);
+  }
+
+  /// [ms] go by that the microphone does not deliver.
+  Future<void> missing(int ms) async {
+    for (var t = 0; t < ms; t += 20) {
+      await _step();
+    }
+    await settled();
   }
 
   Future<void> start() async {
@@ -468,19 +552,64 @@ Future<_Smart> _smart({
   VoiceTurnsEchoGateOptions echoGate = const VoiceTurnsEchoGateOptions(decodeReference: _samples),
   bool bands = true,
   SpeakText? speak,
+  TranscribeAudio? transcribe,
   String noWords = _garbled,
   Float64List? reading,
+  int delay = 120,
+  num from = 0,
+  bool words = false,
+  bool fixedVolume = false,
+  bool untimed = false,
 }) async {
   final h = _Smart(
     echoGate: echoGate,
     bands: bands,
     speak: speak,
+    transcribe: transcribe,
     noWords: noWords,
     reading: reading,
+    delay: delay,
+    from: from,
+    words: words,
+    fixedVolume: fixedVolume,
+    untimed: untimed,
   );
   await h.start();
   await h.toAnswer();
   return h;
+}
+
+/// A recognizer that invents words of its own from whatever it is given.
+TranscribeAudio _invents([List<String>? transcribed]) =>
+    (recorded, {required lang, required signal}) async {
+      transcribed?.add(wordsOf(recorded));
+      return 'delete the old invoices';
+    };
+
+/// Nothing of the reading was taken for the person: it goes on, and nothing was sent.
+void _untouched(_Smart h) {
+  expect(h.status, VoiceTurnsStatus.reading);
+  expect(h.sound.playing, isTrue);
+  expect(h.chat.runs, hasLength(1), reason: '${h.chat.runs}');
+}
+
+/// The same as `off`: closed over the reading, opened after its tail, nothing said of voices.
+Future<void> _closed(_Smart h) async {
+  expect(h.turns.value.bargeIn, isNull);
+  expect(h.turns.value.bargeInFallback, isFalse);
+  expect(h.mic.paused, isTrue);
+  expect(h.mic.recording, 0);
+  await h.hear(2000, speaking: true);
+  expect(h.status, VoiceTurnsStatus.reading);
+  expect(h.transcribed, isEmpty);
+  for (var i = 0; i < 3; i++) {
+    await h.sound.end();
+  }
+  expect(h.status, VoiceTurnsStatus.listening);
+  await h.clock.advance(voiceTurnsEchoTailMs - 100);
+  expect(h.mic.paused, isTrue);
+  await h.clock.advance(200);
+  expect(h.mic.paused, isFalse);
 }
 
 void main() {
@@ -504,7 +633,7 @@ void main() {
         await h.clock.advance(5000);
         expect(h.chat.runs, hasLength(1));
         expect(h.transcribed, isEmpty, reason: 'not one call for the echo');
-        expect(h.volumes, {1.0}, reason: 'never turned down');
+        expect(h.volumes.toSet(), {1.0}, reason: 'never turned down');
         expect(h.chat.last.heardUpTo, isNull);
       },
     );
@@ -539,7 +668,7 @@ void main() {
         expect(h.status, VoiceTurnsStatus.reading);
         expect(h.sound.playing, isTrue);
         expect(h.transcribed, isEmpty);
-        expect(h.volumes, {1.0});
+        expect(h.volumes.toSet(), {1.0});
         expect(h.chat.runs, hasLength(1));
       },
     );
@@ -549,7 +678,8 @@ void main() {
       () async {
         final h = await _smart();
         await h.hear(2500);
-        await h.hear(500, speaking: true);
+        await h.hear(300, speaking: true);
+        await h.hear(200, speaking: true);
         expect(h.volume, 0.25, reason: 'turned down');
         expect(h.sound.playing, isTrue, reason: 'not stopped by sound');
         expect(h.status, VoiceTurnsStatus.reading);
@@ -606,11 +736,11 @@ void main() {
     test('twice the reading’s own words: the microphone is closed over readings after', () async {
       final h = await _smart();
       await h.hear(2500);
-      await h.interrupt('north sold the most this month');
+      await h.blip('north sold the most this month');
       expect(h.status, VoiceTurnsStatus.reading, reason: 'its own words stop nothing');
       expect(h.volume, 1, reason: 'turned up again');
       expect(h.turns.value.bargeInFallback, isFalse);
-      await h.interrupt('north sold the most this month');
+      await h.blip('north sold the most this month');
       expect(h.turns.value.bargeInFallback, isTrue, reason: 'said in the state');
       expect(h.turns.value.bargeIn, isNull);
       expect(h.status, VoiceTurnsStatus.reading, reason: 'the reading goes on');
@@ -634,49 +764,376 @@ void main() {
       expect(h.turns.value.bargeInFallback, isFalse);
     });
 
+    test('a sound taken for a voice, and unrelated words made of it, sends nothing', () async {
+      final h = await _smart();
+      await h.hear(2500);
+      await h.blip('and delete the old invoices');
+      expect(h.transcribed, hasLength(1), reason: 'the gate did take it for a voice');
+      _untouched(h);
+      for (var i = 0; i < 3; i++) {
+        await h.sound.end();
+      }
+      await h.hear(3000);
+      await h.clock.advance(5000);
+      expect(h.chat.runs, hasLength(1));
+      expect(h.turns.value.bargeInFallback, isFalse, reason: 'no strike for other words');
+    });
+
+    test('the same sound with "stop" stops the reading, and sends nothing', () async {
+      final h = await _smart();
+      await h.hear(2500);
+      await h.blip('stop');
+      expect(h.status, VoiceTurnsStatus.listening);
+      await h.clock.advance(5000);
+      expect(h.chat.runs, hasLength(1));
+    });
+
+    test(
+      'the reading back later than it can be: nothing is sent, and it says it gave up',
+      () async {
+        for (final delay in [800, 1500]) {
+          final transcribed = <String>[];
+          final h = await _smart(transcribe: _invents(transcribed), delay: delay, words: true);
+          transcribed.clear();
+          await h.hear(9000);
+          _untouched(h);
+          expect(h.turns.value.bargeInFallback, isTrue, reason: '$delay ms');
+          expect(h.mic.paused, isTrue);
+          for (var i = 0; i < 3; i++) {
+            await h.sound.end();
+          }
+          expect(h.status, VoiceTurnsStatus.listening);
+          // Closed for as long as the latest echo takes, not for the usual tail alone.
+          await h.missing(echoGateLongestDelayMs);
+          expect(h.mic.paused, isTrue);
+          await h.missing(400);
+          expect(h.mic.paused, isFalse);
+          await h.hear(3000);
+          await h.clock.advance(5000);
+          expect(h.chat.runs, hasLength(1), reason: '$delay ms');
+          expect(transcribed, isEmpty, reason: '$delay ms');
+        }
+      },
+    );
+
+    test('a short reading and a late echo after it: nothing is sent', () async {
+      // A second of reading, heard back 900 ms late: all of the echo comes after it.
+      final h = await _smart(transcribe: _invents(), delay: 900, words: true);
+      await h.hear(800);
+      for (var i = 0; i < 3; i++) {
+        await h.sound.end();
+      }
+      await h.hear(4000);
+      await h.clock.advance(5000);
+      expect(h.chat.runs, hasLength(1), reason: '${h.chat.runs}');
+    });
+
+    test('frames the microphone does not deliver are no voice', () async {
+      final transcribed = <String>[];
+      final h = await _smart(transcribe: _invents(transcribed), delay: 300);
+      transcribed.clear();
+      await h.hear(4000);
+      for (var i = 0; i < 4; i++) {
+        await h.missing(160);
+        await h.hear(1200);
+      }
+      _untouched(h);
+      expect(h.volumes.toSet(), {1.0});
+      expect(transcribed, isEmpty);
+    });
+
+    test('headphones, then the loudspeaker: the next reading proves nothing by the last', () async {
+      // Nothing comes back for the first reading (6 s of it), then it does.
+      final transcribed = <String>[];
+      final h = await _smart(transcribe: _invents(transcribed), from: 6000);
+      transcribed.clear();
+      await h.hear(5800);
+      for (var i = 0; i < 3; i++) {
+        await h.sound.end();
+      }
+      await h.hear(1000);
+      h.volumes.clear();
+      h.turns.read(h.chat.last.id);
+      await settled();
+      await h.hear(9000);
+      _untouched(h);
+      expect(h.volumes.toSet(), {1.0}, reason: 'never taken for a voice');
+      expect(transcribed, isEmpty);
+    });
+
+    test('that nothing comes back is shown anew for each reading', () async {
+      // Headphones for the first answer; when it is read again, a loudspeaker so far behind that
+      // its echo is later than any delay that is taken.
+      for (final delay in [2700, 2900]) {
+        final h = await _smart(from: 5000, words: true, delay: delay);
+        await h.hear(4800);
+        h.turns.stopReading();
+        await h.hear(3000);
+        h.turns.read(h.chat.last.id);
+        await settled();
+        h.volumes.clear();
+        await h.hear(5000);
+        _untouched(h);
+        expect(h.volumes.toSet(), {1.0}, reason: '$delay ms: never taken for a voice');
+      }
+    });
+
+    test(
+      'the loudspeaker taken into use mid-reading: turned down, it follows, and is dropped',
+      () async {
+        final h = await _smart(transcribe: _invents(), from: 4500);
+        await h.hear(8000);
+        _untouched(h);
+        expect(
+          h.volumes,
+          contains(0.25),
+          reason: 'it was taken for a voice, and turned down for it',
+        );
+        expect(h.volume, 1, reason: 'turned up again');
+        await h.hear(2000);
+        expect(h.chat.runs, hasLength(1));
+      },
+    );
+
+    test(
+      'the same with one strike: closed in the middle of the utterance, nothing written',
+      () async {
+        final transcribed = <String>[];
+        final h = await _smart(
+          transcribe: _invents(transcribed),
+          echoGate: const VoiceTurnsEchoGateOptions(decodeReference: _samples, strikes: 1),
+          from: 4500,
+        );
+        transcribed.clear();
+        await h.hear(8000);
+        expect(h.turns.value.bargeInFallback, isTrue);
+        expect(h.mic.paused, isTrue);
+        expect(h.mic.recording, 0, reason: 'the recording is let go');
+        expect(h.turns.value.hearing, isFalse);
+        expect(h.volume, 1);
+        _untouched(h);
+        expect(transcribed, isEmpty);
+      },
+    );
+
+    test('"stop" and a request over the reading: its own words before them are left out', () async {
+      final h = await _smart(words: true);
+      await h.hear(2500);
+      await h.interrupt('stop');
+      expect(h.status, VoiceTurnsStatus.listening, reason: '${h.transcribed}');
+      await h.clock.advance(5000);
+      expect(h.chat.runs, hasLength(1));
+      // The recording began a moment before the person: a few words of the reading, not two
+      // seconds.
+      final heard = h.transcribed.first.split(' ');
+      expect(heard.length, inInclusiveRange(2, 4), reason: h.transcribed.first);
+
+      final more = await _smart(words: true);
+      await more.hear(2500);
+      await more.interrupt('and what about December');
+      await more.clock.advance(2100);
+      expect(more.chat.runs.last.text, 'and what about December', reason: more.transcribed.first);
+    });
+
+    test('a person who says the reading’s words is dropped, and counts no strike', () async {
+      final h = await _smart();
+      await h.hear(2500);
+      for (var i = 0; i < 3; i++) {
+        await h.interrupt('north sold the most this month');
+      }
+      _untouched(h);
+      expect(h.turns.value.bargeInFallback, isFalse);
+      expect(h.turns.value.bargeIn, VoiceTurnsBargeIn.auto);
+    });
+
+    test(
+      'a sound made into the reading’s words and other ones is dropped, and counts no strike',
+      () async {
+        final h = await _smart();
+        await h.hear(2500);
+        for (var i = 0; i < 3; i++) {
+          await h.blip('tomorrow north sold the most please');
+        }
+        _untouched(h);
+        expect(h.turns.value.bargeInFallback, isFalse);
+        expect(h.turns.value.bargeIn, VoiceTurnsBargeIn.auto);
+      },
+    );
+
+    test('a strike is forgotten after three readings without one', () async {
+      final h = await _smart();
+      Future<void> again() async {
+        h.turns.stopReading();
+        await h.hear(3000);
+        h.turns.read(h.chat.last.id);
+        await settled();
+        await h.hear(2500);
+      }
+
+      await h.hear(2500);
+      await h.blip('north sold the most this month');
+      // Three readings with no strike, and the next one counts as the first.
+      for (var i = 0; i < 4; i++) {
+        await again();
+      }
+      await h.blip('north sold the most this month');
+      expect(h.turns.value.bargeInFallback, isFalse);
+      await again();
+      await h.blip('north sold the most this month');
+      expect(h.turns.value.bargeInFallback, isTrue);
+    });
+
+    test('where the volume cannot be set it is off, and says why', () async {
+      final h = await _smart(fixedVolume: true);
+      expect(h.turns.value.bargeInUnavailable, VoiceTurnsBargeInUnavailable.volume);
+      await _closed(h);
+      await h.hear(3000);
+      expect(h.chat.runs, hasLength(1));
+    });
+
+    test('without samples, bands or a position it says why it is off', () async {
+      for (final h in [
+        await _smart(echoGate: VoiceTurnsEchoGateOptions(decodeReference: (_) => null)),
+        await _smart(bands: false),
+        await _smart(untimed: true),
+      ]) {
+        expect(h.turns.value.bargeInUnavailable, VoiceTurnsBargeInUnavailable.reference);
+        expect(h.turns.value.bargeIn, isNull);
+        expect(h.mic.paused, isTrue);
+      }
+    });
+
+    test('a sentence whose samples cannot be had closes the microphone over the reading', () async {
+      var calls = 0;
+      final later = Completer<EchoReferenceSound?>();
+      final transcribed = <String>[];
+      final h = await _smart(
+        transcribe: _invents(transcribed),
+        echoGate: VoiceTurnsEchoGateOptions(
+          decodeReference: (audio) => ++calls < 2 ? _samples(audio) : later.future,
+        ),
+      );
+      transcribed.clear();
+      await h.hear(2500);
+      expect(h.turns.value.bargeIn, VoiceTurnsBargeIn.auto);
+      later.completeError(const FormatException('unreadable'));
+      await settled();
+      await h.hear(200);
+      expect(h.turns.value.bargeIn, isNull);
+      expect(h.turns.value.bargeInUnavailable, VoiceTurnsBargeInUnavailable.reference);
+      expect(h.mic.paused, isTrue);
+      await h.hear(2000, speaking: true);
+      _untouched(h);
+      expect(transcribed, isEmpty);
+    });
+
+    test('the reading stopped while a person speaks: their words are sent', () async {
+      final h = await _smart();
+      await h.hear(2500);
+      await h.hear(400, speaking: true);
+      h.mic.say('and what about December');
+      h.turns.stopReading();
+      await h.hear(900, speaking: true);
+      await h.hear(1800);
+      await h.clock.advance(2100);
+      expect(h.chat.runs.last.text, 'and what about December');
+    });
+
+    test('stopped, read again or finished while the gate holds a sound: nothing is sent', () async {
+      final acts = <void Function(_Smart h)>[
+        (h) => h.turns.stopReading(),
+        (h) => h.turns.read(h.chat.last.id),
+        (h) => h.turns
+          ..stopReading()
+          ..finishReading(),
+      ];
+      for (final (i, act) in acts.indexed) {
+        final h = await _smart();
+        await h.hear(2500);
+        await h.hear(300, speaking: true);
+        h.mic.say('delete the old invoices');
+        act(h);
+        await settled();
+        await h.hear(2500);
+        await h.clock.advance(5000);
+        expect(h.chat.runs, hasLength(1), reason: '$i: ${h.chat.runs}');
+        expect(h.status, isNot(VoiceTurnsStatus.countdown), reason: '$i');
+      }
+    });
+
+    test('in headphones, once nothing was seen to come back, the person is heard', () async {
+      final h = await _smart(from: double.infinity);
+      await h.hear(4000);
+      // With no delay known the person is to speak longer than the latest echo takes to follow.
+      await h.interrupt('west', 100);
+      expect(h.status, VoiceTurnsStatus.reading, reason: 'too short to be told from the reading');
+      expect(h.chat.runs, hasLength(1));
+      await h.interrupt('and what about December', 1200);
+      await h.clock.advance(2100);
+      expect(h.chat.runs.last.text, 'and what about December');
+
+      final short = await _smart(from: double.infinity);
+      await short.hear(4000);
+      await short.interrupt('stop', 100);
+      expect(short.status, VoiceTurnsStatus.listening, reason: '"stop" needs no proof');
+    });
+
+    test('the person’s words right after a reading are sent', () async {
+      final h = await _smart();
+      await h.hear(2500);
+      for (var i = 0; i < 3; i++) {
+        await h.sound.end();
+      }
+      await h.hear(300);
+      await h.interrupt('and what about December');
+      await h.clock.advance(2100);
+      expect(h.chat.runs.last.text, 'and what about December');
+    });
+
+    test('the reading’s words around a "stop", and before a request, are left out', () {
+      const read = 'North sold the most this month. South came second.';
+      String left(String said) => withoutReadingAround(said, read, const ['stop', 'be quiet']);
+      expect(left('came second stop'), 'stop');
+      expect(left('Second. Stop.'), 'Stop.');
+      expect(left('came second stop the most this month'), 'stop');
+      expect(left('month be quiet South'), 'be quiet');
+      expect(left('sold the most this month and what about December'), 'and what about December');
+      // One telling word of the reading may be the person's own.
+      expect(left('north region please'), 'north region please');
+      expect(left('show me the south'), 'show me the south');
+      // What they say after is theirs, also when it was read.
+      expect(left('tell me why south came second'), 'tell me why south came second');
+      // All of it the reading's: the caller judges that.
+      expect(left('south came second'), 'south came second');
+      expect(left(''), '');
+    });
+
     test('the strikes are an option', () async {
       final h = await _smart(
         echoGate: const VoiceTurnsEchoGateOptions(decodeReference: _samples, strikes: 1),
       );
       await h.hear(2500);
-      await h.interrupt('north sold the most this month');
+      await h.blip('north sold the most this month');
       expect(h.turns.value.bargeInFallback, isTrue);
     });
 
-    /// The same as `off`: closed over the reading, opened after its tail, nothing said of voices.
-    Future<void> closed(_Smart h) async {
-      expect(h.turns.value.bargeIn, isNull);
-      expect(h.turns.value.bargeInFallback, isFalse);
-      expect(h.mic.paused, isTrue);
-      expect(h.mic.recording, 0);
-      await h.hear(2000, speaking: true);
-      expect(h.status, VoiceTurnsStatus.reading);
-      expect(h.transcribed, isEmpty);
-      for (var i = 0; i < 3; i++) {
-        await h.sound.end();
-      }
-      expect(h.status, VoiceTurnsStatus.listening);
-      await h.clock.advance(voiceTurnsEchoTailMs - 100);
-      expect(h.mic.paused, isTrue);
-      await h.clock.advance(200);
-      expect(h.mic.paused, isFalse);
-    }
-
     test('without a reference it is off: the reading’s samples cannot be had', () async {
-      await closed(
+      await _closed(
         await _smart(
           echoGate: VoiceTurnsEchoGateOptions(
             decodeReference: (_) => throw const FormatException('unreadable'),
           ),
         ),
       );
-      await closed(await _smart(echoGate: VoiceTurnsEchoGateOptions(decodeReference: (_) => null)));
+      await _closed(
+        await _smart(echoGate: VoiceTurnsEchoGateOptions(decodeReference: (_) => null)),
+      );
       // The default reads WAV files alone.
-      await closed(await _smart(echoGate: const VoiceTurnsEchoGateOptions()));
+      await _closed(await _smart(echoGate: const VoiceTurnsEchoGateOptions()));
     });
 
     test('without a reference it is off: a detector without bands', () async {
-      await closed(await _smart(bands: false));
+      await _closed(await _smart(bands: false));
     });
 
     test('without a reference it is off: a voice that plays by itself', () async {

@@ -140,6 +140,7 @@ class ChainedTransport extends VoiceTransport {
     this.fadeOutMs = voiceFadeOutMs,
     this.stopOn = VoiceStopOn.sound,
     this.skip,
+    this.renewWhileSpeakingMs,
     this.lang,
     this.endpointer = const EndpointerOptions(),
     this.openingGuardMs = voiceOpeningGuardMs,
@@ -166,6 +167,10 @@ class ChainedTransport extends VoiceTransport {
   /// mid-syllable (0: at once): see [SpeechQueue].
   final num fadeOutMs;
   final VoiceStopOn stopOn;
+
+  /// While the agent sounds, a new recording is started this often: how much of that sound an
+  /// utterance can bring along (default: as often as in quiet, every 2000 ms).
+  final num? renewWhileSpeakingMs;
 
   /// An utterance the host knows to be nobody's (the agent's own voice come back): asked as it
   /// ends; true, it is not written down and arrives with no words.
@@ -244,7 +249,13 @@ class ChainedTransport extends VoiceTransport {
   void duck(double to) => _session?.queue.duck(to);
 
   /// [SpeechQueue.sounding]: the audio heard now, how far into it, and at what volume.
-  ({SpeechAudio audio, num ms, double volume})? get sounding => _session?.queue.sounding;
+  ({SpeechAudio audio, num? ms, double volume})? get sounding => _session?.queue.sounding;
+
+  /// [SpeechQueue.duckable]: whether it can be turned down.
+  bool? get duckable => _session?.queue.duckable;
+
+  /// [SpeechQueue.timed]: whether its player tells where it is.
+  bool? get timed => _session?.queue.timed;
 }
 
 class _Listening {
@@ -545,7 +556,8 @@ class _Channel {
   void roll(num at) {
     final last = takes.lastOrNull;
     final time = now();
-    if (last == null || time - last.asked >= _renewMs || (time >= clean && last.asked < clean)) {
+    final renew = (l.queue.speaking ? l.o.renewWhileSpeakingMs : null) ?? _renewMs;
+    if (last == null || time - last.asked >= renew || (time >= clean && last.asked < clean)) {
       start();
     }
     final enough = takes.lastIndexWhere((t) => t.has(at));

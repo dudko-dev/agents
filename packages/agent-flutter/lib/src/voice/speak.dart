@@ -55,10 +55,23 @@ abstract interface class FadingSound {
 }
 
 /// A [SpeechAudioPlayer] whose volume can be turned down while it plays, and up again
-/// (`VoiceTurnsBargeIn.auto` turns a reading down while it hears the person out).
+/// (`VoiceTurnsBargeIn.auto` turns a reading down while it hears the person out, and asks whether
+/// the microphone followed). Without it, or where [volumeSettable] is false, `auto` is `off`.
 abstract interface class DuckableSound {
+  /// Whether [setVolume] changes what is heard here (a browser on iOS leaves the volume to the
+  /// person, and says nothing).
+  bool get volumeSettable;
+
   /// Play at this part of its own volume, 0 to 1, from now on. It may be asked for before `play`.
   void setVolume(double volume);
+}
+
+/// A [SpeechAudioPlayer] that tells where it is in what it plays: what the echo gate's reference
+/// goes by (`VoiceTurnsBargeIn.auto`). Without it `auto` is `off`.
+abstract interface class TimedSound {
+  /// How far into the audio the sound is; null while that is not known. While it plays this is to
+  /// move: one that stands still is taken for a sound that is paused or stalled.
+  Duration? get position;
 }
 
 const _fadeStepMs = 15;

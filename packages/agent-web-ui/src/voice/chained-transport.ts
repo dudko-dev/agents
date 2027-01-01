@@ -77,6 +77,11 @@ export interface ChainedTransportOptions extends Pick<
    */
   stopOn?: 'sound' | 'words'
   /**
+   * A new recording is started this often while something is said: an utterance over it brings
+   * along little of it (default: as often as in quiet, every 2000 ms).
+   */
+  renewWhileSpeakingMs?: number
+  /**
    * An utterance the host knows to be nobody's (the agent's own voice come back): asked as it
    * ends; true, it is not written down and arrives with no words.
    */
@@ -113,6 +118,8 @@ export interface ChainedTransport extends VoiceTransport {
   duck(to: number): void
   /** `SpeechQueue.sounding`: the audio heard now, how far into it, and at what volume. */
   readonly sounding: SpeechQueue['sounding']
+  /** `SpeechQueue.duckable`: whether it can be turned down. */
+  readonly duckable: SpeechQueue['duckable']
 }
 
 /** In quiet a new recording is started this often: how much of it an utterance can bring along. */
@@ -354,7 +361,8 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
       const roll = (at: number) => {
         const last = takes.at(-1)
         const time = now()
-        if (!last || time - last.asked >= RENEW_MS || (time >= clean && last.asked < clean)) start()
+        const renew = (queue.speaking && options.renewWhileSpeakingMs) || RENEW_MS
+        if (!last || time - last.asked >= renew || (time >= clean && last.asked < clean)) start()
         const enough = [...takes]
           .reverse()
           .find((t) => t.from !== undefined && t.from <= at - ONSET_MS)
@@ -613,6 +621,9 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
       get sounding() {
         return queue.sounding
       },
+      get duckable() {
+        return queue.duckable
+      },
     }
   }
 
@@ -645,6 +656,9 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
     duck: (to) => session?.duck(to),
     get sounding() {
       return session?.sounding
+    },
+    get duckable() {
+      return session?.duckable
     },
   }
 }

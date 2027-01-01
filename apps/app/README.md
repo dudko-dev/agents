@@ -1064,10 +1064,13 @@ and what reads.
 - **Interrupt the reading by voice** (Settings → Voice) has three choices:
   - **Off** (the default): the microphone is closed over a reading.
   - **Smart**: the microphone stays open and what is heard is compared with what is played. Your
-    voice turns the reading down, and it stops once your words are recognised; the reading's own
-    echo stops nothing and is no message. It needs a provider's or a server's voice: with this
-    device's own voices (the system's, or a downloaded one) the microphone stays closed, as with
-    Off.
+    voice turns the reading down, and it stops once your words are recognised. What cannot be told
+    from the reading's own echo is not taken for you, so in headphones the first few seconds of each
+    reading do not hear you, and there it takes about a second of speech (or "stop"). When the
+    echo cannot be told apart, the microphone is closed over readings until you switch the mode off,
+    and the screen says so. It needs a provider's or a server's voice and a volume the app can turn
+    down: with this device's own voices (the system's, or a downloaded one) and in a browser on
+    iOS it is exactly as Off. A loud or distorting loudspeaker can still defeat it: then use Off.
   - **Always**, for headphones: your words stop the reading, and the words being read are taken for
     their echo and dropped.
 - A reading you stop keeps the whole answer: a mark says where you stopped listening, and **Finish

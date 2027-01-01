@@ -281,6 +281,330 @@ describe('the echo gate', () => {
     assert.equal(push(10_000), 'echo', 'after a break the run is counted again')
   })
 
+  /** A gate fed frame by frame; `at` jumps by `gapMs` before each frame of `gaps`. */
+  const fed = (
+    gate: EchoGate,
+    ref: Float64Array,
+    mic: Float64Array,
+    more: {
+      gaps?: readonly number[]
+      gapMs?: number
+      t0?: number
+      each?: (i: number) => void
+    } = {},
+  ) => {
+    const refs = bandFrames(ref, RATE)
+    let t = more.t0 ?? 0
+    return bandFrames(mic, RATE).map((bands, i) => {
+      if (more.gaps?.includes(i)) t += more.gapMs!
+      t += ECHO_GATE_FRAME_MS
+      const verdict = gate.push({ ms: ECHO_GATE_FRAME_MS, at: t, mic: bands, ref: refs[i] })
+      more.each?.(i)
+      return verdict
+    })
+  }
+
+  test('an echo later than it takes is never a voice, and after a while it gives up', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      // The room is quiet for a second and a half, then the reading sounds.
+      const ref = from(1.5, 16, speech(14, seed, -18))
+      for (const delay of [650, 750, 900, 1500]) {
+        const gate = createEchoGate()
+        const mic = mix(
+          echoOf(ref, () => delay, -12),
+          room(seed, 16),
+        )
+        const what = `seed ${seed}, ${delay} ms`
+        assert.equal(voiceBefore(fed(gate, ref, mic), 16), 0, what)
+        // 650 ms is within the margin around the longest delay taken: found and learned.
+        assert.equal(gate.lost, delay > 660, what)
+        assert.equal(gate.sure, delay <= 660, what)
+      }
+    }
+  })
+
+  test('that there is no echo is taken only after the longest delay of quiet', () => {
+    for (const seed of SEEDS) {
+      const ref = reading(seed)
+      // Somebody in headphones speaks a second and a half into the reading, and again at 8 s.
+      const person = mix(
+        from(1.5, 14, speech(1, 300 + seed, -24)),
+        from(8, 14, speech(3, seed, -24)),
+      )
+      const gate = createEchoGate()
+      const sure: boolean[] = []
+      const verdicts = fed(gate, ref, mix(room(seed), person), { each: () => sure.push(gate.sure) })
+      assert.equal(voiceBefore(verdicts, 7), 0, `seed ${seed}: before it is proven`)
+      assert.ok(voiceAfter(verdicts, 8) <= 1.5, `seed ${seed}: ${voiceAfter(verdicts, 8)}`)
+      assert.equal(sure.indexOf(true) >= 3 * 50 - 1, true, `seed ${seed}: ${sure.indexOf(true)}`)
+    }
+  })
+
+  test('how long an echo may still come after the reading: long, until it is known', () => {
+    const ref = reading(1)
+    const gate = createEchoGate()
+    assert.ok(gate.tailMs >= 2500, `nothing known: ${gate.tailMs}`)
+    const back = echoOf(ref, () => 120, -10)
+    fed(gate, ref, mix(back, room(1)))
+    assert.ok(gate.tailMs < 600, `the delay known: ${gate.tailMs}`)
+
+    const ears = createEchoGate()
+    fed(ears, reading(2, 8), room(2, 8))
+    assert.equal(ears.sure, true)
+    assert.ok(ears.tailMs < 1000, `none, as far as it was read: ${ears.tailMs}`)
+    ears.newReading()
+    assert.ok(ears.tailMs >= 2500, `another reading: ${ears.tailMs}`)
+  })
+
+  test('the proof is of one reading: headphones, then the loudspeaker, and never a voice', () => {
+    for (const gain of [-12, -20]) {
+      for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+        const gate = createEchoGate()
+        fed(gate, speech(8, seed, -18), noise(8, 40 + seed, -62))
+        assert.equal(gate.sure, true)
+        gate.newReading()
+        assert.equal(gate.sure, false)
+        const ref = speech(14, seed + 30, -18)
+        const mic = mix(
+          echoOf(ref, () => 120, gain),
+          noise(14, 70 + seed, -62),
+        )
+        const verdicts = fed(gate, ref, mic, { t0: 8000 })
+        assert.equal(voiceBefore(verdicts, 14), 0, `seed ${seed}, ${gain} dB`)
+      }
+    }
+  })
+
+  test('an echo that comes after none, later than it takes, ends the proof', () => {
+    // Headphones, then a loudspeaker 900 ms late in the middle of the reading: a moment of it
+    // sounds like a voice, and no more once it is seen to follow the reading.
+    for (const seed of SEEDS) {
+      const ref = reading(seed)
+      const back = echoOf(ref, () => 900, -10)
+      back.fill(0, 0, 6 * RATE)
+      const gate = createEchoGate()
+      const verdicts = fed(gate, ref, mix(back, room(seed)))
+      assert.equal(voiceAfter(verdicts, 8), Infinity, `seed ${seed}`)
+      assert.equal(gate.sure, false, `seed ${seed}`)
+    }
+  })
+
+  test('frames that are missing are no voice: the reference is to be known again', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      for (const delay of [120, 300, 450]) {
+        const ref = reading(seed)
+        const mic = mix(
+          echoOf(ref, () => delay, -12),
+          room(seed),
+        )
+        const verdicts = fed(createEchoGate(), ref, mic, { gaps: [300, 500], gapMs: 150 })
+        assert.equal(voiceBefore(verdicts, 14), 0, `seed ${seed}, ${delay} ms`)
+      }
+    }
+  })
+
+  test('what cannot be told of the reference is no voice, and no proof is made of it', () => {
+    const gate = createEchoGate()
+    const mic = bandFrames(mix(room(1, 8), from(5, 8, speech(2, 101, -18))), RATE)
+    const verdicts = mic.map((bands, i) =>
+      gate.push({
+        ms: ECHO_GATE_FRAME_MS,
+        at: (i + 1) * ECHO_GATE_FRAME_MS,
+        mic: bands,
+        unknown: true,
+      }),
+    )
+    assert.deepEqual([...new Set(verdicts)], ['silence'])
+    assert.equal(gate.sure, false)
+  })
+
+  test('a silent stretch of the reference is no number, and a person at a reading’s start is heard', () => {
+    // A first reading gives the delay; two seconds of nothing; the person speaks as the next one
+    // starts. (Where the reference is silent at some delay, the likeness is 0, not 0 / 0.)
+    for (const [delay, at] of [
+      [500, 0.1],
+      [300, 0],
+    ] as const) {
+      const ref = silence(16)
+      ref.set(speech(8, 3, -18), 0)
+      ref.set(speech(6, 23, -18), 10 * RATE)
+      const person = from(10 + at, 16, speech(2, 303, -14))
+      const mic = mix(
+        echoOf(ref, () => delay, -12),
+        noise(16, 43, -62),
+        person,
+      )
+      const verdicts = fed(createEchoGate(), ref, mic)
+      const after = voiceAfter(verdicts, 10 + at)
+      assert.ok(after <= 0.5, `${delay} ms, ${at}: ${after}`)
+    }
+  })
+
+  /**
+   * The gate as the engine drives it: from the first `voice` the reference is turned down to a
+   * quarter, over 150 ms, and the gate is asked whether the microphone followed. `back`: what the
+   * loudspeaker gives back of what is played.
+   */
+  const turnedDown = (
+    ref: Float64Array,
+    back: (played: Float64Array) => Float64Array,
+    rest: Float64Array,
+  ) => {
+    const first = fed(createEchoGate(), ref, mix(back(ref), rest)).indexOf('voice')
+    assert.ok(first >= 0, 'nothing was taken for a voice')
+    const from = (first + 1) * ECHO_GATE_FRAME_MS * (RATE / 1000)
+    const volume = (i: number) =>
+      i < from ? 1 : Math.max(0.25, 1 - (0.75 * (i - from)) / (RATE * 0.15))
+    const played = ref.map((x, i) => x * volume(i))
+    const gate = createEchoGate()
+    let probed: string | undefined
+    const verdicts = fed(gate, played, mix(back(played), rest), {
+      each: (i) => {
+        if (i === first) gate.probe(150)
+        else if (i > first) probed ??= gate.probed
+      },
+    })
+    return { gate, probed, verdicts, first }
+  }
+
+  test('turned down, the echo follows and the person does not', () => {
+    for (const seed of SEEDS) {
+      const ref = reading(seed)
+      // The person over the echo.
+      const person = from(5, 14, speech(3, 100 + seed, -12))
+      const over = turnedDown(
+        ref,
+        (played) => echoOf(played, () => 120, -12),
+        mix(room(seed), person),
+      )
+      assert.equal(over.probed, 'person', `seed ${seed}`)
+    }
+  })
+
+  test('turned down, an echo taken for a voice is told for an echo', () => {
+    const told: (string | undefined)[] = []
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const ref = speech(14, seed, -18)
+      const back = (played: Float64Array) => {
+        const echo = echoOf(played, () => 120, -12)
+        echo.fill(0, 0, 4 * RATE)
+        return echo
+      }
+      const first = fed(createEchoGate(), ref, mix(back(ref), noise(14, 40 + seed, -62)))
+      if (!first.includes('voice')) continue
+      const { probed, verdicts, first: at } = turnedDown(ref, back, noise(14, 40 + seed, -62))
+      told.push(probed)
+      // Once told, it is not a voice again.
+      if (probed === 'echo')
+        assert.equal(verdicts.slice(at + 60).includes('voice'), false, `seed ${seed}`)
+    }
+    assert.ok(told.filter((v) => v === 'echo').length >= 3, told.join())
+    assert.equal(told.includes('person'), false, told.join())
+  })
+
+  /** A loudspeaker taken into use four seconds in: its echo is what is first taken for a voice. */
+  const appearing = (played: Float64Array) => {
+    const echo = echoOf(played, () => 120, -12)
+    echo.fill(0, 0, 4 * RATE)
+    return echo
+  }
+
+  test('a volume said to be turned down that stays as it was confirms no person', () => {
+    let asked = 0
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const ref = speech(14, seed, -18)
+      const rest = noise(14, 40 + seed, -62)
+      const echo = appearing(ref)
+      if (!fed(createEchoGate(), ref, mix(echo, rest)).includes('voice')) continue
+      asked++
+      // Whatever is played, the loudspeaker gives back the reading as loud as before.
+      const { probed } = turnedDown(ref, () => echo, rest)
+      assert.notEqual(probed, 'person', `seed ${seed}`)
+    }
+    assert.ok(asked >= 3, `${asked}`)
+  })
+
+  test('a reading grown louder as it is turned down: what sounds in it is not the person', () => {
+    // The microphone stays as loud for the echo alone, so its level says nothing of a person.
+    let asked = 0
+    for (let seed = 1; seed <= 16; seed++) {
+      const quiet = speech(14, seed, -18)
+      const rest = noise(14, 40 + seed, -62)
+      const first = fed(createEchoGate(), quiet, mix(appearing(quiet), rest)).indexOf('voice')
+      if (first < 0) continue
+      asked++
+      const at = (first + 1) * ECHO_GATE_FRAME_MS
+      const louder = ((at + 100) * RATE) / 1000
+      const ref = quiet.map((x, i) => (i < louder ? x : x * 4))
+      const burst = from((at + 250) / 1000, 14, speech(0.5, 100 + seed, -20))
+      const { probed } = turnedDown(ref, appearing, mix(rest, burst))
+      assert.notEqual(probed, 'person', `seed ${seed}`)
+    }
+    assert.ok(asked >= 6, `${asked}`)
+  })
+
+  test('turned down, a person who stops, or a reading that ends, is not taken for the echo', () => {
+    // A short word over a loudspeaker or headphones: after it there is the quiet room, or the
+    // echo turned down, and neither is the word having followed the reading down.
+    let asked = 0
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      for (const [gain, long, until] of [-12, undefined].flatMap((gain) =>
+        [0.45, 0.5, 0.55, 0.6, 0.65, 0.7].flatMap((long) => [
+          [gain, long, 14] as const,
+          [gain, long, 5.35] as const,
+        ]),
+      )) {
+        const ref = silence(14)
+        ref.set(reading(seed).subarray(0, until * RATE), 0)
+        const word = from(5, 14, speech(long, 100 + seed, -12))
+        const back = (played: Float64Array) =>
+          gain === undefined ? silence(14) : echoOf(played, () => 120, gain)
+        const rest = mix(room(seed), word)
+        // (Where the word is too short to be a voice at all, nothing is asked.)
+        if (!fed(createEchoGate(), ref, mix(back(ref), rest)).includes('voice')) continue
+        asked++
+        const { probed } = turnedDown(ref, back, rest)
+        assert.notEqual(probed, 'echo', `seed ${seed}, ${gain}, ${long}, ${until}`)
+      }
+    }
+    assert.ok(asked >= 12, `${asked}`)
+  })
+
+  test('what sounds on after the reading, and is not like it, is apart from it', () => {
+    for (const seed of SEEDS) {
+      // Six seconds are read; the room is quiet; then the person speaks.
+      const ref = silence(14)
+      ref.set(speech(6, seed, -18), 0)
+      const back = echoOf(ref, () => 120, -12)
+      const echoOnly = createEchoGate()
+      fed(echoOnly, ref.subarray(0, 6.3 * RATE), mix(back, room(seed)).subarray(0, 6.3 * RATE))
+      // The echo's own tail.
+      assert.equal(echoOnly.apart(6000), false, `seed ${seed}: the tail`)
+
+      const late = createEchoGate()
+      const mic = mix(back, room(seed), from(7, 14, speech(1, 100 + seed, -24)))
+      fed(late, ref.subarray(0, 8 * RATE), mic.subarray(0, 8 * RATE))
+      assert.equal(late.apart(7000), true, `seed ${seed}: long after`)
+
+      // A reading of one second in headphones, nothing proven: at once after it the person
+      // speaks, unlike it.
+      const short = silence(14)
+      short.set(speech(1, seed, -18), 0)
+      const early = createEchoGate()
+      const said = mix(room(seed), from(1.1, 14, speech(1.5, 200 + seed, -24)))
+      fed(early, short.subarray(0, 2.6 * RATE), said.subarray(0, 2.6 * RATE))
+      assert.equal(early.sure, false)
+      // The echo of that second, 900 ms late, is like it at that delay.
+      const its = createEchoGate()
+      const later = mix(
+        echoOf(short, () => 900, -12),
+        room(seed),
+      )
+      fed(its, short.subarray(0, 2 * RATE), later.subarray(0, 2 * RATE))
+      assert.equal(its.apart(900), false, `seed ${seed}: a late echo`)
+    }
+  })
+
   test('the detector’s worklet measures the same bands as createBandMeter', () => {
     const posted: { bands: number[] }[] = []
     let Processor!: new () => { process(inputs: Float32Array[][]): boolean }

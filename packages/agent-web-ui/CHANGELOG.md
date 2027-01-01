@@ -1,8 +1,8 @@
 # Unreleased
 
 ### :tada: Enhancements
-- **Voice turn by turn: interrupt a reading over a loudspeaker.** `createVoiceTurns({ bargeIn: 'auto' })` keeps the microphone open while an answer is read and compares what it hears with what is played: a voice over the reading turns it down, and recognised words that are not the reading's own stop it and are your message. It needs the reading's samples: with `speak` (a browser's own `speechSynthesis`), with audio that cannot be decoded, or with a detector that gives no speech bands it behaves exactly like `'off'`, which stays the default. After two readings taken for you the microphone is closed over readings for the session (`snapshot.bargeInFallback`)
-- `createEchoGate` (the judge of `'auto'`, every threshold an option: `createVoiceTurns({ echoGate })`), `createBandMeter`, `bandFrames`; `VoiceFrame.bands` from the built-in detector; a speech queue can be turned down (`duck`)
+- **Voice turn by turn: interrupt a reading over a loudspeaker.** `createVoiceTurns({ bargeIn: 'auto' })` keeps the microphone open while an answer is read and compares what it hears with what is played: a voice over the reading turns it down, and recognised words that are not the reading's own stop it and are your message. What the gate cannot account for is not a voice. It needs the reading's samples and a volume it can turn down: with `speak` (a browser's own `speechSynthesis`), with audio that cannot be decoded, with a detector that gives no speech bands, or where the volume cannot be set (a browser on iOS) it behaves exactly like `'off'`, which stays the default, and `snapshot.bargeInUnavailable` says why. After two readings taken for you, or an echo that cannot be accounted for, the microphone is closed over readings for the session (`snapshot.bargeInFallback`)
+- `createEchoGate` (the judge of `'auto'`, every threshold an option: `createVoiceTurns({ echoGate })`), `createBandMeter`, `bandFrames`; `VoiceFrame.bands` from the built-in detector; a speech queue can be turned down (`duck`, `duckable`)
 - Labels: `turns.leadAutoBargeIn` and `turns.hintReadingFallback` are new
 
 

@@ -26,6 +26,36 @@ import '../engines/live_audio/pausable.dart';
 /// How long the room and the loudspeaker's buffer go on after the agent's last word.
 const voiceEchoTailMs = 400;
 
+/// So far back a piece of the microphone is compared with how promptly pieces came.
+const _lagWindowMs = 5000;
+
+/// How long ago each piece of the microphone was heard, from how late it came against the samples
+/// before it: pieces handed over late (a busy app) are not a gap in the sound. The plugins tell no
+/// time of their own, so the promptest piece of the last few seconds stands for "on time".
+class DeliveryLag {
+  var _samples = 0;
+
+  /// Each piece's arrival, and its arrival less the sound before it: only those that may still be
+  /// the least.
+  final _offsets = <({int at, double offset})>[];
+
+  /// A piece of [count] samples came at [now] (ms): how long after it could have, ms.
+  double add(int count, int now) {
+    _samples += count;
+    final offset = now - _samples * 1000 / geminiLiveInputRate;
+    _offsets
+      ..removeWhere((o) => now - o.at > _lagWindowMs || o.offset >= offset)
+      ..add((at: now, offset: offset));
+    return offset - _offsets.first.offset;
+  }
+
+  /// The microphone was paused: what comes next is counted from its own time.
+  void reset() {
+    _samples = 0;
+    _offsets.clear();
+  }
+}
+
 /// Whether what the loudspeaker says stays out of the microphone here: the browser cancels it;
 /// on Android, headphones keep it apart.
 Future<bool> platformEchoStaysOut() async {
@@ -81,12 +111,13 @@ class ChainMicrophone implements PausableVoiceDetector {
       onAudio: (heard) {
         if (!current() || open.paused) return;
         var pcm = heard;
+        final now = _now();
+        final lagMs = open.lag.add(heard.length, now);
         if (!apart) {
-          final now = _now();
           if (_agentSpeaks()) spokeAt = now;
           if (now - spokeAt < voiceEchoTailMs) pcm = Int16List(heard.length);
         }
-        open.detector.push(pcm).forEach(open.onFrame);
+        open.detector.push(pcm, lagMs: lagMs).forEach(open.onFrame);
         for (final tap in open.taps) {
           tap.add(pcm);
         }
@@ -116,6 +147,7 @@ class ChainMicrophone implements PausableVoiceDetector {
     final open = _open;
     if (open == null || !open.paused) return;
     open.paused = false;
+    open.lag.reset();
     if (open.audio case final PausableLiveAudio audio) return audio.resumeMicrophone();
     // A closed one does not open again: another, as `start` makes it.
     open.audio = _make();
@@ -159,6 +191,7 @@ class _Open {
   /// One for the whole run: what it learned of the room stays through a pause.
   final detector = EnergyVoiceDetector(sampleRate: geminiLiveInputRate);
   final taps = <_Tap>{};
+  final lag = DeliveryLag();
   var closed = false;
   var paused = false;
   var turn = 0;

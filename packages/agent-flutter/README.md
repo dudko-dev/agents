@@ -847,8 +847,8 @@ What the chain needs of the host:
   `heard` and do nothing else; `transcribe` gives the words that count.
 - `createPlayer`, a `SpeechAudioPlayer` for each sentence. A `PositionedAudioPlayer` also says how
   much was heard, so that an answer spoken over is cut at the right word; a `FadingSound` one
-  lets it die away; a `DuckableSound` one can be turned down (voice turn by turn,
-  `VoiceTurnsBargeIn.auto`). Or `speak`, a voice that plays by itself (`createDeviceSpeaker`).
+  lets it die away; a `DuckableSound` one can be turned down and a `TimedSound` one says where
+  it is (voice turn by turn's `VoiceTurnsBargeIn.auto` needs both). Or `speak`, a voice that plays by itself (`createDeviceSpeaker`).
 - `ChainedTransport(stopOn: VoiceStopOn.words)`, for headphones: sound alone stops nothing,
   recognised words do, and `onTranscript` says what sounded `over` them. By default speech of
   `bargeInMs` stops the voice.
@@ -1186,7 +1186,7 @@ Options of the mode itself (`VoiceTurns`):
 | `approvals` | `VoiceTurnsApprovals.voice` | a spoken yes allows once, a spoken no declines; `card`: a press only |
 | `words` | English | `allowPhrases`, `denyPhrases`, `stopPhrases` of the person's language (`voiceWordsFromCatalog`) |
 | `bargeIn` | `VoiceTurnsBargeIn.off` | what your voice does to a reading. `off`: nothing, the microphone is closed until it ends or is stopped. `auto`: your voice stops it where it can be told from the reading's own echo, elsewhere as `off` (below). `confirmed`, for headphones: recognised words stop it, sound alone does not, and the words being read are taken for their echo and dropped. `instant`: speech of `bargeInMs` stops it at once |
-| `echoGate` | `VoiceTurnsEchoGateOptions()` | `auto`'s thresholds, and `strikes` (2), `duckVolume` (0.25), `decodeReference` (`wavSamples`) |
+| `echoGate` | `VoiceTurnsEchoGateOptions()` | `auto`'s thresholds, and `strikes` (2), `duckVolume` (0.25; keep it at 0.5 or lower, or the microphone cannot be seen to follow it), `decodeReference` (`wavSamples`) |
 | `echoTailMs` | 600 | how long after a reading its tail may still be heard: with `off` the microphone opens after it |
 | `fadeOutMs` | 150 | how long a reading your words end takes to die away; 0 stops at once |
 | `silenceTimeoutMs`, `maxDurationMs` | none | switched off after this long with nothing said, or in all |
@@ -1203,35 +1203,45 @@ VoiceTurnsBargeIn.confirmed` use headphones: over a loudspeaker the assistant he
 recogniser can turn its own voice into words that were never read.
 
 **Interrupting over a loudspeaker: `VoiceTurnsBargeIn.auto`.** The microphone stays open while an
-answer is read, and what is played is compared with what is heard. An echo gate (`EchoGate`,
-no microphone and no clock of its own) follows both in four speech bands, finds how late the reading
-comes back (up to 600 ms, a Bluetooth speaker included) and how loud, and says "a voice" only for
-sound that is 6 dB above the echo expected and does not move with it, for 200 ms. Nothing is sent on
-that alone: the reading turns down to `duckVolume` and goes on until the recogniser returns words
-that are not the reading's own; then it stops and the words are your message. With nothing
-recognised, or with the reading's own words, the volume comes back. After `strikes` times of taking
-the reading for you, the microphone is closed over readings until the mode is switched off, and the
-snapshot says `bargeInFallback`. A voice much quieter than the echo, or little louder than it, is
-not heard: the stop button ends the reading as ever. A volume turned up sharply in the middle of a
-reading can be taken for a voice for a moment: the reading turns down and comes back, and nothing is
-sent.
+answer is read, and what is played is compared with what is heard. An echo gate (`EchoGate`, no
+microphone and no clock of its own) follows both in four speech bands. It fails closed: what it
+cannot account for is not a voice.
 
-It needs the reading's samples and the microphone in speech bands, and without either it is exactly
-`off`:
+- Before anything is a voice it has to know either how late the reading comes back (up to 600 ms)
+  and how loud, or that nothing comes back at all, shown by a microphone that stayed quiet while the
+  reading sounded and for 2.5 s after (the latest a loudspeaker is taken to be). Until one of the
+  two is known nothing said over the reading is taken, so in headphones the first three seconds or
+  so of each reading do not hear you.
+- A voice is sound 6 dB above the echo expected, that does not move with it, for 200 ms. Sound alone
+  stops and sends nothing: the reading is turned down to `duckVolume`, and your words count only
+  when the microphone did not follow it down (an echo does, a person does not), or when they go on
+  after the reading ended and are unlike it. Where the delay is not known (headphones) that takes
+  about a second of speech; a shorter phrase then only stops the reading, if it is one of
+  `stopPhrases`, and sends nothing. The reading's own words before yours are left out of the message.
+- A sound the microphone followed down, or words that are the reading's own, are dropped and the
+  volume comes back. `strikes` (2) of them, forgotten after three readings without one, close the
+  microphone over readings until the mode is switched off: the snapshot says `bargeInFallback`. So
+  does sound that nothing explains for 4 s (an echo later than 600 ms, say).
 
-- the voice is `synthesize` with a `createPlayer`, never `speak` (the device's own voices play
-  where nothing can be read);
-- `echoGate.decodeReference` gives the samples of each sentence's audio. The default,
-  `wavSamples`, reads WAV only: ask your text-to-speech for WAV, or give a decoder of your own.
-  One sentence it cannot read, and the rest of the session is `off`;
-- the detector fills `VoiceFrame.bands`, as `EnergyVoiceDetector` does (`BandMeter` for one of your
-  own);
-- a player that is also a `DuckableSound` (`setVolume`) is what can be turned down; with another the
-  reading keeps its volume while your words are recognised.
+`auto` is exactly `off`, and the snapshot says why in `bargeInUnavailable`, where there is nothing
+to compare with or nothing to turn down:
+
+- `reference`: the voice is `speak` (the device's own voices play where nothing can be read); the
+  samples of a sentence cannot be had (`echoGate.decodeReference`: the default, `wavSamples`, reads
+  WAV only, so ask your text-to-speech for WAV or give a decoder of your own); the detector fills no
+  `VoiceFrame.bands` (`EnergyVoiceDetector` does; `BandMeter` is for one of your own); or the player
+  is not a `TimedSound` (`position`);
+- `volume`: the player is not a `DuckableSound` that says `volumeSettable` (a browser on iOS).
+
+A voice much quieter than the echo, or little louder than it, is not heard: the stop button ends the
+reading as ever. This has been measured on made signals, not on every device: an echo canceller or an
+automatic gain that does not follow the volume could still pass an echo for a voice. A detector that
+hands frames on late should say how late (`VoiceFrame.lagMs`).
 
 `VoiceTurnsEchoGateOptions` takes the gate's thresholds (`EchoGateOptions`, the defaults exported
 as `echoGate*` constants): `marginDb` (6), `louderBands` (2 of 4), `sustainMs` and `voicedMs` (200,
-60), `holdMs` (400), `minDb` and `noiseMarginDb` (-55, 9), `maxLagMs` (600), `learnMs` (400).
+60), `holdMs` (400), `minDb` and `noiseMarginDb` (-55, 9), `maxLagMs` (600), `longestDelayMs`
+(2500), `lostMs` (4000), `learnMs` (400).
 
 A `VoiceActivityDetector` that is a `PausableVoiceDetector` lets the device's microphone go while
 the agent works and reads, and takes it again to listen; another stays open, what it hears unused.

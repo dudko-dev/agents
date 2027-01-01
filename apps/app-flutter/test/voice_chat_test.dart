@@ -10,6 +10,7 @@
 // are switched off (the background tasks: `voice_tasks_app_test.dart`).
 
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -406,6 +407,59 @@ void main() {
     await expectLater(refused.resume(), throwsStateError);
     expect(FakeLiveAudio.made.last.closed, 1);
     refused.stop();
+  });
+
+  test('turn by turn: a piece handed over late is dated when it was heard', () async {
+    FakeLiveAudio.made.clear();
+    var now = 1000;
+    final audio = PausableFakeAudio();
+    final microphone = ChainMicrophone(
+      audio: () => audio,
+      agentSpeaks: () => false,
+      now: () => now,
+    );
+    // When each frame's last sample was heard, by the microphone's account.
+    final heard = <num>[];
+    var lag = 0.0 as num;
+    await microphone.start((frame) {
+      lag = frame.lagMs!;
+      heard.add(now - lag);
+    }, (error) => fail('$error'));
+    void onTime(int pieces) {
+      for (var i = 0; i < pieces; i++) {
+        now += 50;
+        audio.say(50, loud: false);
+      }
+    }
+
+    onTime(4);
+    expect(lag, closeTo(0, 0.1));
+    // The app was busy: 300 ms of pieces come at once. In the sound there is no gap.
+    now += 300;
+    audio.say(300, loud: false);
+    onTime(4);
+    for (var i = 1; i < heard.length; i++) {
+      expect(heard[i] - heard[i - 1], closeTo(20, 0.1), reason: 'frame $i');
+    }
+    // A pause is no lateness.
+    microphone.pause();
+    now += 1000;
+    await microphone.resume();
+    onTime(2);
+    expect(lag, closeTo(0, 0.1));
+    microphone.stop();
+  });
+
+  test('turn by turn: a microphone’s clock a little slow is not lateness that adds up', () {
+    final delivery = DeliveryLag();
+    var now = 0.0;
+    var most = 0.0;
+    // Ten minutes of 50 ms pieces, each 50.05 ms after the last.
+    for (var i = 0; i < 12000; i++) {
+      now += 50.05;
+      most = math.max(most, delivery.add(800, now.round()));
+    }
+    expect(most, lessThan(10));
   });
 
   test('turn by turn: a microphone that pauses is kept; one not had again fails', () async {
