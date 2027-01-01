@@ -3037,3 +3037,10 @@ button.inuse__head {
 .tune__row .btn {
   min-height: 40px;
 }
+
+/* A card that a spoken yes does not allow says so under itself, while a voice mode is on. */
+.needs-press {
+  margin: 6px 2px 0;
+  color: var(--c-text-muted);
+  font-size: 0.875rem;
+}

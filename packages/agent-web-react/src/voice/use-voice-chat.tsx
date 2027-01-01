@@ -31,6 +31,7 @@ import { VoiceButton } from './VoiceButton.js'
 import { VoiceAutopilot, VoiceTimer } from './VoiceHeader.js'
 import { VoiceScreen } from './VoiceScreen.js'
 import { VoiceStartDialog } from './VoiceStartDialog.js'
+import { microphoneHelpOf } from './controls.js'
 import { HeadphonesIcon } from './icons.js'
 import { tasksNeedChat, useStoppedTasks, VoiceTasks, VoiceTasksNews } from './VoiceTasks.js'
 import {
@@ -38,6 +39,7 @@ import {
   useIsoLayoutEffect,
   type VoiceLevels,
   type VoiceLimits,
+  type VoiceMicrophoneHelp,
   type VoiceStartChoice,
   type VoiceWay,
 } from './shared.js'
@@ -87,6 +89,8 @@ export interface UseVoiceChatOptions {
    * question, a form): the screen gives way to the chat. */
   needsChat?: boolean
   levels?: VoiceLevels
+  /** Offered where a conversation failed because the microphone was refused. */
+  microphoneHelp?: VoiceMicrophoneHelp
   /** The background tasks (`VoiceChatSnapshot.tasks`): shown by `<VoiceTasks>`, unless you draw
    * them in `renderTasks`. With none there is no list and no place for one. */
   tasks?: readonly VoiceChatTask[]
@@ -111,11 +115,19 @@ const NO_TASKS: readonly VoiceChatTask[] = []
 const NO_IDS: ReadonlySet<string> = new Set()
 
 /** The line a screen reader is told: the state, never each word heard or said. */
-const announced = (state: VoiceViewState, L: AgentLabels, wasOn: boolean): string => {
+const announced = (
+  state: VoiceViewState,
+  L: AgentLabels,
+  wasOn: boolean,
+  help: VoiceMicrophoneHelp | undefined,
+): string => {
   const phase = voicePhaseOf(state)
   if (phase === 'off') return wasOn ? L.voice.ended : ''
   const status = voiceStatusText(state, L)
-  if (phase === 'error') return [status, voiceHintText(state, L)].filter(Boolean).join('. ')
+  if (phase === 'error')
+    return [status, microphoneHelpOf(state, help)?.text ?? voiceHintText(state, L)]
+      .filter(Boolean)
+      .join('. ')
   const asked = phase === 'waiting' ? state.approval : undefined
   return asked ? `${status}. ${asked.title ?? L.voice.allowTitle} ${asked.question}` : status
 }
@@ -192,6 +204,7 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
     confirm = true,
     needsChat,
     levels,
+    microphoneHelp,
     tasks = NO_TASKS,
     onStopTask,
     renderTasks: ownTasks,
@@ -321,6 +334,7 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
       ...(onMute ? { onMute } : {}),
       ...(onSendOverheard ? { onSendOverheard } : {}),
       ...(levels ? { levels } : {}),
+      ...(microphoneHelp ? { microphoneHelp } : {}),
       ...(labels ? { labels } : {}),
     }
     const asked =
@@ -452,7 +466,7 @@ export const useVoiceChat = (options: UseVoiceChatOptions): VoiceChat => {
             {...(labels ? { labels } : {})}
           />
           <div className="awr-voicesr" role="status" aria-live="polite">
-            {announced(state, L, wasOn)}
+            {announced(state, L, wasOn, microphoneHelp)}
           </div>
           {options.tasks && !ownTasks && (
             <VoiceTasksNews tasks={tasks} stopping={stopping} {...(labels ? { labels } : {})} />

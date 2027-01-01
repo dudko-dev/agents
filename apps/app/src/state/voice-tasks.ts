@@ -74,17 +74,20 @@ export const watchVoiceTasks = (listener: () => void): (() => void) => {
 
 /**
  * The board of `controller`'s tasks; undefined while its agent is not there. `tokens`: the budget
- * all its tasks share, 0 none. Made anew only for another kind of model, once no task goes.
+ * all its tasks share, 0 none. `most`: how many the host lets run at once (its `chatsAtOnce`: 1
+ * where a run's tools act on what the person has open); the rest wait their turn. Made anew only
+ * for another kind of model, once no task goes.
  */
 export const voiceTaskBoard = (
   controller: Pick<AgentController, 'taskHost'>,
   tokens: number,
+  most: number = MAX_VOICE_TASKS,
 ): TaskBoard | undefined => {
   const now = controller.taskHost?.current()
   if (!now || typeof now.core.createTaskBoard !== 'function') return undefined
   const { core } = now
   const local = core.selectToolMode(now.agent.models.executor) === 'prompted'
-  const atOnce = local ? 1 : MAX_VOICE_TASKS
+  const atOnce = local ? 1 : Math.max(1, Math.min(MAX_VOICE_TASKS, most))
   const kept = boards.get(controller)
   if (kept && (kept.atOnce === atOnce || goesOn(kept.board))) {
     kept.board.setLimits(limitsOf(tokens))

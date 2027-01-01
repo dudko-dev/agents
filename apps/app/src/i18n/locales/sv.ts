@@ -544,12 +544,16 @@ const sv: Catalog = {
   'talk.max': 'Längsta samtal',
   'talk.minutes': '{count} min',
   'talk.strict': 'Ett muntligt ja kräver också ett tal',
-  'talk.strictHint': 'För att tillåta en åtgärd med rösten säger du ”ja” och talet du hör.',
+  'talk.strictHint':
+    'I ett samtal säger du ”ja” och talet du hör; turvis är det bara en knapp som tillåter det.',
+  'talk.needsPress': 'Det här tillåts bara med en knapp: ett muntligt ”ja” räcker inte.',
   'talk.bargeIn': 'Avbryt uppläsningen med rösten',
   'talk.bargeInHint': 'Med hörlurar. Från en högtalare hör assistenten sig själv.',
   'talk.tasks': 'Flera saker samtidigt',
   'talk.tasksHint':
     'Upp till 3 uppgifter arbetar i bakgrunden medan du pratar. Var och en frågar innan den ändrar något, och du kan fråga hur det går eller stoppa den. Av: en sak i taget.',
+  'talk.tasksHintOne':
+    'Uppgifterna arbetar i bakgrunden medan du pratar, en i taget: de andra väntar på sin tur. Var och en frågar innan den ändrar något, och du kan fråga hur det går eller stoppa den.',
   'talk.taskTokens': 'Tokenbudget för uppgifterna',
   'talk.taskTokensHint':
     'För alla uppgifter i ett samtal tillsammans. När den är slut får du frågan om det ska fortsätta.',

@@ -556,12 +556,16 @@ const ca: Catalog = {
   'talk.max': 'Conversa més llarga',
   'talk.minutes': '{count} min',
   'talk.strict': 'Un «sí» parlat també necessita un número',
-  'talk.strictHint': 'Per permetre una acció amb la veu, digueu «sí» i el número que sentiu.',
+  'talk.strictHint':
+    'En una conversa dieu «sí» i el número que sentiu; per torns, només un botó ho permet.',
+  'talk.needsPress': 'Això només es permet amb un botó: un «sí» parlat no ho fa.',
   'talk.bargeIn': 'Interrompre la lectura amb la veu',
   'talk.bargeInHint': 'Amb auriculars. Per l’altaveu, l’assistent se sent a si mateix.',
   'talk.tasks': 'Diverses coses alhora',
   'talk.tasksHint':
     'Fins a 3 tasques treballen en segon pla mentre parleu. Cadascuna pregunta abans de canviar res, i podeu demanar com va o aturar-la. Desactivat: una cosa cada vegada.',
+  'talk.tasksHintOne':
+    'Les tasques treballen en segon pla mentre parleu, d’una en una: les altres esperen el seu torn. Cadascuna pregunta abans de canviar res, i podeu demanar com va o aturar-la.',
   'talk.taskTokens': 'Pressupost de tokens de les tasques',
   'talk.taskTokensHint':
     'Per a totes les tasques d’una conversa juntes. Quan s’esgota, se us pregunta si cal continuar.',

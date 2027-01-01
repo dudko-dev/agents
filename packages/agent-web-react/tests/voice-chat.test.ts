@@ -266,6 +266,29 @@ test('a failure says what and how to put it right; the way in comes back when it
   }
 })
 
+test('a refused microphone offers the host’s way to it, and no other failure does', () => {
+  const help = { action: 'Open the page', onAction: () => {}, text: 'Allow it over there.' }
+  const refused = { ...off, problem: 'not-allowed' as const }
+  for (const compact of [false, true]) {
+    const drawn = draw(refused, compact, { microphoneHelp: help })
+    const view = compact ? drawn.screen : drawn.dock
+    assert.match(view, />Open the page</)
+    assert.match(view, /Allow it over there\./, 'its words in place of micDenied')
+    assert.doesNotMatch(view, new RegExp(defaultLabels.micDenied.slice(0, 20)))
+    assert.match(view, new RegExp(L.retry), 'trying again stays')
+    assert.match(drawn.extra, /Allow it over there\./, 'and a screen reader hears them')
+    // Without its own words, the labels' hint stays.
+    const plain = draw(refused, compact, { microphoneHelp: { action: 'Open', onAction() {} } })
+    assert.match(compact ? plain.screen : plain.dock, /microphone is blocked/)
+    for (const problem of ['no-microphone', 'busy', 'network'] as const) {
+      const other = draw({ ...off, problem }, compact, { microphoneHelp: help })
+      assert.doesNotMatch(compact ? other.screen : other.dock, /Open the page/, problem)
+    }
+    const running = draw(on, compact, { microphoneHelp: help })
+    assert.doesNotMatch(running.screen + running.dock, /Open the page/)
+  }
+})
+
 test('a screen reader is told the state, never the words heard or said', () => {
   for (const [name, over] of live) {
     const region = /aria-live="polite">([^<]*)</.exec(draw({ ...on, ...over }, true).extra)![1]!

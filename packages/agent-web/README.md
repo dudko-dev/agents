@@ -1206,7 +1206,8 @@ the same answers of runner and reviser give the same run. Without `revise` nothi
 
 A host that talks with the person says so on the run: `agent.run(words, { byVoice: true })` tells
 the model that the goal was spoken and that speech-to-text may have misheard it, so it reads the
-words as the person's request, not as a text to be quoted back. `readAloudUpTo` (with it or alone)
+words as the person's request, not as a text to be quoted back, and that the answer is read aloud,
+so it is short and leaves out its sources and how it worked unless that matters. `readAloudUpTo` (with it or alone)
 is the end of what the person heard of the previous answer before stopping the voice, so "and what
 was next?" is understood. Both are context of that run only: the session keeps the person's words as
 they are.

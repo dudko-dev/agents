@@ -558,12 +558,15 @@ const ro: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'La un „da” rostit e nevoie de un număr',
   'talk.strictHint':
-    'Ca să permiteți o acțiune prin voce, spuneți „da” și numărul pe care îl auziți.',
+    'Într-o conversație spuneți „da” și numărul pe care îl auziți; pe rând, doar un buton o permite.',
+  'talk.needsPress': 'Aceasta o permite doar un buton: un „da” rostit nu ajunge.',
   'talk.bargeIn': 'Întrerupe citirea cu vocea',
   'talk.bargeInHint': 'Cu căști. Pe difuzor, asistentul se aude pe sine.',
   'talk.tasks': 'Mai multe lucruri deodată',
   'talk.tasksHint':
     'Până la 3 sarcini lucrează în fundal în timp ce vorbiți. Fiecare întreabă înainte de a schimba ceva și puteți întreba cum merge sau o puteți opri. Dezactivat: câte un lucru pe rând.',
+  'talk.tasksHintOne':
+    'Sarcinile lucrează în fundal în timp ce vorbiți, pe rând: celelalte își așteaptă rândul. Fiecare întreabă înainte de a schimba ceva și puteți întreba cum merge sau o puteți opri.',
   'talk.taskTokens': 'Bugetul de tokeni al sarcinilor',
   'talk.taskTokensHint':
     'Pentru toate sarcinile unei conversații la un loc. Când se termină, sunteți întrebat dacă să continue.',

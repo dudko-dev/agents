@@ -9,6 +9,8 @@ import { createLocalGateway } from '../src/gateway.ts'
 import { createKeyStore } from '../src/keys.ts'
 import type { HostMessage } from '../src/protocol.ts'
 import { createSetup } from '../src/setup.ts'
+import { createSpeech, type Speech } from '../src/speech.ts'
+import { readAloudEngineOf } from '../src/setup-names.ts'
 import { createChatHistory, type SavedChat } from '../src/chat-history.ts'
 import { createStoredChatHistory, openChatStore, viewChats } from '../src/chat-store.ts'
 import type { McpItem } from '../src/protocol.ts'
@@ -304,7 +306,7 @@ const host = async () => {
   }
 }
 
-const openView = async (page: Page, h: Awaited<ReturnType<typeof host>>) => {
+const openView = async (page: Page, h: Awaited<ReturnType<typeof host>>, speech?: Speech) => {
   const posted: HostMessage[] = []
   let chain = Promise.resolve()
   let session: string | undefined
@@ -321,6 +323,7 @@ const openView = async (page: Page, h: Awaited<ReturnType<typeof host>>) => {
     setSession: (id) => void (session = id),
     onCommand: () => {},
     setup: h.setup,
+    ...(speech ? { speech } : {}),
     chats: viewChats(h.chats, h.gateway),
     mcp: {
       state: async () => ({ type: 'mcp', servers: h.mcpServers, skipped: [] }),
@@ -644,4 +647,162 @@ test('a custom address left aside in this workspace is said on the setup card an
   await applyTheme(page, 'dark-modern')
   await page.locator('#settings-button').click()
   await expect(page.locator('#settings-panel').getByText(said)).toBeVisible()
+})
+
+/** A second of silence as a WAV: what the stand-in provider answers with. */
+const wav = (seconds = 0.3): Uint8Array<ArrayBuffer> => {
+  const samples = Math.round(8000 * seconds)
+  const out = Buffer.alloc(44 + samples * 2)
+  out.write('RIFF', 0)
+  out.writeUInt32LE(36 + samples * 2, 4)
+  out.write('WAVEfmt ', 8)
+  out.writeUInt32LE(16, 16)
+  out.writeUInt16LE(1, 20)
+  out.writeUInt16LE(1, 22)
+  out.writeUInt32LE(8000, 24)
+  out.writeUInt32LE(16000, 28)
+  out.writeUInt16LE(2, 32)
+  out.writeUInt16LE(16, 34)
+  out.write('data', 36)
+  out.writeUInt32LE(samples * 2, 40)
+  return new Uint8Array(out)
+}
+
+test("read aloud: this computer's voices when it has some, a provider's with its key; no button that cannot work", async ({
+  page,
+}) => {
+  const cspErrors: string[] = []
+  page.on('console', (m) => {
+    if (/Content Security Policy|Refused to/i.test(m.text())) cspErrors.push(m.text())
+  })
+  // The computer's speech synthesis, stood in for: no voice until the test gives one.
+  await page.addInitScript(() => {
+    const spoken: string[] = []
+    const voices: unknown[] = []
+    const synth = Object.assign(new EventTarget(), {
+      getVoices: () => voices,
+      speak: (u: SpeechSynthesisUtterance) => {
+        spoken.push(u.text)
+        setTimeout(() => u.onend?.(new Event('end') as SpeechSynthesisEvent), 20)
+      },
+      cancel: () => {},
+      pause: () => {},
+      resume: () => {},
+    })
+    Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true })
+    Object.assign(window, {
+      spoken,
+      gainVoice: () => {
+        voices.push({ name: 'Test', lang: 'en-US', localService: true, default: true })
+        synth.dispatchEvent(new Event('voiceschanged'))
+      },
+    })
+  })
+  const h = await host()
+  h.secrets.set('dudkoAgent.apiKey.anthropic', 'sk-ant-test-key')
+  h.settings.set('model.provider', 'anthropic')
+  h.settings.set('model.id', 'acme-chat-1')
+  // The provider's speech endpoint: a fetch in the host, never the page.
+  let status = 200
+  const asked: string[] = []
+  const askedAt: string[] = []
+  const speech = createSpeech({
+    engine: () => readAloudEngineOf(h.settings.get('readAloud.engine')),
+    voice: () => '',
+    key: async (p) => h.secrets.get(`dudkoAgent.apiKey.${p}`),
+    // Wired as the extension wires it: where the person's settings use that provider's key.
+    baseUrlOf: h.setup.keyAddressOf,
+    list: async () => [{ id: 'acme-voice-mini-tts', label: 'Voice' }],
+    fetch: async (input, init) => {
+      askedAt.push(new URL(String(input)).origin)
+      asked.push((JSON.parse(String(init?.body)) as { input: string }).input)
+      return status === 200
+        ? new Response(wav(), { headers: { 'content-type': 'audio/wav' } })
+        : new Response('{"error":{"message":"no"}}', {
+            status,
+            headers: { 'content-type': 'application/json' },
+          })
+    },
+  })
+  const requests: string[] = []
+  page.on('request', (r) => requests.push(r.url()))
+  const { channel, received } = await openView(page, h, speech)
+  await applyTheme(page, 'dark-modern')
+  const chat = page.locator('dd-agent-chat')
+  const box = chat.getByRole('textbox')
+  await box.fill('What does src/main.ts export?')
+  await box.press('Enter')
+  await expect(chat.getByText(/The file starts with: export const greeting/)).toBeVisible()
+  const listen = chat.getByRole('button', { name: 'Listen' })
+  // No voice on this computer (VS Code on Linux): no button.
+  await expect(listen).toHaveCount(0)
+  await box.fill('a draft that stays')
+  await page.evaluate(() => (window as unknown as { gainVoice: () => void }).gainVoice())
+  await expect(listen).toBeVisible()
+  await expect(box).toHaveValue('a draft that stays')
+  await listen.click()
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken.join(' ')))
+    .toContain('export const greeting')
+  await expect(listen).toBeVisible()
+  expect(received).not.toContainEqual(expect.objectContaining({ type: 'speak' }))
+  expect(asked).toEqual([])
+
+  // OpenAI's voice picked in ⚙: nothing to press until its key is saved.
+  await page.locator('#settings-button').click()
+  const panel = page.locator('#settings-panel')
+  await panel.locator('select[data-pref="readAloud.engine"]').selectOption('openai')
+  await expect.poll(() => h.settings.get('readAloud.engine')).toBe('openai')
+  await shot(page, 'settings-read-aloud')
+  await panel.getByRole('button', { name: 'Close the settings' }).click()
+  await expect(listen).toHaveCount(0)
+  h.secrets.set('dudkoAgent.apiKey.openai', 'sk-test')
+  channel.refreshSetup()
+  await expect(listen).toBeVisible()
+  await listen.click()
+  // Made by the host with the key, played by the page, then the button is back.
+  await expect.poll(() => asked.join(' ')).toContain('export const greeting')
+  await expect(listen).toBeVisible()
+  await expect(chat.getByRole('button', { name: 'Stop reading' })).toHaveCount(0)
+  await expect(chat.locator('.awr-readaloud__error')).toHaveCount(0)
+  expect(new Set(askedAt)).toEqual(new Set(['https://api.openai.com']))
+
+  // OpenAI used through a gateway by the planner, while the chat is on another provider: the key
+  // and the text go to the gateway, not to the provider's own address.
+  h.settings.set('planner.provider', 'openai')
+  h.settings.set('planner.baseUrl', 'https://gateway.example/v1')
+  askedAt.length = 0
+  await listen.click()
+  await expect.poll(() => askedAt.length).toBeGreaterThan(0)
+  await expect(chat.getByRole('button', { name: 'Stop reading' })).toHaveCount(0)
+  expect(new Set(askedAt)).toEqual(new Set(['https://gateway.example']))
+
+  // Two addresses for one key: nothing goes anywhere, said under the answer.
+  h.settings.set('synthesizer.provider', 'openai')
+  askedAt.length = 0
+  await listen.click()
+  await expect(chat.getByRole('alert')).toContainText('more than one address')
+  expect(askedAt).toEqual([])
+  h.settings.delete('planner.provider')
+  h.settings.delete('planner.baseUrl')
+  h.settings.delete('synthesizer.provider')
+
+  // The provider refuses: said under the answer, in words.
+  status = 401
+  await listen.click()
+  await expect(chat.getByRole('alert')).toHaveText(
+    "OpenAI refused the key. Check it in the chat's ⚙.",
+  )
+  await shot(page, 'read-aloud-refused')
+
+  // Off: no button at all.
+  await page.locator('#settings-button').click()
+  await panel.locator('select[data-pref="readAloud.engine"]').selectOption('off')
+  await panel.getByRole('button', { name: 'Close the settings' }).click()
+  await expect(listen).toHaveCount(0)
+
+  // The policy let the audio play and nothing else out: every request was the view's own files
+  // or a blob the page made.
+  expect(cspErrors).toEqual([])
+  expect(requests.filter((u) => !u.startsWith(origin) && !u.startsWith('blob:'))).toEqual([])
 })

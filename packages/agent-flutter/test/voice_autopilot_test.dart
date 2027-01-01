@@ -365,6 +365,93 @@ void main() {
     );
   });
 
+  test('guard: on a card code and text keep their lines; said aloud they are one', () {
+    final run = _call({
+      'name': 'page_run_js',
+      'input': {'tabId': 5, 'code': '// read the title\nfetch(x)'},
+    });
+    expect(
+      words.describe(run, full: true),
+      'use page run js:\ntabId 5\ncode\n  // read the title\n  fetch(x)',
+    );
+    expect(words.describe(run), 'use page run js, details on the screen');
+    expect(
+      words.describe(
+        _call({
+          'input': {'subject': '// read the title\nfetch(x)'},
+        }),
+      ),
+      'use send of mail: // read the title fetch(x)',
+    );
+    // Each way a script ends a line. What hides or reorders text still goes.
+    for (final end in ['\r\n', '\r', '\u2028', '\u2029']) {
+      expect(
+        words.describe(
+          _call({
+            'input': {'code': '// a${end}b()\u202e\u200b\u0000;'},
+          }),
+          full: true,
+        ),
+        'use send of mail:\ncode\n  // a\n  b() ;',
+      );
+    }
+    // A line of a value is set in: it does not read as an argument of the call.
+    expect(
+      words.describe(
+        _call({
+          'input': {'text': 'hi\nurl https://a.example', 'url': 'https://b.example'},
+        }),
+        full: true,
+      ),
+      'use send of mail:\ntext\n  hi\n  url https://a.example\nurl https://b.example',
+    );
+    // A tool's own summary of the call, lines and all.
+    expect(
+      words.describe(
+        _call({
+          'name': 'page_type',
+          'summary': 'Type on the page\nText: “a\nb”',
+          'input': {'tabId': 5},
+        }),
+        full: true,
+      ),
+      'use page type:\nType on the page\nText: “a\nb”\ntabId 5',
+    );
+    // Blank lines before and after say nothing.
+    expect(
+      words.describe(
+        _call({
+          'input': {'body': '\n \n  one\n\n'},
+        }),
+        full: true,
+      ),
+      'use send of mail: body one',
+    );
+    // A change of the app: its lines, and what follows them on lines of their own.
+    final action = _call({
+      'change': {
+        'kind': 'action',
+        'id': 'x',
+        'label': 'Remember',
+        'lines': [
+          {'label': 'Note', 'value': 'one\ntwo'},
+        ],
+        'note': 'Kept here',
+      },
+    });
+    expect(words.describe(action, full: true), 'do "Remember"\nNote\n  one\n  two\nKept here');
+    // A tool's own sentence is one line: not for a card of a value of several.
+    final say = describeVoiceCall(
+      VoiceCallPhrases(tools: {'run': (args) => 'run ${args['code']}'}),
+    );
+    final own = _call({
+      'name': 'run',
+      'input': {'code': '// a\nb()'},
+    });
+    expect(say(own), 'run // a b()');
+    expect(say(own, full: true), 'use run:\ncode\n  // a\n  b()');
+  });
+
   test('guard: in full, for a card: every argument, uncut, under the tool’s own name', () {
     String full(Map<String, Object?> over) =>
         words.describe(_call(over), full: true, title: 'A friendly title');

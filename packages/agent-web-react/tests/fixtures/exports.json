@@ -1619,6 +1619,7 @@
       "VoiceChatTask",
       "VoiceLevels",
       "VoiceLimits",
+      "VoiceMicrophoneHelp",
       "VoicePhase",
       "VoiceProblem",
       "VoiceScreen",

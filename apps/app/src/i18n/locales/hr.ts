@@ -550,12 +550,16 @@ const hr: Catalog = {
   'talk.max': 'Najdulji razgovor',
   'talk.minutes': '{count} min',
   'talk.strict': 'Uz izgovoreno „da” treba i broj',
-  'talk.strictHint': 'Da biste glasom dopustili radnju, recite „da” i broj koji čujete.',
+  'talk.strictHint':
+    'U razgovoru recite „da” i broj koji čujete; u načinu Naizmjence radnju dopušta samo gumb.',
+  'talk.needsPress': 'Ovo dopušta samo gumb: izgovoreno „da” nije dovoljno.',
   'talk.bargeIn': 'Prekidanje čitanja glasom',
   'talk.bargeInHint': 'Sa slušalicama. Na zvučniku asistent čuje sam sebe.',
   'talk.tasks': 'Više stvari odjednom',
   'talk.tasksHint':
     'Do 3 zadatka rade u pozadini dok razgovarate. Svaki pita prije nego što nešto promijeni, a možete pitati kako ide ili ga zaustaviti. Isključeno: jedna po jedna stvar.',
+  'talk.tasksHintOne':
+    'Zadaci rade u pozadini dok razgovarate, jedan po jedan: ostali čekaju svoj red. Svaki pita prije nego što nešto promijeni, a možete pitati kako ide ili ga zaustaviti.',
   'talk.taskTokens': 'Proračun tokena za zadatke',
   'talk.taskTokensHint':
     'Za sve zadatke jednog razgovora zajedno. Kad se potroši, pitat ćemo vas treba li nastaviti.',
