@@ -1289,7 +1289,10 @@ one and stop another. The conversation tells by itself of a task that finished, 
 stopped on the screen or asks something: once, at the first pause, never over the person or its own
 words, several ends in one message. The talking model says it in its own words. A task that ended
 without doing all that was asked (only a draft where sending was asked, a question back) is told of
-and shown as not done (`unfinished`), and goes on with the person's answer.
+and shown as not done (`unfinished`), and goes on with the person's answer, or when they ask for
+it again. Asked again for what a task is doing or left unfinished, the talking model goes on with
+that task (`task_steer`) instead of starting a second one from nothing; other work starts as a new
+task.
 
 It is on by default. There is one run at a time with `tasks: false`, with
 `createRemoteAgentController`, with a core that has no board, while the agent is not ready when the

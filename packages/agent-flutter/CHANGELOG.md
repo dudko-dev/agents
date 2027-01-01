@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **A voice task is gone on with, not started a second time.** Asked again for work that a task
+  ended short of, or is still doing, the talking model started a new task from nothing. It is now
+  told which tasks are not over with and goes on with one through `task_steer`; other work starts
+  as before, and several tasks at once stay.
 - **Voice turn by turn**, the ordinary chat by voice, one turn at a time:
   `AgentChat(voiceTurns: VoiceTurnsController(...))` of `voice_screen.dart` over the engine
   `VoiceTurns` of `voice_session.dart`. A waveform button in the message box; the box is the mode's

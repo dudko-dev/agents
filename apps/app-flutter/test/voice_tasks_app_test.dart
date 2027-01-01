@@ -38,7 +38,8 @@ import 'voice_chat_test.dart' show FakeLiveAudio;
 /// given somewhere), "look X" the read-only `look`, which waits while X is held.
 class _Model extends LanguageModel {
   /// What the model that talks does with the next words: a task's title and words, or an answer.
-  final next = <({String? title, String words})>[];
+  /// `separate`: other work than the tasks that are not over with.
+  final next = <({String? title, String words, bool separate})>[];
 
   /// Every call made, as the person's side of its prompt.
   final prompts = <String>[];
@@ -73,7 +74,11 @@ class _Model extends LanguageModel {
           null,
           {
             'name': 'task_start',
-            'args': {'title': asked.title, 'instructions': asked.words},
+            'args': {
+              'title': asked.title,
+              'instructions': asked.words,
+              if (asked.separate) 'separate': true,
+            },
           },
         );
       }
@@ -160,9 +165,14 @@ class _Talk {
 
   /// The person says [words]; the model that talks starts a task for them, or answers [words]
   /// with [answer].
-  Future<void> say(String words, {String? title, String answer = 'Yes.'}) async {
+  Future<void> say(
+    String words, {
+    String? title,
+    bool separate = false,
+    String answer = 'Yes.',
+  }) async {
     heard.add(words);
-    model.next.add((title: title, words: title == null ? answer : words));
+    model.next.add((title: title, words: title == null ? answer : words, separate: separate));
     final mic = FakeLiveAudio.listening.single;
     await mic.hear(500, loud: false);
     await mic.hear(700, loud: true);
@@ -413,7 +423,7 @@ void main() {
       ..hold('prices');
     await talk.start();
     await talk.say('look notes', title: 'Notes');
-    await talk.say('look prices', title: 'Prices');
+    await talk.say('look prices', title: 'Prices', separate: true);
     await talk.until(() => talk.ran.length == 2, 'both at work');
     expect(
       [for (final t in talk.tasks) (t.title, t.state)],
@@ -463,7 +473,7 @@ void main() {
       await talk.start();
       final chat = talk.chat.value.sessionId;
       await talk.say('look notes', title: 'Notes');
-      await talk.say('look prices', title: 'Prices');
+      await talk.say('look prices', title: 'Prices', separate: true);
       await talk.until(() => talk.ran.length == 2, 'both at work');
       final runs = [for (final call in talk.ran) call.run];
       expect([for (final run in runs) run?.id], [for (final t in talk.tasks) t.id]);

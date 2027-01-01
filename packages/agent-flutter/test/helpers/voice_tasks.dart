@@ -494,11 +494,11 @@ Future<LiveTasks> liveTasks(
   return h;
 }
 
-/// A task for all that was said, and a word to say.
+/// A task for all that was said, and a word to say. It is its own work, beside any that goes.
 Reply oneTask(CallInfo info) => info.results.isNotEmpty
     ? {'text': 'On it.'}
     : {
-        'toolCalls': [startOf(goalLine(info))],
+        'toolCalls': [startOf(goalLine(info), separate: true)],
       };
 
 /// A conversation by the chain, its tasks started by a fast model of its own ([gate]).
@@ -564,9 +564,9 @@ List<String> states(Talking h) => [
 ];
 
 /// A model's call of `task_start`.
-Json startOf(String title, [String? instructions]) => {
+Json startOf(String title, {String? instructions, bool separate = false}) => {
   'name': 'task_start',
-  'args': {'title': title, 'instructions': instructions ?? title},
+  'args': {'title': title, 'instructions': instructions ?? title, if (separate) 'separate': true},
 };
 
 List<String> sorted(List<String> of) => [...of]..sort();
