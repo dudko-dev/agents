@@ -9,6 +9,7 @@ import '../events.dart';
 import '../json.dart';
 import '../limits.dart';
 import '../page_context.dart';
+import 'task_undo_shared.dart';
 
 class QueuedMessage {
   QueuedMessage(this.id, this.text, {this.context, this.origin});
@@ -160,6 +161,10 @@ class RunControl {
 
   /// The budget the run shares with others (a task board's), checked with its own limits.
   SharedRunBudget? budget;
+
+  /// The journal of what the run changes (a task board's, with `undo`); helpers and graph nodes
+  /// share it, as they share the budget.
+  TaskUndoJournal? undo;
 
   /// Take every queued message, oldest first; with [only], those of them that are still queued.
   List<QueuedMessage> drain([List<QueuedMessage>? only]) {

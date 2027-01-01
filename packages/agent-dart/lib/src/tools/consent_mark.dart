@@ -4,6 +4,7 @@
 
 import 'dart:async';
 
+import '../agent/task_undo_shared.dart' show UndoOutcome;
 import '../json.dart';
 import 'tool.dart';
 
@@ -97,16 +98,38 @@ class ConsentAnswer extends ConsentPrepared {
   final Object? answer;
 }
 
+/// What changes, known before it is made: what a task's undo journal is told. Without [undo] it
+/// cannot be undone.
+class ConsentBack {
+  const ConsentBack({required this.kind, required this.name, required this.size, this.undo});
+
+  /// `'setting'` or `'action'`.
+  final String kind;
+  final String name;
+
+  /// Characters held to undo it.
+  final int size;
+  final Future<UndoOutcome> Function()? undo;
+}
+
 /// A change to put to the person.
 class ConsentAsk extends ConsentPrepared {
-  const ConsentAsk({required this.change, required this.key, required this.apply});
+  const ConsentAsk({
+    required this.change,
+    required this.key,
+    required this.apply,
+    required this.back,
+  });
   final ToolChangeView change;
 
   /// The identity of this change: a refusal of it is remembered for the run.
   final String key;
 
-  /// Once a person allowed it. Answers with the call's result.
-  final FutureOr<Object?> Function() apply;
+  /// Once a person allowed it. Calls `doing` right before it asks the app to change anything.
+  /// Answers with the call's result: `changed: true` when the change was made.
+  final FutureOr<Object?> Function(void Function() doing) apply;
+
+  final ConsentBack back;
 }
 
 /// How a tool that is asked every time runs (`createHostSettings` builds them). The agent's gate
@@ -114,8 +137,9 @@ class ConsentAsk extends ConsentPrepared {
 class ConsentEveryTime {
   const ConsentEveryTime(this.prepare);
 
-  /// Before anyone is asked: check the call against the host's data.
-  final FutureOr<ConsentPrepared> Function(Object? input) prepare;
+  /// Before anyone is asked: check the call against the host's data. [records]: the run is a task
+  /// that keeps what it takes to undo the change.
+  final FutureOr<ConsentPrepared> Function(Object? input, bool records) prepare;
 }
 
 /// Mark a tool as the main run's alone: see [withoutMainRunTools]. Returns it.

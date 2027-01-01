@@ -385,6 +385,7 @@ class ToolApprovalRequestedEvent extends AgentEvent {
     this.change,
     this.site,
     this.siteWrite,
+    this.undoable,
   });
   final String id;
   final String name;
@@ -416,6 +417,9 @@ class ToolApprovalRequestedEvent extends AgentEvent {
   /// Set when `web_fetch` wants to write to a site with access set up (see
   /// `ToolApprovalRequest.siteWrite`).
   final EgressSiteWrite? siteWrite;
+
+  /// True when the call can be undone (see `ToolApprovalRequest.undoable`).
+  final bool? undoable;
   @override
   String get type => 'tool.approval-requested';
   @override
@@ -436,6 +440,7 @@ class ToolApprovalRequestedEvent extends AgentEvent {
     'change': change?.toJson(),
     'site': site?.toJson(),
     'siteWrite': siteWrite?.toJson(),
+    'undoable': undoable,
   });
 }
 

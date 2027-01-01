@@ -18,6 +18,7 @@ import '../util.dart';
 import 'control.dart';
 import 'runner.dart';
 import 'task_progress.dart';
+import 'task_undo_shared.dart';
 
 /// What a board needs of an agent ([Agent] is one).
 abstract interface class TaskAgent {
@@ -54,6 +55,7 @@ class TaskInfo {
     required this.pending,
     this.budgetExceeded,
     this.undelivered = 0,
+    this.undone,
     required this.summary,
   });
 
@@ -81,6 +83,9 @@ class TaskInfo {
   /// answer, or ended first. 0 while it goes; the texts are in [TaskOutcome.undelivered].
   final int undelivered;
 
+  /// Set once the task was undone ([TaskBoard.undo]), and then said in [summary] too.
+  final TaskUndone? undone;
+
   /// [state], [progress] and [pending] in words ([renderTaskSummary]): no model is asked.
   final String summary;
 
@@ -96,6 +101,7 @@ class TaskInfo {
     'pending': [for (final p in pending) p.toJson()],
     'budgetExceeded': budgetExceeded?.toJson(),
     'undelivered': undelivered == 0 ? null : undelivered,
+    'undone': undone?.toJson(),
     'summary': summary,
   });
 }
@@ -144,6 +150,9 @@ class _Task {
   /// Spent inside model calls still going, by run (the task's and its helpers').
   final Map<Object, Usage> inFlight = Map.identity();
   TaskTracker tracker = TaskTracker(const {});
+
+  /// What its tools may be called ([taskToolLabels]).
+  Map<String, String> labels = const {};
   LimitBreach? budgetExceeded;
   TaskOutcome outcome = const TaskOutcome();
   final Completer<void> settled = Completer<void>();
@@ -182,12 +191,16 @@ class _TaskBudget implements SharedRunBudget {
 /// Reached, it ends each task as a run's own limit does - `budget.exceeded` (with
 /// `scope: 'tasks'`), then the answer from what was done - and a task still waiting fails without
 /// being started. None by default.
+///
+/// [undo]: keep what it takes to undo a task ([TaskBoard.undo]): `true`, or the limits of what is
+/// kept ([TaskUndoOptions]). In memory only, as long as the board has the task. Off by default.
 TaskBoard createTaskBoard({
   required FutureOr<TaskAgent> Function() agent,
   int maxConcurrent = defaultMaxConcurrentTasks,
   int maxQueued = defaultMaxQueuedTasks,
   TaskBoardLimits? limits,
   int keepFinished = defaultKeepFinishedTasks,
+  Object? undo,
 }) {
   return TaskBoard._(
     agent,
@@ -195,6 +208,12 @@ TaskBoard createTaskBoard({
     _whole(maxQueued, 0, 'maxQueued'),
     _whole(keepFinished, 0, 'keepFinished'),
     _limitsOf(limits),
+    switch (undo) {
+      null || false => null,
+      true => UndoDesk(),
+      final TaskUndoOptions options => UndoDesk(options),
+      _ => throw ArgumentError('createTaskBoard: undo must be true, false or a TaskUndoOptions'),
+    },
   );
 }
 
@@ -219,12 +238,22 @@ TokenLimits? _limitsOf(TaskBoardLimits? given) {
 
 /// Runs of an agent as background tasks. Made with [createTaskBoard].
 class TaskBoard {
-  TaskBoard._(this._agent, this._maxConcurrent, this._maxQueued, this._keepFinished, this._limits);
+  TaskBoard._(
+    this._agent,
+    this._maxConcurrent,
+    this._maxQueued,
+    this._keepFinished,
+    this._limits,
+    this._desk,
+  );
   final FutureOr<TaskAgent> Function() _agent;
   final int _maxConcurrent;
   final int _maxQueued;
   final int _keepFinished;
   TokenLimits? _limits;
+  final UndoDesk? _desk;
+  // Being undone: their journals outlive their place on the board.
+  final Set<String> _undoing = {};
 
   final Map<String, _Task> _tasks = {};
   final List<_Task> _queue = [];
@@ -265,6 +294,7 @@ class TaskBoard {
     );
     // Also with no limits: they may be set while it goes.
     t.control.budget = _TaskBudget(this, t);
+    t.control.undo = _desk?.open(t.id);
     _tasks[t.id] = t;
     _queue.add(t);
     final signal = options.signal;
@@ -337,6 +367,41 @@ class TaskBoard {
     }
   }
 
+  /// Whether the board was made with `undo`.
+  bool get keepsUndo => _desk != null;
+
+  /// What [undo] would try, for a consent card. Null: no such task, or no `undo`.
+  TaskUndoPlan? undoable(String id) {
+    final t = _tasks[id];
+    return t == null ? null : _desk?.plan(id, (tool) => t.labels[tool]);
+  }
+
+  /// Put back what the task changed, the last change first; one that still goes is stopped first
+  /// and waited for. Only its own changes: what the person or another task changed since is left as
+  /// it is and reported. A second undo does nothing twice. Nobody is asked here: ask the person
+  /// first, and give the [plan] you showed them ([undoable]): what was written since is then left,
+  /// and said so. Null: no such task, or no `undo`.
+  Future<TaskUndoReport?> undo(String id, [TaskUndoPlan? plan]) async {
+    final t = _tasks[id];
+    final desk = _desk;
+    if (t == null || desk == null) return null;
+    _undoing.add(id);
+    try {
+      stop(id);
+      await t.settled.future;
+      final report = await desk.undo(id, (tool) => t.labels[tool], plan?.upTo);
+      _changed(t);
+      return report;
+    } finally {
+      _undoing.remove(id);
+      if (!_tasks.containsKey(id)) desk.drop(id);
+    }
+  }
+
+  /// Let go of the versions kept to undo a task (every task's, without an id) and keep none for it
+  /// from now on: call it when the chat the task belongs to is deleted.
+  void forgetUndo([String? id]) => _desk?.forget(id);
+
   /// The subagents of that task at work now ([RunControl.subagents]).
   List<SubagentInfo> subagents(String id) => _going(id)?.control.subagents() ?? const [];
 
@@ -393,6 +458,7 @@ class TaskBoard {
             ? TaskState.waitingForAnswer
             : TaskState.running);
     final progress = t.tracker.progress();
+    final undone = _desk?.undoneOf(t.id);
     return TaskInfo(
       id: t.id,
       title: t.title,
@@ -405,13 +471,17 @@ class TaskBoard {
       pending: pending,
       budgetExceeded: t.budgetExceeded,
       undelivered: t.outcome.undelivered.length,
-      summary: renderTaskSummary(
-        state: state,
-        progress: progress,
-        pending: pending,
-        budgetExceeded: t.budgetExceeded != null,
-        undelivered: t.outcome.undelivered.length,
-      ),
+      undone: undone,
+      summary: [
+        renderTaskSummary(
+          state: state,
+          progress: progress,
+          pending: pending,
+          budgetExceeded: t.budgetExceeded != null,
+          undelivered: t.outcome.undelivered.length,
+        ),
+        if (undone != null) renderTaskUndone(undone),
+      ].where((s) => s.isNotEmpty).join(' '),
     );
   }
 
@@ -441,7 +511,9 @@ class TaskBoard {
     t.settled.complete();
     _kept.add(t.id);
     while (_kept.length > _keepFinished) {
-      _tasks.remove(_kept.removeAt(0));
+      final id = _kept.removeAt(0);
+      _tasks.remove(id);
+      if (!_undoing.contains(id)) _desk?.drop(id);
     }
   }
 
@@ -495,7 +567,8 @@ class TaskBoard {
     try {
       final agent = await _agent();
       if (t.abort.signal.aborted) return _finish(t, TaskState.stopped, const TaskOutcome());
-      t.tracker = TaskTracker(taskToolLabels([for (final e in agent.listTools()) e.name]));
+      t.labels = taskToolLabels([for (final e in agent.listTools()) e.name]);
+      t.tracker = TaskTracker(t.labels);
       final o = t.options;
       final result = await agent.run(
         t.goal,

@@ -563,12 +563,15 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   (the `RunResult`, or the error) and `subscribe(listener)` report it; `requests(id)` are the
   pending requests whole, for the screen; `actions(id)` are the tool calls it made, in order (name,
   `callId`, times, `ok`, `failure`; at most 200, `progress.dropped` counts the rest; never an argument or a result), kept after a stop: null
-  `ok` is a call that never answered, which may have taken effect. A stop undoes nothing.
+  `ok` is a call that never answered, which may have taken effect. A stop undoes nothing; a board
+  made with `undo: true` can put a task's changes back
+  ([Undoing what a task did](#undoing-what-a-task-did)).
 - **A dispatcher for them** (`createTaskDispatcher(board: board, tools: agent.listTools)`): the tools
   of a fast model - a realtime voice, a small chat model - that talks to the person while the tasks
   work. `dispatcher.prompt` goes into its system prompt, `dispatcher.tools` are function declarations
-  (`task_start`, `task_status`, `task_steer`, `task_stop`, `task_result`; `parameters` is a JSON
-  Schema), `dispatcher.execute(name, args, signal:)` answers with a map for the model and never throws.
+  (`task_start`, `task_status`, `task_steer`, `task_stop`, `task_result`, and `task_undo` when
+  `undo:` is given; `parameters` is a JSON Schema), `dispatcher.execute(name, args, signal:)` answers
+  with a map for the model and never throws.
   A task with failures that still stand is not reported as simply finished (`trouble`); a call
   that failed and then worked with the same arguments, and what the person refused, is counted apart. `agentName` goes into the prompt:
   the model is to act only when it is addressed. A task's text is
@@ -743,6 +746,147 @@ A person can still be persuaded to press "Allow": the card says exactly what wou
 
 A setting whose change rebuilds the agent should be applied after the running answer, and declared
 with `applies: HostApplies.nextMessage` so the model and the person are told.
+
+## Undoing what a task did
+
+A board made with `undo` keeps what it takes to put a task's changes back:
+
+```dart
+final board = createTaskBoard(agent: () => agent, undo: true);
+// or undo: const TaskUndoOptions(maxTaskChars:, maxChars:, maxChanges:, maxAgeMs:, waitMs:)
+
+board.undoable(id);        // what would be put back, and what cannot be: for your consent card
+await board.undo(id);      // stop it if it goes, then put back, the last change first
+board.forgetUndo(id);      // the chat was deleted: let the saved versions go
+```
+
+**What can be undone.** Only what a tool says it can, and saved before it changed it:
+
+| Tool | What is put back |
+| ---- | ---------------- |
+| `createFileTools` (`fs_write`, `fs_delete`) and what `run_js` writes into the workspace | the file as it was, or its absence |
+| `save_skill`, `forget_skill` (`learning`) | the lesson as it was. A new agent over the same store reads it with `reloadLearnedSkills()` |
+| `set_app_setting`, `run_app_action` (`createHostSettings`) | through the setting's earlier value, or the action's own `undo` |
+| your tool, marked `withUndo` | whatever its `undo` does |
+
+Everything else that may change something - an MCP server's tool, a tool without the mark,
+`generate_image`, a write to a site, a subagent tool of your own (with whatever its agent writes),
+a database - is counted as **cannot be undone**, with the tool's name and how many calls. Read-only
+tools are not counted. What a helper started with `spawn_subagent` and the nodes of the Orchestrator
+mode change belongs to the task like the rest.
+
+**Your own tool.** Say before the call whether it can be undone, and record each change before you
+make it:
+
+```dart
+final rename = withUndo(
+  defineTool(
+    description: 'Rename a card',
+    inputSchema: const {
+      'type': 'object',
+      'properties': {'id': {'type': 'string'}, 'title': {'type': 'string'}},
+      'required': ['id', 'title'],
+    },
+    execute: (input, options) async {
+      final {'id': String id, 'title': String title} = input as Map;
+      final before = await cards.titleOf(id);
+      toolUndoOf(options)?.record(
+        UndoableChange(
+          kind: 'other',
+          name: 'card $id',
+          size: before.length,
+          undo: () async {
+            // Someone else's work since: leave it.
+            if (await cards.titleOf(id) != title) return UndoOutcome.changed;
+            await cards.rename(id, before);
+            return UndoOutcome.undone;
+          },
+        ),
+      );
+      await cards.rename(id, title);
+      return 'renamed';
+    },
+  ),
+  (input, room) => room.fits(1000),
+);
+```
+
+The mark is a promise: a change the tool makes and does not record is taken as not made.
+
+**Said before the call.** Where a person is asked about a call, `ToolApprovalRequest.undoable` (and
+the `tool.approval-requested` event) is `true` when it can be undone, and absent when it cannot -
+also when the earlier version does not fit the limits. A host that runs some writes without asking
+because they can be taken back decides by this field. A call that was allowed as undoable and no
+longer can be by the time it runs fails with nothing done. In a task that keeps undo, a setting
+whose earlier value its own rules would refuse now is not said to be undoable, and neither is an app
+action whose `undo.state` already says `applied` (or cannot be read): what was there before the task
+is not the task's to take away. An action that turns out to be done by the time the person allows it
+is not run.
+
+**The answer** (`TaskUndoReport`) is built from what was found and done, by no model: `undone`,
+`already` (as before), `partly` (some of a thing's changes went back and others did not: it is
+neither as before the task nor as the task left it), `changed` (not as the task left it - changed
+since by the person or another task, or the task's write failed: left as it is. What looks as before
+only because a later task changed it is `changed` too, and is judged again once that task is
+undone), `busy` (a call of the task is still changing it, because its tool does not heed the stop,
+or wrote to it after the plan was read: left alone, ask again), `unavailable`, `failed` (another
+`undo` tries again), `lost` (there is no saved version to go back to: the thing is left as it is,
+and an older version of it is not put in its place), `irreversible`, and `before` (put back by an
+earlier undo, not touched again).
+`renderTaskUndo(report)` says it in English. The task's `summary` and `TaskInfo.undone` say it too.
+A setting or an action of the app that failed half way is in the report as well.
+
+A setting is told by its value and by the agent's own writes of it: one that a later task has set is
+not taken back by an earlier one, even to the same value. An app action is the latest run's: only the
+last run of it with the same input is taken back. The program keeps that history, whichever
+`createHostSettings` call made the tools, and `HostSettings.undo` (the "Undo" under an answer) counts
+in it; a write of a setting and an undo of it run one after the other. The person picking that same
+value again in the app looks no different, so it is taken back with the task.
+
+**Limits.** In memory only: once the app is closed nothing can be undone. 8 000 000 characters of
+saved versions a task, 24 000 000 in all, 200 changes a task, 24 hours; a finished task the board
+drops (`keepFinished`) takes its versions with it. An undo waits `waitMs` (10 seconds) for a call
+that is still going. Saved versions are in no event, log, checkpoint, model request or report.
+`board.undo` asks nobody: ask the person first, and give it the plan you showed
+(`board.undo(id, board.undoable(id))`), so that nothing written after that is taken back unseen.
+
+### `task_undo` for the dispatcher
+
+```dart
+final dispatcher = createTaskDispatcher(
+  board: board,
+  tools: agent.listTools,
+  undo: TaskDispatcherUndo(
+    // This turn's words, typed or transcribed, and which turn: null when nobody spoke.
+    said: () => (words: lastWordsOfThePerson(), turn: turnId()),
+    // A closed question, asked about those words only.
+    decide: (question, signal) => agent.decide(question, signal: signal),
+    mode: () => chatApprovalMode(),
+    rules: chatToolRules, // as in ToolApprovalConfig.rules
+    approve: (request, signal) => askOnACard(request),
+  ),
+);
+```
+
+The tool stops the task first. It refuses without the person's words of this turn, or when the
+judge does not say that they ask for this undo (the judge sees the words, the task's title and the
+titles of the other tasks that changed something, nothing a task's answer, a page or a file said).
+A yes is dropped when the person has said more, or a new turn has begun, while the judge was asked.
+`said` must return null for words that are not the person's. The words of one turn take back one
+task, unless the judge says they ask for several: a second `task_undo` for another task is refused,
+and a task already taken back in the turn stays in front of the judge. `turn` (a text or a number)
+is what tells one turn from the next: without it nothing is undone. Then the chat's mode and rules
+apply, as to any change: the strictest of what `task_undo` and each tool whose change is taken back
+need (a file that `run_js` wrote needs `fs_write` too). A setting or an action of the app is asked
+about every time, on autopilot too, as making the change was. If a task does not end within
+`stopWaitMs`, nothing is undone and the model is told to say so. A refusal after the task was
+stopped for the undo says that it was stopped. Without `undo` the dispatcher has no such tool and
+its prompt is unchanged.
+
+A thing changed since is never overwritten. What an undo cannot do: take back what has left the
+device (a mail, a request to a server), keep a person's own save made in the very instant a file is
+put back (the file system has no compare-and-swap), or see a change that a tool marked `withUndo`
+made and did not record.
 
 ## Where the Dart port differs
 
@@ -978,6 +1122,9 @@ Every feature of the browser core is here, or has an analogue below.
   nothing is sent); for another model, its provider options (`anthropic.thinking.type:
   'adaptive'`). In manual thinking (a budget) the loop stays append-only, as in the browser core,
   and so does a loop whose model says nothing and holds signed thinking.
+- **Undo's expiry has no timer**: a saved version older than `maxAgeMs` is let go of the next
+  time the board or its journal is used (a timer would keep a command-line program running for as
+  long as a version is held), so it may stay in memory longer; it is never used past its age.
 - **`plan.thought-delta`** is not emitted: the Node core streams the planner's `thought` from its
   partial structured output, which this port's structured output does not stream (neither does the
   browser core's). `model.load` is not emitted either: the browser core declares it and never

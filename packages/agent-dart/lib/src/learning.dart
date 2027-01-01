@@ -18,11 +18,12 @@ import 'dart:async';
 
 import 'dart:convert';
 
+import 'agent/task_undo_shared.dart';
 import 'events.dart' show AgentEvent, JsonAgentEvent;
 import 'files/vfs.dart';
 import 'skills.dart';
 import 'tools/tool.dart';
-import 'tools/wrap.dart' show toolRunContextOf;
+import 'tools/wrap.dart' show toolRunContextOf, toolUndoOf;
 
 const saveSkillToolName = 'save_skill';
 const forgetSkillToolName = 'forget_skill';
@@ -273,6 +274,70 @@ Future<Learning> createLearning(
     return learned();
   }
 
+  Future<Skill?> storedLesson(String name) async {
+    for (final s in await store.list()) {
+      if (s.name == name) return lessonOf(s);
+    }
+    return null;
+  }
+
+  // The way back of a lesson about to be written ([after]) or forgotten.
+  UndoableChange wayBack(Skill? before, Skill? after) {
+    bool same(Skill? a, Skill? b) =>
+        identical(a, b) ||
+        (a != null &&
+            b != null &&
+            a.description == b.description &&
+            a.content.trim() == b.content.trim() &&
+            a.origin?.at == b.origin?.at &&
+            a.origin?.revision == b.origin?.revision &&
+            a.origin?.runId == b.origin?.runId);
+    final skill = (after ?? before)!;
+    final name = skill.name;
+    return UndoableChange(
+      kind: 'lesson',
+      name: name,
+      size: skill.content.length + (after != null && before != null ? before.content.length : 0),
+      undo: () async {
+        final now = await storedLesson(name);
+        if (!same(now, after)) return same(now, before) ? UndoOutcome.already : UndoOutcome.changed;
+        if (before != null) {
+          await store.save(before);
+        } else {
+          await store.remove(name);
+        }
+        // Looked up after the write: the list may have changed while the store worked.
+        final at = skills.indexWhere((s) => s.name == name && s.learned);
+        if (at >= 0) {
+          if (before != null) {
+            skills[at] = before;
+          } else {
+            skills.removeAt(at);
+          }
+        } else if (before != null) {
+          skills.add(before);
+        }
+        return UndoOutcome.undone;
+      },
+    );
+  }
+
+  // Tell the undo journal of a lesson about to be written ([after]) or forgotten. The version
+  // before is read from the store now: another tab or agent may have written it since this one
+  // last read.
+  Future<void> tellUndo(ToolUndo? undo, String name, Skill? after) async {
+    if (undo == null) return;
+    final Skill? before;
+    try {
+      before = await storedLesson(name);
+    } catch (_) {
+      // No version to go back to.
+      undo.record(TaskUndoItem(kind: 'lesson', name: name));
+      return;
+    }
+    if (before != null || after != null) undo.record(wayBack(before, after));
+  }
+
   Future<Map<String, Object?>> save(Map<String, Object?> input, ToolCallOptions options) async {
     final rawName = '${input['name'] ?? ''}';
     final name = normalizeSkillName(rawName);
@@ -338,6 +403,7 @@ Future<Learning> createLearning(
         ),
       ),
     );
+    await tellUndo(toolUndoOf(options), name, skill);
     await store.save(skill);
     final at = skills.indexWhere((s) => s.name == name);
     if (at >= 0) {
@@ -358,11 +424,13 @@ Future<Learning> createLearning(
     return {'saved': true, 'name': name, 'update': existing != null};
   }
 
-  Future<bool> forget(String name, void Function(AgentEvent event)? emit) async {
-    final at = skills.indexWhere((s) => s.name == name && s.learned);
-    if (at < 0) return false;
+  Future<bool> forget(String name, void Function(AgentEvent event)? emit, [ToolUndo? undo]) async {
+    if (!skills.any((s) => s.name == name && s.learned)) return false;
+    await tellUndo(undo, name, null);
     await store.remove(name);
-    skills.removeAt(at);
+    // Looked up again: the list may have changed while the store worked.
+    final at = skills.indexWhere((s) => s.name == name && s.learned);
+    if (at >= 0) skills.removeAt(at);
     emit?.call(JsonAgentEvent({'type': 'skill.forgotten', 'name': name}));
     return true;
   }
@@ -419,7 +487,7 @@ Future<Learning> createLearning(
       promptHint: '{ name: string }',
       execute: (input, options) async {
         final name = '${(input as Map)['name']}';
-        if (!await forget(name, toolRunContextOf(options)?.emit)) {
+        if (!await forget(name, toolRunContextOf(options)?.emit, toolUndoOf(options))) {
           final yours = learned().map((s) => s.name).join(', ');
           throw StateError(
             'there is no lesson of yours named "$name" (yours: ${yours.isEmpty ? 'none' : yours})',
@@ -429,5 +497,9 @@ Future<Learning> createLearning(
       },
     ),
   };
+  // A lesson is capped (`maxSkillChars`): room for two of them is room for the change.
+  for (final name in [saveSkillToolName, forgetSkillToolName]) {
+    withUndo(tools[name]!, (_, room) => room.fits(2 * maxChars));
+  }
   return Learning._(tools, learned, forget, reload);
 }

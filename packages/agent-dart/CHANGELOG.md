@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- **Undo what a background task did**, as in the browser core: `createTaskBoard(agent:, undo:
+  true)` (or `TaskUndoOptions`; off by default) keeps, in memory only, what it takes to put a task's
+  changes back - workspace files and what `run_js` writes there, the lessons of `save_skill` /
+  `forget_skill`, app settings and actions (`createHostSettings`) and a tool of your own marked
+  `withUndo`, which records with `toolUndoOf(options)` before it changes anything. `board.undoable(id)`
+  says what would be put back, `board.undo(id, plan)` stops the task and puts it back, the last
+  change first, leaving what the person or another task changed since, and answers with a
+  `TaskUndoReport` (`renderTaskUndo` says it in words); `board.forgetUndo(id)` lets the saved
+  versions go. `createTaskDispatcher(undo: TaskDispatcherUndo(...))` adds the tool `task_undo`,
+  which acts only on the person's own words of the turn, under the chat's approval mode and rules.
+  A consent request and its event say `undoable: true` when the call can be undone.
+  `TaskInfo.undone` is the count once a task was undone. With the option off nothing changes: no
+  journal, no tool, the same prompts. A write of one app setting and `HostSettings.undo` of it now
+  run one after the other.
+
 ## 0.3.5
 
 - `createTaskDispatcher(openTasks:)`: while there are tasks that are not over with, `task_start`

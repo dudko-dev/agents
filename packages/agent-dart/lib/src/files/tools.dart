@@ -4,11 +4,11 @@
 // read-only, so `ask-writes` asks before a write or a delete; a write that succeeded emits
 // `file.written`, a delete of a file that was there `file.deleted`.
 
-import 'dart:async';
-
+import '../agent/task_undo_shared.dart';
 import '../events.dart';
 import '../tools/tool.dart';
 import '../tools/wrap.dart';
+import 'undo.dart';
 import 'vfs.dart';
 
 /// What one of these tools does, and on which file system (`FileToolBinding`); [op] is
@@ -156,27 +156,8 @@ ToolSet createFileTools(VirtualFileSystem vfs, [FileToolsOptions opts = const Fi
     bind();
     return tools;
   }
-  // Writes to one path run one after another: an append is a read and then a write.
-  final queues = <String, Future<void>>{};
-  Future<T> serialised<T>(String path, Future<T> Function() fn) {
-    String key;
-    try {
-      key = normalizePath(path);
-    } catch (_) {
-      return fn(); // the file system refuses the path itself
-    }
-    final prev = queues[key] ?? Future<void>.value();
-    final next = prev.then((_) => fn());
-    final tail = next.then<void>((_) {}, onError: (Object _) {});
-    queues[key] = tail;
-    unawaited(
-      tail.then((_) {
-        if (identical(queues[key], tail)) queues.remove(key);
-      }),
-    );
-    return next;
-  }
-
+  // Changes of one path run one after another ([inFileTurn]): an append is a read and then a
+  // write.
   tools['${p}write'] = AgentTool(
     description:
         'Write a text file to the workspace (creates or replaces it). Use it for reports, drafts, data the user should be able to open. A long file goes in parts: the first call writes the beginning, each next one adds a part with append: true.',
@@ -203,7 +184,8 @@ ToolSet createFileTools(VirtualFileSystem vfs, [FileToolsOptions opts = const Fi
       final path = '${a['path'] ?? ''}';
       final content = '${a['content'] ?? ''}';
       final mimeType = a['mimeType'] is String ? a['mimeType'] as String : null;
-      final info = await serialised(path, () async {
+      final undo = toolUndoOf(options);
+      final info = await inFileTurn(vfs, path, () async {
         var body = content;
         if (a['append'] == true) {
           final before = await vfs.read(path);
@@ -212,7 +194,9 @@ ToolSet createFileTools(VirtualFileSystem vfs, [FileToolsOptions opts = const Fi
           }
           if (before != null) body = before.content + content;
         }
-        return vfs.write(path, body, mimeType: mimeType);
+        return changeFile(vfs, path, body, undo, null, () {
+          return vfs.write(path, body, mimeType: mimeType);
+        });
       });
       final run = toolRunContextOf(options);
       run?.emit(
@@ -238,12 +222,19 @@ ToolSet createFileTools(VirtualFileSystem vfs, [FileToolsOptions opts = const Fi
     },
     execute: (input, options) async {
       final path = '${_args(input)['path'] ?? ''}';
-      final deleted = await vfs.delete(path);
+      final undo = toolUndoOf(options);
+      final deleted = await inFileTurn(
+        vfs,
+        path,
+        () => changeFile(vfs, path, null, undo, null, () => vfs.delete(path)),
+      );
       final run = toolRunContextOf(options);
       if (deleted) run?.emit(FileDeletedEvent(path: normalizePath(path), step: run.step));
       return {'deleted': deleted};
     },
   );
   bind();
+  withUndo(tools['${p}write']!, (input, room) => canUndoFile(vfs, input, room, 'write'));
+  withUndo(tools['${p}delete']!, (input, room) => canUndoFile(vfs, input, room, 'delete'));
   return tools;
 }

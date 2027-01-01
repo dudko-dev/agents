@@ -15,6 +15,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import '../agent/task_undo_shared.dart' show UndoOutcome;
 import '../json.dart';
 import '../learning.dart' show findSecret;
 import '../tools/approval.dart' show cleanApprovalSummary;
@@ -520,8 +521,17 @@ class HostSettings {
     return _same(current, change.from!.value) ? HostChangeState.undone : HostChangeState.changed;
   }
 
-  /// The person's own "Undo": never a tool.
-  Future<HostUndoResult> undo(HostChange change) async {
+  /// The person's own "Undo" under the answer, and what an undo of a whole task uses
+  /// (`TaskBoard.undo`). Never a tool of the agent that made the change.
+  Future<HostUndoResult> undo(HostChange change) => _inTurn(_keyOfChange(change), () async {
+    final how = await _takeBack(change);
+    // The change in force is the one that was taken back: no longer in force for a task either.
+    final held = _inForce[_keyOfChange(change)];
+    if (how == HostUndoResult.undone && held != null && held.isNotEmpty) held.removeLast();
+    return how;
+  });
+
+  Future<HostUndoResult> _takeBack(HostChange change) async {
     switch (await changeState(change)) {
       case HostChangeState.undone:
         return HostUndoResult.undone;
@@ -545,6 +555,32 @@ class HostSettings {
     await s._write(back.value!);
     return HostUndoResult.undone;
   }
+}
+
+/// The changes the tools made that are in force, oldest first, by what they were made to: a
+/// setting, or an action with one input. The value alone does not tell whose it is when two tasks set
+/// the same one. Kept for the program, not for an instance: a host makes a new one when its words or
+/// lists change.
+final _inForce = <String, List<int>>{};
+int _writes = 0;
+List<int> _heldAt(String key) => _inForce.putIfAbsent(key, () => []);
+String _settingKey(String id) => 'setting:$id';
+String _actionKey(String id, HostActionInput input) => 'action:$id:${jsonEncode(input)}';
+String _keyOfChange(HostChange c) =>
+    c.kind == 'setting' ? _settingKey(c.id) : _actionKey(c.id, c.input!);
+
+/// What is done to one of them, one after the other: a slow write never lands over a later one.
+final _turns = <String, Future<void>>{};
+Future<T> _inTurn<T>(String key, Future<T> Function() fn) {
+  final next = (_turns[key] ?? Future<void>.value()).then((_) => fn());
+  final tail = next.then<void>((_) {}, onError: (Object _) {});
+  _turns[key] = tail;
+  unawaited(
+    tail.then((_) {
+      if (identical(_turns[key], tail)) _turns.remove(key);
+    }),
+  );
+  return next;
 }
 
 const getAppSettingsTool = 'get_app_settings';
@@ -572,6 +608,12 @@ String _line(Object? text, [int max = _textChars]) {
 }
 
 Map<String, Object?> _unchanged(String reason) => {'changed': false, 'reason': reason};
+
+/// The number of one change among those in force, once it is made.
+class _Write {
+  int? number;
+}
+
 ConsentPrepared _nothing(String reason) => ConsentAnswer(_unchanged(reason));
 
 final Map<String, Object?> _notAsked = _unchanged(
@@ -848,7 +890,51 @@ HostSettings createHostSettings(
     );
   }
 
-  Future<ConsentPrepared> prepareSetting(Object? raw) async {
+  late final HostSettings self;
+
+  // A change about to be made, for the undo journal of the task it belongs to. `mine` holds its
+  // number among the changes in force, once it is made; [offered]: it has a way back.
+  ConsentBack backOf(HostChange change, _Write mine, bool offered) => ConsentBack(
+    kind: change.kind,
+    name: change.label,
+    size: jsonEncode(change.toJson()).length,
+    undo: !offered
+        ? null
+        : () => _inTurn(_keyOfChange(change), () async {
+            final held = _heldAt(_keyOfChange(change));
+            final top = held.lastOrNull;
+            final latest = top == mine.number;
+            if (await self.changeState(change) == HostChangeState.undone) {
+              // Looks as before because of a later write: judged again once that one is gone.
+              if (change.kind == 'setting' && top != null && top > mine.number!) {
+                return UndoOutcome.changed;
+              }
+              if (latest && held.isNotEmpty) held.removeLast();
+              return UndoOutcome.already;
+            }
+            // Done again since, perhaps with the same value: not this change's to take back.
+            if (!latest) return UndoOutcome.changed;
+            final how = await self._takeBack(change);
+            if (how == HostUndoResult.undone && held.isNotEmpty) held.removeLast();
+            return switch (how) {
+              HostUndoResult.undone => UndoOutcome.undone,
+              HostUndoResult.changed => UndoOutcome.changed,
+              HostUndoResult.unavailable || HostUndoResult.refused => UndoOutcome.unavailable,
+            };
+          }),
+  );
+
+  // Whether the setting would take this value back: else the change is not called undoable.
+  Future<bool> takes(HostSetting s, Object value) async {
+    try {
+      final again = await _valueFor(s, value);
+      return again.value != null && await s._check(again.value!) == null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<ConsentPrepared> prepareSetting(Object? raw, bool records) async {
     final args = _map(raw);
     final s = settingOf(args['setting']);
     if (s == null) return _nothing('no such setting; there are: ${known()}');
@@ -862,6 +948,15 @@ HostSettings createHostSettings(
     final from = await _shown(s, current);
     final to = await _shown(s, value);
     final note = s._note(value);
+    final offered = !records || await takes(s, current);
+    final made = HostChange.setting(
+      id: s.id,
+      label: _line(s.label),
+      from: from,
+      to: to,
+      applies: s.applies,
+    );
+    final mine = _Write();
     return ConsentAsk(
       change: ToolChangeView(
         kind: 'setting',
@@ -872,7 +967,8 @@ HostSettings createHostSettings(
         note: note == null || note.isEmpty ? null : _line(note, 400),
       ),
       key: 'setting:${s.id}=${jsonEncode(value)}',
-      apply: () async {
+      back: backOf(made, mine, offered),
+      apply: (doing) => _inTurn(_settingKey(s.id), () async {
         // What the person saw was "from → to": anything else by now is not what they allowed.
         if (!_same(await s._read(), current)) {
           return _unchanged(
@@ -883,19 +979,22 @@ HostSettings createHostSettings(
         if (again.value == null || await s._check(value) != null) {
           return _unchanged('that value can no longer be set');
         }
+        doing();
+        final number = mine.number = ++_writes;
+        final held = _heldAt(_settingKey(s.id))..add(number);
         try {
           await s._write(value);
         } catch (_) {
+          // Where nothing was written, the write before this one is still the one in force.
+          try {
+            if (_same(await s._read(), current)) held.remove(number);
+          } catch (_) {
+            // Not known whether it was written: it may have been.
+          }
           return _unchanged('the app could not change it');
         }
-        return HostChange.setting(
-          id: s.id,
-          label: _line(s.label),
-          from: from,
-          to: to,
-          applies: s.applies,
-        ).toJson();
-      },
+        return made.toJson();
+      }),
     );
   }
 
@@ -966,7 +1065,7 @@ HostSettings createHostSettings(
         rawInput: true,
         execute: (_, _) => _notAsked,
       ),
-      ConsentEveryTime((raw) async {
+      ConsentEveryTime((raw, records) async {
         final given = {..._map(raw)};
         final id = given.remove('action');
         final action = onActions.where((a) => a.id == id).firstOrNull;
@@ -978,6 +1077,26 @@ HostSettings createHostSettings(
         if (view.problem != null) return _nothing(_line(view.problem, 400));
         final note = view.note ?? action.note;
         final lines = view.lines;
+        // Done already before this run: taking it back would remove what the run did not add.
+        Future<HostUndoState> stateNow() async {
+          try {
+            return await action.undo!.state(input);
+          } catch (_) {
+            return HostUndoState.applied;
+          }
+        }
+
+        var offered = action.undo != null;
+        if (offered && records) offered = await stateNow() != HostUndoState.applied;
+        HostChange made([String? message]) => HostChange.action(
+          id: action.id,
+          label: _line(action.label),
+          input: input,
+          url: url,
+          message: message,
+          undoable: offered,
+        );
+        final mine = _Write();
         return ConsentAsk(
           change: ToolChangeView(
             kind: 'action',
@@ -988,8 +1107,16 @@ HostSettings createHostSettings(
             note: note == null || note.isEmpty ? null : _line(note, 400),
           ),
           key: 'action:${action.id}:${jsonEncode(input)}',
-          apply: () async {
+          back: backOf(made(), mine, offered),
+          apply: (doing) async {
             final HostActionOutcome outcome;
+            final held = _heldAt(_actionKey(action.id, input));
+            if (offered && records && await stateNow() == HostUndoState.applied) {
+              return _unchanged('the app had done it by the time the user allowed it');
+            }
+            doing();
+            final number = mine.number = ++_writes;
+            held.add(number);
             try {
               outcome = await action.run(input);
             } catch (_) {
@@ -1000,21 +1127,14 @@ HostSettings createHostSettings(
             if (outcome.status != 'done') {
               return compact({'changed': false, 'status': 'not-finished', 'message': message});
             }
-            return HostChange.action(
-              id: action.id,
-              label: _line(action.label),
-              input: input,
-              url: url,
-              message: message,
-              undoable: action.undo != null,
-            ).toJson();
+            return made(message).toJson();
           },
         );
       }),
     );
   }
 
-  return HostSettings._(
+  return self = HostSettings._(
     tools,
     List.unmodifiable([
       if (settings.isNotEmpty) ...const [

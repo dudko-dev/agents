@@ -12,7 +12,8 @@
 //    data; of the tool calls it reads catalogue names and counts.
 //
 // A call never throws: a refusal is a result the model can explain. `test/task_dispatcher_test.dart`
-// has a test per guard ("guard: ...").
+// has a test per guard ("guard: ..."); those of `task_undo` (off unless `undo` is given) are in
+// `test/task_undo_test.dart`.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -22,8 +23,10 @@ import '../json.dart';
 import '../memory/action_record.dart' show cleanActionText;
 import '../page_context.dart' show cleanPageContextText;
 import '../prompts.dart';
+import '../tools/approval.dart' show ToolPermission, decideToolPermission;
 import 'runner.dart';
 import 'task_progress.dart';
+import 'task_undo_shared.dart';
 import 'tasks.dart';
 
 /// A tool as a function declaration: for a realtime transport's functions or a chat model.
@@ -284,9 +287,43 @@ const _failedFirst = 'It failed before the stop took effect.';
 const _stopping =
     'Told to stop, but not ended yet: more may still turn out to be done. Check with task_status.';
 const _nothingGoing = 'No task was running or waiting.';
+const _canUndo = 'task_undo can put back what can be, if the person asks for it.';
+const _notAsked =
+    'Nothing was undone: the person has not clearly asked, in their own words of this turn, to undo this task. Ask them in one short question.';
+const _notAllowed = 'Nothing was undone: it was not allowed.';
+const _undoTakenBack = 'Nothing was undone: the call was taken back.';
+const _undoStopped = 'The task itself was stopped.';
+const _undoLater =
+    'Nothing was undone: the task was told to stop but has not ended yet. Say so, and try again when it has.';
 const _noText = 'The task left no answer.';
 const _goingOn = 'The task is not finished: there is no result yet.';
 const _whichTask = 'Give either the id of one task or "all": true.';
+
+/// The `undo` of a `task_undo` answer: the parts of a [TaskUndoReport] that hold something
+/// (`undone`, `already`, `partly`, `changed`, `unavailable`, `failed`, `busy`, `lost`), each thing
+/// as "| file /report.md".
+typedef TaskUndoAnswer = Map<String, List<String>>;
+
+const _undoNamed = 10;
+const _undoNameChars = 120;
+
+TaskUndoAnswer _undoAnswerOf(TaskUndoReport report) => {
+  for (final (kind, items) in [
+    ('undone', report.undone),
+    ('already', report.already),
+    ('partly', report.partly),
+    ('changed', report.changed),
+    ('unavailable', report.unavailable),
+    ('failed', report.failed),
+    ('busy', report.busy),
+    ('lost', report.lost),
+  ])
+    if (items.isNotEmpty)
+      kind: [
+        for (final item in items.take(_undoNamed))
+          '| ${item.kind} ${cleanActionText(item.name, _undoNameChars)}',
+      ],
+};
 
 Map<String, Object?> _string(String description, [int? maxLength]) =>
     compact({'type': 'string', 'description': description, 'maxLength': maxLength});
@@ -469,6 +506,9 @@ class _Refused implements Exception {
 /// either passes what was said on with `task_steer` or starts again with `separate: true`. A task
 /// listed must take a `task_steer`: a finished one only where the host goes on with it. None by
 /// default: every `task_start` starts.
+///
+/// [undo]: the tool `task_undo`, which puts back what a task changed when the person asks for it.
+/// The board must keep what that takes (`createTaskBoard(undo: true)`). Off by default.
 TaskDispatcher createTaskDispatcher({
   required TaskBoard board,
   required List<ToolCatalogEntry> Function() tools,
@@ -481,19 +521,28 @@ TaskDispatcher createTaskDispatcher({
   int maxTasks = 10,
   int stopWaitMs = 5000,
   List<TaskDispatcherOpenTask> Function()? openTasks,
-}) => TaskDispatcher._(
-  board,
-  tools,
-  cleanActionText((agentName ?? '').replaceAll('"', "'"), _nameChars),
-  runOptions,
-  _whole(maxTitleChars, 2, 'maxTitleChars'),
-  _whole(maxInstructionsChars, 1, 'maxInstructionsChars'),
-  _whole(maxMessageChars, 1, 'maxMessageChars'),
-  _whole(maxResultChars, 10, 'maxResultChars'),
-  _whole(maxTasks, 1, 'maxTasks'),
-  math.min(_whole(stopWaitMs, 0, 'stopWaitMs'), _maxTimerMs),
-  openTasks,
-);
+  TaskDispatcherUndo? undo,
+}) {
+  if (undo != null && !board.keepsUndo) {
+    throw ArgumentError(
+      'createTaskDispatcher: `undo` needs a board made with createTaskBoard(undo: ...)',
+    );
+  }
+  return TaskDispatcher._(
+    board,
+    tools,
+    cleanActionText((agentName ?? '').replaceAll('"', "'"), _nameChars),
+    runOptions,
+    _whole(maxTitleChars, 2, 'maxTitleChars'),
+    _whole(maxInstructionsChars, 1, 'maxInstructionsChars'),
+    _whole(maxMessageChars, 1, 'maxMessageChars'),
+    _whole(maxResultChars, 10, 'maxResultChars'),
+    _whole(maxTasks, 1, 'maxTasks'),
+    math.min(_whole(stopWaitMs, 0, 'stopWaitMs'), _maxTimerMs),
+    openTasks,
+    undo,
+  );
+}
 
 /// The tools of a model that talks to the person and manages background tasks. Made with
 /// [createTaskDispatcher].
@@ -510,7 +559,8 @@ class TaskDispatcher {
     this._maxTasks,
     this._stopWaitMs,
     this._openTasks,
-  );
+    this._undo,
+  ) : _askUndo = _undo == null ? null : createUndoAsk(_undo);
   final TaskBoard _board;
   final List<ToolCatalogEntry> Function() _catalog;
   final String _name;
@@ -522,6 +572,9 @@ class TaskDispatcher {
   final int _maxTasks;
   final int _stopWaitMs;
   final List<TaskDispatcherOpenTask> Function()? _openTasks;
+  final TaskDispatcherUndo? _undo;
+  final Future<bool> Function(String id, String title, List<String> others, [AbortSignal? signal])?
+  _askUndo;
 
   static const _idOf = 'The id of the task, as task_start or task_status gave it.';
 
@@ -531,6 +584,7 @@ class TaskDispatcher {
     if (_name != '?') taskDispatcherName.replaceFirst('{name}', _name),
     taskDispatcherPrompt,
     if (_openTasks != null) taskOpenPrompt,
+    if (_undo != null) taskUndoPrompt,
   ].join('\n');
 
   late final List<TaskDispatcherTool> tools = List.unmodifiable([
@@ -581,13 +635,21 @@ class TaskDispatcher {
       description: taskResultDescription,
       parameters: _object({'id': _string(_idOf)}, ['id']),
     ),
+    if (_undo != null)
+      TaskDispatcherTool(
+        name: 'task_undo',
+        description: taskUndoDescription,
+        parameters: _object({'id': _string(_idOf)}, ['id']),
+      ),
   ]);
 
   /// Carry out a call of the model: what it answers is handed to the model as it is. `ok: false`
   /// comes with an `error` (`unknown-tool`, `invalid-arguments`, `too-long`, `unknown-task`,
-  /// `busy`, `open-tasks`, `budget`, `not-started`, `not-running`, `not-finished`, `cancelled`, `failed`) and a
-  /// `message`. Never throws. An aborted [signal] (the model took the call back) keeps a call that
-  /// has not begun from doing anything and ends the waiting of `task_stop`; it never stops a task.
+  /// `busy`, `open-tasks`, `budget`, `not-started`, `not-running`, `not-finished`, `not-asked`,
+  /// `not-allowed`, `cancelled`, `failed`) and a `message`. Never throws. An aborted [signal] (the
+  /// model took the call back) keeps a call that has not begun from doing anything and ends the
+  /// waiting of `task_stop`; it never stops a task. `task_undo`'s answer has `undo`: what became of
+  /// each thing, names quoted, at most 10 of a kind.
   Future<Map<String, Object?>> execute(String name, Object? args, {AbortSignal? signal}) async {
     if (!tools.any((t) => t.name == name)) {
       return _refusal(
@@ -603,6 +665,7 @@ class TaskDispatcher {
         'task_status' => _status(given),
         'task_steer' => _steer(given),
         'task_stop' => await _stop(given, signal),
+        'task_undo' => await _takeBack(given, signal),
         _ => _result(given),
       };
     } on _Refused catch (e) {
@@ -873,12 +936,14 @@ class TaskDispatcher {
     }
   }
 
+  String get _stoppedWords => _undo == null ? _stopped : '$_stopped $_canUndo';
+
   Future<_Json> _stop(_Json args, AbortSignal? signal) async {
     if ((args['id'] == null) == (args['all'] != true)) throw _Refused.invalid(_whichTask);
     if (args['id'] != null) {
       final task = (await _stopAndWait([_taskOf(args['id']).id], signal)).first;
       final message = task.state == TaskState.stopped
-          ? _stopped
+          ? _stoppedWords
           : task.state == TaskState.failed
           ? _failedFirst
           : _isOver(task.state)
@@ -901,7 +966,7 @@ class TaskDispatcher {
     final failed = reports.where((t) => t.state == TaskState.failed).length;
     final late = reports.length - stopped - goes - failed;
     final message = stopped == reports.length
-        ? _stopped
+        ? _stoppedWords
         : [
             if (stopped > 0) '$stopped stopped.',
             if (failed > 0) '$failed failed first.',
@@ -909,8 +974,84 @@ class TaskDispatcher {
             if (goes > 0)
               '$goes told to stop, but not ended yet: more may still turn out to be done, check with task_status.',
             'What was already done is not undone.',
+            if (_undo != null) _canUndo,
           ].join(' ');
     return {..._listed(reports), 'message': message};
+  }
+
+  Future<_Json> _takeBack(_Json args, AbortSignal? signal) async {
+    final undo = _undo!;
+    final TaskInfo(:id, :title) = _taskOf(args['id']);
+    // What the chat's rules and mode say of a change made with each of these tools.
+    ToolPermission permission(List<String> names, [List<TaskUndoItem> items = const []]) {
+      final mode = undo.mode();
+      return undoPermission(
+        names,
+        (tool) =>
+            decideToolPermission(toolName: tool, readOnly: false, mode: mode, rules: undo.rules),
+        items,
+      );
+    }
+
+    // Refused by the mode or a rule: the task is not even stopped.
+    if (permission(['task_undo']) == ToolPermission.deny) {
+      return _refusal('not-allowed', _notAllowed);
+    }
+    // What else the words could mean: the other tasks that changed something, newest first - also
+    // one with nothing that can be put back, or "undo that" meant for it would take an older one.
+    bool changedSomething(String other) {
+      final p = _board.undoable(other);
+      return p != null && (p.items.isNotEmpty || p.irreversible.isNotEmpty || p.lost.isNotEmpty);
+    }
+
+    final others = [
+      for (final t in _board.list().reversed)
+        if (t.id != id && changedSomething(t.id)) t.title,
+    ];
+    if (!await _askUndo!(id, title, others, signal)) {
+      return (signal?.aborted ?? false)
+          ? _refusal('cancelled', _cancelled)
+          : _refusal('not-asked', _notAsked);
+    }
+    if (signal?.aborted ?? false) return _refusal('cancelled', _cancelled);
+    // A refusal after this says that the task was stopped for the undo.
+    var stopped = '';
+    if (!_isOver(_taskOf(id).state)) {
+      final task = (await _stopAndWait([id], signal)).first;
+      if (!_isOver(task.state)) {
+        return {
+          ..._refusal('not-finished', _undoLater),
+          'note': taskDispatcherNote,
+          'task': task.toJson(),
+        };
+      }
+      stopped = ' $_undoStopped';
+    }
+    final plan = _board.undoable(id);
+    if (plan == null) return _refusal('unknown-task', '$_noSuchTask$stopped');
+    // With nothing to put back nobody is asked: the answer only says what there was.
+    if (plan.items.isNotEmpty) {
+      final needs = permission(['task_undo', ...plan.tools], plan.items);
+      final allowed =
+          needs == ToolPermission.allow ||
+          needs == ToolPermission.ask &&
+              await personAllowsUndo(
+                undo,
+                TaskUndoRequest(id: id, title: title, plan: plan),
+                signal,
+              );
+      if (!allowed) return _refusal('not-allowed', '$_notAllowed$stopped');
+    }
+    if (signal?.aborted ?? false) return _refusal('cancelled', '$_undoTakenBack$stopped');
+    // Only what was asked about: a tool still writing while the card was open is left for later.
+    final report = await _board.undo(id, plan);
+    if (report == null) return _refusal('unknown-task', '$_noSuchTask$stopped');
+    return {
+      'ok': true,
+      'note': taskDispatcherNote,
+      'message': renderTaskUndo(report),
+      'undo': _undoAnswerOf(report),
+    };
   }
 
   _Json _result(_Json args) {
