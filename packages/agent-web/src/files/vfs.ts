@@ -2,7 +2,8 @@ import { postStorageChangeFrom } from '../sync/notices.js'
 import { currentTab, type Tab } from '../sync/tab.js'
 import { IndexedDBVfsStore, MemoryVfsStore, takeFromMemory, type VfsStore } from './store.js'
 
-const storeNumbers = new WeakMap<VfsStore, number>()
+/** What tells a store apart from every other, also from those another copy of this package saw. */
+const storeIds = new WeakMap<object, string>()
 let storesSeen = 0
 
 /**
@@ -299,12 +300,11 @@ export class VirtualFileSystem {
  */
 export const workspaceIdOf = (vfs: VirtualFileSystem): string => {
   const store = vfs[STORE]
-  let where: string
-  if (store instanceof IndexedDBVfsStore) where = `idb:${vfs.dbName}`
-  else {
-    const n = storeNumbers.get(store) ?? (storesSeen += 1)
-    storeNumbers.set(store, n)
-    where = `store:${n}`
-  }
-  return JSON.stringify([where, vfs.namespace])
+  if (store instanceof IndexedDBVfsStore)
+    return JSON.stringify([`idb:${vfs.dbName}`, vfs.namespace])
+  // An object a host made itself, with no store of ours, is a workspace of its own.
+  const of: object = store ?? vfs
+  const id = storeIds.get(of) ?? `store:${(storesSeen += 1)}:${Math.random().toString(36).slice(2)}`
+  storeIds.set(of, id)
+  return JSON.stringify([id, vfs.namespace])
 }

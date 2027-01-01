@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
 import test from 'node:test'
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
@@ -2223,6 +2224,54 @@ for (const [how, one, two] of apart()) {
     assert.equal(await two.read('/a.md'), undefined)
   })
 }
+
+test('guard: the files of two copies of the package are not taken for one another', async () => {
+  const require = createRequire(import.meta.url)
+  // A copy of its own each time: neither has seen a file system yet.
+  const copy = () => {
+    for (const file of Object.keys(require.cache)) {
+      if (file.includes('/agent-web/dist/')) delete require.cache[file]
+    }
+    return require('../dist/index.cjs') as {
+      VirtualFileSystem: typeof VirtualFileSystem
+      createFileTools: typeof createFileTools
+    }
+  }
+  const [first, second] = [copy(), copy()]
+  assert.notEqual(first.VirtualFileSystem, second.VirtualFileSystem)
+  const one = new first.VirtualFileSystem({ memory: true })
+  const two = new second.VirtualFileSystem({ memory: true })
+  const tools = {
+    ...first.createFileTools(one),
+    ...second.createFileTools(two, { prefix: 'docs_' }),
+  }
+  const t = await setUp({ tools })
+  await one.write('/a.md', 'of the first')
+  const id = await t.run(
+    ['fs_delete', { path: '/a.md' }],
+    ['docs_write', { path: '/a.md', content: 'of the second' }],
+  )
+  assert.deepEqual(names((await t.undone(id)).undone), ['/a.md', '/a.md'])
+  assert.equal((await one.read('/a.md'))?.content, 'of the first')
+  assert.equal(await two.read('/a.md'), undefined)
+})
+
+test('undo: a file system a host made itself, with no store of the package', async () => {
+  const under = new VirtualFileSystem({ memory: true })
+  const own = {
+    namespace: 'own',
+    read: under.read.bind(under),
+    write: under.write.bind(under),
+    delete: under.delete.bind(under),
+    list: under.list.bind(under),
+  } as unknown as VirtualFileSystem
+  const t = await setUp({ tools: createFileTools(own) })
+  await under.write('/a.md', 'old')
+  const id = await t.run(write('/a.md', 'new'))
+  assert.equal((await under.read('/a.md'))?.content, 'new')
+  assert.deepEqual(names((await t.undone(id)).undone), ['/a.md'])
+  assert.equal((await under.read('/a.md'))?.content, 'old')
+})
 
 test('undo: one workspace reached through two sets of tools is one: a file is one thing', async () => {
   const store = new MemoryVfsStore()
