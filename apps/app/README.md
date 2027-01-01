@@ -1165,12 +1165,14 @@ no sound.
 - **Its name** (optional) is how you can call it.
 - **Several things at once** (on by default): up to 3 of your requests are worked on in the
   background while you go on talking (one at a time with a chat model on the device). A list on the
-  screen shows each, with Stop. Ask how one is going, correct it or stop it by voice; you hear of
-  each that is over, once. A task asks before it changes something, as the autopilot below says. It
+  screen shows each, with Stop. Ask how one is going, correct it or stop it by voice; asked again
+  for one that is not done, it goes on with that one. You hear of each that is over, once. A task asks before it changes something, as the autopilot below says. It
   belongs to the chat you asked in: it goes on after the conversation ends and when you open another
   chat, while the app is open (a conversation in that other chat asks before its changes, on
-  autopilot too), and deleting its chat, also in another tab, stops it. Closing the page asks first, and an
-  update of the app waits. Switched off: one thing at a time.
+  autopilot too), and deleting its chat, also in another tab, stops it. So does what ends an answer
+  being written: removing a key or an MCP server, switching a server off, restoring a backup and
+  deleting everything, which ask first. Closing the page asks first, and an update of the app
+  waits. Switched off: one thing at a time.
 - **Token budget of the tasks**: 1,000,000 tokens for all tasks of one conversation by default, from
   250,000 to no limit. When it is used up they end early, and you are asked, aloud and on the
   screen, whether to go on with a new one. The next conversation has a new one too, unless a task

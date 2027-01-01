@@ -1,7 +1,8 @@
 // What this page is doing for the person right now that ending it, or changing what it runs on,
-// would stop: the answers being written (in the chat shown and in those answered unseen) and a
-// conversation by voice. Each part registers itself (`registerWork`); what would end them asks
-// first (`askToEnd`), then ends them and waits until what was written is saved (`stopWork`).
+// would stop: the answers being written (in the chat shown and in those answered unseen), a
+// conversation by voice and its background tasks. Each part registers itself (`registerWork`);
+// what would end them asks first (`askToEnd`), then ends them and waits until what was written is
+// saved (`stopWork`).
 
 /** How long something that was stopped is waited for. */
 export const STOP_WAIT_MS = 10_000
