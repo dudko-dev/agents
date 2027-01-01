@@ -49,6 +49,22 @@ class _Loud extends FakePlayer implements DuckableSound, TimedSound {
   void setVolume(double value) => volume = value;
 }
 
+/// One that takes its time to begin.
+class _Slow extends _Loud {
+  _Slow(super.sound);
+  final begin = Completer<void>();
+
+  @override
+  Future<void> play(
+    SpeechAudio audio, {
+    required void Function() onEnded,
+    required void Function(Object error) onError,
+  }) async {
+    await begin.future;
+    await super.play(audio, onEnded: onEnded, onError: onError);
+  }
+}
+
 /// Loud, with or without the tone of a voice.
 VoiceFrame _sound(int ms, {required bool voiced}) =>
     VoiceFrame(speech: true, ms: ms, voiced: voiced);
@@ -262,6 +278,26 @@ void main() {
     await clock.advance(1000);
     await sound.end();
     expect(queue.sounding!.ms, 40);
+  });
+
+  test('sounding: nothing to tell before the sentence has begun', () async {
+    final players = <_Slow>[];
+    final queue = SpeechQueue(
+      synthesize: (text, {lang, required signal}) async => soundOf(text),
+      createPlayer: () {
+        final player = _Slow(sound);
+        players.add(player);
+        return player;
+      },
+    );
+    addTearDown(queue.dispose);
+    queue.enqueue('One two three.');
+    await settled();
+    // Asked to play, and not yet heard.
+    expect(queue.sounding, isNull);
+    players.single.begin.complete();
+    await settled();
+    expect(queue.sounding, isNotNull);
   });
 
   test('sounding: a player that tells no position has none', () async {

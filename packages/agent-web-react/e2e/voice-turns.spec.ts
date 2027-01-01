@@ -108,14 +108,14 @@ test('a phrase goes as a message after the countdown, the answer is read, the pe
   await expect.poll(() => live(page)).toBe(0)
 })
 
-test('bargeIn auto: the reading heard back by the microphone stops nothing and is no message; a voice over it stops it', async ({
+test('bargeIn auto: the reading heard back by the microphone stops nothing and is no message; a voice over it only stops it', async ({
   page,
 }) => {
   await open(page, '?bargeIn=auto')
   await turnOn(page)
   await say(page, 'plan my trip')
   await expect(title(page)).toHaveText(L.turns.reading)
-  await expect(page.locator('.awr-face__hint')).toHaveText(L.turns.hintReadingBargeIn)
+  await expect(page.locator('.awr-face__hint')).toHaveText(L.turns.hintReadingStop)
   await expect.poll(() => live(page), 'the microphone stays open').toBeGreaterThan(0)
   // The echo alone, over the first sentences.
   await page.waitForTimeout(5000)
@@ -126,7 +126,16 @@ test('bargeIn auto: the reading heard back by the microphone stops nothing and i
   await say(page, 'wait', 2000)
   await expect(title(page)).toHaveText(L.voice.listening)
   await expect(page.locator('.awr-readmark')).toHaveText(L.turns.readUpToHere)
+  // What was said over the reading only stopped it: it is never written down.
+  await expect(page.locator('.awr-face__hint')).toHaveText(L.turns.problemTranscribe)
+  expect(await page.evaluate(() => window.voiceTurns.transcribed()), 'only the request').toBe(1)
   expect((await messages(page)).length, '"wait" is not a message').toBe(2)
+  await page.evaluate(() => window.voiceTurns.unheard())
+
+  // Said now that it listens, a phrase is taken as ever.
+  await say(page, 'finish reading')
+  await expect(title(page)).toHaveText(L.turns.readingOn)
+  expect((await messages(page)).length).toBe(2)
   await button(page).click()
   await expect.poll(() => live(page)).toBe(0)
 })

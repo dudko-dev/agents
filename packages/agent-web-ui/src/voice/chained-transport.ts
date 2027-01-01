@@ -76,16 +76,6 @@ export interface ChainedTransportOptions extends Pick<
    * makes nothing of stops nothing. For a host that reads texts (`say`).
    */
   stopOn?: 'sound' | 'words'
-  /**
-   * A new recording is started this often while something is said: an utterance over it brings
-   * along little of it (default: as often as in quiet, every 2000 ms).
-   */
-  renewWhileSpeakingMs?: number
-  /**
-   * An utterance the host knows to be nobody's (the agent's own voice come back): asked as it
-   * ends; true, it is not written down and arrives with no words.
-   */
-  skip?: (utteranceId: string) => boolean
   /** When an utterance ends. */
   endpointer?: EndpointerOptions
   /**
@@ -112,6 +102,12 @@ export interface ChainedTransport extends VoiceTransport {
    * again.
    */
   mute(on: boolean): Promise<void>
+  /**
+   * Stand by, or stop standing by: the detector goes on, and nothing of what it hears is taken for
+   * an utterance, recorded or kept. An utterance under way is dropped; what was recorded is thrown
+   * away. Afterwards the recording is a new one, with nothing from before in it.
+   */
+  standBy(on: boolean): void
   /** `fade`: what is being said dies away (`fadeOutMs`), as when somebody speaks over it. */
   interrupt(options?: { fade?: boolean }): void
   /** `SpeechQueue.duck`: turn what is said down to this part of its volume (1: back up). */
@@ -193,6 +189,7 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
     let turn: Turn | undefined
     let openingGuard = createOpeningGuard(options.openingGuardMs)
     let muted = false
+    let standing = false
     /** Utterances of others waiting for their answer. */
     const waiting: { text: string; source: VoiceSource }[] = []
     const closed = () => closing.signal.aborted
@@ -361,8 +358,7 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
       const roll = (at: number) => {
         const last = takes.at(-1)
         const time = now()
-        const renew = (queue.speaking && options.renewWhileSpeakingMs) || RENEW_MS
-        if (!last || time - last.asked >= renew || (time >= clean && last.asked < clean)) start()
+        if (!last || time - last.asked >= RENEW_MS || (time >= clean && last.asked < clean)) start()
         const enough = [...takes]
           .reverse()
           .find((t) => t.from !== undefined && t.from <= at - ONSET_MS)
@@ -444,12 +440,11 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
         const confirm = over && !bargedIn && goesOn && doubted
         // By words, what may be spoken over is written down too: only a click or an "uh" is not.
         const ignored =
-          (options.skip?.(id) ?? false) ||
-          (!confirm &&
-            over &&
-            !bargedIn &&
-            goesOn &&
-            ((queue.interruptible && !byWords) || durationMs < bargeInMs))
+          !confirm &&
+          over &&
+          !bargedIn &&
+          goesOn &&
+          ((queue.interruptible && !byWords) || durationMs < bargeInMs)
         // The recording began after the words did, or too close to tell.
         const clipped = take?.from === undefined || take.from > at - ONSET_MS
         utterance = undefined
@@ -477,7 +472,7 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
       }
 
       const push = (frame: VoiceFrame) => {
-        if (closed() || muted) return
+        if (closed() || muted || standing) return
         // The first words come back before the echo canceller has settled: not speech.
         if (source === 'owner' && openingGuard.covers(frame.ms, queue.speaking))
           frame = { ...frame, speech: false }
@@ -499,6 +494,14 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
         }
       }
 
+      /** Drop the utterance under way and every recording. */
+      const clear = () => {
+        if (utterance) talking.delete(utterance.id)
+        utterance = undefined
+        endpointer = createEndpointer(options.endpointer)
+        drop([...takes])
+      }
+
       return {
         /** Nothing heard before `until` may be read with an utterance that begins after it. */
         forget(until: number) {
@@ -508,20 +511,25 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
           if (utterance) utterance.bargedIn = true
         },
         mute() {
-          if (utterance) talking.delete(utterance.id)
-          utterance = undefined
-          endpointer = createEndpointer(options.endpointer)
-          drop([...takes])
+          clear()
           mic?.close()
           input.detector.pause?.()
         },
         async unmute() {
           await input.detector.resume?.()
-          // Closed again, or for good, while the microphone was asked for.
-          if (muted || closed() || takes.length) return
+          // Closed again, or for good, while the microphone was asked for; or it stands by.
+          if (muted || closed() || standing || takes.length) return
           clean = now()
           start()
           await takes.at(-1)!.recording
+        },
+        standBy(on: boolean) {
+          if (on) return clear()
+          endpointer = createEndpointer(options.endpointer)
+          // Closed: `unmute` starts the recording.
+          if (muted || takes.length || !opened) return
+          clean = now()
+          start()
         },
         async open() {
           input.partials?.((text) => {
@@ -612,6 +620,12 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
         )
         await Promise.all(channels.map((c) => c.unmute()))
       },
+      standBy(on: boolean) {
+        if (closed() || on === standing) return
+        standing = on
+        for (const channel of channels) channel.standBy(on)
+        if (on) queue.kick()
+      },
       interrupt(fade?: boolean) {
         waiting.length = 0
         stopTurn()
@@ -652,6 +666,7 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
     ask: (text, context) => running().ask(text, context),
     hold: (on) => session?.hold(on),
     mute: (on) => running().mute(on),
+    standBy: (on) => session?.standBy(on),
     interrupt: (how) => session?.interrupt(how?.fade),
     duck: (to) => session?.duck(to),
     get sounding() {

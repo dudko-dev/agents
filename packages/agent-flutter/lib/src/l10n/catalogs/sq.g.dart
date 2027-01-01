@@ -710,7 +710,7 @@ const Map<String, Object> catalogSq = {
   'turns.leadBargeIn':
       'Pa duar: pas një pauze, ajo që thoni shkon në bisedë si mesazh dhe përgjigjja lexohet me zë. Flisni për ta ndërprerë leximin, pastaj thoni „lexoje deri në fund“. Ndërsa asistenti punon, mikrofoni është i mbyllur.',
   'turns.leadAutoBargeIn':
-      'Pa duar: pas një pauze, ajo që thoni shkon në bisedë si mesazh dhe përgjigjja lexohet me zë. Flisni për ta ndërprerë leximin aty ku zëri juaj mund të dallohet nga i tij; përndryshe e ndal butoni i ndalimit. Pastaj thoni „lexoje deri në fund“ për të dëgjuar pjesën tjetër. Ndërsa asistenti punon, mikrofoni është i mbyllur.',
+      'Pa duar: pas një pauze, ajo që thoni shkon në bisedë si mesazh dhe përgjigjja lexohet me zë. Aty ku zëri juaj mund të dallohet nga leximi, thoni çfarëdo për ta ndalur dhe flisni kur të dëgjojë përsëri: ajo që thoni sipër leximit nuk dërgohet. Përndryshe e ndal butoni i ndalimit. Thoni „lexoje deri në fund“ për të dëgjuar pjesën tjetër. Ndërsa asistenti punon, mikrofoni është i mbyllur.',
   'turns.engines': 'Njohja: {recognition} · Zëri: {voice}',
   'turns.settings': 'Ndrysho te cilësimet',
   'turns.autopilotWarning': 'Autopiloti do të jetë aktiv në këtë mënyrë',
@@ -720,7 +720,9 @@ const Map<String, Object> catalogSq = {
   'turns.working': 'Agjenti po punon',
   'turns.reading': 'Po lexoj përgjigjen',
   'turns.readingOn': 'Po lexoj më tej',
+  'turns.settling': 'Një çast…',
   'turns.hintListening': 'Flisni; dërgoj pas një pauze',
+  'turns.hintSettling': 'Flisni kur të jem duke dëgjuar',
   'turns.hintUnfinished': 'Thoni „lexoje deri në fund“ për pjesën tjetër',
   'turns.hintWorking': 'Mikrofoni është i mbyllur deri te përgjigjja',
   'turns.hintCard': 'Përgjigjuni te karta sipër',
@@ -728,6 +730,7 @@ const Map<String, Object> catalogSq = {
   'turns.hintAsking': 'Ose shtypni te karta',
   'turns.hintReading': 'Shtypni ndal për ta ndërprerë',
   'turns.hintReadingBargeIn': 'Flisni për ta ndërprerë',
+  'turns.hintReadingStop': 'Thoni diçka që të ndalem, pastaj flisni',
   'turns.hintReadingFallback': 'Dëgjoi veten. Shtypni ndal për ta ndërprerë',
   'turns.hintResumed': 'Dëgjova „lexoje deri në fund“',
   'turns.problemTranscribe': 'Nuk e kuptova. Thojeni përsëri',

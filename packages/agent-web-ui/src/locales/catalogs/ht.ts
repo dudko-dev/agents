@@ -689,7 +689,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.leadBargeIn':
     'San men: apre yon ti poz, sa ou di a ale nan chat la kòm yon mesaj, epi yo li repons lan ak vwa. Pale pou koupe lekti a, epi di “fini li”. Pandan asistan an ap travay, mikwo a fèmen.',
   'turns.leadAutoBargeIn':
-    'San men: apre yon ti poz, sa ou di a ale nan chat la kòm yon mesaj, epi yo li repons lan ak vwa. Pale pou koupe lekti a kote yo ka distenge vwa ou ak vwa li; lòt kote bouton kanpe a fini li. Apre sa di “fini li” pou tande rès la. Pandan asistan an ap travay, mikwo a fèmen.',
+    'San men: apre yon ti poz, sa ou di a ale nan chat la kòm yon mesaj, epi yo li repons lan ak vwa. Kote yo ka distenge vwa ou ak lekti a, di nenpòt bagay pou kanpe li, epi pale lè l ap koute: sa ou di pandan lekti a pa voye. Lòt kote bouton kanpe a fini li. Di “fini li” pou tande rès la. Pandan asistan an ap travay, mikwo a fèmen.',
   'turns.engines': 'Rekonesans: {recognition} · Vwa: {voice}',
   'turns.settings': 'Chanje nan paramèt yo',
   'turns.autopilotWarning': 'Pilòt otomatik la ap aktive nan mòd sa a',
@@ -699,7 +699,9 @@ export const catalog: AgentLabelCatalog = {
   'turns.working': 'Ajan an ap travay',
   'turns.reading': 'M ap li repons lan',
   'turns.readingOn': 'M ap kontinye li',
+  'turns.settling': 'Yon ti moman…',
   'turns.hintListening': 'Pale; m ap voye apre yon poz',
+  'turns.hintSettling': 'Pale lè m ap koute',
   'turns.hintUnfinished': 'Di “fini li” pou tande rès la',
   'turns.hintWorking': 'Mikwo a fèmen jiskaske repons lan vini',
   'turns.hintCard': 'Reponn nan kat anwo a',
@@ -707,6 +709,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintAsking': 'Oswa peze nan kat la',
   'turns.hintReading': 'Peze kanpe pou koupe',
   'turns.hintReadingBargeIn': 'Pale pou koupe',
+  'turns.hintReadingStop': 'Di nenpòt bagay pou kanpe, apre sa pale',
   'turns.hintReadingFallback': 'Li tande pwòp tèt li. Peze kanpe pou koupe',
   'turns.hintResumed': 'Mwen tande “fini li”',
   'turns.problemTranscribe': 'Mwen pa konprann. Repete l',

@@ -566,7 +566,7 @@ const de: Catalog = {
     'Während eine Antwort vorgelesen wird, ist das Mikrofon aus. Die Stopp-Taste beendet das Vorlesen.',
   'talk.bargeInAuto': 'Intelligent',
   'talk.bargeInAutoHint':
-    'Ihre Stimme beendet das Vorlesen, wenn die App sie von der vorgelesenen Antwort unterscheiden kann. Bei manchen Stimmen, etwa denen des Geräts, kann sie das nicht: Dann bleibt das Mikrofon aus.',
+    'Sagen Sie irgendetwas, um das Vorlesen zu beenden, und sprechen Sie, sobald zugehört wird: Was Sie über das Vorlesen sprechen, wird nicht gesendet. Bei manchen Stimmen, etwa denen des Geräts, kann die App Ihre Stimme nicht vom Vorlesen unterscheiden: Dann bleibt das Mikrofon aus.',
   'talk.bargeInAlways': 'Immer',
   'talk.bargeInAlwaysHint': 'Mit Kopfhörern. Über den Lautsprecher hört der Assistent sich selbst.',
   'talk.tasks': 'Mehreres gleichzeitig',

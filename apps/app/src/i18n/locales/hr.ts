@@ -557,7 +557,7 @@ const hr: Catalog = {
     'Mikrofon je isključen dok se čita odgovor. Gumb za zaustavljanje završava čitanje.',
   'talk.bargeInAuto': 'Pametno',
   'talk.bargeInAutoHint':
-    'Vaš glas zaustavlja čitanje kad ga aplikacija može razlikovati od odgovora koji se čita. S nekim glasovima, primjerice glasovima ovog uređaja, ne može: tada mikrofon ostaje isključen.',
+    'Recite bilo što da zaustavite čitanje pa govorite kad aplikacija počne slušati: ono što kažete preko čitanja ne šalje se. S nekim glasovima, primjerice glasovima ovog uređaja, ne može razlikovati vaš glas od čitanja: tada mikrofon ostaje isključen.',
   'talk.bargeInAlways': 'Uvijek',
   'talk.bargeInAlwaysHint': 'Sa slušalicama. Na zvučniku asistent čuje sam sebe.',
   'talk.tasks': 'Više stvari odjednom',

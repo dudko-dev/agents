@@ -562,7 +562,7 @@ const it: Catalog = {
     'Il microfono è chiuso mentre viene letta una risposta. Il pulsante di stop termina la lettura.',
   'talk.bargeInAuto': 'Intelligente',
   'talk.bargeInAutoHint':
-    'La sua voce ferma la lettura quando l’app può distinguerla dalla risposta che viene letta. Con alcune voci, come quelle del dispositivo, non può: il microfono allora resta chiuso.',
+    'Dica qualsiasi cosa per fermare la lettura e parli quando l’app torna ad ascoltare: quello che dice sopra la lettura non viene inviato. Con alcune voci, come quelle del dispositivo, non può distinguere la sua voce dalla lettura: il microfono allora resta chiuso.',
   'talk.bargeInAlways': 'Sempre',
   'talk.bargeInAlwaysHint': 'Con le cuffie. Dall’altoparlante l’assistente sente se stesso.',
   'talk.tasks': 'Più cose insieme',

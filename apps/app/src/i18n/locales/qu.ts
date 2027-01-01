@@ -560,7 +560,7 @@ const qu: Catalog = {
     'Kutichiy ñawinchakuchkaptin micrófono wisq’asqa. “Sayachiy” ñit’ina ñawinchayta tukuchin.',
   'talk.bargeInAuto': 'Yachaysapa',
   'talk.bargeInAutoHint':
-    'Kunkayki ñawinchayta sayachin, app ñawinchakuq kutichiymanta riqsiyta atiptin. Wakin kunkakunawan, kay aparatoq kunkanhina, mana atinchu: chaypacha micrófono wisq’asqa qhipan.',
+    'Ñawinchayta sayachinaykipaq imallatapas niy, app uyarichkaptintaq rimay: ñawinchay hawanpi nisqayki manan apachikunchu. Wakin kunkakunawan, kay aparatoq kunkanhina, mana atinchu kunkaykita ñawinchaymanta riqsiyta: chaypacha micrófono wisq’asqa qhipan.',
   'talk.bargeInAlways': 'Sapa kuti',
   'talk.bargeInAlwaysHint': 'Audífonowan. Parlantepiqa yanapaq kikinta uyarin.',
   'talk.tasks': 'Achka ruwaykuna kuska',

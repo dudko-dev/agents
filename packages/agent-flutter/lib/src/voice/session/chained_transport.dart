@@ -139,8 +139,6 @@ class ChainedTransport extends VoiceTransport {
     this.bargeInVoicedMs = bargeInAfterVoicedMs,
     this.fadeOutMs = voiceFadeOutMs,
     this.stopOn = VoiceStopOn.sound,
-    this.skip,
-    this.renewWhileSpeakingMs,
     this.lang,
     this.endpointer = const EndpointerOptions(),
     this.openingGuardMs = voiceOpeningGuardMs,
@@ -168,13 +166,6 @@ class ChainedTransport extends VoiceTransport {
   final num fadeOutMs;
   final VoiceStopOn stopOn;
 
-  /// While the agent sounds, a new recording is started this often: how much of that sound an
-  /// utterance can bring along (default: as often as in quiet, every 2000 ms).
-  final num? renewWhileSpeakingMs;
-
-  /// An utterance the host knows to be nobody's (the agent's own voice come back): asked as it
-  /// ends; true, it is not written down and arrives with no words.
-  final bool Function(String utteranceId)? skip;
   final String? lang;
 
   /// When an utterance ends.
@@ -245,6 +236,11 @@ class ChainedTransport extends VoiceTransport {
   /// cannot be had again.
   Future<void> mute(bool on) => _running.mute(on);
 
+  /// Stand by, or stop standing by: the detector goes on, and nothing of what it hears is taken for
+  /// an utterance, recorded or kept. An utterance under way is dropped; what was recorded is thrown
+  /// away. Afterwards the recording is a new one, with nothing from before in it.
+  void standBy(bool on) => _session?.standBy(on);
+
   /// [SpeechQueue.duck]: turn what is said down to this part of its volume (1: back up).
   void duck(double to) => _session?.queue.duck(to);
 
@@ -272,6 +268,7 @@ class _Listening {
   var ids = 0;
   var held = false;
   var muted = false;
+  var standing = false;
   _Turn? turn;
   late var openingGuard = OpeningGuard(o.openingGuardMs);
 
@@ -495,6 +492,15 @@ class _Listening {
     await Future.wait([for (final channel in channels) channel.unmute()], eagerError: true);
   }
 
+  void standBy(bool on) {
+    if (closed || on == standing) return;
+    standing = on;
+    for (final channel in channels) {
+      channel.standBy(on);
+    }
+    if (on) queue.kick();
+  }
+
   void interrupt(bool fade) {
     waiting.clear();
     stopTurn();
@@ -556,8 +562,7 @@ class _Channel {
   void roll(num at) {
     final last = takes.lastOrNull;
     final time = now();
-    final renew = (l.queue.speaking ? l.o.renewWhileSpeakingMs : null) ?? _renewMs;
-    if (last == null || time - last.asked >= renew || (time >= clean && last.asked < clean)) {
+    if (last == null || time - last.asked >= _renewMs || (time >= clean && last.asked < clean)) {
       start();
     }
     final enough = takes.lastIndexWhere((t) => t.has(at));
@@ -632,12 +637,11 @@ class _Channel {
     final confirm = u.over && !u.bargedIn && goesOn && u.doubted;
     // By words, what may be spoken over is written down too: only a click or an "uh" is not.
     final ignored =
-        (l.o.skip?.call(u.id) ?? false) ||
-        (!confirm &&
-            u.over &&
-            !u.bargedIn &&
-            goesOn &&
-            ((l.queue.interruptible && !l.byWords) || durationMs < l.o.bargeInMs));
+        !confirm &&
+        u.over &&
+        !u.bargedIn &&
+        goesOn &&
+        ((l.queue.interruptible && !l.byWords) || durationMs < l.o.bargeInMs);
     // The recording began after the words did, or too close to tell.
     final clipped = !(take?.has(u.at) ?? false);
     final heardOver = u.under.join(' ');
@@ -671,7 +675,7 @@ class _Channel {
   }
 
   void push(VoiceFrame frame) {
-    if (l.closed || l.muted) return;
+    if (l.closed || l.muted || l.standing) return;
     // The first words come back before the echo canceller has settled: not speech.
     if (source == VoiceSource.owner && l.openingGuard.covers(frame.ms, l.queue.speaking)) {
       frame = VoiceFrame(
@@ -707,21 +711,35 @@ class _Channel {
   /// Nothing heard before [until] may be read with an utterance that begins after it.
   void forget(num until) => clean = math.max(clean, until);
 
-  void mute() {
+  /// Drop the utterance under way and every recording.
+  void _clear() {
     if (utterance case final u?) l.talking.remove(u.id);
     utterance = null;
     endpointer = Endpointer(l.o.endpointer);
     drop([...takes]);
+  }
+
+  void mute() {
+    _clear();
     if (input.detector case final PausableVoiceDetector detector) detector.pause();
   }
 
   Future<void> unmute() async {
     if (input.detector case final PausableVoiceDetector detector) await detector.resume();
-    // Closed again, or for good, while the microphone was asked for.
-    if (l.muted || l.closed || takes.isNotEmpty) return;
+    // Closed again, or for good, while the microphone was asked for; or it stands by.
+    if (l.muted || l.closed || l.standing || takes.isNotEmpty) return;
     clean = now();
     start();
     await takes.last.recording;
+  }
+
+  void standBy(bool on) {
+    if (on) return _clear();
+    endpointer = Endpointer(l.o.endpointer);
+    // Closed: [unmute] starts the recording.
+    if (l.muted || takes.isNotEmpty || !opened) return;
+    clean = now();
+    start();
   }
 
   Future<void> open() async {

@@ -7,9 +7,9 @@
 // delay found (`maxLagMs` at most) and how loud the echo comes back learned from it, or no echo at
 // all, proven by a microphone that stayed quiet for longer than any loudspeaker is late
 // (`longestDelayMs`) after the reference sounded. The proof is for one reading, and ends the
-// moment something follows the reference. Sound it cannot account for, for `lostMs`, and it says so
-// (`lost`). Acoustics can still be wrong: whoever uses the gate turns the reference down and asks
-// whether the microphone followed (`probe`), and checks the words.
+// moment something follows the reference. Acoustics can still be wrong: whoever uses the gate turns
+// the reference down and asks whether the microphone followed (`probe`), and may only STOP the
+// reading on the gate's word - nothing heard while it sounds is to be taken for the person's words.
 //
 // agent-web-ui's `voice/echo-gate.ts` is the same, line by line: change them together.
 
@@ -28,7 +28,7 @@ const echoGateMaxLagMs = 600;
 /// that stayed quiet this long after the reference sounded says that there is no echo.
 const echoGateLongestDelayMs = 2500;
 
-/// So much of the reference must have sounded before that quiet.
+/// So much of the reference (loud, in all) must have sounded before that quiet.
 const echoGateProofMs = 500;
 
 /// The stretch that says whether sound follows the reference at some delay.
@@ -36,9 +36,6 @@ const echoGateFollowMs = 1000;
 
 /// This alike over that stretch, it follows it.
 const echoGateFollowCorrelation = 0.9;
-
-/// So much sound that nothing explains, while the reference plays, and the gate gives up.
-const echoGateLostMs = 4000;
 
 /// The stretch of the two envelopes the delay is found in.
 const echoGateLagWindowMs = 2000;
@@ -106,20 +103,14 @@ const echoGateProbeMs = 200;
 /// ...and on this much at most; then it cannot be told.
 const echoGateProbeMostMs = 1000;
 
-/// Less alike than this at every delay, a stretch of sound is not the reference ([EchoGate.apart]).
-const echoGateApartCorrelation = 0.8;
-
-/// The shortest stretch that says so.
-const echoGateApartMs = 600;
-
-/// `bargeIn: auto`: how often its voice may turn out to be the reading before the microphone is
-/// closed over readings for the rest of the session.
+/// `bargeIn: auto`: how often a reading may be turned down for what then proves to be the reading
+/// itself before the microphone is closed over readings for the rest of the session.
 const echoGateStrikes = 2;
 
 /// A strike is forgotten after this many readings in a row without one.
 const echoGateStrikeReadings = 3;
 
-/// `bargeIn: auto`: the volume of a reading while what was heard over it is being recognised.
+/// `bargeIn: auto`: the volume of a reading while the gate looks whether the microphone follows.
 const echoGateDuckVolume = 0.25;
 
 /// Digital silence (nothing captured yet) says nothing of the room.
@@ -129,6 +120,14 @@ const _noiseWindows = 8;
 
 /// The delay is looked for again every this many frames.
 const _lagEvery = 5;
+
+/// A delay later than any taken is believed once it was found so many times in a row, on a
+/// reference that sounded for so long where it is compared: where a voice much louder than the
+/// echo begins, the beginning of a reading looks like it at some delay for a moment.
+const _laterSearches = 3;
+
+/// The delay is looked for on a reference that sounded for this long.
+const _searchSoundMs = 500;
 
 /// How fast the learned echo goes up and down, per frame.
 const _up = 0.3;
@@ -140,7 +139,7 @@ const _gapMs = 100;
 /// What the room and a loudspeaker add after a delay before the reference is gone.
 const _decayMs = 200;
 
-/// A proof and a probe go by a reference that is this far above silence, dB.
+/// A proof goes by a reference that is this far above silence, dB.
 const _loudRefDb = 20;
 
 /// Of the sound before a probe, what is this recent.
@@ -154,7 +153,6 @@ class EchoGateOptions {
   const EchoGateOptions({
     this.maxLagMs = echoGateMaxLagMs,
     this.longestDelayMs = echoGateLongestDelayMs,
-    this.lostMs = echoGateLostMs,
     this.lagWindowMs = echoGateLagWindowMs,
     this.lockCorrelation = echoGateLockCorrelation,
     this.lagStep = echoGateLagStep,
@@ -179,7 +177,6 @@ class EchoGateOptions {
 
   final num maxLagMs;
   final num longestDelayMs;
-  final num lostMs;
   final num lagWindowMs;
   final num lockCorrelation;
   final num lagStep;
@@ -378,6 +375,10 @@ class EchoGate {
   num? _lastAt;
   var _frames = 0;
 
+  /// A later delay than any taken: where it was found, and how many searches in a row.
+  var _laterAt = 0;
+  var _later = 0;
+
   /// The delay, in frames.
   int? _lag;
   num _frameMs = echoGateFrameMs;
@@ -411,12 +412,6 @@ class EchoGate {
   /// What is heard follows the reference at a delay that is not the one accounted for.
   var _follows = false;
 
-  /// Sound that nothing explains, in all.
-  num _unexplained = 0;
-
-  /// When the reference last sounded, or may have.
-  num _playedAt = double.negativeInfinity;
-
   /// Frames since some were missing, or were not known.
   num _since = double.infinity;
 
@@ -434,14 +429,16 @@ class EchoGate {
   /// The echo can be accounted for: found and learned, or proven not to be there.
   bool get sure => _known || _proven != null;
 
-  /// Too much sound that nothing explains: do not go by this gate any more.
-  bool get lost => _unexplained >= options.lostMs;
-
-  /// How long after the reference is gone its echo may still come, in ms.
+  /// How long after the reference is gone its echo may still come, in ms: 0 where it was proven
+  /// that nothing comes back, as long as the latest loudspeaker takes where nothing is known.
   num get tailMs {
-    final late = sure ? (_lag ?? _count(options.maxLagMs)) * _frameMs : options.longestDelayMs;
+    if (!_known && _proven != null) return 0;
+    final late = _known ? _lag! * _frameMs : options.longestDelayMs;
     return late + _count(options.jitterMs) * _frameMs + _decayMs;
   }
+
+  /// A probe is under way: it has not told, and has not given up.
+  bool get probing => _probing != null;
 
   /// What the probe told; null: nothing yet, or it cannot be told.
   EchoGateProbe? get probed => _probed;
@@ -450,14 +447,15 @@ class EchoGate {
 
   int _count(num length) => (length / _frameMs).round();
 
-  /// How alike the microphone from [from] to [to] and the reference [shift] frames earlier were.
-  double _alikeIn(int shift, int from, int to) {
-    final first = math.max(shift, from);
-    final n = to - first;
-    if (n < (to - from) / 2 || n < 2) return 0;
+  /// How alike the microphone over the last [length] frames and the reference [shift] frames
+  /// earlier were.
+  double _alike(int shift, int length) {
+    final from = math.max(shift, _heard.length - length);
+    final n = _heard.length - from;
+    if (n < length / 2 || n < 2) return 0;
     var mx = 0.0;
     var my = 0.0;
-    for (var i = first; i < to; i++) {
+    for (var i = from; i < _heard.length; i++) {
       mx += _heard[i].loud;
       my += _heard[i - shift].played;
     }
@@ -466,7 +464,7 @@ class EchoGate {
     var xy = 0.0;
     var xx = 0.0;
     var yy = 0.0;
-    for (var i = first; i < to; i++) {
+    for (var i = from; i < _heard.length; i++) {
       final x = _heard[i].loud - mx;
       final y = _heard[i - shift].played - my;
       xy += x * y;
@@ -476,9 +474,6 @@ class EchoGate {
     // Something that hardly moves says nothing of being alike.
     return xx == 0 || yy == 0 || yy < options.steady * n * my * my ? 0 : xy / math.sqrt(xx * yy);
   }
-
-  /// The same over the last [length] frames.
-  double _alike(int shift, int length) => _alikeIn(shift, _heard.length - length, _heard.length);
 
   /// The loudest of the reference in each band between [first] and [last] frames ago.
   List<double> _playedBetween(int first, int last) {
@@ -509,7 +504,16 @@ class EchoGate {
     _unvoiced = double.infinity;
     _proven = null;
     _probing = null;
-    _since = _fresh = 0;
+    _since = _fresh = _later = 0;
+  }
+
+  /// For how many of the last [length] frames the reference sounded [shift] frames before them.
+  int _soundedBefore(int shift, int length) {
+    var n = 0;
+    for (var i = math.max(shift, _heard.length - length); i < _heard.length; i++) {
+      if (_heard[i - shift].level > options.silentDb) n++;
+    }
+    return n;
   }
 
   /// Another reading begins: that there is no echo is to be proven anew.
@@ -589,6 +593,8 @@ class EchoGate {
     final pair = _add(after, _heard.length - 1, lag, jitter);
     if (pair.ref > _powerOf(options.silentDb)) probe.pairs.add(pair);
     if (_louder) probe.still += _frameMs;
+    // With nothing to compare with it can never tell.
+    if (after.frames >= _count(echoGateProbeMostMs) && before.frames == 0) _probing = null;
     if (after.frames < _count(echoGateProbeMs) || before.frames == 0) return;
     final micBefore = _total(before.mic) / before.frames;
     final micAfter = _total(after.mic) / after.frames;
@@ -616,28 +622,6 @@ class EchoGate {
     }
   }
 
-  /// Whether what has sounded since [at] cannot be the reference come back.
-  bool apart(num at) {
-    final gone = _playedAt + tailMs;
-    var first = -1;
-    var last = -1;
-    num after = 0;
-    for (var i = 0; i < _heard.length; i++) {
-      final f = _heard[i];
-      if (f.at < at || !f.sound) continue;
-      if (first < 0) first = i;
-      last = i;
-      if (f.at > gone) after += _frameMs;
-    }
-    // Still sounding when the reference is long gone.
-    if (after >= _stillMs) return true;
-    if (first < 0 || (last + 1 - first) * _frameMs < echoGateApartMs) return false;
-    for (var shift = 0; shift <= _count(options.longestDelayMs); shift++) {
-      if (_alikeIn(shift, first, last + 1) >= echoGateApartCorrelation) return false;
-    }
-    return true;
-  }
-
   EchoGateVerdict push(EchoGateFrame frame) {
     final o = options;
     final margin = _powerOf(o.marginDb);
@@ -650,7 +634,6 @@ class EchoGate {
     if (frame.unknown) {
       // Nothing is known of what is in it, nor of what follows from it.
       _forget();
-      _playedAt = frame.at;
       return EchoGateVerdict.silence;
     }
     _frames++;
@@ -673,7 +656,6 @@ class EchoGate {
       playing > o.silentDb ? math.sqrt(_total(ref)) : 0,
     );
     _heard.add(entry);
-    if (playing > o.silentDb) _playedAt = frame.at;
     final kept = _count(math.max(o.lagWindowMs, math.max(echoGateFollowMs, echoGateProofMs * 2)));
     if (_heard.length > kept + longest + jitter + 1) _heard.removeAt(0);
 
@@ -719,11 +701,7 @@ class EchoGate {
     _unvoiced = _speaking ? 0 : _unvoiced + ms;
     if (played && _frames % _lagEvery == 0 && (_lag == null || _unvoiced >= o.lagWindowMs)) {
       final window = _count(o.lagWindowMs);
-      var sounding = 0;
-      for (var i = math.max(0, _heard.length - window); i < _heard.length; i++) {
-        if (_heard[i].level > o.silentDb) sounding++;
-      }
-      if (sounding >= _count(500)) {
+      if (_soundedBefore(0, window) >= _count(_searchSoundMs)) {
         var best = 0;
         var most = -1.0;
         // As far as any loudspeaker is late: a delay beyond `maxLag` is not to be taken for a
@@ -736,17 +714,25 @@ class EchoGate {
           }
         }
         if (best <= maxLag + jitter) {
+          _later = 0;
           if (most >= o.lockCorrelation &&
               (_lag == null || most > _alike(_lag!, window) + o.lagStep)) {
             _lag = best;
           }
         }
-        // Surely later than it takes: the delay known is not so any more. (A person's voice
-        // looks a little like the reference at some delay, never this much.)
+        // Surely later than it takes, and again and again: the delay known is not so any more.
         else if (_lag != null &&
             most >= echoGateFollowCorrelation &&
-            most > _alike(_lag!, window) + o.lagStep) {
-          _lag = null;
+            most > _alike(_lag!, window) + o.lagStep &&
+            _soundedBefore(best, window) >= _count(_searchSoundMs)) {
+          _later = _later > 0 && (best - _laterAt).abs() <= jitter ? _later + 1 : 1;
+          _laterAt = best;
+          if (_later >= _laterSearches) {
+            _lag = null;
+            _later = 0;
+          }
+        } else {
+          _later = 0;
         }
       }
     }
@@ -851,31 +837,32 @@ class EchoGate {
     // ── no echo at all? ──
     // Quiet for longer than any loudspeaker is late, and the reference sounded before that: it
     // would have been heard. So a headset, which lets nothing back, is accounted for too.
-    final proof = _count(echoGateProofMs);
-    final quiet = longest + proof;
-    if (_proven == null &&
-        math.min(_fresh, _heard.length) >= quiet &&
-        _heard.skip(_heard.length - quiet).every((f) => f.mic < noiseDb + o.noiseMarginDb) &&
-        _heard
-                    .sublist(_heard.length - quiet, _heard.length - longest)
-                    .where((f) => f.level > o.silentDb + _loudRefDb)
-                    .length *
-                2 >=
-            proof) {
-      final early = _playedBetween(longest, quiet - 1);
-      _proven = [
-        for (final b in _bands)
-          _dbOf(early[b]) <= o.silentDb + _loudRefDb
-              ? null
-              : noise[b] + o.noiseMarginDb - _dbOf(early[b]),
-      ];
-    }
-
-    // ── or nothing of it ──
-    if (_known || _proven != null) {
-      _unexplained = 0;
-    } else if (sound && playing > o.silentDb) {
-      _unexplained += ms;
+    if (_proven == null) {
+      final heard = math.min(_fresh.toInt(), _heard.length);
+      var quiet = 0;
+      while (quiet < heard && _heard[_heard.length - 1 - quiet].mic < noiseDb + o.noiseMarginDb) {
+        quiet++;
+      }
+      // The loud frames of the reference that are old enough to have come back by now.
+      var loud = 0;
+      for (var ago = longest; ago < quiet; ago++) {
+        if (_heard[_heard.length - 1 - ago].level > o.silentDb + _loudRefDb) loud++;
+      }
+      if (loud >= _count(echoGateProofMs)) {
+        final early = _playedBetween(longest, quiet - 1);
+        _proven = [
+          for (final b in _bands)
+            _dbOf(early[b]) <= o.silentDb + _loudRefDb
+                ? null
+                : noise[b] + o.noiseMarginDb - _dbOf(early[b]),
+        ];
+        // A delay found before was of something else, or of another way the sound went.
+        _lag = null;
+        _learned = _sureOver = 0;
+        for (final b in _bands) {
+          _coupling[b] = null;
+        }
+      }
     }
 
     // ── for long enough, and a voice ──

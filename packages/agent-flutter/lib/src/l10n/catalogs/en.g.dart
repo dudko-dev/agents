@@ -549,7 +549,7 @@ const Map<String, Object> catalogEn = {
   'turns.leadBargeIn':
       'Hands-free: after a pause, what you said goes to the chat as a message, and the answer is read aloud. Speak to interrupt the reading, then say “finish reading” to hear the rest. While the assistant works, the microphone is closed.',
   'turns.leadAutoBargeIn':
-      'Hands-free: after a pause, what you said goes to the chat as a message, and the answer is read aloud. Speak to interrupt the reading where your voice can be told from its own; elsewhere the stop button ends it. Then say “finish reading” to hear the rest. While the assistant works, the microphone is closed.',
+      'Hands-free: after a pause, what you said goes to the chat as a message, and the answer is read aloud. Where your voice can be told from the reading, say anything to stop it, then speak once it listens: what you say over it is not sent. Elsewhere the stop button ends it. Say “finish reading” to hear the rest. While the assistant works, the microphone is closed.',
   'turns.engines': 'Recognition: {recognition} · Voice: {voice}',
   'turns.settings': 'Change in settings',
   'turns.autopilotWarning': 'Autopilot will be on for this mode',
@@ -559,7 +559,9 @@ const Map<String, Object> catalogEn = {
   'turns.working': 'The agent is working',
   'turns.reading': 'Reading the answer',
   'turns.readingOn': 'Reading on',
+  'turns.settling': 'One moment…',
   'turns.hintListening': 'Speak. I send it after a pause',
+  'turns.hintSettling': 'Speak once I am listening',
   'turns.hintUnfinished': 'Say “finish reading” to hear the rest',
   'turns.hintWorking': 'The microphone is closed until the answer',
   'turns.hintCard': 'Answer in the card above',
@@ -567,6 +569,7 @@ const Map<String, Object> catalogEn = {
   'turns.hintAsking': 'Or press in the card',
   'turns.hintReading': 'Press stop to interrupt',
   'turns.hintReadingBargeIn': 'Speak to interrupt',
+  'turns.hintReadingStop': 'Say anything to stop, then speak',
   'turns.hintReadingFallback': 'It heard itself. Press stop to interrupt',
   'turns.hintResumed': 'Heard “finish reading”',
   'turns.problemTranscribe': 'I did not make that out. Say it again',

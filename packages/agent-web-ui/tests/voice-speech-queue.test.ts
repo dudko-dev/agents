@@ -399,4 +399,24 @@ test('duck: an element that keeps its volume is left alone', async () => {
   await audio.element.play()
   queue.duck(0.25)
   assert.equal(queue.sounding!.volume, 1)
+  assert.equal(queue.duckable, false, 'and it is not claimed to be turned down')
+})
+
+test('sounding: nothing to tell before the sentence has begun, nor while it is paused', async () => {
+  const { audio, queue } = setup()
+  // Asked to play, and not yet heard.
+  let begin = () => {}
+  audio.element.play = () => {
+    audio.element.paused = false
+    return new Promise<void>((resolve) => (begin = resolve))
+  }
+  queue.enqueue('One two three.')
+  await settled()
+  assert.equal(audio.element.paused, false)
+  assert.equal(queue.sounding, undefined, 'not begun')
+  begin()
+  await settled()
+  assert.ok(queue.sounding)
+  audio.element.paused = true
+  assert.equal(queue.sounding, undefined, 'paused')
 })

@@ -749,7 +749,7 @@ const Map<String, Object> catalogRo = {
   'turns.leadBargeIn':
       'Fără mâini: după o pauză, ce ați spus ajunge în chat ca mesaj, iar răspunsul este citit cu voce tare. Vorbiți ca să întrerupeți citirea, apoi spuneți „citește până la capăt”. Cât timp asistentul lucrează, microfonul este închis.',
   'turns.leadAutoBargeIn':
-      'Fără mâini: după o pauză, ce ați spus ajunge în chat ca mesaj, iar răspunsul este citit cu voce tare. Vorbiți ca să întrerupeți citirea acolo unde vocea dumneavoastră poate fi deosebită de a sa; în rest o oprește butonul de oprire. Apoi spuneți „citește până la capăt” ca să auziți restul. Cât timp asistentul lucrează, microfonul este închis.',
+      'Fără mâini: după o pauză, ce ați spus ajunge în chat ca mesaj, iar răspunsul este citit cu voce tare. Acolo unde vocea dumneavoastră poate fi deosebită de citire, spuneți orice ca s-o opriți și vorbiți când ascultă din nou: ce spuneți peste citire nu se trimite. În rest o oprește butonul de oprire. Spuneți „citește până la capăt” ca să auziți restul. Cât timp asistentul lucrează, microfonul este închis.',
   'turns.engines': 'Recunoaștere: {recognition} · Voce: {voice}',
   'turns.settings': 'Modificați în setări',
   'turns.autopilotWarning': 'Pilotul automat va fi activ în acest mod',
@@ -759,7 +759,9 @@ const Map<String, Object> catalogRo = {
   'turns.working': 'Agentul lucrează',
   'turns.reading': 'Citesc răspunsul',
   'turns.readingOn': 'Citesc mai departe',
+  'turns.settling': 'O clipă…',
   'turns.hintListening': 'Vorbiți; trimit după o pauză',
+  'turns.hintSettling': 'Vorbiți când ascult',
   'turns.hintUnfinished': 'Spuneți „citește până la capăt” pentru rest',
   'turns.hintWorking': 'Microfonul este închis până la răspuns',
   'turns.hintCard': 'Răspundeți în cardul de mai sus',
@@ -767,6 +769,7 @@ const Map<String, Object> catalogRo = {
   'turns.hintAsking': 'Sau apăsați în card',
   'turns.hintReading': 'Apăsați oprire ca să întrerupeți',
   'turns.hintReadingBargeIn': 'Vorbiți ca să întrerupeți',
+  'turns.hintReadingStop': 'Spuneți orice ca să mă opresc, apoi vorbiți',
   'turns.hintReadingFallback': 'S-a auzit pe sine. Apăsați oprire ca să întrerupeți',
   'turns.hintResumed': 'Am auzit „citește până la capăt”',
   'turns.problemTranscribe': 'Nu am înțeles. Repetați',

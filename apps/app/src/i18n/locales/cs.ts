@@ -555,7 +555,7 @@ const cs: Catalog = {
   'talk.bargeInOffHint': 'Při čtení odpovědi je mikrofon vypnutý. Čtení ukončí tlačítko stop.',
   'talk.bargeInAuto': 'Chytře',
   'talk.bargeInAutoHint':
-    'Váš hlas zastaví čtení, když ho aplikace dokáže odlišit od čtené odpovědi. U některých hlasů, například hlasů tohoto zařízení, to nedokáže: mikrofon pak zůstane vypnutý.',
+    'Řekněte cokoli, čtení se zastaví, a mluvte, až aplikace začne poslouchat: co řeknete přes čtení, se neodesílá. U některých hlasů, například hlasů tohoto zařízení, nedokáže váš hlas od čtení odlišit: mikrofon pak zůstane vypnutý.',
   'talk.bargeInAlways': 'Vždy',
   'talk.bargeInAlwaysHint': 'Se sluchátky. Z reproduktoru asistent slyší sám sebe.',
   'talk.tasks': 'Více věcí najednou',

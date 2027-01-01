@@ -775,7 +775,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.leadBargeIn':
     'Bez rąk: po pauzie to, co powiesz, trafia do czatu jako wiadomość, a odpowiedź jest czytana na głos. Przerwij czytanie, mówiąc, a potem powiedz „doczytaj”. Gdy asystent pracuje, mikrofon jest wyłączony.',
   'turns.leadAutoBargeIn':
-    'Bez rąk: po pauzie to, co powiesz, trafia do czatu jako wiadomość, a odpowiedź jest czytana na głos. Przerwij czytanie, mówiąc, tam, gdzie twój głos da się odróżnić od głosu czytającego; gdzie indziej kończy je przycisk stop. Potem powiedz „doczytaj”, aby usłyszeć resztę. Gdy asystent pracuje, mikrofon jest wyłączony.',
+    'Bez rąk: po pauzie to, co powiesz, trafia do czatu jako wiadomość, a odpowiedź jest czytana na głos. Tam, gdzie twój głos da się odróżnić od czytania, powiedz cokolwiek, aby je przerwać, i mów, gdy zacznie słuchać: to, co powiesz w trakcie czytania, nie jest wysyłane. Gdzie indziej kończy je przycisk stop. Powiedz „doczytaj”, aby usłyszeć resztę. Gdy asystent pracuje, mikrofon jest wyłączony.',
   'turns.engines': 'Rozpoznawanie: {recognition} · Głos: {voice}',
   'turns.settings': 'Zmień w ustawieniach',
   'turns.autopilotWarning': 'W tym trybie włączy się autopilot',
@@ -785,7 +785,9 @@ export const catalog: AgentLabelCatalog = {
   'turns.working': 'Agent pracuje',
   'turns.reading': 'Czytam odpowiedź',
   'turns.readingOn': 'Czytam dalej',
+  'turns.settling': 'Chwileczkę…',
   'turns.hintListening': 'Mów – wyślę po pauzie',
+  'turns.hintSettling': 'Mów, gdy zacznę słuchać',
   'turns.hintUnfinished': 'Powiedz „doczytaj”, aby usłyszeć resztę',
   'turns.hintWorking': 'Mikrofon jest wyłączony do czasu odpowiedzi',
   'turns.hintCard': 'Odpowiedz na karcie powyżej',
@@ -793,6 +795,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintAsking': 'Albo naciśnij na karcie',
   'turns.hintReading': 'Naciśnij stop, aby przerwać',
   'turns.hintReadingBargeIn': 'Odezwij się, aby przerwać',
+  'turns.hintReadingStop': 'Powiedz cokolwiek, by przerwać, potem mów',
   'turns.hintReadingFallback': 'Usłyszał sam siebie. Naciśnij stop, aby przerwać',
   'turns.hintResumed': 'Usłyszałem „doczytaj”',
   'turns.problemTranscribe': 'Nie zrozumiałem. Powtórz',

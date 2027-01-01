@@ -568,7 +568,7 @@ export const en = {
     'The microphone is closed while an answer is read. The stop button ends the reading.',
   'talk.bargeInAuto': 'Smart',
   'talk.bargeInAutoHint':
-    'Your voice stops the reading when the app can tell it apart from the answer being read. With some voices, such as this device’s own, it cannot: the microphone then stays closed.',
+    'Say anything to stop the reading, then speak once it listens: what you say over the reading is not sent. With some voices, such as this device’s own, your voice cannot be told from the reading, and the microphone stays closed.',
   'talk.bargeInAlways': 'Always',
   'talk.bargeInAlwaysHint': 'With headphones. On a loudspeaker the assistant hears itself.',
   'talk.tasks': 'Several things at once',

@@ -563,7 +563,7 @@ const ca: Catalog = {
     'El micròfon està tancat mentre es llegeix una resposta. El botó d’aturar acaba la lectura.',
   'talk.bargeInAuto': 'Intel·ligent',
   'talk.bargeInAutoHint':
-    'La vostra veu atura la lectura quan l’aplicació la pot distingir de la resposta que es llegeix. Amb algunes veus, com les del dispositiu, no pot: llavors el micròfon es manté tancat.',
+    'Digueu qualsevol cosa per aturar la lectura i parleu quan l’aplicació torni a escoltar: el que digueu per damunt de la lectura no s’envia. Amb algunes veus, com les del dispositiu, no pot distingir la vostra veu de la lectura: llavors el micròfon es manté tancat.',
   'talk.bargeInAlways': 'Sempre',
   'talk.bargeInAlwaysHint': 'Amb auriculars. Per l’altaveu, l’assistent se sent a si mateix.',
   'talk.tasks': 'Diverses coses alhora',

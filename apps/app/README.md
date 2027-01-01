@@ -1063,14 +1063,15 @@ and what reads.
   button ends the reading, and it listens.
 - **Interrupt the reading by voice** (Settings → Voice) has three choices:
   - **Off** (the default): the microphone is closed over a reading.
-  - **Smart**: the microphone stays open and what is heard is compared with what is played. Your
-    voice turns the reading down, and it stops once your words are recognised. What cannot be told
-    from the reading's own echo is not taken for you, so in headphones the first few seconds of each
-    reading do not hear you, and there it takes about a second of speech (or "stop"). When the
-    echo cannot be told apart, the microphone is closed over readings until you switch the mode off,
-    and the screen says so. It needs a provider's or a server's voice and a volume the app can turn
-    down: with this device's own voices (the system's, or a downloaded one) and in a browser on
-    iOS it is exactly as Off. A loud or distorting loudspeaker can still defeat it: then use Off.
+  - **Smart**: say anything to stop the reading, then speak. What you say over the reading only
+    stops it and is not sent: say your request once it shows "Listening" (about two seconds after
+    you fall silent, a few seconds after a very short reading). It takes about a second of speech,
+    and in headphones the first few seconds of each reading do not hear you. If the app twice finds
+    that what made it turn a reading down was the reading itself, the microphone is closed over
+    readings until you switch the mode off, and the screen says so. It needs a provider's or a
+    server's voice and a volume the app can turn down: with this device's own voices (the
+    system's, or a downloaded one) and in a browser on iOS it is exactly as Off. Another voice or a
+    loud noise can stop a reading: then use Off.
   - **Always**, for headphones: your words stop the reading, and the words being read are taken for
     their echo and dropped.
 - A reading you stop keeps the whole answer: a mark says where you stopped listening, and **Finish

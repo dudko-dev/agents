@@ -766,7 +766,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.leadBargeIn':
     'Bez rukou: po pauze se to, co řeknete, odešle do chatu jako zpráva a odpověď se přečte nahlas. Čtení přerušíte hlasem a pak řeknete „dočti“. Když asistent pracuje, mikrofon je vypnutý.',
   'turns.leadAutoBargeIn':
-    'Bez rukou: po pauze se to, co řeknete, odešle do chatu jako zpráva a odpověď se přečte nahlas. Čtení přerušíte hlasem tam, kde lze váš hlas odlišit od hlasu čtení; jinak ho ukončí tlačítko stop. Pak řekněte „dočti“ a uslyšíte zbytek. Když asistent pracuje, mikrofon je vypnutý.',
+    'Bez rukou: po pauze se to, co řeknete, odešle do chatu jako zpráva a odpověď se přečte nahlas. Tam, kde lze váš hlas odlišit od čtení, řekněte cokoli, čtení se zastaví, a mluvte, až začnu poslouchat: co řeknete přes čtení, se neodesílá. Jinak ho ukončí tlačítko stop. Řekněte „dočti“ a uslyšíte zbytek. Když asistent pracuje, mikrofon je vypnutý.',
   'turns.engines': 'Rozpoznávání: {recognition} · Hlas: {voice}',
   'turns.settings': 'Změnit v nastavení',
   'turns.autopilotWarning': 'V tomto režimu bude zapnutý autopilot',
@@ -776,7 +776,9 @@ export const catalog: AgentLabelCatalog = {
   'turns.working': 'Agent pracuje',
   'turns.reading': 'Čtu odpověď',
   'turns.readingOn': 'Čtu dál',
+  'turns.settling': 'Okamžik…',
   'turns.hintListening': 'Mluvte – po pauze odešlu',
+  'turns.hintSettling': 'Mluvte, až budu poslouchat',
   'turns.hintUnfinished': 'Řekněte „dočti“ a uslyšíte zbytek',
   'turns.hintWorking': 'Mikrofon je vypnutý, dokud nepřijde odpověď',
   'turns.hintCard': 'Odpovězte v kartě výše',
@@ -784,6 +786,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintAsking': 'Nebo klepněte v kartě',
   'turns.hintReading': 'Přerušíte mě tlačítkem stop',
   'turns.hintReadingBargeIn': 'Přerušíte mě hlasem',
+  'turns.hintReadingStop': 'Řekněte cokoli a přestanu, pak mluvte',
   'turns.hintReadingFallback': 'Slyšel sám sebe. Přerušíte mě tlačítkem stop',
   'turns.hintResumed': 'Slyšel jsem „dočti“',
   'turns.problemTranscribe': 'Nerozuměl jsem. Zopakujte to',

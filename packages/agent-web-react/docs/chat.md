@@ -623,8 +623,8 @@ the stop button ends the reading and the mode listens. The answer's text stays w
 here" marks where it stopped, and "Finish reading" (or saying it) reads on from there. Where it
 stopped goes to the model with your next message. The hook's `bargeIn` lets your voice stop a
 reading: `'auto'` where the reading's own audio can be compared with what the microphone hears
-(also over a loudspeaker), `'confirmed'` by your words, for headphones, `'instant'` as soon as you
-speak. An approval is the ordinary card, which a spoken yes (allow once) or no (decline) also
+(also over a loudspeaker; it only stops the reading), `'confirmed'` by your words, for headphones,
+`'instant'` as soon as you speak. An approval is the ordinary card, which a spoken yes (allow once) or no (decline) also
 answers; "always allow" takes a press. Tapping the message box pauses the mode until you send or
 press Continue. The screen is kept on where the browser can (`navigator.wakeLock`).
 
@@ -681,9 +681,10 @@ A phrase that means "finish reading" or "stop", and a yes or no to an approval, 
 the chat's decision model when it has one (`chat.decide`); without one, by the yes, no and stop
 phrases alone. With the microphone open over loudspeakers the voice reaches it, and a recognizer
 may turn the echo into words that were never said. So the microphone is closed over a reading by
-default. `bargeIn: 'auto'` opens it and takes the reading itself as the reference: it needs a voice
-whose audio can be decoded (`synthesize`, not a browser voice, `speak`) and is exactly `'off'`
-without one. `bargeIn: 'confirmed'` is for headphones. The mode's options of `'auto'` (`echoGate`)
+default. `bargeIn: 'auto'` listens over it and takes the reading itself as the reference: a voice
+over the reading stops it and no more - nothing said over it is sent, and the request is said once
+the face says it listens. It needs a voice whose audio can be decoded (`synthesize`, not a browser
+voice, `speak`) and is exactly `'off'` without one. `bargeIn: 'confirmed'` is for headphones. The mode's options of `'auto'` (`echoGate`)
 are in the [engine's manual](https://github.com/dudko-dev/agents/blob/main/packages/agent-web-ui/README.md#voice-turn-by-turn).
 
 The face draws three shapes: bars from the microphone's level while it listens, flowing lines while

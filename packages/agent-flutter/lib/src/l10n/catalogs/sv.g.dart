@@ -705,7 +705,7 @@ const Map<String, Object> catalogSv = {
   'turns.leadBargeIn':
       'Handsfree: efter en paus går det du sagt till chatten som ett meddelande och svaret läses upp. Prata för att avbryta uppläsningen och säg sedan ”läs klart”. Medan assistenten arbetar är mikrofonen stängd.',
   'turns.leadAutoBargeIn':
-      'Handsfree: efter en paus går det du sagt till chatten som ett meddelande och svaret läses upp. Prata för att avbryta uppläsningen där din röst kan skiljas från dess egen; annars stoppar stoppknappen den. Säg sedan ”läs klart” för att höra resten. Medan assistenten arbetar är mikrofonen stängd.',
+      'Handsfree: efter en paus går det du sagt till chatten som ett meddelande och svaret läses upp. Där din röst kan skiljas från uppläsningen, säg vad som helst för att stoppa den och prata när det lyssnas: det du säger ovanpå uppläsningen skickas inte. Annars stoppar stoppknappen den. Säg ”läs klart” för att höra resten. Medan assistenten arbetar är mikrofonen stängd.',
   'turns.engines': 'Igenkänning: {recognition} · Röst: {voice}',
   'turns.settings': 'Ändra i inställningarna',
   'turns.autopilotWarning': 'Autopiloten är på i det här läget',
@@ -715,7 +715,9 @@ const Map<String, Object> catalogSv = {
   'turns.working': 'Agenten arbetar',
   'turns.reading': 'Läser upp svaret',
   'turns.readingOn': 'Läser vidare',
+  'turns.settling': 'Ett ögonblick…',
   'turns.hintListening': 'Prata – jag skickar efter en paus',
+  'turns.hintSettling': 'Prata när jag lyssnar',
   'turns.hintUnfinished': 'Säg ”läs klart” för att höra resten',
   'turns.hintWorking': 'Mikrofonen är stängd tills svaret kommer',
   'turns.hintCard': 'Svara i kortet ovanför',
@@ -723,6 +725,7 @@ const Map<String, Object> catalogSv = {
   'turns.hintAsking': 'Eller tryck i kortet',
   'turns.hintReading': 'Tryck på stopp för att avbryta',
   'turns.hintReadingBargeIn': 'Prata för att avbryta',
+  'turns.hintReadingStop': 'Säg vad som helst så slutar jag, prata sedan',
   'turns.hintReadingFallback': 'Den hörde sig själv. Tryck på stopp för att avbryta',
   'turns.hintResumed': 'Hörde ”läs klart”',
   'turns.problemTranscribe': 'Jag uppfattade inte det. Säg igen',

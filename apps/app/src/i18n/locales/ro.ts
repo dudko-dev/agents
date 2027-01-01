@@ -565,7 +565,7 @@ const ro: Catalog = {
     'Microfonul este închis cât timp se citește un răspuns. Butonul de oprire încheie citirea.',
   'talk.bargeInAuto': 'Inteligent',
   'talk.bargeInAutoHint':
-    'Vocea dumneavoastră oprește citirea când aplicația o poate deosebi de răspunsul citit. Cu unele voci, precum cele ale dispozitivului, nu poate: atunci microfonul rămâne închis.',
+    'Spuneți orice ca să opriți citirea și vorbiți când aplicația ascultă din nou: ce spuneți peste citire nu se trimite. Cu unele voci, precum cele ale dispozitivului, nu poate deosebi vocea dumneavoastră de citire: atunci microfonul rămâne închis.',
   'talk.bargeInAlways': 'Mereu',
   'talk.bargeInAlwaysHint': 'Cu căști. Pe difuzor, asistentul se aude pe sine.',
   'talk.tasks': 'Mai multe lucruri deodată',

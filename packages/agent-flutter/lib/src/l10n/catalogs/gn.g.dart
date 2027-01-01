@@ -700,7 +700,7 @@ const Map<String, Object> catalogGn = {
   'turns.leadBargeIn':
       'Po’ỹre: peteĩ kirirĩ rire, ere vaekue oho chat-pe marandúramo ha ñembohovái oñemoñe’ẽ hatã. Eñe’ẽ ombyty hag̃ua moñe’ẽ, upéi ere “emoñe’ẽmba”. Pytyvõhára omba’apo aja, micrófono oñemboty.',
   'turns.leadAutoBargeIn':
-      'Po’ỹre: peteĩ kirirĩ rire, ere vaekue oho chat-pe marandúramo ha ñembohovái oñemoñe’ẽ hatã. Eñe’ẽ ombyty hag̃ua moñe’ẽ ikatuhápe ojekuaa nde ñe’ẽ ha moñe’ẽha ñe’ẽ ojoavyha; ambue hendápe botõ “pyta” omombyta. Upéi ere “emoñe’ẽmba” ehendu hag̃ua hembýva. Pytyvõhára omba’apo aja, micrófono oñemboty.',
+      'Po’ỹre: peteĩ kirirĩ rire, ere vaekue oho chat-pe marandúramo ha ñembohovái oñemoñe’ẽ hatã. Ikatuhápe ojekuaa nde ñe’ẽ moñe’ẽgui, eremíramo jepe emombyta ha eñe’ẽ ohendu jave: ere vaekue moñe’ẽ ári noñemondói. Ambue hendápe botõ “pyta” omombyta. Ere “emoñe’ẽmba” ehendu hag̃ua hembýva. Pytyvõhára omba’apo aja, micrófono oñemboty.',
   'turns.engines': 'Ñe’ẽkuaa: {recognition} · Ñe’ẽ: {voice}',
   'turns.settings': 'Emoambue ñemboheko-pe',
   'turns.autopilotWarning': 'Piloto automático oikóta ko modo-pe',
@@ -710,7 +710,9 @@ const Map<String, Object> catalogGn = {
   'turns.working': 'Agente omba’apo',
   'turns.reading': 'Amoñe’ẽ ñembohovái',
   'turns.readingOn': 'Amoñe’ẽve',
+  'turns.settling': 'Sapy’ami…',
   'turns.hintListening': 'Eñe’ẽ; amondóta peteĩ kirirĩ rire',
+  'turns.hintSettling': 'Eñe’ẽ ahendu jave',
   'turns.hintUnfinished': 'Ere “emoñe’ẽmba” ehendu hag̃ua rembyre',
   'turns.hintWorking': 'Micrófono oñemboty ñembohovái peve',
   'turns.hintCard': 'Embohovái tarjéta yvategua-pe',
@@ -718,6 +720,7 @@ const Map<String, Object> catalogGn = {
   'turns.hintAsking': 'Térã epoko tarjéta-pe',
   'turns.hintReading': 'Ejopy “pyta” ombyty hag̃ua',
   'turns.hintReadingBargeIn': 'Eñe’ẽ ombyty hag̃ua',
+  'turns.hintReadingStop': 'Eremi ombyta hag̃ua, upéi eñe’ẽ',
   'turns.hintReadingFallback': 'Ohendu ijehegui. Ejopy “pyta” ombyty hag̃ua',
   'turns.hintResumed': 'Ahendu “emoñe’ẽmba”',
   'turns.problemTranscribe': 'Nantendéi. Ere jey',

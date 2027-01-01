@@ -288,7 +288,18 @@ test('bargeIn: auto - the start dialog says where the voice interrupts, and the 
         onResume: () => {},
       }),
     )
-  assert.ok(hint({ bargeIn: 'auto' }).includes(L.turns.hintReadingBargeIn))
+  assert.ok(hint({ bargeIn: 'auto' }).includes(L.turns.hintReadingStop))
+  assert.ok(hint({ bargeIn: 'confirmed' }).includes(L.turns.hintReadingBargeIn))
+  assert.ok(hint({ bargeIn: 'instant' }).includes(L.turns.hintReadingBargeIn))
+  // After a reading the microphone does not record at once: the face does not say it listens.
+  const settling = hint({ status: 'listening', reading: undefined, settling: true })
+  assert.ok(settling.includes(L.turns.settling))
+  assert.ok(settling.includes(L.turns.hintSettling))
+  assert.ok(!settling.includes(L.voice.listening))
+  assert.ok(!settling.includes(L.turns.hintListening))
+  const listening = hint({ status: 'listening', reading: undefined })
+  assert.ok(listening.includes(L.voice.listening))
+  assert.ok(listening.includes(L.turns.hintListening))
   assert.ok(hint({ bargeInFallback: true }).includes(L.turns.hintReadingFallback))
   assert.ok(hint({}).includes(L.turns.hintReading))
 })

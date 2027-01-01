@@ -735,7 +735,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.leadBargeIn':
     'Sense mans: després d’una pausa, el que heu dit va al xat com a missatge i la resposta es llegeix en veu alta. Parleu per interrompre la lectura i després digueu «acaba de llegir». Mentre l’assistent treballa, el micròfon està tancat.',
   'turns.leadAutoBargeIn':
-    'Sense mans: després d’una pausa, el que heu dit va al xat com a missatge i la resposta es llegeix en veu alta. Parleu per interrompre la lectura allà on la vostra veu es pot distingir de la seva; altrament l’atura el botó d’aturar. Després digueu «acaba de llegir» per sentir la resta. Mentre l’assistent treballa, el micròfon està tancat.',
+    'Sense mans: després d’una pausa, el que heu dit va al xat com a missatge i la resposta es llegeix en veu alta. Allà on la vostra veu es pot distingir de la lectura, digueu qualsevol cosa per aturar-la i parleu quan torni a escoltar: el que digueu per damunt no s’envia. Altrament l’atura el botó d’aturar. Digueu «acaba de llegir» per sentir la resta. Mentre l’assistent treballa, el micròfon està tancat.',
   'turns.engines': 'Reconeixement: {recognition} · Veu: {voice}',
   'turns.settings': 'Canvia-ho a la configuració',
   'turns.autopilotWarning': 'El pilot automàtic estarà activat en aquest mode',
@@ -745,7 +745,9 @@ export const catalog: AgentLabelCatalog = {
   'turns.working': 'L’agent treballa',
   'turns.reading': 'Llegeixo la resposta',
   'turns.readingOn': 'Continuo llegint',
+  'turns.settling': 'Un moment…',
   'turns.hintListening': 'Parleu; ho envio després d’una pausa',
+  'turns.hintSettling': 'Parleu quan estigui escoltant',
   'turns.hintUnfinished': 'Digueu «acaba de llegir» per sentir la resta',
   'turns.hintWorking': 'El micròfon està tancat fins a la resposta',
   'turns.hintCard': 'Responeu a la targeta de dalt',
@@ -753,6 +755,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintAsking': 'O premeu a la targeta',
   'turns.hintReading': 'Premeu aturar per interrompre',
   'turns.hintReadingBargeIn': 'Parleu per interrompre',
+  'turns.hintReadingStop': 'Digueu alguna cosa per aturar-me i després parleu',
   'turns.hintReadingFallback': 'S’ha sentit a si mateix. Premeu aturar per interrompre',
   'turns.hintResumed': 'He sentit «acaba de llegir»',
   'turns.problemTranscribe': 'No ho he entès. Repetiu-ho',

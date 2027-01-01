@@ -563,7 +563,7 @@ const pl: Catalog = {
     'Gdy odpowiedź jest czytana, mikrofon jest wyłączony. Przycisk stop kończy czytanie.',
   'talk.bargeInAuto': 'Inteligentne',
   'talk.bargeInAutoHint':
-    'Twój głos zatrzymuje czytanie, gdy aplikacja potrafi odróżnić go od czytanej odpowiedzi. Przy niektórych głosach, na przykład głosach tego urządzenia, nie potrafi: wtedy mikrofon pozostaje wyłączony.',
+    'Powiedz cokolwiek, aby przerwać czytanie, i mów, gdy aplikacja zacznie słuchać: to, co powiesz w trakcie czytania, nie jest wysyłane. Przy niektórych głosach, na przykład głosach tego urządzenia, nie potrafi odróżnić twojego głosu od czytania: wtedy mikrofon pozostaje wyłączony.',
   'talk.bargeInAlways': 'Zawsze',
   'talk.bargeInAlwaysHint': 'W słuchawkach. Przez głośnik asystent słyszy sam siebie.',
   'talk.tasks': 'Kilka rzeczy naraz',

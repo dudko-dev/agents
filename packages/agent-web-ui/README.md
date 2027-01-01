@@ -1442,8 +1442,9 @@ reading" goes on from there, and the next run is told how far the person heard.
 
 `bargeIn` lets the person's voice stop a reading:
 
-- `'auto'`, for a loudspeaker or headphones: the microphone stays open where the person's voice
-  can be told from the reading's own echo, and behaves as `'off'` elsewhere
+- `'auto'`, for a loudspeaker or headphones: where the person's voice can be told from the
+  reading's own echo, speaking over a reading stops it, and no more - nothing said over it is
+  written down or sent; the request is said once it listens. Elsewhere it behaves as `'off'`
   ([below](#telling-the-person-from-the-reading)).
 - `'confirmed'`, for headphones: the microphone stays open, sound alone stops nothing, recognized
   words stop the reading, and words of the sentences being read are taken for its echo and dropped
@@ -1470,7 +1471,7 @@ button.onclick = () => turns.start() // from the tap
 | `countdownMs` | 2000 | between the end of a phrase and sending it (`cancel`, `sendNow`) |
 | `bargeIn` | `'off'` | what the person's voice does to a reading: nothing, `'auto'`, `'confirmed'`, `'instant'` |
 | `echoGate` | | with `'auto'`: `strikes` (2), `duckVolume` (0.25; keep it at 0.5 or lower, or the microphone cannot be seen to follow it), `decodeReference` (Web Audio) and the gate's thresholds (below) |
-| `echoTailMs` | 600 | how long a reading's tail may be heard after it (`VOICE_TURNS_ECHO_TAIL_MS`) |
+| `echoTailMs` | 600 | how long a reading's tail may be heard after it (`VOICE_TURNS_ECHO_TAIL_MS`); not used by `'auto'` where it can work |
 | `fadeOutMs` | 150 | a reading stopped by the person's voice [dies away](#spoken-over) over this long |
 | `autopilot` | `false` | the calls the agent asks about run without a question while it is on (`autopilotOff`) |
 | `approvals` | `'voice'` | a spoken yes allows once, a spoken no declines; `'card'`: a press only |
@@ -1489,25 +1490,45 @@ runs where the browser can. `@dudko.dev/agent-web-react` draws it (`useVoiceTurn
 #### Telling the person from the reading
 
 With `bargeIn: 'auto'` an echo gate compares what the microphone hears with the audio being played,
-in four speech bands (300 Hz to 3.4 kHz). It fails closed: what it cannot account for is not a
-voice.
+in four speech bands (300 Hz to 3.4 kHz). It answers one question - is a person speaking over the
+reading - and all the answer can do is stop the reading. Nothing recorded while a reading sounds,
+or before its echo is gone, is ever recognised, written down or sent: no recording is made then.
 
-- Before anything is a voice it has to know either how late the reading comes back (up to 600 ms)
-  and how loud, or that nothing comes back at all, shown by a microphone that stayed quiet while the
-  reading sounded and for 2.5 s after (the latest a loudspeaker is taken to be). Until one of the
-  two is known nothing said over the reading is taken, so in headphones the first three seconds or
-  so of each reading do not hear you.
-- A voice is sound well above the echo expected (or heard in the reading's own pauses) that lasts
-  and has the tone of a voice. Sound alone stops and sends nothing: the reading is turned down to
-  `duckVolume`, and your words count only when the microphone did not follow it down (an echo does, a
-  person does not), or when they go on after the reading ended and are unlike it. Where the delay is
-  not known (headphones) that takes about a second of speech; a shorter phrase then only stops the
-  reading, if it is one of `stopPhrases`, and sends nothing. The reading's own words before yours are
-  left out of the message.
-- A sound the microphone followed down, or words that are the reading's own, are dropped and the
-  volume comes back. `strikes` (2) of them, forgotten after three readings without one, close the
-  microphone over readings for the rest of the session: the snapshot says `bargeInFallback`. So does
-  sound that nothing explains for 4 s (an echo later than 600 ms, say).
+- **Over a reading.** Sound well above the echo expected (or heard in the reading's own pauses) that
+  lasts and has the tone of a voice turns the reading down to `duckVolume`. An echo follows it down;
+  a person does not, and the reading stops. A false answer costs a stopped reading - "finish reading"
+  goes on from there - never an invented message.
+- **After a reading**, ended or stopped, the turn says "Listening" only once it records again
+  (`snapshot.settling` until then): after the time the echo may still take, and then at a quiet
+  moment. That time is nothing where it was shown that nothing comes back, the delay found and a
+  quarter of a second where it is known, and 2.8 s where nothing is known (a short reading). The
+  quiet is the endpointer's `silenceMs` (900 ms) after a reading that ran out with nothing said over
+  it, and 2 s (`VOICE_TURNS_AFRESH_MS`) after your voice stopped it or where something you said was
+  not taken. Words begun before it records are not taken, in whole or in part, and nor is what you
+  say less than that quiet after them: when you went on speaking, it says it did not make that out,
+  and you say it again once it says "Listening". A pause longer than that in the middle of a sentence
+  still sends the rest of it by itself. Noise that never pauses keeps it from recording.
+- **Before anything is a voice** the gate has to know either how late the reading comes back (up to
+  600 ms) and how loud, or that nothing comes back at all, shown by a microphone that stayed quiet
+  while half a second of the reading and the 2.5 s after it (the latest a loudspeaker is taken to be)
+  went by. Until then, about the first three seconds of each reading in headphones, your voice does
+  not stop it.
+- **A strike** is a reading turned down after which the microphone followed the volume down: it was
+  the reading, not a person. `strikes` (2), forgotten after three readings without one, close the
+  microphone over readings for the rest of the session: the snapshot says `bargeInFallback`. Stopping
+  a reading and saying nothing is never a strike. A short sound of yours that ends while the reading
+  is turned down can be taken for one. A stop that something else caused (a noise, an echo the gate
+  took for a person) is not counted: where readings stop by themselves, set `bargeIn` to `'off'`.
+
+How long you have to speak over a reading to stop it, measured on made signals: over a loudspeaker
+whose delay is found, 0.7 s and more (under 0.6 s does nothing); in headphones, about 1.1 s and more
+(under 0.9 s does nothing). It stops 0.7 to 1.2 s after you begin, and records again about two seconds
+after you fall silent.
+
+What is lost after a reading that ran out: in headphones after a reading of a few seconds, nothing.
+Over a loudspeaker, what begins in the first half second or so after it. After a reading of under
+three seconds or so, what begins in the first 1 to 2.8 s. After your voice stopped one, what begins
+within 2 s of your last word: wait for "Listening".
 
 `'auto'` is exactly `'off'`, and the snapshot says why in `bargeInUnavailable`, where there is
 nothing to compare with or nothing to turn down:
@@ -1516,9 +1537,10 @@ nothing to compare with or nothing to turn down:
   be decoded), or the detector tells no speech bands (`VoiceFrame.bands`, as the built-in one does);
 - `'volume'`: the volume of what is played cannot be set (a browser on iOS).
 
-A voice much quieter than the echo, or little louder than it, does not interrupt: the stop button
-does. This has been measured on made signals, not on every device: an echo canceller or an automatic
-gain that does not follow the volume could still pass an echo for a voice.
+A voice much quieter than the echo, or little louder than it, does not stop it: the stop button
+does. Another voice in the room, a television or a loud knock that goes on can stop it. This has
+been measured on made signals, not on every device: an echo canceller or an automatic gain that
+does not follow the volume could still pass an echo for a voice.
 
 `createEchoGate(options)` is the judge: no DOM and no clock, fed one frame at a time with the
 microphone's and the reference's mean square in `ECHO_GATE_BANDS_HZ` (`createBandMeter`,
@@ -1534,7 +1556,6 @@ microphone's and the reference's mean square in `ECHO_GATE_BANDS_HZ` (`createBan
 | `minDb`, `noiseMarginDb` | -55, 9 | and never quieter than this, nor than this far above the room's noise |
 | `maxLagMs` | 600 | the latest echo it accounts for |
 | `longestDelayMs` | 2500 | the latest echo there can be: how long a quiet microphone is needed to say there is none |
-| `lostMs` | 4000 | this much sound that nothing explains and it gives up (`lost`) |
 | `learnMs` | 400 | how much of the echo must be heard before anything louder may be a voice |
 
 ### The speech detector

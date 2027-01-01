@@ -126,16 +126,16 @@ const short = (bands) => bands.map((v) => Number(v.toPrecision(6)))
 /**
  * `does`: before which frame what is done to the gate - `gap` (ms that are missing), `newReading`,
  * `probe` (the fade, ms), `unknown` (frames of which the reference cannot be told, from there to
- * `known`). `apart`: the times asked after the last frame.
+ * `known`).
  */
-const heard = (name, ref, mic, { options = {}, voiced, does = {}, apart = [] } = {}) => {
+const heard = (name, ref, mic, { options = {}, voiced, does = {} } = {}) => {
   const refs = G.bandFrames(ref, S.RATE).map(short)
   const frames = G.bandFrames(mic, S.RATE).map((bands, i) => [short(bands), refs[i]])
   const gate = G.createEchoGate(options)
   let verdicts = ''
   let louder = ''
   let sure = ''
-  let lost = ''
+  let probing = ''
   let probed = ''
   let at = 0
   let unknown = false
@@ -158,7 +158,7 @@ const heard = (name, ref, mic, { options = {}, voiced, does = {}, apart = [] } =
     verdicts += verdict[0]
     louder += gate.louder ? '1' : '0'
     sure += gate.sure ? '1' : '0'
-    lost += gate.lost ? '1' : '0'
+    probing += gate.probing ? '1' : '0'
     probed += gate.probed?.[0] ?? '-'
   }
   return {
@@ -170,11 +170,10 @@ const heard = (name, ref, mic, { options = {}, voiced, does = {}, apart = [] } =
     verdicts,
     louder,
     sure,
-    lost,
+    probing,
     probed,
     lagMs: gate.lagMs ?? null,
     tailMs: gate.tailMs,
-    apart: apart.map((t) => [t, gate.apart(t)]),
   }
 }
 const reading = (seed, pauses) => S.speech(SECONDS, seed, -18, pauses)
@@ -205,7 +204,7 @@ const gates = [
   }),
 ]
 // Shorter ones, of what the gate does besides: late echo, headphones, a second reading, missing and
-// unknown frames, a reading turned down, what is apart from the reference.
+// unknown frames, a reading turned down.
 const SHORT = 8
 const cut = (sound, from = 0, to = SHORT) => sound.subarray(from * S.RATE, to * S.RATE)
 const brief = reading(3).subarray(0, SHORT * S.RATE)
@@ -222,6 +221,8 @@ const turned = (name, ref, echo, rest) => {
   )
   return heard(name, played, S.mix(echo(played), rest), { does: { [first + 1]: { probe: 150 } } })
 }
+const headphonesLater = S.mix(S.echoOf(brief, () => 120, -12), air)
+headphonesLater.set(air.subarray(3 * S.RATE), 3 * S.RATE)
 const appears = (played) => {
   const echo = S.echoOf(played, () => 120, -12)
   echo.fill(0, 0, 4 * S.RATE)
@@ -233,7 +234,7 @@ const loud = S.speech(SHORT, LOUD, -18)
 const quiet = S.silence(SHORT)
 quiet.set(brief.subarray(0, 3 * S.RATE), 0)
 gates.push(
-  heard('later than it takes', brief, back(800), { options: { lostMs: 2000 } }),
+  heard('later than it takes', brief, back(800)),
   heard('headphones', brief, S.mix(air, over(5, 2, 103, -24))),
   heard('headphones, then the loudspeaker', brief, back(120), {
     does: { 250: { newReading: true } },
@@ -244,9 +245,9 @@ gates.push(
   }),
   turned('turned down, the person', brief, (r) => S.echoOf(r, () => 120, -12), S.mix(air, over(5, 2, 103, -12))),
   turned('turned down, the echo', loud, appears, S.noise(SHORT, 40 + LOUD, -62)),
-  heard('apart after it', quiet, S.mix(back(120, quiet), over(4, 1, 104, -24)), {
-    apart: [0, 4000, 6000],
-  }),
+  // A short loud start and quiet after: the proof needs half a second of loud reference.
+  heard('proof after little of it', quiet, S.mix(air, over(5, 2, 104, -24))),
+  heard('a loudspeaker, then headphones', brief, S.mix(headphonesLater, over(6, 2, 105, -24))),
 )
 const samples = Array.from(S.speech(0.2, 9, -10), (v) => Number(v.toPrecision(6)))
 const meters = [8000, 16000, 24000, 48000].map((rate) => ({

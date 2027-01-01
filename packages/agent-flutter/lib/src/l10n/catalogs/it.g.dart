@@ -757,7 +757,7 @@ const Map<String, Object> catalogIt = {
   'turns.leadBargeIn':
       'Senza mani: dopo una pausa, quello che dite va nella chat come messaggio e la risposta viene letta ad alta voce. Parlate per interrompere la lettura, poi dite «finisci di leggere». Mentre l’assistente lavora, il microfono è chiuso.',
   'turns.leadAutoBargeIn':
-      'Senza mani: dopo una pausa, quello che dite va nella chat come messaggio e la risposta viene letta ad alta voce. Parlate per interrompere la lettura dove la vostra voce si può distinguere dalla sua; altrove la ferma il pulsante di stop. Poi dite «finisci di leggere» per sentire il resto. Mentre l’assistente lavora, il microfono è chiuso.',
+      'Senza mani: dopo una pausa, quello che dite va nella chat come messaggio e la risposta viene letta ad alta voce. Dove la vostra voce si può distinguere dalla lettura, dite qualsiasi cosa per fermarla e parlate quando torna ad ascoltare: quello che dite sopra la lettura non viene inviato. Altrove la ferma il pulsante di stop. Dite «finisci di leggere» per sentire il resto. Mentre l’assistente lavora, il microfono è chiuso.',
   'turns.engines': 'Riconoscimento: {recognition} · Voce: {voice}',
   'turns.settings': 'Modifica nelle impostazioni',
   'turns.autopilotWarning': 'Il pilota automatico sarà attivo in questa modalità',
@@ -767,7 +767,9 @@ const Map<String, Object> catalogIt = {
   'turns.working': 'L’agente sta lavorando',
   'turns.reading': 'Leggo la risposta',
   'turns.readingOn': 'Continuo a leggere',
+  'turns.settling': 'Un momento…',
   'turns.hintListening': 'Parlate: invio dopo una pausa',
+  'turns.hintSettling': 'Parlate quando sto ascoltando',
   'turns.hintUnfinished': 'Dite «finisci di leggere» per il resto',
   'turns.hintWorking': 'Il microfono è chiuso fino alla risposta',
   'turns.hintCard': 'Rispondete nella scheda qui sopra',
@@ -775,6 +777,7 @@ const Map<String, Object> catalogIt = {
   'turns.hintAsking': 'Oppure premete nella scheda',
   'turns.hintReading': 'Premete stop per interrompere',
   'turns.hintReadingBargeIn': 'Parlate per interrompere',
+  'turns.hintReadingStop': 'Dite qualcosa per fermarmi, poi parlate',
   'turns.hintReadingFallback': 'Ha sentito sé stesso. Premete stop per interrompere',
   'turns.hintResumed': 'Ho sentito «finisci di leggere»',
   'turns.problemTranscribe': 'Non ho capito. Ripetete',

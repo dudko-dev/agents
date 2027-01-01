@@ -82,7 +82,7 @@ List<EchoGateVerdict> _fed(
 /// The gate as the engine drives it: from the first `voice` the reference is turned down to a
 /// quarter, over 150 ms, and the gate is asked whether the microphone followed. [back]: what the
 /// loudspeaker gives back of what is played.
-({EchoGateProbe? probed, List<EchoGateVerdict> verdicts, int first}) _turnedDown(
+({EchoGateProbe? probed, List<EchoGateVerdict> verdicts, int first, EchoGate gate}) _turnedDown(
   Float64List ref,
   Float64List Function(Float64List played) back,
   Float64List rest,
@@ -108,7 +108,7 @@ List<EchoGateVerdict> _fed(
       }
     },
   );
-  return (probed: probed, verdicts: verdicts, first: first);
+  return (probed: probed, verdicts: verdicts, first: first, gate: gate);
 }
 
 /// Seconds of `voice` before [seconds].
@@ -307,7 +307,7 @@ void main() {
       }
     });
 
-    test('an echo later than it takes is never a voice, and after a while it gives up', () {
+    test('an echo later than it takes is never a voice, and is taken for no proof', () {
       for (final seed in [1, 2, 3, 4]) {
         // The room is quiet for a second and a half, then the reading sounds.
         final ref = begunAt(1.5, 16, speech(14, seed, -18));
@@ -317,10 +317,123 @@ void main() {
           final what = 'seed $seed, $delay ms';
           expect(_voiceBefore(verdicts, 16), 0, reason: what);
           // 650 ms is within the margin around the longest delay taken: found and learned.
-          expect(gate.lost, delay > 660, reason: what);
           expect(gate.sure, delay <= 660, reason: what);
         }
       }
+    });
+
+    test('that nothing comes back takes half a second of loud reading older than any delay', () {
+      // The reading is loud for `loud` seconds and silent from then on; the room is quiet.
+      bool sure(double loud) {
+        final ref = silence(10)..setAll(0, noise(loud, 7, -18));
+        final gate = EchoGate();
+        _fed(gate, ref, _room(1, 10));
+        return gate.sure;
+      }
+
+      expect(sure(0.4), isFalse);
+      expect(sure(0.6), isTrue);
+    });
+
+    test('a delay learned before nothing came back is forgotten with the proof', () {
+      // A loudspeaker for the first four seconds, then headphones.
+      for (final seed in _seeds) {
+        final ref = _reading(seed);
+        final back = echoOf(ref, (_) => 120, -10)..fillRange(4 * echoRate, 14 * echoRate, 0);
+        final gate = EchoGate();
+        final lags = <num?>[];
+        final person = begunAt(11, 14, speech(3, 100 + seed, -24));
+        final verdicts = _fed(
+          gate,
+          ref,
+          mix([back, _room(seed), person]),
+          each: (_) => lags.add(gate.lagMs),
+        );
+        expect(lags[4 * 50 - 2], 120, reason: 'seed $seed: found');
+        expect(lags[10 * 50], isNull, reason: 'seed $seed: forgotten');
+        expect(_voiceAfter(verdicts, 11), lessThanOrEqualTo(1.5), reason: 'seed $seed');
+      }
+    });
+
+    /// A reading that shows the delay (120 ms unless said), quiet, and another one whose echo is
+    /// [late] ms behind, over which the person, much louder, speaks from [onset] ms on. The delay
+    /// the gate takes, frame by frame of that second reading.
+    ({List<num?> lags, int first}) interrupted(int onset, {int delay = 120, int? late}) {
+      final ref = bandFrames(speech(12, 7, -18), echoRate);
+      final person = bandFrames(
+        speech(12, 31, -12),
+        echoRate,
+      ).where((bands) => bands.fold(0.0, (sum, v) => sum + v) > 1e-3).toList();
+      final gate = EchoGate(const EchoGateOptions());
+      var at = 0;
+      void push({List<double>? echo, List<double>? own, List<double>? played}) {
+        final mic = [
+          for (var b = 0; b < 4; b++) 1e-7 + (echo == null ? 0.0 : 0.1 * echo[b]) + (own?[b] ?? 0),
+        ];
+        at += echoGateFrameMs;
+        gate.push(EchoGateFrame(ms: echoGateFrameMs, at: at, mic: mic, ref: played));
+      }
+
+      List<double>? back(int i, int ms) =>
+          i - ms ~/ echoGateFrameMs < 0 ? null : ref[i - ms ~/ echoGateFrameMs];
+      for (var i = 0; i < 250; i++) {
+        push(echo: back(i, delay), played: ref[i]);
+      }
+      for (var i = 250; i < 450; i++) {
+        push(echo: i - delay ~/ echoGateFrameMs < 250 ? back(i, delay) : null);
+      }
+      expect(gate.lagMs, delay, reason: 'the first reading shows it');
+      gate.newReading();
+      final first = onset ~/ echoGateFrameMs;
+      final lags = <num?>[];
+      for (var i = 0; i < first + 200; i++) {
+        push(
+          echo: back(i, late ?? delay),
+          own: i >= first ? person[(first * 7 + i - first) % person.length] : null,
+          played: ref[i],
+        );
+        lags.add(gate.lagMs);
+      }
+      return (lags: lags, first: first);
+    }
+
+    test('where a voice begins, the delay is not forgotten for it', () {
+      // Moments at which the reading's own beginning looks like the voice, seconds late.
+      for (final (onset, delay) in [(1060, 120), (2100, 300)]) {
+        final run = interrupted(onset, delay: delay);
+        expect(run.lags.sublist(run.first, run.first + 100).toSet(), {
+          delay,
+        }, reason: '$onset ms, $delay ms late');
+      }
+    });
+
+    test('a loudspeaker that becomes later than it takes is forgotten', () {
+      // (Nobody speaks: the onset is beyond what is heard.)
+      final run = interrupted(8000, late: 900);
+      expect(run.lags.sublist(0, 200), contains(null), reason: 'forgotten within four seconds');
+    });
+
+    test('a probe says when it is over, and another one starts with nothing told', () {
+      final ref = _reading(1);
+      final person = begunAt(5, 14, speech(3, 101, -12));
+      final (:probed, verdicts: _, first: _, :gate) = _turnedDown(
+        ref,
+        (played) => echoOf(played, (_) => 120, -12),
+        mix([_room(1), person]),
+      );
+      expect(probed, EchoGateProbe.person);
+      expect(gate.probing, isFalse);
+      expect(gate.probed, EchoGateProbe.person);
+      gate.probe(150);
+      expect(gate.probed, isNull, reason: 'nothing is left of the one before');
+      expect(gate.probing, isTrue);
+
+      // With nothing heard before it there is nothing to compare with: it gives up.
+      final empty = EchoGate()..probe(150);
+      final quiet = silence(3);
+      _fed(empty, quiet, quiet);
+      expect(empty.probing, isFalse);
+      expect(empty.probed, isNull);
     });
 
     test('that there is no echo is taken only after the longest delay of quiet', () {
@@ -351,12 +464,12 @@ void main() {
       expect(gate.tailMs, greaterThanOrEqualTo(2500), reason: 'nothing known');
       final back = echoOf(ref, (_) => 120, -10);
       _fed(gate, ref, mix([back, _room(1)]));
-      expect(gate.tailMs, lessThan(600), reason: 'the delay known');
+      expect(gate.tailMs, inInclusiveRange(320, 599), reason: 'the delay known');
 
       final ears = EchoGate();
       _fed(ears, _reading(2, 8), _room(2, 8));
       expect(ears.sure, isTrue);
-      expect(ears.tailMs, lessThan(1000), reason: 'none, as far as it was read');
+      expect(ears.tailMs, 0, reason: 'nothing comes back: nothing to wait for');
       ears.newReading();
       expect(ears.tailMs, greaterThanOrEqualTo(2500), reason: 'another reading');
     });
@@ -457,7 +570,7 @@ void main() {
         final rest = noise(14, 40 + seed, -62);
         final first = _fed(EchoGate(), ref, mix([back(ref), rest]));
         if (!first.contains(EchoGateVerdict.voice)) continue;
-        final (:probed, :verdicts, first: at) = _turnedDown(ref, back, rest);
+        final (:probed, :verdicts, first: at, gate: _) = _turnedDown(ref, back, rest);
         told.add(probed);
         // Once told, it is not a voice again.
         if (probed == EchoGateProbe.echo) {
@@ -546,36 +659,6 @@ void main() {
       expect(asked, greaterThanOrEqualTo(12));
     });
 
-    test('what sounds on after the reading, and is not like it, is apart from it', () {
-      for (final seed in _seeds) {
-        // Six seconds are read; the room is quiet; then the person speaks.
-        final ref = silence(14)..setAll(0, speech(6, seed, -18));
-        final back = echoOf(ref, (_) => 120, -12);
-        final echoOnly = EchoGate();
-        _fed(echoOnly, _first(ref, 6.3), _first(mix([back, _room(seed)]), 6.3));
-        // The echo's own tail.
-        expect(echoOnly.apart(6000), false, reason: 'seed $seed: the tail');
-
-        final late = EchoGate();
-        final mic = mix([back, _room(seed), begunAt(7, 14, speech(1, 100 + seed, -24))]);
-        _fed(late, _first(ref, 8), _first(mic, 8));
-        expect(late.apart(7000), true, reason: 'seed $seed: long after');
-
-        // A reading of one second in headphones, nothing proven: at once after it the person
-        // speaks, unlike it.
-        final short = silence(14)..setAll(0, speech(1, seed, -18));
-        final early = EchoGate();
-        final said = mix([_room(seed), begunAt(1.1, 14, speech(1.5, 200 + seed, -24))]);
-        _fed(early, _first(short, 2.6), _first(said, 2.6));
-        expect(early.sure, false);
-        // The echo of that second, 900 ms late, is like it at that delay.
-        final its = EchoGate();
-        final later = mix([echoOf(short, (_) => 900, -12), _room(seed)]);
-        _fed(its, _first(short, 2), _first(later, 2));
-        expect(its.apart(900), false, reason: 'seed $seed: a late echo');
-      }
-    });
-
     test('silence is silence, and a room’s own noise is never a voice', () {
       for (final seed in _seeds) {
         expect(_voiceBefore(_run(null, _room(seed, 10, -55)).verdicts, 10), 0);
@@ -652,15 +735,14 @@ void main() {
             marginDb: (o['marginDb'] as num?) ?? echoGateMarginDb,
             sustainMs: (o['sustainMs'] as num?) ?? echoGateSustainMs,
             louderBands: (o['louderBands'] as int?) ?? echoGateLouderBands,
-            lostMs: (o['lostMs'] as num?) ?? echoGateLostMs,
           ),
         );
         final does = g['does']! as Map<String, Object?>;
         final verdicts = StringBuffer();
         final louder = StringBuffer();
         final sure = StringBuffer();
-        final lost = StringBuffer();
         final probed = StringBuffer();
+        final probing = StringBuffer();
         final frames = (g['frames']! as List).cast<List<Object?>>();
         var at = 0;
         var unknown = false;
@@ -685,20 +767,17 @@ void main() {
           verdicts.write(verdict.name[0]);
           louder.write(gate.louder ? '1' : '0');
           sure.write(gate.sure ? '1' : '0');
-          lost.write(gate.lost ? '1' : '0');
           probed.write(gate.probed?.name[0] ?? '-');
+          probing.write(gate.probing ? '1' : '0');
         }
         final name = g['name']! as String;
         expect('$verdicts', g['verdicts'], reason: name);
         expect('$louder', g['louder'], reason: name);
         expect('$sure', g['sure'], reason: name);
-        expect('$lost', g['lost'], reason: name);
         expect('$probed', g['probed'], reason: name);
+        expect('$probing', g['probing'], reason: name);
         expect(gate.lagMs, g['lagMs'], reason: name);
         expect(gate.tailMs, g['tailMs'], reason: name);
-        for (final asked in (g['apart']! as List).cast<List<Object?>>()) {
-          expect(gate.apart(asked[0]! as num), asked[1], reason: '$name ${asked[0]}');
-        }
       }
     });
   });

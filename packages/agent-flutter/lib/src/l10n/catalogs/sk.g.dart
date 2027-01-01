@@ -774,7 +774,7 @@ const Map<String, Object> catalogSk = {
   'turns.leadBargeIn':
       'Bez rúk: po pauze sa to, čo poviete, odošle do chatu ako správa a odpoveď sa prečíta nahlas. Čítanie prerušíte hlasom a potom poviete „dočítaj“. Kým asistent pracuje, mikrofón je vypnutý.',
   'turns.leadAutoBargeIn':
-      'Bez rúk: po pauze sa to, čo poviete, odošle do chatu ako správa a odpoveď sa prečíta nahlas. Čítanie prerušíte hlasom tam, kde sa dá váš hlas odlíšiť od hlasu čítania; inak ho ukončí tlačidlo stop. Potom povedzte „dočítaj“ a budete počuť zvyšok. Kým asistent pracuje, mikrofón je vypnutý.',
+      'Bez rúk: po pauze sa to, čo poviete, odošle do chatu ako správa a odpoveď sa prečíta nahlas. Tam, kde sa dá váš hlas odlíšiť od čítania, povedzte čokoľvek, čítanie sa zastaví, a hovorte, keď začnem počúvať: čo poviete cez čítanie, sa neodosiela. Inak ho ukončí tlačidlo stop. Povedzte „dočítaj“ a budete počuť zvyšok. Kým asistent pracuje, mikrofón je vypnutý.',
   'turns.engines': 'Rozpoznávanie: {recognition} · Hlas: {voice}',
   'turns.settings': 'Zmeniť v nastaveniach',
   'turns.autopilotWarning': 'V tomto režime bude zapnutý autopilot',
@@ -784,7 +784,9 @@ const Map<String, Object> catalogSk = {
   'turns.working': 'Agent pracuje',
   'turns.reading': 'Čítam odpoveď',
   'turns.readingOn': 'Čítam ďalej',
+  'turns.settling': 'Okamih…',
   'turns.hintListening': 'Hovorte – po pauze odošlem',
+  'turns.hintSettling': 'Hovorte, keď budem počúvať',
   'turns.hintUnfinished': 'Povedzte „dočítaj“ a budete počuť zvyšok',
   'turns.hintWorking': 'Mikrofón je vypnutý, kým nepríde odpoveď',
   'turns.hintCard': 'Odpovedzte v karte vyššie',
@@ -792,6 +794,7 @@ const Map<String, Object> catalogSk = {
   'turns.hintAsking': 'Alebo klepnite v karte',
   'turns.hintReading': 'Prerušíte ma tlačidlom stop',
   'turns.hintReadingBargeIn': 'Prerušíte ma hlasom',
+  'turns.hintReadingStop': 'Povedzte čokoľvek a prestanem, potom hovorte',
   'turns.hintReadingFallback': 'Počul sám seba. Prerušíte ma tlačidlom stop',
   'turns.hintResumed': 'Počul som „dočítaj“',
   'turns.problemTranscribe': 'Nerozumel som. Zopakujte to',

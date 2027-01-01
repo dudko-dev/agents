@@ -12,7 +12,7 @@ export const voiceTurnsTitle = (snapshot: VoiceTurnsSnapshot, L: AgentLabels): s
     case 'opening':
       return L.voice.opening
     case 'listening':
-      return L.voice.listening
+      return snapshot.settling ? L.turns.settling : L.voice.listening
     case 'countdown':
       return L.turns.sendingIn(snapshot.countdown?.secondsLeft ?? 0)
     case 'working':
@@ -36,6 +36,7 @@ const hintOf = (snapshot: VoiceTurnsSnapshot, L: AgentLabels): string => {
     case 'opening':
       return L.voice.hintOpening
     case 'listening':
+      if (snapshot.settling) return L.turns.hintSettling
       return snapshot.unfinished ? L.turns.hintUnfinished : L.turns.hintListening
     case 'working':
       if (snapshot.waiting === 'question') return L.turns.hintQuestion
@@ -45,6 +46,7 @@ const hintOf = (snapshot: VoiceTurnsSnapshot, L: AgentLabels): string => {
     case 'reading':
       if (snapshot.reading?.byVoice && snapshot.reading.from) return L.turns.hintResumed
       if (snapshot.bargeInFallback) return L.turns.hintReadingFallback
+      if (snapshot.bargeIn === 'auto') return L.turns.hintReadingStop
       return snapshot.bargeIn ? L.turns.hintReadingBargeIn : L.turns.hintReading
     default:
       return ''

@@ -762,7 +762,7 @@ const Map<String, Object> catalogFr = {
   'turns.leadBargeIn':
       'Mains libres : après une pause, vos paroles partent dans la discussion sous forme de message et la réponse est lue à voix haute. Parlez pour interrompre la lecture, puis dites « finis de lire ». Pendant que l’assistant travaille, le micro est fermé.',
   'turns.leadAutoBargeIn':
-      'Mains libres : après une pause, vos paroles partent dans la discussion sous forme de message et la réponse est lue à voix haute. Parlez pour interrompre la lecture là où votre voix peut être distinguée de la sienne ; ailleurs, le bouton d’arrêt l’interrompt. Dites ensuite « finis de lire » pour entendre la suite. Pendant que l’assistant travaille, le micro est fermé.',
+      'Mains libres : après une pause, vos paroles partent dans la discussion sous forme de message et la réponse est lue à voix haute. Là où votre voix peut être distinguée de la lecture, dites n’importe quoi pour l’arrêter, puis parlez dès que l’écoute reprend : ce que vous dites par-dessus n’est pas envoyé. Ailleurs, le bouton d’arrêt l’interrompt. Dites « finis de lire » pour entendre la suite. Pendant que l’assistant travaille, le micro est fermé.',
   'turns.engines': 'Reconnaissance : {recognition} · Voix : {voice}',
   'turns.settings': 'Modifier dans les paramètres',
   'turns.autopilotWarning': 'Le pilote automatique sera activé dans ce mode',
@@ -772,7 +772,9 @@ const Map<String, Object> catalogFr = {
   'turns.working': 'L’agent travaille',
   'turns.reading': 'Lecture de la réponse',
   'turns.readingOn': 'Je continue la lecture',
+  'turns.settling': 'Un instant…',
   'turns.hintListening': 'Parlez : j’envoie après une pause',
+  'turns.hintSettling': 'Parlez dès que j’écoute',
   'turns.hintUnfinished': 'Dites « finis de lire » pour entendre la suite',
   'turns.hintWorking': 'Le micro est fermé jusqu’à la réponse',
   'turns.hintCard': 'Répondez dans la carte ci-dessus',
@@ -780,6 +782,7 @@ const Map<String, Object> catalogFr = {
   'turns.hintAsking': 'Ou touchez la carte',
   'turns.hintReading': 'Appuyez sur arrêt pour interrompre',
   'turns.hintReadingBargeIn': 'Parlez pour interrompre',
+  'turns.hintReadingStop': 'Dites un mot pour m’arrêter, puis parlez',
   'turns.hintReadingFallback': 'Il s’est entendu lui-même. Appuyez sur arrêt pour interrompre',
   'turns.hintResumed': 'J’ai entendu « finis de lire »',
   'turns.problemTranscribe': 'Je n’ai pas compris. Répétez',

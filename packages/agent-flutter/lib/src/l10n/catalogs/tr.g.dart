@@ -697,7 +697,7 @@ const Map<String, Object> catalogTr = {
   'turns.leadBargeIn':
       'Eller serbest: bir duraklamadan sonra söyledikleriniz sohbete ileti olarak gider ve yanıt sesli okunur. Okumayı konuşarak kesin, sonra “okumayı bitir” deyin. Asistan çalışırken mikrofon kapalıdır.',
   'turns.leadAutoBargeIn':
-      'Eller serbest: bir duraklamadan sonra söyledikleriniz sohbete ileti olarak gider ve yanıt sesli okunur. Sesiniz okuyanın sesinden ayırt edilebildiği yerde okumayı konuşarak kesin; diğer durumlarda durdur düğmesi bitirir. Sonra kalanını duymak için “okumayı bitir” deyin. Asistan çalışırken mikrofon kapalıdır.',
+      'Eller serbest: bir duraklamadan sonra söyledikleriniz sohbete ileti olarak gider ve yanıt sesli okunur. Sesinizin okumadan ayırt edilebildiği yerde, okumayı durdurmak için herhangi bir şey söyleyin ve dinlemeye başlayınca konuşun: okumanın üstüne söyledikleriniz gönderilmez. Diğer durumlarda durdur düğmesi bitirir. Kalanını duymak için “okumayı bitir” deyin. Asistan çalışırken mikrofon kapalıdır.',
   'turns.engines': 'Tanıma: {recognition} · Ses: {voice}',
   'turns.settings': 'Ayarlardan değiştir',
   'turns.autopilotWarning': 'Bu modda otomatik pilot açık olacak',
@@ -707,7 +707,9 @@ const Map<String, Object> catalogTr = {
   'turns.working': 'Ajan çalışıyor',
   'turns.reading': 'Yanıt okunuyor',
   'turns.readingOn': 'Okumaya devam ediliyor',
+  'turns.settling': 'Bir saniye…',
   'turns.hintListening': 'Konuşun; duraklayınca gönderirim',
+  'turns.hintSettling': 'Dinlemeye başlayınca konuşun',
   'turns.hintUnfinished': 'Gerisi için “okumayı bitir” deyin',
   'turns.hintWorking': 'Yanıt gelene kadar mikrofon kapalı',
   'turns.hintCard': 'Yukarıdaki kartta yanıtlayın',
@@ -715,6 +717,7 @@ const Map<String, Object> catalogTr = {
   'turns.hintAsking': 'Ya da karta basın',
   'turns.hintReading': 'Kesmek için durdur’a basın',
   'turns.hintReadingBargeIn': 'Kesmek için konuşun',
+  'turns.hintReadingStop': 'Durdurmak için bir şey söyleyin, sonra konuşun',
   'turns.hintReadingFallback': 'Kendi sesini duydu. Kesmek için durdur’a basın',
   'turns.hintResumed': '“Okumayı bitir” duyuldu',
   'turns.problemTranscribe': 'Anlayamadım. Tekrar söyleyin',

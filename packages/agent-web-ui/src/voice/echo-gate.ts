@@ -8,9 +8,9 @@
  * delay found (`maxLagMs` at most) and how loud the echo comes back learned from it, or no echo at
  * all, proven by a microphone that stayed quiet for longer than any loudspeaker is late
  * (`longestDelayMs`) after the reference sounded. The proof is for one reading, and ends the
- * moment something follows the reference. Sound it cannot account for, for `lostMs`, and it says so
- * (`lost`). Acoustics can still be wrong: whoever uses the gate turns the reference down and asks
- * whether the microphone followed (`probe`), and checks the words.
+ * moment something follows the reference. Acoustics can still be wrong: whoever uses the gate turns
+ * the reference down and asks whether the microphone followed (`probe`), and may only STOP the
+ * reading on the gate's word - nothing heard while it sounds is to be taken for the person's words.
  *
  * `agent-flutter`'s `echo_gate.dart` is the same, line by line: change them together.
  */
@@ -31,14 +31,12 @@ export const ECHO_GATE_MAX_LAG_MS = 600
  * that stayed quiet this long after the reference sounded says that there is no echo.
  */
 export const ECHO_GATE_LONGEST_DELAY_MS = 2500
-/** So much of the reference must have sounded before that quiet. */
+/** So much of the reference (loud, in all) must have sounded before that quiet. */
 export const ECHO_GATE_PROOF_MS = 500
 /** The stretch that says whether sound follows the reference at some delay. */
 export const ECHO_GATE_FOLLOW_MS = 1000
 /** This alike over that stretch, it follows it. */
 export const ECHO_GATE_FOLLOW_CORRELATION = 0.9
-/** So much sound that nothing explains, while the reference plays, and the gate gives up. */
-export const ECHO_GATE_LOST_MS = 4000
 /** The stretch of the two envelopes the delay is found in. */
 export const ECHO_GATE_LAG_WINDOW_MS = 2000
 /** Two envelopes this alike (-1 to 1) give the delay. */
@@ -83,16 +81,12 @@ export const ECHO_GATE_RISE_MS = 300
 export const ECHO_GATE_PROBE_MS = 200
 /** ...and on this much at most; then it cannot be told. */
 export const ECHO_GATE_PROBE_MOST_MS = 1000
-/** Less alike than this at every delay, a stretch of sound is not the reference (`apart`). */
-export const ECHO_GATE_APART_CORRELATION = 0.8
-/** The shortest stretch that says so. */
-export const ECHO_GATE_APART_MS = 600
-/** `bargeIn: 'auto'`: how often its voice may turn out to be the reading before the microphone
- * is closed over readings for the rest of the session. */
+/** `bargeIn: 'auto'`: how often a reading may be turned down for what then proves to be the reading
+ * itself before the microphone is closed over readings for the rest of the session. */
 export const ECHO_GATE_STRIKES = 2
 /** A strike is forgotten after this many readings in a row without one. */
 export const ECHO_GATE_STRIKE_READINGS = 3
-/** `bargeIn: 'auto'`: the volume of a reading while what was heard over it is being recognised. */
+/** `bargeIn: 'auto'`: the volume of a reading while the gate looks whether the microphone follows. */
 export const ECHO_GATE_DUCK_VOLUME = 0.25
 
 /** Digital silence (nothing captured yet) says nothing of the room. */
@@ -101,6 +95,14 @@ const NOISE_WINDOW_MS = 500
 const NOISE_WINDOWS = 8
 /** The delay is looked for again every this many frames. */
 const LAG_EVERY = 5
+/**
+ * A delay later than any taken is believed once it was found so many times in a row, on a reference
+ * that sounded for so long where it is compared: where a voice much louder than the echo begins,
+ * the beginning of a reading looks like it at some delay for a moment.
+ */
+const LATER_SEARCHES = 3
+/** The delay is looked for on a reference that sounded for this long. */
+const SEARCH_SOUND_MS = 500
 /** How fast the learned echo goes up and down, per frame. */
 const UP = 0.3
 const DOWN = 0.02
@@ -108,7 +110,7 @@ const DOWN = 0.02
 const GAP_MS = 100
 /** What the room and a loudspeaker add after a delay before the reference is gone. */
 const DECAY_MS = 200
-/** A proof and a probe go by a reference that is this far above silence, dB. */
+/** A proof goes by a reference that is this far above silence, dB. */
 const LOUD_REF_DB = 20
 /** Of the sound before a probe, what is this recent. */
 const BEFORE_MS = 400
@@ -120,8 +122,6 @@ export interface EchoGateOptions {
   maxLagMs?: number
   /** `ECHO_GATE_LONGEST_DELAY_MS`, 2500. */
   longestDelayMs?: number
-  /** `ECHO_GATE_LOST_MS`, 4000. */
-  lostMs?: number
   /** `ECHO_GATE_LAG_WINDOW_MS`, 2000. */
   lagWindowMs?: number
   /** `ECHO_GATE_LOCK_CORRELATION`, 0.6. */
@@ -193,9 +193,10 @@ export interface EchoGate {
   readonly lagMs: number | undefined
   /** The echo can be accounted for: found and learned, or proven not to be there. */
   readonly sure: boolean
-  /** Too much sound that nothing explains: do not go by this gate any more. */
-  readonly lost: boolean
-  /** How long after the reference is gone its echo may still come, in ms. */
+  /**
+   * How long after the reference is gone its echo may still come, in ms: 0 where it was proven
+   * that nothing comes back, as long as the latest loudspeaker takes where nothing is known.
+   */
   readonly tailMs: number
   /** Another reading begins: that there is no echo is to be proven anew. */
   newReading(): void
@@ -204,10 +205,10 @@ export interface EchoGate {
    * microphone follows it.
    */
   probe(fadeMs: number): void
+  /** A probe is under way: it has not told, and has not given up. */
+  readonly probing: boolean
   /** What the probe told; undefined: nothing yet, or it cannot be told. */
   readonly probed: EchoGateProbe | undefined
-  /** Whether what has sounded since `at` cannot be the reference come back. */
-  apart(at: number): boolean
 }
 
 /** The mean square of sound in the speech bands, with a filter for each. */
@@ -318,7 +319,6 @@ const median = (values: number[]) => values.sort((a, b) => a - b)[values.length 
 export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
   const maxLagMs = options.maxLagMs ?? ECHO_GATE_MAX_LAG_MS
   const longestDelayMs = Math.max(maxLagMs, options.longestDelayMs ?? ECHO_GATE_LONGEST_DELAY_MS)
-  const lostMs = options.lostMs ?? ECHO_GATE_LOST_MS
   const lagWindowMs = options.lagWindowMs ?? ECHO_GATE_LAG_WINDOW_MS
   const lockCorrelation = options.lockCorrelation ?? ECHO_GATE_LOCK_CORRELATION
   const lagStep = options.lagStep ?? ECHO_GATE_LAG_STEP
@@ -345,6 +345,9 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
   let heard: Heard[] = []
   let lastAt: number | undefined
   let frames = 0
+  /** A later delay than any taken: where it was found, and how many searches in a row. */
+  let laterAt = 0
+  let later = 0
   /** The delay, in frames. */
   let lag: number | undefined
   let frameMs = ECHO_GATE_FRAME_MS
@@ -371,10 +374,6 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
   let unvoiced = Infinity
   /** What is heard follows the reference at a delay that is not the one accounted for. */
   let follows = false
-  /** Sound that nothing explains, in all. */
-  let unexplained = 0
-  /** When the reference last sounded, or may have. */
-  let playedAt = -Infinity
   /** Frames since some were missing, or were not known. */
   let since = Infinity
   /** Frames of this reading: a proof is of them alone. */
@@ -384,14 +383,15 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
 
   const count = (length: number) => Math.round(length / frameMs)
 
-  /** How alike the microphone from `from` to `to` and the reference `shift` frames earlier were. */
-  const alikeIn = (shift: number, from: number, to: number): number => {
-    const first = Math.max(shift, from)
-    const n = to - first
-    if (n < (to - from) / 2 || n < 2) return 0
+  /** How alike the microphone over the last `length` frames and the reference `shift` frames
+   * earlier were. */
+  const alike = (shift: number, length: number): number => {
+    const from = Math.max(shift, heard.length - length)
+    const n = heard.length - from
+    if (n < length / 2 || n < 2) return 0
     let mx = 0
     let my = 0
-    for (let i = first; i < to; i++) {
+    for (let i = from; i < heard.length; i++) {
       mx += heard[i]!.loud
       my += heard[i - shift]!.played
     }
@@ -400,7 +400,7 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
     let xy = 0
     let xx = 0
     let yy = 0
-    for (let i = first; i < to; i++) {
+    for (let i = from; i < heard.length; i++) {
       const x = heard[i]!.loud - mx
       const y = heard[i - shift]!.played - my
       xy += x * y
@@ -410,10 +410,6 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
     // Something that hardly moves says nothing of being alike.
     return xx === 0 || yy === 0 || yy < steady * n * my * my ? 0 : xy / Math.sqrt(xx * yy)
   }
-
-  /** The same over the last `length` frames. */
-  const alike = (shift: number, length: number): number =>
-    alikeIn(shift, heard.length - length, heard.length)
 
   /** The loudest of the reference in each band between `first` and `last` frames ago. */
   const playedBetween = (first: number, last: number): number[] => {
@@ -432,12 +428,20 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
     return false
   }
 
+  /** For how many of the last `length` frames the reference sounded `shift` frames before them. */
+  const soundedBefore = (shift: number, length: number): number => {
+    let n = 0
+    for (let i = Math.max(shift, heard.length - length); i < heard.length; i++)
+      if (heard[i - shift]!.level > silentDb) n++
+    return n
+  }
+
   const known = () => lag !== undefined && learned >= learnMs
 
   /** How long after the reference is gone its echo may still come. */
   const tailMs = () => {
-    const late =
-      known() || bound !== undefined ? (lag ?? count(maxLagMs)) * frameMs : longestDelayMs
+    if (!known() && bound !== undefined) return 0
+    const late = known() ? lag! * frameMs : longestDelayMs
     return late + count(jitterMs) * frameMs + DECAY_MS
   }
 
@@ -450,7 +454,7 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
     unvoiced = Infinity
     bound = undefined
     probing = undefined
-    since = fresh = 0
+    since = fresh = later = 0
   }
 
   const empty = (): Sum => ({ frames: 0, mic: bands.map(() => 0), ref: bands.map(() => 0) })
@@ -514,6 +518,8 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
     const pair = add(after, heard.length - 1, probe.lag, jitter)
     if (pair[1] > powerOf(silentDb)) probe.pairs.push(pair)
     if (louder) probe.still += frameMs
+    // With nothing to compare with it can never tell.
+    if (after.frames >= count(ECHO_GATE_PROBE_MOST_MS) && !before.frames) probing = undefined
     if (after.frames < count(ECHO_GATE_PROBE_MS) || !before.frames) return
     const micBefore = total(before.mic) / before.frames
     const micAfter = total(after.mic) / after.frames
@@ -550,7 +556,6 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
       if (frame.unknown) {
         // Nothing is known of what is in it, nor of what follows from it.
         forget()
-        playedAt = frame.at
         return 'silence'
       }
       frames++
@@ -572,7 +577,6 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
         played: playing > silentDb ? Math.sqrt(total(ref)) : 0,
         sound: false,
       })
-      if (playing > silentDb) playedAt = frame.at
       const kept = count(Math.max(lagWindowMs, ECHO_GATE_FOLLOW_MS, ECHO_GATE_PROOF_MS * 2))
       if (heard.length > kept + longest + jitter + 1) heard.shift()
 
@@ -608,10 +612,7 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
       unvoiced = speaking ? 0 : unvoiced + ms
       if (played && frames % LAG_EVERY === 0 && (lag === undefined || unvoiced >= lagWindowMs)) {
         const window = count(lagWindowMs)
-        let sounding = 0
-        for (let i = Math.max(0, heard.length - window); i < heard.length; i++)
-          if (heard[i]!.level > silentDb) sounding++
-        if (sounding >= count(500)) {
+        if (soundedBefore(0, window) >= count(SEARCH_SOUND_MS)) {
           let best = 0
           let most = -1
           // As far as any loudspeaker is late: a delay beyond `maxLag` is not to be taken for a
@@ -624,20 +625,27 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
             }
           }
           if (best <= maxLag + jitter) {
+            later = 0
             if (
               most >= lockCorrelation &&
               (lag === undefined || most > alike(lag, window) + lagStep)
             )
               lag = best
           }
-          // Surely later than it takes: the delay known is not so any more. (A person's voice
-          // looks a little like the reference at some delay, never this much.)
+          // Surely later than it takes, and again and again: the delay known is not so any more.
           else if (
             lag !== undefined &&
             most >= ECHO_GATE_FOLLOW_CORRELATION &&
-            most > alike(lag, window) + lagStep
-          )
-            lag = undefined
+            most > alike(lag, window) + lagStep &&
+            soundedBefore(best, window) >= count(SEARCH_SOUND_MS)
+          ) {
+            later = later && Math.abs(best - laterAt) <= jitter ? later + 1 : 1
+            laterAt = best
+            if (later >= LATER_SEARCHES) {
+              lag = undefined
+              later = 0
+            }
+          } else later = 0
         }
       }
 
@@ -731,25 +739,27 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
       // ── no echo at all? ──
       // Quiet for longer than any loudspeaker is late, and the reference sounded before that: it
       // would have been heard. So a headset, which lets nothing back, is accounted for too.
-      const proof = count(ECHO_GATE_PROOF_MS)
-      const quiet = longest + proof
-      if (
-        bound === undefined &&
-        Math.min(fresh, heard.length) >= quiet &&
-        heard.slice(-quiet).every((f) => f.mic < noiseDb + noiseMarginDb) &&
-        heard.slice(-quiet, -longest).filter((f) => f.level > silentDb + LOUD_REF_DB).length * 2 >=
-          proof
-      ) {
-        const early = playedBetween(longest, quiet - 1)
-        bound = bands.map((b) => {
-          const from = dbOf(early[b]!)
-          return from <= silentDb + LOUD_REF_DB ? undefined : noise[b]! + noiseMarginDb - from
-        })
+      if (bound === undefined) {
+        const most = Math.min(fresh, heard.length)
+        let quiet = 0
+        while (quiet < most && heard[heard.length - 1 - quiet]!.mic < noiseDb + noiseMarginDb)
+          quiet++
+        // The loud frames of the reference that are old enough to have come back by now.
+        let loud = 0
+        for (let ago = longest; ago < quiet; ago++)
+          if (heard[heard.length - 1 - ago]!.level > silentDb + LOUD_REF_DB) loud++
+        if (loud >= count(ECHO_GATE_PROOF_MS)) {
+          const early = playedBetween(longest, quiet - 1)
+          bound = bands.map((b) => {
+            const from = dbOf(early[b]!)
+            return from <= silentDb + LOUD_REF_DB ? undefined : noise[b]! + noiseMarginDb - from
+          })
+          // A delay found before was of something else, or of another way the sound went.
+          lag = undefined
+          learned = sureOver = 0
+          for (const b of bands) coupling[b] = undefined
+        }
       }
-
-      // ── or nothing of it ──
-      if (known() || bound !== undefined) unexplained = 0
-      else if (sound && playing > silentDb) unexplained += ms
 
       // ── for long enough, and a voice ──
       if (!accounted || follows) {
@@ -786,9 +796,6 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
     get sure() {
       return known() || bound !== undefined
     },
-    get lost() {
-      return unexplained >= lostMs
-    },
     get tailMs() {
       return tailMs()
     },
@@ -813,27 +820,11 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
       for (let i = Math.max(0, heard.length - count(BEFORE_MS)); i < heard.length; i++)
         if (heard[i]!.sound) add(probing.before, i, lag, jitter)
     },
+    get probing() {
+      return probing !== undefined
+    },
     get probed() {
       return probed
-    },
-    apart(at) {
-      const gone = playedAt + tailMs()
-      let first = -1
-      let last = -1
-      let after = 0
-      for (let i = 0; i < heard.length; i++) {
-        const f = heard[i]!
-        if (f.at < at || !f.sound) continue
-        if (first < 0) first = i
-        last = i
-        if (f.at > gone) after += frameMs
-      }
-      // Still sounding when the reference is long gone.
-      if (after >= STILL_MS) return true
-      if (first < 0 || (last + 1 - first) * frameMs < ECHO_GATE_APART_MS) return false
-      for (let shift = 0; shift <= count(longestDelayMs); shift++)
-        if (alikeIn(shift, first, last + 1) >= ECHO_GATE_APART_CORRELATION) return false
-      return true
     },
   }
 }

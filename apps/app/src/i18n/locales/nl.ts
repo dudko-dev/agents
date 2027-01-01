@@ -555,7 +555,7 @@ const nl: Catalog = {
     'De microfoon is dicht terwijl een antwoord wordt voorgelezen. De stopknop beëindigt het voorlezen.',
   'talk.bargeInAuto': 'Slim',
   'talk.bargeInAutoHint':
-    'Uw stem stopt het voorlezen wanneer de app die kan onderscheiden van het antwoord dat wordt voorgelezen. Bij sommige stemmen, zoals die van het apparaat, kan dat niet: dan blijft de microfoon dicht.',
+    'Zeg iets om het voorlezen te stoppen en spreek zodra de app luistert: wat u over het voorlezen heen zegt, wordt niet verzonden. Bij sommige stemmen, zoals die van het apparaat, kan de app uw stem niet van het voorlezen onderscheiden: dan blijft de microfoon dicht.',
   'talk.bargeInAlways': 'Altijd',
   'talk.bargeInAlwaysHint': 'Met een koptelefoon. Via een luidspreker hoort de assistent zichzelf.',
   'talk.tasks': 'Meerdere dingen tegelijk',

@@ -564,7 +564,7 @@ const pt: Catalog = {
     'O microfone está fechado enquanto uma resposta é lida. O botão parar termina a leitura.',
   'talk.bargeInAuto': 'Inteligente',
   'talk.bargeInAutoHint':
-    'A sua voz interrompe a leitura quando a aplicação a consegue distinguir da resposta que está a ser lida. Com algumas vozes, como as do aparelho, não consegue: o microfone mantém-se então fechado.',
+    'Diga qualquer coisa para parar a leitura e fale quando a aplicação voltar a ouvir: o que disser por cima da leitura não é enviado. Com algumas vozes, como as do aparelho, não consegue distinguir a sua voz da leitura: o microfone mantém-se então fechado.',
   'talk.bargeInAlways': 'Sempre',
   'talk.bargeInAlwaysHint':
     'Com auscultadores. Num altifalante, o assistente ouve-se a si próprio.',

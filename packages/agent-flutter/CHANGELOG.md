@@ -2,22 +2,27 @@
 
 ## Unreleased
 
-- **Voice turn by turn: interrupt a reading over a loudspeaker.** `VoiceTurnsBargeIn.auto` keeps
-  the microphone open while an answer is read and compares what it hears with what is played: a
-  voice over the reading turns it down, and recognised words that are not the reading's own stop it
-  and are your message. What the gate cannot account for is not a voice. Where the reading's samples
-  cannot be had (the device's own voices, audio that is not WAV without a `decodeReference`), the
-  detector gives no speech bands, the player does not say where it is, or its volume cannot be set,
-  it behaves exactly like `off`, which stays the default, and
-  `VoiceTurnsSnapshot.bargeInUnavailable` says why. After `strikes` (2) readings taken for you, or
-  an echo that cannot be accounted for, the microphone is closed over readings for the session
-  (`bargeInFallback`).
+- **Voice turn by turn: stop a reading by speaking over it, on a loudspeaker too.** With
+  `VoiceTurnsBargeIn.auto` the microphone's detector goes on while an answer is read and an echo gate
+  compares what it hears with what is played: a voice over the reading turns it down and, where the
+  microphone does not follow it down, stops it - and no more. Nothing said while a reading sounds, or
+  before its echo is gone, is recorded, written down or sent: the request is said once it listens
+  (`VoiceTurnsSnapshot.settling` until then). Where the reading's samples cannot be had (the device's
+  own voices, audio that is not WAV without a `decodeReference`), the detector gives no speech bands,
+  the player does not say where it is, or its volume cannot be set, it behaves exactly like `off`,
+  which stays the default, and `bargeInUnavailable` says why. After your voice stopped a reading, or
+  where something you said was not taken, it records again only after 2 s of quiet
+  (`voiceTurnsAfreshMs`), so the rest of a sentence is not sent by itself. Where the microphone
+  `strikes` (2) times follows a turned-down reading - it was the reading itself - the microphone is
+  closed over readings for the session (`bargeInFallback`); stopping a reading and saying nothing
+  never counts.
 - New: `VoiceTurns(echoGate:)` (`VoiceTurnsEchoGateOptions`), `EchoGate` and
   `EchoGateOptions`, `BandMeter`, `VoiceFrame.bands` (filled by `EnergyVoiceDetector`),
   `wavSamples` and `EchoReferenceSound`, `DuckableSound` (a player that can be turned down, and
   says so with `volumeSettable`; `rampVolume(to:)`), `TimedSound` (a player that says where it is),
-  `withoutReadingAround`.
-- Labels: `turns.leadAutoBargeIn` and `turns.hintReadingFallback` are new.
+  `ChainedTransport.standBy`.
+- Labels: `turns.leadAutoBargeIn`, `turns.hintReadingStop`, `turns.settling`, `turns.hintSettling`
+  and `turns.hintReadingFallback` are new.
 
 ## 0.10.0
 

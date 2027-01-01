@@ -725,7 +725,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.leadBargeIn':
     'Freihändig: Nach einer Pause geht das Gesagte als Nachricht in den Chat, und die Antwort wird vorgelesen. Sprechen unterbricht das Vorlesen, mit „Lies weiter“ hören Sie den Rest. Während der Assistent arbeitet, ist das Mikrofon aus.',
   'turns.leadAutoBargeIn':
-    'Freihändig: Nach einer Pause geht das Gesagte als Nachricht in den Chat, und die Antwort wird vorgelesen. Sprechen unterbricht das Vorlesen, wo sich Ihre Stimme von der eigenen unterscheiden lässt; sonst beendet es die Stopp-Taste. Mit „Lies weiter“ hören Sie dann den Rest. Während der Assistent arbeitet, ist das Mikrofon aus.',
+    'Freihändig: Nach einer Pause geht das Gesagte als Nachricht in den Chat, und die Antwort wird vorgelesen. Wo sich Ihre Stimme vom Vorlesen unterscheiden lässt, sagen Sie irgendetwas, um es zu beenden, und sprechen Sie, sobald zugehört wird: Was Sie darüber sprechen, wird nicht gesendet. Sonst beendet es die Stopp-Taste. Mit „Lies weiter“ hören Sie den Rest. Während der Assistent arbeitet, ist das Mikrofon aus.',
   'turns.engines': 'Erkennung: {recognition} · Stimme: {voice}',
   'turns.settings': 'In den Einstellungen ändern',
   'turns.autopilotWarning': 'Der Autopilot ist in diesem Modus eingeschaltet',
@@ -735,7 +735,9 @@ export const catalog: AgentLabelCatalog = {
   'turns.working': 'Der Agent arbeitet',
   'turns.reading': 'Liest die Antwort vor',
   'turns.readingOn': 'Liest weiter vor',
+  'turns.settling': 'Einen Moment…',
   'turns.hintListening': 'Sprechen Sie – nach einer Pause sende ich',
+  'turns.hintSettling': 'Sprechen Sie, sobald ich zuhöre',
   'turns.hintUnfinished': 'Sagen Sie „Lies weiter“ für den Rest',
   'turns.hintWorking': 'Das Mikrofon ist bis zur Antwort aus',
   'turns.hintCard': 'Antworten Sie in der Karte oben',
@@ -743,6 +745,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintAsking': 'Oder tippen Sie in der Karte',
   'turns.hintReading': 'Zum Unterbrechen Stopp drücken',
   'turns.hintReadingBargeIn': 'Sprechen Sie, um zu unterbrechen',
+  'turns.hintReadingStop': 'Sagen Sie etwas zum Stoppen, dann sprechen Sie',
   'turns.hintReadingFallback': 'Er hat sich selbst gehört. Zum Unterbrechen Stopp drücken',
   'turns.hintResumed': '„Lies weiter“ gehört',
   'turns.problemTranscribe': 'Das habe ich nicht verstanden. Noch einmal bitte',

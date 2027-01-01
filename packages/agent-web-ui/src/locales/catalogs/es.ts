@@ -744,7 +744,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.leadBargeIn':
     'Manos libres: tras una pausa, lo que ha dicho va al chat como mensaje y la respuesta se lee en voz alta. Hable para interrumpir la lectura y luego diga «termina de leer». Mientras el asistente trabaja, el micrófono está cerrado.',
   'turns.leadAutoBargeIn':
-    'Manos libres: tras una pausa, lo que ha dicho va al chat como mensaje y la respuesta se lee en voz alta. Hable para interrumpir la lectura donde su voz se pueda distinguir de la suya; si no, la detiene el botón de parar. Luego diga «termina de leer» para oír el resto. Mientras el asistente trabaja, el micrófono está cerrado.',
+    'Manos libres: tras una pausa, lo que ha dicho va al chat como mensaje y la respuesta se lee en voz alta. Donde su voz se pueda distinguir de la lectura, diga cualquier cosa para detenerla y hable cuando vuelva a escuchar: lo que diga por encima no se envía. Si no, la detiene el botón de parar. Diga «termina de leer» para oír el resto. Mientras el asistente trabaja, el micrófono está cerrado.',
   'turns.engines': 'Reconocimiento: {recognition} · Voz: {voice}',
   'turns.settings': 'Cambiar en la configuración',
   'turns.autopilotWarning': 'El piloto automático estará activado en este modo',
@@ -754,7 +754,9 @@ export const catalog: AgentLabelCatalog = {
   'turns.working': 'El agente está trabajando',
   'turns.reading': 'Leyendo la respuesta',
   'turns.readingOn': 'Sigo leyendo',
+  'turns.settling': 'Un momento…',
   'turns.hintListening': 'Hable; lo envío tras una pausa',
+  'turns.hintSettling': 'Hable cuando esté escuchando',
   'turns.hintUnfinished': 'Diga «termina de leer» para oír el resto',
   'turns.hintWorking': 'El micrófono está cerrado hasta la respuesta',
   'turns.hintCard': 'Responda en la tarjeta de arriba',
@@ -762,6 +764,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintAsking': 'O pulse en la tarjeta',
   'turns.hintReading': 'Pulse parar para interrumpir',
   'turns.hintReadingBargeIn': 'Hable para interrumpir',
+  'turns.hintReadingStop': 'Diga algo para pararme y luego hable',
   'turns.hintReadingFallback': 'Se ha oído a sí mismo. Pulse parar para interrumpir',
   'turns.hintResumed': 'He oído «termina de leer»',
   'turns.problemTranscribe': 'No lo he entendido. Repítalo',

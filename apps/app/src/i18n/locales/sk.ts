@@ -558,7 +558,7 @@ const sk: Catalog = {
     'Počas čítania odpovede je mikrofón vypnutý. Čítanie ukončí tlačidlo stop.',
   'talk.bargeInAuto': 'Inteligentne',
   'talk.bargeInAutoHint':
-    'Váš hlas zastaví čítanie, keď ho aplikácia dokáže odlíšiť od čítanej odpovede. Pri niektorých hlasoch, napríklad hlasoch tohto zariadenia, to nedokáže: mikrofón potom zostane vypnutý.',
+    'Povedzte čokoľvek, čítanie sa zastaví, a hovorte, keď aplikácia začne počúvať: čo poviete cez čítanie, sa neodosiela. Pri niektorých hlasoch, napríklad hlasoch tohto zariadenia, nedokáže váš hlas od čítania odlíšiť: mikrofón potom zostane vypnutý.',
   'talk.bargeInAlways': 'Vždy',
   'talk.bargeInAlwaysHint': 'So slúchadlami. Z reproduktora asistent počuje sám seba.',
   'talk.tasks': 'Viac vecí naraz',

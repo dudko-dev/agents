@@ -536,7 +536,7 @@ const ht: Catalog = {
   'talk.bargeInOffHint': 'Mikwo a fèmen pandan y ap li yon repons. Bouton kanpe a fini lekti a.',
   'talk.bargeInAuto': 'Entèlijan',
   'talk.bargeInAutoHint':
-    'Vwa ou kanpe lekti a lè aplikasyon an ka distenge li ak repons y ap li a. Avèk kèk vwa, tankou vwa aparèy la, li pa kapab: lè sa a mikwo a rete fèmen.',
+    'Di nenpòt bagay pou kanpe lekti a, epi pale lè aplikasyon an ap koute: sa ou di pandan lekti a pa voye. Avèk kèk vwa, tankou vwa aparèy la, li pa ka distenge vwa ou ak lekti a: lè sa a mikwo a rete fèmen.',
   'talk.bargeInAlways': 'Toujou',
   'talk.bargeInAlwaysHint': 'Ak kas ekoutè. Sou oparlè, asistan an tande tèt li.',
   'talk.tasks': 'Plizyè bagay an menm tan',
