@@ -550,7 +550,14 @@ const hu: Catalog = {
   'talk.strict': 'A kimondott igenhez szám is kell',
   'talk.strictHint': 'Művelet hanggal való engedélyezéséhez mondja: „igen”, és a hallott számot.',
   'talk.bargeIn': 'A felolvasás megszakítása hanggal',
-  'talk.bargeInHint': 'Fülhallgatóval. Hangszórón az asszisztens magát is hallja.',
+  'talk.bargeInOff': 'Ki',
+  'talk.bargeInOffHint':
+    'Válasz felolvasása közben a mikrofon ki van kapcsolva. A felolvasást a leállítás gomb fejezi be.',
+  'talk.bargeInAuto': 'Okos',
+  'talk.bargeInAutoHint':
+    'A hangja leállítja a felolvasást, ha az alkalmazás meg tudja különböztetni a felolvasott választól. Egyes hangoknál, például az eszköz saját hangjainál ez nem lehetséges: ilyenkor a mikrofon zárva marad.',
+  'talk.bargeInAlways': 'Mindig',
+  'talk.bargeInAlwaysHint': 'Fülhallgatóval. Hangszórón az asszisztens magát is hallja.',
   'talk.tasks': 'Több dolog egyszerre',
   'talk.tasksHint':
     'Beszélgetés közben legfeljebb 3 feladat dolgozik a háttérben. Mindegyik kérdez, mielőtt módosít valamit; megkérdezheti, hogy áll, vagy leállíthatja. Kikapcsolva: egyszerre egy dolog.',

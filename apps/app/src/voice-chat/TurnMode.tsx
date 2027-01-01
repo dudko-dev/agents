@@ -111,8 +111,8 @@ export const TurnMode = memo(function TurnMode({
       maxMinutes: talk.maxMinutes,
       inSettings: true,
     },
-    // Over a loudspeaker the assistant hears itself: by voice only where the person said so.
-    bargeIn: talk.turnsBargeIn ? 'confirmed' : 'off',
+    // Over a loudspeaker the assistant can hear itself: by voice only where the person said so.
+    bargeIn: talk.turnsBargeIn,
     warnAutopilot: warn,
     // A stricter mode of the chat keeps its cards: nothing runs by itself then.
     showAutopilot: carries(mode),

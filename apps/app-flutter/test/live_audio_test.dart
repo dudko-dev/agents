@@ -817,6 +817,19 @@ void main() {
     expect(player.fadeOut(150), isNull, reason: 'stopped');
   });
 
+  testWidgets('a provider’s voice turned down, and a fade goes on from there', (tester) async {
+    final inner = VolumePlayer();
+    final player = AudioPlayersSpeech(player: inner);
+    await player.play(SpeechAudio(Uint8List(4), 'audio/wav'), onEnded: () {}, onError: (_) {});
+    player.setVolume(0.25);
+    expect(inner.volumes, [0.25]);
+    unawaited(player.fadeOut(150));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(inner.volumes.skip(1), everyElement(lessThan(0.25)));
+    player.setVolume(1);
+    expect(inner.volumes.last, lessThan(0.25), reason: 'stopped: nothing to turn up');
+  });
+
   group('WAV', () {
     test('as it is at the same rate, resampled from another, mono from stereo', () async {
       final pcm = Int16List.fromList([for (var i = 0; i < 480; i++) i * 10]);

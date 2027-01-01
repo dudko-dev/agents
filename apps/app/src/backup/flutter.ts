@@ -245,7 +245,7 @@ const GATEWAY_ACCESS = 'cloudflare-gateway-access'
 const CLOUD = ['google', 'anthropic', 'openai', 'openrouter', 'deepseek', 'qwen', 'kimi']
 
 /** The kinds of the Flutter settings this mapping reads: another kind fails the part whole. */
-const KINDS: Record<string, 'string' | 'boolean' | 'int' | 'strings' | 'hosts'> = {
+const KINDS: Record<string, 'string' | 'boolean' | 'choice' | 'int' | 'strings' | 'hosts'> = {
   egress: 'boolean',
   egressAllow: 'hosts',
   egressFromChat: 'strings',
@@ -308,7 +308,7 @@ const KINDS: Record<string, 'string' | 'boolean' | 'int' | 'strings' | 'hosts'> 
   voiceChatConsent: 'strings',
   voiceChatTasks: 'boolean',
   voiceChatTaskTokens: 'int',
-  voiceTurnsBargeIn: 'boolean',
+  voiceTurnsBargeIn: 'choice',
 }
 
 /**
@@ -343,6 +343,9 @@ const ofKind = (kind: (typeof KINDS)[string], v: unknown): boolean => {
       return typeof v === 'string' && v.length <= 300
     case 'boolean':
       return typeof v === 'boolean'
+    // A setting that was a switch and is a choice now.
+    case 'choice':
+      return typeof v === 'boolean' || (typeof v === 'string' && v.length <= 16)
     case 'int':
       return typeof v === 'number' && Number.isInteger(v)
     case 'strings':

@@ -198,7 +198,7 @@ const CARRIED: Record<string, Check> = {
   voiceChatAutopilotSeenVersion: is('voiceChatAutopilotSeenVersion', 2),
   voiceChatConsent: is('voiceChatConsent', ['google']),
   voiceChatTasks: is('voiceChatTasks', false),
-  voiceTurnsBargeIn: is('voiceTurnsBargeIn', true),
+  voiceTurnsBargeIn: is('voiceTurnsBargeIn', 'auto'),
   voiceChatTaskTokens: is('voiceChatTaskTokens', 250000),
   roleTuning: is('roleTuning', { smart: { thinking: 'high' }, medium: { thinking: 'off' } }),
   maxToolCalls: pref('maxToolCalls', 40),
@@ -336,6 +336,23 @@ describe('a backup of the Flutter app: its settings', () => {
       Object.keys(set).sort(),
       'a setting of the Flutter app with no answer here (or an answer with no setting)',
     )
+  })
+
+  // "Interrupt the reading by voice" was a switch once.
+  test('one from before barge-in was a choice: on is Always', async () => {
+    const cases = [
+      [true, 'confirmed'],
+      [false, 'off'],
+      ['auto', 'auto'],
+    ] as const
+    for (const [stored, choice] of cases) {
+      const settings = await restored(
+        await withSettings((set) => {
+          set.voiceTurnsBargeIn = stored
+        }),
+      )
+      assert.equal(settings.voiceTurnsBargeIn, choice, String(stored))
+    }
   })
 
   test('what is carried arrives', async () => {
@@ -524,6 +541,12 @@ describe('a setting a backup says nothing of stays as it is on the device', () =
       const settings = await restoredOverEvery(archive)
       assert.deepStrictEqual(settings[key], EVERY_SETTING[key], key)
     }
+  })
+
+  test("this app's backup from before barge-in was a choice: on is Always", async () => {
+    const archive = await ownRecord((record) => ({ ...record, voiceTurnsBargeIn: true }))
+    const settings = await restoredOverEvery(archive, DEFAULT_SETTINGS)
+    assert.equal(settings.voiceTurnsBargeIn, 'confirmed')
   })
 
   test('a record of several choices keeps the ones the backup does not set', async () => {

@@ -552,7 +552,14 @@ const hr: Catalog = {
   'talk.strict': 'Uz izgovoreno „da” treba i broj',
   'talk.strictHint': 'Da biste glasom dopustili radnju, recite „da” i broj koji čujete.',
   'talk.bargeIn': 'Prekidanje čitanja glasom',
-  'talk.bargeInHint': 'Sa slušalicama. Na zvučniku asistent čuje sam sebe.',
+  'talk.bargeInOff': 'Isključeno',
+  'talk.bargeInOffHint':
+    'Mikrofon je isključen dok se čita odgovor. Gumb za zaustavljanje završava čitanje.',
+  'talk.bargeInAuto': 'Pametno',
+  'talk.bargeInAutoHint':
+    'Vaš glas zaustavlja čitanje kad ga aplikacija može razlikovati od odgovora koji se čita. S nekim glasovima, primjerice glasovima ovog uređaja, ne može: tada mikrofon ostaje isključen.',
+  'talk.bargeInAlways': 'Uvijek',
+  'talk.bargeInAlwaysHint': 'Sa slušalicama. Na zvučniku asistent čuje sam sebe.',
   'talk.tasks': 'Više stvari odjednom',
   'talk.tasksHint':
     'Do 3 zadatka rade u pozadini dok razgovarate. Svaki pita prije nego što nešto promijeni, a možete pitati kako ide ili ga zaustaviti. Isključeno: jedna po jedna stvar.',

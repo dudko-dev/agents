@@ -551,7 +551,13 @@ const cs: Catalog = {
   'talk.strict': 'K vyslovenému „ano“ je třeba číslo',
   'talk.strictHint': 'Chcete-li akci povolit hlasem, řekněte „ano“ a číslo, které uslyšíte.',
   'talk.bargeIn': 'Přerušovat čtení hlasem',
-  'talk.bargeInHint': 'Se sluchátky. Z reproduktoru asistent slyší sám sebe.',
+  'talk.bargeInOff': 'Vypnuto',
+  'talk.bargeInOffHint': 'Při čtení odpovědi je mikrofon vypnutý. Čtení ukončí tlačítko stop.',
+  'talk.bargeInAuto': 'Chytře',
+  'talk.bargeInAutoHint':
+    'Váš hlas zastaví čtení, když ho aplikace dokáže odlišit od čtené odpovědi. U některých hlasů, například hlasů tohoto zařízení, to nedokáže: mikrofon pak zůstane vypnutý.',
+  'talk.bargeInAlways': 'Vždy',
+  'talk.bargeInAlwaysHint': 'Se sluchátky. Z reproduktoru asistent slyší sám sebe.',
   'talk.tasks': 'Více věcí najednou',
   'talk.tasksHint':
     'Během rozhovoru pracují na pozadí až 3 úlohy. Každá se zeptá, než něco změní; můžete se zeptat, jak to jde, nebo ji zastavit. Vypnuto: jedna věc po druhé.',

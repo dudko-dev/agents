@@ -537,7 +537,13 @@ const tr: Catalog = {
   'talk.strict': 'Sözlü “evet” için bir sayı da gerekir',
   'talk.strictHint': 'Bir işleme sesle izin vermek için “evet” ve duyduğunuz sayıyı söyleyin.',
   'talk.bargeIn': 'Okumayı sesle kesme',
-  'talk.bargeInHint': 'Kulaklıkla. Hoparlörde asistan kendi sesini duyar.',
+  'talk.bargeInOff': 'Kapalı',
+  'talk.bargeInOffHint': 'Bir yanıt okunurken mikrofon kapalıdır. Durdur düğmesi okumayı bitirir.',
+  'talk.bargeInAuto': 'Akıllı',
+  'talk.bargeInAutoHint':
+    'Uygulama sesinizi okunan yanıttan ayırt edebildiğinde sesiniz okumayı durdurur. Cihazın kendi sesleri gibi bazı seslerde bunu yapamaz: o zaman mikrofon kapalı kalır.',
+  'talk.bargeInAlways': 'Her zaman',
+  'talk.bargeInAlwaysHint': 'Kulaklıkla. Hoparlörde asistan kendi sesini duyar.',
   'talk.tasks': 'Aynı anda birkaç iş',
   'talk.tasksHint':
     'Siz konuşurken arka planda en fazla 3 görev çalışır. Her biri bir şeyi değiştirmeden önce sorar; nasıl gittiğini sorabilir veya durdurabilirsiniz. Kapalı: her seferinde tek iş.',

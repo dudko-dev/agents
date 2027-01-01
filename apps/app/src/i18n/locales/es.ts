@@ -559,7 +559,14 @@ const es: Catalog = {
   'talk.strict': 'Un «sí» hablado necesita además un número',
   'talk.strictHint': 'Para permitir una acción por voz, diga «sí» y el número que oiga.',
   'talk.bargeIn': 'Interrumpir la lectura con la voz',
-  'talk.bargeInHint': 'Con auriculares. Por el altavoz, el asistente se oye a sí mismo.',
+  'talk.bargeInOff': 'Desactivado',
+  'talk.bargeInOffHint':
+    'El micrófono está cerrado mientras se lee una respuesta. El botón de parar termina la lectura.',
+  'talk.bargeInAuto': 'Inteligente',
+  'talk.bargeInAutoHint':
+    'Su voz detiene la lectura cuando la app puede distinguirla de la respuesta que se lee. Con algunas voces, como las del dispositivo, no puede: entonces el micrófono sigue cerrado.',
+  'talk.bargeInAlways': 'Siempre',
+  'talk.bargeInAlwaysHint': 'Con auriculares. Por el altavoz, el asistente se oye a sí mismo.',
   'talk.tasks': 'Varias cosas a la vez',
   'talk.tasksHint':
     'Hasta 3 tareas trabajan en segundo plano mientras habla. Cada una pregunta antes de cambiar algo, y puede preguntar cómo va o detenerla. Desactivado: una cosa cada vez.',

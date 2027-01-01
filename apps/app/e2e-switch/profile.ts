@@ -292,7 +292,7 @@ export const asBackedUpNow = (entries: Record<string, unknown>) => {
       voiceChatConsent: [],
       voiceChatTasks: true,
       voiceChatTaskTokens: 1_000_000,
-      voiceTurnsBargeIn: false,
+      voiceTurnsBargeIn: 'off',
     },
   }
 }

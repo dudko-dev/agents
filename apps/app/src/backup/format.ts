@@ -499,7 +499,8 @@ export const SettingsSchema = z.looseObject({
   voiceChatConsent: z.array(z.string().max(64)).max(40).optional(),
   voiceChatTasks: z.boolean().optional(),
   voiceChatTaskTokens: z.number().optional(),
-  voiceTurnsBargeIn: z.boolean().optional(),
+  // A boolean before there were three choices; read through `parseSettings`.
+  voiceTurnsBargeIn: z.union([z.boolean(), z.string().max(16)]).optional(),
 })
 
 export const modelId = label(200).min(1)

@@ -246,8 +246,9 @@ class DemoSettings {
   int get voiceChatMaxMinutes => _v('voiceChatMaxMinutes');
   bool get voiceChatStrict => _v('voiceChatStrict');
 
-  /// Voice turn by turn: the person's words stop a reading (for headphones).
-  bool get voiceTurnsBargeIn => _v('voiceTurnsBargeIn');
+  /// Voice turn by turn: what the person's voice does to a reading, one of
+  /// [voiceTurnsBargeInChoices] (the package's `VoiceTurnsBargeIn` names).
+  String get voiceTurnsBargeIn => _v('voiceTurnsBargeIn');
   bool get voiceChatAutopilot => _v('voiceChatAutopilot');
   int get voiceChatAutopilotSeenVersion => _v('voiceChatAutopilotSeenVersion');
   List<String> get voiceChatConsent => List<String>.from(_v<List<Object?>>('voiceChatConsent'));
@@ -499,8 +500,8 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'voiceChatSilenceMinutes': 3,
   'voiceChatMaxMinutes': 30,
   'voiceChatStrict': false,
-  // Off: over a loudspeaker the reading would be heard as the person.
-  'voiceTurnsBargeIn': false,
+  // Off: over a loudspeaker the reading could be heard as the person.
+  'voiceTurnsBargeIn': 'off',
   'voiceChatAutopilot': true,
   'voiceChatAutopilotSeenVersion': 0,
   'voiceChatConsent': const <String>[],
@@ -561,6 +562,18 @@ Skill? _skillOf(Object? raw) {
 const searchProviderIds = ['google', 'anthropic', 'openai', 'openrouter', 'kimi', 'qwen'];
 
 final _toolName = RegExp(r'^[a-z][a-z0-9_.-]{0,63}$', caseSensitive: false);
+
+/// The app's `VOICE_TURNS_BARGE_IN`: the microphone closed over a reading, "Smart" and "Always".
+const voiceTurnsBargeInChoices = ['off', 'auto', 'confirmed'];
+
+/// A stored or restored choice: a switch before there were three (on was "Always"); null for
+/// anything else.
+String? voiceTurnsBargeInOf(Object? value) => switch (value) {
+  true => 'confirmed',
+  false => 'off',
+  final String choice when voiceTurnsBargeInChoices.contains(choice) => choice,
+  _ => null,
+};
 
 bool _oneOf(Object? v, List<String> allowed) => v is String && allowed.contains(v);
 bool _intIn(Object? v, int min, int max) => v is int && v >= min && v <= max;
@@ -629,6 +642,7 @@ bool _valid(String key, Object? value) => switch (key) {
   'ttsVoice' ||
   'deviceVoice' => value is String && value.length <= 200 && findSecret(value) == null,
   'voiceChatWay' => _oneOf(value, const ['', voiceWayLive, voiceWayChain]),
+  'voiceTurnsBargeIn' => _oneOf(value, voiceTurnsBargeInChoices),
   'voiceChatName' => value is String && value.length <= voiceNameChars && findSecret(value) == null,
   'voiceChatSilenceMinutes' => _intIn(value, 1, 60),
   'voiceChatMaxMinutes' => _intIn(value, 1, 120),
@@ -672,8 +686,13 @@ final _controlChars = RegExp(r'[\x00-\x1f\x7f]');
 
 Map<String, Object?> _knownOnly(Map<Object?, Object?> value) => {
   for (final key in defaultSettings.keys)
-    if (value.containsKey(key) && _valid(key, value[key])) key: value[key],
+    if (value.containsKey(key))
+      if (_current(key, value[key]) case final Object now when _valid(key, now)) key: now,
 };
+
+/// A value as an earlier version stored it, in today's form.
+Object? _current(String key, Object? value) =>
+    key == 'voiceTurnsBargeIn' ? voiceTurnsBargeInOf(value) : value;
 
 /// What of [set] may be written to the database: the known settings, each a plain value of its
 /// own kind - and a person's skill only as its three texts, never one that holds a credential.

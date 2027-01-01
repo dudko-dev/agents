@@ -115,7 +115,7 @@ final Map<String, void Function(_Here here)> _carried = {
   'voiceChatSilenceMinutes': (h) => expect(h.set['voiceChatSilenceMinutes'], 5),
   'voiceChatMaxMinutes': (h) => expect(h.set['voiceChatMaxMinutes'], 10),
   'voiceChatStrict': (h) => expect(h.set['voiceChatStrict'], true),
-  'voiceTurnsBargeIn': (h) => expect(h.set['voiceTurnsBargeIn'], true),
+  'voiceTurnsBargeIn': (h) => expect(h.set['voiceTurnsBargeIn'], 'auto'),
   'voiceChatAutopilot': (h) => expect(h.set['voiceChatAutopilot'], false),
   'voiceChatAutopilotSeenVersion': (h) => expect(h.set['voiceChatAutopilotSeenVersion'], 2),
   // GUARD: a server's permission is kept under its address here, which an id does not say.
@@ -365,6 +365,13 @@ void main() {
       // Neither app has the setting now; backups of before still carry it.
       final here = await _restoreWeb((set) => set['voiceMessages'] = false);
       expect(here.set.containsKey('voiceMessages'), isFalse);
+    });
+
+    test('a web backup from before barge-in was a choice: on is Always', () async {
+      for (final (stored, choice) in [(true, 'confirmed'), (false, 'off'), ('auto', 'auto')]) {
+        final here = await _restoreWeb((set) => set['voiceTurnsBargeIn'] = stored);
+        expect(here.set['voiceTurnsBargeIn'] ?? 'off', choice, reason: '$stored');
+      }
     });
 
     test('every setting of the web app is carried or said not to be', () async {

@@ -558,7 +558,14 @@ const pl: Catalog = {
   'talk.strict': 'Do „tak” na głos potrzebna liczba',
   'talk.strictHint': 'Aby zezwolić na działanie głosem, powiedz „tak” i usłyszaną liczbę.',
   'talk.bargeIn': 'Przerywanie czytania głosem',
-  'talk.bargeInHint': 'W słuchawkach. Przez głośnik asystent słyszy sam siebie.',
+  'talk.bargeInOff': 'Wyłączone',
+  'talk.bargeInOffHint':
+    'Gdy odpowiedź jest czytana, mikrofon jest wyłączony. Przycisk stop kończy czytanie.',
+  'talk.bargeInAuto': 'Inteligentne',
+  'talk.bargeInAutoHint':
+    'Twój głos zatrzymuje czytanie, gdy aplikacja potrafi odróżnić go od czytanej odpowiedzi. Przy niektórych głosach, na przykład głosach tego urządzenia, nie potrafi: wtedy mikrofon pozostaje wyłączony.',
+  'talk.bargeInAlways': 'Zawsze',
+  'talk.bargeInAlwaysHint': 'W słuchawkach. Przez głośnik asystent słyszy sam siebie.',
   'talk.tasks': 'Kilka rzeczy naraz',
   'talk.tasksHint':
     'Do 3 zadań działa w tle podczas rozmowy. Każde pyta, zanim coś zmieni; możesz zapytać, jak idzie, albo je zatrzymać. Wyłączone: jedna rzecz naraz.',

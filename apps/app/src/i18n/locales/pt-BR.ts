@@ -559,7 +559,14 @@ const ptBR: Catalog = {
   'talk.strict': 'Um “sim” falado também precisa de um número',
   'talk.strictHint': 'Para permitir uma ação por voz, diga “sim” e o número que ouvir.',
   'talk.bargeIn': 'Interromper a leitura com a voz',
-  'talk.bargeInHint': 'Com fones de ouvido. No alto-falante, o assistente ouve a si mesmo.',
+  'talk.bargeInOff': 'Desligado',
+  'talk.bargeInOffHint':
+    'O microfone fica fechado enquanto uma resposta é lida. O botão parar encerra a leitura.',
+  'talk.bargeInAuto': 'Inteligente',
+  'talk.bargeInAutoHint':
+    'Sua voz interrompe a leitura quando o app consegue distingui-la da resposta que está sendo lida. Com algumas vozes, como as do aparelho, não consegue: então o microfone continua fechado.',
+  'talk.bargeInAlways': 'Sempre',
+  'talk.bargeInAlwaysHint': 'Com fones de ouvido. No alto-falante, o assistente ouve a si mesmo.',
   'talk.tasks': 'Várias coisas ao mesmo tempo',
   'talk.tasksHint':
     'Até 3 tarefas trabalham em segundo plano enquanto você fala. Cada uma pergunta antes de mudar algo, e você pode perguntar como está indo ou interrompê-la. Desativado: uma coisa por vez.',

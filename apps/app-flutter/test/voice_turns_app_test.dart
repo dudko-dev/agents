@@ -78,7 +78,7 @@ class _Setup {
   Completer<bool>? hold;
   var autopilot = false;
   var strict = false;
-  var bargeIn = false;
+  var bargeIn = 'off';
   var canSpeak = true;
   final reading = <bool Function()>[];
   final asks = <String>[];
@@ -291,15 +291,20 @@ void main() {
 
     expect(mode.screen.options.bargeIn, VoiceTurnsBargeIn.off);
     expect(made().bargeIn, VoiceTurnsBargeIn.off);
-    setup.bargeIn = true;
-    mode.refresh();
-    expect(mode.screen.options.bargeIn, VoiceTurnsBargeIn.confirmed);
-    expect(made().bargeIn, VoiceTurnsBargeIn.confirmed);
+    for (final (chosen, mode_) in [
+      ('auto', VoiceTurnsBargeIn.auto),
+      ('confirmed', VoiceTurnsBargeIn.confirmed),
+    ]) {
+      setup.bargeIn = chosen;
+      mode.refresh();
+      expect(mode.screen.options.bargeIn, mode_);
+      expect(made().bargeIn, mode_);
+    }
   });
 
-  for (final bargeIn in [false, true]) {
-    test('what silences the microphone over a reading, barge-in ${bargeIn ? 'on' : 'off'}: '
-        'always on Android, whose microphone knows of headphones', () async {
+  for (final bargeIn in ['off', 'auto', 'confirmed']) {
+    test('what silences the microphone over a reading, barge-in $bargeIn: with "Always" only '
+        'on Android, whose microphone knows of headphones; with "Smart" never', () async {
       final speech = Completer<void>();
       final setup = _Setup()..bargeIn = bargeIn;
       final (:mode, chat: _, setup: _) = await _unit(setup);
@@ -328,7 +333,7 @@ void main() {
         debugDefaultTargetPlatformOverride = platform;
         expect(
           setup.reading.last(),
-          platform == TargetPlatform.android || !bargeIn,
+          bargeIn == 'off' || (bargeIn == 'confirmed' && platform == TargetPlatform.android),
           reason: platform.name,
         );
       }
@@ -595,8 +600,16 @@ void main() {
     expect(tester.getTopLeft(_key('mode-turns')).dy, greaterThan(before));
     // What is changed here reaches the mode.
     await tap(tester, _key('talk-autopilot'));
+    // "Interrupt the reading by voice": three choices, the closed microphone by default.
+    expect(find.text(tr('talk.bargeInOffHint')), findsOneWidget);
+    await tap(tester, _key('talk-bargein'));
+    await settle(tester);
+    await tap(tester, find.text(tr('talk.bargeInAuto')).last);
+    await settle(tester);
+    expect(find.text(tr('talk.bargeInAutoHint')), findsOneWidget);
     await tap(tester, _key('screen-close'));
     expect(app.turns!.screen.options.warnAutopilot, isFalse);
+    expect(app.turns!.screen.options.bargeIn, VoiceTurnsBargeIn.auto);
   });
 
   testWidgets('no speech to text: the button says so, and leads to the setting', (tester) async {

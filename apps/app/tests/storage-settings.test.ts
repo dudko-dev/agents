@@ -135,7 +135,7 @@ describe('which permission is the stricter', () => {
       voiceChatAutopilotSeenVersion: [2, 0],
       voiceChatConsent: [['google', 'openai'], ['google'], []],
       voiceChatTasks: [true, false],
-      voiceTurnsBargeIn: [true, false],
+      voiceTurnsBargeIn: ['confirmed', 'auto', 'off'],
       // 0 is no budget at all.
       voiceChatTaskTokens: [0, 1_000_000, 250_000],
     }

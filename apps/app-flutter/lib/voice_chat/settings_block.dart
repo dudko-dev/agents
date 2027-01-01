@@ -251,12 +251,28 @@ class _ConversationBlockState extends State<ConversationBlock> {
           ),
         ],
         if (turns != null)
-          SwitchRow(
-            key: const ValueKey('talk-bargein'),
-            label: tr('talk.bargeIn'),
-            lead: tr('talk.bargeInHint'),
-            value: talk.turnsBargeIn,
-            onChanged: (on) => onChange({'voiceTurnsBargeIn': on}),
+          Gapped(
+            gap: 6,
+            children: [
+              Text(tr('talk.bargeIn'), style: strong),
+              SelectBox<String>(
+                key: const ValueKey('talk-bargein'),
+                app: true,
+                value: talk.turnsBargeIn,
+                semanticLabel: tr('talk.bargeIn'),
+                options: [
+                  SelectOption('off', tr('talk.bargeInOff')),
+                  SelectOption('auto', tr('talk.bargeInAuto')),
+                  SelectOption('confirmed', tr('talk.bargeInAlways')),
+                ],
+                onChanged: (choice) => onChange({'voiceTurnsBargeIn': choice}),
+              ),
+              Text(switch (talk.turnsBargeIn) {
+                'auto' => tr('talk.bargeInAutoHint'),
+                'confirmed' => tr('talk.bargeInAlwaysHint'),
+                _ => tr('talk.bargeInOffHint'),
+              }, style: small),
+            ],
           ),
       ],
     );

@@ -563,7 +563,14 @@ const fr: Catalog = {
   'talk.strictHint':
     'Pour autoriser une action à la voix, dites « oui » et le nombre que vous entendez.',
   'talk.bargeIn': 'Interrompre la lecture à la voix',
-  'talk.bargeInHint': 'Avec un casque. Sur haut-parleur, l’assistant s’entend lui-même.',
+  'talk.bargeInOff': 'Désactivé',
+  'talk.bargeInOffHint':
+    'Le micro est fermé pendant la lecture d’une réponse. Le bouton d’arrêt met fin à la lecture.',
+  'talk.bargeInAuto': 'Intelligent',
+  'talk.bargeInAutoHint':
+    'Votre voix arrête la lecture quand l’application peut la distinguer de la réponse lue. Avec certaines voix, comme celles de l’appareil, elle ne le peut pas : le micro reste alors fermé.',
+  'talk.bargeInAlways': 'Toujours',
+  'talk.bargeInAlwaysHint': 'Avec un casque. Sur haut-parleur, l’assistant s’entend lui-même.',
   'talk.tasks': 'Plusieurs choses à la fois',
   'talk.tasksHint':
     'Jusqu’à 3 tâches travaillent en arrière-plan pendant que vous parlez. Chacune demande avant de changer quoi que ce soit, et vous pouvez demander où elle en est ou l’arrêter. Désactivé : une chose à la fois.',

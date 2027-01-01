@@ -558,7 +558,14 @@ const ca: Catalog = {
   'talk.strict': 'Un «sí» parlat també necessita un número',
   'talk.strictHint': 'Per permetre una acció amb la veu, digueu «sí» i el número que sentiu.',
   'talk.bargeIn': 'Interrompre la lectura amb la veu',
-  'talk.bargeInHint': 'Amb auriculars. Per l’altaveu, l’assistent se sent a si mateix.',
+  'talk.bargeInOff': 'Desactivada',
+  'talk.bargeInOffHint':
+    'El micròfon està tancat mentre es llegeix una resposta. El botó d’aturar acaba la lectura.',
+  'talk.bargeInAuto': 'Intel·ligent',
+  'talk.bargeInAutoHint':
+    'La vostra veu atura la lectura quan l’aplicació la pot distingir de la resposta que es llegeix. Amb algunes veus, com les del dispositiu, no pot: llavors el micròfon es manté tancat.',
+  'talk.bargeInAlways': 'Sempre',
+  'talk.bargeInAlwaysHint': 'Amb auriculars. Per l’altaveu, l’assistent se sent a si mateix.',
   'talk.tasks': 'Diverses coses alhora',
   'talk.tasksHint':
     'Fins a 3 tasques treballen en segon pla mentre parleu. Cadascuna pregunta abans de canviar res, i podeu demanar com va o aturar-la. Desactivat: una cosa cada vegada.',

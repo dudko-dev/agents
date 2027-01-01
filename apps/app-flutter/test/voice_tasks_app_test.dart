@@ -256,7 +256,7 @@ Future<_Talk> _talk({
         silenceMinutes: 3,
         maxMinutes: 30,
         strict: false,
-        turnsBargeIn: false,
+        turnsBargeIn: 'off',
         autopilot: autopilot,
         autopilotSeenVersion: 0,
         consent: const [],

@@ -219,11 +219,13 @@ test('a phrase is sent as a message after the countdown, the answer is read, the
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('tab', { name: 'Voice' }).click()
   await page.getByRole('switch', { name: 'A Listen button on each answer' }).click()
-  // Off unless turned on: over a loudspeaker the assistant would hear itself.
-  const byVoice = page.getByRole('switch', { name: 'Interrupt the reading by voice' })
-  await expect(byVoice).not.toBeChecked()
-  await byVoice.click()
-  await expect(byVoice).toBeChecked()
+  // Off unless chosen: over a loudspeaker the assistant can hear itself.
+  const byVoice = page.getByRole('group', { name: 'Interrupt the reading by voice' })
+  await expect(byVoice.getByRole('radio', { name: 'Off' })).toBeChecked()
+  await byVoice.getByRole('radio', { name: 'Smart' }).check()
+  await expect(byVoice).toContainText('Your voice stops the reading when the app can tell it apart')
+  await byVoice.getByRole('radio', { name: 'Always' }).check()
+  await expect(byVoice).toContainText('With headphones')
   await page.getByRole('button', { name: 'Back to the chat' }).click()
 
   await mode(page).click()

@@ -546,7 +546,14 @@ const sv: Catalog = {
   'talk.strict': 'Ett muntligt ja kräver också ett tal',
   'talk.strictHint': 'För att tillåta en åtgärd med rösten säger du ”ja” och talet du hör.',
   'talk.bargeIn': 'Avbryt uppläsningen med rösten',
-  'talk.bargeInHint': 'Med hörlurar. Från en högtalare hör assistenten sig själv.',
+  'talk.bargeInOff': 'Av',
+  'talk.bargeInOffHint':
+    'Mikrofonen är stängd medan ett svar läses upp. Stoppknappen avslutar uppläsningen.',
+  'talk.bargeInAuto': 'Smart',
+  'talk.bargeInAutoHint':
+    'Din röst stoppar uppläsningen när appen kan skilja den från svaret som läses. Med vissa röster, som enhetens egna, kan den inte det: då förblir mikrofonen stängd.',
+  'talk.bargeInAlways': 'Alltid',
+  'talk.bargeInAlwaysHint': 'Med hörlurar. Från en högtalare hör assistenten sig själv.',
   'talk.tasks': 'Flera saker samtidigt',
   'talk.tasksHint':
     'Upp till 3 uppgifter arbetar i bakgrunden medan du pratar. Var och en frågar innan den ändrar något, och du kan fråga hur det går eller stoppa den. Av: en sak i taget.',

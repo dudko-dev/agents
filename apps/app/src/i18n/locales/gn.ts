@@ -541,7 +541,14 @@ const gn: Catalog = {
   'talk.strict': 'Peteĩ “héẽ” ñe’ẽme oikotevẽ avei peteĩ papapy',
   'talk.strictHint': 'Emoneĩ hag̃ua tembiapo ne ñe’ẽme, ere “héẽ” ha papapy rehendúva.',
   'talk.bargeIn': 'Ombyty moñe’ẽ ñe’ẽ rupive',
-  'talk.bargeInHint': 'Apysápe jeguareve. Parlante rupive pytyvõhára ohendu ijehe.',
+  'talk.bargeInOff': 'Oñembogue',
+  'talk.bargeInOffHint':
+    'Micrófono oñemboty oñemoñe’ẽ aja peteĩ ñembohovái. Botõ “pyta” omohu’ã moñe’ẽ.',
+  'talk.bargeInAuto': 'Arandu',
+  'talk.bargeInAutoHint':
+    'Ne ñe’ẽ ombopyta moñe’ẽ aplicación ikatúramo oikuaa mba’épa nde ñe’ẽ ha mba’épa ñembohovái oñemoñe’ẽva. Oĩ ñe’ẽ, aparato mba’éva, ndikatúiva ndive: upérõ micrófono opyta oñembotýva.',
+  'talk.bargeInAlways': 'Akóinte',
+  'talk.bargeInAlwaysHint': 'Apysápe jeguareve. Parlante rupive pytyvõhára ohendu ijehe.',
   'talk.tasks': 'Heta mbaʼe oñondive',
   'talk.tasksHint':
     '3 peve tembiapo ombaʼapo tapykuépe reñeʼẽ aja. Peteĩteĩ oporandu omoambue mboyve mbaʼe, ha ikatu reporandu mbaʼéichapa oho térã rejoko. Mboguepyre: peteĩ mbaʼe peteĩ jey.',

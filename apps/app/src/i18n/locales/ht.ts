@@ -532,7 +532,13 @@ const ht: Catalog = {
   'talk.strict': 'Yon wi ak vwa bezwen yon nimewo tou',
   'talk.strictHint': 'Pou pèmèt yon aksyon ak vwa, di “wi” ak nimewo ou tande a.',
   'talk.bargeIn': 'Koupe lekti a ak vwa',
-  'talk.bargeInHint': 'Ak kas ekoutè. Sou oparlè, asistan an tande tèt li.',
+  'talk.bargeInOff': 'Etenn',
+  'talk.bargeInOffHint': 'Mikwo a fèmen pandan y ap li yon repons. Bouton kanpe a fini lekti a.',
+  'talk.bargeInAuto': 'Entèlijan',
+  'talk.bargeInAutoHint':
+    'Vwa ou kanpe lekti a lè aplikasyon an ka distenge li ak repons y ap li a. Avèk kèk vwa, tankou vwa aparèy la, li pa kapab: lè sa a mikwo a rete fèmen.',
+  'talk.bargeInAlways': 'Toujou',
+  'talk.bargeInAlwaysHint': 'Ak kas ekoutè. Sou oparlè, asistan an tande tèt li.',
   'talk.tasks': 'Plizyè bagay an menm tan',
   'talk.tasksHint':
     'Jiska 3 travay ap fèt nan background pandan w ap pale. Chak mande anvan li chanje yon bagay, epi ou ka mande kijan sa ap mache oswa kanpe l. Etenn: yon sèl bagay alafwa.',

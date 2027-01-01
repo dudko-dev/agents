@@ -550,7 +550,14 @@ const nl: Catalog = {
   'talk.strict': 'Bij een gesproken ja hoort ook een getal',
   'talk.strictHint': 'Zeg „ja” en het getal dat u hoort om een actie met uw stem toe te staan.',
   'talk.bargeIn': 'Voorlezen met je stem onderbreken',
-  'talk.bargeInHint': 'Met een koptelefoon. Via een luidspreker hoort de assistent zichzelf.',
+  'talk.bargeInOff': 'Uit',
+  'talk.bargeInOffHint':
+    'De microfoon is dicht terwijl een antwoord wordt voorgelezen. De stopknop beëindigt het voorlezen.',
+  'talk.bargeInAuto': 'Slim',
+  'talk.bargeInAutoHint':
+    'Uw stem stopt het voorlezen wanneer de app die kan onderscheiden van het antwoord dat wordt voorgelezen. Bij sommige stemmen, zoals die van het apparaat, kan dat niet: dan blijft de microfoon dicht.',
+  'talk.bargeInAlways': 'Altijd',
+  'talk.bargeInAlwaysHint': 'Met een koptelefoon. Via een luidspreker hoort de assistent zichzelf.',
   'talk.tasks': 'Meerdere dingen tegelijk',
   'talk.tasksHint':
     'Tot 3 taken werken op de achtergrond terwijl u praat. Elke taak vraagt het voordat er iets verandert, en u kunt vragen hoe het gaat of de taak stoppen. Uit: één ding tegelijk.',

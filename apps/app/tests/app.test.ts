@@ -216,10 +216,21 @@ describe('stored state', () => {
         voiceChatConsent: [],
         voiceChatTasks: true,
         voiceChatTaskTokens: 1_000_000,
-        voiceTurnsBargeIn: false,
+        voiceTurnsBargeIn: 'off',
       },
     )
     assert.equal(parseSettings('{"imageGeneration":false}').imageGeneration, false)
+    // Barge-in was a switch: on is "Always". Anything else unknown is the closed microphone.
+    const bargeIn = (stored: unknown) =>
+      parseSettings(JSON.stringify({ voiceTurnsBargeIn: stored })).voiceTurnsBargeIn
+    assert.deepEqual([true, false, 'auto', 'confirmed', 'instant', 1].map(bargeIn), [
+      'confirmed',
+      'off',
+      'auto',
+      'confirmed',
+      'off',
+      'off',
+    ])
     // When I ask for a picture: Ask me (the default), Always generate, Always draw - a stored
     // record of before the field reads as Ask (no version: nothing to migrate).
     assert.equal(DEFAULT_SETTINGS.pictures, 'ask')
@@ -318,7 +329,7 @@ describe('stored state', () => {
         voiceChatConsent: [],
         voiceChatTasks: true,
         voiceChatTaskTokens: 1_000_000,
-        voiceTurnsBargeIn: false,
+        voiceTurnsBargeIn: 'off',
       },
     )
     assert.deepEqual(migrateSettings({ language: 'fr' }), { language: 'fr', v: 5, roles: {} })

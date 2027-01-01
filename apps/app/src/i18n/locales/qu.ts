@@ -555,7 +555,14 @@ const qu: Catalog = {
   'talk.strict': 'Rimasqa “arí” nisqaqa yupaytapas munan',
   'talk.strictHint': 'Kunkaykiwan ruwayta saqillanaykipaq, “arí” nispa uyarisqayki yupayta niy.',
   'talk.bargeIn': 'Ñawinchayta kunkawan sayachiy',
-  'talk.bargeInHint': 'Audífonowan. Parlantepiqa yanapaq kikinta uyarin.',
+  'talk.bargeInOff': 'Wañuchisqa',
+  'talk.bargeInOffHint':
+    'Kutichiy ñawinchakuchkaptin micrófono wisq’asqa. “Sayachiy” ñit’ina ñawinchayta tukuchin.',
+  'talk.bargeInAuto': 'Yachaysapa',
+  'talk.bargeInAutoHint':
+    'Kunkayki ñawinchayta sayachin, app ñawinchakuq kutichiymanta riqsiyta atiptin. Wakin kunkakunawan, kay aparatoq kunkanhina, mana atinchu: chaypacha micrófono wisq’asqa qhipan.',
+  'talk.bargeInAlways': 'Sapa kuti',
+  'talk.bargeInAlwaysHint': 'Audífonowan. Parlantepiqa yanapaq kikinta uyarin.',
   'talk.tasks': 'Achka ruwaykuna kuska',
   'talk.tasksHint':
     '3 ruwaykama qhipapi llamkʼan rimanaykikama. Sapa huk tapun manaraq imatapas tikrachkaptin; imaynataq purichkan tapuyta otaq sayachiyta atinki. Wañusqa: hukmanta huk.',

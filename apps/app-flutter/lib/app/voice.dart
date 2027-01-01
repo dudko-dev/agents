@@ -509,7 +509,7 @@ ProviderModelSpec _specOfModel(ProviderModelSpec spec, String model) => model ==
 /// to it ([ImageKeyStore]); nothing retried (a retry is a second charge) - but a refused MODEL
 /// hands the piece to the next of the list. A failure in the app's words ([SpeechFailure]); a
 /// stop is a stop. [build]: the model of an id, for a provider the core has no spec of (the
-/// gateway), on the client given.
+/// gateway), on the client given. [format]: the audio asked for instead of the provider's usual.
 SynthesizeSpeech synthesizeWith(
   VoiceChoice choice,
   ProviderModelSpec spec,
@@ -517,8 +517,10 @@ SynthesizeSpeech synthesizeWith(
   http.Client? client,
   SpeechModel? Function(String modelId, http.Client client)? build,
   VoiceModels? models,
+  String? format,
 }) {
   final def = speechDefOf(choice.provider);
+  final asked = format ?? def?.format;
   final next = _NextModel('speech', choice.provider, choice.modelId, models, client);
   return (text, {lang, required signal}) async {
     try {
@@ -537,12 +539,12 @@ SynthesizeSpeech synthesizeWith(
           SpeechRequest(
             text: instructions == null ? text : '$instructions: $text',
             voice: choice.voice,
-            outputFormat: def?.format,
+            outputFormat: asked,
           ),
           signal,
         );
       });
-      return SpeechAudio(bytes, speechMediaType(bytes, def?.format));
+      return SpeechAudio(bytes, speechMediaType(bytes, asked));
     } catch (err) {
       if (signal.aborted) rethrow;
       if (err is _NoModel) throw VoiceModelRefused(readFailedText(err));

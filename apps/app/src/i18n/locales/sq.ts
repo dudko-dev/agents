@@ -544,7 +544,14 @@ const sq: Catalog = {
   'talk.strict': 'Një «po» me zë kërkon edhe një numër',
   'talk.strictHint': 'Që të lejoni një veprim me zë, thoni «po» dhe numrin që dëgjoni.',
   'talk.bargeIn': 'Ndërprerja e leximit me zë',
-  'talk.bargeInHint': 'Me kufje. Nga altoparlanti asistenti dëgjon veten.',
+  'talk.bargeInOff': 'Joaktive',
+  'talk.bargeInOffHint':
+    'Mikrofoni është i mbyllur ndërsa lexohet një përgjigje. Butoni i ndalimit e përfundon leximin.',
+  'talk.bargeInAuto': 'E zgjuar',
+  'talk.bargeInAutoHint':
+    'Zëri juaj e ndal leximin kur aplikacioni mund ta dallojë nga përgjigjja që po lexohet. Me disa zëra, si ata të pajisjes, nuk mundet: atëherë mikrofoni mbetet i mbyllur.',
+  'talk.bargeInAlways': 'Gjithmonë',
+  'talk.bargeInAlwaysHint': 'Me kufje. Nga altoparlanti asistenti dëgjon veten.',
   'talk.tasks': 'Disa gjëra njëherësh',
   'talk.tasksHint':
     'Deri në 3 detyra punojnë në sfond ndërsa flisni. Secila pyet para se të ndryshojë diçka, dhe mund të pyesni si po shkon ose ta ndalni. Joaktive: një gjë në një kohë.',

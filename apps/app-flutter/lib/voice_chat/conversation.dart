@@ -41,8 +41,8 @@ typedef ConversationSettings = ({
   bool tasks,
   int taskTokens,
 
-  /// Voice turn by turn: the person's words stop a reading.
-  bool turnsBargeIn,
+  /// Voice turn by turn: what the person's voice does to a reading ('off', 'auto', 'confirmed').
+  String turnsBargeIn,
 });
 
 /// What a conversation runs on now: the ways' providers and voices.

@@ -557,7 +557,14 @@ const it: Catalog = {
   'talk.strict': 'Per il «sì» a voce serve anche un numero',
   'talk.strictHint': 'Per consentire un’azione a voce, dica «sì» e il numero che sente.',
   'talk.bargeIn': 'Interrompere la lettura con la voce',
-  'talk.bargeInHint': 'Con le cuffie. Dall’altoparlante l’assistente sente se stesso.',
+  'talk.bargeInOff': 'Disattivata',
+  'talk.bargeInOffHint':
+    'Il microfono è chiuso mentre viene letta una risposta. Il pulsante di stop termina la lettura.',
+  'talk.bargeInAuto': 'Intelligente',
+  'talk.bargeInAutoHint':
+    'La sua voce ferma la lettura quando l’app può distinguerla dalla risposta che viene letta. Con alcune voci, come quelle del dispositivo, non può: il microfono allora resta chiuso.',
+  'talk.bargeInAlways': 'Sempre',
+  'talk.bargeInAlwaysHint': 'Con le cuffie. Dall’altoparlante l’assistente sente se stesso.',
   'talk.tasks': 'Più cose insieme',
   'talk.tasksHint':
     'Fino a 3 attività lavorano in background mentre parla. Ognuna chiede prima di modificare qualcosa, e può chiedere a che punto è o fermarla. Disattivato: una cosa alla volta.',

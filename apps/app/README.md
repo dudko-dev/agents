@@ -1058,11 +1058,18 @@ and what reads.
 - You speak; a pause ends the phrase. After 2 seconds (**Cancel**, or **Send now**) it goes to the
   chat as your message, marked for the assistant as said aloud. The assistant works as in the chat,
   with the microphone closed.
-- The answer is read aloud, whether or not the **Listen** button is switched on. While it is read
-  the microphone is closed, so that a loudspeaker is not taken for you: the stop button ends the
-  reading, and it listens. **Interrupt the reading by voice** (Settings → Voice, off by default) is
-  for headphones: your words then stop the reading, and the words being read are taken for their
-  echo and dropped.
+- The answer is read aloud, whether or not the **Listen** button is switched on. By default the
+  microphone is closed while it is read, so that a loudspeaker is not taken for you: the stop
+  button ends the reading, and it listens.
+- **Interrupt the reading by voice** (Settings → Voice) has three choices:
+  - **Off** (the default): the microphone is closed over a reading.
+  - **Smart**: the microphone stays open and what is heard is compared with what is played. Your
+    voice turns the reading down, and it stops once your words are recognised; the reading's own
+    echo stops nothing and is no message. It needs a provider's or a server's voice: with this
+    device's own voices (the system's, or a downloaded one) the microphone stays closed, as with
+    Off.
+  - **Always**, for headphones: your words stop the reading, and the words being read are taken for
+    their echo and dropped.
 - A reading you stop keeps the whole answer: a mark says where you stopped listening, and **Finish
   reading** (or saying so) reads on from there. The next message tells the assistant how far you
   heard.

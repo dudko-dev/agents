@@ -553,7 +553,14 @@ const sk: Catalog = {
   'talk.strict': 'K vyslovenému „áno“ treba číslo',
   'talk.strictHint': 'Ak chcete akciu povoliť hlasom, povedzte „áno“ a číslo, ktoré počujete.',
   'talk.bargeIn': 'Prerušovať čítanie hlasom',
-  'talk.bargeInHint': 'So slúchadlami. Z reproduktora asistent počuje sám seba.',
+  'talk.bargeInOff': 'Vypnuté',
+  'talk.bargeInOffHint':
+    'Počas čítania odpovede je mikrofón vypnutý. Čítanie ukončí tlačidlo stop.',
+  'talk.bargeInAuto': 'Inteligentne',
+  'talk.bargeInAutoHint':
+    'Váš hlas zastaví čítanie, keď ho aplikácia dokáže odlíšiť od čítanej odpovede. Pri niektorých hlasoch, napríklad hlasoch tohto zariadenia, to nedokáže: mikrofón potom zostane vypnutý.',
+  'talk.bargeInAlways': 'Vždy',
+  'talk.bargeInAlwaysHint': 'So slúchadlami. Z reproduktora asistent počuje sám seba.',
   'talk.tasks': 'Viac vecí naraz',
   'talk.tasksHint':
     'Počas rozhovoru pracujú na pozadí až 3 úlohy. Každá sa opýta, skôr než niečo zmení; môžete sa opýtať, ako to ide, alebo ju zastaviť. Vypnuté: jedna vec po druhej.',

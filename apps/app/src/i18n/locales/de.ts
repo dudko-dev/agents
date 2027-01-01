@@ -561,7 +561,14 @@ const de: Catalog = {
   'talk.strictHint':
     'Um eine Aktion per Stimme zu erlauben, sagen Sie „ja“ und die Zahl, die Sie hören.',
   'talk.bargeIn': 'Vorlesen per Stimme unterbrechen',
-  'talk.bargeInHint': 'Mit Kopfhörern. Über den Lautsprecher hört der Assistent sich selbst.',
+  'talk.bargeInOff': 'Aus',
+  'talk.bargeInOffHint':
+    'Während eine Antwort vorgelesen wird, ist das Mikrofon aus. Die Stopp-Taste beendet das Vorlesen.',
+  'talk.bargeInAuto': 'Intelligent',
+  'talk.bargeInAutoHint':
+    'Ihre Stimme beendet das Vorlesen, wenn die App sie von der vorgelesenen Antwort unterscheiden kann. Bei manchen Stimmen, etwa denen des Geräts, kann sie das nicht: Dann bleibt das Mikrofon aus.',
+  'talk.bargeInAlways': 'Immer',
+  'talk.bargeInAlwaysHint': 'Mit Kopfhörern. Über den Lautsprecher hört der Assistent sich selbst.',
   'talk.tasks': 'Mehreres gleichzeitig',
   'talk.tasksHint':
     'Bis zu 3 Aufgaben arbeiten im Hintergrund, während Sie sprechen. Jede fragt, bevor sie etwas ändert; Sie können nach dem Stand fragen oder sie stoppen. Aus: eines nach dem anderen.',

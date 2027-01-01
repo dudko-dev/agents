@@ -540,7 +540,14 @@ const da: Catalog = {
   'talk.strictHint':
     'For at tillade en handling med stemmen skal du sige „ja“ og tallet, du hører.',
   'talk.bargeIn': 'Afbryd oplæsningen med stemmen',
-  'talk.bargeInHint': 'Med høretelefoner. Fra en højttaler hører assistenten sig selv.',
+  'talk.bargeInOff': 'Fra',
+  'talk.bargeInOffHint':
+    'Mikrofonen er lukket, mens et svar læses op. Stopknappen afslutter oplæsningen.',
+  'talk.bargeInAuto': 'Smart',
+  'talk.bargeInAutoHint':
+    'Din stemme stopper oplæsningen, når appen kan skelne den fra det svar, der læses. Med nogle stemmer, som enhedens egne, kan den ikke: så forbliver mikrofonen lukket.',
+  'talk.bargeInAlways': 'Altid',
+  'talk.bargeInAlwaysHint': 'Med høretelefoner. Fra en højttaler hører assistenten sig selv.',
   'talk.tasks': 'Flere ting på én gang',
   'talk.tasksHint':
     'Op til 3 opgaver arbejder i baggrunden, mens du taler. Hver af dem spørger, før den ændrer noget, og du kan høre, hvordan det går, eller stoppe den. Fra: én ting ad gangen.',

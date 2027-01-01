@@ -563,7 +563,14 @@ export const en = {
   'talk.strict': 'A spoken yes needs a number too',
   'talk.strictHint': 'To allow an action by voice, you say yes and the number you hear.',
   'talk.bargeIn': 'Interrupt the reading by voice',
-  'talk.bargeInHint': 'With headphones. On a loudspeaker the assistant hears itself.',
+  'talk.bargeInOff': 'Off',
+  'talk.bargeInOffHint':
+    'The microphone is closed while an answer is read. The stop button ends the reading.',
+  'talk.bargeInAuto': 'Smart',
+  'talk.bargeInAutoHint':
+    'Your voice stops the reading when the app can tell it apart from the answer being read. With some voices, such as this device’s own, it cannot: the microphone then stays closed.',
+  'talk.bargeInAlways': 'Always',
+  'talk.bargeInAlwaysHint': 'With headphones. On a loudspeaker the assistant hears itself.',
   'talk.tasks': 'Several things at once',
   'talk.tasksHint':
     'Up to 3 tasks work in the background while you talk. Each asks before it changes something, and you can ask how it is going or stop it. Off: one thing at a time.',

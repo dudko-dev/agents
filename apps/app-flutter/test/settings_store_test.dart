@@ -158,6 +158,21 @@ void main() {
     expect(again.maxIterations, 9);
   });
 
+  test('barge-in stored as a switch: on is "Always", and only its choices are kept', () {
+    for (final (stored, choice) in [
+      (true, 'confirmed'),
+      (false, 'off'),
+      ('auto', 'auto'),
+      ('confirmed', 'confirmed'),
+      ('instant', 'off'),
+      (1, 'off'),
+    ]) {
+      final settings = DemoSettings({'voiceTurnsBargeIn': stored});
+      expect(settings.voiceTurnsBargeIn, choice, reason: '$stored');
+      expect(storableSettings({'voiceTurnsBargeIn': stored})['voiceTurnsBargeIn'] ?? 'off', choice);
+    }
+  });
+
   test('a record of a newer version is not guessed at', () async {
     await StoreRef<String, Object?>.main().record('settings').put(db, {
       'v': settingsVersion + 1,

@@ -543,7 +543,14 @@ const nb: Catalog = {
   'talk.strict': 'Et muntlig ja trenger også et tall',
   'talk.strictHint': 'For å tillate en handling med stemmen sier du «ja» og tallet du hører.',
   'talk.bargeIn': 'Avbryt opplesningen med stemmen',
-  'talk.bargeInHint': 'Med hodetelefoner. Fra en høyttaler hører assistenten seg selv.',
+  'talk.bargeInOff': 'Av',
+  'talk.bargeInOffHint':
+    'Mikrofonen er lukket mens et svar leses opp. Stoppknappen avslutter opplesningen.',
+  'talk.bargeInAuto': 'Smart',
+  'talk.bargeInAutoHint':
+    'Stemmen din stopper opplesningen når appen kan skille den fra svaret som leses. Med noen stemmer, som enhetens egne, kan den ikke: da forblir mikrofonen lukket.',
+  'talk.bargeInAlways': 'Alltid',
+  'talk.bargeInAlwaysHint': 'Med hodetelefoner. Fra en høyttaler hører assistenten seg selv.',
   'talk.tasks': 'Flere ting på én gang',
   'talk.tasksHint':
     'Opptil 3 oppgaver arbeider i bakgrunnen mens du snakker. Hver av dem spør før den endrer noe, og du kan spørre hvordan det går, eller stoppe den. Av: én ting om gangen.',
