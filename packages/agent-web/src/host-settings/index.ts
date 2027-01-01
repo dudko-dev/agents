@@ -184,6 +184,8 @@ export const HOST_SETTINGS_TOOLS: readonly string[] = [
  * one. Kept for the page, not for an instance: a host makes a new one when its words or lists change.
  */
 const inForce = new Map<string, number[]>()
+/** Of these: asked for and not yet returned. */
+const onItsWay = new Set<number>()
 let writes = 0
 const heldAt = (key: string): number[] => {
   const held = inForce.get(key) ?? []
@@ -195,7 +197,14 @@ const actionKey = (id: string, input: HostActionInput): string =>
   `action:${id}:${JSON.stringify(input)}`
 const keyOfChange = (c: HostChange): string =>
   c.kind === 'setting' ? settingKey(c.id) : actionKey(c.id, c.input)
-/** This write is not in force: it was not made. */
+const onWay = (key: string, mine: { write?: number }): void => {
+  heldAt(key).push((mine.write = ++writes))
+  onItsWay.add(writes)
+}
+const returned = ({ write }: { write?: number }): void => {
+  if (write !== undefined) onItsWay.delete(write)
+}
+/** This write is not in force: it was not made, or it was taken back. */
 const drop = (key: string, write: number | undefined): void => {
   const held = inForce.get(key)
   const at = held && write !== undefined ? held.indexOf(write) : -1
@@ -608,12 +617,14 @@ export const createHostSettings = (
           if ('problem' in again || (await checked(s, wanted.value)))
             return unchanged('that value can no longer be set')
           const record = doing()
-          if (journaled) heldAt(settingKey(s.id)).push((mine.write = ++writes))
+          if (journaled) onWay(settingKey(s.id), mine)
           try {
             await write(s, wanted.value)
           } catch {
             if (journaled) await writeFailed(s, current, wanted.value, mine.write, record)
             return unchanged('the app could not change it')
+          } finally {
+            returned(mine)
           }
           record?.settle('made')
           return made
@@ -725,7 +736,7 @@ export const createHostSettings = (
               if (offered && records && (await stateNow()) === 'applied')
                 return unchanged('the app had done it by the time the user allowed it')
               const record = doing()
-              if (journaled) heldAt(key).push((mine.write = ++writes))
+              if (journaled) onWay(key, mine)
               try {
                 outcome = await action.run(input)
               } catch {
@@ -743,6 +754,8 @@ export const createHostSettings = (
                   )
                 }
                 return unchanged('the app could not do it')
+              } finally {
+                returned(mine)
               }
               const message = outcome.message ? line(outcome.message, 400) : undefined
               if (outcome.status !== 'done') {
@@ -756,7 +769,10 @@ export const createHostSettings = (
                 }
               }
               record?.settle('made')
-              return message ? { ...made, message } : made
+              if (!message) return made
+              // `message` before `undoable`: the order the model reads the result in without undo.
+              const { undoable, ...said } = made as Extract<HostChange, { kind: 'action' }>
+              return { ...said, message, undoable }
             },
             back: backOf(made, mine, offered),
           }
@@ -815,9 +831,12 @@ export const createHostSettings = (
 
   // Not in the queue: the person's Undo never waits for a write that does not answer.
   const undo: HostSettings['undo'] = async (change) => {
+    const key = keyOfChange(change)
+    // It writes over the newest write that had returned: one still on its way is not this one's.
+    const over = [...(inForce.get(key) ?? [])].reverse().find((write) => !onItsWay.has(write))
     const { how, wrote } = await takeBack(change)
     // What was written back is no longer in force for a task either; nothing written, nothing is.
-    if (wrote) inForce.get(keyOfChange(change))?.pop()
+    if (wrote) drop(key, over)
     return how
   }
 

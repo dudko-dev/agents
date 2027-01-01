@@ -64,6 +64,12 @@ export interface SkillStore {
    * (`agent.reloadLearnedSkills()`). Absent: the store is this tab's alone.
    */
   readonly dbName?: string
+  /**
+   * `remove` takes away only what `save` wrote, and `save` brings a removed lesson back whole. Only
+   * then can the undo of a task take back a lesson that was new in it, or one it forgot (the built-in
+   * stores need not say it). A store whose `remove` takes a whole folder must not.
+   */
+  readonly removesOnlyWhatItSaved?: boolean
 }
 
 export interface LearningConfig {
@@ -245,7 +251,7 @@ export const createLearning = async (
   skills: Skill[],
   warn: (message: string) => void,
 ): Promise<Learning> => {
-  const store = cfg.store ?? new MemorySkillStore()
+  const store: SkillStore = cfg.store ?? new MemorySkillStore()
   const maxSkills = Math.max(1, cfg.maxSkills ?? DEFAULT_MAX_LEARNED_SKILLS)
   const maxChars = Math.max(MIN_INSTRUCTIONS_CHARS, cfg.maxSkillChars ?? DEFAULT_MAX_SKILL_CHARS)
 
@@ -298,9 +304,21 @@ export const createLearning = async (
    * Whether what is there can be put back word for word: not when a person added their own lines to
    * the lesson's file. Of a store that shows only a skill's fields, those are all there is.
    */
-  const restorable = async (name: string, before: Skill | undefined): Promise<boolean> => {
+  const restorable = async (
+    name: string,
+    before: Skill | undefined,
+    forgetting: boolean,
+  ): Promise<boolean> => {
     const exact = exactStores.get(store)
-    if (!exact) return true
+    if (!exact) {
+      // A new lesson goes back by `remove`, a forgotten one by `save`: what another's `remove`
+      // takes with it cannot be known.
+      return (
+        (!!before && !forgetting) ||
+        store.removesOnlyWhatItSaved === true ||
+        store.constructor === MemorySkillStore
+      )
+    }
     try {
       return (await exact.look(name)) === (before ? markdownOf(before) : undefined)
     } catch {
@@ -354,7 +372,7 @@ export const createLearning = async (
       const stored = await storedAs(name)
       before = stored && lessonOf(stored)
       if (!before && !after) return nothing
-      exactly = await restorable(name, before)
+      exactly = await restorable(name, before, !after)
     } catch {
       // No version to go back to.
     }
@@ -555,7 +573,7 @@ export const createLearning = async (
   }
 
   /** Could a change of the lesson of that name be undone as things are? */
-  const takesUndo = async (name: string, room: UndoRoom): Promise<boolean> => {
+  const takesUndo = async (name: string, forgetting: boolean, room: UndoRoom): Promise<boolean> => {
     let before: Skill | undefined
     try {
       const stored = await storedAs(name)
@@ -563,16 +581,16 @@ export const createLearning = async (
     } catch {
       return false
     }
-    if (!(await restorable(name, before))) return false
+    if (!(await restorable(name, before, forgetting))) return false
     const inverse = before ? SAVE_SKILL_TOOL : FORGET_SKILL_TOOL
     // A lesson is capped (`maxSkillChars`): room for two of them is room for the change.
     return room.fits(2 * maxChars, { kind: 'lesson', name, inverse })
   }
   withUndo(tools[SAVE_SKILL_TOOL], (input, room) =>
-    takesUndo(normalizeSkillName((input as Partial<SaveSkillInput>).name ?? '') ?? '', room),
+    takesUndo(normalizeSkillName((input as Partial<SaveSkillInput>).name ?? '') ?? '', false, room),
   )
   withUndo(tools[FORGET_SKILL_TOOL], (input, room) =>
-    takesUndo(String((input as { name?: unknown }).name ?? ''), room),
+    takesUndo(String((input as { name?: unknown }).name ?? ''), true, room),
   )
 
   return { tools, learned, forget: (name, emit) => forget(name, emit), reload }

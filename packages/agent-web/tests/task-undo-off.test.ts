@@ -219,3 +219,85 @@ test('off: with no journal a write that never ends holds up neither another nor 
   release()
   await first
 })
+
+const scripted = (calls: (goal: string) => Call[]) =>
+  scriptedModel((info) => {
+    if (stageOf(info) !== 'executor') return { text: 'Done.' }
+    const next = calls(info.user)[info.toolResults]
+    return next ? { toolCalls: [{ name: next[0], args: next[1] }] } : { text: 'Done.' }
+  }).model
+const quiet = { debug() {}, info() {}, warn() {}, error() {} }
+
+test('off: with no journal a write of a file that never ends holds up no other change of it', async () => {
+  const vfs = new VirtualFileSystem({ memory: true })
+  await vfs.write('/a.md', 'old')
+  const put = vfs.write.bind(vfs)
+  let release = (): void => {}
+  const hung = new Promise<void>((resolve) => (release = resolve))
+  let writing = (): void => {}
+  const began = new Promise<void>((resolve) => (writing = resolve))
+  vfs.write = async (path, content, options) => {
+    if (content === 'slow') {
+      writing()
+      await hung
+    }
+    return put(path, content, options)
+  }
+  const outputs: string[] = []
+  const agent = await createAgent({
+    model: scripted((goal) => {
+      if (goal.includes('slowly')) return [['fs_write', { path: '/a.md', content: 'slow' }]]
+      return [
+        ['run_js', { code: 'fs.writeFile("/a.md", "js"); 1' }],
+        ['fs_delete', { path: '/a.md' }],
+        ['docs_write', { path: '/a.md', content: 'quick' }],
+      ]
+    }),
+    planning: false,
+    sandbox: true,
+    tools: { ...createFileTools(vfs), ...createFileTools(vfs, { prefix: 'docs_' }) },
+    logger: quiet,
+  })
+  const first = agent.run('Write it slowly')
+  await began
+  const second = agent.run('Write it again', {
+    onEvent: (e) => void (e.type === 'step.tool-result' && outputs.push(e.name)),
+  })
+  const soon = await Promise.race([
+    second,
+    new Promise((resolve) => setTimeout(resolve, 5000, 'waited')),
+  ])
+  assert.notEqual(soon, 'waited')
+  assert.deepEqual(outputs, ['run_js', 'fs_delete', 'docs_write'])
+  assert.equal((await vfs.read('/a.md'))?.content, 'quick')
+  release()
+  await first
+})
+
+test('off: the result of an app action reads as before, key for key', async () => {
+  const settings = createHostSettings({
+    actions: [
+      { id: 'export', label: 'Export', run: () => ({ status: 'done', message: 'Saved.' }) },
+    ],
+  })
+  const outputs: object[] = []
+  const agent = await createAgent({
+    model: scripted(() => [['run_app_action', { action: 'export' }]]),
+    planning: false,
+    tools: settings.tools,
+    toolApproval: { onRequest: async () => true },
+    logger: quiet,
+  })
+  await agent.run('Export', {
+    onEvent: (e) => void (e.type === 'step.tool-result' && outputs.push(e.output as object)),
+  })
+  assert.deepEqual(Object.keys(outputs[0]), [
+    'changed',
+    'kind',
+    'id',
+    'label',
+    'input',
+    'message',
+    'undoable',
+  ])
+})

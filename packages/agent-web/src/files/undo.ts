@@ -5,7 +5,13 @@ import type {
   UndoOutcome,
   UndoRoom,
 } from '../agent/task-undo-shared.js'
-import { normalizePath, textContentOf, type VirtualFile, type VirtualFileSystem } from './vfs.js'
+import {
+  normalizePath,
+  textContentOf,
+  workspaceIdOf,
+  type VirtualFile,
+  type VirtualFileSystem,
+} from './vfs.js'
 
 /**
  * The way back of a change of a workspace file (`task-undo-shared.ts` says what the rules are): the
@@ -25,41 +31,54 @@ export interface FileToolNames {
 export const mountedNames = (undo: unknown): Partial<FileToolNames> | undefined =>
   (undo as { fileTools?: Partial<FileToolNames> } | undefined)?.fileTools
 
-const queues = new WeakMap<VirtualFileSystem, Map<string, Promise<unknown>>>()
+/** Which thing a file is: the same path of another workspace is another. */
+const thingKey = (vfs: VirtualFileSystem, path: string): string => `${workspaceIdOf(vfs)}\n${path}`
 
-/** Changes of one path of a file system, one after the other. */
+/** What is in flight on one file. `journaled`: something of it is kept for a task's undo. */
+interface Turn {
+  done: Promise<void>
+  journaled: boolean
+}
+const queues = new Map<string, Turn>()
+const nothing = (): void => {}
+
+/**
+ * Changes of one file of a workspace, one after the other - where one of them is kept for a
+ * task's undo (`undo`). With none in flight, a change starts at once, as without the feature.
+ */
 export const inFileTurn = <T>(
   vfs: VirtualFileSystem,
   path: string,
   fn: () => Promise<T>,
+  undo?: unknown,
 ): Promise<T> => {
   let key: string
   try {
-    key = normalizePath(path)
+    key = thingKey(vfs, normalizePath(path))
   } catch {
     return fn() // the file system refuses the path itself
   }
-  const turns = queues.get(vfs) ?? new Map<string, Promise<unknown>>()
-  queues.set(vfs, turns)
-  const prev = turns.get(key) ?? Promise.resolve()
-  const next = prev.then(fn, fn)
-  const tail = next.then(
-    () => undefined,
-    () => undefined,
-  )
-  turns.set(key, tail)
-  void tail.then(() => {
-    if (turns.get(key) === tail) turns.delete(key)
+  const prev = queues.get(key)
+  const journaled = !!undo || !!prev?.journaled
+  const next = prev && journaled ? prev.done.then(fn) : fn()
+  const done = next.then(nothing, nothing)
+  const turn: Turn = {
+    done: prev ? Promise.all([prev.done, done]).then(nothing) : done,
+    journaled,
+  }
+  queues.set(key, turn)
+  void turn.done.then(() => {
+    if (queues.get(key) === turn) queues.delete(key)
   })
   return next
 }
 
 /** A version that was put back has a new time: the times it had before. */
-const putBack = new WeakMap<VirtualFileSystem, Map<string, { now: number; was: Set<number> }>>()
+const putBack = new Map<string, { now: number; was: Set<number> }>()
 
 const wasWrittenAt = (vfs: VirtualFileSystem, file: VirtualFile, at: number): boolean => {
   if (file.updatedAt === at) return true
-  const known = putBack.get(vfs)?.get(file.path)
+  const known = putBack.get(thingKey(vfs, file.path))
   return known?.now === file.updatedAt && known.was.has(at)
 }
 
@@ -67,12 +86,11 @@ const restore = async (vfs: VirtualFileSystem, path: string, file: VirtualFile):
   await vfs.write(path, file.content, { mimeType: file.mimeType, encoding: file.encoding })
   const now = await vfs.read(path).catch(() => undefined)
   if (!now) return
-  const paths = putBack.get(vfs) ?? new Map<string, { now: number; was: Set<number> }>()
-  putBack.set(vfs, paths)
-  const known = paths.get(now.path)
+  const key = thingKey(vfs, now.path)
+  const known = putBack.get(key)
   const was = known?.now === file.updatedAt ? known.was : new Set<number>()
   was.add(file.updatedAt)
-  paths.set(now.path, { now: now.updatedAt, was })
+  putBack.set(key, { now: now.updatedAt, was })
 }
 
 const sameFile = (a: VirtualFile, b: VirtualFile): boolean =>
@@ -91,7 +109,8 @@ const fileChanges = new WeakMap<UndoableChange, FileChange>()
 
 /**
  * The way back of `change`. `read`: the file as it was just before it, which tells whether it goes
- * on from an earlier change of the task.
+ * on from an earlier change of the task. One joined already (`joinable` false) is not joined again
+ * and holds no version besides its own two.
  */
 const wayBack = (
   vfs: VirtualFileSystem,
@@ -99,6 +118,7 @@ const wayBack = (
   read: VirtualFile | undefined,
   { before, body, writtenAt }: FileChange,
   names: FileToolNames,
+  joinable = true,
 ): UndoableChange => {
   const back = async (): Promise<UndoOutcome> => {
     const now = await vfs.read(path)
@@ -124,10 +144,14 @@ const wayBack = (
   const change: UndoableChange = {
     kind: 'file',
     name: path,
+    key: thingKey(vfs, path),
     size: (before?.content.length ?? 0) + (body?.length ?? 0),
     ...(inverse ? { inverse } : {}),
-    undo: () => inFileTurn(vfs, path, back),
-    join: (earlier) => {
+    undo: () => inFileTurn(vfs, path, back, true),
+  }
+  fileChanges.set(change, { before, body, writtenAt })
+  if (joinable) {
+    change.join = (earlier) => {
       const first = fileChanges.get(earlier)
       if (!first) return undefined
       // Nothing was written between: the file is exactly what the earlier change left.
@@ -141,10 +165,9 @@ const wayBack = (
             !wasWrittenAt(vfs, read, at)
       return between
         ? undefined
-        : wayBack(vfs, path, read, { before: first.before, body, writtenAt }, names)
-    },
+        : wayBack(vfs, path, undefined, { before: first.before, body, writtenAt }, names, false)
+    }
   }
-  fileChanges.set(change, { before, body, writtenAt })
   return change
 }
 
@@ -196,7 +219,7 @@ export const changeFile = async <T>(
   const came = (out: unknown): UndoMade =>
     body === undefined && out === false ? 'not-made' : 'made'
   if (!read) {
-    const kept = undo.record({ kind: 'file', name: path }, told)
+    const kept = undo.record({ kind: 'file', name: path, key: thingKey(vfs, path) }, told)
     const out = await change()
     kept.settle(came(out))
     return out

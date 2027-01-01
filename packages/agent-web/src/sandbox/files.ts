@@ -138,11 +138,11 @@ export const createFileHost =
           },
         }
         const names = { write: under, delete: files.remove ?? 'fs_delete' }
-        const info = await inFileTurn(files.vfs, path, () =>
+        const write = () =>
           changeFile(files.vfs, path, content, told, allowed?.undoable, names, () =>
             files.vfs.write(path, content),
-          ),
-        )
+          )
+        const info = await inFileTurn(files.vfs, path, write, told)
         onWrite?.(info)
         return undefined
       }

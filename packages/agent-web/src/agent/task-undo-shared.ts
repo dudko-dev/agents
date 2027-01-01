@@ -68,11 +68,12 @@ export type UndoSubject = TaskUndoItem & Partial<Pick<UndoableChange, 'key' | 'i
 /** Whether saved versions of this many characters fit now. */
 export interface UndoRoom {
   /**
-   * `of`: what they are the way back of. A thing with a version that was let go takes no more, a
-   * change that goes on from the last one is judged by what the two hold together, and one whose
-   * `inverse` the run's rules refuse cannot be undone.
+   * `of`: what they are the way back of - the kind, name and `key` that `record` will be given.
+   * A thing with a version that was let go takes no more, a change that goes on from the last one is
+   * judged by what the two hold together, and one whose `inverse` the run's rules refuse cannot be
+   * undone. Without it nothing fits.
    */
-  fits(size: number, of?: UndoSubject): boolean
+  fits(size: number, of: UndoSubject): boolean
 }
 
 /**
@@ -185,7 +186,7 @@ export interface TaskUndone {
 /** What the tool wrapper uses of a task's journal; not part of the public surface. */
 export interface TaskUndoJournal extends UndoRoom {
   /** `denies`: the tools the run's rules refuse - a way back that takes one of them is none. */
-  fits(size: number, of?: UndoSubject, denies?: (tool: string) => boolean): boolean
+  fits(size: number, of: UndoSubject, denies?: (tool: string) => boolean): boolean
   /**
    * A call that may change something is about to run. `declared`: the tool is marked with `withUndo`.
    * Throws once an undo of the task has begun.
@@ -221,6 +222,12 @@ const DEFAULTS = {
   maxAgeMs: 24 * 60 * 60 * 1000,
   waitMs: 10_000,
 } as const
+
+/** A timer's callback that holds its desk only weakly: a board that is let go takes its versions. */
+const weakly =
+  (ref: WeakRef<() => void>): (() => void) =>
+  () =>
+    ref.deref()?.()
 
 /** Lost changes named; the others count under the last name. */
 const LOST_NAMED = 200
@@ -382,7 +389,8 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
     // No version left: nothing holds the journals of a board that was let go.
     const next = Math.min(...[...journals.values()].flatMap((j) => j.changes.map((c) => c.at)))
     if (!Number.isFinite(next)) return
-    timer = setTimeout(sweep, Math.min(Math.max(next + maxAgeMs - Date.now(), 1), MAX_TIMER_MS))
+    const wait = Math.min(Math.max(next + maxAgeMs - Date.now(), 1), MAX_TIMER_MS)
+    timer = setTimeout(weakly(new WeakRef(sweep)), wait)
     // In Node the timer must not keep the process alive.
     ;(timer as { unref?: () => void }).unref?.()
   }
@@ -444,9 +452,21 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
     return [...by.values()]
   }
 
-  /** The things of the journal the rules refuse to put back. */
-  const refusedIn = (j: Journal, denies: ((tool: string) => boolean) | undefined) =>
-    new Set(denies ? j.changes.filter((c) => c.tools.some(denies)).map((c) => c.id) : [])
+  /**
+   * The changes the rules do not let it put back: one that takes a refused tool, and every earlier
+   * one of its thing, which can only be reached through it. Later ones go back.
+   */
+  const refusedIn = (j: Journal, denies: ((tool: string) => boolean) | undefined) => {
+    const refused = new Set<Change>()
+    if (!denies) return refused
+    const blocked = new Set<string>()
+    for (const change of [...j.changes].reverse()) {
+      if (!blocked.has(change.id) && !change.tools.some(denies)) continue
+      blocked.add(change.id)
+      refused.add(change)
+    }
+    return refused
+  }
 
   /** Until the calls still going have ended, at most `waitMs`. */
   const settled = async (j: Journal): Promise<void> => {
@@ -488,7 +508,7 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
     const refused = refusedIn(j, denies)
     for (const change of [...j.changes].reverse()) {
       if (found.busy.some((thing) => same(thing, change))) continue
-      if (refused.has(change.id)) {
+      if (refused.has(change)) {
         found.denied.push(change)
         continue
       }
@@ -525,11 +545,14 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
       ...found.failed,
       ...found.changed,
       ...found.unavailable,
+      ...found.denied,
       ...j.lost,
     ]
     const partly = pick(found.undone.filter((thing) => worse.some((x) => same(x, thing))))
     const busy = pick(found.busy)
-    const denied = pick(found.denied)
+    // Named also where later changes of it went back: what the rules keep is told.
+    const denied = named(found.denied)
+    told.push(...found.denied)
     const failed = pick(found.failed)
     const changed = pick(found.changed)
     const unavailable = pick(found.unavailable)
@@ -587,6 +610,7 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
       }
       return {
         fits: (size, of, denies) => {
+          if (!of) return false
           const kept = place(j, size, of)
           return !!kept && !(denies && kept.needs.some((t) => t !== undefined && denies(t)))
         },
@@ -638,7 +662,7 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
           }
           if (declared) going()
           return {
-            fits: (size, of) => place(j, size, of) !== undefined,
+            fits: (size, of) => !!of && place(j, size, of) !== undefined,
             record(change, told = toldCall) {
               refuseClosed()
               const full = change as Partial<UndoableChange> & TaskUndoItem
@@ -715,13 +739,13 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
       // A thing with a change that did not fit, its outcome not yet known, is not offered.
       const newest = [...j.changes].reverse().filter((c) => !waiting(j, c))
       const refused = refusedIn(j, denies)
-      const offered = newest.filter((c) => !refused.has(c.id))
+      const offered = newest.filter((c) => !refused.has(c))
       return {
         items: named(offered),
         tools: [...new Set(offered.flatMap((c) => c.tools))],
         irreversible: fixedOf(j, label),
         lost: named(j.lost),
-        denied: named(newest.filter((c) => refused.has(c.id))),
+        denied: named(newest.filter((c) => refused.has(c))),
         upTo: j.recorded,
       }
     },
@@ -775,7 +799,7 @@ export const renderTaskUndo = (report: TaskUndoReport): string => {
     undone.length ? `Put back as before the task: ${plural(undone.length, 'thing')}.` : '',
     already.length ? `As before the task already: ${plural(already.length, 'thing')}.` : '',
     partly.length
-      ? `Put back only in part, so not as it was before the task (the rest had been changed since, or could not be put back): ${plural(partly.length, 'thing')}.`
+      ? `Put back only in part, so not as it was before the task (the rest had been changed since, is not allowed by the rules here, or could not be put back): ${plural(partly.length, 'thing')}.`
       : '',
     changed.length
       ? `Not put back, because it is not as the task left it (changed since, or its write failed): ${plural(changed.length, 'thing')}, left as it is now.`

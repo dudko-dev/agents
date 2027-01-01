@@ -258,6 +258,12 @@ export interface ISkillStore {
   list: () => ISkill[] | Promise<ISkill[]>
   save: (skill: ISkill) => void | Promise<void>
   remove: (name: string) => boolean | Promise<boolean>
+  /**
+   * `remove` takes away only what `save` wrote, and `save` brings a removed lesson back whole. Only
+   * then can the undo of a task take back a lesson that was new in it, or one it forgot (the built-in
+   * stores need not say it). A store whose `remove` takes a whole folder must not.
+   */
+  readonly removesOnlyWhatItSaved?: boolean
 }
 
 export interface ILearningConfig {

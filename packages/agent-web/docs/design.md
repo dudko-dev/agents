@@ -375,8 +375,15 @@ a person read takes back nothing recorded after it.
 A thing is taken back as a whole chain of versions. One version that could not be kept makes the
 others no way back, so they are let go at once and no later change of the thing is called undoable;
 one whose chain broke half way is reported as put back in part, never as put back or as untouched.
-Changes of one file that follow one another with nothing in between are one version: otherwise a long
-file written in parts would take as much room as the square of its length.
+A change the rules refuse to put back is such a break: it and what came before it stay, what came
+after goes back - so what was said to be undoable before that call is, and nothing older is written
+over what is there.
+Changes of one file that follow one another with nothing in between are one version, which holds the
+first and the last and nothing between: otherwise a long file written in parts would take as much room
+as the square of its length.
+
+A change of a file waits its turn only where one that the journal records is in flight for that file:
+with undo off nothing waits that did not before, and a write that never ends holds up no deletion.
 
 The words of the person are counted by turn, not by text or by a timer: two "undo that" said in two
 turns are two asks, and two calls in one turn are one.

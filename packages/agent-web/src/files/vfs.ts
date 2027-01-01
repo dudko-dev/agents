@@ -2,6 +2,9 @@ import { postStorageChangeFrom } from '../sync/notices.js'
 import { currentTab, type Tab } from '../sync/tab.js'
 import { IndexedDBVfsStore, MemoryVfsStore, takeFromMemory, type VfsStore } from './store.js'
 
+const storeNumbers = new WeakMap<VfsStore, number>()
+let storesSeen = 0
+
 /**
  * A small virtual file system for the browser — the agent's (and the user's)
  * workspace: attachments the user drops in, reports the agent writes, images
@@ -288,4 +291,20 @@ export class VirtualFileSystem {
   async clear(): Promise<void> {
     for (const f of await this.list()) await this.delete(f.path)
   }
+}
+
+/**
+ * Which files a file system is of: two over the same ones answer the same. For the undo of a task,
+ * which must never put the text of one workspace's file into another's.
+ */
+export const workspaceIdOf = (vfs: VirtualFileSystem): string => {
+  const store = vfs[STORE]
+  let where: string
+  if (store instanceof IndexedDBVfsStore) where = `idb:${vfs.dbName}`
+  else {
+    const n = storeNumbers.get(store) ?? (storesSeen += 1)
+    storeNumbers.set(store, n)
+    where = `store:${n}`
+  }
+  return JSON.stringify([where, vfs.namespace])
 }

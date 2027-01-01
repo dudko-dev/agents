@@ -159,9 +159,29 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
   bind(tools[`${p}list`], { vfs, op: 'list' })
   bind(tools[`${p}read`], { vfs, op: 'read' })
   if (opts.readOnly) return tools
-  // Changes of one path run one after another (`inFileTurn`): an append is a read and then a write,
-  // and the AI SDK runs a round's tool calls at the same time - two appends to one file would each
-  // read the same text and the second write would drop the first part.
+  // Writes to one path run one after another: an append is a read and then a write, and the AI SDK
+  // runs a round's tool calls at the same time - two appends to one file would each read the same
+  // text and the second write would drop the first part. Keyed by the normalised path.
+  const queues = new Map<string, Promise<unknown>>()
+  const serialised = <T>(path: string, fn: () => Promise<T>): Promise<T> => {
+    let key: string
+    try {
+      key = normalizePath(path)
+    } catch {
+      return fn() // the file system refuses the path itself
+    }
+    const prev = queues.get(key) ?? Promise.resolve()
+    const next = prev.then(fn, fn)
+    const tail = next.then(
+      () => undefined,
+      () => undefined,
+    )
+    queues.set(key, tail)
+    void tail.then(() => {
+      if (queues.get(key) === tail) queues.delete(key)
+    })
+    return next
+  }
   tools[`${p}write`] = tool({
     description:
       'Write a text file to the workspace (creates or replaces it). Use it for reports, drafts, data the user should be able to open. A long file goes in parts: the first call writes the beginning, each next one adds a part with append: true.',
@@ -189,7 +209,8 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
       additionalProperties: false,
     }),
     execute: async ({ path, content, mimeType, append }, options) => {
-      const info = await inFileTurn(vfs, path, async () => {
+      const undo = toolUndoOf(options)
+      const write = async () => {
         let body = content
         if (append === true) {
           const before = await vfs.read(path)
@@ -198,11 +219,11 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
           }
           if (before) body = before.content + content
         }
-        const undo = toolUndoOf(options)
         return changeFile(vfs, path, body, undo, undefined, namesFor(undo), () =>
           vfs.write(path, body, mimeType ? { mimeType } : {}),
         )
-      })
+      }
+      const info = await serialised(path, () => inFileTurn(vfs, path, write, undo))
       // Tell the run what was written (a UI shows it in the turn). Only after the write succeeded.
       const run = toolRunContextOf(options)
       run?.emit({
@@ -225,9 +246,9 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
     }),
     execute: async ({ path }, options) => {
       const undo = toolUndoOf(options)
-      const deleted = await inFileTurn(vfs, path, () =>
-        changeFile(vfs, path, undefined, undo, undefined, namesFor(undo), () => vfs.delete(path)),
-      )
+      const remove = () =>
+        changeFile(vfs, path, undefined, undo, undefined, namesFor(undo), () => vfs.delete(path))
+      const deleted = await inFileTurn(vfs, path, remove, undo)
       const run = toolRunContextOf(options)
       if (deleted) {
         run?.emit({

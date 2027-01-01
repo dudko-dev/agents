@@ -234,7 +234,7 @@ export const createLearning = async (
   emit: EventHandler,
   warn: (message: string) => void,
 ): Promise<ILearning> => {
-  const store = cfg.store ?? new MemorySkillStore()
+  const store: ISkillStore = cfg.store ?? new MemorySkillStore()
   const maxSkills = Math.max(1, cfg.maxSkills ?? DEFAULT_MAX_LEARNED_SKILLS)
   const maxChars = Math.max(MIN_INSTRUCTIONS_CHARS, cfg.maxSkillChars ?? DEFAULT_MAX_SKILL_CHARS)
 
@@ -294,7 +294,15 @@ export const createLearning = async (
     forgetting: boolean,
   ): Promise<{ others: string[] } | undefined> => {
     const exact = exactStores.get(store)
-    if (!exact) return { others: [] }
+    if (!exact) {
+      // A new lesson goes back by `remove`, a forgotten one by `save`: what another's `remove`
+      // takes with it cannot be known.
+      const whole =
+        (before && !forgetting) ||
+        store.removesOnlyWhatItSaved === true ||
+        store.constructor === MemorySkillStore
+      return whole ? { others: [] } : undefined
+    }
     try {
       const now = await exact.look(name)
       const whole = before

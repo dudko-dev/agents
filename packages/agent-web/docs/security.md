@@ -1592,7 +1592,8 @@ holds:
   told that nothing in them is a word of the person.
 - **One turn, one task**: the words of one turn take back no second task, unless they ask for
   several. A model can still pick the wrong task for them.
-- **Only the task's own changes**, in reverse order. A thing changed since - by the person, or by
+- **Only the task's own changes**, in reverse order. A file is its workspace and its path: a version of
+  one file system is never written into another. A thing changed since - by the person, or by
   another task, even with the same text - is left as it is and reported. So is a thing a call is
   still changing, one written after the card was read, and one with a version that could not be kept.
   A thing put back only in part is said to be. Of an app action only the latest run is taken back, and
@@ -1604,15 +1605,21 @@ holds:
   when it wrote.
 - **It is a change like another**: the chat's mode and rules apply, with a card where they ask -
   including the rules for the tool whose kind of change putting back makes (a file the task created
-  is deleted only where `fs_delete` may be). A setting or an action of the app always asks. A host
-  that calls `board.undo` itself passes its rules to it (`denies`).
+  is deleted only where `fs_delete` may be). What a rule refuses stays, and so do the earlier changes
+  of the same thing - going further back would go through it; later ones go back. A setting or an
+  action of the app always asks. A host that calls `board.undo` itself passes its rules to it
+  (`denies`), and hands the dispatcher its rules (`undo.rules`): an undo does not read the agent's
+  `toolApproval.rules`.
 - **Once an undo began the task can change nothing more**, and a second undo does nothing twice.
 - **Saved versions stay on the device, in memory**: in no event, log, checkpoint, model request or
   report, limited in size, number and time, and gone with `forgetUndo` - call it when a chat is
-  deleted, and without an id when the board is discarded.
+  deleted, and without an id when the board is discarded, to let them go at once (a board that
+  nothing holds takes them with it).
 - **Said before, not after**: a call is announced as undoable only when the earlier version fits and
   can be restored - not for a thing an earlier version of which was let go, nor where the rules refuse
-  what putting it back takes; if it no longer can when the call runs, the call does nothing.
+  what putting it back takes, nor for a new or forgotten lesson in a store of the host's own that
+  does not say `removesOnlyWhatItSaved`; if it no longer can when the call runs, the call does
+  nothing.
 - **A tool's own word is trusted**: a host tool marked `withUndo` that does not record a change
   hides it from the report. MCP tools cannot carry the mark.
 

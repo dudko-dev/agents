@@ -1807,8 +1807,9 @@ board.forgetUndo(id)    // the chat was deleted: let the saved versions go
 board.forgetUndo()      // the board is being discarded: let all of them go
 ```
 
-A board has no `dispose`: one that is replaced or thrown away keeps its saved versions until they are
-24 hours old, unless `forgetUndo()` lets them go. Its timer does not keep the process alive.
+A board has no `dispose`. One that is replaced or thrown away takes its saved versions with it once
+nothing holds it any more (its timer does not, and does not keep the process alive); `forgetUndo()`
+lets them go at once.
 
 The names and rules of `@dudko.dev/agent-web`'s undo. This package has no file tools, so what can be
 undone here is:
@@ -1817,8 +1818,11 @@ undone here is:
 - your own tool, marked `withUndo`: before a change it calls
   `toolUndoOf(options)?.record({ kind: 'other', name, size, undo })`, and `undo` answers `'undone'`,
   `'already'`, `'changed'` (someone else's work: leave it) or `'unavailable'` (anything else is
-  `failed`). `withUndo(tool, check)` says before a call whether it can be undone. The mark is a
-  promise: a change the tool does not record is taken as not made.
+  `failed`, and a later `board.undo` calls it again: have it look at what is there before it acts).
+  `withUndo(tool, check)` says before a call whether it can be undone:
+  `(input, room) => room.fits(size, { kind: 'other', name })`, naming the thing it will record -
+  without the name the answer is no. The mark is a promise: a change the tool does not record is
+  taken as not made.
 
 `record` answers with `settle('made' | 'not-made' | 'unknown')` - say what came of the change; the
 first word counts. One that was not made is dropped, one that may or may not have been made is never
@@ -1834,6 +1838,12 @@ a new lesson removes only what was written for it - a file a person put into its
 lesson (`changed`) - and forgetting a lesson whose folder has other files is not undoable, as they
 would not come back.
 
+With a lesson store of your own (a wrapper around `DirSkillStore` is one), writing over a lesson is
+undoable; a new lesson or a forgotten one only when the store says `removesOnlyWhatItSaved: true`:
+its `remove` takes away only what `save` wrote, and `save` brings a removed lesson back whole. A
+store whose `remove` takes a whole folder must not say it. `MemorySkillStore` and `DirSkillStore`
+themselves need no such word.
+
 Everything else that may change something - an MCP server's tool, a tool without the mark, a
 subagent tool of your own - is counted as **cannot be undone**, with the tool's name and how many
 calls. `run_js` reaches nothing outside itself here. What a helper started with `spawn_subagent` and
@@ -1847,7 +1857,8 @@ memory only, limited in size, number and time, and gone with the task or with `f
 report names what was put back, what was put back only in part (`partly`), what was changed since
 and left (also what looks as before only because a later task changed it: it is judged again once
 that task is undone), what a call is still changing (`busy`: its tool does not heed the stop; an undo waits
-`waitMs`, 10 seconds, and leaves it), what the rules do not let it put back (`denied`), what failed
+`waitMs`, 10 seconds, and leaves it), what the rules do not let it put back (`denied`: that change and
+the earlier ones of the same thing stay, later ones still go back and the thing is `partly` too), what failed
 and what cannot be undone (`renderTaskUndo` says it in words). A thing with a version that could not
 be kept is left as it is, and a change that failed is not one of the task. `board.undo` asks nobody
 and knows no rules: ask the person first, and give it the plan you showed
@@ -1859,7 +1870,8 @@ The dispatcher's `task_undo` is on with `createTaskDispatcher({ board, tools, un
 `said` (`{ words, turn }`: the person's own words of this turn, and a value that tells one turn from
 the next), `decide` (a closed question about those words only: a small model of yours; `'undo'`, or
 `'several'` for words that ask for more than one task, anything else is a no), `mode`, `rules` and
-`approve`. It stops the task first, and refuses without the person's words and the turn, in
+`approve`. It reads the rules it is given here, not the agent's `toolApproval.rules`: hand the same to
+both. It stops the task first, and refuses without the person's words and the turn, in
 `read-only` mode or against a `deny` rule. Putting a change back also needs the tool whose kind of
 change that is (`forget_skill` for a lesson the task created): what a `deny` rule refuses is left and
 reported as `denied`. The words of one turn take back one task unless they ask

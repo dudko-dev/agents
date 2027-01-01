@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { z } from 'zod'
 import {
   createAgent,
@@ -11,6 +13,7 @@ import {
   defineTool,
   markReadOnly,
   MemorySkillStore,
+  MemoryVfsStore,
   taskUndoQuestion,
   toolUndoOf,
   VfsSkillStore,
@@ -18,6 +21,7 @@ import {
   withUndo,
   type AgentEvent,
   type BrowserAgentConfig,
+  type SkillStore,
   type TaskBoardOptions,
   type TaskDispatcherUndo,
   type TaskUndoReport,
@@ -2186,4 +2190,274 @@ test('guard: putting back asks where the rules ask for the tool whose kind of ch
   await call(id)
   assert.equal(asked.length, 1)
   assert.ok(await t.gone('/new.md'))
+})
+
+// ── one path, two workspaces ────────────────────────────────────────────────
+
+const apart = (): [how: string, VirtualFileSystem, VirtualFileSystem][] => {
+  const store = new MemoryVfsStore()
+  return [
+    [
+      'two stores',
+      new VirtualFileSystem({ memory: true }),
+      new VirtualFileSystem({ memory: true }),
+    ],
+    [
+      'two namespaces of one store',
+      new VirtualFileSystem({ store }),
+      new VirtualFileSystem({ store, namespace: 'docs' }),
+    ],
+  ]
+}
+for (const [how, one, two] of apart()) {
+  test(`guard: one path in ${how} is two files: no text of one lands in the other`, async () => {
+    const tools = { ...createFileTools(one), ...createFileTools(two, { prefix: 'docs_' }) }
+    const t = await setUp({ tools })
+    await one.write('/a.md', 'of the first')
+    const id = await t.run(
+      ['fs_delete', { path: '/a.md' }],
+      ['docs_write', { path: '/a.md', content: 'of the second' }],
+    )
+    assert.deepEqual(names((await t.undone(id)).undone), ['/a.md', '/a.md'])
+    assert.equal((await one.read('/a.md'))?.content, 'of the first')
+    assert.equal(await two.read('/a.md'), undefined)
+  })
+}
+
+test('undo: one workspace reached through two sets of tools is one: a file is one thing', async () => {
+  const store = new MemoryVfsStore()
+  const one = new VirtualFileSystem({ store })
+  const two = new VirtualFileSystem({ store })
+  const tools = { ...createFileTools(one), ...createFileTools(two, { prefix: 'docs_' }) }
+  const t = await setUp({ tools })
+  await one.write('/a.md', 'old')
+  const id = await t.run(write('/a.md', 'new'), ['docs_write', { path: '/a.md', content: 'newer' }])
+  assert.deepEqual(names(t.tasks.undoable(id)?.items ?? []), ['/a.md'])
+  await t.undone(id)
+  assert.equal((await one.read('/a.md'))?.content, 'old')
+})
+
+const twice = () => {
+  const store = new MemoryVfsStore()
+  const one = new VirtualFileSystem({ store })
+  const two = new VirtualFileSystem({ store })
+  return {
+    one,
+    two,
+    tools: { ...createFileTools(one), ...createFileTools(two, { prefix: 'docs_' }) },
+  }
+}
+const docsWrite = (content: string): Call => ['docs_write', { path: '/a.md', content }]
+
+test('undo: through one set of tools, then through the other, task by task', async () => {
+  const { one, tools } = twice()
+  const t = await setUp({ tools })
+  await one.write('/a.md', 'old')
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  const first = await t.run(write('/a.md', 'first'))
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  const second = await t.run(docsWrite('second'))
+  assert.deepEqual(names((await t.undone(second)).undone), ['/a.md'])
+  assert.deepEqual(names((await t.undone(first)).undone), ['/a.md'])
+  assert.equal((await one.read('/a.md'))?.content, 'old')
+})
+
+test('guard: a change through the other set of tools waits for the undo under way', async () => {
+  const { one, two, tools } = twice()
+  const t = await setUp({ tools })
+  await one.write('/a.md', 'old')
+  const id = await t.run(docsWrite('new'))
+  const { own_write } = createFileTools(one, { prefix: 'own_' })
+  const done = holdFirstRead(
+    two,
+    async () =>
+      await own_write.execute!(
+        { path: '/a.md', content: 'theirs' },
+        { toolCallId: 'own', messages: [], context: {} },
+      ),
+  )
+  assert.deepEqual(names((await t.undone(id)).undone), ['/a.md'])
+  await done()
+  assert.equal((await one.read('/a.md'))?.content, 'theirs')
+})
+
+test('guard: a file once not readable before a write is offered no way back afterwards', async () => {
+  const t = await setUp()
+  const read = t.vfs.read.bind(t.vfs)
+  t.vfs.read = async (path) => {
+    const file = await read(path)
+    if (!file) throw new Error('no read')
+    return file
+  }
+  const id = await t.run(write('/a.md', 'first'), write('/a.md', 'second'))
+  t.vfs.read = read
+  const report = await t.undone(id)
+  assert.deepEqual([names(report.undone), names(report.lost)], [[], ['/a.md']])
+  assert.equal(await t.text('/a.md'), 'second')
+})
+
+test('guard: a change with no journal waits for the undo of the file under way', async () => {
+  const t = await setUp()
+  await t.vfs.write('/a.md', 'old')
+  const id = await t.run(write('/a.md', 'new'))
+  const { docs_write } = createFileTools(t.vfs, { prefix: 'docs_' })
+  const done = holdFirstRead(
+    t.vfs,
+    async () =>
+      await docs_write.execute!(
+        { path: '/a.md', content: 'theirs' },
+        { toolCallId: 'own', messages: [], context: {} },
+      ),
+  )
+  assert.deepEqual(names((await t.undone(id)).undone), ['/a.md'])
+  await done()
+  assert.equal(await t.text('/a.md'), 'theirs')
+})
+
+// ── what the rules refuse, and what is still put back ───────────────────────
+
+test('guard: a change the rules refuse keeps back the ones before it, not those after', async () => {
+  const rules = { forget_skill: 'deny' } as const
+  const store = new MemorySkillStore()
+  const { asked, toolApproval } = refusing(rules)
+  const t = await setUp({ toolApproval, learning: { store } })
+  const id = await t.run(lesson('one'), lesson('one', 'anew'))
+  assert.deepEqual(toldOf(asked), [undefined, true])
+  const answer = await dispatcherOf(t, { rules, mode: () => 'autopilot' }).call(id)
+  assert.deepEqual(answer.undo, { partly: ['| lesson one'], denied: ['| lesson one'] })
+  assert.match(answer.message ?? '', /is not allowed by the rules here/)
+  assert.doesNotMatch(store.list()[0].content, /anew/)
+})
+
+test('guard: the person’s edit comes back though an earlier change may not be undone', async () => {
+  const rules = { fs_delete: 'deny' } as const
+  const { asked, toolApproval } = refusing(rules)
+  const t = await setUp({ toolApproval })
+  const edit = t.vfs.write.bind(t.vfs)
+  // The person writes between the first write of the task and its second.
+  let writes = 0
+  t.vfs.write = async (...args) => {
+    const first = ++writes === 1
+    const out = await edit(...args)
+    if (first) await edit('/n.md', 'by the person')
+    return out
+  }
+  const id = await t.run(write('/n.md', 'one'), write('/n.md', 'two'))
+  t.vfs.write = edit
+  assert.deepEqual(toldOf(asked), [undefined, true])
+  const answer = await dispatcherOf(t, { rules, mode: () => 'autopilot' }).call(id)
+  assert.deepEqual(answer.undo, { partly: ['| file /n.md'], denied: ['| file /n.md'] })
+  assert.equal(await t.text('/n.md'), 'by the person')
+})
+
+// ── a lesson store of the host's own ────────────────────────────────────────
+
+const ownStore = (removesOnlyWhatItSaved?: true): SkillStore => {
+  const inner = new MemorySkillStore()
+  return {
+    ...(removesOnlyWhatItSaved ? { removesOnlyWhatItSaved } : {}),
+    list: () => inner.list(),
+    save: (skill) => inner.save(skill),
+    remove: (name) => inner.remove(name),
+  }
+}
+for (const says of [undefined, true] as const) {
+  const what = says ? 'one that says its remove takes only what it saved' : 'one that says nothing'
+  test(`guard: a new or forgotten lesson of a host’s store, ${what}`, async () => {
+    const store = ownStore(says)
+    for (const name of ['kept', 'rewritten']) {
+      await store.save(
+        defineSkill({
+          name,
+          description: 'Kept before',
+          content: `${LESSON} Before.`,
+          origin: { kind: 'learned', at: 1, revision: 1 },
+        }),
+      )
+    }
+    const { asked, toolApproval } = asking()
+    const t = await setUp({ learning: { store }, toolApproval })
+    const id = await t.run(
+      lesson('fresh'),
+      ['forget_skill', { name: 'kept' }],
+      lesson('rewritten', 'anew'),
+    )
+    // Writing over a lesson takes no `remove`: that is undoable with any store.
+    assert.deepEqual(toldOf(asked), [says, says, true])
+    const report = await t.undone(id)
+    assert.deepEqual(
+      [names(report.undone), names(report.lost)],
+      says ? [['rewritten', 'kept', 'fresh'], []] : [['rewritten'], ['fresh', 'kept']],
+    )
+  })
+}
+
+// ── the card's Undo and a write still on its way ────────────────────────────
+
+test('guard: the card’s Undo does not take out a write that has not returned', async () => {
+  const app = { theme: 'light' }
+  let release = (): void => {}
+  const slow = new Promise<void>((resolve) => (release = resolve))
+  let began = (): void => {}
+  const writing = new Promise<void>((resolve) => (began = resolve))
+  const settings = themeSettings(app, (value) => {
+    if (value !== 'blue') return void (app.theme = value)
+    began()
+    return slow.then(() => void (app.theme = value))
+  })
+  const t = await withSettings(settings)
+  await t.run(setTheme('dark'))
+  const card = settings.changeOf('set_app_setting', outputs(t, 'set_app_setting')[0])!
+  const second = t.tasks.start(goalOf(setTheme('blue')), { title: 'Second' })
+  await writing
+  assert.equal(await settings.undo(card), 'undone')
+  release()
+  await t.tasks.wait(second.id)
+  assert.equal(app.theme, 'blue')
+  assert.deepEqual(names((await t.undone(second.id)).undone), ['Theme'])
+  assert.equal(app.theme, 'dark')
+})
+
+test('guard: the card’s own Undo of an action takes its write out', async () => {
+  const list: string[] = []
+  const settings = tags(list)
+  const t = await withSettings(settings)
+  const first = await t.run(addTag)
+  list.length = 0
+  await t.run(addTag)
+  const later = settings.changeOf('run_app_action', outputs(t, 'run_app_action').at(-1))!
+  assert.equal(await settings.undo(later), 'undone')
+  // The person adds it again: what is in force is the first task's.
+  list.push('x')
+  assert.deepEqual(names((await t.undone(first)).undone), ['Add a tag'])
+  assert.deepEqual(list, [])
+})
+
+// ── what is held ────────────────────────────────────────────────────────────
+
+setFlagsFromString('--expose-gc')
+const gc = runInNewContext('gc') as () => void
+const collected = async (): Promise<void> => {
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  gc()
+}
+
+test('guard: a file written again keeps no version between the first and the last', async () => {
+  const t = await setUp()
+  await t.vfs.write('/a.md', 'v0')
+  const read = t.vfs.read.bind(t.vfs)
+  const between: WeakRef<object>[] = []
+  t.vfs.read = async (path) => {
+    const file = await read(path)
+    if (file && /^v[12]$/.test(file.content)) between.push(new WeakRef(file))
+    return file
+  }
+  await t.run(write('/a.md', 'v1'), write('/a.md', 'v2'), write('/a.md', 'v3'))
+  t.vfs.read = read
+  await collected()
+  assert.ok(between.length)
+  assert.deepEqual(
+    between.flatMap((ref) => (ref.deref() as { content: string } | undefined)?.content ?? []),
+    [],
+  )
 })
