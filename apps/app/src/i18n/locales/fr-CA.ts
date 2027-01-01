@@ -35,6 +35,7 @@ const frCA: Catalog = {
   'voice.pendingSetup':
     '{model}, choisi dans Paramètres → Voix, ne peut pas fonctionner sur cet appareil : choisissez-y un autre modèle.',
   'voice.pendingAction': 'Paramètres de la voix',
+  'talk.strictHint': tight(fr['talk.strictHint']),
   'self.connectMcpNote': 'Ne connectez qu’un serveur de confiance : ses réponses vont au modèle.',
   'self.serverOffText': 'Le serveur reste dans la liste; l’assistant ne reçoit plus ses outils.',
   'self.connectProviderText': 'Vous y saisissez la clé vous-même; l’assistant ne la voit jamais.',

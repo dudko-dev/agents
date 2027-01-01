@@ -1,5 +1,6 @@
 // Settings → Voice → Conversation: what each of the two voice modes runs on, the conversation's
 // switch and way, and what both keep to (limits, autopilot, a strict yes).
+import { host } from '#app-host'
 import { speechSynthesisSupported, useLabels } from '@dudko.dev/agent-web-react'
 import { cleanAssistantName } from '@dudko.dev/agent-web-ui/voice-session'
 import { useState } from 'react'
@@ -291,7 +292,8 @@ export const ConversationBlock = ({ talk }: { talk: TalkSettings }) => {
           <>
             {row(
               t('talk.tasks'),
-              t('talk.tasksHint'),
+              // A host that lets one run act at a time says so: the tasks wait their turn.
+              t(host.features.chatsAtOnce === 1 ? 'talk.tasksHintOne' : 'talk.tasksHint'),
               talk.tasks,
               (voiceChatTasks) => onChange({ voiceChatTasks }),
               'talk-tasks',

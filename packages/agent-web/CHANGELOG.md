@@ -1,3 +1,8 @@
+# Unreleased
+
+### :bug: Fixes
+- **An answer to a spoken request is written for the ear**: a run with `byVoice` is also told that its answer is read aloud - the answer itself first, in a few short sentences, without where the facts came from or how it worked unless that was asked or changes what the person should do, and without lists of sources, links or addresses. A voice no longer reads a paragraph of notes after every answer.
+
 # 1.15.0 / 2027-01-01
 
 ### :tada: Enhancements

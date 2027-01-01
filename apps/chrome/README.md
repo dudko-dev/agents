@@ -54,7 +54,6 @@ And leaves out what an extension must not or need not carry:
 | Left out | Why |
 | --- | --- |
 | Chat on this device (WebLLM) | it downloads each model's library - WebAssembly, i.e. code - from GitHub at the first download; an extension runs no remote code |
-| A conversation by voice | it is in the web app only; dictation, voice messages and read aloud work here |
 | PDF → Markdown, a scan's pages as pictures, raster → SVG | `@dudko.dev/pdf-to-md-core` / `@dudko.dev/vectorize-core` are licensed to the app ONLY at https://agent.dudko.dev/app/ (the site's `/terms/`): their workers are not in the build at all; a PDF is attached as a file |
 | The PWA (service worker, install) | Chrome installs and updates the extension |
 | MCP Apps (a server's interactive views) | their sandbox page answers the site's address only; an app falls back to the chat's opaque frame and says it cannot run |
@@ -118,12 +117,12 @@ Pages (on a site you allowed - see "Page access"):
 | `site_tools_list` | the tools the page itself offers to agents (WebMCP: name, description, input schema) - only while "Use sites' own tools" is on | by the site's rule |
 | `site_tool_call` | calls one of them by name with an input - only while that switch is on | **every time**, the site, the tool and the whole input on the card - on an Allow site and in Auto too; refused in Read-only |
 
-"Asks first" is the chat's consent card (Allow once / Deny). The chat's mode switch can change it
-for the conversation (Ask before changes - the default -, Ask always, Auto, Read only); the rules
-above still hold in each. Closing a tab or a window asks every
-time, in any mode, and its card has no "Always allow". The title (and for a window the number of
-tabs) on the card is checked against the real tab before anything is closed or moved: if it
-differs, nothing happens.
+"Asks first" is the chat's consent card (Allow once / Deny), in the chat's default mode, Ask before
+changes. The chat's mode switch can change that for the conversation (Ask always, Auto, Read only):
+in Auto, and on a voice mode's autopilot (see "Voice"), opening or moving a tab and opening a window
+run with no card. Focusing runs without a card in every mode. Closing a tab or a window asks every time, in any mode, and its card has no "Always
+allow". The title (and for a window the number of tabs) on the card is checked against the real tab
+before anything is closed or moved: if it differs, nothing happens.
 
 The app's own tools are there too (files, `run_js`, `run_sql`, memory, reading the web with
 `web_fetch`, web search when on, images, your MCP servers' tools). `web_fetch` reads the hosts
@@ -212,11 +211,41 @@ picture; `page_zoom` enlarges small text. A **Flutter** app keeps an accessibili
 until its "Enable accessibility" switch is pressed: `page_enable_semantics` presses it, and the
 next snapshot lists its `flt-semantics` buttons and fields with refs - then the usual tools work.
 
-## Microphone (dictation)
+## Voice
 
-Chrome cannot show its microphone prompt in a side panel. Settings → Browser → Microphone →
-**Allow the microphone…** opens a tab of the extension (`mic.html`) where Chrome asks once; the stream is
-stopped at once and nothing is recorded there. Then the composer's microphone (dictation, voice messages - Settings → Voice) works in the panel.
+The app's voice, as on the site: dictation (the mic in the message box), **Listen** on each answer,
+and two voice modes, each with its own button under the message box:
+
+- **[Turn by turn](../app/README.md#voice-turn-by-turn)** (the waveform button): what you say is
+  sent as your message, the answer is read to you, and it listens again;
+- **[Voice conversation](../app/README.md#a-conversation-by-voice)** (on unless you turn it off in
+  Settings → Voice): you talk hands free, with Google's live voice or with speech recognition and
+  read aloud.
+
+Their buttons, settings, consents and limits are the app's. In the extension:
+
+- The cards are the chat's. A voice mode's **autopilot** (on by default, after a warning) runs what
+  the chat's **Auto** mode runs, also while the chat itself is on Ask before changes: **opening and
+  moving tabs and opening a window happen with no card**. Closing a tab or a window, every read and
+  action on an Ask site, typing into a password, card or one-time-code field, running code on a page
+  and calling a site's own tool still ask. To be asked about tabs and windows too, turn off
+  **Autopilot in conversations** (Settings → Voice); it covers both voice modes. While the chat is on
+  Ask always or Read only, the autopilot runs nothing by itself.
+- You answer with a press, or with a spoken yes or no (a yes allows once). Three kinds of card take
+  **the button only**, and say so: typing into a password, card or one-time-code field, closing a
+  tab or a window, and (in a build you load yourself) running code on a page. A page you have open
+  can play sound too, and it must not answer these. A spoken no still declines them in a
+  conversation; turn by turn leaves them to the card. For the other actions that matter, turn on
+  **A spoken yes needs a number too** (Settings → Voice), or answer with the card.
+- The tasks of a conversation ("Several things at once") run one at a time, since they act on the
+  same tabs; the others wait their turn.
+
+### The microphone
+
+Chrome cannot show its microphone prompt in a side panel. Until you allow it, a voice mode says so
+and offers **Allow the microphone…**: it opens a tab of the extension (`mic.html`) where Chrome asks
+once. The stream is stopped at once and nothing is recorded there. Settings → Browser → Microphone
+does the same. Then start the voice mode again, or dictate, in the panel.
 
 ## Page context (Settings → Browser → Share with each message)
 
