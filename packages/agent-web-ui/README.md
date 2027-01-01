@@ -428,11 +428,62 @@ The options (`RemoteAgentOptions`):
 The React package's `useRemoteAgent` / `<RemoteAgentProvider>` and the element's `backend`
 attribute are this controller.
 
+## Conversation or turn by turn
+
+There are two ways to talk to an agent. A person switches each on by its own button.
+
+| | Conversation | Turn by turn |
+| --- | --- | --- |
+| Who speaks | both: the person may speak while the agent speaks or works | one at a time: the microphone is closed while the agent works |
+| What it does | acts on what is said to the assistant; other talk is no message | sends every phrase as the person's message in the chat |
+| Long work | runs in the background, and its end is told | the person waits, then hears the answer |
+| Needs | a chat model, and a realtime model or speech to text with a voice | a chat model, speech to text and a voice that reads |
+
+**A conversation** is for talking something through, for having several things done while the talk
+goes on, and for busy hands. **Turn by turn** is for writing messages by voice in the chat you have,
+with its steps and cards on the screen, and for hearing long answers.
+
+Neither one keeps sound: the chat holds what was said as text.
+
+**What is sent where.** The host chooses who hears and who speaks, so sound and text go there.
+
+- A conversation on the chain: the recording of each utterance to `transcribe`, the words to the
+  chat's decision model (were they said to the assistant?) and to the chat's model, each sentence of
+  the answer to `synthesize` (or a browser voice, `speak`).
+- A conversation with a realtime model: the microphone's sound streams to that model's provider
+  while the conversation is on, and it answers with sound. The work it asks for runs on the chat's
+  model.
+- Turn by turn: the recording of each phrase to `transcribe`, the words to the chat's model as a
+  message marked as said by voice, the answer to `synthesize` or `speak`. What is said over or
+  after a reading, and a reply to a request for approval, is put to the chat's decision model when
+  it has one, as text.
+
+**Approvals.**
+
+| | Conversation (`createVoiceChat`) | Turn by turn (`createVoiceTurns`) |
+| --- | --- | --- |
+| `autopilot` | on by default | off by default |
+| With autopilot on | actions run without a question, also ones that cannot be undone | the same |
+| With autopilot off | each request is asked aloud; `approvals.read` lets a spoken reply answer | a spoken yes allows once, a spoken no declines |
+| A press only | `approvals.strict: 'button-only'`, or no `approvals.read`; always for a skill | `approvals: 'card'`; always for a skill, an app or a change of the app |
+
+With autopilot on some things are still asked: a change of the app's settings, an app's own call, a
+server's skill, an explicit rule and a read the chat asks about. A chat set stricter than asking
+about writes (`approvalMode`) keeps asking. A conversation with `announce: true` says an action
+that cannot be undone first, and runs it after a short wait unless somebody speaks.
+
+**Library.** `@dudko.dev/agent-web-ui/voice-session` has both:
+[`createVoiceChat`](#a-conversation-that-drives-a-chat) (over
+[`createVoiceSession`](#voice-session), which also serves a conversation that is not a chat) and
+[`createVoiceTurns`](#voice-turn-by-turn). `@dudko.dev/agent-web-react/voice` draws them in React:
+`useVoiceChat` and `useVoiceTurns`.
+
 ## Voice session
 
 Two ways to talk, apart from each other, each switched on and off by the person: a
 **conversation** (this section: both may speak at once, the model is a partner in a talk) and
-[voice turn by turn](#voice-turn-by-turn) (the ordinary chat by voice, one turn at a time).
+[voice turn by turn](#voice-turn-by-turn) (the ordinary chat by voice, one turn at a time);
+[which one to use](#conversation-or-turn-by-turn).
 
 `@dudko.dev/agent-web-ui/voice-session` is the logic of a hands-free conversation: the person
 speaks, the agent answers aloud, the person may speak over it (except over

@@ -512,7 +512,9 @@ There are two ways to talk, apart from each other, each switched on and off by i
 | Models              | a live model, or speech to text + a model + text to speech  | your chat's model, speech to text, and a voice that reads                     |
 | Tools and approvals | the conversation's                                          | the chat's own steps, cards and consent                                       |
 
-This section is the conversation; [the next](#voice-turn-by-turn) is turn by turn.
+This section is the conversation; [the next](#voice-turn-by-turn) is turn by turn. When to use
+which, what is sent where and how approvals work in each:
+[Conversation or turn by turn](https://agent.dudko.dev/docs/ui/#conversation-or-turn-by-turn).
 
 The screen of a hands-free conversation: a headphones button in the message box and the `/voice`
 command, a bar in the message box's place, a screen on a narrow or low chat and a dialog before a

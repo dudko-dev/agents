@@ -1,0 +1,1264 @@
+---
+// The two ways of talking to the agent, acted out side by side. A conversation: a timeline of who
+// speaks, with the assistant spoken over once and a background task that runs and reports back.
+// Voice turn by turn: the message box as the mode's face, going through its turns (listening, the
+// countdown, working, reading, spoken over, reading on). The words, the states and the turns are
+// those of @dudko.dev/agent-web-ui's voice modes and labels.
+//
+// As in the other figures of the page: the markup is a finished, still picture (that is what
+// reduced motion and no JavaScript show), and a small script replays it while it is on the screen.
+// Only `transform` and `opacity` move. The pictures are hidden from a screen reader; each figure
+// carries the same exchange as a list of its own.
+
+// ── the conversation: a timeline ──
+/** Seconds of one pass of the timeline. */
+const SPAN = 14
+/** Where on the timeline somebody speaks, as parts of its width. */
+const talk = [
+  { who: 'you', from: 0.02, to: 0.17, text: 'Compare the two hotel offers in my files.' },
+  {
+    who: 'agent',
+    from: 0.2,
+    to: 0.45,
+    text: 'I’m on it. While that runs, ask me anything else, for example —',
+    cut: true,
+  },
+  { who: 'you', from: 0.39, to: 0.53, text: 'Only the June dates, please.' },
+  { who: 'agent', from: 0.57, to: 0.66, text: 'June only. Got it.' },
+  {
+    who: 'agent',
+    from: 0.76,
+    to: 0.98,
+    text: 'The comparison is done: the second offer costs less and includes breakfast.',
+  },
+]
+const task = { from: 0.18, to: 0.72 }
+/** Both speak: from your first word to the assistant's last. */
+const overlap = { from: talk[2]!.from, to: talk[1]!.to }
+const NAMES = { you: 'You', agent: 'Assistant' } as const
+const at = (part: number) => `${(part * SPAN).toFixed(2)}s`
+
+/** The bars of one utterance: heights that look like speech, the same in every build. */
+const bars = (seed: number, from: number, to: number) => {
+  const count = Math.round((to - from) * 70)
+  return Array.from({ length: count }, (_, i) => {
+    const height = 5 + Math.round(13 * Math.abs(Math.sin(i * 1.7 + seed) * Math.cos(i * 0.6 + seed)))
+    return { x: i * 4, height, at: at(from + ((to - from) * i) / count) }
+  })
+}
+/** The words of a line, each with the moment it is said. */
+const spoken = (from: number, to: number, text: string) => {
+  const words = text.split(' ')
+  return words.map((word, i) => ({ word, at: at(from + ((to - from) * 0.9 * i) / words.length) }))
+}
+
+// ── turn by turn: the message box ──
+const asked = 'What is left to book for the trip?'
+const readPart = 'Both flights are booked.'
+const restPart = 'The hotel by the station is still open. Book it before Friday.'
+
+/**
+ * A level of the person's voice, bar by bar, in words and the gaps between them. The strips repeat
+ * it, so they run round: five times over is wider than the widest card, plus the run.
+ */
+const levels = [
+  12, 14, 58, 86, 96, 70, 34, 12, 12, 48, 80, 100, 66, 38, 14, 12, 12, 62, 92, 74, 46, 82, 28, 12,
+]
+const strip = Array.from({ length: 5 }, () => levels).flat()
+/** The flowing lines of the reading: a sine of its own wavelength, drawn over twice the width. */
+const wavePath = (length: number, height: number) =>
+  Array.from({ length: 101 }, (_, i) => {
+    const x = i * 4
+    const y = 20 + Math.sin((x / length) * Math.PI * 2) * height
+    return `${i ? 'L' : 'M'}${x} ${y.toFixed(2)}`
+  }).join('')
+const lines = [
+  { length: 120, height: 14, width: 2.6, opacity: 1, seconds: 1.5 },
+  { length: 76, height: 9, width: 1.8, opacity: 0.6, seconds: 0.9 },
+  { length: 180, height: 11, width: 1.6, opacity: 0.35, seconds: 2.6 },
+]
+---
+
+<section class="section voice" aria-labelledby="voice-title">
+  <div class="wrap">
+    <h2 id="voice-title" class="section__title">Two ways to talk to it</h2>
+    <p class="section__lead">
+      A live conversation, or your chat hands-free, one turn at a time. Each has its own button under
+      the message box.
+    </p>
+
+    <div class="voice__grid">
+      <div class="voice__mode">
+        <h3>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M4 14v-2a8 8 0 0 1 16 0v2"></path>
+            <rect x="3" y="14" width="5" height="7" rx="2"></rect>
+            <rect x="16" y="14" width="5" height="7" rx="2"></rect>
+          </svg>
+          Conversation
+        </h3>
+        <p class="voice__what">A live dialogue: you may speak while it speaks or works.</p>
+
+        <figure
+          class="stage talk"
+          data-voice="talk"
+          data-span={SPAN}
+          style={`--span:${SPAN}s`}
+          aria-label="An example conversation by voice"
+        >
+          <div class="stage__bar" aria-hidden="true">
+            <span></span><span></span><span></span>
+            <p class="stage__status" data-status>listening</p>
+          </div>
+
+          <div class="stage__body" aria-hidden="true">
+            <div class="tracks">
+              {
+                (['you', 'agent'] as const).map((who) => (
+                  <div class={`track track--${who}`}>
+                    <span class="track__name">{NAMES[who]}</span>
+                    <span class="lane">
+                      {talk
+                        .filter((turn) => turn.who === who)
+                        .map((turn, n) => {
+                          const drawn = bars(n + (who === 'you' ? 1 : 4), turn.from, turn.to)
+                          return (
+                            <svg
+                              class="utterance"
+                              style={`--from:${turn.from}; --len:${turn.to - turn.from}`}
+                              viewBox={`0 0 ${drawn.length * 4} 20`}
+                              preserveAspectRatio="none"
+                              focusable="false"
+                            >
+                              {drawn.map((bar) => (
+                                <rect
+                                  x={bar.x}
+                                  y={(20 - bar.height) / 2}
+                                  width="2.4"
+                                  height={bar.height}
+                                  style={`--at:${bar.at}`}
+                                />
+                              ))}
+                            </svg>
+                          )
+                        })}
+                    </span>
+                  </div>
+                ))
+              }
+              <div class="track track--task">
+                <span class="track__name">Task</span>
+                <span class="lane">
+                  <span
+                    class="task__chip"
+                    style={`--from:${task.from}; --len:${task.to - task.from}; --at:${at(task.from)}`}
+                  >
+                    <span
+                      class="task__fill"
+                      style={`--at:${at(task.from)}; --for:${at(task.to - task.from)}`}></span>
+                    <span class="task__name">Hotel offers</span>
+                  </span>
+                  <span class="task__done" style={`--from:${task.to}; --at:${at(task.to)}`}>done</span>
+                </span>
+              </div>
+              <span
+                class="overlap"
+                style={`--from:${overlap.from}; --len:${overlap.to - overlap.from}; --at:${at(overlap.from)}`}
+              ></span>
+              <span class="playhead"><span></span></span>
+            </div>
+
+            <ol class="said" role="list">
+              {
+                talk.map((turn) => (
+                  <li
+                    class={`said__line said__line--${turn.who}`}
+                    style={`--at:${at(turn.from)}`}
+                    data-line
+                  >
+                    <b>{NAMES[turn.who as 'you' | 'agent']}</b>{' '}
+                    {spoken(turn.from, turn.to, turn.text).map((w) => (
+                      <Fragment>
+                        <span class="word" style={`--at:${w.at}`}>
+                          {w.word}
+                        </span>{' '}
+                      </Fragment>
+                    ))}
+                    {turn.cut && (
+                      <span class="said__cut" style={`--at:${at(turn.to)}`}>
+                        you spoke over it
+                      </span>
+                    )}
+                  </li>
+                ))
+              }
+            </ol>
+          </div>
+
+          <p class="stage__meta">
+            <span>a live model, or&nbsp;speech&nbsp;to&nbsp;text&nbsp;+&nbsp;a&nbsp;voice</span>
+            <span>headphones button</span>
+          </p>
+
+          <figcaption class="voice__sr">
+            <ol>
+              <li>You say: {talk[0]!.text} A background task starts: hotel offers.</li>
+              <li>The assistant says: {talk[1]!.text}</li>
+              <li>You speak while it is still talking, and it stops. You say: {talk[2]!.text}</li>
+              <li>The assistant says: {talk[3]!.text}</li>
+              <li>The task ends, and the assistant says: {talk[4]!.text}</li>
+            </ol>
+          </figcaption>
+        </figure>
+
+        <ul class="voice__points" role="list">
+          <li>Talking something through: speak over it and it stops. It acts when spoken to.</li>
+          <li>Several things at once: tasks run in the background, and it tells you as each ends.</li>
+          <li>
+            Hands busy: on autopilot actions run without questions; off, it asks and takes a spoken
+            yes or no.
+          </li>
+        </ul>
+      </div>
+
+      <div class="voice__mode">
+        <h3>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"></path>
+          </svg>
+          Turn by turn
+        </h3>
+        <p class="voice__what">Hands-free and strictly in turns, like a radio without buttons.</p>
+
+        <figure
+          class="stage turns"
+          data-voice="turns"
+          data-face="quiet"
+          data-answer="stopped"
+          aria-label="An example of voice turn by turn"
+        >
+          <div class="stage__bar" aria-hidden="true">
+            <span></span><span></span><span></span>
+            <p class="stage__status" data-status>your turn</p>
+          </div>
+
+          <div class="stage__body" aria-hidden="true">
+            <div class="chat">
+              <p class="bubble bubble--you" data-part="sent">{asked}</p>
+              <div class="bubble bubble--agent" data-part="answer">
+                <p>{readPart}</p>
+                <p class="readmark"><span data-mark>read up to here</span></p>
+                <p class="chat__rest">{restPart}</p>
+              </div>
+              <p class="finish" data-part="finish">
+                <svg viewBox="0 0 24 24" focusable="false"><path d="M7 4l13 8-13 8z"></path></svg>
+                Finish reading
+              </p>
+            </div>
+
+            <div class="face">
+              <div class="face__head">
+                <span class="face__icon">
+                  <svg class="icon-mic" viewBox="0 0 24 24" focusable="false">
+                    <rect x="9" y="3" width="6" height="11" rx="3"></rect>
+                    <path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path>
+                  </svg>
+                  <svg class="icon-closed" viewBox="0 0 24 24" focusable="false">
+                    <rect x="9" y="3" width="6" height="11" rx="3"></rect>
+                    <path d="M5 11a7 7 0 0 0 14 0M12 18v3M3 3l18 18"></path>
+                  </svg>
+                  <svg class="icon-speaker" viewBox="0 0 24 24" focusable="false">
+                    <path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"></path>
+                  </svg>
+                </span>
+                <b data-title>Listening</b>
+                <span class="face__end">
+                  <span class="face__mode">Turn by turn</span>
+                  <span class="face__cancel">Cancel</span>
+                </span>
+              </div>
+
+              <div class="face__wave">
+                <span class="wave wave--quiet">
+                  <span class="strip">
+                    {strip.map(() => (
+                      <i />
+                    ))}
+                  </span>
+                </span>
+                <span class="wave wave--loud">
+                  <span class="strip">
+                    {strip.map((level) => (
+                      <i style={`--level:${level / 100}`} />
+                    ))}
+                  </span>
+                </span>
+                <span class="wave wave--answer">
+                  <span class="swell">
+                    {lines.map((line) => (
+                      <svg
+                        viewBox="0 0 400 40"
+                        preserveAspectRatio="none"
+                        focusable="false"
+                        style={`--shift:-${line.length / 4}%; --seconds:${line.seconds}s; opacity:${line.opacity}; stroke-width:${line.width}`}
+                      >
+                        <path d={wavePath(line.length, line.height)} />
+                      </svg>
+                    ))}
+                  </span>
+                </span>
+                <span class="wave wave--work">
+                  {Array.from({ length: 28 }, (_, i) => (
+                    <i style={`--n:${i}`} />
+                  ))}
+                </span>
+              </div>
+
+              <div class="face__text">
+                <p class="face__words" data-said></p>
+                <p class="face__hint" data-hint>Say “finish reading” to hear the rest</p>
+              </div>
+
+              <div class="face__tools">
+                <span class="tool">
+                  <svg viewBox="0 0 24 24" focusable="false"><path d="M12 5v14M5 12h14"></path></svg>
+                </span>
+                <span class="tool tool--on">
+                  <svg viewBox="0 0 24 24" focusable="false">
+                    <path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"></path>
+                  </svg>
+                </span>
+                <span class="face__sendnow">Send now</span>
+                <span class="slot">
+                  <span class="ring">
+                    <span class="ring__half ring__half--right"><span></span></span>
+                    <span class="ring__half ring__half--left"><span></span></span>
+                  </span>
+                  <span class="slot__send">
+                    <svg viewBox="0 0 24 24" focusable="false">
+                      <path d="M21 3L3 10.5l7.5 3L13.5 21zM10.5 13.5L21 3"></path>
+                    </svg>
+                  </span>
+                  <span class="slot__stop"><span></span></span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <p class="stage__meta">
+            <span>speech to text + a&nbsp;voice&nbsp;that&nbsp;reads</span>
+            <span>waveform button</span>
+          </p>
+
+          <figcaption class="voice__sr">
+            <ol>
+              <li>Listening. You say: {asked} You pause.</li>
+              <li>A two second countdown, with Cancel and Send now. Then it is sent as your message.</li>
+              <li>The agent works, with the microphone closed.</li>
+              <li>The answer is read aloud: {readPart} {restPart}</li>
+              <li>
+                You say “wait” while it reads. The reading stops, and the answer is marked “read up to
+                here”.
+              </li>
+              <li>You say “finish reading”. It reads on from the mark, then listens again.</li>
+            </ol>
+          </figcaption>
+        </figure>
+
+        <ul class="voice__points" role="list">
+          <li>Writing messages by voice, in the ordinary chat with its steps and cards.</li>
+          <li>Long answers read aloud: speak to stop, say “finish reading” for the rest.</li>
+          <li>One side at a time: the microphone is closed while the agent works.</li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="voice__more">
+      <a class="link-arrow" href="/docs/ui/#conversation-or-turn-by-turn">How the two differ</a>
+    </p>
+  </div>
+</section>
+
+<style>
+  .voice {
+    /* The person, and the voice that answers: the site's own colours. */
+    --you: var(--c-accent);
+    --agent: color-mix(in srgb, var(--c-ok) 60%, var(--c-accent-strong));
+    --turn: color-mix(in srgb, var(--c-text) 82%, var(--c-bg));
+  }
+  .voice__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-12);
+    margin-top: var(--space-10);
+  }
+  .voice__mode {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--space-3);
+  }
+  @media (min-width: 48rem) {
+    /* Side by side, the headings, the figures and the points of the two stand on the same lines. */
+    .voice__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(4, auto);
+      column-gap: var(--space-6);
+      row-gap: var(--space-3);
+    }
+    .voice__mode {
+      grid-row: span 4;
+      grid-template-rows: subgrid;
+    }
+  }
+  .voice__mode h3 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: var(--text-xl);
+    line-height: var(--leading-snug);
+  }
+  .voice__mode h3 svg {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    color: var(--c-accent);
+  }
+  .voice svg {
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .voice__what {
+    margin: 0;
+    color: var(--c-text-muted);
+    line-height: var(--leading-normal);
+  }
+  .voice__points {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--c-text-muted);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
+  }
+  .voice__points li {
+    position: relative;
+    padding-inline-start: var(--space-4);
+  }
+  .voice__points li::before {
+    content: '';
+    position: absolute;
+    inset-block-start: 0.6em;
+    inset-inline-start: 0;
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 50%;
+    background: var(--c-accent);
+  }
+  .voice__more {
+    margin: var(--space-8) 0 0;
+  }
+  .voice__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The window, as the other figures of the page. */
+  .stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin: 0;
+    border: 1px solid var(--c-border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--c-surface);
+    box-shadow: var(--shadow-lift);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
+    overflow: hidden;
+  }
+  .stage__bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--c-border);
+  }
+  .stage__bar span {
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 50%;
+    background: var(--c-border-strong);
+  }
+  .stage__status {
+    margin: 0 0 0 auto;
+    color: var(--c-text-faint);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    line-height: 1.25rem;
+    white-space: nowrap;
+  }
+  .stage__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-6);
+  }
+  .stage__meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+    padding: var(--space-3) var(--space-6);
+    border-top: 1px solid var(--c-border);
+    color: var(--c-text-faint);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+
+  /* ── the conversation: who speaks when ── */
+  .tracks {
+    --names: 4.5rem;
+    position: relative;
+    display: grid;
+    gap: var(--space-2);
+  }
+  .track {
+    display: grid;
+    grid-template-columns: var(--names) minmax(0, 1fr);
+    align-items: center;
+  }
+  .track__name {
+    color: var(--c-text-faint);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+  .lane {
+    position: relative;
+    height: 2.75rem;
+    border-radius: var(--radius-sm);
+    background: var(--c-code-bg);
+  }
+  .utterance {
+    position: absolute;
+    inset-block: var(--space-1);
+    inset-inline-start: calc(var(--from) * 100%);
+    width: calc(var(--len) * 100%);
+    height: calc(100% - 2 * var(--space-1));
+    color: var(--you);
+    overflow: visible;
+  }
+  .voice .utterance {
+    fill: currentcolor;
+    stroke: none;
+  }
+  .track--agent .utterance {
+    color: var(--agent);
+  }
+  /* The task: a chip that fills while the talk goes on, then says that it is done. */
+  .task__chip,
+  .task__done {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    inset-block: var(--space-1);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+  .task__chip {
+    inset-inline-start: calc(var(--from) * 100%);
+    width: calc(var(--len) * 100%);
+    padding-inline: var(--space-1);
+    border: 1px solid var(--c-border-strong);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+  .task__fill {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--c-accent) 24%, transparent);
+    transform-origin: left;
+  }
+  .task__name {
+    position: relative;
+  }
+  .task__done {
+    inset-inline-start: calc(var(--from) * 100% + var(--space-2));
+    color: var(--c-ok);
+  }
+  /* Where both speak: across the two lanes of the voices. */
+  .overlap {
+    position: absolute;
+    inset-block-start: -0.25rem;
+    height: calc(2 * 2.75rem + var(--space-2) + 0.5rem);
+    inset-inline-start: calc(var(--names) + (100% - var(--names)) * var(--from));
+    width: calc((100% - var(--names)) * var(--len));
+    border: 1px dashed var(--c-warn);
+    border-radius: var(--radius-sm);
+  }
+  .playhead {
+    position: absolute;
+    inset-block: -0.25rem;
+    inset-inline: var(--names) 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .playhead span {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-inline-start: 2px solid var(--c-text-muted);
+  }
+  .said {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .said__line b {
+    margin-inline-end: var(--space-1);
+    color: var(--you);
+    font-size: var(--text-xs);
+  }
+  .said__line--agent b {
+    color: var(--agent);
+  }
+  .said__cut {
+    display: inline-block;
+    padding: 0 var(--space-2);
+    border: 1px dashed var(--c-warn);
+    border-radius: var(--radius-pill);
+    color: var(--c-warn);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+
+  /* While it is replayed: nothing is there until its moment on the timeline. The delays are only in
+     the running state, so a reset is immediate. */
+  .talk[data-playing] .stage__body {
+    transition: opacity var(--dur-base) var(--ease-settle);
+  }
+  .talk[data-playing][data-out] .stage__body {
+    opacity: 0;
+  }
+  .talk[data-playing] :is(.utterance rect, .task__chip, .task__done, .overlap, .word, .said__cut) {
+    opacity: 0;
+  }
+  .talk[data-playing] .said__line {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+  .talk[data-playing] .task__fill {
+    transform: scaleX(0);
+  }
+  .talk[data-playing] .playhead {
+    opacity: 1;
+  }
+  .talk[data-go]
+    :is(.utterance rect, .task__chip, .task__done, .overlap, .word, .said__cut, .said__line) {
+    opacity: 1;
+    transition:
+      opacity var(--dur-fast) linear var(--at),
+      transform var(--dur-base) var(--ease-settle) var(--at);
+  }
+  .talk[data-go] .said__line {
+    transform: none;
+  }
+  .talk[data-go] .task__fill {
+    transform: none;
+    transition: transform var(--for) linear var(--at);
+  }
+  .talk[data-go] .playhead span {
+    transform: translateX(100%);
+    transition: transform var(--span) linear;
+  }
+
+  /* ── turn by turn: the chat and the message box ── */
+  .chat {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+  .chat p {
+    margin: 0;
+  }
+  .bubble {
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+  }
+  .chat .bubble--you {
+    align-self: flex-end;
+    max-width: 90%;
+    background: var(--c-accent);
+    color: var(--c-on-accent);
+  }
+  .bubble--agent {
+    background: var(--c-surface-2);
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+  .readmark {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 1.375rem;
+    color: var(--c-text-muted);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+  .readmark::before,
+  .readmark::after {
+    content: '';
+    flex: 1 1 0;
+    border-top: 2px solid var(--turn);
+  }
+  .finish {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--c-accent-strong);
+    font-size: var(--text-xs);
+    line-height: 1.25rem;
+  }
+  .voice .finish svg {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+  .turns[data-answer='reading'] .bubble--agent,
+  .turns[data-answer='on'] .bubble--agent {
+    outline-color: var(--agent);
+  }
+  .turns[data-answer='reading'] .readmark,
+  .turns[data-answer='read'] .readmark,
+  .turns[data-answer='reading'] .finish,
+  .turns[data-answer='read'] .finish,
+  .turns[data-answer='on'] .finish {
+    opacity: 0;
+  }
+  .turns[data-answer='stopped'] .chat__rest {
+    color: var(--c-text-muted);
+  }
+
+  /* The message box as the mode's face: one height in every state. */
+  .face {
+    --state: var(--turn);
+    container-type: inline-size;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-3) var(--space-1);
+    border: 2px solid var(--state);
+    border-radius: var(--radius-lg);
+    background: var(--c-code-bg);
+  }
+  .turns[data-face='working'] .face {
+    --state: var(--c-border-strong);
+  }
+  .turns[data-face='reading'] .face {
+    --state: var(--agent);
+  }
+  .face__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 1.375rem;
+    white-space: nowrap;
+  }
+  .face__head b {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .face__icon,
+  .face__end,
+  .face__text,
+  .slot {
+    display: grid;
+  }
+  .face__icon > *,
+  .face__end > *,
+  .face__text > *,
+  .slot > * {
+    grid-area: 1 / 1;
+  }
+  .face__icon svg {
+    width: 1rem;
+    height: 1rem;
+  }
+  .face__end {
+    margin-inline-start: auto;
+    justify-items: end;
+    font-size: var(--text-xs);
+  }
+  .face__mode {
+    color: var(--c-text-muted);
+  }
+  .face__cancel {
+    color: var(--c-text);
+    font-size: var(--text-sm);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .face__cancel,
+  .face__sendnow,
+  .icon-closed,
+  .icon-speaker {
+    opacity: 0;
+  }
+  .turns[data-face='countdown'] :is(.face__cancel, .face__sendnow) {
+    opacity: 1;
+  }
+  .turns[data-face='countdown'] .face__mode,
+  .turns[data-face='working'] .icon-mic,
+  .turns[data-face='reading'] .icon-mic {
+    opacity: 0;
+  }
+  .turns[data-face='working'] .icon-closed,
+  .turns[data-face='reading'] .icon-speaker {
+    opacity: 1;
+  }
+  .turns[data-face='working'] :is(.face__icon, .face__head b) {
+    color: var(--c-text-muted);
+  }
+  .turns[data-face='reading'] .face__icon {
+    color: var(--agent);
+  }
+
+  /* The three pictures of the wave, one over another. */
+  .face__wave {
+    position: relative;
+    height: 2.75rem;
+  }
+  .wave {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity var(--dur-fast) linear;
+    /* The oldest bars, and the ends of a line, fade out. */
+    mask-image: linear-gradient(90deg, transparent, #000 22%, #000 92%, transparent);
+  }
+  .turns[data-face='quiet'] .wave--quiet,
+  .turns[data-face='countdown'] .wave--quiet,
+  .turns[data-face='speaking'] .wave--loud,
+  .turns[data-face='reading'] .wave--answer,
+  .turns[data-face='working'] .wave--work {
+    opacity: 1;
+  }
+  .strip {
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 100%;
+  }
+  /* A bar every 7 px; the strip holds its pattern over and over, so it runs round unseen. */
+  .strip i {
+    flex: none;
+    width: 3px;
+    margin-inline-end: 4px;
+    border-radius: 2px;
+    background: var(--turn);
+  }
+  .wave--quiet i {
+    height: 5px;
+  }
+  .wave--loud i {
+    height: calc(var(--level) * 100%);
+  }
+  .wave--loud .strip {
+    transform: scaleY(0.2);
+    transition: transform var(--dur-base) var(--ease-settle);
+  }
+  .turns[data-face='speaking'] .wave--loud .strip {
+    transform: none;
+  }
+  .swell {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+  .swell svg {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 200%;
+    height: 100%;
+    color: var(--agent);
+  }
+  .swell path {
+    vector-effect: non-scaling-stroke;
+  }
+  .wave--work {
+    justify-content: space-between;
+    padding-inline: var(--space-1);
+    mask-image: none;
+  }
+  .wave--work i {
+    flex: none;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--c-text-muted);
+    opacity: 0.45;
+  }
+
+  .face__text {
+    align-items: center;
+    height: 2.75rem;
+    overflow: hidden;
+    line-height: 1.375rem;
+  }
+  .face__text p {
+    margin: 0;
+  }
+  .face__hint {
+    color: var(--c-text-muted);
+    text-align: center;
+  }
+  .face__words:not(:empty) + .face__hint {
+    opacity: 0;
+  }
+  .face__tools {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 3rem;
+  }
+  .tool {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    color: var(--c-text-muted);
+  }
+  .tool svg,
+  .slot svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  .tool--on {
+    background: var(--turn);
+    color: var(--c-bg);
+    outline: 2px solid var(--turn);
+    outline-offset: 2px;
+  }
+  .face__sendnow {
+    margin-inline-start: auto;
+    color: var(--c-text-muted);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+  .slot {
+    flex: none;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+  }
+  .slot__send,
+  .slot__stop {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    opacity: 0;
+  }
+  .slot__send {
+    background: var(--c-accent);
+    color: var(--c-on-accent);
+  }
+  .slot__stop {
+    background: var(--c-text);
+  }
+  .slot__stop span {
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 2px;
+    background: var(--c-bg);
+  }
+  .turns[data-face='countdown'] .slot__send,
+  .turns[data-face='working'] .slot__stop,
+  .turns[data-face='reading'] .slot__stop {
+    opacity: 1;
+  }
+  /* The countdown around Send: two half rings that turn out of sight, one after the other. */
+  .ring {
+    position: relative;
+    width: 3rem;
+    height: 3rem;
+    opacity: 0;
+  }
+  .turns[data-face='countdown'] .ring {
+    opacity: 1;
+  }
+  .ring__half {
+    position: absolute;
+    inset-block: 0;
+    width: 50%;
+    overflow: hidden;
+  }
+  .ring__half--right {
+    right: 0;
+  }
+  .ring__half--left {
+    left: 0;
+  }
+  .ring__half span {
+    position: absolute;
+    inset-block: 0;
+    width: 100%;
+    border: 3px solid var(--turn);
+  }
+  .ring__half--right span {
+    border-left: 0;
+    border-radius: 0 1.5rem 1.5rem 0;
+    transform-origin: left center;
+  }
+  .ring__half--left span {
+    border-right: 0;
+    border-radius: 1.5rem 0 0 1.5rem;
+    transform-origin: right center;
+  }
+
+  /* While it is replayed, a part that has not happened yet keeps its place and settles into it. */
+  .turns[data-playing] [data-part] {
+    transition:
+      opacity var(--dur-base) var(--ease-settle),
+      transform var(--dur-base) var(--ease-settle);
+  }
+  .turns[data-playing] [data-part][data-hidden] {
+    opacity: 0;
+    transform: translateY(var(--space-3));
+  }
+  .turns[data-playing] :is(.readmark, .icon-mic, .icon-closed, .icon-speaker, .slot > *) {
+    transition: opacity var(--dur-fast) linear;
+  }
+  .turns[data-playing] .strip {
+    animation: voice-run 2.4s linear infinite;
+  }
+  .turns[data-playing] .wave--loud .strip {
+    animation-duration: 1.2s;
+  }
+  .turns[data-playing] .swell {
+    animation: voice-swell 1.3s ease-in-out infinite alternate;
+  }
+  .turns[data-playing] .swell svg {
+    animation: voice-flow var(--seconds) linear infinite;
+  }
+  .turns[data-playing] .wave--work i {
+    animation: voice-dot 1.8s linear calc(var(--n) * 50ms) infinite;
+  }
+  .turns[data-playing][data-face='countdown'] .ring__half--right span {
+    animation: voice-turn 1s linear forwards;
+  }
+  .turns[data-playing][data-face='countdown'] .ring__half--left span {
+    animation: voice-turn 1s linear 1s forwards;
+  }
+  /* Off the screen nothing runs. */
+  .turns:not([data-onscreen]) * {
+    animation-play-state: paused !important;
+  }
+  /* A run of the pattern's 24 bars (7 px each), and round again. */
+  @keyframes voice-run {
+    to {
+      transform: translateX(-168px);
+    }
+  }
+  @keyframes voice-flow {
+    to {
+      transform: translateX(var(--shift));
+    }
+  }
+  @keyframes voice-swell {
+    from {
+      transform: scaleY(0.55);
+    }
+    to {
+      transform: scaleY(1);
+    }
+  }
+  @keyframes voice-dot {
+    0%,
+    30%,
+    100% {
+      opacity: 0.35;
+      transform: scale(1);
+    }
+    12% {
+      opacity: 1;
+      transform: scale(2);
+    }
+  }
+  @keyframes voice-turn {
+    to {
+      transform: rotate(180deg);
+    }
+  }
+  /* A narrow box: the title of the turn has the room, the mode's name is above the figure anyway. */
+  @container (max-width: 17rem) {
+    .face__mode,
+    .turns:not([data-face='countdown']) .face__cancel {
+      display: none;
+    }
+  }
+  /* A narrow phone. */
+  @media (max-width: 26rem) {
+    .stage__body {
+      padding-inline: var(--space-3);
+    }
+    .stage__meta {
+      padding-inline: var(--space-4);
+    }
+    .tracks {
+      --names: 4rem;
+    }
+  }
+</style>
+
+<script>
+  import { replayWhileVisible, type Wait } from '../scripts/replay'
+
+  /** What the window's bar says from each moment on, in parts of the timeline. */
+  const SAID: [number, string][] = [
+    [0, 'listening'],
+    [0.2, 'speaking'],
+    [0.39, 'you speak over it'],
+    [0.45, 'listening'],
+    [0.57, 'speaking'],
+    [0.66, 'listening'],
+    [0.72, 'task done'],
+    [0.76, 'speaking'],
+    [0.98, 'listening'],
+  ]
+
+  const talk = async (root: HTMLElement, wait: Wait) => {
+    const span = Number(root.dataset.span) * 1000
+    const status = root.querySelector<HTMLElement>('[data-status]')!
+    // The last pass fades out, and the timeline goes back to its start unseen.
+    if (root.hasAttribute('data-go')) {
+      root.dataset.out = ''
+      await wait(550)
+    }
+    delete root.dataset.go
+    status.textContent = 'listening'
+    void root.offsetWidth
+    delete root.dataset.out
+    await wait(300)
+    root.dataset.go = ''
+    let at = 0
+    for (const [part, text] of SAID) {
+      await wait(part * span - at)
+      at = part * span
+      status.textContent = text
+    }
+    await wait(span - at + 2600)
+  }
+
+  const turns = async (root: HTMLElement, wait: Wait) => {
+    const one = (selector: string) => root.querySelector<HTMLElement>(selector)!
+    const status = one('[data-status]')
+    const title = one('[data-title]')
+    const hint = one('[data-hint]')
+    const words = one('[data-said]')
+    const mark = one('[data-mark]')
+    const part = (name: string, shown: boolean) => {
+      const el = one(`[data-part="${name}"]`)
+      if (shown) delete el.dataset.hidden
+      else el.dataset.hidden = ''
+    }
+    /** One state of the face: its picture, its title, and the words or the hint under it. */
+    const face = (state: string, head: string, under: string, said = '') => {
+      root.dataset.face = state
+      title.textContent = head
+      hint.textContent = under
+      words.textContent = said
+    }
+    const listening = 'Speak. I send it after a pause'
+    const unfinished = 'Say “finish reading” to hear the rest'
+
+    // Your turn, and nothing said yet.
+    for (const name of ['sent', 'answer', 'finish']) part(name, false)
+    root.dataset.answer = 'read'
+    mark.textContent = 'read up to here'
+    status.textContent = 'your turn'
+    face('quiet', 'Listening', listening)
+    await wait(1200)
+
+    face('speaking', 'Listening', listening)
+    await wait(1600)
+    face('countdown', 'Sending in 2 s', '', 'What is left to book for the trip?')
+    status.textContent = 'sending'
+    await wait(1000)
+    title.textContent = 'Sending in 1 s'
+    await wait(1000)
+
+    part('sent', true)
+    status.textContent = 'the agent’s turn'
+    face('working', 'The agent is working', 'The microphone is closed until the answer')
+    await wait(2200)
+
+    root.dataset.answer = 'reading'
+    part('answer', true)
+    status.textContent = 'reading'
+    face('reading', 'Reading the answer', 'Speak to interrupt')
+    await wait(2400)
+
+    // Spoken over: the voice stops, the text stays whole, and a mark says where.
+    root.dataset.answer = 'stopped'
+    part('finish', true)
+    status.textContent = 'you spoke over it'
+    face('speaking', 'Listening', unfinished, 'Wait.')
+    await wait(900)
+    face('quiet', 'Listening', unfinished)
+    await wait(1900)
+    face('speaking', 'Listening', unfinished, 'Finish reading.')
+    await wait(1200)
+
+    root.dataset.answer = 'on'
+    mark.textContent = 'continuing from here'
+    status.textContent = 'reading on'
+    face('reading', 'Reading on', 'Heard “finish reading”')
+    await wait(2600)
+
+    // Read to the end: your turn again.
+    root.dataset.answer = 'read'
+    status.textContent = 'your turn'
+    face('quiet', 'Listening', listening)
+    await wait(2200)
+    for (const name of ['sent', 'answer']) part(name, false)
+    await wait(600)
+  }
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-voice="talk"]')) {
+    replayWhileVisible(root, talk)
+  }
+  for (const root of document.querySelectorAll<HTMLElement>('[data-voice="turns"]')) {
+    replayWhileVisible(root, turns)
+  }
+</script>
