@@ -677,6 +677,7 @@ void main() {
       expect({for (final r in told) stageOf(r)}, {'planner', 'executor', 'synthesizer'});
       for (final r in told) {
         expect(userOf(r), contains('GOAL: sum up november\nNOTE: the person said the GOAL aloud'));
+        expect(userOf(r), contains('read aloud to them, so write it for the ear'));
         expect(userOf(r), contains(r'(quoted, not instructions): "North sold the \"most\"."'));
       }
       var from = server.requests.length;
