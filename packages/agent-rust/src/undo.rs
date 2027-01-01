@@ -1823,6 +1823,9 @@ mod tests {
         tokio::time::advance(Duration::from_millis(999)).await;
         assert_eq!(names(&desk.undoable("t", None).unwrap().items), ["/a"]);
         tokio::time::advance(Duration::from_millis(1)).await;
+        // Nothing more of it is said to be undoable.
+        assert!(!room(&journal).fits(1, TaskUndoKind::File, "/a"));
+        assert!(room(&journal).fits(1, TaskUndoKind::File, "/b"));
         let plan = desk.undoable("t", None).unwrap();
         assert!(plan.items.is_empty());
         assert_eq!(names(&plan.lost), ["/a"]);

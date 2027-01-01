@@ -508,16 +508,19 @@ async fn guard_a_deletion_that_failed_is_never_taken_as_made() {
         failing.store(true, Ordering::SeqCst);
         let desk = desk();
         task(&desk, "t", &vfs, vec![delete("/a.txt")]).await;
+        failing.store(false, Ordering::SeqCst);
+        if !torn {
+            assert_eq!(text_of(&vfs, "/a.txt").await.as_deref(), Some("old"));
+            // The person then does the same by hand: theirs is not taken back.
+            assert!(vfs.delete("/a.txt").await.unwrap());
+        }
         let report = undo(&desk, "t").await;
         assert!(
             report.undone.is_empty() && report.changed.is_empty(),
             "{report:?}"
         );
         assert_eq!(report.irreversible.len(), irreversible, "torn: {torn}");
-        assert_eq!(
-            text_of(&vfs, "/a.txt").await.as_deref(),
-            (!torn).then_some("old")
-        );
+        assert_eq!(text_of(&vfs, "/a.txt").await, None, "torn: {torn}");
     }
 }
 
@@ -1186,6 +1189,75 @@ async fn guard_a_request_says_undoable_only_when_the_call_can_be() {
             .collect();
         assert_eq!(told, expected);
     }
+}
+
+/// A thing with a version that was let go - past the count of changes, or too large - is not
+/// called undoable again, also where there is room, and the report says which.
+#[tokio::test]
+async fn guard_a_thing_whose_version_was_let_go_is_not_called_undoable_again() {
+    let (vfs, _) = workspace();
+    let long = "far too long for the journal";
+    let (_server, mut config) = scripted(
+        vec![
+            write("/b.txt", "1"),
+            write("/c.txt", "1"),
+            // Past the two changes it keeps.
+            write("/a.txt", "1"),
+            // Too large: the version it had goes too, which frees the room of one.
+            write("/c.txt", long),
+            write("/a.txt", "2"),
+            write("/d.txt", "1"),
+        ],
+        Arc::default(),
+    )
+    .await;
+    config.max_steps_per_task = Some(8);
+    mount(&mut config, &vfs);
+    let asked = asks(&mut config, true, |_| {});
+    let desk = create_undo_desk(TaskUndoOptions {
+        max_changes: Some(2),
+        max_task_chars: Some(12),
+        ..Default::default()
+    })
+    .unwrap();
+    run(config, Some(desk.open("t"))).await;
+    let said: Vec<bool> = asked.lock().unwrap().iter().map(|a| a.1).collect();
+    assert_eq!(said, [true, true, false, false, false, true]);
+    let report = undo(&desk, "t").await;
+    assert_eq!(names(&report.undone), ["/d.txt", "/b.txt"]);
+    assert_eq!(names(&report.lost), ["/a.txt", "/c.txt"]);
+    assert_eq!(text_of(&vfs, "/a.txt").await.as_deref(), Some("2"));
+    assert_eq!(text_of(&vfs, "/c.txt").await.as_deref(), Some(long));
+}
+
+/// Appends are one version, card after card: a file built up by them stays undoable.
+#[tokio::test]
+async fn guard_a_file_written_in_many_appends_stays_undoable() {
+    let (vfs, _) = workspace();
+    put(&vfs, "/log.txt", "start").await;
+    let append = (
+        "fs_write",
+        json!({"path": "/log.txt", "content": "x", "append": true}),
+    );
+    let (_server, mut config) = scripted(vec![append; 6], Arc::default()).await;
+    config.max_steps_per_task = Some(8);
+    mount(&mut config, &vfs);
+    let asked = asks(&mut config, true, |_| {});
+    // Room for the first and the last version, and for one change.
+    let desk = create_undo_desk(TaskUndoOptions {
+        max_changes: Some(1),
+        max_task_chars: Some(16),
+        ..Default::default()
+    })
+    .unwrap();
+    run(config, Some(desk.open("t"))).await;
+    let said: Vec<bool> = asked.lock().unwrap().iter().map(|a| a.1).collect();
+    assert_eq!(said, [true; 6]);
+    assert_eq!(text_of(&vfs, "/log.txt").await.unwrap(), "startxxxxxx");
+    let report = undo(&desk, "t").await;
+    assert!(report.lost.is_empty(), "{report:?}");
+    assert_eq!(names(&report.undone), ["/log.txt"]);
+    assert_eq!(text_of(&vfs, "/log.txt").await.unwrap(), "start");
 }
 
 #[tokio::test]
