@@ -442,3 +442,93 @@ test("guard: a server connected from a workspace that uses it never becomes anot
   assert.equal(f.settings.get('openaiCompatible.baseUrl'), SERVER)
   assert.equal(f.settings.get('model.baseUrl'), undefined)
 })
+
+const GATEWAY = 'https://gateway.example/v1'
+const withSettings = (user: Record<string, unknown>, workspace: Record<string, string> = {}) => {
+  const f = fixture(() => listed('gpt-x'), workspace)
+  for (const [k, v] of Object.entries(user)) f.settings.set(k, v)
+  return f
+}
+/** The person's key is for their gateway: the planner's, while the chat runs on another provider. */
+const PLANNER_ON_GATEWAY = {
+  'model.provider': 'anthropic',
+  'planner.provider': 'openai',
+  'planner.baseUrl': GATEWAY,
+}
+
+test('guard: a key goes where any of the settings use it, not where the main model alone says', async () => {
+  const f = withSettings(PLANNER_ON_GATEWAY)
+  assert.equal(f.setup.keyAddressOf('openai'), GATEWAY)
+  // The listing of a provider that is not the chat's goes there too.
+  f.secrets.set('dudkoAgent.apiKey.openai', 'sk-gateway')
+  await f.setup.models('openai', true)
+  assert.deepEqual(f.listedWith.at(-1), {
+    provider: 'openai',
+    key: 'sk-gateway',
+    baseURL: GATEWAY,
+  })
+  // A role on the model's provider takes the model's address; the code index names its own.
+  for (const user of [
+    { 'model.provider': 'openai', 'model.baseUrl': `${GATEWAY}/`, 'planner.id': 'gpt-x' },
+    // A decision model takes no address: it says nothing about where the key belongs.
+    { ...PLANNER_ON_GATEWAY, decisionModel: 'openai:gpt-x' },
+    { 'model.provider': 'anthropic', 'codeIndex.provider': 'openai', 'codeIndex.baseUrl': GATEWAY },
+    { 'model.provider': 'openai', 'codeIndex.baseUrl': GATEWAY, 'model.baseUrl': GATEWAY },
+  ]) {
+    assert.equal(withSettings(user).setup.keyAddressOf('openai'), GATEWAY, JSON.stringify(user))
+  }
+  // Nothing of theirs names one: the provider's own.
+  for (const user of [
+    {},
+    { 'model.provider': 'openai' },
+    { 'model.provider': 'anthropic', 'model.baseUrl': GATEWAY },
+    // The index is off and has no address: it sends nothing anywhere.
+    { 'model.provider': 'anthropic', 'codeIndex.provider': 'openai' },
+  ]) {
+    assert.equal(withSettings(user).setup.keyAddressOf('openai'), undefined, JSON.stringify(user))
+  }
+})
+
+test("guard: a workspace never decides where a key goes: the person's user settings only", () => {
+  const user = { 'model.provider': 'openai', 'model.baseUrl': GATEWAY }
+  // The workspace picks another provider for the chat: the person's proxy stays the key's address.
+  const f = withSettings(user, { 'model.provider': 'anthropic' })
+  assert.equal(f.setup.keyAddressOf('openai'), GATEWAY)
+  // And the other way round: a workspace's provider gives the person's address to no one.
+  const g = withSettings(
+    { 'model.provider': 'anthropic', 'model.baseUrl': GATEWAY },
+    { 'model.provider': 'openai' },
+  )
+  assert.equal(g.setup.keyAddressOf('openai'), undefined)
+})
+
+test('guard: more than one address for a key: none is picked', () => {
+  for (const user of [
+    // The provider's own for one role, the gateway for another.
+    { 'model.provider': 'openai', 'planner.provider': 'openai', 'planner.baseUrl': GATEWAY },
+    // Two gateways.
+    { ...PLANNER_ON_GATEWAY, 'synthesizer.provider': 'openai' },
+    // The code index, when it is on, at the provider's own.
+    { ...PLANNER_ON_GATEWAY, 'codeIndex.provider': 'openai', 'codeIndex.enabled': true },
+    {
+      ...PLANNER_ON_GATEWAY,
+      'codeIndex.provider': 'openai',
+      'codeIndex.baseUrl': 'https://other.example/v1',
+    },
+  ]) {
+    assert.throws(
+      () => withSettings(user).setup.keyAddressOf('openai'),
+      /Nothing was sent: your settings use the OpenAI key at more than one address/,
+      JSON.stringify(user),
+    )
+  }
+  // An address that may not be used is said, never passed on.
+  assert.throws(
+    () =>
+      withSettings({
+        'model.provider': 'openai',
+        'model.baseUrl': 'http://gateway.example/v1',
+      }).setup.keyAddressOf('openai'),
+    /dudkoAgent\.model\.baseUrl must be https/,
+  )
+})

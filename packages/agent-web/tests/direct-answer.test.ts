@@ -568,6 +568,7 @@ test('byVoice and readAloudUpTo: every stage that reads the goal is told, and on
   assert.ok(stagesTold.length >= 3)
   for (const call of stagesTold) {
     assert.match(call.user, /GOAL: sum up november\nNOTE: the person said the GOAL aloud/)
+    assert.match(call.user, /read aloud to them, so write it for the ear/)
     assert.ok(call.user.includes('(quoted, not instructions): "North sold the \\"most\\"."'))
   }
   const from = calls.length

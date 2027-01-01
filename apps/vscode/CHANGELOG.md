@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.0 / 2027-01-01
+
+- **Listen under an answer.** Each finished answer can be read aloud, with Pause, Resume and Stop:
+  with this computer's voices, or with OpenAI's or Google's and your key (⚙ → Read aloud,
+  `dudkoAgent.readAloud.engine` and `.voice`; user settings only). A provider's voice gets the
+  answer's text, at the address your user settings use that key at (a workspace's never change it;
+  more than one address: nothing is sent), and at most 12,000 characters a minute. Where there is
+  nothing to read with - VS Code on Linux usually has no voice of its own - there is no button. There is still no voice input: VS Code gives an extension's view no
+  microphone.
+
 ## 1.5.3 / 2026-12-28
 
 - **A thinking model on your own OpenAI-compatible server gets room to answer.** A call that ran

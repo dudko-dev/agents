@@ -1,3 +1,8 @@
+# 1.15.2 / 2027-01-01
+
+### :bug: Fixes
+- Built over `@dudko.dev/agent-web-ui` 1.19.0 and `@dudko.dev/agent-web-react` 1.17.0: the card of a voice conversation keeps the line breaks of code and text, and a voice mode that is refused the microphone can show the way to it (`microphoneHelp`).
+
 # 1.15.1 / 2027-01-01
 
 ### :bug: Fixes

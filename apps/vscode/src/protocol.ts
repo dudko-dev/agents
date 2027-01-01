@@ -12,6 +12,7 @@ import {
   MODEL_ID,
   MODEL_ROLES,
   PROVIDERS,
+  SPEAK_MAX_CHARS,
   isProvider,
   prefValueOf,
   type ModelRole,
@@ -73,6 +74,12 @@ export type WebviewMessage =
   | { type: 'list-chats' }
   | { type: 'open-chat'; id: string }
   | { type: 'delete-chat'; id: string }
+  /**
+   * Read a piece of an answer with the provider's voice (`speech.ts`: the settings decide which),
+   * and stop making it.
+   */
+  | { type: 'speak'; id: string; text: string }
+  | { type: 'speak-cancel'; id: string }
   /** An MCP server switched on / off (its `enabled`), or signed in (OAuth). */
   | { type: 'mcp-enable'; name: string; enabled: boolean }
   | { type: 'mcp-sign-in'; name: string }
@@ -110,6 +117,9 @@ export interface McpItem {
   problem?: string
 }
 const MCP_NAME = /^[A-Za-z0-9_-]{1,40}$/
+
+/** Characters of the audio of one piece read aloud (base64: some 6 minutes of uncompressed sound). */
+export const SPEECH_AUDIO_MAX_CHARS = 24 * 1024 * 1024
 
 /** Characters of a key the webview may send (as `keys.ts`'s `KEY_MAX_CHARS`). */
 export const SETUP_KEY_CHARS = 4096
@@ -160,6 +170,8 @@ export type HostMessage =
   | { type: 'open-chat'; sessionId: string }
   /** The MCP servers (and what of the setting was skipped, said why). */
   | { type: 'mcp'; servers: McpItem[]; skipped: string[] }
+  /** The audio of a `speak` (base64), or `error`: why there is none, in words. */
+  | { type: 'speech'; id: string; audio?: string; mediaType?: string; error?: string }
   /** What a setup action did (`error`: in words, for the card). */
   | { type: 'setup-result'; action: SetupAction; ok: boolean; error?: string }
   | { type: 'response'; id: string; status: number; headers: HeaderList }
@@ -337,6 +349,19 @@ export const webviewMessageOf = (raw: unknown): WebviewMessage | undefined => {
       }
       if (!(raw.model === '' ? raw.role !== 'main' : MODEL_ID.test(raw.model))) return undefined
       return { type: 'set-model', role: raw.role, provider: raw.provider, model: raw.model }
+    case 'speak':
+      return typeof raw.id === 'string' &&
+        ID.test(raw.id) &&
+        typeof raw.text === 'string' &&
+        raw.text.length > 0 &&
+        raw.text.length <= SPEAK_MAX_CHARS &&
+        !raw.text.includes('\0')
+        ? { type: 'speak', id: raw.id, text: raw.text }
+        : undefined
+    case 'speak-cancel':
+      return typeof raw.id === 'string' && ID.test(raw.id)
+        ? { type: 'speak-cancel', id: raw.id }
+        : undefined
     case 'set-pref': {
       const value = prefValueOf(raw.key, raw.value)
       return value === undefined ? undefined : { type: 'set-pref', key: raw.key as string, value }
@@ -452,6 +477,20 @@ export const hostMessageOf = (raw: unknown): HostMessage | undefined => {
         ok: raw.ok,
         ...(typeof raw.error === 'string' ? { error: raw.error.slice(0, 500) } : {}),
       }
+    }
+    case 'speech': {
+      if (typeof raw.id !== 'string' || !ID.test(raw.id)) return undefined
+      if (typeof raw.error === 'string') {
+        return { type: 'speech', id: raw.id, error: raw.error.slice(0, 500) }
+      }
+      const { audio, mediaType } = raw
+      return typeof audio === 'string' &&
+        audio.length <= SPEECH_AUDIO_MAX_CHARS &&
+        /^[A-Za-z0-9+/]+={0,2}$/.test(audio) &&
+        typeof mediaType === 'string' &&
+        /^audio\/[a-z0-9.+-]{1,40}$/.test(mediaType)
+        ? { type: 'speech', id: raw.id, audio, mediaType }
+        : undefined
     }
     case 'review':
       return { type: 'review' }

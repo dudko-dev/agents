@@ -535,12 +535,16 @@ const tr: Catalog = {
   'talk.max': 'En uzun konuşma',
   'talk.minutes': '{count} dk',
   'talk.strict': 'Sözlü “evet” için bir sayı da gerekir',
-  'talk.strictHint': 'Bir işleme sesle izin vermek için “evet” ve duyduğunuz sayıyı söyleyin.',
+  'talk.strictHint':
+    'Konuşmada “evet” ve duyduğunuz sayıyı söyleyin; Sırayla modunda yalnızca bir düğme izin verir.',
+  'talk.needsPress': 'Buna yalnızca bir düğmeyle izin verilir: sözlü “evet” yetmez.',
   'talk.bargeIn': 'Okumayı sesle kesme',
   'talk.bargeInHint': 'Kulaklıkla. Hoparlörde asistan kendi sesini duyar.',
   'talk.tasks': 'Aynı anda birkaç iş',
   'talk.tasksHint':
     'Siz konuşurken arka planda en fazla 3 görev çalışır. Her biri bir şeyi değiştirmeden önce sorar; nasıl gittiğini sorabilir veya durdurabilirsiniz. Kapalı: her seferinde tek iş.',
+  'talk.tasksHintOne':
+    'Siz konuşurken görevler arka planda teker teker çalışır: diğerleri sırasını bekler. Her biri bir şeyi değiştirmeden önce sorar; nasıl gittiğini sorabilir veya durdurabilirsiniz.',
   'talk.taskTokens': 'Görevlerin token bütçesi',
   'talk.taskTokensHint':
     'Bir konuşmanın tüm görevleri için toplam. Bittiğinde devam edilsin mi diye sorulur.',

@@ -538,12 +538,15 @@ const da: Catalog = {
   'talk.minutes': '{count} min.',
   'talk.strict': 'Et mundtligt ja kræver også et tal',
   'talk.strictHint':
-    'For at tillade en handling med stemmen skal du sige „ja“ og tallet, du hører.',
+    'I en samtale siger du „ja“ og tallet, du hører; på skift tillader kun en knap det.',
+  'talk.needsPress': 'Kun en knap tillader denne: et mundtligt „ja“ gør ikke.',
   'talk.bargeIn': 'Afbryd oplæsningen med stemmen',
   'talk.bargeInHint': 'Med høretelefoner. Fra en højttaler hører assistenten sig selv.',
   'talk.tasks': 'Flere ting på én gang',
   'talk.tasksHint':
     'Op til 3 opgaver arbejder i baggrunden, mens du taler. Hver af dem spørger, før den ændrer noget, og du kan høre, hvordan det går, eller stoppe den. Fra: én ting ad gangen.',
+  'talk.tasksHintOne':
+    'Opgaverne arbejder i baggrunden, mens du taler, én ad gangen: de andre venter på deres tur. Hver af dem spørger, før den ændrer noget, og du kan høre, hvordan det går, eller stoppe den.',
   'talk.taskTokens': 'Token-budget for opgaverne',
   'talk.taskTokensHint':
     'For alle opgaver i en samtale tilsammen. Når det er brugt op, bliver du spurgt, om der skal fortsættes.',

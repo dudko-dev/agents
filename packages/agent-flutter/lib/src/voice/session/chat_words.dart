@@ -247,12 +247,39 @@ final _hidden = RegExp(
   r'[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]+',
 );
 final _blanks = RegExp(r'\s+');
+final _lineEnds = RegExp('\r\n?|[\u2028\u2029]');
+final _hiddenButBreaks = RegExp(
+  r'[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]+',
+);
+final _blankLines = RegExp(r'^(?:[^\S\n]*\n)+');
 
-/// One line, without the characters that hide or reorder text.
-String _plain(Object? value) => (value is String ? value : jsStringify(value))
-    .replaceAll(_hidden, ' ')
-    .replaceAll(_blanks, ' ')
-    .trim();
+String _textOf(Object? value) => value is String ? value : jsStringify(value);
+
+/// One line, without the characters that hide or reorder text: what is said.
+String _plain(Object? value) =>
+    _textOf(value).replaceAll(_hidden, ' ').replaceAll(_blanks, ' ').trim();
+
+/// What a card shows: the same characters gone, the lines and their indentation kept. Code read as
+/// one line can say something else - a comment then seems to cover what follows it. Every kind of
+/// line break a script ends a line with is one here.
+String _kept(Object? value) {
+  final text = _textOf(value)
+      .replaceAll(_lineEnds, '\n')
+      .replaceAll(_hiddenButBreaks, ' ')
+      .replaceFirst(_blankLines, '')
+      .trimRight();
+  return text.contains('\n') ? text : text.trimLeft();
+}
+
+bool _isBlock(String text) => text.contains('\n');
+
+/// A value of several lines stands under its name, set in: none of its lines passes for another.
+String _underName(String name, String value) =>
+    _isBlock(value) ? '$name\n  ${value.replaceAll('\n', '\n  ')}' : '$name $value';
+
+/// In one line while each is one; else each on its own.
+String _listed(Iterable<String> items, String apart) =>
+    items.join(items.any(_isBlock) ? '\n' : apart);
 
 /// The sentences a call is described with ([describeVoiceCall]); English unless a host gives its
 /// own. A `null` side of a setting means it is not known.
@@ -301,10 +328,10 @@ class VoiceCallPhrases {
       'use $tool${server == null ? '' : ' of $server'}';
 }
 
-/// What a call would do, in words: what [VoiceChatWords.describe] is made with. One line, without the
-/// characters that hide or reorder text. Said aloud it is short - what is done, and the one argument
-/// that tells which - and says when something was left out, as a yes covers all of the call. With
-/// `full`, every argument.
+/// What a call would do, in words: what [VoiceChatWords.describe] is made with, without the
+/// characters that hide or reorder text. Said aloud it is one short line - what is done, and the one
+/// argument that tells which - and says when something was left out, as a yes covers all of the
+/// call. With `full`, for a card: every argument, its lines kept.
 DescribeVoiceCall describeVoiceCall([VoiceCallPhrases phrases = const VoiceCallPhrases()]) {
   String cut(String text, int max) =>
       text.length <= max ? text : String.fromCharCodes(text.runes.take(max));
@@ -315,11 +342,11 @@ DescribeVoiceCall describeVoiceCall([VoiceCallPhrases phrases = const VoiceCallP
 
   String argumentsOf(Object? input) {
     if (input == null) return '';
-    if (input is! Map) return clip(_plain(input), _cardValueChars);
-    return [
+    if (input is! Map) return clip(_kept(input), _cardValueChars);
+    return _listed([
       for (final MapEntry(:key, :value) in input.entries)
-        '${_plain('$key')} ${clip(_plain(value), _cardValueChars)}',
-    ].join(', ');
+        _underName(_plain('$key'), clip(_kept(value), _cardValueChars)),
+    ], ', ');
   }
 
   /// The one argument that tells which, and whether it is all the call is given.
@@ -373,20 +400,26 @@ DescribeVoiceCall describeVoiceCall([VoiceCallPhrases phrases = const VoiceCallP
       if (change.kind == 'setting') {
         return '${phrases.setting(label, settingOf(change.from), settingOf(change.to))}$note';
       }
-      final lines = full
-          ? [
-              for (final line in change.lines) ', ${_plain(line.label)} ${_plain(line.value)}',
-            ].join()
-          : '';
-      final url = (change.url ?? '').isEmpty ? '' : ', ${phrases.address(_plain(change.url))}';
+      final shown = [
+        if (full)
+          for (final line in change.lines) _underName(_plain(line.label), _kept(line.value)),
+      ];
+      // After a value of several lines, what follows starts a line of its own.
+      final block = shown.any(_isBlock);
+      final apart = block ? '\n' : ', ';
+      final lines = [for (final line in shown) '$apart$line'].join();
+      final url = (change.url ?? '').isEmpty ? '' : '$apart${phrases.address(_plain(change.url))}';
       final said = whole('${phrases.action(label)}$lines$url', full || change.lines.isEmpty);
-      return '$said$note';
+      return '$said${block && note.isNotEmpty ? '\n${_plain(change.note)}' : note}';
     }
     final input = call.input;
     // (An input that is no object has one thing in it, or none.)
     final one = input is! Map || input.length <= 1;
-    // On a card, only when it cannot leave anything out.
-    if (phrases.tools[call.name] case final own? when input is Map && (!full || one)) {
+    // On a card, only when it cannot leave anything out, nor make one line of several.
+    final fits =
+        one &&
+        !(input is Map && input.values.any((value) => value is String && _isBlock(_kept(value))));
+    if (phrases.tools[call.name] case final own? when input is Map && (!full || fits)) {
       final said = own({
         for (final MapEntry(:key, :value) in input.entries)
           if (value is String) '$key': clip(_plain(value), _valueChars),
@@ -400,11 +433,14 @@ DescribeVoiceCall describeVoiceCall([VoiceCallPhrases phrases = const VoiceCallP
     final server = at > 0 ? _plain(name.substring(0, at)) : null;
     final own = full ? '' : _plain(title ?? '');
     final tool = phrases.tool(own.isEmpty ? _plain(named) : cut(own, _titleChars).trim(), server);
-    final summary = _plain(call.summary ?? '');
     if (full) {
-      final what = [summary, argumentsOf(input)].where((part) => part.isNotEmpty).join('. ');
-      return '$tool${what.isEmpty ? '' : ': ${clip(what, _cardChars)}'}';
+      final what = _listed(
+        [_kept(call.summary ?? ''), argumentsOf(input)].where((part) => part.isNotEmpty),
+        '. ',
+      );
+      return '$tool${what.isEmpty ? '' : ':${_isBlock(what) ? '\n' : ' '}${clip(what, _cardChars)}'}';
     }
+    final summary = _plain(call.summary ?? '');
     if (call.siteWrite case final write?) {
       final url = cut(_plain(write.url), _valueChars).trim();
       return whole('$tool: ${_plain(write.method)} $url', false);

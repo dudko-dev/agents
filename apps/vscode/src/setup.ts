@@ -16,6 +16,7 @@ import {
   MODEL_ROLES,
   PREF_KEYS,
   PROVIDERS,
+  PROVIDER_LABELS,
   LOCAL_SERVER_SETTING,
   ROLE_SETTING,
   isProvider,
@@ -73,13 +74,50 @@ export const createSetup = (deps: SetupDeps) => {
     (str(deps.read('model.provider')) === 'openai-compatible' ? addressOf('main') : '') ||
     undefined
 
-  /** The address a provider's listing is read from: the server's, or the model's proxy. */
+  /**
+   * Where the key for `provider` is used, as the person's USER settings say it - a workspace's
+   * never decide where a key goes. Every place that can name an address for it counts: the three
+   * roles and the code index (a decision model of OpenAI's or Google's takes none). `undefined`:
+   * all at the provider's own address. More than one address: a `SettingsError`, nothing sent.
+   */
+  const keyAddressOf = (provider: ProviderId): string | undefined => {
+    const user = (key: string): string => str(userRead(key))
+    const main = user('model.provider')
+    const used = new Set<string>()
+    const use = (address: string, setting: string): void =>
+      void used.add(checkBaseUrl(address, `dudkoAgent.${setting}`) ?? '')
+    for (const role of MODEL_ROLES) {
+      if (ownProvider(role) !== provider) continue
+      const own = user(`${ROLE_SETTING[role]}.baseUrl`)
+      // A role on the model's provider without an address of its own takes the model's.
+      if (own) use(own, `${ROLE_SETTING[role]}.baseUrl`)
+      else use(provider === main ? user('model.baseUrl') : '', 'model.baseUrl')
+    }
+    // The code index: its own address. Without one it goes where the model does; for a provider
+    // that is not the model's, to that provider's own, when the index is on.
+    if ((user('codeIndex.provider') || main) === provider) {
+      const own = user('codeIndex.baseUrl')
+      if (own) use(own, 'codeIndex.baseUrl')
+      else if (provider !== main && userRead('codeIndex.enabled') === true) used.add('')
+    }
+    if (used.size > 1) {
+      throw new SettingsError(
+        `Nothing was sent: your settings use the ${PROVIDER_LABELS[provider]} key at more than one address. Give every place that uses ${PROVIDER_LABELS[provider]} the same base URL.`,
+      )
+    }
+    return [...used][0] || undefined
+  }
+
+  /**
+   * The address a provider's listing is read from: the server's; for the chat's provider, the one
+   * the chat sends its key to; for another, where the person's settings use that key.
+   */
   const baseUrlOf = (provider: ProviderId): string | undefined =>
     provider === 'openai-compatible'
       ? localServer()
       : str(deps.read('model.provider')) === provider
         ? addressOf('main') || undefined
-        : undefined
+        : keyAddressOf(provider)
 
   /**
    * A setup from before the server's own setting: its address only in `model.baseUrl`. Kept in
@@ -355,7 +393,17 @@ export const createSetup = (deps: SetupDeps) => {
     return { ok: true }
   }
 
-  return { state, saveKey, removeKey, models, setModel, setPref, autoModel }
+  return {
+    state,
+    saveKey,
+    removeKey,
+    models,
+    setModel,
+    setPref,
+    autoModel,
+    baseUrlOf,
+    keyAddressOf,
+  }
 }
 
 export type Setup = ReturnType<typeof createSetup>
