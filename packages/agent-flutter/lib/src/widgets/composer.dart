@@ -724,6 +724,14 @@ class AgentComposerState extends State<AgentComposer> {
     // Asked before anything is cleared or written: no run may start, so all stays as it is.
     if (_refused(null)) return keep();
     if (!widget.enabled) return keep(AgentLabels.of(context).t('notSentDisabled'));
+    // An agent that is being built (a model just chosen) or has failed takes no run: the words stay.
+    if (widget.status == 'initializing' || widget.status == 'error') {
+      return keep(
+        AgentLabels.of(
+          context,
+        ).t(widget.status == 'error' ? 'notSentFailed' : 'notSentUnavailable'),
+      );
+    }
     final attachments = _all;
     setState(() => _handing++);
     try {

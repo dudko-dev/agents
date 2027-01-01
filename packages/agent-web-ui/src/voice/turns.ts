@@ -472,6 +472,13 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
       asked = undefined
       approvals?.cancel(gone)
     }
+    // Another card came while one is asked about: a yes would no longer say which, so the asking ends.
+    if (asked && pending.some((a) => a.id !== asked && !handled.has(a.id))) {
+      const gone = asked
+      asked = undefined
+      handled.delete(gone)
+      approvals?.cancel(gone)
+    }
     for (const request of pending) {
       if (handled.has(request.id)) continue
       const step = voiceAutopilotStep(request, {
@@ -490,7 +497,10 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
           chat.approve(request.id)
       })
     }
-    const next = pending.find((a) => !handled.has(a.id) && byVoiceAllowed(a))
+    // A spoken yes answers the one card on the screen. With several the person cannot say which,
+    // so each waits for its buttons.
+    const open = pending.filter((a) => !handled.has(a.id))
+    const next = open.length === 1 && byVoiceAllowed(open[0]!) ? open[0] : undefined
     if (!asked && next) void ask(next)
     waiting = s.pendingQuestions.length
       ? 'question'

@@ -584,6 +584,19 @@ void main() {
       expect(h.chat.runs, hasLength(1), reason: 'no answer to a request became a message');
     });
 
+    test('with two cards open a spoken yes answers neither: which one is not said', () async {
+      final h = await _working();
+      h.chat.ask('a1');
+      h.chat.ask('a2');
+      await settled();
+      await h.feed(false, 500);
+      expect(h.status, VoiceTurnsStatus.working);
+      expect(h.turns.value.waiting, VoiceTurnsWaiting.card);
+      await h.say('yes');
+      expect(h.chat.approved, isEmpty);
+      expect(h.chat.denied, isEmpty);
+    });
+
     test('a press in the card answers it too, and the microphone closes again', () async {
       final h = await _working();
       h.chat.ask('a1');

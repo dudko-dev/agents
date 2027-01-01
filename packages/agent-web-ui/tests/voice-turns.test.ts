@@ -478,6 +478,18 @@ describe('requests for approval', () => {
     assert.equal(h.runs.length, 1, 'no answer to a request became a message')
   })
 
+  test('with two cards open a spoken yes answers neither: which one is not said', async () => {
+    const h = await working()
+    h.ask('a1')
+    h.ask('a2')
+    await settled()
+    await h.feed(false, 500)
+    assert.equal(h.status(), 'working')
+    assert.equal(h.turns.getSnapshot().waiting, 'card')
+    await h.say('yes')
+    assert.deepEqual([h.approved, h.denied], [[], []])
+  })
+
   test('a press in the card answers it too, and the microphone closes again', async () => {
     const h = await working()
     h.ask('a1')

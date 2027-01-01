@@ -1,3 +1,8 @@
+# Unreleased
+
+### :bug: Fixes
+- Voice turn by turn: a spoken yes answers a request for approval only while it is the one card open. With several open, or when another comes while one is asked about, each waits for its buttons: a yes could not say which
+
 # 1.17.0 / 2026-12-31
 
 ### :tada: Enhancements

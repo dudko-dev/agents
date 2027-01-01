@@ -587,6 +587,12 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
       _asked = null;
       _approvals?.cancel(gone);
     }
+    // Another card came while one is asked about: a yes would no longer say which, so the asking ends.
+    if (_asked case final gone? when pending.any((a) => a.id != gone && !_handled.contains(a.id))) {
+      _asked = null;
+      _handled.remove(gone);
+      _approvals?.cancel(gone);
+    }
     for (final request in pending) {
       if (_handled.contains(request.id)) continue;
       final step = voiceAutopilotStep(
@@ -605,7 +611,10 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
         if (chat.value.pendingApprovals.any((a) => a.id == request.id)) chat.approve(request.id);
       });
     }
-    final next = pending.where((a) => !_handled.contains(a.id) && _byVoiceAllowed(a)).firstOrNull;
+    // A spoken yes answers the one card on the screen. With several the person cannot say which,
+    // so each waits for its buttons.
+    final open = pending.where((a) => !_handled.contains(a.id)).toList();
+    final next = open.length == 1 && _byVoiceAllowed(open.single) ? open.single : null;
     if (_asked == null && next != null) unawaited(_ask(next));
     _waiting = s.pendingQuestions.isNotEmpty
         ? VoiceTurnsWaiting.question

@@ -536,6 +536,19 @@ void main() {
       await r.tap('composer-turns');
       expect(r.field, 'Not now');
     });
+
+    _turnsTest('an agent that is being built takes no spoken message: the words stay', (r) async {
+      await r.pump();
+      await r.on();
+      r.chat.status('initializing');
+      await r.tester.pump();
+      await r.say('Sum up November');
+      await r.advance(2100);
+      await r.tester.pump();
+      expect(r.chat.runs, isEmpty);
+      await r.tap('composer-turns');
+      expect(r.field, 'Sum up November');
+    });
   });
 
   group('the rest of the message box', () {
