@@ -129,7 +129,7 @@ export const BrowserTab = () => {
           Microphone
         </h2>
         <p className="muted small">
-          For dictation and voice messages (
+          For dictation and the voice modes (turn by turn, voice conversation) (
           <span data-testid="browser-mic-state">
             {s.mic === 'granted' ? 'allowed' : s.mic === 'denied' ? 'blocked' : 'not allowed yet'}
           </span>

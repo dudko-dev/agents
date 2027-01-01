@@ -1,5 +1,6 @@
 import {
   voicePhaseOf,
+  voiceProblemOf,
   type VoicePhase,
   type VoiceViewState,
 } from '@dudko.dev/agent-web-ui/voice-session'
@@ -8,7 +9,7 @@ import { MicIcon } from '../components/icons.js'
 import { MicOffIcon } from './icons.js'
 import type { VoiceOrbMode, VoiceWaveMode } from './VoiceOrb.js'
 import { SettledButton } from './SettledButton.js'
-import { cx, type VoiceLevels } from './shared.js'
+import { cx, type VoiceLevels, type VoiceMicrophoneHelp } from './shared.js'
 
 /** What the bar and the screen both take. */
 export interface VoiceViewProps {
@@ -25,9 +26,22 @@ export interface VoiceViewProps {
   /** Send what it overheard (`state.overheard`) after all. Without it the words are only shown. */
   onSendOverheard?: (id: string) => void
   levels?: VoiceLevels
+  /** Offered when the conversation failed because the microphone was refused. */
+  microphoneHelp?: VoiceMicrophoneHelp
   labels?: AgentLabelsOverride
   className?: string
 }
+
+/** The way to the microphone a view offers: only for a conversation that was refused it. */
+export const microphoneHelpOf = (
+  state: VoiceViewState,
+  help: VoiceMicrophoneHelp | undefined,
+): VoiceMicrophoneHelp | undefined =>
+  help &&
+  voicePhaseOf(state) === 'error' &&
+  (state.problem ?? voiceProblemOf(state.error)) === 'not-allowed'
+    ? help
+    : undefined
 
 /** Whether the microphone is open and listening to the person. */
 export const micOpen = (state: VoiceViewState): boolean => state.microphone === 'on' && !state.muted

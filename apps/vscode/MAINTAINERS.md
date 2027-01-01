@@ -18,6 +18,8 @@ webview (<dd-agent-chat backend>)  --postMessage-->  extension host
                                                         process the extension's own)
                                                       → code tools (VS Code's providers, the
                                                         Problems panel, the comments API)
+                                                      → read aloud (src/speech.ts: the
+                                                        provider's text-to-speech)
                                                       → code index (src/index/: chunks, vectors
                                                         in globalStorage, the embeddings provider
                                                         or src/index/device/: e5 in a worker thread)
@@ -70,6 +72,11 @@ webview (<dd-agent-chat backend>)  --postMessage-->  extension host
   model, and answers `setup-result`. The panel's Models and the model chip under the message box (`quick-model.ts`, the
   composer's `model`) post `list-models` / `set-model` - the same message, so both show the same
   model -, the panel's switches `set-pref` - only its own switches, written as your user settings.
+- **Read aloud** is the element's `readAloud` option (`src/webview/read-aloud.ts`): this
+  computer's `speechSynthesis` in the page, or `speak` to the host (`src/speech.ts`, the AI SDK's
+  `generateSpeech`) and `speech` back with the audio as base64, played from a `blob:` URL
+  (`media-src blob:`). The button is set on the live element only when it can work
+  (`followReadAloud`: never a new element, which would lose the person's draft).
 - **The look** follows the theme: the chat's `--awr-*` tokens from VS Code's `--vscode-*` variables
   (`media/webview.css`), and a few rules adopted into the chat's shadow root
   (`src/webview/theme.ts`).
@@ -366,6 +373,18 @@ deleted before use. The copy of the app's catalogue is pinned to it (`device-cat
 (`semantic-tools.test.ts`): read-only; every hit through the reading guard again - a denied file,
 one outside or through a link never shown, even when the index holds it; the fallback's symbols and
 matches guarded too.
+
+Read aloud (`speech.test.ts`) - with `device` or `off`, no key, no voice model in the key's
+listing, or a text over the cap, nothing is sent; the key goes only to the address the person's
+USER settings use it at (`setup.ts`'s `keyAddressOf`: every role and the code index; a workspace's
+settings never decide; two addresses: no request), never through a redirect; the provider's own
+error text never reaches the page; the page names no provider, model or voice; at most
+`SPEAK_CHARS_PER_MINUTE` characters in any minute, counted before they go; a few pieces in the
+making at most - a cancel or a closed view aborts them, and a slot is free only when its call has
+settled; both ends check the messages (`speech` only as base64 of an `audio/*` type); the settings are user
+settings, restricted in an untrusted workspace; the policy plays `blob:` audio and still connects
+nowhere (`e2e/setup.spec.ts` plays it under that policy). There is no microphone anywhere in the
+extension: a webview gets none (VS Code's frames do not delegate it), and no recorder is shipped.
 
 Custom addresses (`settings.test.ts`, `setup.test.ts`) - a user-level base URL is used only with
 the provider it was set for; the providers and models are in `restrictedConfigurations`.

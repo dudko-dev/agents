@@ -561,12 +561,15 @@ const fr: Catalog = {
   'talk.minutes': '{count} min',
   'talk.strict': 'Un « oui » parlé demande aussi un nombre',
   'talk.strictHint':
-    'Pour autoriser une action à la voix, dites « oui » et le nombre que vous entendez.',
+    'Dans une conversation, dites « oui » et le nombre entendu ; en « Chacun son tour », seul un bouton autorise l’action.',
+  'talk.needsPress': 'Seul un bouton autorise ceci : un « oui » parlé ne suffit pas.',
   'talk.bargeIn': 'Interrompre la lecture à la voix',
   'talk.bargeInHint': 'Avec un casque. Sur haut-parleur, l’assistant s’entend lui-même.',
   'talk.tasks': 'Plusieurs choses à la fois',
   'talk.tasksHint':
     'Jusqu’à 3 tâches travaillent en arrière-plan pendant que vous parlez. Chacune demande avant de changer quoi que ce soit, et vous pouvez demander où elle en est ou l’arrêter. Désactivé : une chose à la fois.',
+  'talk.tasksHintOne':
+    'Les tâches travaillent en arrière-plan pendant que vous parlez, une à la fois : les autres attendent leur tour. Chacune demande avant de changer quoi que ce soit, et vous pouvez demander où elle en est ou l’arrêter.',
   'talk.taskTokens': 'Budget de jetons des tâches',
   'talk.taskTokensHint':
     'Pour toutes les tâches d’une conversation. Une fois épuisé, on vous demande s’il faut continuer.',

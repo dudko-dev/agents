@@ -530,12 +530,16 @@ const ht: Catalog = {
   'talk.max': 'Konvèsasyon ki pi long',
   'talk.minutes': '{count} min',
   'talk.strict': 'Yon wi ak vwa bezwen yon nimewo tou',
-  'talk.strictHint': 'Pou pèmèt yon aksyon ak vwa, di “wi” ak nimewo ou tande a.',
+  'talk.strictHint':
+    'Nan yon konvèsasyon, di “wi” ak nimewo ou tande a; youn apre lòt, se yon bouton sèlman ki pèmèt li.',
+  'talk.needsPress': 'Se yon bouton sèlman ki pèmèt sa a: yon “wi” ak vwa pa ase.',
   'talk.bargeIn': 'Koupe lekti a ak vwa',
   'talk.bargeInHint': 'Ak kas ekoutè. Sou oparlè, asistan an tande tèt li.',
   'talk.tasks': 'Plizyè bagay an menm tan',
   'talk.tasksHint':
     'Jiska 3 travay ap fèt nan background pandan w ap pale. Chak mande anvan li chanje yon bagay, epi ou ka mande kijan sa ap mache oswa kanpe l. Etenn: yon sèl bagay alafwa.',
+  'talk.tasksHintOne':
+    'Travay yo ap fèt nan background pandan w ap pale, youn alafwa: lòt yo ap tann tou pa yo. Chak mande anvan li chanje yon bagay, epi ou ka mande kijan sa ap mache oswa kanpe l.',
   'talk.taskTokens': 'Bidjè token pou travay yo',
   'talk.taskTokensHint':
     'Pou tout travay yon konvèsasyon ansanm. Lè li fini, yo mande w si pou yo kontinye.',

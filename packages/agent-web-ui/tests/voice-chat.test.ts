@@ -253,6 +253,30 @@ test('autopilot off: every change is asked, and the card can answer first', asyn
   c.chat.dispose()
 })
 
+test('guard: a request a host leaves to a press is allowed by no spoken yes and no autopilot', async () => {
+  const c = await chatOf()
+  const needsPress = (request: { name: string }) => request.name === 'fs_write'
+  const h = chained(c.chat, { needsPress })
+  await h.voice.start()
+  await h.say('write the notes')
+  await asked(h, c.chat)
+  await h.tick()
+  await until(() => h.snapshot().session.approval?.waiting === true, 'the question')
+  assert.equal(h.snapshot().session.approval?.strict, 'button-only')
+  const question = h.spoken.find((s) => s.startsWith('May I use fs write')) ?? ''
+  assert.ok(question.endsWith('Please answer on the screen.'), h.spoken.join(' | '))
+  await h.say('yes')
+  await h.tick()
+  assert.deepEqual(c.kit.ran, [])
+  assert.equal(c.chat.getSnapshot().pendingApprovals.length, 1)
+  // The card's button allows it.
+  c.chat.approve(c.chat.getSnapshot().pendingApprovals[0].id)
+  await rest(h, c.chat)
+  assert.deepEqual(c.kit.ran, ['fs_write notes.md'])
+  h.voice.dispose()
+  c.chat.dispose()
+})
+
 test('without a reader of replies the voice only points at the card', async () => {
   const c = await chatOf()
   const h = chained(c.chat, { autopilot: false, approvals: undefined })

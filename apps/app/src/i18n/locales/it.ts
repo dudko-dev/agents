@@ -555,12 +555,16 @@ const it: Catalog = {
   'talk.max': 'Conversazione più lunga',
   'talk.minutes': '{count} min',
   'talk.strict': 'Per il «sì» a voce serve anche un numero',
-  'talk.strictHint': 'Per consentire un’azione a voce, dica «sì» e il numero che sente.',
+  'talk.strictHint':
+    'In una conversazione dica «sì» e il numero che sente; a turni, la consente solo un pulsante.',
+  'talk.needsPress': 'Questo lo consente solo un pulsante: un «sì» a voce non basta.',
   'talk.bargeIn': 'Interrompere la lettura con la voce',
   'talk.bargeInHint': 'Con le cuffie. Dall’altoparlante l’assistente sente se stesso.',
   'talk.tasks': 'Più cose insieme',
   'talk.tasksHint':
     'Fino a 3 attività lavorano in background mentre parla. Ognuna chiede prima di modificare qualcosa, e può chiedere a che punto è o fermarla. Disattivato: una cosa alla volta.',
+  'talk.tasksHintOne':
+    'Le attività lavorano in background mentre parla, una alla volta: le altre aspettano il proprio turno. Ognuna chiede prima di modificare qualcosa, e può chiedere a che punto è o fermarla.',
   'talk.taskTokens': 'Budget di token delle attività',
   'talk.taskTokensHint':
     'Per tutte le attività di una conversazione insieme. Quando è esaurito, le viene chiesto se continuare.',

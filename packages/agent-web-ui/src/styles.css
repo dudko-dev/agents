@@ -6705,10 +6705,20 @@ button.awr-voicebar__mic {
   background: transparent;
   color: var(--awr-danger);
 }
-.awr-voicebar__retry {
+.awr-voicebar__retry,
+.awr-voicebar__allow {
   border-color: var(--awr-accent);
   background: var(--awr-accent);
   color: var(--awr-accent-fg);
+}
+/* The way to the microphone leads: trying again is the second of the two, and the row wraps. */
+.awr-voicebar.has-help .awr-voicebar__retry {
+  border-color: var(--awr-border);
+  background: transparent;
+  color: var(--awr-fg);
+}
+.awr-voicebar.has-help :is(.awr-voicebar__row, .awr-voicebar__actions) {
+  flex-wrap: wrap;
 }
 @media (pointer: coarse) {
   .awr-voicebar__action {
@@ -7770,6 +7780,14 @@ button.awr-voicebar__mic {
   border-radius: var(--awr-radius-card);
   color: var(--awr-muted);
   font-size: 0.93em;
+}
+/* With the way to the microphone: its words take a line, and the buttons wrap under them. */
+.awr-turnsclosed.has-help {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.awr-turnsclosed__help {
+  flex-basis: 100%;
 }
 
 /* ── Motion ───────────────────────────────────────────────────────────────── */

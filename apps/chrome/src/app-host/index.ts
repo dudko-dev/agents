@@ -7,6 +7,7 @@ import { preparePicture, zoomPicture } from '../pictures.ts'
 import { deniedSites } from '../site-rules.ts'
 import { createSiteTools, withSiteTools } from '../site-tools.ts'
 import { createBrowserTools, panelRunTools, sendToWorker } from '../tools.ts'
+import { VOICE_APPROVALS } from '../voice-approvals.ts'
 import { BrowserTab } from './BrowserTab.tsx'
 import { SiteBar } from './SiteBar.tsx'
 import {
@@ -14,6 +15,7 @@ import {
   currentRules,
   entries,
   getSnapshot,
+  openMicPage,
   sharing,
   start,
   subscribe,
@@ -23,9 +25,10 @@ import './browser.css'
 
 /**
  * The Chrome extension's host for the app (`apps/app/src/host/types.ts`): the app - its
- * providers, models per role, images, web search, voice, memory, skills, MCP servers, chats and
- * files - runs as the side panel (`dist/app/index.html`, built by `scripts/build.mjs` with
- * `APP_HOST` naming this file), and this module adds the browser:
+ * providers, models per role, images, web search, voice (dictation, read aloud, the conversation
+ * by voice and turn by turn), memory, skills, MCP servers, chats and files - runs as the side panel
+ * (`dist/app/index.html`, built by `scripts/build.mjs` with `APP_HOST` naming this file), and this
+ * module adds the browser:
  *
  * - the tab / window tools and the page tools (`tools.ts`, `page-tools.ts`: each one message to
  *   the service worker) with their consent rules, which the app puts OVER its own
@@ -37,7 +40,9 @@ import './browser.css'
  *   site bar above the composer ("Allow on <site>").
  *
  * - the models on this device (search by meaning, speech to text), their runtime bundled;
- * - the MCP sign-in through Chrome's own flow (`chrome.identity.launchWebAuthFlow`).
+ * - the MCP sign-in through Chrome's own flow (`chrome.identity.launchWebAuthFlow`);
+ * - the way to the microphone (`mic.html`), which both voice modes offer when Chrome refused it;
+ * - what those modes leave to a press (`voice-approvals.ts`).
  *
  * And turns off what an extension must not carry: the PWA (Chrome updates the extension), "Chat on
  * this device" (WebLLM downloads each model's library - code), PDF → Markdown and raster → SVG
@@ -99,6 +104,13 @@ const usePageContext = () => {
   return useMemo(() => (on ? { extra: entries } : undefined), [on])
 }
 
+/** What the voice modes say, beside the button that opens `mic.html`, when Chrome refused the
+ * microphone (English, like the Browser tab). */
+export const MICROPHONE_HELP = {
+  action: 'Allow the microphone…',
+  text: 'Chrome cannot ask for the microphone from the side panel. Press the button: a tab opens where Chrome asks. Allow it there, then try again here.',
+} as const
+
 /**
  * The chat's words that are true only in the extension. A side panel has no address bar and
  * cannot show Chrome's microphone prompt: the way to allow it is the extension's own page
@@ -154,6 +166,11 @@ export const host: AppHost = {
   // "Allow on <site>": a site allowed so is reached without the browser's cross-origin rule.
   siteAccess: true,
   chatLabels: CHAT_LABELS,
+  // The two voice modes, as on the web: their code comes with this import. Their worklets are files
+  // of the extension (`?url&no-inline`), which the CSP's `script-src 'self'` allows.
+  voiceConversation: { load: () => import('../../../app/src/voice-chat/index.ts') },
+  microphoneHelp: { ...MICROPHONE_HELP, onAction: openMicPage },
+  voiceApprovals: VOICE_APPROVALS,
   // The move to the new storage says "panel" where the web app says "tab".
   switchTexts: (locale) => import('./switch-texts.ts').then((m) => m.PANEL_SWITCH_TEXTS[locale]),
 }

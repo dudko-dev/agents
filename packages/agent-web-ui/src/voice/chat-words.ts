@@ -89,12 +89,42 @@ const isSaid = (value: unknown): boolean =>
     ? value.every((one) => typeof one === 'string' || typeof one === 'number')
     : typeof value === 'string' || typeof value === 'number'
 
-/** One line, without the characters that hide or reorder text. */
+const textOf = (value: unknown): string =>
+  typeof value === 'string' ? value : (JSON.stringify(value) ?? String(value))
+
+/** One line, without the characters that hide or reorder text: what is said. */
 const plain = (value: unknown): string =>
-  (typeof value === 'string' ? value : (JSON.stringify(value) ?? String(value)))
+  textOf(value)
     .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
+
+/**
+ * What a card shows: the same characters gone, the lines and their indentation kept. Code read as
+ * one line can say something else - a comment then seems to cover what follows it. Every kind of
+ * line break a script ends a line with is one here.
+ */
+const kept = (value: unknown): string => {
+  const text = textOf(value)
+    .replace(/\r\n?|[\u2028\u2029]/g, '\n')
+    .replace(
+      /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]+/g,
+      ' ',
+    )
+    .replace(/^(?:[^\S\n]*\n)+/, '')
+    .trimEnd()
+  return text.includes('\n') ? text : text.trimStart()
+}
+
+const isBlock = (text: string): boolean => text.includes('\n')
+
+/** A value of several lines stands under its name, set in: none of its lines passes for another. */
+const underName = (name: string, value: string): string =>
+  isBlock(value) ? `${name}\n  ${value.replaceAll('\n', '\n  ')}` : `${name} ${value}`
+
+/** In one line while each is one; else each on its own. */
+const listed = (items: string[], apart: string): string =>
+  items.join(items.some(isBlock) ? '\n' : apart)
 
 /** What a call is said with: a host gives its own to say one in the person's language. */
 export interface VoiceCallPhrases {
@@ -133,9 +163,10 @@ const ENGLISH: VoiceCallPhrases = {
 }
 
 /**
- * What a call would do, in words: one line, without the characters that hide or reorder text.
- * Said aloud it is short - what is done, and the one argument that tells which - and says when
- * something was left out, as a yes covers all of the call. With `full`, every argument.
+ * What a call would do, in words, without the characters that hide or reorder text. Said aloud it
+ * is one short line - what is done, and the one argument that tells which - and says when something
+ * was left out, as a yes covers all of the call. With `full`, for a card: every argument, its lines
+ * kept (show it preformatted).
  */
 export const describeVoiceCall = (phrases: VoiceCallPhrases = ENGLISH) => {
   /** What is left out is said to be: an ellipsis is not heard. */
@@ -150,10 +181,11 @@ export const describeVoiceCall = (phrases: VoiceCallPhrases = ENGLISH) => {
   const argumentsOf = (input: unknown): string => {
     if (input === undefined || input === null) return ''
     const entries = entriesOf(input)
-    if (!entries) return clip(plain(input), CARD_VALUE_CHARS)
-    return entries
-      .map(([key, value]) => `${plain(key)} ${clip(plain(value), CARD_VALUE_CHARS)}`)
-      .join(', ')
+    if (!entries) return clip(kept(input), CARD_VALUE_CHARS)
+    return listed(
+      entries.map(([key, value]) => underName(plain(key), clip(kept(value), CARD_VALUE_CHARS))),
+      ', ',
+    )
   }
 
   /** The one argument that tells which, and whether it is all the call is given. */
@@ -195,17 +227,25 @@ export const describeVoiceCall = (phrases: VoiceCallPhrases = ENGLISH) => {
       const note = change.note ? `. ${plain(change.note)}` : ''
       if (change.kind === 'setting')
         return `${phrases.setting(label, settingOf(change.from), settingOf(change.to))}${note}`
-      const lines = full
-        ? (change.lines ?? []).map((l) => `, ${plain(l.label)} ${plain(l.value)}`).join('')
-        : ''
-      const url = change.url ? `, ${phrases.address(plain(change.url))}` : ''
+      const shown = full
+        ? (change.lines ?? []).map((l) => underName(plain(l.label), kept(l.value)))
+        : []
+      // After a value of several lines, what follows starts a line of its own.
+      const block = shown.some(isBlock)
+      const apart = block ? '\n' : ', '
+      const lines = shown.map((line) => `${apart}${line}`).join('')
+      const url = change.url ? `${apart}${phrases.address(plain(change.url))}` : ''
       const said = whole(`${phrases.action(label)}${lines}${url}`, full || !change.lines?.length)
-      return `${said}${note}`
+      return `${said}${block && change.note ? `\n${plain(change.note)}` : note}`
     }
     const entries = entriesOf(call.input)
     const own = phrases.tools && Object.hasOwn(phrases.tools, call.name) && phrases.tools[call.name]
-    // On a card, only when it cannot leave anything out.
-    if (own && entries && (!full || entries.length <= 1)) {
+    // On a card, only when it cannot leave anything out, nor make one line of several.
+    const fits =
+      entries &&
+      entries.length <= 1 &&
+      !entries.some(([, value]) => typeof value === 'string' && isBlock(kept(value)))
+    if (own && entries && (!full || fits)) {
       const args: Record<string, string> = {}
       for (const [key, value] of entries)
         if (typeof value === 'string') args[key] = clip(plain(value), VALUE_CHARS)
@@ -218,11 +258,11 @@ export const describeVoiceCall = (phrases: VoiceCallPhrases = ENGLISH) => {
     const server = at > 0 ? plain(call.name.slice(0, at)) : undefined
     const title = full ? '' : plain(how.title ?? '')
     const tool = phrases.tool(title ? clip(title, TITLE_CHARS, '').trim() : plain(named), server)
-    const summary = plain(call.summary ?? '')
     if (full) {
-      const what = [summary, argumentsOf(call.input)].filter(Boolean).join('. ')
-      return `${tool}${what ? `: ${clip(what, CARD_CHARS)}` : ''}`
+      const what = listed([kept(call.summary ?? ''), argumentsOf(call.input)].filter(Boolean), '. ')
+      return `${tool}${what ? `:${isBlock(what) ? '\n' : ' '}${clip(what, CARD_CHARS)}` : ''}`
     }
+    const summary = plain(call.summary ?? '')
     const write = call.siteWrite
     if (write)
       return whole(
