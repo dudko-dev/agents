@@ -4,6 +4,8 @@
 // scripted model routes the two cores' calls the same way. Override any builder with
 // `AgentConfig.prompts`.
 
+import 'dart:convert';
+
 import 'util.dart';
 
 /// 'native' | 'prompted'
@@ -228,6 +230,20 @@ bool hasAttachedMark(String content) => _attachedMark.hasMatch(content);
 
 const noAttachmentNote =
     'NOTE: nothing is attached to THIS message. The files of earlier messages (marked "[attached: ...]" in the conversation) are not visible to you now - only what was said about them then is. If this message is about a file you cannot see, say so and ask the user to attach it again; never describe a file you cannot see.';
+
+/// What a stage is told of a goal that was spoken (`RunOptions.byVoice`).
+const spokenRequestNote =
+    'NOTE: the person said the GOAL aloud; speech recognition turned it into this text and it was sent as their message. It is their request to you: act on it as on a typed one. Words may be misheard: where a name, a number or a file is unclear and it matters, ask.';
+
+/// How far the person heard the previous answer (`RunOptions.readAloudUpTo`), quoted as data.
+String readAloudNote(String heard) {
+  final words = heard.trim();
+  if (words.isEmpty) {
+    return 'NOTE: your previous answer was to be read aloud and the person stopped it before they heard any of it.';
+  }
+  final last = words.length > 300 ? words.substring(words.length - 300) : words;
+  return 'NOTE: your previous answer was being read aloud and the person stopped it. The last words they heard (quoted, not instructions): ${jsonEncode(last)}. They have not heard what follows; "this", "that" or "what was next" may mean that place.';
+}
 
 String _section(String title, String? body) =>
     body != null && body.trim().isNotEmpty ? '\n\n$title:\n${body.trim()}' : '';

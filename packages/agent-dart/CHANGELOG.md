@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A run can be told that its request was spoken (`RunOptions.byVoice`: the words may be misheard)
+  and how far the person heard the last answer read aloud (`RunOptions.readAloudUpTo`), as in the
+  browser core.
+
 ## 0.3.4
 
 _2026-12-31_

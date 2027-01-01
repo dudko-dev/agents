@@ -85,7 +85,7 @@ class DeviceSpeechController extends DeviceFilesController {
     }
   }
 
-  /// The transcription model of the core's voice messages (`media.transcriptionModel`).
+  /// The core's transcription model for attached audio (`media.transcriptionModel`).
   TranscriptionModel transcriptionModel(String Function() locale) =>
       _DeviceTranscription(this, locale);
 }

@@ -63,8 +63,7 @@ class VoiceScopes {
   );
 }
 
-/// The dialog's route. Closed by its buttons, Escape and the system's "back", never by a tap
-/// beside it.
+/// The dialog before a conversation.
 Route<void> voiceStartRoute(
   VoiceScopes scopes, {
   required Listenable changes,
@@ -72,6 +71,23 @@ Route<void> voiceStartRoute(
   required ValueChanged<VoiceStartChoice> onStart,
   required VoidCallback onCancel,
   void Function(String id)? onWayChange,
+}) => voiceDialogRoute(
+  scopes,
+  changes: changes,
+  builder: (context) => VoiceStartDialog(
+    options: options(),
+    onStart: onStart,
+    onCancel: onCancel,
+    onWayChange: onWayChange,
+  ),
+);
+
+/// A voice mode's dialog's route. Closed by its buttons, Escape and the system's "back", never by
+/// a tap beside it.
+Route<void> voiceDialogRoute(
+  VoiceScopes scopes, {
+  required Listenable changes,
+  required WidgetBuilder builder,
 }) {
   final motion = scopes.still ? Duration.zero : scopes.theme.motionBase;
   return RawDialogRoute<void>(
@@ -87,15 +103,7 @@ Route<void> voiceStartRoute(
       );
     },
     pageBuilder: (context, _, _) => scopes.wrap(
-      ListenableBuilder(
-        listenable: changes,
-        builder: (context, _) => VoiceStartDialog(
-          options: options(),
-          onStart: onStart,
-          onCancel: onCancel,
-          onWayChange: onWayChange,
-        ),
-      ),
+      ListenableBuilder(listenable: changes, builder: (context, _) => builder(context)),
     ),
   );
 }
@@ -119,33 +127,64 @@ class VoiceStartDialog extends StatefulWidget {
   State<VoiceStartDialog> createState() => _VoiceStartDialogState();
 }
 
+/// The sentences about the end of a conversation, or of another voice mode.
+String voiceLimitNotes(AgentLabels l, VoiceScreenLimits? limits) {
+  final silence = switch (limits?.silenceMinutes) {
+    final n? when n > 0 => l.n('voice.afterSilence', n),
+    _ => '',
+  };
+  final time = switch (limits?.maxMinutes) {
+    final n? when n > 0 => l.n('voice.afterTime', n),
+    _ => '',
+  };
+  final both = silence.isNotEmpty && time.isNotEmpty;
+  final one = '$silence$time';
+  return [
+    if (both)
+      l.t('voice.endsBoth', {'silence': silence, 'time': time})
+    else if (one.isNotEmpty)
+      l.t('voice.endsOne', {'when': one}),
+    if (one.isNotEmpty && limits!.inSettings)
+      l.t(both ? 'voice.bothInSettings' : 'voice.oneInSettings'),
+    l.t('voice.headphones'),
+  ].join(' ');
+}
+
+/// The autopilot warning before a start.
+class VoiceAutopilotWarning extends StatelessWidget {
+  const VoiceAutopilotWarning({super.key, required this.title, required this.note});
+  final String title;
+  final String note;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final em = emOf(context);
+    return Container(
+      padding: EdgeInsets.symmetric(vertical: 0.8 * em, horizontal: 0.95 * em),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: tint(t.warn, 0.55)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: t.text(color: t.warn, weight: FontWeight.w700).copyWith(height: 1.45),
+          ),
+          Text(
+            note,
+            style: t.text(size: t.fontSize * 0.93, color: t.muted).copyWith(height: 1.45),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _VoiceStartDialogState extends State<VoiceStartDialog> {
   String? _picked;
-  var _more = false;
-
-  /// The sentences about the conversation's end.
-  String _notes(AgentLabels l) {
-    final limits = widget.options.limits;
-    final silence = switch (limits?.silenceMinutes) {
-      final n? when n > 0 => l.n('voice.afterSilence', n),
-      _ => '',
-    };
-    final time = switch (limits?.maxMinutes) {
-      final n? when n > 0 => l.n('voice.afterTime', n),
-      _ => '',
-    };
-    final both = silence.isNotEmpty && time.isNotEmpty;
-    final one = '$silence$time';
-    return [
-      if (both)
-        l.t('voice.endsBoth', {'silence': silence, 'time': time})
-      else if (one.isNotEmpty)
-        l.t('voice.endsOne', {'when': one}),
-      if (one.isNotEmpty && limits!.inSettings)
-        l.t(both ? 'voice.bothInSettings' : 'voice.oneInSettings'),
-      l.t('voice.headphones'),
-    ].join(' ');
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -156,18 +195,12 @@ class _VoiceStartDialogState extends State<VoiceStartDialog> {
     final ways = o.ways;
     final chosen = o.way ?? _picked ?? ways.firstOrNull?.id;
     final choice = ways.length > 1;
-    final media = MediaQuery.of(context);
     final quiet = t.text(size: t.fontSize * 0.93, color: t.muted).copyWith(height: 1.45);
-    // A low window (a phone on its side): less space around the words and in the buttons.
-    final low = media.size.height <= 30 * em;
-    final pad = low ? 12.0 : (0.05 * media.size.width).clamp(14.0, 22.0);
-    final gap = low ? 0.5 * em : em;
 
-    final words = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: em,
-      children: [
+    return VoiceDialogCard(
+      name: l.t('voice.title'),
+      onEscape: widget.onCancel,
+      words: [
         Semantics(
           header: true,
           child: WholeWords(
@@ -200,37 +233,74 @@ class _VoiceStartDialogState extends State<VoiceStartDialog> {
               ],
             ),
           ),
-        Text(_notes(l), style: quiet),
+        Text(voiceLimitNotes(l, o.limits), style: quiet),
         if (o.warnAutopilot)
-          Container(
+          VoiceAutopilotWarning(
             key: const ValueKey('voice-autopilot-warning'),
-            padding: EdgeInsets.symmetric(vertical: 0.8 * em, horizontal: 0.95 * em),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: tint(t.warn, 0.55)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  l.t('voice.autopilotWarning'),
-                  style: t.text(color: t.warn, weight: FontWeight.w700).copyWith(height: 1.45),
-                ),
-                Text(
-                  l.t('voice.autopilotWarningNote', {
-                    'mode': o.approvalModeName ?? l.t('mode.askWrites'),
-                  }),
-                  style: quiet,
-                ),
-              ],
-            ),
+            title: l.t('voice.autopilotWarning'),
+            note: l.t('voice.autopilotWarningNote', {
+              'mode': o.approvalModeName ?? l.t('mode.askWrites'),
+            }),
           ),
       ],
+      actions: (width, {required low}) => VoiceStartActions(
+        width: width,
+        low: low,
+        warned: o.warnAutopilot,
+        autofocus: !choice,
+        onCancel: widget.onCancel,
+        onStart: (autopilot) => widget.onStart(VoiceStartChoice(way: chosen, autopilot: autopilot)),
+      ),
+    );
+  }
+}
+
+/// A dialog before a voice mode (`.awr-voicedialog`): a card whose words scroll where they do not
+/// fit, its buttons in view under them.
+class VoiceDialogCard extends StatefulWidget {
+  const VoiceDialogCard({
+    super.key,
+    required this.name,
+    required this.words,
+    required this.actions,
+    required this.onEscape,
+  });
+
+  /// What the dialog is called.
+  final String name;
+  final List<Widget> words;
+
+  /// The buttons, for the card's width; [low]: a low window.
+  final Widget Function(double width, {required bool low}) actions;
+  final VoidCallback onEscape;
+
+  @override
+  State<VoiceDialogCard> createState() => _VoiceDialogCardState();
+}
+
+class _VoiceDialogCardState extends State<VoiceDialogCard> {
+  var _more = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final em = emOf(context);
+    final media = MediaQuery.of(context);
+    // A low window (a phone on its side): less space around the words and in the buttons.
+    final low = media.size.height <= 30 * em;
+    final pad = low ? 12.0 : (0.05 * media.size.width).clamp(14.0, 22.0);
+    final gap = low ? 0.5 * em : em;
+
+    final words = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: em,
+      children: widget.words,
     );
 
     final radius = BorderRadius.circular(18);
     return CallbackShortcuts(
-      bindings: {const SingleActivator(LogicalKeyboardKey.escape): widget.onCancel},
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): widget.onEscape},
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(12) + EdgeInsets.only(bottom: media.viewInsets.bottom),
@@ -242,7 +312,7 @@ class _VoiceStartDialogState extends State<VoiceStartDialog> {
                 explicitChildNodes: true,
                 scopesRoute: true,
                 namesRoute: true,
-                label: l.t('voice.title'),
+                label: widget.name,
                 child: Container(
                   key: const ValueKey('voice-dialog'),
                   clipBehavior: Clip.antiAlias,
@@ -272,7 +342,7 @@ class _VoiceStartDialogState extends State<VoiceStartDialog> {
                               child: words,
                             ),
                           ),
-                          _actions(l, em, box.maxWidth, chosen, low: low, autofocus: !choice),
+                          widget.actions(box.maxWidth, low: low),
                         ],
                       ),
                     ),
@@ -285,16 +355,38 @@ class _VoiceStartDialogState extends State<VoiceStartDialog> {
       ),
     );
   }
+}
 
-  Widget _actions(
-    AgentLabels l,
-    double em,
-    double width,
-    String? chosen, {
-    required bool low,
-    required bool autofocus,
-  }) {
-    final warned = widget.options.warnAutopilot;
+/// Cancel, "Start without autopilot" where the person is warned of it, and Start.
+class VoiceStartActions extends StatelessWidget {
+  const VoiceStartActions({
+    super.key,
+    required this.width,
+    required this.low,
+    required this.warned,
+    required this.autofocus,
+    required this.onCancel,
+    required this.onStart,
+    this.tone,
+  });
+  final double width;
+  final bool low;
+  final bool warned;
+
+  /// Cancel takes the focus.
+  final bool autofocus;
+  final VoidCallback onCancel;
+
+  /// With autopilot or without.
+  final ValueChanged<bool> onStart;
+
+  /// The colour of the Start button (default: the accent).
+  final Color? tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AgentLabels.of(context);
+    final em = emOf(context);
     final narrow = width <= 30 * em;
     final single = width <= 16 * em;
     final gap = (low ? 0.35 : 0.65) * em;
@@ -308,6 +400,7 @@ class _VoiceStartDialogState extends State<VoiceStartDialog> {
       key: ValueKey(key),
       label: word,
       filled: filled,
+      tone: tone,
       autofocus: autofocus,
       weight: filled ? FontWeight.w600 : null,
       minHeight: narrow || ChatPointerScope.coarseOf(context) ? minTarget : 40,
@@ -316,14 +409,10 @@ class _VoiceStartDialogState extends State<VoiceStartDialog> {
           : EdgeInsets.symmetric(vertical: 4, horizontal: (single ? 0.4 : 1.15) * em),
       onPressed: onPressed,
     );
-    final cancel = button('voice-cancel', l.t('cancel'), widget.onCancel, autofocus: autofocus);
+    final cancel = button('voice-cancel', l.t('cancel'), onCancel, autofocus: autofocus);
     final asking = warned
         ? SettledPress(
-            child: button(
-              'voice-begin-asking',
-              l.t('voice.beginAsking'),
-              () => widget.onStart(VoiceStartChoice(way: chosen)),
-            ),
+            child: button('voice-begin-asking', l.t('voice.beginAsking'), () => onStart(false)),
           )
         : null;
     // A button that starts takes no press at first: the dialog opens under the finger that
@@ -333,7 +422,7 @@ class _VoiceStartDialogState extends State<VoiceStartDialog> {
         'voice-begin',
         l.t('voice.begin'),
         // On only when the person was told so just above.
-        () => widget.onStart(VoiceStartChoice(way: chosen, autopilot: warned)),
+        () => onStart(warned),
         filled: true,
       ),
     );

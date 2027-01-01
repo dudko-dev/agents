@@ -479,7 +479,7 @@ Part<Map<String, Object?>> webSettings(
   final language = text('language');
   if (language != null && language != 'auto') out['lang'] = language;
   for (final k in const [
-    'imageGeneration', 'webSearch', 'dictation', 'voiceMessages', 'readAloud', 'localSearch', //
+    'imageGeneration', 'webSearch', 'dictation', 'readAloud', 'localSearch', //
     'runJs', 'runSql', 'workspace', 'egress', 'selfSettings', 'askUser', //
     'voiceChat', 'voiceChatStrict', 'voiceChatAutopilot', 'voiceChatTasks',
   ]) {

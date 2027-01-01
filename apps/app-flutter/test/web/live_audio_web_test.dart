@@ -36,14 +36,19 @@ Future<void> _until(bool Function() test) async {
 void main() {
   late web.AudioContext context;
   late web.MediaStream tone;
-  setUp(() {
-    context = web.AudioContext();
+  web.MediaStream another() {
     final out = context.createMediaStreamDestination();
     context.createOscillator()
       ..connect(out)
       ..start();
-    tone = out.stream;
+    return out.stream;
+  }
+
+  setUp(() {
+    context = web.AudioContext();
+    tone = another();
   });
+  String state(web.MediaStream stream) => stream.getAudioTracks().toDart.single.readyState;
   tearDown(() => context.close().toDart);
 
   test('it hears in pieces of 40 ms, plays, tells what was heard, is silent at once', () async {
@@ -93,6 +98,66 @@ void main() {
     asking.complete(tone);
     await opening;
     expect(tone.getAudioTracks().toDart.single.readyState, 'ended');
+  });
+
+  test('paused: the microphone is let go; resumed: it is asked for and heard again', () async {
+    final given = [tone, another()];
+    var asked = 0;
+    addTearDown(_microphone((_) async => given[asked++]));
+    final heard = <Int16List>[];
+    final lost = <Object>[];
+    final audio = WebLiveAudio();
+    await audio.open(onAudio: heard.add, onLost: lost.add);
+    await _until(() => heard.length > 5);
+    audio.pauseMicrophone();
+    expect(state(given[0]), 'ended');
+    final count = heard.length;
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(heard, hasLength(count), reason: 'nothing is heard while paused');
+    await audio.resumeMicrophone();
+    expect(asked, 2);
+    await _until(() => heard.length > count + 5);
+    expect(heard.last.map((v) => v.abs()).reduce(math.max), greaterThan(3000));
+    given[1].getAudioTracks().toDart.single.dispatchEvent(web.Event('ended'));
+    expect(lost, hasLength(1), reason: 'the one taken again is watched too');
+    audio.close();
+    expect(state(given[1]), 'ended');
+  });
+
+  test('guard: paused while the browser asks: that microphone goes at once', () async {
+    final asking = Completer<web.MediaStream>();
+    final second = another();
+    var asked = 0;
+    addTearDown(_microphone((_) => asked++ == 0 ? asking.future : Future.value(second)));
+    final heard = <Int16List>[];
+    final audio = WebLiveAudio();
+    final opening = audio.open(onAudio: heard.add, onLost: (_) => fail('lost'));
+    audio.pauseMicrophone();
+    asking.complete(tone);
+    await opening;
+    expect(state(tone), 'ended');
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(heard, isEmpty);
+    await audio.resumeMicrophone();
+    await _until(() => heard.length > 3);
+    audio.close();
+  });
+
+  test('guard: paused again while the browser asks for a resume: it goes at once', () async {
+    final asking = Completer<web.MediaStream>();
+    final second = another();
+    var asked = 0;
+    addTearDown(_microphone((_) => asked++ == 0 ? Future.value(tone) : asking.future));
+    final heard = <Int16List>[];
+    final audio = WebLiveAudio();
+    await audio.open(onAudio: heard.add, onLost: (_) => fail('lost'));
+    audio.pauseMicrophone();
+    final resuming = audio.resumeMicrophone();
+    audio.pauseMicrophone();
+    asking.complete(second);
+    await resuming;
+    expect(state(second), 'ended');
+    audio.close();
   });
 
   test('guard: the microphone lost is told', () async {

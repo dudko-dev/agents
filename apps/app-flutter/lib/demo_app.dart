@@ -64,6 +64,7 @@ import 'voice_chat/conversation.dart';
 import 'voice_chat/logic.dart';
 import 'voice_chat/session.dart';
 import 'voice_chat/settings_block.dart';
+import 'voice_chat/turns.dart';
 import 'voice_chat/words.dart';
 import 'app/words.dart';
 import 'memory/cards.dart';
@@ -254,8 +255,8 @@ class DemoDeps {
   /// Dictation through the platform's speech recognition (null: the chat's default).
   final SpeechRecognizerLike Function()? recognizer;
 
-  /// The microphone for a voice message and for dictation through a provider (null: none here -
-  /// no voice-message button, dictation only by the platform's recognition).
+  /// The microphone for dictation through a provider (null: none here - dictation only by the
+  /// platform's recognition).
   final CreateAudioCapture? capture;
 
   /// Read aloud with the device's voices (null: none here - the chat offers a provider's voice).
@@ -527,8 +528,11 @@ class DemoAppState extends State<DemoApp> {
   AgentController? _agent;
   AgentController? get _controller => _agent;
   set _controller(AgentController? next) {
-    // Another chat's agent, or none: a conversation held with this one ends first.
-    if (!identical(next, _agent)) _endTalk();
+    // Another chat's agent, or none: a voice mode held with this one ends first.
+    if (!identical(next, _agent)) {
+      _endTalk();
+      _endTurns();
+    }
     _agent = next;
   }
 
@@ -644,6 +648,10 @@ class DemoAppState extends State<DemoApp> {
   @visibleForTesting
   Conversation? get talk => _talk;
 
+  /// Voice turn by turn of the chat shown (a test reads it).
+  @visibleForTesting
+  TurnMode? get turns => _turns;
+
   ModelOption get _model =>
       _options.firstWhere((m) => m.id == _choice.id, orElse: () => _options.first);
 
@@ -656,7 +664,7 @@ class DemoAppState extends State<DemoApp> {
     _lifecycle = AppLifecycleListener(
       // Left for another app, or minimized: nothing goes on listening where the person cannot see
       // it. A browser shows its own mark on a tab in the background, as for the web app.
-      onHide: kIsWeb ? null : () => _talk?.stop(),
+      onHide: kIsWeb ? null : _letMicrophoneGo,
       onResume: () {
         if (_loaded && _deps.listOnOpen) _refreshOld();
         if (_loaded) unawaited(_deps.mcp.retryFailed());
@@ -1190,9 +1198,9 @@ class DemoAppState extends State<DemoApp> {
   /// helpers' (`ask_model`), web search's, your own server, the MCP servers switched on. A model
   /// on this device sends to nobody. The consent gate asks about each one not yet allowed.
   List<Recipient> _recipients() {
-    // Voice messages: an attached recording goes to the speech-to-text provider during the run -
-    // whatever the chat runs on, a model on this device too.
-    final stt = _settings.voiceMessages ? _sttChoice : null;
+    // An attached recording goes to the speech-to-text provider during the run - whatever the
+    // chat runs on, a model on this device too.
+    final stt = _sttChoice;
     if (_stage is OnDeviceLanguageModel) {
       return [if (stt != null) ?_recipientOf(stt.provider), if (_settings.mcp) ..._mcpRecipients()];
     }
@@ -1507,6 +1515,7 @@ class DemoAppState extends State<DemoApp> {
   /// saves it. (A controller's disposal does the same.) An agent on a server is not stopped: it
   /// goes on without the app. The background tasks are stopped with them.
   void _stopAllChats() {
+    _turns?.stop();
     _talk?.stopTasks();
     final c = _controller;
     if (c is LocalAgentController) c.stopAll();
@@ -2217,10 +2226,10 @@ class DemoAppState extends State<DemoApp> {
         onRefused: _imageRefused,
       );
     }
-    // Voice messages: an audio attachment transcribed by the speech-to-text model first
+    // Attached audio is transcribed by the speech-to-text model first
     // (`media.transcriptionModel`), its key read from the vault bound to its provider at each call.
-    final stt = _settings.voiceMessages ? _sttChoice : null;
-    final deviceStt = _settings.voiceMessages ? _deviceStt : null;
+    final stt = _sttChoice;
+    final deviceStt = _deviceStt;
     final transcription = deviceStt != null
         ? deviceStt.transcriptionModel(() => _settings.lang)
         : stt == null
@@ -2317,8 +2326,8 @@ class DemoAppState extends State<DemoApp> {
   }
 
   String _sttKey() {
-    if (_settings.voiceMessages && _deviceStt != null) return 'device/${_deviceStt!.model.id}';
-    final t = _settings.voiceMessages ? _sttChoice : null;
+    if (_deviceStt case final device?) return 'device/${device.model.id}';
+    final t = _sttChoice;
     return t == null ? 'off' : '${t.provider}/${t.modelId}';
   }
 
@@ -3308,12 +3317,11 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
-  /// A conversation by voice holds the microphone.
-  bool get _talking => _talk?.active ?? false;
+  /// A conversation by voice, or voice turn by turn, holds the microphone.
+  bool get _talking => (_talk?.active ?? false) || (_turns?.active ?? false);
 
   /// Whether what the app does by itself - an update, a newer web build - has to wait: something
-  /// would be lost, a conversation by voice is on, or an answer is on the screen as it comes from a
-  /// server.
+  /// would be lost, a voice mode is on, or an answer is on the screen as it comes from a server.
   bool _wouldInterrupt() =>
       _talking || (_controller?.value.isRunning ?? false) || _wouldLoseSomething();
 
@@ -3795,6 +3803,7 @@ class DemoAppState extends State<DemoApp> {
   @override
   void dispose() {
     _endTalk(now: true);
+    _endTurns(now: true);
     _stopHearingStorageFull?.call();
     for (final t in _readTimers.values) {
       t.cancel();
@@ -4539,9 +4548,9 @@ class DemoAppState extends State<DemoApp> {
   /// one page each: the system's Back (the Android gesture, the iOS swipe) goes one level up, as
   /// the Back button does.
   Widget _screens(BuildContext context, Map<String, String> tokens) {
-    // A screen over the chat: a conversation ends, its indicator would be hidden.
-    if (_stack.isNotEmpty && _talk != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _talk?.stop());
+    // A screen over the chat: a voice mode ends, its indicator would be hidden.
+    if (_stack.isNotEmpty && (_talk != null || _turns != null)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _letMicrophoneGo());
     }
     final connected = _connected;
     final home = connected.isEmpty && _controller is! RemoteAgentController
@@ -5295,7 +5304,56 @@ class DemoAppState extends State<DemoApp> {
     );
     talk.kind.addListener(_changed);
     talk.taskBoard.going.addListener(_tasksChanged);
+    // One voice mode at a time.
+    talk.addListener(() {
+      if (talk.active) _turns?.stop();
+    });
     return _talk = talk;
+  }
+
+  // ── voice turn by turn (the waveform button of the message box) ────────────
+
+  /// The mode of the shown chat, made when the chat is first drawn.
+  TurnMode? _turns;
+
+  TurnMode _turnsOf(AgentController chat) {
+    if (_turns case final turns?) return turns;
+    return _turns = TurnMode(
+      chat: chat,
+      host: TurnsHost(
+        settings: () => _talkSettings,
+        save: (patch) {
+          if (mounted) _update(patch, apply: false);
+        },
+        route: () => _talkRoute,
+        nameOf: _nameOf,
+        approvalModeName: _modeName,
+        soundKey: _soundKey,
+        askSound: _askSound,
+        allowed: _talkAllowed,
+        allow: _allowTalk,
+        audio: _turnsAudio,
+        onSettings: () => openSettings('voice'),
+      ),
+    );
+  }
+
+  /// The mode switched off and let go. [now] for the app's own end, as [_endTalk].
+  void _endTurns({bool now = false}) {
+    final turns = _turns;
+    if (turns == null) return;
+    _turns = null;
+    turns.stop();
+    if (now) return turns.dispose();
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => turns.dispose())
+      ..scheduleFrame();
+  }
+
+  /// The chat left, covered or hidden: nothing goes on listening where it cannot be seen.
+  void _letMicrophoneGo() {
+    _talk?.stop();
+    _turns?.stop();
   }
 
   /// A background task goes (a conversation by voice started it).
@@ -5320,6 +5378,16 @@ class DemoAppState extends State<DemoApp> {
       labels: talk == null ? labels : labels.withOverrides(talk.labelOverrides),
       child: child,
     );
+  }
+
+  /// The chat's words with voice turn by turn's for a device, handed to `AgentChat` itself: it
+  /// draws in a scope of its own. Null on the web: the chat's own.
+  AgentLabels? _turnsLabels(BuildContext context) {
+    final overrides = turnsLabelOverrides();
+    if (overrides.isEmpty) return null;
+    return AgentLabels.forLocale(
+      Localizations.maybeLocaleOf(context)?.toLanguageTag() ?? 'en',
+    ).withOverrides(overrides);
   }
 
   /// The conversation closed, its microphone with it. [now] for the app's own end, when the chat
@@ -5466,9 +5534,7 @@ class DemoAppState extends State<DemoApp> {
     bool Function() agentSpeaks,
     void Function(String? words) onProblem,
   ) {
-    final lang = speechLang(_settings.lang, [
-      for (final l in WidgetsBinding.instance.platformDispatcher.locales) l.toLanguageTag(),
-    ], way);
+    final lang = _spokenLang(way);
     final audio = _deps.liveAudio ?? platformLiveAudio;
     if (way == voiceWayLive) {
       return liveTransport(
@@ -5488,6 +5554,25 @@ class DemoAppState extends State<DemoApp> {
       lang: lang,
       agentSpeaks: agentSpeaks,
       audio: audio,
+    );
+  }
+
+  /// The person's language as it is spoken (BCP-47), for a way of talking.
+  String _spokenLang(String way) => speechLang(_settings.lang, [
+    for (final l in WidgetsBinding.instance.platformDispatcher.locales) l.toLanguageTag(),
+  ], way);
+
+  /// What voice turn by turn hears and speaks with: the chain's.
+  TurnsAudio _turnsAudio(bool Function() reading, void Function(String? words) onProblem) {
+    final synthesize = _talkReading?.engine == 'provider' ? _talkSynthesize(onProblem) : null;
+    return (
+      input: turnsInput(audio: _deps.liveAudio ?? platformLiveAudio, reading: reading),
+      transcribe: (recording, {required lang, required signal}) =>
+          _transcribeTalk(recording, lang: lang, signal: signal, onProblem: onProblem),
+      synthesize: synthesize,
+      createPlayer: synthesize == null ? null : _talkPlayer,
+      speak: synthesize == null ? _talkSpeaker() : null,
+      lang: _spokenLang(voiceWayChain),
     );
   }
 
@@ -5581,6 +5666,9 @@ class DemoAppState extends State<DemoApp> {
     });
   }
 
+  /// Where Settings → Voice is, for the way to it from the block under it.
+  final _voiceSectionKey = GlobalKey();
+
   Widget _voiceSection() {
     final s = _settings;
     final stt = resolveVoiceProvider(
@@ -5622,8 +5710,6 @@ class DemoAppState extends State<DemoApp> {
         dictationEngine: s.dictationEngine,
         onDictationEngine: (e) => _update({'dictationEngine': e}),
         canRecord: _deps.capture != null,
-        voiceMessages: s.voiceMessages,
-        onVoiceMessages: (on) => _update({'voiceMessages': on}),
         readAloud: s.readAloud,
         onReadAloud: (on) => _update({'readAloud': on}),
         // No player here: a provider's voice cannot be offered.
@@ -6056,14 +6142,19 @@ class DemoAppState extends State<DemoApp> {
         ];
       case 'voice':
         return [
-          _voiceSection(),
-          // A conversation is held by an agent on this device, with the app's own keys.
+          KeyedSubtree(key: _voiceSectionKey, child: _voiceSection()),
+          // The voice modes are held by an agent on this device, with the app's own keys.
           if (_controller is! RemoteAgentController)
             ConversationBlock(
               settings: _talkSettings,
               route: _talkRoute,
               nameOf: _nameOf,
               onChange: (patch) => _update(patch, apply: false),
+              onVoiceSettings: () {
+                if (_voiceSectionKey.currentContext case final section?) {
+                  unawaited(Scrollable.ensureVisible(section));
+                }
+              },
             ),
         ];
       case 'tools':
@@ -6321,7 +6412,6 @@ class DemoAppState extends State<DemoApp> {
     }
     final route = _dictationRoute;
     final recognizer = route == 'provider' ? _providerRecognizer : _deps.recognizer;
-    final capture = _deps.capture;
     final waits = c is RemoteAgentController
         ? null
         : switch (_chatWaitsOn) {
@@ -6336,16 +6426,21 @@ class DemoAppState extends State<DemoApp> {
             (_tasksGo || _settings.voiceChat && (_talk?.active == true || _talkWays.isNotEmpty))
         ? _talkOf(c)
         : null;
-    if (talk != null) {
-      // What the settings and the chat say now: after this frame, as it draws the chat again.
+    // Voice turn by turn with an agent on this device, whether a conversation is on or not.
+    final turns = c is ConsentedAgentController ? _turnsOf(c) : null;
+    // What the settings and the chat say now: after this frame, as it draws the chat again.
+    if (talk != null || turns != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (identical(_talk, talk)) talk.refresh();
+        if (talk != null && identical(_talk, talk)) talk.refresh();
+        if (turns != null && identical(_turns, turns)) turns.refresh();
       });
     }
     return Builder(
       builder: (context) => AgentChat(
         key: ValueKey(c),
         voice: talk,
+        voiceTurns: turns,
+        labels: turns == null ? null : _turnsLabels(context),
         actions: _chatActions,
         // The app's readable column on a wide screen (`.app .awr-chat__body`: 52rem).
         columnMaxWidth: 832,
@@ -6531,12 +6626,6 @@ class DemoAppState extends State<DemoApp> {
         speech: recognizer == null || route == null
             ? null
             : ComposerSpeechOptions(createRecognizer: recognizer),
-        // A voice message (Settings → Voice): recorded here, attached, and turned into text by
-        // the speech-to-text provider when the message is sent (asked first, as every provider).
-        voiceMessage:
-            capture != null && s.voiceMessages && (_sttChoice != null || _deviceStt != null)
-            ? ComposerVoiceMessageOptions(capture: capture)
-            : null,
         files: c is LocalAgentController ? _files : null,
         // Every PDF read as text, as the app's (`convert: 'always'`): short whole in the message,
         // long kept whole in the workspace with its beginning in the message (`files/pdf.dart`).

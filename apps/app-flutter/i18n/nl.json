@@ -296,5 +296,6 @@
   "fl.talk.readDevice": "De stemmen van uw apparaat lezen de antwoorden voor.",
   "fl.talk.micDenied": "De microfoon is geblokkeerd voor deze app. Sta hem toe in de systeeminstellingen en probeer het opnieuw.",
   "fl.talk.hintOpening": "Sta de microfoon toe als het systeem erom vraagt",
-  "fl.talk.hintSpeaking": "Luistert weer zodra het antwoord klaar is"
+  "fl.talk.hintSpeaking": "Luistert weer zodra het antwoord klaar is",
+  "fl.talk.turnsLead": "Handsfree: na een pauze gaat wat u zei als bericht naar de chat en wordt het antwoord voorgelezen. Stop het voorlezen met de knop en zeg daarna ‘lees verder’. Terwijl de assistent werkt, is de microfoon dicht."
 }

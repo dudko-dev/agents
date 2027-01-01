@@ -651,6 +651,7 @@ class RemoteAgentController extends AgentController {
     List<Json>? attachments,
     List<RunFile>? files,
     Map<String, Object?>? context,
+    bool byVoice = false,
   }) async {
     if (disposed) return null;
     _restored();
@@ -863,6 +864,11 @@ class RemoteAgentController extends AgentController {
   /// The server's policy decides.
   @override
   void setApprovalMode(String mode) {}
+
+  /// On the view alone: the server's agent is not told how far was heard.
+  @override
+  void markHeard(String messageId, int? offset, {String? sessionId}) =>
+      apply(HeardAction(messageId, offset));
 
   @override
   void reset() {

@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- **Voice turn by turn**, the ordinary chat by voice, one turn at a time:
+  `AgentChat(voiceTurns: VoiceTurnsController(...))` of `voice_screen.dart` over the engine
+  `VoiceTurns` of `voice_session.dart`. A waveform button in the message box; the box is the mode's
+  face (bars while you speak, a countdown before your words are sent, dots while the agent works,
+  lines while the answer is read; its height the same in all of them); the answer is read aloud,
+  speaking over it stops it, and "read up to here" / "Finish reading" are in the transcript. A
+  spoken yes allows once, and only while one card is open: with several, each waits for its
+  buttons. The conversation by voice (headphones) is as before.
+- `ChatMessageView.byVoice` and `heardUpTo`, `AgentController.run(byVoice:)` and `markHeard`: what
+  was said by voice and how far an answer was heard go to the model.
+  **Breaking for a controller of your own** (a subclass of `AgentController`): `run` takes
+  `byVoice`.
+- `ChainedTransport.mute`, and `PausableVoiceDetector`: a detector that lets the device's
+  microphone go while the agent works.
+- `AgentChatTheme.turn` and `turnAnswer` (`--awr-turn`, `--awr-turn-answer`).
+
 ## 0.9.0
 
 _2026-12-31_

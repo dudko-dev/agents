@@ -2,7 +2,7 @@
     xmlns:tools="http://schemas.android.com/tools">
     <!-- The agent calls its model provider, or the agent's server. -->
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- Dictation, voice messages and a conversation by voice: asked when the person first starts
+    <!-- Dictation, voice turn by turn and a conversation by voice: asked when the person first starts
          one of them. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <!-- A voice conversation: the mode of a call, for which the system cancels the echo, and the

@@ -296,5 +296,6 @@
   "fl.talk.readDevice": "Zërat e pajisjes suaj i lexojnë përgjigjet me zë.",
   "fl.talk.micDenied": "Mikrofoni është bllokuar për këtë aplikacion. Lejojeni te cilësimet e sistemit dhe provoni përsëri.",
   "fl.talk.hintOpening": "Lejoni mikrofonin nëse sistemi pyet",
-  "fl.talk.hintSpeaking": "Dëgjon përsëri kur përgjigjja mbaron"
+  "fl.talk.hintSpeaking": "Dëgjon përsëri kur përgjigjja mbaron",
+  "fl.talk.turnsLead": "Pa duar: pas një pauze, ajo që thoni shkon në bisedë si mesazh dhe përgjigjja lexohet me zë. Ndaleni leximin me buton, pastaj thoni „lexoje deri në fund“. Ndërsa asistenti punon, mikrofoni është i mbyllur."
 }

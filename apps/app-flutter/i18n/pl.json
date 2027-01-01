@@ -306,5 +306,6 @@
   "fl.talk.readDevice": "Odpowiedzi czytają na głos głosy Twojego urządzenia.",
   "fl.talk.micDenied": "Mikrofon jest zablokowany dla tej aplikacji. Zezwól na niego w ustawieniach systemu i spróbuj ponownie.",
   "fl.talk.hintOpening": "Zezwól na mikrofon, jeśli system zapyta",
-  "fl.talk.hintSpeaking": "Słucha znowu, gdy odpowiedź się skończy"
+  "fl.talk.hintSpeaking": "Słucha znowu, gdy odpowiedź się skończy",
+  "fl.talk.turnsLead": "Bez rąk: po pauzie to, co powiesz, trafia do czatu jako wiadomość, a odpowiedź jest czytana na głos. Zatrzymaj czytanie przyciskiem, a potem powiedz „doczytaj”. Gdy asystent pracuje, mikrofon jest wyłączony."
 }

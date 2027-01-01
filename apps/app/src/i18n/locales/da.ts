@@ -442,8 +442,6 @@ const da: Catalog = {
   'voice.sttNone':
     'Ingen af dine udbydere laver tale om til tekst her (Google, OpenAI, OpenRouter og Cloudflare AI Gateway gør).',
   'voice.sttModel': 'Tale-til-tekst-model',
-  'voice.sttSends':
-    'En optagelse sendes til {provider} med din nøgle, kun når du bruger mikrofonen. Den gemmes ikke på enheden, medmindre du sender den som en talebesked.',
   'voice.sttSound':
     'Lyden sendes til {provider} med din nøgle, kun når du bruger mikrofonen eller vedhæfter en optagelse. Det, mikrofonen hører, gemmes ikke på enheden.',
   'voice.sttCostOpenai': 'OpenAI tager betaling pr. minut lyd: ca. $0.0045 (gpt-transcribe).',
@@ -458,9 +456,6 @@ const da: Catalog = {
   'voice.engineBrowser': 'Browserens egen taletjeneste',
   'voice.engineBrowserNote':
     'Med browserens tjeneste går din stemme til browserens producent – Google i Chrome, Apple i Safari – ikke til en udbyder, du har tilsluttet.',
-  'voice.messages': 'Talebeskeder',
-  'voice.messagesNote':
-    '{provider} laver en talebesked om til tekst, før assistenten læser den; optagelsen gemmes sammen med dine filer.',
   'voice.readTitle': 'Oplæsning',
   'voice.read': 'En Lyt-knap ved hvert svar',
   'voice.readBy': 'Læses af',
@@ -483,8 +478,6 @@ const da: Catalog = {
     'Svarets tekst sendes til din server, {provider}, hver gang du trykker Lyt.',
   'voice.readSendsGateway':
     'Svarets tekst sendes gennem din Cloudflare AI Gateway, hver gang du trykker Lyt.',
-  'voice.sttSendsGateway':
-    'En optagelse sendes gennem din Cloudflare AI Gateway, kun når du bruger mikrofonen. Den gemmes ikke på denne enhed, medmindre du sender den som talebesked.',
   'voice.sttSoundGateway':
     'Lyden sendes gennem din Cloudflare AI Gateway, kun når du bruger mikrofonen eller vedhæfter en optagelse. Det, mikrofonen hører, gemmes ikke på enheden.',
   'voice.sttCostCloudflare':
@@ -1130,8 +1123,6 @@ const da: Catalog = {
   'od.sttModel': 'Model på denne enhed',
   'od.sttNote':
     'Din stemme gøres til tekst af Whisper på denne enhed: optagelsen sendes ikke, og det er gratis; teksten går derefter til chattens model som alt, hvad du skriver. Whisper får appens sprog ({language}) og genkender ikke andre: vil du diktere på et andet sprog, så skift appens sprog ({where}) eller vælg en udbyder. Whisper base er hurtigere; Whisper small laver færre fejl (på russisk omkring halvt så mange), men er tre gange så stor at hente og at køre.',
-  'od.messagesNote':
-    'En talebesked gemmes som en fil i dit arbejdsområde og transskriberes på denne enhed, før assistenten planlægger sit svar: optagelsen bliver her, dens tekst går til chattens model.',
   'od.sttMissing': 'modellen er ikke på denne enhed (hent den under Indstillinger → Stemme)',
   'od.sttFailed': 'modellen på denne enhed kunne ikke køre (browseren mangler måske hukommelse)',
   'od.sttTimeout': 'modellen på denne enhed tog for lang tid og blev stoppet',

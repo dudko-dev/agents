@@ -3,7 +3,7 @@
 // language the model is told, a broken file reported missing and the state read again, a stop a
 // stop - and Settings → Voice → "Recognised by" as the app's `CapabilityPicker` draws it: "On this
 // device" among the providers, every model with its state, nothing fetched before the download's
-// consent, the model chosen once whole, its note, voice messages and dictation through it with no
+// consent, the model chosen once whole, its note, attached audio and dictation through it with no
 // provider asked and nothing sent, "Manage downloads" with Delete asked first.
 
 import 'dart:async';
@@ -312,10 +312,9 @@ void main() {
       tester.widget<AppNote>(find.byKey(const ValueKey('stt-sends'))).text,
       odSttNote('English'),
     );
-    // Voice messages through it: the core's transcription model is the device's.
+    // Attached audio through it: the core's transcription model is the device's.
     final stt = h.config.media!.transcriptionModel! as TranscriptionModel;
     expect((stt.provider, stt.modelId), ('device', 'whisper-base'));
-    expect(find.text(odMessagesNote), findsOneWidget);
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('dictation-provider')),
@@ -408,7 +407,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('GUARD: a chat on this device with voice messages on this device asks nobody', (
+  testWidgets('GUARD: a chat on this device with speech to text on this device asks nobody', (
     tester,
   ) async {
     final h = await harness(tester);
@@ -431,11 +430,10 @@ void main() {
     await _until(tester, () => rig.of('whisper-base').status.ready);
     await _pick(tester, 'stt-provider', 'device');
     expect(app.settings.sttEngine, 'device');
-    expect(app.settings.voiceMessages, isTrue);
     while (app.screens.isNotEmpty) {
       await tap(tester, find.byKey(const ValueKey('screen-back')));
     }
-    // Voice messages on, through the model on this device: nobody to ask before the run.
+    // Attached audio through the model on this device: nobody to ask before the run.
     final c = chatOf(tester).controller;
     unawaited(c.run('Hello'));
     for (var i = 0; i < 100 && (i < 4 || c.value.isRunning); i++) {

@@ -41,6 +41,18 @@ abstract class VoiceActivityDetector {
   void stop();
 }
 
+/// A detector that lets the device's microphone go and keeps the rest ready, for while it is not
+/// listened to (`ChainedTransport.mute`: the agent's turn in voice turn by turn). Without it the
+/// microphone stays open then, and what it hears is thrown away.
+abstract interface class PausableVoiceDetector implements VoiceActivityDetector {
+  /// Let the microphone go. No frames until [resume].
+  void pause();
+
+  /// Take the microphone again after [pause]. Fails when it cannot be had. It may be asked for
+  /// again, or stopped, before this completes.
+  Future<void> resume();
+}
+
 class EndpointerOptions {
   const EndpointerOptions({
     this.minSpeechMs = 150,

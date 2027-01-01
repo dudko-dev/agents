@@ -1018,6 +1018,93 @@ void main() {
     expect(h.of<VoiceAgentSaid>().first.turn.interrupted, isTrue);
     expect(h.heard.last.text, 'И');
   });
+
+  test('muted, the microphone hears and keeps nothing; opened again, it is guarded anew', () async {
+    final log = <String>[];
+    final mic = FakeMic(VoiceSource.owner);
+    final detector = _PausingDetector(mic, log);
+    final sound = FakeSound();
+    final clock = FakeClock();
+    final transport = ChainedTransport(
+      inputs: [VoiceInput(detector: detector, record: mic.record)],
+      transcribe: (recorded, {required lang, required signal}) async => wordsOf(recorded),
+      respondTo: (_, {required source, required signal}) => const Stream.empty(),
+      synthesize: (text, {lang, required signal}) async => soundOf(text),
+      createPlayer: sound.create,
+      now: clock.now,
+    );
+    addTearDown(transport.close);
+    await transport.open(_Noting(log), echoGuardMs: 0);
+    Future<void> feed(bool speech, int ms) async {
+      for (final f in frames(speech, ms)) {
+        await clock.advance(f.ms);
+        mic.frame(f);
+      }
+      await settled();
+    }
+
+    await feed(true, 400);
+    await transport.mute(true);
+    await settled();
+    expect(log, ['start', 'pause']);
+    expect(mic.recording, 0);
+    await feed(true, 2000);
+    await feed(false, 2000);
+    expect(log, ['start', 'pause'], reason: 'the dropped utterance never ends, nothing new starts');
+    await transport.mute(false);
+    expect(mic.recording, 1);
+    await feed(false, 500);
+    mic.say('hello');
+    await feed(true, 400);
+    await feed(false, 800);
+    expect(log.skip(2), ['resume', 'start', 'end', 'heard hello']);
+    // The first sound of the assistant cannot be spoken over; after a reopening, a shorter while.
+    log.clear();
+    unawaited(transport.say('A long sentence to say.'));
+    await settled();
+    await feed(true, 2000);
+    expect(log, isNot(contains('barge-in')), reason: 'the opening guard');
+    await feed(true, 1000);
+    expect(log, contains('barge-in'));
+    await feed(false, 2000);
+    await transport.mute(true);
+    await transport.mute(false);
+    log.clear();
+    unawaited(transport.say('Another one, said after it was opened again.'));
+    await settled();
+    await feed(true, 700);
+    expect(log, isNot(contains('barge-in')), reason: 'the reopening guard');
+    await feed(true, 600);
+    expect(log, contains('barge-in'));
+  });
+
+  test('muted again before the microphone is back: nothing is recorded', () async {
+    final log = <String>[];
+    final mic = FakeMic(VoiceSource.owner);
+    final detector = _PausingDetector(mic, log);
+    final back = Completer<void>();
+    final clock = FakeClock();
+    final transport = ChainedTransport(
+      inputs: [VoiceInput(detector: detector, record: mic.record)],
+      transcribe: (recorded, {required lang, required signal}) async => wordsOf(recorded),
+      respondTo: (_, {required source, required signal}) => const Stream.empty(),
+      synthesize: (text, {lang, required signal}) async => soundOf(text),
+      createPlayer: FakeSound().create,
+      now: clock.now,
+    );
+    addTearDown(transport.close);
+    await transport.open(_Noting(log), echoGuardMs: 0);
+    await settled();
+    await transport.mute(true);
+    detector.back = back.future;
+    final opening = transport.mute(false);
+    await transport.mute(true);
+    back.complete();
+    await opening;
+    await settled();
+    expect(mic.recording, 0);
+    expect(log, ['pause', 'resume', 'pause']);
+  });
 }
 
 class _NotingDetector extends VoiceActivityDetector {
@@ -1035,4 +1122,58 @@ class _NotingDetector extends VoiceActivityDetector {
 
   @override
   void stop() => inner.stop();
+}
+
+/// The microphone of [_mic], which can be let go and taken again.
+class _PausingDetector implements PausableVoiceDetector {
+  _PausingDetector(this._mic, this._log);
+  final FakeMic _mic;
+  final List<String> _log;
+
+  /// The next [resume] waits for it.
+  Future<void>? back;
+
+  @override
+  void start(void Function(VoiceFrame frame) onFrame, void Function(Object error) onError) =>
+      _mic.start(onFrame, onError);
+  @override
+  void stop() => _mic.stop();
+  @override
+  void pause() => _log.add('pause');
+  @override
+  Future<void> resume() async {
+    _log.add('resume');
+    await back;
+  }
+}
+
+class _Noting extends VoiceTransportHandlers {
+  _Noting(this.log);
+  final List<String> log;
+
+  @override
+  void onUtteranceStart({required String id, required VoiceSource source, required num agoMs}) =>
+      log.add('start');
+  @override
+  void onUtteranceEnd(String id) => log.add('end');
+  @override
+  void onPartialTranscript(String id, String text) {}
+  @override
+  void onTranscript(String id, String text, {bool incomplete = false}) => log.add('heard $text');
+  @override
+  void onAgentSpeech(bool speaking) {}
+  @override
+  void onBargeIn() => log.add('barge-in');
+  @override
+  void onTurnStart(String id) {}
+  @override
+  void onTurnEnd(VoiceTurn turn) {}
+  @override
+  void onFunctionCall({required String id, required String name, required Object? arguments}) {}
+  @override
+  void onFunctionCallCancelled(String id) {}
+  @override
+  void onReconnecting(bool reconnecting) {}
+  @override
+  void onError(Object error, {required bool fatal}) => log.add('error $error');
 }

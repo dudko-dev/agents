@@ -3,8 +3,9 @@
 // frame by frame and recorded from.
 //
 // Nothing is opened before `start`, which the transport calls inside the person's tap, and `stop`
-// lets it go. No sound is written to disk: a recording stays in memory until it is sent to be
-// written down, or is thrown away.
+// lets it go. Voice turn by turn lets it go too while the agent works (`pause`, `resume`). No
+// sound is written to disk: a recording stays in memory until it is sent to be written down, or is
+// thrown away.
 //
 // Off the web the answers are read by another player than the one the system's echo cancellation
 // listens to, so while the agent is heard - and a moment after - what the microphone hears is
@@ -20,6 +21,7 @@ import 'package:flutter/foundation.dart';
 
 import '../engines/live_audio/headphones.dart';
 import '../engines/live_audio/live_audio.dart';
+import '../engines/live_audio/pausable.dart';
 
 /// How long the room and the loudspeaker's buffer go on after the agent's last word.
 const voiceEchoTailMs = 400;
@@ -32,7 +34,7 @@ Future<bool> platformEchoStaysOut() async {
   return headphonesConnected();
 }
 
-class ChainMicrophone implements VoiceActivityDetector {
+class ChainMicrophone implements PausableVoiceDetector {
   ChainMicrophone({
     GeminiLiveAudio Function()? audio,
     bool Function()? agentSpeaks,
@@ -56,37 +58,71 @@ class ChainMicrophone implements VoiceActivityDetector {
     void Function(Object error) onError,
   ) async {
     if (_open != null) throw StateError('The microphone is already open');
-    final open = _Open(_make());
+    final open = _Open(_make(), onFrame, onError);
     _open = open;
-    final detector = EnergyVoiceDetector(sampleRate: geminiLiveInputRate);
+    try {
+      await _listen(open);
+    } catch (_) {
+      _close(open);
+      if (identical(_open, open)) _open = null;
+      rethrow;
+    }
+  }
+
+  /// Open [_Open.audio] and judge what it hears.
+  Future<void> _listen(_Open open) {
+    final turn = ++open.turn;
+    bool current() => !open.closed && open.turn == turn;
     // Until it is known that the agent's voice stays out, it is taken as coming in.
     var apart = false;
     var spokeAt = -voiceEchoTailMs;
     // Inside the tap: nothing is awaited before the microphone is asked for.
     final opening = open.audio.open(
       onAudio: (heard) {
-        if (open.closed) return;
+        if (!current() || open.paused) return;
         var pcm = heard;
         if (!apart) {
           final now = _now();
           if (_agentSpeaks()) spokeAt = now;
           if (now - spokeAt < voiceEchoTailMs) pcm = Int16List(heard.length);
         }
-        detector.push(pcm).forEach(onFrame);
+        open.detector.push(pcm).forEach(open.onFrame);
         for (final tap in open.taps) {
           tap.add(pcm);
         }
       },
       onLost: (error) {
-        if (!open.closed) onError(error);
+        if (current() && !open.paused) open.onError(error);
       },
     );
     unawaited(_echoStaysOut().then((out) => apart = out, onError: (Object _) => false));
+    return opening;
+  }
+
+  @override
+  void pause() {
+    final open = _open;
+    if (open == null || open.paused) return;
+    open.paused = true;
+    if (open.audio case final PausableLiveAudio audio) {
+      audio.pauseMicrophone();
+    } else {
+      open.audio.close();
+    }
+  }
+
+  @override
+  Future<void> resume() async {
+    final open = _open;
+    if (open == null || !open.paused) return;
+    open.paused = false;
+    if (open.audio case final PausableLiveAudio audio) return audio.resumeMicrophone();
+    // A closed one does not open again: another, as `start` makes it.
+    open.audio = _make();
     try {
-      await opening;
+      await _listen(open);
     } catch (_) {
-      _close(open);
-      if (identical(_open, open)) _open = null;
+      open.audio.close();
       rethrow;
     }
   }
@@ -115,10 +151,17 @@ class ChainMicrophone implements VoiceActivityDetector {
 }
 
 class _Open {
-  _Open(this.audio);
-  final GeminiLiveAudio audio;
+  _Open(this.audio, this.onFrame, this.onError);
+  GeminiLiveAudio audio;
+  final void Function(VoiceFrame frame) onFrame;
+  final void Function(Object error) onError;
+
+  /// One for the whole run: what it learned of the room stays through a pause.
+  final detector = EnergyVoiceDetector(sampleRate: geminiLiveInputRate);
   final taps = <_Tap>{};
   var closed = false;
+  var paused = false;
+  var turn = 0;
 }
 
 /// One recording: what the open microphone hears between `start` and `stop`.

@@ -8,6 +8,8 @@ pub const PROMPTS__ACTION_RECORD_NOTE: &str = r#"NOTE: a "[done: ...]" line at t
 /// `prompts.dart`
 pub const PROMPTS__NO_ATTACHMENT_NOTE: &str = r#"NOTE: nothing is attached to THIS message. The files of earlier messages (marked "[attached: ...]" in the conversation) are not visible to you now - only what was said about them then is. If this message is about a file you cannot see, say so and ask the user to attach it again; never describe a file you cannot see."#;
 /// `prompts.dart`
+pub const PROMPTS__SPOKEN_REQUEST_NOTE: &str = r#"NOTE: the person said the GOAL aloud; speech recognition turned it into this text and it was sent as their message. It is their request to you: act on it as on a typed one. Words may be misheard: where a name, a number or a file is unclear and it matters, ask."#;
+/// `prompts.dart`
 pub const PROMPTS__SHARED_UPDATES_RULE: &str = r#"This is a copy: the PLANNER has it and gives out the work it asks for, once, to a step of its own. You use it only for HOW you do what you were already asked: stop, narrow it, correct it, take a new fact. Anything more is NEW WORK, not yours, also when it is about your own result - sending it to someone, one more recipient, a copy, another place. If you do it too, it happens twice. Start no new work and take no new outward action (send, write, delete, buy, book) because of it, though you have the tool."#;
 /// `prompts.dart`
 pub const PROMPTS__PLANNER_RULES: &str = r#"- Act autonomously: whenever the TOOLS can do the work or look up the answer, plan the steps — a question that needs data, a lookup or a check is a real goal too.

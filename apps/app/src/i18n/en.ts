@@ -464,8 +464,6 @@ export const en = {
   'voice.sttNone':
     'None of your providers turns speech into text here (Google, OpenAI, OpenRouter and Cloudflare AI Gateway do).',
   'voice.sttModel': 'Speech-to-text model',
-  'voice.sttSends':
-    'A recording goes to {provider} with your key, only when you use the microphone. It is not kept on this device unless you send it as a voice message.',
   'voice.sttSound':
     'Sound goes to {provider} with your key, only when you use the microphone or attach a recording. What the microphone hears is not kept on this device.',
   'voice.sttCostOpenai': 'OpenAI bills by the minute of audio: about $0.0045 (gpt-transcribe).',
@@ -480,9 +478,6 @@ export const en = {
   'voice.engineBrowser': "The browser's own speech service",
   'voice.engineBrowserNote':
     "With the browser's service your voice goes to the browser's maker - Google in Chrome, Apple in Safari - not to a provider you connected.",
-  'voice.messages': 'Voice messages',
-  'voice.messagesNote':
-    '{provider} turns a voice message into text before the assistant reads it; the recording is kept with your files.',
   'voice.readTitle': 'Read aloud',
   'voice.read': 'A Listen button on each answer',
   'voice.readBy': 'Read by',
@@ -506,8 +501,6 @@ export const en = {
     "The answer's text goes to your server, {provider}, each time you press Listen.",
   'voice.readSendsGateway':
     'The answer’s text goes through your Cloudflare AI Gateway each time you press Listen.',
-  'voice.sttSendsGateway':
-    'A recording goes through your Cloudflare AI Gateway, only when you use the microphone. It is not kept on this device unless you send it as a voice message.',
   'voice.sttSoundGateway':
     'Sound goes through your Cloudflare AI Gateway, only when you use the microphone or attach a recording. What the microphone hears is not kept on this device.',
   'voice.sttCostCloudflare':
@@ -1152,8 +1145,6 @@ export const en = {
   'od.sttModel': 'Model on this device',
   'od.sttNote':
     'Your voice is turned into text by Whisper on this device: the recording is not sent, and it is free; the text then goes to the chat’s model like anything you type. Whisper is told the app’s language ({language}) and does not detect another: to dictate in another language, switch the app’s language ({where}) or choose a provider. Whisper base is quicker; Whisper small makes fewer mistakes (in Russian about half as many) but is three times the download and the work.',
-  'od.messagesNote':
-    'A voice message is kept as a file of your workspace and transcribed on this device before the assistant plans its answer: the recording stays here, its text goes to the chat’s model.',
   'od.sttMissing': 'the model is not on this device (download it in Settings → Voice)',
   'od.sttFailed': 'the model on this device could not run (the browser may be short of memory)',
   'od.sttTimeout': 'the model on this device took too long and was stopped',

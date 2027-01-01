@@ -611,7 +611,8 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
 - **Voice messages.** `voiceMessage: ComposerVoiceMessageOptions(capture: ...)` (null: none)
   puts a wave button beside "+": a recording bar ("Recording 0:07", Cancel, Done), Send waiting
   while it records, the recording attached as `voice-<date>-<time>.<ext>` within the attachment
-  bounds, cut and attached at its longest (`maxMs`, five minutes). Only with attachments.
+  bounds, cut and attached at its longest (`maxMs`, five minutes). Only with attachments, and not
+  where [voice turn by turn](#voice-turn-by-turn) has its button there.
   The microphone is a SEAM: `capture` makes an `AudioCaptureLike` (`start` asks the permission,
   `stop` hands back the bytes, `cancel` drops them) - this package links no recording plugin (the Flutter
   app's `engines/recorder.dart` is one over `record`). `startRecording` / `Recording` and
@@ -1082,6 +1083,112 @@ Dispose the controller after the chat that shows it. Its options (`VoiceScreenOp
 
 For a screen of your own implement `AgentChatVoice` (in the main library) and give the parts to
 draw (`AgentChatVoiceParts`).
+
+#### Voice turn by turn
+
+Hands-free, one turn at a time, in the ordinary chat. The microphone listens; a pause ends the
+phrase; after a countdown ("Sending in 2 s", with Cancel, and "Send now" in Send's place) what was
+said goes as your text message, marked `byVoice`, so the model is told it is your spoken request
+and may be misheard. The agent works as in the chat, with the microphone closed. Its answer is
+read aloud by itself (whatever Listen does outside), with the microphone open: speaking stops the
+voice at once, the answer's text stays whole, "read up to here" marks where it stopped, and
+"Finish reading" (or saying it) reads on from there. Where it stopped goes to the model with your
+next message. An approval is the ordinary card, which a spoken yes (allow once) or no (decline) also
+answers; "always allow" takes a press. Tapping the message box pauses the mode until you send or
+press Continue. The screen is kept on in a browser that can; elsewhere give `wakeLock:`.
+
+It is apart from the conversation by voice above, each switched on and off by its own button
+(headphones and a waveform); while one is on, the other's button is away.
+
+|                     | Conversation (headphones)                                   | Turn by turn (waveform)                                                       |
+| ------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Where               | its own session and screen, with a model that talks         | the ordinary chat: what you say is a message, the answer is the chat's answer |
+| Who speaks          | both at once: it listens while it speaks and while it works | one at a time: the microphone is closed while the agent works                 |
+| What is sent        | the conversation's turns                                    | the transcript, as your text message marked as said by voice                  |
+| Tools and approvals | the conversation's                                          | the chat's own steps, cards and consent                                       |
+
+It is in two parts: the mode (`VoiceTurns` of `voice_session.dart`: microphone, pauses,
+transcription, voice) and the controller that draws it (`VoiceTurnsController` of
+`voice_screen.dart`).
+
+```dart
+import 'package:dudko_agent_flutter/voice_screen.dart';
+import 'package:dudko_agent_flutter/voice_session.dart';
+
+final turns = VoiceTurnsController(
+  options: VoiceTurnsScreenOptions(
+    // Called inside the tap: the microphone is opened from here, await nothing before it.
+    create: (choice) => VoiceTurns(
+      chat: controller,
+      input: VoiceInput(detector: microphone, record: microphone.record), // yours
+      transcribe: (audio, {required lang, required signal}) => mySpeechToText(audio, signal),
+      synthesize: (text, {lang, required signal}) => myTextToSpeech(text, signal), // or `speak:`
+      createPlayer: MyPlayer.new,
+      autopilot: choice.autopilot,
+      send: choice.send,
+    ),
+    engines: const VoiceTurnsEngines(recognition: 'gpt-transcribe', voice: 'gpt-tts'),
+    warnAutopilot: true,
+    onSettings: openVoiceSettings,
+  ),
+);
+
+AgentChat(controller: controller, voiceTurns: turns);
+```
+
+With nothing that can hear the person, leave `create` out: the button stays and says what is
+missing, with "Set up recognition" (`onSetUp`). A text-only chat, and one of an agent on a server
+(which is text only), has no mode. Dispose the controller after the chat that shows it; set
+`turns.options` to change its options (`VoiceTurnsScreenOptions`):
+
+| Option                                                               | What it does |
+| -------------------------------------------------------------------- | --- |
+| `create`                                                             | Makes the mode inside the tap; pass `choice` (`autopilot`, `send`) on to `VoiceTurns`. `send` is the message box's own way of sending: attachments, page context, `beforeSend` and refusals apply |
+| `onSetUp`                                                            | With no `create`: the button of the dialog that says what is missing |
+| `engines`                                                            | `VoiceTurnsEngines(recognition:, voice:, note:)`: what the start dialog names |
+| `onSettings`                                                         | "Change in settings" of the start dialog |
+| `limits`, `warnAutopilot`, `approvalModeName`, `confirm`             | As for the conversation's dialog; the dialog comes once per chat |
+| `consentKey`                                                         | What the start dialog asks to agree to (say, who gets the sound): the dialog comes again in a chat when it changes |
+| `disabled`                                                           | The entry off |
+| `showButton`, `showFace`, `showWave`, `showTimer`, `showAutopilot`   | Hide the waveform button, the box as the mode's face, its wave, the header's indicator, its "Autopilot" |
+| `showReadMark`, `showFinishReading`, `showPlayingMark`, `showClosed` | Hide "read up to here", "Finish reading", the mark on the answer being read, the line that says why it switched itself off |
+| `faceBuilder`                                                        | `(context, snapshot, built) => widget`: your own face over the message box |
+
+`turns.state` is the mode now (a `ValueListenable<VoiceTurnsSnapshot>`), `toggle()` what the
+button does (call it in a tap) and `stop()` switches it off, for example when a conversation starts
+elsewhere; both give back the words heard and not sent. The words are the labels `turns.*`, in all
+33 languages (`AgentChat(labels:)` changes them).
+
+Options of the mode itself (`VoiceTurns`):
+
+| Option | Default | What |
+| --- | --- | --- |
+| `lang` | the device's | the language spoken |
+| `countdownMs` | 2000 | between the end of a phrase and sending it (`cancel`, `sendNow`) |
+| `autopilot` | `false` | the calls the agent asks about run without a question while it is on (`autopilotOff`) |
+| `approvals` | `VoiceTurnsApprovals.voice` | a spoken yes allows once, a spoken no declines; `card`: a press only |
+| `words` | English | `allowPhrases`, `denyPhrases`, `stopPhrases` of the person's language (`voiceWordsFromCatalog`) |
+| `silenceTimeoutMs`, `maxDurationMs` | none | switched off after this long with nothing said, or in all |
+| `send` | `chat.run` | send the words another way; `false` (also later) when they did not go |
+| `wakeLock` | the browser's | keeps the screen on while the mode runs; elsewhere nothing unless given |
+
+The snapshot's `status` is `off`, `opening`, `listening`, `countdown`, `working`, `asking`,
+`reading` or `paused` (`pause` and `resume`: the person types). `read(id)` and
+`finishReading([id])` read an answer aloud. What a phrase means after or over a reading ("finish
+reading", only "stop", a new request) and whether it is a yes or a no are asked of the chat's
+decision model (`controller.decide`, a closed question); without one the phrases above decide. A
+spoken word never allows "always", a skill, an app or a change of the app. Over loudspeakers the
+voice can reach the microphone: what comes back as the text being read is dropped, and headphones
+work best.
+
+A `VoiceActivityDetector` that is a `PausableVoiceDetector` lets the device's microphone go while
+the agent works and takes it again for the answer; another stays open, what it hears unused.
+
+The face draws three shapes: bars from the microphone's level while it listens, flowing lines while
+the answer is read, running dots while the agent works; with reduced motion, a still one. Its
+height is the same in every state. Parts for a layout of your own: `VoiceTurnsFace`,
+`VoiceTurnsSlot`, `TurnsWave`, `voiceTurnsTitle`. For a drawing of your own implement
+`AgentChatTurns` (in the main library).
 
 ### Search in the panels
 

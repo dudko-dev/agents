@@ -288,6 +288,7 @@ class VoiceWordButton extends StatelessWidget {
     this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
     this.radius,
     this.color,
+    this.tone,
     this.weight,
     this.autofocus = false,
   });
@@ -303,6 +304,9 @@ class VoiceWordButton extends StatelessWidget {
 
   /// The box's fill (default: the chat's background).
   final Color? color;
+
+  /// The fill of a [filled] button, its words in the background's colour (default: the accent).
+  final Color? tone;
   final FontWeight? weight;
   final bool autofocus;
 
@@ -311,7 +315,7 @@ class VoiceWordButton extends StatelessWidget {
     final t = AgentChatTheme.of(context);
     final corner = radius ?? t.radiusControl;
     final words = filled
-        ? t.accentFg
+        ? (tone == null ? t.accentFg : t.bg)
         : danger
         ? t.danger
         : t.fg;
@@ -325,11 +329,11 @@ class VoiceWordButton extends StatelessWidget {
         ),
         foregroundDecoration: chatFocusRing(t, state.focused, corner),
         decoration: BoxDecoration(
-          color: filled ? t.accentFill : (color ?? t.bg),
+          color: filled ? (tone ?? t.accentFill) : (color ?? t.bg),
           borderRadius: BorderRadius.circular(corner),
           border: Border.all(
             color: filled
-                ? t.accentFill
+                ? (tone ?? t.accentFill)
                 : danger
                 ? t.danger
                 : t.border,

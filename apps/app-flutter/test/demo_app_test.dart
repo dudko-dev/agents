@@ -1010,15 +1010,14 @@ void main() {
     await tester.pump(const Duration(minutes: 3));
   });
 
-  testWidgets('Voice: voice messages through OpenAI\'s speech-to-text, with its bound key', (
+  testWidgets('Voice: attached audio through OpenAI\'s speech-to-text, with its bound key', (
     tester,
   ) async {
     final h = await harness(tester);
     final openaiKey = 'sk-${'Hv8r' * 10}';
     await h.keys.saveKey(ref: 'openai', providerType: 'openai', apiKey: openaiKey);
     final app = await pumpApp(tester, h, audioPlayer: SilentPlayer.new);
-    // On by default, on the chat's provider: the app's pick of Google's listing.
-    expect(app.settings.voiceMessages, isTrue);
+    // Configured by itself, on the chat's provider: the app's pick of Google's listing.
     final google = h.config.media!.transcriptionModel! as TranscriptionModel;
     expect((google.provider, google.modelId), ('google.transcription', 'gemini-3.5-transcribe'));
     await openSettings(tester, 'voice');
@@ -1029,17 +1028,13 @@ void main() {
     final stt = h.config.media!.transcriptionModel! as TranscriptionModel;
     expect((stt.provider, stt.modelId), ('openai.transcription', 'gpt-transcribe'));
     expect('${h.config}', isNot(contains(openaiKey)));
-    expect(find.text(sttSends('OpenAI')), findsOneWidget);
+    expect(find.text(sttSound('OpenAI')), findsOneWidget);
     // Another of its models: the agent is built again with it.
     await choose(tester, 'stt-model', 'whisper-1');
     expect(app.settings.sttModel, 'whisper-1');
     expect((h.config.media!.transcriptionModel! as TranscriptionModel).modelId, 'whisper-1');
-    // Off: no transcription model (the image model stays).
-    final built = h.built.length;
-    await tap(tester, find.byKey(const ValueKey('voice-messages')));
-    expect(app.settings.voiceMessages, isFalse);
-    expect(h.built.length, greaterThan(built));
-    expect(h.config.media?.transcriptionModel, isNull);
+    // No switch of its own: an attached recording is transcribed whenever something can.
+    expect(find.byKey(const ValueKey('voice-messages')), findsNothing);
     // Read by OpenAI's voice: the words of what it sends, its voices.
     await choose(tester, 'tts-provider', readProviderLabel('OpenAI'));
     expect((app.settings.readAloudEngine, app.settings.ttsProvider), ('provider', 'openai'));
@@ -1259,26 +1254,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('dictation: the platform\'s or the provider\'s, as chosen; voice messages', (
+  testWidgets('dictation: the platform\'s or the provider\'s, as chosen; no voice message', (
     tester,
   ) async {
     final h = await harness(tester);
     FakeCapture.made.clear();
-    final app = await pumpApp(tester, h, capture: FakeCapture.new, size: const Size(1280, 900));
-    // Voice messages on (the default) and a provider that transcribes: the wave button.
-    expect(find.byKey(const ValueKey('composer-voice')), findsOneWidget);
+    final app = await pumpApp(
+      tester,
+      h,
+      capture: FakeCapture.new,
+      speechEngine: FakeSpeechEngine(),
+      size: const Size(1280, 900),
+    );
+    // The wave beside "+" switches voice turn by turn on: nothing is recorded as a message.
+    expect(find.byKey(const ValueKey('composer-voice')), findsNothing);
+    expect(find.byKey(const ValueKey('composer-turns')), findsOneWidget);
     await openSettings(tester, 'voice');
     expect(app.settings.dictationEngine, 'provider');
     expect(find.text(engineProviderLabel('Google AI')), findsOneWidget);
-    await tap(tester, find.byKey(const ValueKey('voice-messages')));
-    while (app.screens.isNotEmpty) {
-      await tap(tester, find.byKey(const ValueKey('screen-back')));
-    }
-    expect(find.byKey(const ValueKey('composer-voice')), findsNothing);
     expect(FakeCapture.made, isEmpty);
   });
 
-  testWidgets('no microphone in this build: no wave, dictation says what it needs', (tester) async {
+  testWidgets('no recorder in this build: no mic, dictation says what it needs', (tester) async {
     final h = await harness(tester);
     final app = await pumpApp(tester, h, size: const Size(1280, 900));
     expect(find.byKey(const ValueKey('composer-voice')), findsNothing);
@@ -1288,7 +1285,7 @@ void main() {
     expect(app.settings.dictation, isTrue);
   });
 
-  testWidgets('GUARD: a model on this device - voice messages ask before the first run', (
+  testWidgets('GUARD: a model on this device - attached audio\'s recipient is asked first', (
     tester,
   ) async {
     final h = await harness(tester);
@@ -1300,27 +1297,13 @@ void main() {
     await settle(tester);
     expect(h.config.model, same(device.model));
     if (app.screens.isNotEmpty) await tap(tester, find.byKey(const ValueKey('screen-back')));
-    // Voice messages on (the default): a recording would go to Google's speech-to-text.
+    // An attached recording would go to Google's speech-to-text.
     expect(h.config.media?.transcriptionModel, isNotNull);
     final c = chatOf(tester).controller;
     unawaited(c.run('Hello'));
     await waitFor(tester, askedFor('Google AI'));
     await tap(tester, find.byKey(const ValueKey('consent-cancel')));
     expect(c.value.isRunning, isFalse);
-    // Off: the model on this device sends to nobody - nothing asked.
-    await openSettings(tester, 'voice');
-    await tap(tester, find.byKey(const ValueKey('voice-messages')));
-    while (app.screens.isNotEmpty) {
-      await tap(tester, find.byKey(const ValueKey('screen-back')));
-    }
-    final again = chatOf(tester).controller;
-    unawaited(again.run('Hello'));
-    for (var i = 0; i < 100 && (i < 4 || again.value.isRunning); i++) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.byKey(const ValueKey('consent-dialog')), findsNothing);
-    }
-    expect(again.value.messages.where((m) => !m.isUser), isNotEmpty);
   });
 
   testWidgets('Images: a key that can make none says so', (tester) async {

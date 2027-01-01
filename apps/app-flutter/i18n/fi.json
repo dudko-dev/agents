@@ -296,5 +296,6 @@
   "fl.talk.readDevice": "Laitteesi äänet lukevat vastaukset ääneen.",
   "fl.talk.micDenied": "Mikrofoni on estetty tältä sovellukselta. Salli se järjestelmän asetuksissa ja yritä uudelleen.",
   "fl.talk.hintOpening": "Salli mikrofoni, jos järjestelmä kysyy",
-  "fl.talk.hintSpeaking": "Kuuntelee taas, kun vastaus päättyy"
+  "fl.talk.hintSpeaking": "Kuuntelee taas, kun vastaus päättyy",
+  "fl.talk.turnsLead": "Kädet vapaina: tauon jälkeen sanomasi lähtee keskusteluun viestinä, ja vastaus luetaan ääneen. Pysäytä luku painikkeella ja sano sitten ”lue loppuun”. Kun avustaja työskentelee, mikrofoni on kiinni."
 }

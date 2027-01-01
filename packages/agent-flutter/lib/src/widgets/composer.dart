@@ -8,7 +8,8 @@
 // attached whole, never cut) and a send before the agent is ready (it waits, or says why not).
 // The decisions are the pure `composer_logic.dart`, held to the TypeScript. The mic (dictation)
 // is `voice/recognizer.dart`: shown only where there is a recognizer - the browser's on Flutter
-// web, the host's elsewhere -, and the microphone is asked for on its tap, never before.
+// web, the host's elsewhere -, and the microphone is asked for on its tap, never before. With
+// voice turn by turn ([voiceTurns]) the box has its button and, while it is on, the mode's face.
 
 import 'dart:async';
 import 'dart:convert';
@@ -318,6 +319,8 @@ class AgentComposer extends StatefulWidget {
     required this.running,
     required this.onSend,
     this.voiceEntry,
+    this.voiceTurns,
+    this.onSendSpoken,
     this.onSteer,
     this.onStop,
     this.enabled = true,
@@ -401,6 +404,16 @@ class AgentComposer extends StatefulWidget {
   /// A conversation by voice can be started here: its button, in Send's place while there is
   /// nothing to send. ("/voice" is a command: `agentCommands(onVoice: ...)`.)
   final AgentChatVoiceEntry? voiceEntry;
+
+  /// Voice turn by turn (`AgentChat(voiceTurns: ...)` passes it): the waveform button beside "+",
+  /// and while the mode is on the box's face, what stands in Send's place, no dictation and no
+  /// way into a conversation by voice. Never with [textOnly].
+  final ComposerVoiceTurns? voiceTurns;
+
+  /// What voice turn by turn heard goes this way, as [onSend] with `byVoice`: the words are the
+  /// message, with what is attached; what is typed in the box stays. Null: the mode sends them
+  /// itself.
+  final FutureOr<String?> Function(String text, List<ComposerAttachment> attachments)? onSendSpoken;
   final VoidCallback? onDiscardUndelivered;
 
   /// Attachments the HOST keeps (shown as chips beside the composer's own).
@@ -658,6 +671,91 @@ class AgentComposerState extends State<AgentComposer> {
     if (_chat != null) _take(_chat);
     _takeDraft(null);
     _text.addListener(_syncCommandMenu);
+    _register();
+  }
+
+  // ── voice turn by turn ────────────────────────────────────────────────────────
+
+  ComposerVoiceTurns? get _turns => widget.textOnly ? null : widget.voiceTurns;
+
+  bool get _turnsOn => _turns?.on ?? false;
+
+  /// The box is the mode's face: its own text lies unseen under it.
+  bool get _faceOn => _turnsOn && !_turns!.paused && _turns!.face != null;
+
+  VoidCallback? _unregister;
+
+  void _register() {
+    if (widget.onSendSpoken == null) return;
+    _unregister = _turns?.register(_sendSpoken);
+  }
+
+  void _toggleTurns() {
+    final turns = _turns;
+    if (turns == null) return;
+    // The keyboard goes: the box is about to be the mode's face. Dictation lets the mic go.
+    _focus.unfocus();
+    if (_stt?.listening ?? false) _stt!.stop();
+    _into(_chat, turns.onToggle());
+  }
+
+  void _pauseTurns() {
+    if (_turns case final turns?) _into(_chat, turns.onPause());
+  }
+
+  /// A tap on the box while the mode is on: it waits, and the keyboard comes.
+  void _tapFace() {
+    _pauseTurns();
+    _focus.requestFocus();
+  }
+
+  /// False: it did not go - the words are kept in the box they were for.
+  Future<bool> _sendSpoken(String words) async {
+    final send = widget.onSendSpoken;
+    if (!mounted || send == null) return false;
+    final chat = _chat;
+    final shown = widget.chat;
+    bool keep([String? why]) {
+      _into(chat, words);
+      if (why != null && why.isNotEmpty) _sayIn(chat, _Notice(why, tone: 'error'));
+      return false;
+    }
+
+    // Asked before anything is cleared or written: no run may start, so all stays as it is.
+    if (_refused(null)) return keep();
+    if (!widget.enabled) return keep(AgentLabels.of(context).t('notSentDisabled'));
+    // An agent that is being built (a model just chosen) or has failed takes no run: the words stay.
+    if (widget.status == 'initializing' || widget.status == 'error') {
+      return keep(
+        AgentLabels.of(
+          context,
+        ).t(widget.status == 'error' ? 'notSentFailed' : 'notSentUnavailable'),
+      );
+    }
+    final attachments = _all;
+    setState(() => _handing++);
+    try {
+      final refused = await send(words, attachments);
+      if (!mounted) return false;
+      if (refused != null) {
+        // (A limit reached while the message was on its way.)
+        if (refused.isEmpty && widget.chat == shown) _refused(null);
+        return keep(refused);
+      }
+      // What was attached went with it; what is typed stays.
+      _contextSent();
+      if (_shows(chat)) {
+        setState(() => _own.removeWhere(attachments.contains));
+      } else {
+        widget.drafts?._kept[chat]?.attachments.removeWhere(attachments.contains);
+      }
+      return true;
+    } catch (_) {
+      if (mounted) keep();
+      return false;
+    } finally {
+      if (mounted) setState(() => _handing--);
+    }
   }
 
   // The command list follows the box: shown while there is something to list. Shown at once,
@@ -703,9 +801,11 @@ class AgentComposerState extends State<AgentComposer> {
   }
 
   /// A final phrase: into the box when it fits there, else all of it as an attachment.
-  void _heard(String heard) {
+  void _heard(String heard) => _into(_sttChat ?? _chat, heard);
+
+  /// Words heard, after what [chat]'s box holds.
+  void _into(String? chat, String heard) {
     if (!mounted || heard.isEmpty) return;
-    final chat = _sttChat ?? _chat;
     final box = _shows(chat) ? _text.text : _draftOf(chat)?.text.text;
     // (Of a chat that is gone.)
     if (box == null) return;
@@ -830,6 +930,20 @@ class AgentComposerState extends State<AgentComposer> {
   @override
   void didUpdateWidget(AgentComposer oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final old = oldWidget.textOnly ? null : oldWidget.voiceTurns;
+    if (old?.register != _turns?.register ||
+        (oldWidget.onSendSpoken == null) != (widget.onSendSpoken == null)) {
+      _unregister?.call();
+      _unregister = null;
+      _register();
+    }
+    final wasOn = old?.on ?? false;
+    if (_turnsOn && !wasOn) {
+      if (_stt?.listening ?? false) _stt!.stop();
+      _paletteOpen = false;
+    }
+    // The face took the box's place: the keyboard goes.
+    if (_faceOn && !(wasOn && !old!.paused && old.face != null)) _focus.unfocus();
     final hadVoice =
         oldWidget.voiceMessage != null &&
         !oldWidget.textOnly &&
@@ -900,6 +1014,7 @@ class AgentComposerState extends State<AgentComposer> {
     _stopDropAndPaste();
     _closeSpeech();
     _closeRecorder();
+    _unregister?.call();
     _text.dispose();
     _focus.dispose();
     _voiceSettle?.cancel();
@@ -1070,6 +1185,7 @@ class AgentComposerState extends State<AgentComposer> {
         if (widget.onSteer!(raw)) {
           _setText('');
           _contextSent();
+          _typedSent();
         }
       }
       return;
@@ -1093,6 +1209,7 @@ class AgentComposerState extends State<AgentComposer> {
           if (_refused(c)) return;
           _setText('');
           unawaited(c!.run?.call(s.args));
+          _typedSent();
           return;
         case 'send':
           _go(c!.transform?.call(s.args) ?? s.args);
@@ -1153,6 +1270,7 @@ class AgentComposerState extends State<AgentComposer> {
             }
           } else if (_shows(chat)) {
             _clearSent();
+            _typedSent();
           } else {
             // Another chat is shown by now: that one's box is not the one to clear.
             _contextSent();
@@ -1160,6 +1278,7 @@ class AgentComposerState extends State<AgentComposer> {
             d?.text = TextEditingValue.empty;
             d?.attachments.clear();
             d?.notices.clear();
+            _typedSent();
           }
         }),
       );
@@ -1170,6 +1289,12 @@ class AgentComposerState extends State<AgentComposer> {
       return;
     }
     _clearSent();
+    _typedSent();
+  }
+
+  /// What was typed with the voice paused has gone: the mode listens again.
+  void _typedSent() {
+    if (_turnsOn) _turns!.onSent();
   }
 
   final _contextChip = GlobalKey<PageContextChipState>();
@@ -1598,6 +1723,14 @@ class AgentComposerState extends State<AgentComposer> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
+    // Typing is a tap on the box: the mode waits. (Enter alone sends nothing hidden under it.)
+    if (_faceOn && !_passing.contains(e.logicalKey)) {
+      _pauseTurns();
+      if (e.logicalKey == LogicalKeyboardKey.enter ||
+          e.logicalKey == LogicalKeyboardKey.numpadEnter) {
+        return KeyEventResult.handled;
+      }
+    }
     final palette = _palette;
     final open = palette.isNotEmpty;
     final key = e.logicalKey;
@@ -1636,6 +1769,47 @@ class AgentComposerState extends State<AgentComposer> {
     return KeyEventResult.ignored;
   }
 
+  /// Keys that write nothing: they leave the mode on.
+  static final _passing = {
+    LogicalKeyboardKey.tab,
+    LogicalKeyboardKey.shiftLeft,
+    LogicalKeyboardKey.shiftRight,
+    LogicalKeyboardKey.controlLeft,
+    LogicalKeyboardKey.controlRight,
+    LogicalKeyboardKey.altLeft,
+    LogicalKeyboardKey.altRight,
+    LogicalKeyboardKey.metaLeft,
+    LogicalKeyboardKey.metaRight,
+    LogicalKeyboardKey.escape,
+  };
+
+  /// The mode's toolbar is as high with and without its button and what stands in Send's place.
+  static const _turnsRow = 46.0;
+
+  Widget _tall(bool on, Widget child) => on
+      ? SizedBox(
+          height: _turnsRow,
+          child: Center(widthFactor: 1, heightFactor: 1, child: child),
+        )
+      : child;
+
+  /// The face's height (128, 88 in a low chat, 46 in a tiny one), more where large text needs it.
+  double _faceHeight(
+    BuildContext context,
+    AgentChatTheme t, {
+    required bool low,
+    required bool tiny,
+  }) {
+    final scaled = MediaQuery.textScalerOf(context).scale(t.fontSize) * 1.5;
+    final head = math.max(22.0, scaled);
+    final words = math.max(21.0, scaled) * (low ? 1 : 2);
+    final wave = tiny ? 0.0 : (low ? 22.0 : 52.0);
+    return math.max(
+      tiny ? 46.0 : (low ? 88.0 : 128.0),
+      2 + head + (tiny ? 0 : 4 + wave + 4 + words),
+    );
+  }
+
   final _commandMenu = OverlayPortalController();
 
   @override
@@ -1644,17 +1818,25 @@ class AgentComposerState extends State<AgentComposer> {
     final l = AgentLabels.of(context);
     final running = widget.running;
     final coarse = ChatPointerScope.coarseOf(context);
+    final turns = _turns;
+    final turnsOn = _turnsOn;
+    final faceOn = _faceOn;
+    final paused = turnsOn && turns!.paused;
+    final slot = turnsOn && !paused ? turns!.slot : null;
+    final turnsButton = turns != null && turns.showButton;
     final own = _stt;
-    // Drawn only where there is a recognizer.
-    final stt = own != null && own.supported ? own : null;
+    // Drawn only where there is a recognizer, and not while the voice mode has the microphone.
+    final stt = own != null && own.supported && !turnsOn ? own : null;
     // Listening, and not finishing yet (`stop` keeps `listening` until the recognizer ends).
     final micOn = stt != null && stt.listening && !stt.finishing;
     final micBusy = stt != null && stt.finishing;
     final sttErrorId = stt?.error == null ? null : '${stt!.error}:${stt.errorMessage ?? ''}';
     final sttError = stt?.error == null ? null : micProblemText(stt!.error, stt.errorMessage, l);
-    final rec = _recorder != null && _recorder!.supported ? _recorder : null;
+    final recorder = _recorder != null && _recorder!.supported ? _recorder : null;
     // Recording (or asking for the microphone, or collecting the last bytes).
-    final recordingOn = rec != null && rec.state != 'idle';
+    final recordingOn = recorder != null && recorder.state != 'idle';
+    // Not beside the voice mode's button (the two wear the same picture), nor while it is on.
+    final rec = recordingOn || !(turnsButton || turnsOn) ? recorder : null;
     final hint = micBusy
         ? l.t('transcribing')
         : (stt != null && stt.listening)
@@ -1674,7 +1856,7 @@ class AgentComposerState extends State<AgentComposer> {
     final count = boxLength(_text.text);
     final hasText = _hasContent;
     final canSend = hasText && !running && !recordingOn;
-    final voice = widget.voiceEntry;
+    final voice = turnsOn ? null : widget.voiceEntry;
     // In Send's place: while there is nothing to send and nothing on its way.
     final talks =
         voice != null &&
@@ -1931,11 +2113,15 @@ class AgentComposerState extends State<AgentComposer> {
                   }),
                 ),
             ],
-            onChanged: (_) => setState(() {
-              _active = 0;
-              _paletteDismissed = false;
-              if (_text.text.isNotEmpty) _paletteOpen = false;
-            }),
+            onChanged: (_) {
+              setState(() {
+                _active = 0;
+                _paletteDismissed = false;
+                if (_text.text.isNotEmpty) _paletteOpen = false;
+              });
+              // An input method writes without key events: that is typing too.
+              if (_faceOn) _pauseTurns();
+            },
             decoration: InputDecoration(
               hintText: hint,
               hintMaxLines: oneLineHint ? 1 : null,
@@ -1990,6 +2176,24 @@ class AgentComposerState extends State<AgentComposer> {
                       tooltip: l.t('attach'),
                       onPressed: widget.enabled ? () => unawaited(_attachFromPicker()) : null,
                     ),
+            ),
+          if (turnsButton)
+            tool(
+              'turns',
+              SizedBox(
+                height: turnsOn ? _turnsRow : null,
+                child: Center(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: _TurnsButton(
+                    key: const ValueKey('composer-turns'),
+                    label: turns.label,
+                    on: turnsOn,
+                    paused: paused,
+                    onPressed: turnsOn || (widget.enabled && !turns.disabled) ? _toggleTurns : null,
+                  ),
+                ),
+              ),
             ),
           // `.awr-voicebtn`: the wave; while recording `.is-on`, in the danger colour.
           if (rec != null)
@@ -2094,7 +2298,7 @@ class AgentComposerState extends State<AgentComposer> {
                   ],
                 ),
               ),
-          if (canSteer)
+          if (canSteer && slot == null)
             tool(
               'steer',
               role: DeckRole.end,
@@ -2108,47 +2312,51 @@ class AgentComposerState extends State<AgentComposer> {
           tool(
             'go',
             role: DeckRole.end,
-            running
-                ? _SendButton(
-                    key: const ValueKey('composer-stop'),
-                    icon: AwrIcon(AwrIcons.stop, size: 16),
-                    label: l.t('stop'),
-                    stop: true,
-                    onPressed: widget.onStop,
-                  )
-                : Focus(
-                    canRequestFocus: false,
-                    skipTraversal: true,
-                    // A key held down presses over and over: none of that is a new press.
-                    onKeyEvent: (_, event) =>
-                        talks &&
-                            event is KeyRepeatEvent &&
-                            (event.logicalKey == LogicalKeyboardKey.enter ||
-                                event.logicalKey == LogicalKeyboardKey.numpadEnter ||
-                                event.logicalKey == LogicalKeyboardKey.space)
-                        ? KeyEventResult.handled
-                        : KeyEventResult.ignored,
-                    child: Listener(
-                      onPointerDown: (_) => _voicePress = talks && _voiceSettle == null,
-                      // (After the tap it may have made: that one still reads it.)
-                      onPointerUp: (_) => scheduleMicrotask(() => _voicePress = null),
-                      onPointerCancel: (_) => _voicePress = null,
-                      child: _SendButton(
-                        // Another button for another use: a press begun on Send ends with it.
-                        key: ValueKey(talks ? 'voice-entry' : 'composer-send'),
-                        focusNode: talks ? voice.focusNode : null,
-                        icon: talks
-                            ? AwrIcon(voice.icon, size: 17)
-                            : _waiting
-                            ? const AwrSpinner(size: 16)
-                            : const AwrIcon(AwrIcons.send, size: 16),
-                        label: talks ? voice.label : l.t('send'),
-                        onPressed: talks
-                            ? (voice.disabled || !widget.enabled ? null : _voiceTap)
-                            : (canSend ? _send : null),
-                      ),
-                    ),
-                  ),
+            _tall(
+              turnsOn,
+              running
+                  ? _SendButton(
+                      key: const ValueKey('composer-stop'),
+                      icon: AwrIcon(AwrIcons.stop, size: 16),
+                      label: l.t('stop'),
+                      stop: true,
+                      onPressed: widget.onStop,
+                    )
+                  : slot ??
+                        Focus(
+                          canRequestFocus: false,
+                          skipTraversal: true,
+                          // A key held down presses over and over: none of that is a new press.
+                          onKeyEvent: (_, event) =>
+                              talks &&
+                                  event is KeyRepeatEvent &&
+                                  (event.logicalKey == LogicalKeyboardKey.enter ||
+                                      event.logicalKey == LogicalKeyboardKey.numpadEnter ||
+                                      event.logicalKey == LogicalKeyboardKey.space)
+                              ? KeyEventResult.handled
+                              : KeyEventResult.ignored,
+                          child: Listener(
+                            onPointerDown: (_) => _voicePress = talks && _voiceSettle == null,
+                            // (After the tap it may have made: that one still reads it.)
+                            onPointerUp: (_) => scheduleMicrotask(() => _voicePress = null),
+                            onPointerCancel: (_) => _voicePress = null,
+                            child: _SendButton(
+                              // Another button for another use: a press begun on Send ends with it.
+                              key: ValueKey(talks ? 'voice-entry' : 'composer-send'),
+                              focusNode: talks ? voice.focusNode : null,
+                              icon: talks
+                                  ? AwrIcon(voice.icon, size: 17)
+                                  : _waiting
+                                  ? const AwrSpinner(size: 16)
+                                  : const AwrIcon(AwrIcons.send, size: 16),
+                              label: talks ? voice.label : l.t('send'),
+                              onPressed: talks
+                                  ? (voice.disabled || !widget.enabled ? null : _voiceTap)
+                                  : (canSend ? _send : null),
+                            ),
+                          ),
+                        ),
+            ),
           ),
         ];
 
@@ -2249,12 +2457,60 @@ class AgentComposerState extends State<AgentComposer> {
               (extras.isEmpty ? 0 : 32 + t.gap(6));
           lines = ((height - chrome) / line).floor().clamp(1, 8);
         }
+        // The mode's face, or paused its line under the box's own text: one height in every state.
+        final tiny = room?.tiny ?? false;
+        final faced = turnsOn && (faceOn || paused);
+        final faceHeight = faced ? _faceHeight(context, t, low: low, tiny: tiny) : 0.0;
+        // (The paused field's own lines.)
+        final pausedHeight = math.max(low ? 40.0 : 72.0, line + 8);
         final input = inputOf(
-          lines: lines,
-          minHeight: low ? line + 8 : (coarse ? 16 : t.fontSize) * 2.6 + 8,
+          lines: faced && !faceOn
+              ? ((pausedHeight - 8) / line).floor().clamp(1, 8)
+              : (faced ? 1 : lines),
+          minHeight: faced ? line + 8 : (low ? line + 8 : (coarse ? 16 : t.fontSize) * 2.6 + 8),
           // The hint does not push away a low chat's row, or what waits above the field.
-          oneLineHint: low || extras.isNotEmpty,
+          oneLineHint: low || faced || extras.isNotEmpty,
         );
+        final area = !faced
+            ? input
+            : SizedBox(
+                key: const ValueKey('turns-box'),
+                height: faceHeight,
+                child: Stack(
+                  children: [
+                    Positioned(
+                      key: const ValueKey('turns-field'),
+                      left: 0,
+                      right: 0,
+                      top: 0,
+                      height: faceOn ? faceHeight : pausedHeight,
+                      // Unseen under the face, it still takes the keyboard a tap asks for.
+                      child: IgnorePointer(
+                        ignoring: faceOn,
+                        child: Opacity(opacity: faceOn ? 0 : 1, child: input),
+                      ),
+                    ),
+                    if (faceOn)
+                      Positioned.fill(
+                        child: Semantics(
+                          container: true,
+                          explicitChildNodes: true,
+                          label: l.t('message'),
+                          onTap: _tapFace,
+                          child: GestureDetector(
+                            key: const ValueKey('turns-face'),
+                            behavior: HitTestBehavior.opaque,
+                            excludeFromSemantics: true,
+                            onTap: _tapFace,
+                            child: turns!.face,
+                          ),
+                        ),
+                      )
+                    else if (turns!.face case final line?)
+                      Positioned(left: 0, right: 0, bottom: 0, child: line),
+                  ],
+                ),
+              );
 
         final field = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2263,7 +2519,7 @@ class AgentComposerState extends State<AgentComposer> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: input),
+                Expanded(child: area),
                 if (stt != null) ...[
                   const SizedBox(width: 4),
                   _MicButton(
@@ -2360,17 +2616,30 @@ class AgentComposerState extends State<AgentComposer> {
               child: Container(
                 key: const ValueKey('composer-box'),
                 padding: EdgeInsets.fromLTRB(t.gap(8), boxTop, t.gap(8), boxBottom),
+                // (The mode: a 2 px line in the colour of whose turn it is, no shadow.)
                 decoration: BoxDecoration(
                   color: t.composerBg,
                   borderRadius: BorderRadius.circular(t.radiusBubble),
                   border: Border.all(
+                    width: turnsOn ? 2 : 1,
                     color: _dragging
                         ? Colors.transparent
+                        : turnsOn
+                        ? switch (turns!.tone) {
+                            ChatTurnsTone.person => t.turn,
+                            ChatTurnsTone.answer => t.turnAnswer,
+                            ChatTurnsTone.working => t.muted.withValues(alpha: t.muted.a * 0.55),
+                          }
                         : _focus.hasFocus
                         ? Color.lerp(t.border, t.accent, 0.55)!
                         : t.border,
                   ),
-                  boxShadow: t.shadow,
+                  boxShadow: !turnsOn
+                      ? t.shadow
+                      : [
+                          if (_focus.hasFocus && !faceOn)
+                            BoxShadow(color: t.focus, spreadRadius: 1),
+                        ],
                 ),
                 // A host that gives the box no bound of its own: the chat's.
                 constraints: BoxConstraints(maxHeight: height),
@@ -2532,6 +2801,99 @@ class _SendButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The voice mode's button (`.awr-turnsbtn`): the waveform; on - a filled circle with a ring,
+/// paused - a dashed one.
+class _TurnsButton extends StatelessWidget {
+  const _TurnsButton({
+    super.key,
+    required this.label,
+    required this.on,
+    required this.paused,
+    required this.onPressed,
+  });
+  final String label;
+  final bool on;
+  final bool paused;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    if (!on) {
+      return ChatIconButton(
+        icon: AwrIcons.wave,
+        iconSize: 18,
+        tooltip: label,
+        toggled: false,
+        onPressed: onPressed,
+      );
+    }
+    final size = ChatPointerScope.coarseOf(context) ? 38.0 : 30.0;
+    return ChatPressable(
+      onPressed: onPressed,
+      tooltip: label,
+      semanticLabel: label,
+      toggled: true,
+      excludeSemantics: true,
+      builder: (context, state) {
+        final circle = Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          margin: const EdgeInsets.symmetric(horizontal: 4),
+          foregroundDecoration: state.focused
+              ? BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: t.focus, width: 2),
+                )
+              : const BoxDecoration(),
+          decoration: paused
+              ? const BoxDecoration()
+              : BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: t.turn,
+                  boxShadow: [
+                    BoxShadow(color: t.turn, spreadRadius: 4),
+                    BoxShadow(color: t.bg, spreadRadius: 2),
+                  ],
+                ),
+          child: AwrIcon(AwrIcons.wave, size: 18, color: paused ? t.fg : t.bg),
+        );
+        return paused
+            ? CustomPaint(foregroundPainter: _DashedCircle(t.turn, inset: 4), child: circle)
+            : circle;
+      },
+    );
+  }
+}
+
+/// A dashed ring inside the margins of the paused button.
+class _DashedCircle extends CustomPainter {
+  const _DashedCircle(this.color, {required this.inset});
+  final Color color;
+
+  /// The margin on each side of the circle.
+  final double inset;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = Offset(inset, 0) & Size(size.width - 2 * inset, size.height);
+    final ring = Path()..addOval(box.deflate(1));
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    for (final metric in ring.computeMetrics()) {
+      for (var at = 0.0; at < metric.length; at += 7) {
+        canvas.drawPath(metric.extractPath(at, math.min(at + 4, metric.length)), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedCircle old) => old.color != color || old.inset != inset;
 }
 
 /// The run's clock (`.awr-tchip` with the clock): how long the run has gone, then how long the

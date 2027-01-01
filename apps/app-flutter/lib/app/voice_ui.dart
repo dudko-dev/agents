@@ -1,6 +1,6 @@
 // Settings → Voice as the app draws it (`ui/settings/VoiceSection.tsx` over `CapabilityPicker`):
 // speech to text - the provider that recognises, its model attached under it, what is sent and
-// what it costs -, the Dictation switch and who recognises it, Voice messages, and Read aloud -
+// what it costs -, the Dictation switch and who recognises it, and Read aloud -
 // the Listen switch and who reads (this device's voices, a provider's voice with its model and
 // voice, or a voice model on this device). English as the app's `en.ts` (`voice.*`). "Recognised
 // by" is `speech/stt_ui.dart`'s picker: the providers and the speech models on this device; "Read
@@ -28,10 +28,10 @@ String get voiceTitle => tr('voice.title');
 String get voiceLead => tr('voice.lead');
 String get sttTitle => tr('voice.stt');
 String get sttNone => tr('fl.voice.sttNone');
-String sttSends(String provider) => tr('voice.sttSends', {'provider': provider});
+String sttSound(String provider) => tr('voice.sttSound', {'provider': provider});
 
-/// The app's `voice.sttSendsGateway` / `voice.readSendsGateway`: through the person's gateway.
-String get sttSendsGateway => tr('voice.sttSendsGateway');
+/// The app's `voice.sttSoundGateway` / `voice.readSendsGateway`: through the person's gateway.
+String get sttSoundGateway => tr('voice.sttSoundGateway');
 String get readSendsGateway => tr('voice.readSendsGateway');
 String get dictationLabel => tr('voice.dictation');
 String get engineLabel => tr('voice.engine');
@@ -45,8 +45,6 @@ String get engineGatewayLabel => tr('voice.engineGateway');
 /// recorded and sent to the speech-to-text provider, or there is none.
 String get noRecognitionNote => tr('fl.voice.noRecognition');
 String get noDictationNote => tr('fl.voice.noDictation');
-String get messagesLabel => tr('voice.messages');
-String messagesNote(String provider) => tr('voice.messagesNote', {'provider': provider});
 String get readTitle => tr('voice.readTitle');
 String get readLabel => tr('voice.read');
 String get readByLabel => tr('voice.readBy');
@@ -130,8 +128,6 @@ class VoiceSection extends StatelessWidget {
     required this.dictationEngine,
     required this.onDictationEngine,
     required this.canRecord,
-    required this.voiceMessages,
-    required this.onVoiceMessages,
     required this.readAloud,
     required this.onReadAloud,
     required this.readEngine,
@@ -177,8 +173,6 @@ class VoiceSection extends StatelessWidget {
 
   /// This build can record the voice (a provider then recognises it).
   final bool canRecord;
-  final bool voiceMessages;
-  final ValueChanged<bool> onVoiceMessages;
   final bool readAloud;
   final ValueChanged<bool> onReadAloud;
 
@@ -384,7 +378,7 @@ class VoiceSection extends StatelessWidget {
                     if (stt != null) ...[
                       ?sttModelSelect,
                       AppNote(
-                        isGatewayProvider(stt) ? sttSendsGateway : sttSends(sttName),
+                        isGatewayProvider(stt) ? sttSoundGateway : sttSound(sttName),
                         key: const ValueKey('stt-sends'),
                       ),
                       if (sttCost != null) Text(sttCost, style: small),
@@ -437,15 +431,6 @@ class VoiceSection extends StatelessWidget {
                 ),
               if (dictation && !byProvider && recognition == null)
                 AppNote(noDictationNote, key: const ValueKey('no-dictation')),
-              if (hasStt) ...[
-                across(
-                  messagesLabel,
-                  voiceMessages,
-                  onVoiceMessages,
-                  const ValueKey('voice-messages'),
-                ),
-                Text(onDevice ? odMessagesNote : messagesNote(sttName), style: small),
-              ],
             ],
           ),
           subtitle(readTitle),

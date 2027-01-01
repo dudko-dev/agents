@@ -39,6 +39,7 @@ class EventAction extends AgentAction {
     this.maxEvents,
     this.at,
     this.attachments,
+    this.byVoice = false,
     this.remote = false,
     this.goal,
   });
@@ -50,6 +51,9 @@ class EventAction extends AgentAction {
 
   /// What the user turn a `run.start` opens shows as attached.
   final List<Json>? attachments;
+
+  /// With the run's own `run.start`: its words were recognized from the person's voice.
+  final bool byVoice;
 
   /// The event is another tab's run of this conversation.
   final bool remote;
@@ -120,18 +124,28 @@ class RemoteAnswerAction extends AgentAction {
 
 /// The user sent a goal: its turn is shown at once until the run's `run.start` replaces it.
 class SubmittedAction extends AgentAction {
-  const SubmittedAction(this.goal, {this.attachments, this.runId});
+  const SubmittedAction(this.goal, {this.attachments, this.runId, this.byVoice = false});
   final String goal;
 
   /// The id the run will have (`RunOptions.runId`), when the caller names it.
   final String? runId;
   final List<Json>? attachments;
+  final bool byVoice;
+}
+
+/// Reading this answer aloud was stopped at [offset] of its text (null: it is not, any more): kept
+/// on the message, for the view to show and to read on from.
+class HeardAction extends AgentAction {
+  const HeardAction(this.id, this.offset);
+  final String id;
+  final int? offset;
 }
 
 class _Ctx {
-  const _Ctx({this.at, this.attachments, this.remote = false, this.goal});
+  const _Ctx({this.at, this.attachments, this.byVoice = false, this.remote = false, this.goal});
   final int? at;
   final List<Json>? attachments;
+  final bool byVoice;
   final bool remote;
   final String? goal;
 }
@@ -1193,6 +1207,7 @@ Json _applyEvent(Json state, Json event, _Ctx ctx) {
         ...began,
         ...of,
         if (hasAttachments) 'attachments': ctx.attachments,
+        if (ctx.byVoice) 'byVoice': true,
       };
       final Json assistant = {
         'id': assistantId,
@@ -1217,6 +1232,7 @@ Json _applyEvent(Json state, Json event, _Ctx ctx) {
                       ...user,
                       if (!hasAttachments && m['attachments'] != null)
                         'attachments': m['attachments'],
+                      if (m['byVoice'] == true) 'byVoice': true,
                     }
                   else if (m['id'] == assistantId)
                     assistant
@@ -1947,7 +1963,7 @@ Json agentStateReducer(Json state, AgentAction action) {
       });
     case NotebookAction(:final lessons):
       return spread(state, {'learned': lessons});
-    case SubmittedAction(:final goal, :final attachments, :final runId):
+    case SubmittedAction(:final goal, :final attachments, :final runId, :final byVoice):
       if (isTruthy(state['submitted'])) return state;
       final seq = _seq(state);
       final userId = 'msg-$seq';
@@ -1963,6 +1979,7 @@ Json agentStateReducer(Json state, AgentAction action) {
             'pending': false,
             'runId': ?runId,
             if (attachments != null && attachments.isNotEmpty) 'attachments': attachments,
+            if (byVoice) 'byVoice': true,
           },
           {'id': assistantId, 'role': 'assistant', 'content': '', 'pending': true, 'runId': ?runId},
         ],
@@ -1998,6 +2015,7 @@ Json agentStateReducer(Json state, AgentAction action) {
           _Ctx(
             at: action.at,
             attachments: action.attachments,
+            byVoice: action.byVoice,
             remote: action.remote,
             goal: isTruthy(action.goal) ? action.goal : null,
           ),
@@ -2085,6 +2103,16 @@ Json agentStateReducer(Json state, AgentAction action) {
                 content.startsWith(spoken)
             ? spread(m, {'content': spoken, 'written': m['written'] ?? content})
             : m;
+      });
+      return identical(messages, before) ? state : spread(state, {'messages': messages});
+    case HeardAction(:final id, :final offset):
+      final before = _l(state, 'messages');
+      final messages = _mapped(before, (m) {
+        if (m['id'] != id || m['role'] != 'assistant' || isTruthy(m['pending'])) return m;
+        final at = offset?.clamp(0, '${m['content'] ?? ''}'.length);
+        if (m['heardUpTo'] == at) return m;
+        final rest = without(m, const ['heardUpTo']);
+        return at == null ? rest : spread(rest, {'heardUpTo': at});
       });
       return identical(messages, before) ? state : spread(state, {'messages': messages});
   }

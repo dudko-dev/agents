@@ -86,9 +86,9 @@ void main() {
 
       test('Info.plist: exempt encryption, the words a person sees', () {
         expect(plistValue(info, 'ITSAppUsesNonExemptEncryption'), '<false/>');
-        // The microphone records voice messages too, not only dictation.
+        // The microphone serves voice turn by turn too, not only dictation.
         expect(plistValue(info, 'NSMicrophoneUsageDescription'), contains('dictate'));
-        expect(plistValue(info, 'NSMicrophoneUsageDescription'), contains('voice message'));
+        expect(plistValue(info, 'NSMicrophoneUsageDescription'), contains('turn by turn'));
         // And a conversation by voice: the microphone stays open while one runs.
         expect(plistValue(info, 'NSMicrophoneUsageDescription'), contains('conversation by voice'));
         expect(plistValue(info, 'NSSpeechRecognitionUsageDescription'), contains('dictate'));

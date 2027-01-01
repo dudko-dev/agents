@@ -301,5 +301,6 @@
   "fl.talk.readDevice": "Glasovi vašeg uređaja čitaju odgovore naglas.",
   "fl.talk.micDenied": "Mikrofon je blokiran za ovu aplikaciju. Dopustite ga u postavkama sustava i pokušajte ponovno.",
   "fl.talk.hintOpening": "Dopustite mikrofon ako sustav pita",
-  "fl.talk.hintSpeaking": "Ponovno sluša kad odgovor završi"
+  "fl.talk.hintSpeaking": "Ponovno sluša kad odgovor završi",
+  "fl.talk.turnsLead": "Bez ruku: nakon stanke ono što kažete ide u razgovor kao poruka, a odgovor se čita naglas. Zaustavite čitanje gumbom, a zatim recite „pročitaj do kraja“. Dok pomoćnik radi, mikrofon je isključen."
 }

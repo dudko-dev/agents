@@ -453,8 +453,6 @@ const hr: Catalog = {
   'voice.sttNone':
     'Nijedan vaš pružatelj ovdje ne pretvara govor u tekst (Google, OpenAI, OpenRouter i Cloudflare AI Gateway to rade).',
   'voice.sttModel': 'Model govora u tekst',
-  'voice.sttSends':
-    'Snimka ide na {provider} s vašim ključem, samo kad koristite mikrofon. Ne čuva se na ovom uređaju osim ako je ne pošaljete kao glasovnu poruku.',
   'voice.sttSound':
     'Zvuk ide na {provider} s vašim ključem, samo kad koristite mikrofon ili priložite snimku. Ono što mikrofon čuje ne čuva se na ovom uređaju.',
   'voice.sttCostOpenai': 'OpenAI naplaćuje po minuti zvuka: oko $0.0045 (gpt-transcribe).',
@@ -469,9 +467,6 @@ const hr: Catalog = {
   'voice.engineBrowser': 'Vlastita govorna usluga preglednika',
   'voice.engineBrowserNote':
     'S uslugom preglednika vaš glas ide proizvođaču preglednika – Googleu u Chromeu, Appleu u Safariju – a ne pružatelju kojeg ste povezali.',
-  'voice.messages': 'Glasovne poruke',
-  'voice.messagesNote':
-    '{provider} pretvara glasovnu poruku u tekst prije nego što je asistent pročita; snimka se čuva s vašim datotekama.',
   'voice.readTitle': 'Čitanje naglas',
   'voice.read': 'Gumb Poslušaj uz svaki odgovor',
   'voice.readBy': 'Čita',
@@ -495,8 +490,6 @@ const hr: Catalog = {
     'Tekst odgovora ide na vaš poslužitelj {provider} svaki put kad pritisnete Poslušaj.',
   'voice.readSendsGateway':
     'Tekst odgovora prolazi kroz vaš Cloudflare AI Gateway svaki put kad pritisnete Poslušaj.',
-  'voice.sttSendsGateway':
-    'Snimka prolazi kroz vaš Cloudflare AI Gateway, samo kada koristite mikrofon. Ne čuva se na ovom uređaju, osim ako je pošaljete kao glasovnu poruku.',
   'voice.sttSoundGateway':
     'Zvuk prolazi kroz vaš Cloudflare AI Gateway, samo kad koristite mikrofon ili priložite snimku. Ono što mikrofon čuje ne čuva se na ovom uređaju.',
   'voice.sttCostCloudflare':
@@ -1144,8 +1137,6 @@ const hr: Catalog = {
   'od.sttModel': 'Model na ovom uređaju',
   'od.sttNote':
     'Vaš glas u tekst pretvara Whisper na ovom uređaju: snimka se ne šalje i besplatno je; tekst zatim ide modelu razgovora kao sve što utipkate. Whisper dobiva jezik aplikacije ({language}) i ne prepoznaje drugi: za diktiranje na drugom jeziku promijenite jezik aplikacije ({where}) ili odaberite pružatelja. Whisper base je brži; Whisper small griješi rjeđe (na ruskom otprilike upola), ali je tri puta veći za preuzimanje i za rad.',
-  'od.messagesNote':
-    'Glasovna poruka sprema se kao datoteka vašeg radnog prostora i transkribira na ovom uređaju prije nego što asistent isplanira odgovor: snimka ostaje ovdje, njezin tekst ide modelu razgovora.',
   'od.sttMissing': 'model nije na ovom uređaju (preuzmite ga u Postavke → Glas)',
   'od.sttFailed':
     'model na ovom uređaju nije se mogao pokrenuti (pregledniku možda nedostaje memorije)',

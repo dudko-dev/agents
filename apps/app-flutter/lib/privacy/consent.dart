@@ -205,6 +205,7 @@ class ConsentedAgentController extends LocalAgentController {
     List<RunFile>? files,
     Map<String, Object?>? context,
     String? mode,
+    bool byVoice = false,
   }) async {
     // With nothing to ask, the run begins before this returns: a voice conversation reads from
     // the chat whether it did.
@@ -218,6 +219,7 @@ class ConsentedAgentController extends LocalAgentController {
         files: files,
         context: context,
         mode: mode,
+        byVoice: byVoice,
       ),
     );
   }

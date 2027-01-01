@@ -454,8 +454,6 @@ const cs: Catalog = {
   'voice.sttNone':
     'Žádný z vašich poskytovatelů zde nepřevádí řeč na text (Google, OpenAI, OpenRouter a Cloudflare AI Gateway ano).',
   'voice.sttModel': 'Model řeči na text',
-  'voice.sttSends':
-    'Nahrávka jde do {provider} s vaším klíčem, jen když použijete mikrofon. V tomto zařízení se neuchová, pokud ji neodešlete jako hlasovou zprávu.',
   'voice.sttSound':
     'Zvuk jde do {provider} s vaším klíčem, jen když použijete mikrofon nebo přiložíte nahrávku. Co slyší mikrofon, se v tomto zařízení neuchovává.',
   'voice.sttCostOpenai': 'OpenAI účtuje za minutu zvuku: asi $0.0045 (gpt-transcribe).',
@@ -470,9 +468,6 @@ const cs: Catalog = {
   'voice.engineBrowser': 'Vlastní řečová služba prohlížeče',
   'voice.engineBrowserNote':
     'Se službou prohlížeče jde váš hlas k jeho výrobci – Googlu v Chromu, Applu v Safari – ne k poskytovateli, kterého jste připojili.',
-  'voice.messages': 'Hlasové zprávy',
-  'voice.messagesNote':
-    '{provider} převede hlasovou zprávu na text dřív, než ji asistent přečte; nahrávka se uchová s vašimi soubory.',
   'voice.readTitle': 'Předčítání',
   'voice.read': 'Tlačítko Poslechnout u každé odpovědi',
   'voice.readBy': 'Čte',
@@ -495,8 +490,6 @@ const cs: Catalog = {
     'Text odpovědi jde na váš server {provider} pokaždé, když stisknete Poslechnout.',
   'voice.readSendsGateway':
     'Text odpovědi jde přes váš Cloudflare AI Gateway pokaždé, když stisknete Poslechnout.',
-  'voice.sttSendsGateway':
-    'Nahrávka jde přes váš Cloudflare AI Gateway, jen když použijete mikrofon. Na tomto zařízení se neukládá, pokud ji nepošlete jako hlasovou zprávu.',
   'voice.sttSoundGateway':
     'Zvuk jde přes váš Cloudflare AI Gateway, jen když použijete mikrofon nebo přiložíte nahrávku. Co slyší mikrofon, se v tomto zařízení neuchovává.',
   'voice.sttCostCloudflare':
@@ -1133,8 +1126,6 @@ const cs: Catalog = {
   'od.sttModel': 'Model v tomto zařízení',
   'od.sttNote':
     'Váš hlas převádí na text Whisper v tomto zařízení: nahrávka se neposílá a je to zdarma; text pak jde modelu chatu jako všechno, co napíšete. Whisper dostává jazyk aplikace ({language}) a jiný nerozpozná: chcete-li diktovat v jiném jazyce, změňte jazyk aplikace ({where}) nebo zvolte poskytovatele. Whisper base je rychlejší; Whisper small dělá méně chyb (v ruštině zhruba polovinu), ale je třikrát větší ke stažení i k práci.',
-  'od.messagesNote':
-    'Hlasová zpráva se uloží jako soubor vašeho pracovního prostoru a přepíše se v tomto zařízení dřív, než asistent naplánuje odpověď: nahrávka zůstává tady, její text jde modelu chatu.',
   'od.sttMissing': 'model není v tomto zařízení (stáhněte ho v Nastavení → Hlas)',
   'od.sttFailed': 'model v tomto zařízení se nepodařilo spustit (prohlížeči možná chybí paměť)',
   'od.sttTimeout': 'model v tomto zařízení běžel příliš dlouho a byl zastaven',

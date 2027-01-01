@@ -411,6 +411,7 @@ class NotingChat extends FakeController {
     List<Json>? attachments,
     List<RunFile>? files,
     Json? context,
+    bool byVoice = false,
   }) async {
     calls.add('run $goal');
     onRun?.call();
