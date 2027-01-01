@@ -63,9 +63,8 @@ export const inFileTurn = <T>(
  */
 type PutBack = Map<number, Set<number>>
 const putBacks = new Map<string, WeakRef<PutBack>>()
-const letGo = new FinalizationRegistry<string>((key) => {
-  if (!putBacks.get(key)?.deref()) putBacks.delete(key)
-})
+/** Made with the first of them: with undo off, nothing of it is there. */
+let letGo: FinalizationRegistry<string> | undefined
 /** A test's eye on what is remembered (`tests/task-undo.test.ts`): nothing else sets it. */
 const WATCH = Symbol.for('@dudko.dev/agent-web:put-back-test-watch')
 
@@ -74,6 +73,9 @@ const putBackOf = (key: string): PutBack => {
   if (memory) return memory
   memory = new Map()
   putBacks.set(key, new WeakRef(memory))
+  letGo ??= new FinalizationRegistry((gone) => {
+    if (!putBacks.get(gone)?.deref()) putBacks.delete(gone)
+  })
   letGo.register(memory, key)
   ;(globalThis as unknown as Record<symbol, ((memory: object) => void) | undefined>)[WATCH]?.(
     memory,

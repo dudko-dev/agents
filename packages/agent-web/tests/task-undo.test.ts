@@ -2863,6 +2863,22 @@ test('guard: a lesson saved while its undo is being written is not written over'
   assert.match((await inner.list())[0].content, /v2/)
 })
 
+test('guard: a lesson save that never ends holds up no other lesson and no other store', async () => {
+  const stuck = new MemorySkillStore()
+  const save = stuck.save.bind(stuck)
+  let hang = false
+  stuck.save = (skill) => (hang ? new Promise<void>(() => {}) : save(skill))
+  const late = () => new Promise((resolve) => setTimeout(resolve, 5000, 'waited'))
+  const t = await setUp({ learning: { store: stuck } })
+  hang = true
+  void t.run(lesson('one'))
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  hang = false
+  assert.notEqual(await Promise.race([t.run(lesson('two')), late()]), 'waited')
+  const other = await setUp({ learning: { store: new MemorySkillStore() } })
+  assert.notEqual(await Promise.race([other.run(lesson('one')), late()]), 'waited')
+})
+
 test('guard: two stores of one folder take turns on a lesson', async () => {
   const vfs = new VirtualFileSystem({ memory: true })
   const store = new VfsSkillStore(vfs)
