@@ -51,6 +51,8 @@ String _hint(VoiceTurnsSnapshot snapshot, AgentLabels l) {
     VoiceTurnsStatus.reading => l.t(
       (snapshot.reading?.byVoice ?? false) && (snapshot.reading?.from ?? 0) > 0
           ? 'turns.hintResumed'
+          : snapshot.bargeInFallback
+          ? 'turns.hintReadingFallback'
           : snapshot.bargeIn != null
           ? 'turns.hintReadingBargeIn'
           : 'turns.hintReading',

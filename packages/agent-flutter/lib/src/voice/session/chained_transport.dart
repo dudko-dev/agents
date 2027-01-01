@@ -139,10 +139,12 @@ class ChainedTransport extends VoiceTransport {
     this.bargeInVoicedMs = bargeInAfterVoicedMs,
     this.fadeOutMs = voiceFadeOutMs,
     this.stopOn = VoiceStopOn.sound,
+    this.skip,
     this.lang,
     this.endpointer = const EndpointerOptions(),
     this.openingGuardMs = voiceOpeningGuardMs,
     this.now = voiceNow,
+    this.setTimer = voiceTimer,
   }) {
     if (inputs.isEmpty) throw ArgumentError('ChainedTransport needs an input');
     // Nobody is taken for the owner by an omission.
@@ -164,6 +166,10 @@ class ChainedTransport extends VoiceTransport {
   /// mid-syllable (0: at once): see [SpeechQueue].
   final num fadeOutMs;
   final VoiceStopOn stopOn;
+
+  /// An utterance the host knows to be nobody's (the agent's own voice come back): asked as it
+  /// ends; true, it is not written down and arrives with no words.
+  final bool Function(String utteranceId)? skip;
   final String? lang;
 
   /// When an utterance ends.
@@ -176,6 +182,9 @@ class ChainedTransport extends VoiceTransport {
 
   /// A monotonic clock in ms (tests).
   final num Function() now;
+
+  /// Its timers, where the queue turns a volume down step by step (tests).
+  final void Function() Function(void Function() run, num ms) setTimer;
 
   _Listening? _session;
   _Listening get _running => _session ?? (throw StateError('The voice transport is not open'));
@@ -230,6 +239,12 @@ class ChainedTransport extends VoiceTransport {
   /// that is a [PausableVoiceDetector] lets the device's microphone go meanwhile. Fails when it
   /// cannot be had again.
   Future<void> mute(bool on) => _running.mute(on);
+
+  /// [SpeechQueue.duck]: turn what is said down to this part of its volume (1: back up).
+  void duck(double to) => _session?.queue.duck(to);
+
+  /// [SpeechQueue.sounding]: the audio heard now, how far into it, and at what volume.
+  ({SpeechAudio audio, num ms, double volume})? get sounding => _session?.queue.sounding;
 }
 
 class _Listening {
@@ -280,6 +295,8 @@ class _Listening {
     bargeInMs: o.bargeInMs,
     bargeInVoicedMs: o.bargeInVoicedMs,
     fadeOutMs: o.fadeOutMs,
+    now: o.now,
+    setTimer: o.setTimer,
     canStart: ({required urgent}) => !closed && talking.isEmpty && (urgent || !held),
     onSpeaking: (speaking) {
       handlers.onAgentSpeech(speaking);
@@ -603,11 +620,12 @@ class _Channel {
     final confirm = u.over && !u.bargedIn && goesOn && u.doubted;
     // By words, what may be spoken over is written down too: only a click or an "uh" is not.
     final ignored =
-        !confirm &&
-        u.over &&
-        !u.bargedIn &&
-        goesOn &&
-        ((l.queue.interruptible && !l.byWords) || durationMs < l.o.bargeInMs);
+        (l.o.skip?.call(u.id) ?? false) ||
+        (!confirm &&
+            u.over &&
+            !u.bargedIn &&
+            goesOn &&
+            ((l.queue.interruptible && !l.byWords) || durationMs < l.o.bargeInMs));
     // The recording began after the words did, or too close to tell.
     final clipped = !(take?.has(u.at) ?? false);
     final heardOver = u.under.join(' ');
@@ -650,6 +668,7 @@ class _Channel {
         lagMs: frame.lagMs,
         level: frame.level,
         voiced: frame.voiced,
+        bands: frame.bands,
       );
     }
     if (l.byWords) {

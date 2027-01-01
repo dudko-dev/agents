@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:dudko_agent/dudko_agent.dart' show AbortController;
 
 import '../speak.dart';
+import 'clock.dart';
 import 'endpointer.dart';
 
 enum SpeechItemStatus {
@@ -48,6 +49,10 @@ abstract class PositionedAudioPlayer extends SpeechAudioPlayer {
 const bargeInAfterMs = 300;
 const bargeInAfterVoicedMs = 100;
 
+/// The platform says that a sound plays before it is heard: [SpeechQueue.sounding] dates it this
+/// much ahead, so that what the microphone hears is never taken to run before it.
+const _headStartMs = 100;
+
 final _blank = RegExp(r'\s');
 final _ideograph = RegExp(r'[\u3040-\u30ff\u3400-\u9fff]');
 
@@ -79,7 +84,11 @@ class _Item implements SpeechItem {
   var heard = '';
   final controller = AbortController();
   Future<SpeechAudio>? audio;
+  SpeechAudio? bytes;
   var ready = false;
+
+  /// When its sound began, on the queue's clock.
+  num? soundsSince;
 
   /// Its audio could not be made: told when its turn comes, not while another one plays.
   ({Object error})? failure;
@@ -113,6 +122,8 @@ class SpeechQueue {
     this.bargeInMs = bargeInAfterMs,
     this.bargeInVoicedMs = bargeInAfterVoicedMs,
     this.fadeOutMs = voiceFadeOutMs,
+    this.now = voiceNow,
+    this.setTimer = voiceTimer,
     this.canStart,
     this.onSpeaking,
     this.onBargeIn,
@@ -129,6 +140,10 @@ class SpeechQueue {
   final num bargeInMs;
   final num bargeInVoicedMs;
   final num fadeOutMs;
+
+  /// A monotonic clock in ms and its timers (tests).
+  final num Function() now;
+  final void Function() Function(void Function() run, num ms) setTimer;
   final bool Function({required bool urgent})? canStart;
   final void Function(bool speaking)? onSpeaking;
   final void Function()? onBargeIn;
@@ -141,6 +156,14 @@ class SpeechQueue {
 
   /// A cut sentence still dying away: nothing starts, and the agent still sounds, until it has.
   SpeechPlayback? _dying;
+
+  /// The sentence that dies away.
+  _Item? _fading;
+
+  /// The volume the reading is at, and the one it is turned to.
+  double _volume = 1;
+  double _ducked = 1;
+  void Function()? _endRamp;
 
   /// Made inside the person's tap, for the first sentence.
   SpeechAudioPlayer? _unlocked;
@@ -240,6 +263,52 @@ class SpeechQueue {
     _unlocked = createPlayer!()..unlock();
   }
 
+  /// With [synthesize]: turn what is said down to this part of its volume over [fadeOutMs] (1:
+  /// back up). It lasts until the agent is silent; nothing where the player has no volume
+  /// ([DuckableSound]).
+  void duck(double to) {
+    final target = to.clamp(0.0, 1.0);
+    // What dies away is the fade's to turn.
+    if (_disposed || _dying != null || target == _ducked) return;
+    if (_player is! DuckableSound && target < 1) return;
+    _stopRamp();
+    _ducked = target;
+    var over = false;
+    final end = rampVolume(
+      from: _volume,
+      to: target,
+      ms: fadeOutMs,
+      setVolume: (volume) {
+        _volume = volume;
+        if (_player case final DuckableSound player) player.setVolume(volume);
+      },
+      done: () => over = true,
+      setTimer: setTimer,
+    );
+    if (!over) _endRamp = end;
+  }
+
+  void _stopRamp() {
+    _endRamp?.call();
+    _endRamp = null;
+  }
+
+  /// The reading's volume is its own again, at once.
+  void _unduck() {
+    _stopRamp();
+    _volume = _ducked = 1;
+  }
+
+  /// With [synthesize]: the audio heard now, how long it has sounded (ms, dated a little ahead),
+  /// and the volume it plays at.
+  ({SpeechAudio audio, num ms, double volume})? get sounding {
+    final item = _playing ?? _fading;
+    final audio = item?.bytes;
+    final since = item?.soundsSince;
+    if (audio == null || since == null) return null;
+    return (audio: audio, ms: now() - since + _headStartMs, volume: _volume);
+  }
+
   bool get speaking => _speaking;
 
   /// The item playing now.
@@ -261,6 +330,7 @@ class SpeechQueue {
     _waiting = [];
     _hush();
     _stopPlaying();
+    _unduck();
     for (final item in dropped) {
       item.settle(SpeechItemStatus.dropped, '');
     }
@@ -293,7 +363,10 @@ class SpeechQueue {
       _pumping = false;
     }
     if (_waiting.where((i) => i.speech.isNotEmpty).firstOrNull case final next?) _prepare(next);
-    if (_playing == null && _dying == null) _setSpeaking(false);
+    if (_playing == null && _dying == null) {
+      _unduck();
+      _setSpeaking(false);
+    }
   }
 
   void _setSpeaking(bool now) {
@@ -315,7 +388,8 @@ class SpeechQueue {
       () => make(item.speech, lang: item.lang, signal: item.controller.signal),
     );
     audio.then(
-      (_) {
+      (bytes) {
+        item.bytes = bytes;
         item.ready = true;
         kick();
       },
@@ -344,13 +418,23 @@ class SpeechQueue {
       } else {
         final player = _player = _unlocked ?? createPlayer!();
         _unlocked = null;
+        // Turned down when the sentence before it ended: so is this one.
+        if (_volume < 1) {
+          if (player case final DuckableSound quiet) quiet.setVolume(_volume);
+        }
         say = createAudioSpeaker(
           synthesize: (_, {lang, required signal}) => audio,
           player: () => player,
           maxChars: 1 << 31,
         );
       }
-      playback = say(item.speech, lang: item.lang, onState: (_) {});
+      playback = say(
+        item.speech,
+        lang: item.lang,
+        onState: (state) {
+          if (state == ReadAloudState.playing) item.soundsSince ??= now();
+        },
+      );
     } catch (error) {
       return _finish(item, () => _fail(item, error));
     }
@@ -381,6 +465,8 @@ class SpeechQueue {
     _player = null;
     item.settle(SpeechItemStatus.cut, _heardOf(item.text, part));
     if (playback == null) return;
+    // The fade starts from where the volume is now.
+    _stopRamp();
     try {
       final silent = fade && fadeOutMs > 0 && playback is FadingSound
           ? (playback as FadingSound).fadeOut(fadeOutMs)
@@ -388,9 +474,11 @@ class SpeechQueue {
       // `stop` of one that faded at once does nothing.
       if (silent == null) return playback.stop();
       _dying = playback;
+      _fading = item;
       void over() {
         if (_dying != playback) return;
         _dying = null;
+        _fading = null;
         kick();
       }
 
@@ -404,6 +492,7 @@ class SpeechQueue {
   void _hush() {
     final playback = _dying;
     _dying = null;
+    _fading = null;
     try {
       playback?.stop();
     } catch (_) {

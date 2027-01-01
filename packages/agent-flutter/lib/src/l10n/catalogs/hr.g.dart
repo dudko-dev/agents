@@ -729,6 +729,8 @@ const Map<String, Object> catalogHr = {
       'Bez ruku: nakon stanke ono što kažete ide u razgovor kao poruka, a odgovor se čita naglas. Dok se čita i dok pomoćnik radi, mikrofon je isključen: gumb za zaustavljanje prekida čitanje, a zatim recite „pročitaj do kraja“.',
   'turns.leadBargeIn':
       'Bez ruku: nakon stanke ono što kažete ide u razgovor kao poruka, a odgovor se čita naglas. Prekinite čitanje govorom, a zatim recite „pročitaj do kraja“. Dok pomoćnik radi, mikrofon je isključen.',
+  'turns.leadAutoBargeIn':
+      'Bez ruku: nakon stanke ono što kažete ide u razgovor kao poruka, a odgovor se čita naglas. Prekinite čitanje govorom ondje gdje se vaš glas može razlikovati od njegova; drugdje ga zaustavlja gumb za zaustavljanje. Zatim recite „pročitaj do kraja“ da čujete ostatak. Dok pomoćnik radi, mikrofon je isključen.',
   'turns.engines': 'Prepoznavanje: {recognition} · Glas: {voice}',
   'turns.settings': 'Promijeni u postavkama',
   'turns.autopilotWarning': 'Autopilot će biti uključen u ovom načinu',
@@ -746,6 +748,7 @@ const Map<String, Object> catalogHr = {
   'turns.hintAsking': 'Ili pritisnite na kartici',
   'turns.hintReading': 'Pritisnite zaustavi za prekid',
   'turns.hintReadingBargeIn': 'Progovorite za prekid',
+  'turns.hintReadingFallback': 'Čuo je sam sebe. Pritisnite zaustavi za prekid',
   'turns.hintResumed': 'Čuo sam „pročitaj do kraja“',
   'turns.problemTranscribe': 'Nisam razumio. Ponovite',
   'turns.problemSpeech': 'Odgovor nije bilo moguće pročitati',

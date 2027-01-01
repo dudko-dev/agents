@@ -54,12 +54,21 @@ abstract interface class FadingSound {
   Future<void>? fadeOut(num ms);
 }
 
+/// A [SpeechAudioPlayer] whose volume can be turned down while it plays, and up again
+/// (`VoiceTurnsBargeIn.auto` turns a reading down while it hears the person out).
+abstract interface class DuckableSound {
+  /// Play at this part of its own volume, 0 to 1, from now on. It may be asked for before `play`.
+  void setVolume(double volume);
+}
+
 const _fadeStepMs = 15;
 
-/// Turn a volume down from [from] to nothing over [ms], step by step, then call [done]: for a
-/// player with a volume. Gives what ends it at once ([done] is called then too, once).
+/// Turn a volume from [from] to [to] (default: nothing) over [ms], step by step, then call
+/// [done]: for a player with a volume. Gives what ends it at once, where it is ([done] is called
+/// then too, once).
 void Function() rampVolume({
   required num from,
+  num to = 0,
   required num ms,
   required void Function(double volume) setVolume,
   required void Function() done,
@@ -75,6 +84,7 @@ void Function() rampVolume({
   }
 
   if (!(ms > 0) || !ms.isFinite) {
+    if (to > 0) setVolume(to.toDouble());
     end();
     return end;
   }
@@ -82,8 +92,12 @@ void Function() rampVolume({
   var step = 0;
   void next() {
     cancel = setTimer(() {
-      if (++step >= steps) return end();
-      setVolume(from * (1 - step / steps));
+      if (++step >= steps) {
+        // Turned to nothing, it is stopped: there is no last step to set.
+        if (to > 0) setVolume(to.toDouble());
+        return end();
+      }
+      setVolume(from + (to - from) * (step / steps));
       next();
     }, ms / steps);
   }

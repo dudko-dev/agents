@@ -14,6 +14,8 @@ export 'src/voice/session/chat.dart';
 export 'src/voice/session/chat_words.dart';
 export 'src/voice/session/choose.dart';
 export 'src/voice/session/detector.dart';
+export 'src/voice/session/echo_gate.dart';
+export 'src/voice/session/echo_reference.dart' show EchoReferenceSound;
 export 'src/voice/session/endpointer.dart' hide lagOf;
 export 'src/voice/session/gemini_live_audio.dart';
 export 'src/voice/session/gemini_live_connection.dart'
@@ -38,6 +40,7 @@ export 'src/voice/recognizer.dart' show TranscribeAudio;
 export 'src/voice/record.dart' show MicError, MicProblem, RecordedAudio, Recording;
 export 'src/voice/speak.dart'
     show
+        DuckableSound,
         FadingSound,
         ReadAloudState,
         SpeakText,

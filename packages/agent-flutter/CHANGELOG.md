@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **Voice turn by turn: interrupt a reading over a loudspeaker.** `VoiceTurnsBargeIn.auto` keeps
+  the microphone open while an answer is read and compares what it hears with what is played: a
+  voice over the reading turns it down, and recognised words that are not the reading's own stop it
+  and are your message. Where the reading's samples cannot be had (the device's own voices, audio
+  that is not WAV without a `decodeReference`) or the detector gives no speech bands, it behaves
+  exactly like `off`, which stays the default. After `strikes` (2) readings taken for you the
+  microphone is closed over readings for the session (`VoiceTurnsSnapshot.bargeInFallback`).
+- New: `VoiceTurns(echoGate:)` (`VoiceTurnsEchoGateOptions`), `createEchoGate` and
+  `EchoGateOptions`, `BandMeter`, `VoiceFrame.bands` (filled by `EnergyVoiceDetector`),
+  `wavSamples` and `EchoReferenceSound`, `DuckableSound` (a player that can be turned down;
+  `rampVolume(to:)`).
+- Labels: `turns.leadAutoBargeIn` and `turns.hintReadingFallback` are new.
+
 ## 0.10.0
 
 - `McpServersPanel(confirmClose:)`: asked before a server is switched off, its skills or apps are

@@ -847,7 +847,8 @@ What the chain needs of the host:
   `heard` and do nothing else; `transcribe` gives the words that count.
 - `createPlayer`, a `SpeechAudioPlayer` for each sentence. A `PositionedAudioPlayer` also says how
   much was heard, so that an answer spoken over is cut at the right word; a `FadingSound` one
-  lets it die away. Or `speak`, a voice that plays by itself (`createDeviceSpeaker`).
+  lets it die away; a `DuckableSound` one can be turned down (voice turn by turn,
+  `VoiceTurnsBargeIn.auto`). Or `speak`, a voice that plays by itself (`createDeviceSpeaker`).
 - `ChainedTransport(stopOn: VoiceStopOn.words)`, for headphones: sound alone stops nothing,
   recognised words do, and `onTranscript` says what sounded `over` them. By default speech of
   `bargeInMs` stops the voice.
@@ -1107,8 +1108,8 @@ read aloud by itself (whatever Listen does outside), with the microphone closed,
 loudspeaker is not taken for you: the stop button ends the reading and the microphone opens. The
 answer's text stays whole, "read up to here" marks where it stopped, and "Finish reading" (or saying
 it) reads on from there. Where it stopped goes to the model with your next message. `bargeIn` lets
-your voice end a reading. An approval is the ordinary card, which a spoken yes (allow once) or no (decline) also
-answers; "always allow" takes a press. Tapping the message box pauses the mode until you send or
+your voice end a reading (`auto` also over a loudspeaker, below). An approval is the ordinary card,
+which a spoken yes (allow once) or no (decline) also answers; "always allow" takes a press. Tapping the message box pauses the mode until you send or
 press Continue. The screen is kept on in a browser that can; elsewhere give `wakeLock:`.
 
 It is apart from the conversation by voice above, each switched on and off by its own button
@@ -1159,7 +1160,7 @@ missing, with "Set up recognition" (`onSetUp`). A text-only chat, and one of an 
 | Option                                                               | What it does |
 | -------------------------------------------------------------------- | --- |
 | `create`                                                             | Makes the mode inside the tap; pass `choice` (`autopilot`, `bargeIn`, `send`) on to `VoiceTurns`. `send` is the message box's own way of sending: attachments, page context, `beforeSend` and refusals apply |
-| `bargeIn`                                                            | `VoiceTurnsBargeIn.off` (default), `confirmed` or `instant`: what the start dialog says ends a reading, and `choice.bargeIn` |
+| `bargeIn`                                                            | `VoiceTurnsBargeIn.off` (default), `auto`, `confirmed` or `instant`: what the start dialog says ends a reading, and `choice.bargeIn` |
 | `onSetUp`                                                            | With no `create`: the button of the dialog that says what is missing |
 | `engines`                                                            | `VoiceTurnsEngines(recognition:, voice:, note:)`: what the start dialog names |
 | `onSettings`                                                         | "Change in settings" of the start dialog |
@@ -1184,7 +1185,8 @@ Options of the mode itself (`VoiceTurns`):
 | `autopilot` | `false` | the calls the agent asks about run without a question while it is on (`autopilotOff`) |
 | `approvals` | `VoiceTurnsApprovals.voice` | a spoken yes allows once, a spoken no declines; `card`: a press only |
 | `words` | English | `allowPhrases`, `denyPhrases`, `stopPhrases` of the person's language (`voiceWordsFromCatalog`) |
-| `bargeIn` | `VoiceTurnsBargeIn.off` | what your voice does to a reading. `off`: nothing, the microphone is closed until it ends or is stopped. `confirmed`, for headphones: recognised words stop it, sound alone does not, and the words being read are taken for their echo and dropped. `instant`: speech of `bargeInMs` stops it at once |
+| `bargeIn` | `VoiceTurnsBargeIn.off` | what your voice does to a reading. `off`: nothing, the microphone is closed until it ends or is stopped. `auto`: your voice stops it where it can be told from the reading's own echo, elsewhere as `off` (below). `confirmed`, for headphones: recognised words stop it, sound alone does not, and the words being read are taken for their echo and dropped. `instant`: speech of `bargeInMs` stops it at once |
+| `echoGate` | `VoiceTurnsEchoGateOptions()` | `auto`'s thresholds, and `strikes` (2), `duckVolume` (0.25), `decodeReference` (`wavSamples`) |
 | `echoTailMs` | 600 | how long after a reading its tail may still be heard: with `off` the microphone opens after it |
 | `fadeOutMs` | 150 | how long a reading your words end takes to die away; 0 stops at once |
 | `silenceTimeoutMs`, `maxDurationMs` | none | switched off after this long with nothing said, or in all |
@@ -1199,6 +1201,37 @@ decision model (`controller.decide`, a closed question); without one the phrases
 spoken word never allows "always", a skill, an app or a change of the app. With `bargeIn:
 VoiceTurnsBargeIn.confirmed` use headphones: over a loudspeaker the assistant hears itself, and a
 recogniser can turn its own voice into words that were never read.
+
+**Interrupting over a loudspeaker: `VoiceTurnsBargeIn.auto`.** The microphone stays open while an
+answer is read, and what is played is compared with what is heard. An echo gate (`createEchoGate`,
+no microphone and no clock of its own) follows both in four speech bands, finds how late the reading
+comes back (up to 600 ms, a Bluetooth speaker included) and how loud, and says "a voice" only for
+sound that is 6 dB above the echo expected and does not move with it, for 200 ms. Nothing is sent on
+that alone: the reading turns down to `duckVolume` and goes on until the recogniser returns words
+that are not the reading's own; then it stops and the words are your message. With nothing
+recognised, or with the reading's own words, the volume comes back. After `strikes` times of taking
+the reading for you, the microphone is closed over readings until the mode is switched off, and the
+snapshot says `bargeInFallback`. A voice much quieter than the echo, or little louder than it, is
+not heard: the stop button ends the reading as ever. A volume turned up sharply in the middle of a
+reading can be taken for a voice for a moment: the reading turns down and comes back, and nothing is
+sent.
+
+It needs the reading's samples and the microphone in speech bands, and without either it is exactly
+`off`:
+
+- the voice is `synthesize` with a `createPlayer`, never `speak` (the device's own voices play
+  where nothing can be read);
+- `echoGate.decodeReference` gives the samples of each sentence's audio. The default,
+  `wavSamples`, reads WAV only: ask your text-to-speech for WAV, or give a decoder of your own.
+  One sentence it cannot read, and the rest of the session is `off`;
+- the detector fills `VoiceFrame.bands`, as `EnergyVoiceDetector` does (`BandMeter` for one of your
+  own);
+- a player that is also a `DuckableSound` (`setVolume`) is what can be turned down; with another the
+  reading keeps its volume while your words are recognised.
+
+`VoiceTurnsEchoGateOptions` takes the gate's thresholds (`EchoGateOptions`, the defaults exported
+as `echoGate*` constants): `marginDb` (6), `louderBands` (2 of 4), `sustainMs` and `voicedMs` (200,
+60), `holdMs` (400), `minDb` and `noiseMarginDb` (-55, 9), `maxLagMs` (600), `learnMs` (400).
 
 A `VoiceActivityDetector` that is a `PausableVoiceDetector` lets the device's microphone go while
 the agent works and reads, and takes it again to listen; another stays open, what it hears unused.

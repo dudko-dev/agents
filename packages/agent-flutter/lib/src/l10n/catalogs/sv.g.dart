@@ -704,6 +704,8 @@ const Map<String, Object> catalogSv = {
       'Handsfree: efter en paus går det du sagt till chatten som ett meddelande och svaret läses upp. Medan det läses upp och medan assistenten arbetar är mikrofonen stängd: stoppknappen avslutar uppläsningen, säg sedan ”läs klart”.',
   'turns.leadBargeIn':
       'Handsfree: efter en paus går det du sagt till chatten som ett meddelande och svaret läses upp. Prata för att avbryta uppläsningen och säg sedan ”läs klart”. Medan assistenten arbetar är mikrofonen stängd.',
+  'turns.leadAutoBargeIn':
+      'Handsfree: efter en paus går det du sagt till chatten som ett meddelande och svaret läses upp. Prata för att avbryta uppläsningen där din röst kan skiljas från dess egen; annars stoppar stoppknappen den. Säg sedan ”läs klart” för att höra resten. Medan assistenten arbetar är mikrofonen stängd.',
   'turns.engines': 'Igenkänning: {recognition} · Röst: {voice}',
   'turns.settings': 'Ändra i inställningarna',
   'turns.autopilotWarning': 'Autopiloten är på i det här läget',
@@ -721,6 +723,7 @@ const Map<String, Object> catalogSv = {
   'turns.hintAsking': 'Eller tryck i kortet',
   'turns.hintReading': 'Tryck på stopp för att avbryta',
   'turns.hintReadingBargeIn': 'Prata för att avbryta',
+  'turns.hintReadingFallback': 'Den hörde sig själv. Tryck på stopp för att avbryta',
   'turns.hintResumed': 'Hörde ”läs klart”',
   'turns.problemTranscribe': 'Jag uppfattade inte det. Säg igen',
   'turns.problemSpeech': 'Svaret kunde inte läsas upp',

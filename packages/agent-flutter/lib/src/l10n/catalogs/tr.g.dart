@@ -696,6 +696,8 @@ const Map<String, Object> catalogTr = {
       'Eller serbest: bir duraklamadan sonra söyledikleriniz sohbete ileti olarak gider ve yanıt sesli okunur. Yanıt okunurken ve asistan çalışırken mikrofon kapalıdır: durdur düğmesi okumayı bitirir, ardından gerisi için “okumayı bitir” deyin.',
   'turns.leadBargeIn':
       'Eller serbest: bir duraklamadan sonra söyledikleriniz sohbete ileti olarak gider ve yanıt sesli okunur. Okumayı konuşarak kesin, sonra “okumayı bitir” deyin. Asistan çalışırken mikrofon kapalıdır.',
+  'turns.leadAutoBargeIn':
+      'Eller serbest: bir duraklamadan sonra söyledikleriniz sohbete ileti olarak gider ve yanıt sesli okunur. Sesiniz okuyanın sesinden ayırt edilebildiği yerde okumayı konuşarak kesin; diğer durumlarda durdur düğmesi bitirir. Sonra kalanını duymak için “okumayı bitir” deyin. Asistan çalışırken mikrofon kapalıdır.',
   'turns.engines': 'Tanıma: {recognition} · Ses: {voice}',
   'turns.settings': 'Ayarlardan değiştir',
   'turns.autopilotWarning': 'Bu modda otomatik pilot açık olacak',
@@ -713,6 +715,7 @@ const Map<String, Object> catalogTr = {
   'turns.hintAsking': 'Ya da karta basın',
   'turns.hintReading': 'Kesmek için durdur’a basın',
   'turns.hintReadingBargeIn': 'Kesmek için konuşun',
+  'turns.hintReadingFallback': 'Kendi sesini duydu. Kesmek için durdur’a basın',
   'turns.hintResumed': '“Okumayı bitir” duyuldu',
   'turns.problemTranscribe': 'Anlayamadım. Tekrar söyleyin',
   'turns.problemSpeech': 'Yanıt sesli okunamadı',

@@ -755,6 +755,8 @@ const Map<String, Object> catalogCa = {
       'Sense mans: després d’una pausa, el que heu dit va al xat com a missatge i la resposta es llegeix en veu alta. Mentre es llegeix i mentre l’assistent treballa, el micròfon està tancat: el botó d’aturar atura la lectura, i després digueu «acaba de llegir».',
   'turns.leadBargeIn':
       'Sense mans: després d’una pausa, el que heu dit va al xat com a missatge i la resposta es llegeix en veu alta. Parleu per interrompre la lectura i després digueu «acaba de llegir». Mentre l’assistent treballa, el micròfon està tancat.',
+  'turns.leadAutoBargeIn':
+      'Sense mans: després d’una pausa, el que heu dit va al xat com a missatge i la resposta es llegeix en veu alta. Parleu per interrompre la lectura allà on la vostra veu es pot distingir de la seva; altrament l’atura el botó d’aturar. Després digueu «acaba de llegir» per sentir la resta. Mentre l’assistent treballa, el micròfon està tancat.',
   'turns.engines': 'Reconeixement: {recognition} · Veu: {voice}',
   'turns.settings': 'Canvia-ho a la configuració',
   'turns.autopilotWarning': 'El pilot automàtic estarà activat en aquest mode',
@@ -772,6 +774,7 @@ const Map<String, Object> catalogCa = {
   'turns.hintAsking': 'O premeu a la targeta',
   'turns.hintReading': 'Premeu aturar per interrompre',
   'turns.hintReadingBargeIn': 'Parleu per interrompre',
+  'turns.hintReadingFallback': 'S’ha sentit a si mateix. Premeu aturar per interrompre',
   'turns.hintResumed': 'He sentit «acaba de llegir»',
   'turns.problemTranscribe': 'No ho he entès. Repetiu-ho',
   'turns.problemSpeech': 'No s’ha pogut llegir la resposta',

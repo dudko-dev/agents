@@ -2,9 +2,10 @@
 // typed by hand): test/generated/voice_turns_cases.json - where a reading is taken up again, what
 // of an answer was heard, where its text is cut (`read-position.ts`), whether words heard over a
 // reading are the reading itself (strict and tolerant) and the question about an utterance after it
-// (`turns.ts`) - on
-// seeded random inputs. `test/voice_turns_fixtures_test.dart` runs the Dart port on the same and
-// compares, and runs `--check`.
+// (`turns.ts`) - on seeded random inputs; and test/generated/voice_echo_gate_cases.json - the
+// echo gate's verdicts (`echo-gate.ts`) on synthetic sound in its speech bands, and the bands of a
+// few samples. `test/voice_turns_fixtures_test.dart` and `test/voice_echo_gate_test.dart` run the
+// Dart port on the same and compare, and the first runs `--check`.
 //
 //   node tool/gen_voice_turns_fixtures.mjs           # write them (the sources, not a build)
 //   node tool/gen_voice_turns_fixtures.mjs --check   # fail when they are stale
@@ -116,12 +117,82 @@ for (const said of ['what was next', 'the next station', 'Алло, я Серг�
 for (const words of ['go on', 'Stop "it"', 'дальше\n\u2028', 'and </script>', '\t\u0001', '🙂'])
   add('turnIntentQuestion', [words], T.turnIntentQuestion(words))
 
-const out = join(pkg, 'test', 'generated', 'voice_turns_cases.json')
-const json = `{"countdownMs":${T.VOICE_TURNS_COUNTDOWN_MS},\n"cases":[\n${cases.map((x) => JSON.stringify(x)).join(',\n')}\n]}\n`
-if (!CHECK) {
-  writeFileSync(out, json)
-  console.log(`wrote ${cases.length} to ${out}`)
-} else if (!existsSync(out) || readFileSync(out, 'utf8') !== json) {
-  console.error(`${out} is stale: node tool/gen_voice_turns_fixtures.mjs`)
-  process.exit(1)
-} else console.log(`voice_turns_cases.json is up to date (${cases.length})`)
+// ── the echo gate ──
+const G = await load('voice', 'echo-gate.ts')
+const S = await import(pathToFileURL(join(ui, 'tests', 'helpers', 'echo.ts')).href)
+const SECONDS = 10
+/** Six digits: both sides are given the very numbers written down. */
+const short = (bands) => bands.map((v) => Number(v.toPrecision(6)))
+const heard = (name, ref, mic, options = {}, voiced) => {
+  const refs = G.bandFrames(ref, S.RATE).map(short)
+  const frames = G.bandFrames(mic, S.RATE).map((bands, i) => [short(bands), refs[i]])
+  const gate = G.createEchoGate(options)
+  let verdicts = ''
+  let louder = ''
+  for (const [i, [bands, played]] of frames.entries()) {
+    const verdict = gate.push({
+      ms: G.ECHO_GATE_FRAME_MS,
+      at: (i + 1) * G.ECHO_GATE_FRAME_MS,
+      mic: bands,
+      ref: played,
+      voiced,
+    })
+    verdicts += verdict[0]
+    louder += gate.louder ? '1' : '0'
+  }
+  return { name, options, voiced: voiced ?? null, frames, verdicts, louder, lagMs: gate.lagMs }
+}
+const reading = (seed, pauses) => S.speech(SECONDS, seed, -18, pauses)
+const room = (seed) => S.noise(SECONDS, 1000 + seed, -62)
+const echoed = (ref, delayMs, gainDb, seed) =>
+  S.mix(S.echoOf(ref, delayMs, gainDb), room(seed))
+const person = (at, seconds, seed, db) => S.from(at, SECONDS, S.speech(seconds, seed, db))
+const first = reading(1)
+const paused = reading(2, [[5, 7]])
+const gates = [
+  heard('echo alone', first, echoed(first, () => 120, -12, 1)),
+  heard(
+    'the person over it',
+    first,
+    S.mix(echoed(first, () => 120, -12, 1), person(5, 4, 101, -14)),
+  ),
+  heard(
+    'a voice in its pause',
+    paused,
+    S.mix(echoed(paused, () => 250, -12, 2), person(5.4, 1.4, 202, -36)),
+  ),
+  heard('the delay moves', first, echoed(first, (t) => (t < 5 ? 80 : 320), -10, 3)),
+  heard('no voice in it', first, S.mix(echoed(first, () => 120, -12, 1), S.noise(SECONDS, 4, -30)), {}, false),
+  heard(
+    'options',
+    first,
+    S.mix(echoed(first, () => 40, 0, 1), person(5, 4, 101, -14)),
+    { marginDb: 3, sustainMs: 100, louderBands: 1 },
+  ),
+]
+const samples = Array.from(S.speech(0.2, 9, -10), (v) => Number(v.toPrecision(6)))
+const meters = [8000, 16000, 24000, 48000].map((rate) => ({
+  rate,
+  frames: G.bandFrames(samples, rate),
+}))
+
+const write = (name, json, count) => {
+  const out = join(pkg, 'test', 'generated', name)
+  if (!CHECK) {
+    writeFileSync(out, json)
+    console.log(`wrote ${count} to ${out}`)
+  } else if (!existsSync(out) || readFileSync(out, 'utf8') !== json) {
+    console.error(`${out} is stale: node tool/gen_voice_turns_fixtures.mjs`)
+    process.exit(1)
+  } else console.log(`${name} is up to date (${count})`)
+}
+write(
+  'voice_turns_cases.json',
+  `{"countdownMs":${T.VOICE_TURNS_COUNTDOWN_MS},\n"cases":[\n${cases.map((x) => JSON.stringify(x)).join(',\n')}\n]}\n`,
+  cases.length,
+)
+write(
+  'voice_echo_gate_cases.json',
+  `{"samples":${JSON.stringify(samples)},\n"meters":${JSON.stringify(meters)},\n"gates":[\n${gates.map((x) => JSON.stringify(x)).join(',\n')}\n]}\n`,
+  gates.length,
+)

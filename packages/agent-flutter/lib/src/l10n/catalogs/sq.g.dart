@@ -709,6 +709,8 @@ const Map<String, Object> catalogSq = {
       'Pa duar: pas një pauze, ajo që thoni shkon në bisedë si mesazh dhe përgjigjja lexohet me zë. Gjatë leximit dhe ndërsa asistenti punon, mikrofoni është i mbyllur: butoni i ndalimit e përfundon leximin, pastaj thoni „lexoje deri në fund“.',
   'turns.leadBargeIn':
       'Pa duar: pas një pauze, ajo që thoni shkon në bisedë si mesazh dhe përgjigjja lexohet me zë. Flisni për ta ndërprerë leximin, pastaj thoni „lexoje deri në fund“. Ndërsa asistenti punon, mikrofoni është i mbyllur.',
+  'turns.leadAutoBargeIn':
+      'Pa duar: pas një pauze, ajo që thoni shkon në bisedë si mesazh dhe përgjigjja lexohet me zë. Flisni për ta ndërprerë leximin aty ku zëri juaj mund të dallohet nga i tij; përndryshe e ndal butoni i ndalimit. Pastaj thoni „lexoje deri në fund“ për të dëgjuar pjesën tjetër. Ndërsa asistenti punon, mikrofoni është i mbyllur.',
   'turns.engines': 'Njohja: {recognition} · Zëri: {voice}',
   'turns.settings': 'Ndrysho te cilësimet',
   'turns.autopilotWarning': 'Autopiloti do të jetë aktiv në këtë mënyrë',
@@ -726,6 +728,7 @@ const Map<String, Object> catalogSq = {
   'turns.hintAsking': 'Ose shtypni te karta',
   'turns.hintReading': 'Shtypni ndal për ta ndërprerë',
   'turns.hintReadingBargeIn': 'Flisni për ta ndërprerë',
+  'turns.hintReadingFallback': 'Dëgjoi veten. Shtypni ndal për ta ndërprerë',
   'turns.hintResumed': 'Dëgjova „lexoje deri në fund“',
   'turns.problemTranscribe': 'Nuk e kuptova. Thojeni përsëri',
   'turns.problemSpeech': 'Përgjigjja nuk mund të lexohej',

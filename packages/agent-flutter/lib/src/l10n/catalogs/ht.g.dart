@@ -689,6 +689,8 @@ const Map<String, Object> catalogHt = {
       'San men: apre yon ti poz, sa ou di a ale nan chat la kòm yon mesaj, epi yo li repons lan ak vwa. Pandan y ap li li e pandan asistan an ap travay, mikwo a fèmen: bouton kanpe a sispann lekti a, epi di “fini li”.',
   'turns.leadBargeIn':
       'San men: apre yon ti poz, sa ou di a ale nan chat la kòm yon mesaj, epi yo li repons lan ak vwa. Pale pou koupe lekti a, epi di “fini li”. Pandan asistan an ap travay, mikwo a fèmen.',
+  'turns.leadAutoBargeIn':
+      'San men: apre yon ti poz, sa ou di a ale nan chat la kòm yon mesaj, epi yo li repons lan ak vwa. Pale pou koupe lekti a kote yo ka distenge vwa ou ak vwa li; lòt kote bouton kanpe a fini li. Apre sa di “fini li” pou tande rès la. Pandan asistan an ap travay, mikwo a fèmen.',
   'turns.engines': 'Rekonesans: {recognition} · Vwa: {voice}',
   'turns.settings': 'Chanje nan paramèt yo',
   'turns.autopilotWarning': 'Pilòt otomatik la ap aktive nan mòd sa a',
@@ -706,6 +708,7 @@ const Map<String, Object> catalogHt = {
   'turns.hintAsking': 'Oswa peze nan kat la',
   'turns.hintReading': 'Peze kanpe pou koupe',
   'turns.hintReadingBargeIn': 'Pale pou koupe',
+  'turns.hintReadingFallback': 'Li tande pwòp tèt li. Peze kanpe pou koupe',
   'turns.hintResumed': 'Mwen tande “fini li”',
   'turns.problemTranscribe': 'Mwen pa konprann. Repete l',
   'turns.problemSpeech': 'Yo pa t ka li repons lan',

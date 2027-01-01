@@ -723,6 +723,8 @@ const Map<String, Object> catalogQu = {
       'Mana makiwan: huk ch’inyay qhipaman, nisqayki chatman willay hina rin, kutichiytaq sinchita ñawinchakun. Ñawinchakuchkaptin, yanapaq llank’achkaptinpas, micrófono wisq’asqa: “sayachiy” ñit’inam ñawinchayta sayachin, chaymanta “ñawinchayta tukuy” niy.',
   'turns.leadBargeIn':
       'Mana makiwan: huk ch’inyay qhipaman, nisqayki chatman willay hina rin, kutichiytaq sinchita ñawinchakun. Ñawinchayta sayachinaykipaq rimay, chaymanta “ñawinchayta tukuy” niy. Yanapaq llank’achkaptin, micrófono wisq’asqa.',
+  'turns.leadAutoBargeIn':
+      'Mana makiwan: huk ch’inyay qhipaman, nisqayki chatman willay hina rin, kutichiytaq sinchita ñawinchakun. Kunkayki ñawinchaqpa kunkanmanta riqsiy atikuptin, ñawinchayta sayachinaykipaq rimay; mana chayqa “sayachiy” ñit’ina tukuchin. Chaymanta puchuqta uyarinaykipaq “ñawinchayta tukuy” niy. Yanapaq llank’achkaptin, micrófono wisq’asqa.',
   'turns.engines': 'Riqsiy: {recognition} · Kunka: {voice}',
   'turns.settings': 'Allichaykunapi t’ikray',
   'turns.autopilotWarning': 'Kay modopiqa piloto automático kawsachkanqa',
@@ -740,6 +742,7 @@ const Map<String, Object> catalogQu = {
   'turns.hintAsking': 'Utaq tarjetapi ñit’iy',
   'turns.hintReading': 'Sayachinaykipaq “sayachiy” ñit’iy',
   'turns.hintReadingBargeIn': 'Sayachinaykipaq rimay',
+  'turns.hintReadingFallback': 'Kikinta uyarikurqan. Sayachinaykipaq “sayachiy” ñit’iy',
   'turns.hintResumed': '“Ñawinchayta tukuy” nisqata uyarirqani',
   'turns.problemTranscribe': 'Mana hap’irqanichu. Kutichispa niy',
   'turns.problemSpeech': 'Kutichiyta mana ñawinchayta atikurqanchu',

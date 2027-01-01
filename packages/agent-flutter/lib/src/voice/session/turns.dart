@@ -25,6 +25,8 @@ import 'autopilot.dart';
 import 'chained_transport.dart';
 import 'chat_words.dart';
 import 'clock.dart';
+import 'echo_gate.dart';
+import 'echo_reference.dart';
 import 'endpointer.dart';
 import 'opening.dart';
 import 'own_words.dart';
@@ -73,12 +75,71 @@ enum VoiceTurnsBargeIn {
   /// Nothing: the microphone is closed while an answer is read, and `stopReading` ends it.
   off,
 
+  /// Recognised words stop it where what is heard is more than the reading's own echo: the
+  /// microphone stays open and what is played is the reference ([EchoGate]). Only what is more
+  /// than its echo counts, turns the reading down and is written down. It needs the reading's
+  /// samples and the microphone's speech bands: with `speak` (the platform's own voices), audio
+  /// that cannot be decoded ([VoiceTurnsEchoGateOptions.decodeReference]), or a detector without
+  /// [VoiceFrame.bands], it behaves exactly like [off].
+  auto,
+
   /// Recognised words stop it. For headphones: sound alone stops nothing, and words of the
   /// sentences being read are taken for its echo and dropped.
   confirmed,
 
   /// Any speech stops it at once.
   instant,
+}
+
+/// `VoiceTurnsBargeIn.auto`: the echo gate's thresholds, and what the mode does with its
+/// verdicts.
+class VoiceTurnsEchoGateOptions extends EchoGateOptions {
+  const VoiceTurnsEchoGateOptions({
+    super.maxLagMs,
+    super.lagWindowMs,
+    super.lockCorrelation,
+    super.lagStep,
+    super.correlationMs,
+    super.echoCorrelation,
+    super.sureCorrelation,
+    super.learnMs,
+    super.jitterMs,
+    super.tailDbPerS,
+    super.minDb,
+    super.noiseMarginDb,
+    super.maxNoiseDb,
+    super.marginDb,
+    super.louderBands,
+    super.sustainMs,
+    super.voicedMs,
+    super.holdMs,
+    super.silentDb,
+    super.steady,
+    super.riseMs,
+    this.strikes = echoGateStrikes,
+    this.duckVolume = echoGateDuckVolume,
+    this.decodeReference = wavSamples,
+  });
+
+  /// How often the gate's voice may turn out to be the reading before the microphone is closed
+  /// over readings for the rest of the session.
+  final int strikes;
+
+  /// The volume of a reading while what was heard over it is being recognised; 1: it is not
+  /// turned down.
+  final double duckVolume;
+
+  /// The samples of a reading's audio, mono: the gate's reference. Default: those of a WAV file;
+  /// a host gives its own for other formats. Null or a failure: they cannot be had, and `auto` is
+  /// `off`.
+  final FutureOr<EchoReferenceSound?> Function(SpeechAudio audio) decodeReference;
+}
+
+/// The reference in the bands [ms] into a reading, at the volume it is played.
+List<double>? _referenceAt(List<List<double>> frames, num ms, double volume) {
+  final at = (ms / echoGateFrameMs).round() - 1;
+  if (at < 0 || at >= frames.length) return null;
+  return [for (final power in frames[at]) power * volume * volume];
 }
 
 enum VoiceTurnsCloseReason { stopped, silence, time, left, error }
@@ -126,6 +187,7 @@ class VoiceTurnsSnapshot {
     this.countdown,
     this.reading,
     this.bargeIn,
+    this.bargeInFallback = false,
     this.unfinished = false,
     this.waiting,
     this.approvalId,
@@ -150,6 +212,11 @@ class VoiceTurnsSnapshot {
 
   /// The person's voice can stop a reading ([VoiceTurns.bargeIn]); null: only `stopReading` does.
   final VoiceTurnsBargeIn? bargeIn;
+
+  /// [VoiceTurnsBargeIn.auto] gave up for this session: what it took for the person turned out to
+  /// be the reading itself ([VoiceTurnsEchoGateOptions.strikes] times), and the microphone is
+  /// closed over readings.
+  final bool bargeInFallback;
 
   /// The last answer's reading stopped before its end (`ChatMessageView.heardUpTo`).
   final bool unfinished;
@@ -177,6 +244,7 @@ class VoiceTurnsSnapshot {
       other.countdown == countdown &&
       other.reading == reading &&
       other.bargeIn == bargeIn &&
+      other.bargeInFallback == bargeInFallback &&
       other.unfinished == unfinished &&
       other.waiting == waiting &&
       other.approvalId == approvalId &&
@@ -193,6 +261,7 @@ class VoiceTurnsSnapshot {
     countdown,
     reading,
     bargeIn,
+    bargeInFallback,
     unfinished,
     waiting,
     approvalId,
@@ -294,8 +363,9 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
   /// [bargeIn]: what the person's voice does to a reading (default: nothing - the microphone is
   /// closed while an answer is read, as while the agent works). [echoTailMs]: how long after a
   /// reading its tail (the loudspeaker's, the room's) may still be heard: with
-  /// [VoiceTurnsBargeIn.off] the microphone opens after it; with [VoiceTurnsBargeIn.confirmed]
-  /// what begins within it is judged as heard over the reading. [bargeInMs] with
+  /// [VoiceTurnsBargeIn.off] the microphone opens after it; with [VoiceTurnsBargeIn.auto] and
+  /// [VoiceTurnsBargeIn.confirmed] what begins within it is judged as heard over the reading.
+  /// [echoGate]: the options of [VoiceTurnsBargeIn.auto]. [bargeInMs] with
   /// [VoiceTurnsBargeIn.instant]: speech this long stops a reading, which dies away over
   /// [fadeOutMs] when the person's voice stops it.
   ///
@@ -331,6 +401,7 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     this.bargeInMs = bargeInAfterMs,
     this.bargeInVoicedMs = bargeInAfterVoicedMs,
     this.bargeIn = VoiceTurnsBargeIn.off,
+    this.echoGate = const VoiceTurnsEchoGateOptions(),
     this.echoTailMs = voiceTurnsEchoTailMs,
     this.fadeOutMs = voiceFadeOutMs,
     this.now = voiceNow,
@@ -359,6 +430,7 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
   final num bargeInMs;
   final num bargeInVoicedMs;
   final VoiceTurnsBargeIn bargeIn;
+  final VoiceTurnsEchoGateOptions echoGate;
   final num echoTailMs;
   final num fadeOutMs;
   final num Function() now;
@@ -371,8 +443,30 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
   var _partial = '';
   final _talking = <String>{};
 
-  /// Utterances that began while an answer was read, with what of it was being read.
-  final _overReading = <String, String>{};
+  /// Utterances that began while an answer was read: what of it was being read, and whether the
+  /// echo gate judges them ([VoiceTurnsBargeIn.auto]).
+  final _overReading = <String, ({String read, bool gated})>{};
+
+  /// Each reading's audio in the speech bands.
+  final _references = Expando<List<List<double>>>();
+  EchoGate? _gate;
+
+  /// The detector tells the speech bands.
+  var _banded = false;
+
+  /// A reading's samples could not be had.
+  var _unreadable = false;
+
+  /// [VoiceTurnsBargeIn.auto] was given up for this session.
+  var _fellBack = false;
+  var _strikes = 0;
+
+  /// The gate takes what is heard now for the person, and when it last did.
+  var _voicing = false;
+  num _voicedAt = double.negativeInfinity;
+
+  /// Utterances the gate took for the person's, not written down yet.
+  final _voiced = <String>{};
   ({int secondsLeft, void Function() clear})? _countdown;
 
   /// The countdown ran out while an intent was still being decided.
@@ -427,6 +521,17 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
 
   bool get _on => _status != VoiceTurnsStatus.off;
 
+  /// `auto`: nothing of it without a voice whose samples can be had.
+  bool get _decodes => bargeIn == VoiceTurnsBargeIn.auto && synthesize != null;
+
+  /// What the person's voice does to a reading now: `auto` is `off` without a reference.
+  VoiceTurnsBargeIn get _mode {
+    if (bargeIn != VoiceTurnsBargeIn.auto) return bargeIn;
+    return _decodes && _banded && !_unreadable && !_fellBack
+        ? VoiceTurnsBargeIn.auto
+        : VoiceTurnsBargeIn.off;
+  }
+
   String _wordsNow() => [
     for (final s in _segments) s.text,
     _partial,
@@ -443,7 +548,8 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
       seconds: _seconds,
       countdown: countdown == null ? null : (ms: countdownMs, secondsLeft: countdown.secondsLeft),
       reading: _reading,
-      bargeIn: _on && bargeIn != VoiceTurnsBargeIn.off ? bargeIn : null,
+      bargeIn: _on && _mode != VoiceTurnsBargeIn.off ? _mode : null,
+      bargeInFallback: _on && _fellBack,
       unfinished: _on && _lastAnswer()?.heardUpTo != null,
       waiting: _waiting,
       approvalId: _asked,
@@ -494,6 +600,8 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
   void _mute() {
     _stopOpening();
     _transport?.mute(true).ignore();
+    // What had not ended is dropped.
+    _voiced.removeAll(_talking);
     _talking.clear();
     // (`_overReading` stays: a recognition still going is judged when it comes.)
     _partial = '';
@@ -502,7 +610,7 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
   Future<void> _unmute() async {
     _stopOpening();
     // With nothing heard over a reading, its tail is not heard either: the microphone waits.
-    final wait = bargeIn == VoiceTurnsBargeIn.off ? _soundEnded + echoTailMs - now() : 0;
+    final wait = _mode == VoiceTurnsBargeIn.off ? _soundEnded + echoTailMs - now() : 0;
     if (wait > 0) {
       _opening = setTimer(() {
         _opening = null;
@@ -625,9 +733,10 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     _reading = mine;
     _readingText = speakableText(text);
     _seen.add(messageId);
-    if (bargeIn == VoiceTurnsBargeIn.off) _mute();
+    final closedOver = _mode == VoiceTurnsBargeIn.off;
+    if (closedOver) _mute();
     _to(VoiceTurnsStatus.reading);
-    if (bargeIn != VoiceTurnsBargeIn.off) {
+    if (!closedOver) {
       await _unmute();
       if (!identical(_reading, mine)) return;
     }
@@ -661,6 +770,97 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     } else {
       _to(VoiceTurnsStatus.listening);
     }
+  }
+
+  // ── the reading as the reference (`auto`) ──
+
+  /// The reading is turned down while what the gate took for the person is heard or recognised.
+  void _duck() {
+    final lower =
+        _reading != null && _mode == VoiceTurnsBargeIn.auto && (_voicing || _voiced.isNotEmpty);
+    _transport?.duck(lower ? echoGate.duckVolume : 1);
+  }
+
+  /// `auto` is `off` from now on: the microphone is closed over a reading that goes on.
+  void _closeOverReading() {
+    if (_status == VoiceTurnsStatus.reading) {
+      _transport?.duck(1);
+      _mute();
+    }
+    _publish();
+  }
+
+  /// What the gate took for the person was the reading.
+  void _strike() {
+    if (_fellBack || ++_strikes < echoGate.strikes) return;
+    _fellBack = true;
+    _closeOverReading();
+  }
+
+  /// A reading's audio as the gate takes it: had before it sounds, or `auto` is given up.
+  Future<void> _keepReference(SpeechAudio audio) async {
+    final mine = _session;
+    try {
+      final sound = await echoGate.decodeReference(audio);
+      if (sound == null) throw const FormatException('No samples');
+      _references[audio] = bandFrames(sound.samples, sound.sampleRate);
+    } catch (_) {
+      if (mine != _session || _unreadable) return;
+      _unreadable = true;
+      _closeOverReading();
+    }
+  }
+
+  /// [synthesize], with each reading's audio kept as the reference.
+  SynthesizeSpeech? _referenced() {
+    final make = synthesize;
+    if (make == null || !_decodes) return make;
+    return (text, {lang, required signal}) async {
+      final audio = await make(text, lang: lang, signal: signal);
+      if (!_unreadable && !_fellBack) await _keepReference(audio);
+      return audio;
+    };
+  }
+
+  /// A frame of the microphone through the echo gate: over a reading its echo is no speech.
+  VoiceFrame _judge(VoiceFrame frame) {
+    final gate = _gate;
+    final bands = frame.bands;
+    if (gate == null || bands == null) return frame;
+    final lag = lagOf(frame);
+    final at = now() - lag;
+    final sounding = _transport?.sounding;
+    final played = sounding == null ? null : _references[sounding.audio];
+    final verdict = gate.push(
+      EchoGateFrame(
+        ms: frame.ms,
+        at: at,
+        mic: bands,
+        ref: played == null ? null : _referenceAt(played, sounding!.ms - lag, sounding.volume),
+        voiced: frame.voiced,
+      ),
+    );
+    if (!_banded) {
+      _banded = true;
+      _publish();
+    }
+    _voicing = verdict == EchoGateVerdict.voice;
+    if (_voicing) _voicedAt = at;
+    final over =
+        _mode == VoiceTurnsBargeIn.auto && (_reading != null || at < _soundEnded + echoTailMs);
+    if (_voicing && over) {
+      _voiced.addAll(_talking.where((id) => _overReading[id]?.gated ?? false));
+    }
+    _duck();
+    if (!over) return frame;
+    return VoiceFrame(
+      speech: frame.speech && (_voicing || gate.louder),
+      ms: frame.ms,
+      lagMs: frame.lagMs,
+      level: frame.level,
+      voiced: frame.voiced,
+      bands: bands,
+    );
   }
 
   // ── the agent's turn ──
@@ -787,8 +987,8 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
 
   // ── what was heard ──
 
-  /// [interrupting]: these words are what stops the reading going on
-  /// ([VoiceTurnsBargeIn.confirmed]).
+  /// [interrupting]: these words stop the reading going on ([VoiceTurnsBargeIn.confirmed],
+  /// [VoiceTurnsBargeIn.auto]).
   void _heard(String text, bool interrupting) {
     // The answer whose reading these words stop, or the last one where its reading stopped.
     final answer = _lastAnswer();
@@ -854,9 +1054,12 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     unawaited(_read(message.id, from, byVoice));
   }
 
-  /// Whether what was heard over a reading ([read], [near] its sentences then) is the reading.
-  bool _isOwn(String said, String read, String? near) {
-    if (bargeIn != VoiceTurnsBargeIn.confirmed || near == null) return isOwnReading(said, read);
+  /// Whether what was heard over a reading ([near]: its sentences then) is the reading.
+  bool _isOwn(String said, ({String read, bool gated}) over, String? near) {
+    final (:read, :gated) = over;
+    if ((bargeIn != VoiceTurnsBargeIn.confirmed && !gated) || near == null) {
+      return isOwnReading(said, read);
+    }
     // "Stop" must stop: it is the reading's only where the very word is being read.
     if (isVoicePhrase(said, words.stopPhrases)) {
       final text = {for (final w in wordsOf(near)) w.word};
@@ -929,6 +1132,8 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     _partial = '';
     _talking.clear();
     _overReading.clear();
+    _voiced.clear();
+    _gate = null;
     _reading = null;
     _waiting = null;
     _asked = null;
@@ -965,6 +1170,11 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     _problem = null;
     _seconds = 0;
     _soundEnded = double.negativeInfinity;
+    _gate = _decodes ? EchoGate(echoGate) : null;
+    _banded = _unreadable = _fellBack = _voicing = false;
+    _strikes = 0;
+    _voicedAt = double.negativeInfinity;
+    _voiced.clear();
     _startedAt = now();
     _decisions = AbortController();
     _handled.clear();
@@ -1005,12 +1215,17 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
       ],
       transcribe: transcribe,
       respondTo: (_, {required source, required signal}) => const Stream.empty(),
-      synthesize: synthesize,
+      synthesize: _referenced(),
       createPlayer: createPlayer,
       speak: speak,
       bargeInMs: bargeInMs,
       bargeInVoicedMs: bargeInVoicedMs,
-      stopOn: bargeIn == VoiceTurnsBargeIn.confirmed ? VoiceStopOn.words : VoiceStopOn.sound,
+      stopOn: bargeIn == VoiceTurnsBargeIn.confirmed || _decodes
+          ? VoiceStopOn.words
+          : VoiceStopOn.sound,
+      // What the gate did not take for the person is the reading's echo: it is not written down.
+      skip: _decodes ? (id) => (_overReading[id]?.gated ?? false) && !_voiced.contains(id) : null,
+      setTimer: setTimer,
       fadeOutMs: fadeOutMs,
       lang: lang,
       endpointer: endpointer ?? _turnEndpointer,
@@ -1049,7 +1264,9 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
       }
     }
 
-    return inner is PausableVoiceDetector ? _PausableMetered(inner, level) : _Metered(inner, level);
+    return inner is PausableVoiceDetector
+        ? _PausableMetered(inner, level, _judge)
+        : _Metered(inner, level, _judge);
   }
 
   /// Switch off; gives back the words not sent.
@@ -1136,11 +1353,12 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
   }
 }
 
-/// Hands the microphone's level on beside its frames.
+/// Hands the microphone's level on beside its frames, each through the echo gate.
 class _Metered extends VoiceActivityDetector {
-  _Metered(this.inner, this.onLevel);
+  _Metered(this.inner, this.onLevel, this.judge);
   final VoiceActivityDetector inner;
   final void Function(num level) onLevel;
+  final VoiceFrame Function(VoiceFrame frame) judge;
 
   @override
   FutureOr<void> start(
@@ -1148,7 +1366,7 @@ class _Metered extends VoiceActivityDetector {
     void Function(Object error) onError,
   ) => inner.start((frame) {
     onLevel(frame.level ?? 0);
-    onFrame(frame);
+    onFrame(judge(frame));
   }, onError);
 
   @override
@@ -1156,7 +1374,7 @@ class _Metered extends VoiceActivityDetector {
 }
 
 class _PausableMetered extends _Metered implements PausableVoiceDetector {
-  _PausableMetered(PausableVoiceDetector super.inner, super.onLevel);
+  _PausableMetered(PausableVoiceDetector super.inner, super.onLevel, super.judge);
 
   @override
   void pause() => (inner as PausableVoiceDetector).pause();
@@ -1172,9 +1390,14 @@ class _Handlers extends VoiceTransportHandlers {
   @override
   void onUtteranceStart({required String id, required VoiceSource source, required num agoMs}) {
     t._talking.add(id);
+    final gated = t._mode == VoiceTurnsBargeIn.auto;
     final tail =
-        t.bargeIn == VoiceTurnsBargeIn.confirmed && t.now() - agoMs < t._soundEnded + t.echoTailMs;
-    if (t._reading != null || tail) t._overReading[id] = t._readingText;
+        (t.bargeIn == VoiceTurnsBargeIn.confirmed || gated) &&
+        t.now() - agoMs < t._soundEnded + t.echoTailMs;
+    if (t._reading != null || tail) {
+      t._overReading[id] = (read: t._readingText, gated: gated);
+      if (gated && t._voicedAt >= t.now() - agoMs) t._voiced.add(id);
+    }
     t._problem = null;
     t._approvals?.utteranceStarted(id: id, source: source, at: t.now() - agoMs);
     if (t._status == VoiceTurnsStatus.countdown) {
@@ -1199,8 +1422,11 @@ class _Handlers extends VoiceTransportHandlers {
     t._talking.remove(id);
     t._partial = '';
     final read = t._overReading.remove(id);
+    final byGate = t._voiced.remove(id);
     // Its own voice through the loudspeaker is nobody's message.
-    final text = read != null && t._isOwn(raw, read, over) ? '' : raw.trim();
+    final own = read != null && t._isOwn(raw, read, over);
+    final text = own ? '' : raw.trim();
+    if (own && byGate && raw.trim().isNotEmpty) t._strike();
     // A yes or a no belongs to the request; nothing said meanwhile becomes a message.
     if (t._status == VoiceTurnsStatus.asking) {
       t._approvals?.utteranceEnded(id, text, incomplete: incomplete);
@@ -1208,17 +1434,19 @@ class _Handlers extends VoiceTransportHandlers {
     }
     t._approvals?.utteranceEnded(id, '');
     final interrupting =
-        t.bargeIn == VoiceTurnsBargeIn.confirmed &&
         t._status == VoiceTurnsStatus.reading &&
-        read != null;
+        read != null &&
+        (t.bargeIn == VoiceTurnsBargeIn.confirmed || read.gated);
     if (text.isNotEmpty && t._status != VoiceTurnsStatus.paused) {
-      return t._heard(text, interrupting);
+      t._heard(text, interrupting);
+    } else if (t._status == VoiceTurnsStatus.listening && t._segments.isNotEmpty) {
+      t._startCountdown();
+    } else {
+      t._watchSilence();
+      t._publish();
     }
-    if (t._status == VoiceTurnsStatus.listening && t._segments.isNotEmpty) {
-      return t._startCountdown();
-    }
-    t._watchSilence();
-    t._publish();
+    // After what stops the reading did: it is not turned up on its way out.
+    if (t._gate != null) t._duck();
   }
 
   @override

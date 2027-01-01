@@ -756,6 +756,8 @@ const Map<String, Object> catalogIt = {
       'Senza mani: dopo una pausa, quello che dite va nella chat come messaggio e la risposta viene letta ad alta voce. Durante la lettura e mentre l’assistente lavora, il microfono è chiuso: il tasto di arresto ferma la lettura, poi dite «finisci di leggere».',
   'turns.leadBargeIn':
       'Senza mani: dopo una pausa, quello che dite va nella chat come messaggio e la risposta viene letta ad alta voce. Parlate per interrompere la lettura, poi dite «finisci di leggere». Mentre l’assistente lavora, il microfono è chiuso.',
+  'turns.leadAutoBargeIn':
+      'Senza mani: dopo una pausa, quello che dite va nella chat come messaggio e la risposta viene letta ad alta voce. Parlate per interrompere la lettura dove la vostra voce si può distinguere dalla sua; altrove la ferma il pulsante di stop. Poi dite «finisci di leggere» per sentire il resto. Mentre l’assistente lavora, il microfono è chiuso.',
   'turns.engines': 'Riconoscimento: {recognition} · Voce: {voice}',
   'turns.settings': 'Modifica nelle impostazioni',
   'turns.autopilotWarning': 'Il pilota automatico sarà attivo in questa modalità',
@@ -773,6 +775,7 @@ const Map<String, Object> catalogIt = {
   'turns.hintAsking': 'Oppure premete nella scheda',
   'turns.hintReading': 'Premete stop per interrompere',
   'turns.hintReadingBargeIn': 'Parlate per interrompere',
+  'turns.hintReadingFallback': 'Ha sentito sé stesso. Premete stop per interrompere',
   'turns.hintResumed': 'Ho sentito «finisci di leggere»',
   'turns.problemTranscribe': 'Non ho capito. Ripetete',
   'turns.problemSpeech': 'Non è stato possibile leggere la risposta',

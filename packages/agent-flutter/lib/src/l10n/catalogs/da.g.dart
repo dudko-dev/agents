@@ -694,6 +694,8 @@ const Map<String, Object> catalogDa = {
       'Håndfrit: efter en pause sendes det, du har sagt, til chatten som en besked, og svaret læses højt. Mens det læses op, og mens assistenten arbejder, er mikrofonen lukket: stopknappen afslutter oplæsningen, og sig så “læs færdig”.',
   'turns.leadBargeIn':
       'Håndfrit: efter en pause sendes det, du har sagt, til chatten som en besked, og svaret læses højt. Tal for at afbryde oplæsningen, og sig så “læs færdig”. Mens assistenten arbejder, er mikrofonen lukket.',
+  'turns.leadAutoBargeIn':
+      'Håndfrit: efter en pause sendes det, du har sagt, til chatten som en besked, og svaret læses højt. Tal for at afbryde oplæsningen, hvor din stemme kan skelnes fra dens egen; ellers stopper stopknappen den. Sig så “læs færdig” for at høre resten. Mens assistenten arbejder, er mikrofonen lukket.',
   'turns.engines': 'Genkendelse: {recognition} · Stemme: {voice}',
   'turns.settings': 'Skift i indstillingerne',
   'turns.autopilotWarning': 'Autopiloten er slået til i denne tilstand',
@@ -711,6 +713,7 @@ const Map<String, Object> catalogDa = {
   'turns.hintAsking': 'Eller tryk i kortet',
   'turns.hintReading': 'Tryk på stop for at afbryde',
   'turns.hintReadingBargeIn': 'Tal for at afbryde',
+  'turns.hintReadingFallback': 'Den hørte sig selv. Tryk på stop for at afbryde',
   'turns.hintResumed': 'Hørte “læs færdig”',
   'turns.problemTranscribe': 'Det fik jeg ikke fat i. Sig det igen',
   'turns.problemSpeech': 'Svaret kunne ikke læses op',
