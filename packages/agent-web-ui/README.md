@@ -211,7 +211,7 @@ The contract:
   unsubscribe (React's `useSyncExternalStore` contract).
 - The methods: `run`, `stop`, `stopAll`, `stopChat`, `runRefusal`, `followHiddenChats`, `send`,
   `stopSubagent`, `sendRemote`, `stopRemote`,
-  `sendUndelivered`, `discardUndelivered`, `reset`, `reload`, `loadChat`, `approve`, `deny`,
+  `sendUndelivered`, `discardUndelivered`, `reset`, `reload`, `loadChat`, `setChatLanguage`, `approve`, `deny`,
   `answerQuestion`, `setApprovalMode`, `setThinking`, `setThinkingLevels`, `approveAppToolCall`, `sampleForApp`, `compact`,
   `forgetSkill`, `forgetSession` (clear the memory of one conversation - a deleted chat; once more
   after a run of it under way, unless `{ stillGone }`, asked right before that, says the chat is
@@ -233,13 +233,32 @@ The contract:
 
 Options (`AgentControllerOptions`): `onEvent`, `onRunEvent`, `onRunEnd`, `autoStart`,
 `maxEvents`, `appToolGrants`, `approvals`, `questions`, `followUp`, `watch`, `thinking`,
-`thinkingLevels`, `backgroundRuns`. `onRunEvent(event, run)` is `onEvent`
+`thinkingLevels`, `backgroundRuns`, `appLanguage` (see [a chat's language](#a-chats-language)). `onRunEvent(event, run)` is `onEvent`
 with the run the event is of (`AgentRunInfo`: `runId`, and the `sessionId` the run writes, shown or
 not); `onRunEnd(run, outcome)` is called once a run this controller started is over, however it
 ended (`outcome`: `stopped`, and `error` when it failed), before a follow-up of it begins: keep
 what belongs to one run by `runId` and drop it there.
 `createInitialAgentSnapshot(config, options?)` is the snapshot before any controller exists (a
 first render that must not make one, a server render).
+
+### A chat's language
+
+A chat can speak a language of its own, apart from the app's. The snapshot's `chatLanguage` is it
+(BCP-47), or `'app'` while it has none, and `chatLanguageOf(state)` reads it from a folded state.
+
+- `appLanguage: () => locale` (a controller option) is the app's interface language. A chat that
+  has no language of its own takes it as its first turn begins, and keeps it when the app's
+  changes. Without the option a chat has a language only once one is set.
+- `setChatLanguage(language, sessionId?)` sets one chat's language, from now on (`'app'`: none of
+  its own). The answer being written takes it; what was written keeps its own.
+- Each message keeps the language it was produced in (`ChatMessage.lang`), so it is saved, restored
+  and synced with the chat. A message without one is read aloud as the rest of the screen is.
+- The voice modes of that chat - `createVoiceChat`, `createVoiceTurns` - recognise and speak in it,
+  over their transport's `lang`, from the next utterance on: the chained transport asks at each use,
+  a Gemini Live conversation is resumed on a new connection in a quiet moment, OpenAI Realtime is
+  told by `session.update`. A `lang` given as a function is the host's own rule and is asked as it
+  is: `() => string | undefined`. Reading a message again takes that message's language, as far as
+  its letters allow (a Cyrillic text is not given to an English voice).
 
 ### Several chats at once
 
@@ -623,7 +642,7 @@ rest is still being written.
 | `transcribe` | - | the same function `createRecordingRecognizer` takes |
 | `respond(text, { source, signal })` | - | the answer, as an `AsyncIterable<string>` of Markdown. Yield nothing to stay silent. `signal` is aborted when the answer is stopped |
 | `synthesize` or `speak` | - | text-to-speech (the function `createAudioSpeaker` takes), or a voice that plays by itself: `createBrowserSpeaker()` |
-| `lang` | - | a hint for recognition, and the voice's language for text in its script |
+| `lang` | - | a hint for recognition, and the voice's language for text in its script; a function is asked at each use ([a chat's language](#a-chats-language)) |
 | `bargeInMs` | 300 | speech this long over the agent stops it. Shorter speech over it ("uh-huh") is ignored, also across the end of a sentence |
 | `bargeInVoicedMs` | 100 | of that, this much must have the tone of a voice (`VoiceFrame.voiced`, from the built-in detector), so that a breath does not stop it; loud sound without it stops the agent only when the recognizer finds words in it. 0, or a detector that does not tell: loudness alone |
 | `fadeOutMs` | 150 | a sentence spoken over [dies away](#spoken-over) over this long |

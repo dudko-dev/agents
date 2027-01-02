@@ -41,7 +41,7 @@ import { resumeOffset } from './read-position.js'
 import type { TranscribeAudio } from './recognizer.js'
 import { approvalReplyQuestion } from './reply-question.js'
 import { VOICE_FADE_OUT_MS } from './fade.js'
-import { speakableText } from './speak.js'
+import { langOfChat, speakableText, type SpokenLang } from './speak.js'
 import type { SpeechQueueOptions } from './speech-queue.js'
 import type { VoiceTransportHandlers } from './transport.js'
 
@@ -209,8 +209,8 @@ export interface VoiceTurnsOptions
   /** The microphone (`createBrowserVoiceDetector` and its `record`); `partials` for live words. */
   input: VoiceInput
   transcribe: TranscribeAudio
-  /** The person's language (BCP-47). */
-  lang?: string
+  /** The person's language (BCP-47); a function is asked at each use (a chat's may change). */
+  lang?: SpokenLang
   endpointer?: EndpointerOptions
   openingGuardMs?: number
   /**
@@ -850,7 +850,8 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
       if (reading !== mine) return
     }
     chat.markHeard?.(messageId, undefined)
-    marked = over.say(text).then((result) => {
+    const written = message.lang ? { lang: message.lang } : undefined
+    marked = over.say(text, written).then((result) => {
       // Where it stopped is kept, whatever stopped it.
       if (!result.completed)
         chat.markHeard?.(messageId, resumeOffset(message.content, from + result.spoken.length), id)
@@ -1397,7 +1398,7 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
         },
         transcribe: options.transcribe,
         respond: async function* () {},
-        lang: options.lang,
+        lang: langOfChat(options.lang, () => chat.getSnapshot().chatLanguage),
         endpointer: { ...TURN_ENDPOINTER, ...options.endpointer },
         openingGuardMs: options.openingGuardMs,
         bargeInMs: options.bargeInMs,

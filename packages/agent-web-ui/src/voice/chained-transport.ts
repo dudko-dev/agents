@@ -10,7 +10,7 @@ import type { TranscribeAudio } from './recognizer.js'
 import { createOpeningGuard, OPENING_GUARD_MS } from './opening.js'
 import { MicError, startRecording, type RecordedAudio, type Recording } from './record.js'
 import { createSentenceSegmenter } from './sentences.js'
-import { languageOfText, speakableText } from './speak.js'
+import { languageOfText, speakableText, spokenLang, type SpokenLang } from './speak.js'
 import {
   BARGE_IN_MS,
   createSpeechQueue,
@@ -67,8 +67,11 @@ export interface ChainedTransportOptions extends Pick<
     text: string,
     context: { source: VoiceSource; signal: AbortSignal },
   ) => AsyncIterable<string>
-  /** The person's language (BCP-47): a hint for recognition, and the voice for texts in its script. */
-  lang?: string
+  /**
+   * The person's language (BCP-47): a hint for recognition, and the voice for texts in its script.
+   * A function is asked at each use.
+   */
+  lang?: SpokenLang
   /**
    * What stops what is being said when somebody speaks over it: their sound, once it is long enough
    * (`'sound'`, the default), or nothing by itself (`'words'`): every utterance over it is written
@@ -184,7 +187,7 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
 
   const listen = (handlers: VoiceTransportHandlers, echoGuardMs: number) => {
     const closing = new AbortController()
-    const lang = options.lang ?? ''
+    const lang = () => spokenLang(options.lang) ?? ''
     /** Utterances under way, of anybody. */
     const talking = new Set<string>()
     let ids = 0
@@ -218,9 +221,10 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
       },
     })
 
-    const optionsOf = (text: string): EnqueueOptions => ({
+    // `written`: the language the text was written in, where known.
+    const optionsOf = (text: string, written?: string): EnqueueOptions => ({
       speech: speakableText(text),
-      lang: languageOfText(text, [options.lang]),
+      lang: languageOfText(text, [written, lang()]),
     })
 
     // ── answers ──
@@ -396,7 +400,9 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
         try {
           const recorded = await audio
           if (recorded && !closed() && recorded.blob.size > 0)
-            text = (await options.transcribe(recorded, { lang, signal: closing.signal })).trim()
+            text = (
+              await options.transcribe(recorded, { lang: lang(), signal: closing.signal })
+            ).trim()
         } catch (err) {
           if (!closed()) handlers.onError(err, { fatal: false, utterance: id })
           text = ''
@@ -595,10 +601,10 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
         } else waiting.push(utterance)
         nextTurn()
       },
-      async say(text: string) {
+      async say(text: string, said?: { lang?: string }) {
         const segmenter = createSentenceSegmenter()
         const items = [...segmenter.push(text), ...segmenter.flush()].map((s) =>
-          queue.enqueue(s, optionsOf(s)),
+          queue.enqueue(s, optionsOf(s, said?.lang)),
         )
         await Promise.all(items.map((i) => i.done))
         return spokenOf(items)
@@ -606,7 +612,7 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
       async ask(text: string, { signal, onStart }: { signal: AbortSignal; onStart: () => void }) {
         // The text as it is, not `speakableText`: a question must not lose a word of its action.
         const item = queue.enqueue(text, {
-          lang: languageOfText(text, [options.lang]),
+          lang: languageOfText(text, [lang()]),
           urgent: true,
           interruptible: false,
           onStart,
@@ -679,7 +685,7 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
       session = undefined
     },
     respond: (utterance) => running().respond(utterance),
-    say: (text) => running().say(text),
+    say: (text, said) => running().say(text, said),
     ask: (text, context) => running().ask(text, context),
     hold: (on) => session?.hold(on),
     mute: (on) => running().mute(on),

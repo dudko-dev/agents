@@ -41,6 +41,7 @@ const fakeChat = () => {
     pendingApprovals: [] as Record<string, any>[],
     pendingQuestions: [] as Record<string, any>[],
     approvalMode: 'autopilot' as string,
+    chatLanguage: 'app' as string,
   }
   const runs: { text: string; options: Record<string, any> }[] = []
   const approved: string[] = []
@@ -283,6 +284,63 @@ const toReading = async (h: Awaited<ReturnType<typeof setup>>, request = 'Sum up
   await h.feed(false, 200)
   assert.equal(h.status(), 'reading')
 }
+
+describe('the chat’s language', () => {
+  test('a clip is recognised and the answer read with the chat’s own, from the next one', async () => {
+    const asked: string[] = []
+    const read: string[] = []
+    const h = await setup({
+      lang: 'en-US',
+      transcribe: async (recorded, { lang }) => {
+        asked.push(lang)
+        return recorded.blob.text()
+      },
+      synthesize: async (text, { lang }) => {
+        read.push(lang ?? '')
+        return new Blob([text])
+      },
+    })
+    await toReading(h, 'а завтра')
+    await h.listenOut()
+    h.state.chatLanguage = 'ru-RU'
+    await h.clock.advance(1000)
+    await h.feed(false, 200)
+    await toReading(h, 'а завтра')
+    assert.deepEqual(asked, ['en-US', 'ru-RU'])
+    assert.ok(read.length >= 2, String(read))
+    // The answer is in English (its letters say so): an English voice either way.
+    assert.equal(read[0], 'en-US')
+  })
+
+  test('an earlier answer is read in the language it was written in, not the chat’s new one', async () => {
+    const read: string[] = []
+    const h = await setup({
+      lang: 'en-US',
+      synthesize: async (text, { lang }) => {
+        read.push(lang ?? '')
+        return new Blob([text])
+      },
+    })
+    await toReading(h)
+    await h.listenOut()
+    const answer = h.last()
+    answer.lang = 'es-ES'
+    h.state.chatLanguage = 'de-DE'
+    await h.clock.advance(1000)
+    read.length = 0
+    h.turns.read(answer.id)
+    await settled()
+    assert.equal(read[0], 'es-ES')
+    await h.listenOut()
+    // A message without one is read as the chat speaks now.
+    delete h.last().lang
+    await h.clock.advance(1000)
+    read.length = 0
+    h.turns.read(answer.id)
+    await settled()
+    assert.equal(read[0], 'de-DE')
+  })
+})
 
 describe('a microphone that does not answer', () => {
   for (const bargeIn of ['confirmed', 'instant'] as const)

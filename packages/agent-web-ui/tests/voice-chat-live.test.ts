@@ -756,3 +756,21 @@ test('the model’s voice spoken over in a chat dies away; memory keeps what was
   )
   await h.voice.stop()
 })
+
+test('the live model is told the chat’s own language, and a change of it mid-talk', async () => {
+  const c = await chatOf()
+  assert.equal(c.chat.setChatLanguage('es-ES'), true)
+  const h = await liveChat(c)
+  assert.deepEqual(h.socket().setup.inputAudioTranscription, { languageCodes: ['es-ES'] })
+  c.chat.setChatLanguage('de-DE')
+  await h.flush(500)
+  const second = h.live.sockets[1]
+  assert.deepEqual(second.setup.inputAudioTranscription, { languageCodes: ['de-DE'] })
+  assert.equal(second.setup.generationConfig.speechConfig.languageCode, 'de-DE')
+  // Back to the app's: the conversation's own `lang` again.
+  c.chat.setChatLanguage('app')
+  await h.flush(500)
+  assert.deepEqual(h.live.sockets[2].setup.inputAudioTranscription, { languageCodes: ['en-US'] })
+  h.voice.dispose()
+  c.chat.dispose()
+})

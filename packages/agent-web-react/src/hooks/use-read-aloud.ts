@@ -13,7 +13,8 @@ export interface UseReadAloudReturn {
    */
   failed: { id: string; message?: string } | undefined
   /** Read `text` as `id`: whatever else was being read stops first - one at a time. */
-  start: (id: string, text: string) => void
+  /** `lang`: the language the text was written in, where known (`ChatMessage.lang`). */
+  start: (id: string, text: string, lang?: string) => void
   pause: () => void
   resume: () => void
   stop: () => void
@@ -45,7 +46,7 @@ export const useReadAloud = (speak: SpeakText | undefined, lang?: string): UseRe
   }, [])
 
   const start = useCallback(
-    (id: string, text: string) => {
+    (id: string, text: string, written?: string) => {
       if (!speak) return
       stop()
       setFailed(undefined)
@@ -56,8 +57,9 @@ export const useReadAloud = (speak: SpeakText | undefined, lang?: string): UseRe
       let handle: SpeechPlayback
       try {
         handle = speak(text, {
-          // The TEXT's language: a Russian answer in an English interface is read in Russian.
-          lang: languageOfText(text, [langRef.current, ...browserLanguages()]),
+          // The TEXT's language: a Russian answer in an English interface is read in Russian. The
+          // one it was written in comes first, among those of its script.
+          lang: languageOfText(text, [written, langRef.current, ...browserLanguages()]),
           onState: (s) => {
             if (playback.current === mine) setState(s)
           },

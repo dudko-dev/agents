@@ -96,6 +96,14 @@ export interface ChatMessage {
   unheard?: true
   /** The person's words of this message were recognized from their voice (voice turn by turn). */
   byVoice?: true
+  /**
+   * The chat's language when this message was produced (BCP-47): what reading it aloud speaks it
+   * in, where the language's script is the text's. Absent where the chat had none to tell (no
+   * `appLanguage`, none set) and on chats saved without it.
+   */
+  lang?: string
+  /** The chat speaks this from the next message on: its language was changed after this one. */
+  nextLang?: string
   /** Reading this answer aloud was stopped here, an offset into `content`: "Finish reading". */
   heardUpTo?: number
   /** User turn: what was attached (images, files). */
@@ -739,6 +747,8 @@ export interface ReplanState {
  * only from events, so the reducer is deterministic and testable without React.
  */
 export interface AgentUiState {
+  /** The language set for a chat that has no message to keep it yet (`chatLanguageOf`). */
+  language?: string
   status: AgentStatus
   /** The goal of the current / most recent run. */
   goal?: string

@@ -46,7 +46,12 @@ export interface VoiceTransport {
    */
   respond(utterance: { id?: string; text: string; source: VoiceSource }): void
   /** Say a text of the host's, after what is being said, never over the person. */
-  say(text: string): Promise<SpokenText>
+  say(text: string, options?: { lang?: string }): Promise<SpokenText>
+  /**
+   * The conversation's language changed (`lang` gives another one now): a model that was told it
+   * once is told again, without losing the conversation. A transport that asks at each use has none.
+   */
+  languageChanged?(): void
   /**
    * Say a question for approval: before anything else that waits, never over the person, and not
    * to be spoken over. `completed` only when it was said to its end.

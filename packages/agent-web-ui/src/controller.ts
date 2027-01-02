@@ -64,6 +64,7 @@ import {
   lessonsOf,
   pendingApprovalsOf,
   type AgentAction,
+  chatLanguageOf,
 } from './state.js'
 import type { AgentUiState, ApprovalView, ChatAttachment, ChatMessage } from './types.js'
 import { agentCoreIfLoaded, loadAgentCore, type AgentCoreModule } from './core-later.js'
@@ -122,6 +123,12 @@ export interface AgentControllerOptions {
   autoStart?: boolean
   /** Cap the retained raw event log length (default 200; 0 = unbounded). */
   maxEvents?: number
+  /**
+   * The app's interface language (BCP-47), asked as each turn begins: what a chat that has none of
+   * its own speaks, and what its messages keep (`ChatMessage.lang`). Without it a chat has a
+   * language only once one is set (`setChatLanguage`).
+   */
+  appLanguage?: () => string | undefined
   /**
    * Where "Always allow" given to an MCP App's tool is kept (the core's `appGrantKey`: the
    * server's identity on its connection, the tool, the app's resource): handed to the core's
@@ -341,6 +348,8 @@ export interface AgentControllerUpdate {
 export interface AgentControllerSnapshot extends AgentUiState {
   /** The memory session runs use (config.sessionId until switched). */
   sessionId: string
+  /** The language of the chat shown (BCP-47), or `'app'`: it has none of its own. */
+  chatLanguage: string
   /** This tab's run, or the conversation's run in another tab followed here. */
   isRunning: boolean
   /** The agent is built and nothing runs (here or, for this conversation, in another tab). */
@@ -599,6 +608,13 @@ export interface AgentController extends AgentControllerActions {
    */
   showSpoken: (messageId: string, spoken: string, sessionId?: string) => void
   /**
+   * The language a chat speaks (BCP-47, or `'app'`: the app's), from now on: what recognition
+   * and reading aloud are to use. That chat's alone - the app's and other chats' stay. The answer
+   * being written takes it, what was written keeps its own. `sessionId`: the chat (default: the
+   * one shown). `false`: not a language tag, or disposed.
+   */
+  setChatLanguage: (language: string, sessionId?: string) => boolean
+  /**
    * Reading this answer aloud was stopped at `offset` of its text, or (`undefined`) no longer is:
    * the message shows it (`ChatMessage.heardUpTo`), and the run after it is told how far the
    * person heard. `sessionId`: the chat the message is of (default: the one shown).
@@ -752,6 +768,7 @@ const snapshotOf = (
     thinking: extra.thinking,
     thinkingLevels: extra.thinkingLevels,
     sessionId: extra.sessionId,
+    chatLanguage: chatLanguageOf(state) ?? 'app',
     chats: extra.chats,
     backgroundRuns: extra.backgroundRuns,
   })
@@ -1316,6 +1333,20 @@ export const createAgentController = (
     else unshown.set(session, [...(unshown.get(session) ?? []), action])
   }
 
+  const setChatLanguage = (language: string, of: string = shown.sessionId): boolean => {
+    if (disposed) return false
+    if (language !== 'app' && !/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(language)) return false
+    const lang = language === 'app' ? options.appLanguage?.() : language
+    landIn(of, { type: 'chat-language', lang })
+    return true
+  }
+
+  // The language of a turn that begins in the chat of `lane`.
+  const languageFor = (state: AgentUiState): { lang?: string } => {
+    const lang = chatLanguageOf(state) ?? options.appLanguage?.()
+    return lang ? { lang } : {}
+  }
+
   const record = (exchange: ChatExchange, of: string = shown.sessionId): boolean => {
     const user = exchange.user?.trim() ?? ''
     const assistant = exchange.assistant?.trim() ?? ''
@@ -1329,7 +1360,12 @@ export const createAgentController = (
       for (let busy = runs(); busy.length; busy = runs()) await Promise.allSettled(busy)
       // Cleared or deleted meanwhile (`reset`, `forgetSession`).
       if ((cleared.get(of) ?? 0) !== generation) return
-      if (!exchange.unseen) landIn(of, { type: 'exchange', user, assistant, at })
+      if (!exchange.unseen) {
+        const lane =
+          of === shown.sessionId ? shown : [...lanes].find((l) => l.sessionId === of && !l.detached)
+        const language = lane ? languageFor(lane.state) : {}
+        landIn(of, { type: 'exchange', user, assistant, at, ...language })
+      }
       const memory = config.memory
       if (!memory) return
       // Only the runner writes a "[done: ...]": a model's look-alike is made harmless.
@@ -1466,6 +1502,7 @@ export const createAgentController = (
         ...(runId ? { runId } : {}),
         ...(runOptions?.attachments?.length ? { attachments: runOptions.attachments } : {}),
         ...(runOptions?.byVoice ? { byVoice: true } : {}),
+        ...languageFor(lane.state),
       })
     }
     let over = () => {}
@@ -1513,6 +1550,7 @@ export const createAgentController = (
             ? { attachments: runOptions.attachments }
             : {}),
           ...(start && runOptions?.byVoice ? { byVoice: true } : {}),
+          ...(start ? languageFor(lane.state) : {}),
         })
         try {
           options.onEvent?.(event)
@@ -2157,6 +2195,7 @@ export const createAgentController = (
     record,
     showSpoken,
     markHeard,
+    setChatLanguage,
     taskHost,
   }
 }

@@ -23,7 +23,12 @@
 // error - nothing of such a server is folded or sent again. A server that names none is taken
 // as version 1 (the gateways before the header).
 import type { AgentEvent, AskUserAnswer, IUsage, RunResult } from '@dudko.dev/agent-web'
-import { agentStateReducer, createInitialAgentState, type AgentAction } from './state.js'
+import {
+  agentStateReducer,
+  createInitialAgentState,
+  type AgentAction,
+  chatLanguageOf,
+} from './state.js'
 import type { AgentUiState } from './types.js'
 import { errMessage } from './util.js'
 import {
@@ -345,6 +350,7 @@ const snapshotOf = (
       .map((a) => (a.siteWrite ? { ...a, siteWrite: { ...a.siteWrite, once: true as const } } : a)),
     // The model's questions (`ask_user`): its turn parks on them; `answerQuestion` posts the answer.
     pendingQuestions: pendingQuestionsOf(state, answering),
+    chatLanguage: chatLanguageOf(state) ?? 'app',
     // The server's policy decides; a view hides the switch for a remote agent.
     approvalMode: 'ask-writes' as const,
     thinking: thinking.current,
@@ -1166,5 +1172,12 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     showSpoken: () => {},
     // On the view alone: the server's agent is not told how far was heard.
     markHeard: (id, offset) => apply({ type: 'heard', id, offset }),
+    // On the view alone, as `markHeard`: the server's agent is not told of it.
+    setChatLanguage: (language) => {
+      if (disposed || (language !== 'app' && !/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(language)))
+        return false
+      apply({ type: 'chat-language', lang: language === 'app' ? undefined : language })
+      return true
+    },
   }
 }

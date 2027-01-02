@@ -3,6 +3,7 @@
 ### :tada: Enhancements
 - `useVoiceTurns({ bargeIn: 'auto' })`: the start dialog and the face say that the person's voice stops a reading and that the request is said after (`turns.leadAutoBargeIn`, `turns.hintReadingStop`), that it is not listening yet just after a reading (`turns.settling`, `turns.hintSettling`), and when the mode gave that up for the session (`turns.hintReadingFallback`)
 - The face says when the person's voice cannot stop a reading here (`turns.hintReadingNoVoice`)
+- `useAgent().setChatLanguage`; Listen and "Finish reading" speak a message in the language it was written in (`ChatMessage.lang`)
 
 # 1.17.0 / 2027-01-01
 

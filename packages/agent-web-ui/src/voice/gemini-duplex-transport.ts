@@ -1,3 +1,4 @@
+import { spokenLang, type SpokenLang } from './speak.js'
 import type { VoiceSource } from './approvals.js'
 import { CHARACTER, createClipPlayer, newClip, OUT, wordsUpTo, type Clip } from './clip-player.js'
 import { cutNote } from './cut-note.js'
@@ -51,8 +52,11 @@ export interface GeminiDuplexTransportOptions extends GeminiLiveAudioOptions {
    * `interaction`, the body of `POST /v1beta/interactions`.
    */
   credentials: (interaction: Record<string, unknown>) => Promise<GeminiDuplexCredential>
-  /** The conversation's language, BCP-47 ("en-US"). The model is made for English. */
-  lang: string
+  /**
+   * The conversation's language, BCP-47 ("en-US"). The model is made for English. A function is
+   * asked at each connection.
+   */
+  lang: SpokenLang
   /** Default `gemini-live-duplex-1`. */
   model?: string
   /** One of Google's prebuilt voices (default `Fola`). */
@@ -265,6 +269,7 @@ export const createGeminiDuplexTransport = (
   const LiveSocket =
     options.WebSocket ?? (globalThis.WebSocket as unknown as DuplexConnectionDeps['WebSocket'])
 
+  const langNow = () => spokenLang(options.lang) ?? 'en-US'
   const interactionOf = (history: readonly { role: 'user' | 'model'; text: string }[]) => ({
     model: options.model ?? GEMINI_DUPLEX_MODEL,
     // Google keeps nothing of it; the only value it takes.
@@ -272,7 +277,7 @@ export const createGeminiDuplexTransport = (
     ...(options.instructions && { system_instruction: options.instructions }),
     generation_config: {
       ...(options.thinkingLevel && { thinking_level: options.thinkingLevel }),
-      speech_config: [{ voice: options.voice ?? 'Fola', language: options.lang }],
+      speech_config: [{ voice: options.voice ?? 'Fola', language: langNow() }],
       audio_config: { input_stream: `audio/pcm;rate=${IN * 1000}` },
     },
     ...(options.functions?.length && {
@@ -379,7 +384,7 @@ export const createGeminiDuplexTransport = (
       player,
       audio,
       closed: () => closed,
-      lang: options.lang,
+      lang: langNow(),
       synthesize: options.synthesize,
       read: (text, _question, output) => {
         const deps = liveDeps()
@@ -397,7 +402,7 @@ export const createGeminiDuplexTransport = (
             generationConfig: {
               responseModalities: ['AUDIO'],
               speechConfig: {
-                languageCode: options.lang,
+                languageCode: langNow(),
                 ...(voice && { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } }),
               },
             },
@@ -832,7 +837,7 @@ export const createGeminiDuplexTransport = (
       let played = false
       const transport = createGeminiLiveTransport({
         credentials: deps.credentials,
-        lang: options.lang,
+        lang: langNow(),
         model: options.questions?.model,
         voice,
         source,

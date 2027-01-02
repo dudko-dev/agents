@@ -2049,3 +2049,26 @@ test('an answer heard to its end is told nothing of', async () => {
   assert.deepEqual(toldUnheard(t.socket().messages), [])
   t.session.dispose()
 })
+
+test('the chat’s language changes: told to a new connection in a quiet moment', async () => {
+  let lang = 'ru-RU'
+  const t = setup({ lang: () => lang })
+  await t.start()
+  assert.deepEqual(t.socket().setup.inputAudioTranscription, { languageCodes: ['ru-RU'] })
+  await t.ask('?')
+  t.socket().speak('Ответ.', 500)
+  lang = 'en-US'
+  t.session.languageChanged()
+  assert.equal(t.live.sockets.length, 1, 'not in the middle of an answer')
+  t.socket().done()
+  await t.clock.advance(500)
+  const second = t.live.sockets[1]
+  assert.deepEqual(second.setup.inputAudioTranscription, { languageCodes: ['en-US'] })
+  assert.equal(second.setup.generationConfig.speechConfig.languageCode, 'en-US')
+  assert.deepEqual(second.setup.sessionResumption, { handle: 'handle-1' }, 'the same talk')
+  // Nothing of the language changed: the connection is left as it is.
+  t.session.languageChanged()
+  await t.clock.advance(1000)
+  assert.equal(t.live.sockets.length, 2)
+  assert.equal(t.of('error').length, 0)
+})
