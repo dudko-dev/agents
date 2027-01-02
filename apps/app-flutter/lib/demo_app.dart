@@ -5623,13 +5623,9 @@ class DemoAppState extends State<DemoApp> {
     SpeakerCheck speaker,
   ) {
     final player = _readingPlayer(speaker);
-    // The loudspeaker for samples takes WAV, and so does "Smart" interruption, which compares the
-    // microphone with the reading's samples.
+    // The loudspeaker for samples takes WAV.
     final synthesize = _talkReading?.engine == 'provider'
-        ? _talkSynthesize(
-            onProblem,
-            wav: _deps.talkOutput != null || _settings.voiceTurnsBargeInMode == 'auto',
-          )
+        ? _talkSynthesize(onProblem, wav: _deps.talkOutput != null)
         : null;
     return (
       input: turnsInput(

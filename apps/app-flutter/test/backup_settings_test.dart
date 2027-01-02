@@ -380,18 +380,24 @@ void main() {
       }
     });
 
-    test('a web backup’s barge-in choice wins over its switch', () async {
-      // "Smart" is written with the switch off, which alone would say "Off".
-      for (final (choice, stored) in [('auto', false), ('off', true)]) {
+    // Each written with a switch that alone would say otherwise; `auto` is not offered here. A
+    // test each: a restore takes a while.
+    for (final (choice, stored, kept) in [
+      ('auto', false, 'off'),
+      ('auto', true, 'off'),
+      ('off', true, 'off'),
+      ('confirmed', false, 'confirmed'),
+    ]) {
+      test('a web backup’s barge-in $choice wins over a switch that is $stored', () async {
         final here = await _restoreWeb(
           (set) => set
             ..['voiceTurnsBargeInMode'] = choice
             ..['voiceTurnsBargeIn'] = stored,
         );
-        expect(here.set['voiceTurnsBargeInMode'] ?? 'off', choice);
-        expect(here.set['voiceTurnsBargeIn'] ?? false, isFalse, reason: choice);
-      }
-    });
+        expect(here.set['voiceTurnsBargeInMode'] ?? 'off', kept);
+        expect(here.set['voiceTurnsBargeIn'] ?? false, kept == 'confirmed');
+      });
+    }
 
     test('every setting of the web app is carried or said not to be', () async {
       final web = _webSettings();
