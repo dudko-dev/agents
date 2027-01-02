@@ -408,14 +408,14 @@ export const createVoice = (deps: VoiceDeps) => {
   }
 
   // ---- "Was this said to the assistant?": asked of the host's model.
-  const deciding = new Map<string, (choice: string | undefined) => void>()
+  const deciding = new Map<string, { resolve: (choice: string | undefined) => void }>()
   const decide: VoiceChatController['decide'] = (question, options) =>
     new Promise((resolve) => {
       const id = nextId('decide')
       const done = (choice: string | undefined) => {
         if (deciding.delete(id)) resolve(choice)
       }
-      deciding.set(id, done)
+      deciding.set(id, { resolve: done })
       options?.signal?.addEventListener(
         'abort',
         () => {
@@ -577,7 +577,7 @@ export const createVoice = (deps: VoiceDeps) => {
           link.state(message)
           return true
         case 'voice-decided':
-          deciding.get(message.id)?.(message.choice)
+          deciding.get(message.id)?.resolve(message.choice)
           return true
         case 'transcript': {
           const waiting = hearing.get(message.id)
