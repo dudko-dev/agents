@@ -41,7 +41,7 @@ test('npm build: imports only the ui package (React bundled; the core through th
   for (const spec of all)
     assert.match(
       spec,
-      /^@dudko\.dev\/agent-web(-ui(\/(locales|markdown|mcp-app|controller|zip))?)?$/,
+      /^@dudko\.dev\/agent-web(-ui(\/(locales|markdown|mcp-app|controller|zip|voice-session))?)?$/,
       spec,
     )
   // The core is not named here at all: what the chat needs of it at run time is the ui package's
@@ -122,4 +122,34 @@ test('sizes (printed for the README; a bound so growth is noticed)', () => {
   const gz = gzipSync(readFileSync(new URL(entry, dist))).length
   console.log(`${entry}: ${(bytes / 1024).toFixed(0)} KiB min, ${(gz / 1024).toFixed(0)} KiB gzip`)
   assert.ok(gz < 400 * 1024, `the browser entry grew to ${gz} bytes gzip`)
+})
+
+test('voice is a chunk of its own: a chat without the `voice` property loads none of it', () => {
+  for (const dir of ['', 'browser/']) {
+    const files = chatFiles(dir)
+    const layers = files.filter((f) => /(^|\/)voice-layer-[A-Z0-9]+\.js$/.test(f))
+    assert.equal(layers.length, 1, `${dir}: ${layers.join(', ')}`)
+    const layer = layers[0]!
+    const name = layer.slice(dir.length)
+    // Named by a dynamic import only, never a static one.
+    const users = files.filter((f) => f !== layer && read(f).includes(name))
+    assert.ok(users.length > 0, `${dir}: nothing loads ${name}`)
+    for (const f of users) {
+      const code = read(f)
+      assert.ok(
+        new RegExp(`import\\(\\s*["']\\./${name.replace('.', '\\.')}["']\\s*\\)`).test(code),
+        `${f} loads it`,
+      )
+      assert.ok(
+        !new RegExp(`from\\s*["']\\./${name.replace('.', '\\.')}["']`).test(code),
+        `${f} imports it statically`,
+      )
+    }
+    // The voice engine (the ui package's `./voice-session`) is imported by that chunk alone.
+    if (dir === '') {
+      assert.ok(importsOf(read(layer)).includes('@dudko.dev/agent-web-ui/voice-session'))
+      for (const f of files.filter((f) => f !== layer))
+        assert.ok(!importsOf(read(f)).includes('@dudko.dev/agent-web-ui/voice-session'), f)
+    }
+  }
 })

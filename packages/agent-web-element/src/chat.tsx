@@ -4,7 +4,7 @@
  * here: what this adds is the page's nodes in the chat (slots, a tool card), the element's events,
  * and the controller handed back to the element (`el.run()`, `el.agent`).
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import type { AgentEvent, BrowserAgentConfig, RunResult } from '@dudko.dev/agent-web'
 import type {
@@ -20,6 +20,8 @@ import {
   useAgentContext,
   type RemoteAgentHeaders,
   type AgentChatProps,
+  type AgentChatTurns,
+  type AgentChatVoice,
   type AgentRunInfo,
   type AgentRunOutcome,
   type RunGoalOptions,
@@ -36,6 +38,7 @@ import {
   type MessageDetail,
   type RunEndDetail,
 } from './events.js'
+import type { ElementVoice, VoiceLayerProps } from './voice-layer.js'
 
 /** Content a page gives the chat: a DOM node of its own, or text. Never HTML. */
 export type HostContent = Node | string | null | undefined
@@ -85,6 +88,11 @@ export interface ElementChatProps {
   emptyState: HostContent
   slots: Map<SlotName, Node[]>
   renderToolCard?: (call: ToolCallView, message: ChatMessage) => HostContent
+  /**
+   * Voice (the element's `voice` property): turn by turn and / or a conversation, on engines the
+   * page makes. Its code is a chunk loaded only when this is set.
+   */
+  voice?: ElementVoice
   emit: (name: AgentEventName, detail: unknown) => void
   onController: (controller: UseAgentReturn | undefined) => void
   /**
@@ -208,6 +216,7 @@ const ElementChatInner = ({
   emit,
   onController,
   chat,
+  voice,
   ownRuns,
 }: ElementChatProps & { ownRuns: RefObject<Map<string, number>> }) => {
   const agent = useAgentContext()
@@ -356,16 +365,49 @@ const ElementChatInner = ({
     [renderToolCard],
   )
 
+  // Voice: the layer is loaded when the page first asks for it; what it makes is handed to the
+  // chat, which is never remounted for it.
+  const [Layer, setLayer] = useState<((props: VoiceLayerProps) => ReactNode) | undefined>()
+  const [voiceTurns, setVoiceTurns] = useState<AgentChatTurns>()
+  const [talk, setTalk] = useState<AgentChatVoice>()
+  const wantsVoice = Boolean(voice?.turns || voice?.conversation)
+  useEffect(() => {
+    if (!wantsVoice || Layer) return
+    let live = true
+    void import('./voice-layer.js').then(
+      (m) => {
+        if (live) setLayer(() => m.VoiceLayer)
+      },
+      () => {},
+    )
+    return () => {
+      live = false
+    }
+  }, [wantsVoice, Layer])
+
   return (
-    <AgentChat
-      {...(chatProps as Partial<AgentChatProps>)}
-      controller={controller}
-      {...(labels ? { labels } : {})}
-      {...(empty !== undefined ? { emptyState: empty } : {})}
-      {...(Object.keys(chatSlots).length ? { slots: chatSlots } : {})}
-      {...(toolCard ? { renderToolCard: toolCard } : {})}
-      {...(chat ? { chatId: chat.id, onChatChange: chat.onChange } : {})}
-    />
+    <>
+      <AgentChat
+        {...(chatProps as Partial<AgentChatProps>)}
+        controller={controller}
+        {...(labels ? { labels } : {})}
+        {...(empty !== undefined ? { emptyState: empty } : {})}
+        {...(Object.keys(chatSlots).length ? { slots: chatSlots } : {})}
+        {...(toolCard ? { renderToolCard: toolCard } : {})}
+        {...(chat ? { chatId: chat.id, onChatChange: chat.onChange } : {})}
+        {...(wantsVoice && voiceTurns ? { voiceTurns } : {})}
+        {...(wantsVoice && talk ? { voice: talk } : {})}
+      />
+      {Layer && voice && wantsVoice && (
+        <Layer
+          voice={voice}
+          agent={controller}
+          {...(labels ? { labels } : {})}
+          onTurns={setVoiceTurns}
+          onVoice={setTalk}
+        />
+      )}
+    </>
   )
 }
 

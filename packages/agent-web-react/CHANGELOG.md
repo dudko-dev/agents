@@ -1,6 +1,7 @@
 # Unreleased
 
 ### :tada: Enhancements
+- `useRemoteAgent()` returns `agentController` (the remote controller), as `useAgent()` does: `<AgentChat>` reads it for what a voice mode marks in the transcript, and a host can drive a voice mode on a chat that runs on a server
 - `useVoiceTurns({ bargeIn: 'auto' })`: the start dialog and the face say that the person's voice stops a reading and that the request is said after (`turns.leadAutoBargeIn`, `turns.hintReadingStop`), that it is not listening yet just after a reading (`turns.settling`, `turns.hintSettling`), and when the mode gave that up for the session (`turns.hintReadingFallback`)
 
 # 1.17.0 / 2027-01-01
