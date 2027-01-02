@@ -2702,6 +2702,10 @@
             },
             "siteWrite": {
               "$ref": "#/$defs/EgressSiteWrite"
+            },
+            "undoable": {
+              "description": "The call can be undone: the run is a task of a board with `undo` and the tool keeps what that takes. Absent: take it as one that cannot be.",
+              "const": true
             }
           }
         }

@@ -453,6 +453,7 @@ export type {
   TaskDispatcherTool,
   TaskReport,
   TaskTrouble,
+  TaskUndoAnswer,
 } from './task-dispatcher.ts'
 // Schedules: what the person asked for later, again, or when a task is over.
 export {
@@ -494,6 +495,28 @@ export type {
   ScheduleView,
 } from './schedules-shared.ts'
 export type { ScheduleWhen } from './schedule-time-shared.ts'
+// Undoing what a background task did.
+export { renderTaskUndo, TASK_UNDO_WORDS, taskUndoQuestion, withUndo } from './task-undo-shared.ts'
+export type {
+  TaskDispatcherUndo,
+  TaskUndoIrreversible,
+  TaskUndoItem,
+  TaskUndone,
+  TaskUndoOptions,
+  TaskUndoPlan,
+  TaskUndoReport,
+  TaskUndoRequest,
+  ToolUndo,
+  UndoableChange,
+  UndoCheck,
+  UndoMade,
+  UndoOutcome,
+  UndoRecord,
+  UndoRoom,
+  UndoSubject,
+  UndoWorkspace,
+} from './task-undo-shared.ts'
+export { toolUndoOf } from './tool-wrap.ts'
 export { TASK_DISPATCHER_NOTE, TASK_DISPATCHER_PROMPT } from './prompts.ts'
 export {
   cleanPageContext,

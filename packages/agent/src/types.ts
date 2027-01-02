@@ -258,6 +258,12 @@ export interface ISkillStore {
   list: () => ISkill[] | Promise<ISkill[]>
   save: (skill: ISkill) => void | Promise<void>
   remove: (name: string) => boolean | Promise<boolean>
+  /**
+   * `remove` takes away only what `save` wrote, and `save` brings a removed lesson back whole. Only
+   * then can the undo of a task take back a lesson that was new in it, or one it forgot (the built-in
+   * stores need not say it). A store whose `remove` takes a whole folder must not.
+   */
+  readonly removesOnlyWhatItSaved?: boolean
 }
 
 export interface ILearningConfig {
@@ -333,6 +339,10 @@ export interface IToolApprovalRequest {
   // body as to the input's. Approve with `remember: true` for "Always" - writes to this host, for
   // the agent's life, and nothing else.
   siteWrite?: EgressSiteWrite
+  // Set when the call can be undone: the run is a task of a board with `undo`, the tool says so
+  // (`withUndo`) and there is room for what it takes. Absent: take it as one that cannot be. If it
+  // no longer can be once you allowed it, the call fails with nothing done.
+  undoable?: true
 }
 
 // What the gate hands `onRequest` beside the request.
@@ -1149,6 +1159,8 @@ type AgentEventBody =
       // See IToolApprovalRequest.siteWrite: a write to a site with access set up - method,
       // address, body and header names.
       siteWrite?: EgressSiteWrite
+      // See IToolApprovalRequest.undoable: the call can be undone.
+      undoable?: true
     }
   // automatic: true for rule / mode / timeout denials nobody decided on.
   // Automatic ALLOWs emit nothing, to keep the stream quiet.

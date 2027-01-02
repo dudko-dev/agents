@@ -334,6 +334,8 @@ export interface IApprovalGateOptions {
   toolCallId?: string
   // The tool's approval summary (withApprovalSummary).
   summarize?: ApprovalSummarizer
+  // Can the call be undone? Asked only when a person is.
+  canUndo?: () => boolean | Promise<boolean>
   // "Always" is remembered under this, not under the tool's name (CallConsent).
   grant?: string
   // What the request says of a write to a site with access set up (CallConsent).
@@ -375,10 +377,13 @@ const mcpSkillsActing = (state: IRunState | undefined): string[] => {
 export interface IApprovalController {
   getMode: () => ToolApprovalMode
   setMode: (mode: ToolApprovalMode) => void
+  // Whether a writing tool of that name is refused by the mode or a rule as things are.
+  denies: (name: string) => boolean
   // Tools approved with remember: true (agent-instance lifetime).
   remembered: Set<string>
-  // Resolves when the call may run; throws ToolDeniedError otherwise.
-  gate: (name: string, input: unknown, opts: IApprovalGateOptions) => Promise<void>
+  // Resolves when the call may run; throws ToolDeniedError otherwise. `undoable`: the person was
+  // told that it can be undone.
+  gate: (name: string, input: unknown, opts: IApprovalGateOptions) => Promise<{ undoable?: true }>
   // What a person allowed of MCP servers' skills for the agent's life (shared by its helpers).
   mcpSkillGrants: McpSkillGrants
   // Ask the person whether an MCP server's skill may enter the model's context (the same
@@ -549,7 +554,11 @@ export const createApprovalController = (
     }
   }
 
-  const gate = async (name: string, input: unknown, opts: IApprovalGateOptions): Promise<void> => {
+  const gate = async (
+    name: string,
+    input: unknown,
+    opts: IApprovalGateOptions,
+  ): Promise<{ undoable?: true }> => {
     const store = runContext.getStore()
     const mcpSkills = opts.codeExecution && !opts.builtIn ? mcpSkillsActing(store?.state) : []
     const grant = opts.builtIn ? undefined : grantOf(store?.state)
@@ -570,7 +579,7 @@ export const createApprovalController = (
     const decision = decideToolPermission(asked)
     // A call the tool refuses anyway is left to it: a question about it would promise it.
     if (decision.permission === 'allow' || (decision.permission === 'ask' && opts.refused)) {
-      return
+      return {}
     }
     // The person said yes to this grant: what only the mode would ask is answered. A rule, a
     // question asked every time, a server's skill, a write with a site's key and a mode that
@@ -583,7 +592,7 @@ export const createApprovalController = (
       // Autopilot would run it: nothing but the mode holds it - a call beyond the grant included.
       decideToolPermission({ ...asked, mode: 'autopilot' }).permission === 'allow'
     ) {
-      return
+      return {}
     }
     const emit: EventHandler = store?.emit ?? deps.fallbackEmit ?? (() => {})
     // persistence.journal: a question has a stable id (its place in the run) and may be on
@@ -624,7 +633,7 @@ export const createApprovalController = (
           : 'no approval handler configured',
         true,
       )
-      return
+      return {}
     }
     const shown = deps.sanitize ? await deps.sanitize(name, input) : input
     const step = store?.currentStep
@@ -644,6 +653,12 @@ export const createApprovalController = (
         summary = undefined
       }
     }
+    let undoable = false
+    try {
+      undoable = (await opts.canUndo?.()) === true
+    } catch {
+      // Not known: it cannot be.
+    }
     // Unlike the summary, part of what is decided: without it the call is not put at all.
     const siteWrite = opts.describeWrite
       ? await shownWrite(name, input, await opts.describeWrite(opts.signal))
@@ -660,6 +675,7 @@ export const createApprovalController = (
       ...(askedByRule ? { rule: askedByRule } : {}),
       ...(beyondGrant ? { beyondGrant } : {}),
       ...(summary ? { summary } : {}),
+      ...(undoable ? { undoable: true as const } : {}),
       ...(siteWrite ? { siteWrite } : {}),
     })
     const request: IToolApprovalRequest = {
@@ -674,6 +690,7 @@ export const createApprovalController = (
       ...(subagent ? { subagent } : {}),
       ...(decision.source === 'mcp-skill' ? { mcpSkills } : {}),
       ...(askedByRule ? { rule: askedByRule } : {}),
+      ...(undoable ? { undoable: true as const } : {}),
       ...(beyondGrant ? { beyondGrant } : {}),
       ...(siteWrite ? { siteWrite } : {}),
     }
@@ -730,7 +747,7 @@ export const createApprovalController = (
           throw err
         }
         deny(`approval handler failed: ${(err as Error)?.message ?? String(err)}`, true)
-        return
+        return {}
       } finally {
         resume?.()
       }
@@ -738,7 +755,7 @@ export const createApprovalController = (
         // Parking needs the journal and a tool call to come back to: elsewhere it is a denial.
         if (!q) {
           deny(`cannot park: ${refusal}`, true)
-          return
+          return {}
         }
         return park(q)
       }
@@ -766,6 +783,7 @@ export const createApprovalController = (
     }
     // From the journal or the resume's answers: to the card of then, not to what is shown now.
     opts.approvedByPerson?.(known !== undefined ? { card: q?.card } : undefined)
+    return undoable ? { undoable: true } : {}
   }
 
   const mcpSkillGrants = createMcpSkillGrants()
@@ -1008,6 +1026,9 @@ export const createApprovalController = (
     askSkill,
     askSite,
     getMode: () => mode,
+    denies: (name) =>
+      decideToolPermission({ name, readOnly: false, mode, rules: config?.rules }).permission ===
+      'deny',
     setMode: (next) => {
       if (!isToolApprovalMode(next)) {
         throw new Error(

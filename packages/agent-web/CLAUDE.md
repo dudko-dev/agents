@@ -136,6 +136,16 @@ behind every decision.
     a page without a record's tasks waits a lease, awake, before it takes a lapsed one (`aboutOthers`). A `guard:` test
   and a mutation check per guard: `packages/agent/tests/schedules.test.ts` (the engine), `tests/schedule-runs.test.ts`
   (real runs, both packages). Dart and Rust have no schedules yet.
+- `src/agent/task-undo-shared.ts` — `createTaskBoard({ undo })`, `TaskBoard.undo`, the
+  dispatcher's `task_undo`: the journal of a task's changes, the report's words and who may ask.
+  A COPY of the Node sibling's `src/task-undo-shared.ts`, byte for byte - change both (its
+  `tests/task-undo.test.ts` compares them and tests the journal). A security boundary: saved
+  versions never leave the journal (no event, log, checkpoint, report); only the task's own changes
+  are put back, and only what is still as it left them; only the person's words start it. The way
+  back of a file is `files/undo.ts` (read under the path's lock, compared by text AND write time).
+  A new tool that changes something on the device should take part (`withUndo`, record BEFORE the
+  change); one that does not is counted as irreversible. `tests/task-undo.test.ts`, every guard
+  mutation-checked. Docs: `docs/capabilities.md` ("Undoing what a task did"), security, design.
 - `config.planning: false` / `run(goal, { planning })` (`agent/runner.ts`, the Node sibling's
   names): no planner call - `directPlan(goal)` is the plan, ONE step marked `direct`
   (`IPlanStep.direct`, set by the runner only, kept in the checkpoint; its description is the

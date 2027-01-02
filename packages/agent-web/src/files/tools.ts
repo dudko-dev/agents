@@ -1,6 +1,8 @@
 import { jsonSchema, tool, type ToolSet } from 'ai'
 import { markReadOnly } from '../tools/approval.js'
-import { toolRunContextOf } from '../tools/wrap.js'
+import { withUndo } from '../agent/task-undo-shared.js'
+import { toolRunContextOf, toolUndoOf } from '../tools/wrap.js'
+import { canUndoFile, changeFile, type FileToolNames, inFileTurn, mountedNames } from './undo.js'
 import { isTextMime, normalizePath, textContentOf, type VirtualFileSystem } from './vfs.js'
 
 export interface FileToolsOptions {
@@ -148,6 +150,12 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
       }),
     ),
   }
+  // What the rules know the tools by: as mounted in the run, else as made here.
+  const namesFor = (undo: unknown): FileToolNames => ({
+    write: `${p}write`,
+    delete: `${p}delete`,
+    ...mountedNames(undo),
+  })
   bind(tools[`${p}list`], { vfs, op: 'list' })
   bind(tools[`${p}read`], { vfs, op: 'read' })
   if (opts.readOnly) return tools
@@ -201,7 +209,8 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
       additionalProperties: false,
     }),
     execute: async ({ path, content, mimeType, append }, options) => {
-      const info = await serialised(path, async () => {
+      const undo = toolUndoOf(options)
+      const write = async () => {
         let body = content
         if (append === true) {
           const before = await vfs.read(path)
@@ -210,8 +219,13 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
           }
           if (before) body = before.content + content
         }
-        return vfs.write(path, body, mimeType ? { mimeType } : {})
-      })
+        return changeFile(vfs, path, body, undo, undefined, namesFor(undo), () =>
+          vfs.write(path, body, mimeType ? { mimeType } : {}),
+        )
+      }
+      const info = await serialised(path, () =>
+        inFileTurn(vfs, path, write, undo, options.abortSignal),
+      )
       // Tell the run what was written (a UI shows it in the turn). Only after the write succeeded.
       const run = toolRunContextOf(options)
       run?.emit({
@@ -233,7 +247,10 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
       additionalProperties: false,
     }),
     execute: async ({ path }, options) => {
-      const deleted = await vfs.delete(path)
+      const undo = toolUndoOf(options)
+      const remove = () =>
+        changeFile(vfs, path, undefined, undo, undefined, namesFor(undo), () => vfs.delete(path))
+      const deleted = await inFileTurn(vfs, path, remove, undo, options.abortSignal)
       const run = toolRunContextOf(options)
       if (deleted) {
         run?.emit({
@@ -247,5 +264,11 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
   })
   bind(tools[`${p}write`], { vfs, op: 'write' })
   bind(tools[`${p}delete`], { vfs, op: 'delete' })
+  withUndo(tools[`${p}write`], (input, room) =>
+    canUndoFile(vfs, input, room, 'write', namesFor(room)),
+  )
+  withUndo(tools[`${p}delete`], (input, room) =>
+    canUndoFile(vfs, input, room, 'delete', namesFor(room)),
+  )
   return tools
 }

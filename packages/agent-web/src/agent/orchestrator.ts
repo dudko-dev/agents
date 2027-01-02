@@ -892,7 +892,7 @@ export interface GraphReviserOptions {
   settings: IResolvedOrchestrator
   untrustedSince: Set<string>
   /** The run's consent gate for `orchestrator.edit` (a write): throws when it is not allowed. */
-  approve: (input: unknown) => Promise<void>
+  approve: (input: unknown) => Promise<unknown>
   addUsage: (usage: IUsage) => void
 }
 

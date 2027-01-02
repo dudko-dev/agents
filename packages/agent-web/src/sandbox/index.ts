@@ -1,4 +1,5 @@
 import { jsonSchema, tool, type Tool, type ToolSet } from 'ai'
+import { withUndo } from '../agent/task-undo-shared.js'
 import { normalizePath } from '../files/vfs.js'
 import { markCodeExecution } from '../tools/approval.js'
 import { toolRunContextOf } from '../tools/wrap.js'
@@ -182,14 +183,20 @@ export const createSandbox = (
       request.hostOps = sandboxHostOps(files)
     }
     const hostCall = files
-      ? createFileHost(files, approve, (file) =>
-          agentRun?.emit({
-            type: 'file.written',
-            path: file.path,
-            mediaType: file.mimeType,
-            bytes: file.size,
-            ...(agentRun.step ? { step: agentRun.step } : {}),
-          }),
+      ? createFileHost(
+          files,
+          // Its writes are recorded below, so one may be called undoable.
+          agentRun?.approveRecorded ?? approve,
+          (file) =>
+            agentRun?.emit({
+              type: 'file.written',
+              path: file.path,
+              mediaType: file.mimeType,
+              bytes: file.size,
+              ...(agentRun.step ? { step: agentRun.step } : {}),
+            }),
+          agentRun?.undo,
+          signal,
         )
       : undefined
     return queue(async () => {
@@ -242,7 +249,9 @@ export const createSandbox = (
   })
   return {
     // It runs code: asked whenever the run acts on an MCP server's skill (tools/approval.ts).
-    tools: { [RUN_JS_TOOL]: markCodeExecution(runJs) },
+    // What it does to the workspace it records itself, and it can do nothing else; as a whole it is
+    // never said to be one that can be undone, for what it will write is not known.
+    tools: { [RUN_JS_TOOL]: withUndo(markCodeExecution(runJs), () => false) },
     notes: {
       planner: SANDBOX_PLANNER_NOTE,
       executor: sandboxPromptNote(Boolean(files)),

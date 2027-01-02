@@ -300,6 +300,8 @@ type AgentEventBody =
        * (`egress.ask`, `ToolApprovalRequest.site`): show the host and the address, not `input`.
        */
       site?: EgressSite
+      /** The call can be undone (see `ToolApprovalRequest.undoable`). */
+      undoable?: true
       /**
        * The question is about a write by `web_fetch` to a site with access set up
        * (`ToolApprovalRequest.siteWrite`): method, address, body and header names.

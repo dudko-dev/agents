@@ -121,6 +121,12 @@ export interface ToolApprovalRequest {
    */
   site?: EgressSite
   /**
+   * Set when the call can be undone: the run is a task of a board with `undo`, the tool says so
+   * (`withUndo`) and there is room for what it takes. Absent: take it as one that cannot be. If it
+   * no longer can be once you allowed it, the call fails with nothing done.
+   */
+  undoable?: true
+  /**
    * Set when the question is about a write by `web_fetch` to a site with access set up
    * (`egress.siteHeaders`): the method, the full address, the host, the body and the NAMES of
    * the headers that hold a key (never their values). Approve with `remember: true` for
@@ -501,6 +507,8 @@ export const gateToolCall = async (
     everyTime?: boolean
     /** What the call would change, for the card (with `everyTime`). */
     change?: ToolChangeView
+    /** Can the call be undone? Asked only when a person is. */
+    canUndo?: () => boolean | Promise<boolean>
     /** "Always" is remembered under this, not under the tool's name (`CallConsent`). */
     grant?: string
     /** What the request says of a write to a site with access set up (`CallConsent`). */
@@ -510,12 +518,13 @@ export const gateToolCall = async (
   },
   events: ApprovalEvents,
   signal?: AbortSignal,
-): Promise<void> => {
+): Promise<{ undoable?: true }> => {
   const {
     codeExecution,
     mcpSkills: acting,
     summarize,
     everyTime,
+    canUndo,
     grant,
     describeWrite,
     approvedByPerson,
@@ -535,7 +544,7 @@ export const gateToolCall = async (
     ...(everyTime ? { everyTime } : {}),
     ...(beyondGrant ? { beyondGrant } : {}),
   })
-  if (permission === 'allow') return
+  if (permission === 'allow') return {}
   // The person said yes to this grant: what only the mode would ask is answered. A rule, a
   // question asked every time, a write with a site's key and a mode that refuses still hold.
   if (
@@ -555,7 +564,7 @@ export const gateToolCall = async (
       ...(everyTime ? { everyTime } : {}),
     }) === 'allow'
   ) {
-    return
+    return {}
   }
   // Asked only because the run acts on an MCP server's skill: the request says which.
   const bySkill =
@@ -595,11 +604,18 @@ export const gateToolCall = async (
       summary = undefined
     }
   }
+  let undoable = false
+  try {
+    undoable = (await canUndo?.()) === true
+  } catch {
+    /* not known: it cannot be */
+  }
   // Unlike the summary, part of what is decided: without it the call is not put at all.
   const siteWrite = await describeWrite?.(signal)
   const req: ToolApprovalRequest = {
     id,
     ...shown,
+    ...(undoable ? { undoable: true as const } : {}),
     ...(bySkill ? { mcpSkills: acting } : {}),
     ...(byRule?.permission === 'ask' ? { rule: byRule.pattern } : {}),
     ...(beyondGrant ? { beyondGrant } : {}),
@@ -642,6 +658,7 @@ export const gateToolCall = async (
   })
   if (!decision.approved) throw new ToolDeniedError(decision.reason)
   approvedByPerson?.()
+  return undoable ? { undoable: true } : {}
 }
 
 /**

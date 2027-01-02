@@ -7,6 +7,7 @@
 // per-run `sandboxRoot` directory is a spill area for binary tool results, not the model's
 // files), so the guest gets no loader and no `fs`. The browser sibling binds its virtual file
 // system; the engine (`sandbox-engine.ts`) is the same file in both.
+import { withUndo } from './task-undo-shared.ts'
 import { tool, type Tool, type ToolSet } from 'ai'
 import { createRequire } from 'node:module'
 import { Worker } from 'node:worker_threads'
@@ -137,6 +138,10 @@ export const createSandboxTools = (
   }
   // It runs code: asked whenever the run acts on an MCP server's skill (approval.ts).
   return {
-    [RUN_JS_TOOL]: markCodeExecution(createSandboxTool(sandbox === true ? {} : sandbox, deps)),
+    // It reaches nothing outside itself: there is never anything to undo.
+    [RUN_JS_TOOL]: withUndo(
+      markCodeExecution(createSandboxTool(sandbox === true ? {} : sandbox, deps)),
+      () => false,
+    ),
   }
 }

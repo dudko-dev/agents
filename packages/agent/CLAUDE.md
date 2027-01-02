@@ -224,6 +224,11 @@
     and the executor's `stopWhen` of the run, its helpers and nodes.
     `task-progress.ts` is a security boundary: what a dispatcher model reads of a task. A new event
     or field read there needs a `guard:` test and a mutation check.
+  - `task-undo-shared.ts` (`createTaskBoard({ undo })`, `task_undo`): the journal of a task's
+    changes, a COPY of the browser sibling's `src/agent/task-undo-shared.ts`, byte for byte - change
+    both (`tests/task-undo.test.ts` compares them and tests it). A security boundary: every guard
+    has a test and a mutation check. The wrapper (`tool-wrap.ts`) counts every call that may change
+    something and is not marked `withUndo` as irreversible.
   - `task-dispatcher.ts` (`createTaskDispatcher`): the tools of a fast model (a voice, a small chat
     model) over a board's PUBLIC API: declarations, `execute`, `subscribe`, no model call. A port of
     the browser sibling's `src/agent/task-dispatcher.ts` (the Dart port has it too): the same names,

@@ -1794,6 +1794,107 @@ after the person's yes to that card, `call` it with `approved: shown` in the cal
 when it is called, not call by call. `control.send` during a run does not count as the person's words.
 A `waiting` one fires once per request.
 
+## Undoing what a task did
+
+A board made with `undo` keeps what it takes to put a task's changes back:
+
+```ts
+const board = createTaskBoard({ agent, undo: true }) // or { maxTaskChars, maxChars, maxChanges, maxAgeMs, waitMs }
+
+board.undoable(id)      // what would be put back, and what cannot be: for your consent card
+await board.undo(id)    // stop it if it goes, then put back, the last change first
+board.forgetUndo(id)    // the chat was deleted: let the saved versions go
+board.forgetUndo()      // the board is being discarded: let all of them go
+```
+
+A board has no `dispose`. One that is replaced or thrown away takes its saved versions with it once
+nothing holds it any more (its timer does not, and does not keep the process alive); `forgetUndo()`
+lets them go at once.
+
+The names and rules of `@dudko.dev/agent-web`'s undo. This package has no file tools, so what can be
+undone here is:
+
+- `save_skill` and `forget_skill` (`learning`): the lesson as it was;
+- your own tool, marked `withUndo`: before a change it calls
+  `toolUndoOf(options)?.record({ kind: 'other', name, size, undo })`, and `undo` answers `'undone'`,
+  `'already'`, `'changed'` (someone else's work: leave it) or `'unavailable'` (anything else is
+  `failed`, and a later `board.undo` calls it again: have it look at what is there before it acts).
+  `withUndo(tool, check)` says before a call whether it can be undone:
+  `(input, room) => room.fits(size, { kind: 'other', name })`, naming the thing it will record as
+  it will be recorded: its `kind` and `name`, and its `key` and `inverse` where it has them. Without
+  the thing the answer is no, and without the `inverse` a call is said to be undoable also where your
+  rules refuse that tool. The mark is a promise: a change the tool does not record is taken as not
+  made.
+
+`record` answers with `settle('made' | 'not-made' | 'unknown')` - say what came of the change; the
+first word counts. One that was not made is dropped, one that may or may not have been made is never
+put back and is reported as perhaps done; with nothing said, a call that ended well made it and a
+call that failed leaves it unknown. A change may also carry `key` (what tells two things of one name
+apart), `inverse` (the tool whose kind of change `undo` makes: the rules for it apply to putting
+back) and `join(earlier)` (one way back for this change and the task's earlier one of the same
+thing). Things with different `key`s are told of apart, whatever their names. (`workspace`, which the
+browser package's file tools set, tells the report that two `key`s may stand for one file; leave it
+out.)
+
+A `DirSkillStore` lesson is put back only word for word: when a person added their own lines to its
+`SKILL.md`, a change of it is not undoable, and one made before that is left as `changed`. Taking back
+a new lesson removes only what was written for it - a file a person put into its folder keeps the
+lesson (`changed`) - and forgetting a lesson whose folder has other files is not undoable, as they
+would not come back.
+
+With a lesson store of your own (a wrapper around `DirSkillStore` is one), writing over a lesson is
+undoable; a new lesson or a forgotten one only when the store says `removesOnlyWhatItSaved: true`:
+its `remove` takes away only what `save` wrote, and `save` brings a removed lesson back whole. A
+store whose `remove` takes a whole folder must not say it. `MemorySkillStore` and `DirSkillStore`
+themselves need no such word. A lesson's changes and its undo take turns - by its name in a
+`DirSkillStore`'s folder, else in the store object - so an undo does not write over a save made
+through `save_skill` or `forget_skill`. Your own `store.save`, or a direct edit of the file, made
+during the undo's write can be overwritten. A `save_skill` or `forget_skill` that had to take turns
+with an undo is not made if its run was stopped meanwhile.
+
+Everything else that may change something - an MCP server's tool, a tool without the mark, a
+subagent tool of your own - is counted as **cannot be undone**, with the tool's name and how many
+calls. `run_js` reaches nothing outside itself here. What a helper started with `spawn_subagent` and
+the nodes of the Orchestrator mode change belongs to the task like the rest.
+
+`IToolApprovalRequest.undoable` (and the `tool.approval-requested` event) is `true` when the call a
+person is asked about can be undone; absent: take it as one that cannot be - also when an earlier
+version of the same thing was not kept, and when putting it back takes a tool that the rules refuse.
+Saved versions are in
+memory only, limited in size, number and time, and gone with the task or with `forgetUndo`. The
+report names what was put back, what was put back only in part (`partly`), what was changed since
+and left (also what looks as before only because a later task changed it: it is judged again once
+that task is undone; and an earlier step of a thing that looks as before says nothing while a later one
+is still busy, failed or refused), what is still being changed (`busy`: an undo waits at most `waitMs`, 10 seconds,
+at a time - for a call that does not heed the stop, for another write of the thing, for its own way
+back - then goes on with the rest, so one `board.undo` can take up to (1 + the number of things) x
+`waitMs` on a store that has stalled. A way back still waiting its turn is not made later, and nothing
+waits behind it; one at work goes on, and the next undo says what came of it without starting it again), what the rules do not let it put back (`denied`: that change and
+the earlier ones of the same thing stay, later ones still go back and the thing is `partly`), what failed
+and what cannot be undone (`renderTaskUndo` says it in words; `askAgain` on the report says that
+something of a `partly` thing was busy). Each thing is in one list: `partly`
+where something of it went back and something did not, else the first of `busy`, `failed`, `changed`,
+`unavailable`, `denied` and `lost` that applies. A thing with a version that could not
+be kept is left as it is, and a change that failed is not one of the task. `board.undo` asks nobody
+and knows no rules: ask the person first, and give it the plan you showed
+(`board.undo(id, board.undoable(id))`), so that nothing written after that is taken back unseen; a
+host with `deny` rules passes them to both (`board.undoable(id, denies)`,
+`board.undo(id, plan, denies)`, where `denies = (tool) => boolean`; the dispatcher does this itself).
+The plan lists each thing once: `items` go back, `partly` only in part, `denied` and `lost` not.
+
+The dispatcher's `task_undo` is on with `createTaskDispatcher({ board, tools, undo })`:
+`said` (`{ words, turn }`: the person's own words of this turn, and a value that tells one turn from
+the next), `decide` (a closed question about those words only: a small model of yours; `'undo'`, or
+`'several'` for words that ask for more than one task, anything else is a no), `mode`, `rules` and
+`approve`. It reads the rules it is given here, not the agent's `toolApproval.rules`: hand the same to
+both. It stops the task first, and refuses without the person's words and the turn, in
+`read-only` mode or against a `deny` rule. Putting a change back also needs the tool whose kind of
+change that is (`forget_skill` for a lesson the task created): what a `deny` rule refuses is left and
+reported as `denied`. The words of one turn take back one task unless they ask
+for several. A yes is dropped when the person has said more, or a new turn has begun, while `decide`
+was asked; `decide` is given the task's title and the titles of the other tasks that changed
+something. A change recorded as `kind: 'setting'` or `'action'` is asked about every time.
+
 ## Page context: what the user is looking at
 
 A host that knows what its user is looking at - the page, its title, the field they are in, what

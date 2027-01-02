@@ -2964,6 +2964,227 @@ A `waiting` one fires once per request.
 
 The guards, one by one: [security.md](security.md#schedules-who-may-set-one-and-what-it-may-do).
 
+## Undoing what a task did
+
+A board made with `undo` keeps what it takes to put a task's changes back:
+
+```ts
+const board = createTaskBoard({ agent, undo: true }) // or { maxTaskChars, maxChars, maxChanges, maxAgeMs, waitMs }
+
+board.undoable(id)      // what would be put back, and what cannot be: for your consent card
+await board.undo(id)    // stop it if it goes, then put back, the last change first
+board.forgetUndo(id)    // the chat was deleted: let the saved versions go
+board.forgetUndo()      // the board is being discarded: let all of them go
+```
+
+A board has no `dispose`. One that is replaced or thrown away takes its saved versions with it once
+nothing holds it any more (its timer does not, and does not keep a Node process alive);
+`forgetUndo()` lets them go at once.
+
+**What can be undone.** Only what a tool says it can, and saved before it changed it:
+
+| Tool | What is put back |
+| ---- | ---------------- |
+| `createFileTools` (`fs_write`, `fs_delete`) and what `run_js` writes into the workspace | the file as it was, or its absence |
+| `save_skill`, `forget_skill` (`learning`) | the lesson as it was. A new agent over the same store reads it with `reloadLearnedSkills()` |
+| `set_app_setting`, `run_app_action` (`createHostSettings`) | through the setting's earlier value, or the action's own `undo` |
+| your tool, marked `withUndo` | whatever its `undo` does |
+
+Everything else that may change something - an MCP server's tool, a tool without the mark,
+`generate_image`, a subagent tool of your own (with whatever its agent writes), a database - is
+counted as **cannot be undone**, with the tool's name and how many calls. Read-only tools are not
+counted. What a helper started with `spawn_subagent` and the nodes of the Orchestrator mode change
+belongs to the task like the rest.
+
+**Your own tool.** Say before the call whether it can be undone, and record each change before you
+make it:
+
+```ts
+const rename = withUndo(
+  defineTool({
+    description: 'Rename a card',
+    inputSchema: z.object({ id: z.string(), title: z.string() }),
+    execute: async ({ id, title }, options) => {
+      const before = await cards.get(id)
+      const record = toolUndoOf(options)?.record({
+        kind: 'other',
+        name: `card ${id}`, // the thing `room.fits` is asked about below
+        size: before.title.length,
+        undo: async () => {
+          const now = await cards.get(id)
+          if (now.title !== title) return 'changed' // someone else's work: leave it
+          await cards.rename(id, before.title)
+          return 'undone'
+        },
+      })
+      try {
+        await cards.rename(id, title)
+      } catch (err) {
+        record?.settle('unknown') // 'not-made' when you know it was not
+        throw err
+      }
+      return 'renamed'
+    },
+  }),
+  (input, room) => {
+    const { id } = input as { id: string } // what a check is given is not typed
+    return room.fits(1000, { kind: 'other', name: `card ${id}` })
+  },
+)
+```
+
+The mark is a promise: a change the tool makes and does not record is taken as not made. `fits` is
+asked about the thing you will record - its `kind` and `name`, and its `key` and `inverse` where the
+change has them. Without the thing the answer is no: what already happened to it in the task decides
+whether another change of it can be undone. Without the `inverse` a call is said to be undoable also
+where your rules refuse that tool, and the undo then refuses it.
+
+**Say what came of it.** `record` answers with `settle('made' | 'not-made' | 'unknown')`; the first
+word counts. A change that was not made is dropped. One that may or may not have been made is never
+put back: the report says it may have taken effect. A change that nothing was said about counts as
+made when the call ended well, and as unknown when it failed. An `undo` that answers with none of the
+four outcomes is `failed`, and a later `board.undo` calls it again: have it look at what is there
+before it acts, so that a second call does no harm.
+
+More fields of a change, all optional: `key` (what tells two things of one name apart; `name` is what
+the person reads), `inverse` (the name of the tool whose kind of change `undo` makes - deleting what
+the task created is `fs_delete`'s; the rules for it apply to putting back) and `join(earlier)` (one
+way back for this change and the task's earlier one of the same thing, given only when nobody changed
+it in between: then the two take one place under the limits).
+
+**Said before the call.** Where a person is asked about a call, `ToolApprovalRequest.undoable` (and
+the `tool.approval-requested` event) is `true` when it can be undone, and absent when it cannot -
+also when the earlier version does not fit the limits, when an earlier version of the same thing was
+not kept (it did not fit, expired, or was the 201st), and when putting it back takes a tool that the
+rules refuse. A lesson whose `SKILL.md` a person added their own lines to cannot be put back word for
+word, so a change of it is not undoable either. With a lesson store of your own, a new lesson or a
+forgotten one is undoable only when the store says `removesOnlyWhatItSaved: true` - its `remove`
+takes away only what `save` wrote, and `save` brings a removed lesson back whole. Writing over a
+lesson needs no such word, and `MemorySkillStore` and `VfsSkillStore` need none at all. A lesson's
+changes and its undo take turns - by its name in a `VfsSkillStore`'s folder, else in the store object
+- so an undo does not write over a save made through `save_skill` or `forget_skill`. Your own
+`store.save`, or a direct edit of the file, made during the undo's write can be overwritten. A host
+that runs some writes without asking
+because they can be taken back decides by this field. A call that was allowed as undoable and no
+longer can be by the time it runs fails with nothing done. In a task that keeps undo, a setting whose
+earlier value its own rules would refuse now is not said to be undoable, and neither is an app action
+whose `undo.state` already says `applied` (or cannot be read): what was there before the task is not
+the task's to take away. An action that turns out to be done by the time the person allows it is not
+run.
+
+**The answer** is built from what was found and done, by no model: `undone`, `already` (as before),
+`partly` (some of a thing's changes went back and others did not: it is neither as before the task
+nor, it may be, as the task left it), `changed` (not as the task left it - changed since by the person or another
+task, or the task's write failed: left as it is. Something that looks as before only because a later
+task changed it is `changed` too, and is judged again once that task is undone; and an earlier step of a
+thing that looks as before says nothing while a later one is still `busy`, `failed` or `denied`: its
+version is kept and it is judged again), `busy` (a call of the task is still changing it,
+because its tool does not heed the stop, or wrote to it after the plan was read, or the undo waited
+`waitMs` and went on without it: ask again), `denied` (putting a change back takes a tool that the rules refuse: that change stays, and so
+do the earlier ones of the same thing; later ones still go back, and the thing is then `partly`),
+`unavailable`,
+`failed` (another `undo` tries again), `lost` (there is no saved version to go back to: the
+thing is left as it is, and an older version of it is not put in its place), `irreversible`, and
+`before` (put back by an earlier undo, not touched again). Each thing is in one list: `partly` where
+something of it went back and something did not (with `askAgain` on the report where part of it was
+busy), else the first of `busy`, `failed`, `changed`,
+`unavailable`, `denied` and `lost` that applies. `renderTaskUndo(report)` says it in
+English. The task's `summary` and `TaskInfo.undone` say it too; a task of which nothing was put back
+has no `undone`.
+
+**Only what the task did.** A change that failed is not put back: a write that threw and left the file
+as it was, an app action that did not run or is `not-finished`, a deletion or a removal that failed.
+Where it is not known whether it happened (the state cannot be read), it is reported among
+`irreversible` as perhaps done, and nothing is touched. Consecutive changes of one file by one task -
+a long file written in parts - are kept as one way back (the first earlier version, compared with what
+the task left last) when nobody wrote in between.
+
+**One workspace, one object.** A file is one thing by its workspace and its path, and the text of one
+workspace's file never goes into another's. Two file systems are taken for one workspace only where
+that is certain: they use the package's own `read`, `write` and `delete`, over one store object and
+`namespace`, or over an unchanged `IndexedDBVfsStore`, one database and `namespace`. A view, a
+subclass or a proxy with a way of its own to the files is a workspace by itself, and so are two store
+objects of yours over one backend. So give one workspace to the tools as one object, and **keep one
+object to one workspace for its life**: a store that follows whatever project is open would have an
+undo write one project's text into another's, and the library cannot see it.
+
+Known as two, a file changed through both is still put back or left by what it holds, but is listed
+once for each, and changes through the two do not wait for each other. A version that was put back is
+known to both where they keep the file in one place - the same key in one store object, or in one
+database of the unchanged `IndexedDBVfsStore`, as the views or wrappers of a file system made for each
+run do - so tasks one on top of the other are undone through either. Two store objects of yours over one
+backend are two workspaces for undo: what one put back is not taken for the other's, which may then be
+`changed`. Where two files of one name go differently
+and may be one - their database or memory store and their namespace are the same, or not known - the
+report says `partly`, never that the path is as before. Two databases, two memory stores and two
+namespaces are told of apart.
+
+A setting is told by its value and by the agent's own writes of it: one that a later task has set is
+not taken back by an earlier one, even to the same value. An app action is the latest run's: only the
+last run of it with the same arguments is taken back. The page keeps that history, whichever instance
+of `createHostSettings` made the tools, and the card's own Undo (`settings.undo`) counts in it: it
+takes out the newest write that had returned, never one still on its way. While a task keeps
+versions, an app action is taken back by one at a time: a second Undo of it, the card's or a task's,
+waits for the first and then reads how things are, so `undo.run` does not run twice at once. The
+person picking that same value again in the app looks no different, so it is taken back with the
+task.
+
+**Limits.** In memory only: after a reload nothing can be undone. 8 000 000 characters of saved
+versions a task, 24 000 000 in all, 200 changes a task, 24 hours; a finished task the board drops
+(`keepFinished`) takes its versions with it.
+
+**Nothing waits for ever.** An undo waits at most `waitMs` (10 seconds) at a time - for the task's
+calls still going, for another write of a thing, for a card's Undo, for its own way back - then says
+`busy` of that thing and goes on with the rest. One `board.undo` can so take up to (1 + the number of
+things) × `waitMs` on a store that has stalled. A way back that was still waiting its turn is not made
+later, and nothing waits behind it; one already at work goes on, and the next undo says what came of it
+without starting it again. The card's Undo (`settings.undo`) waits at most 10 seconds for another Undo
+of the same action and then rejects with `UndoStillBusyError` (from `@dudko.dev/agent-web/host-settings`),
+having taken nothing back: ask again. A `save_skill`, `forget_skill`, file write, deletion or setting
+change that had to take turns with an undo is not made if its run was stopped meanwhile.
+
+`board.undo` asks nobody: ask the person first, and give it the plan you showed
+(`board.undo(id, board.undoable(id))`), so that nothing written after that is taken back unseen. It
+knows no rules either: a host with `deny` rules passes them to both, as
+`denies = (tool) => boolean` - `board.undoable(id, denies)` lists what they keep in `plan.denied`, and
+what they let go back only in part in `plan.partly`, and `board.undo(id, plan, denies)` leaves what is
+refused as it is. Each thing is in one of `items`, `partly`, `denied` and `lost`: your card shows
+`partly` beside `items`, as what will go back only in part. The dispatcher does this itself, by the rules
+it was given (`undo.rules`) and the chat's mode. An undo does not read the agent's own
+`toolApproval.rules`: hand the same rules to both.
+
+### `task_undo` for the dispatcher
+
+```ts
+const dispatcher = createTaskDispatcher({
+  board,
+  tools: () => agent.listTools(),
+  undo: {
+    // This turn's words, typed or transcribed, and which turn: undefined when nobody spoke.
+    said: () => ({ words: lastWordsOfThePerson(), turn: turnId() }),
+    decide: (q, o) => agent.decide(q, o),     // a closed question, asked about those words only
+    mode: () => chatApprovalMode(),
+    rules: chatToolRules,                     // as in toolApproval.rules
+    approve: async (request) => askOnACard(request),
+  },
+})
+```
+
+The tool stops the task first. It refuses without the person's words of this turn, or when the
+judge does not say that they ask for this undo (the judge sees the words, the task's title and the
+titles of the other tasks that changed something, nothing a task's answer, a page or a file said).
+A yes is dropped when the person has said more, or a new turn has begun, while the judge was asked.
+The words of one turn take back one task, unless the judge says they ask for several: a second
+`task_undo` for another task is refused, and a task already taken back in the turn stays in front of
+the judge. `turn` is what tells one turn from the next: without it nothing is undone. Then the chat's mode and rules apply, as to any change: the strictest of
+what `task_undo`, each tool whose change is taken back and each tool whose kind of change putting it
+back makes need (a file that `run_js` wrote needs `fs_write` too, and deleting a file that the task
+created needs `fs_delete`). What a `deny` rule refuses is left as it is and reported as `denied`, or
+`partly` where later changes of the same thing go back; the rest is put back, and when all of it is
+refused nothing is done. A setting or an action of the app is asked about every time, on autopilot too, as
+making the change was. If a task does not end within `stopWaitMs`, nothing is undone and the model is
+told to say so. A refusal after the task was stopped for the undo says that it was stopped. Without `undo` the dispatcher has no such tool and its prompt is unchanged.
+
 ## Several tabs
 
 Everything the agent keeps lives in IndexedDB, and every tab of the site - an installed PWA window
@@ -3222,7 +3443,10 @@ It is a *knowledge* feature and nothing else:
   `egress` on, `web_fetch` can read the docs). The notebook's tools stay callable under
   `plan-narrowed` and `search` tool selection.
 - **Bring your own store.** `store` is any `{ list, save, remove }` (sync or async) — a database,
-  a server. A tool of your own named `save_skill` replaces the built-in one.
+  a server. A tool of your own named `save_skill` replaces the built-in one. With
+  [undo](#undoing-what-a-task-did) on, a store that adds `removesOnlyWhatItSaved: true` says that
+  `remove` takes away only what `save` wrote and `save` brings a removed lesson back whole: without
+  it a lesson that was new in a task, or forgotten by it, is not undoable.
 
 Every save emits `skill.learned` (`name`, `description`, `update`, `chars`, `sources`); a forget
 by the model emits `skill.forgotten` (`forgetSkill(name, onEvent)` passes it to you).
