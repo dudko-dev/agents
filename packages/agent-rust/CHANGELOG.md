@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+- **Undoing what a task did** (off by default), as in the browser and Node cores: an `UndoDesk`
+  (`create_undo_desk`) keeps a journal per task, `RunOptions.undo` gives a run one, and
+  `desk.undo(id, plan, denies)` stops the task and puts back what it changed - workspace files (`fs_write`,
+  `fs_delete`, what `run_js` writes), lessons (`save_skill`, `forget_skill`) and the changes of
+  your own tools marked `with_undo` - leaving what was changed since and reporting the rest as one
+  that cannot be undone. A consent request says `undoable: true` for a call that can be undone.
+  A change that was not made is not undone and one that may not have been made is never acted on;
+  writes of one file with nothing between them go back as one; what your rules refuse
+  (`UndoDenies`) is kept back with the earlier changes of its thing. An undo waits at most
+  `wait_ms` for any one thing, holds up no other change while it waits, and puts the rest back. Kept in memory only; without
+  a journal nothing is kept and what a model is sent is unchanged (README, "Undoing what a task
+  did").
+- `SkillStore::removes_only_what_it_saved` (default `false`, `true` for `MemorySkillStore`): a new
+  or forgotten lesson is undoable only in a store that says so.
+- **Breaking**, so the release that carries this is a minor: for code that builds or matches these
+  public types field by field, `RunOptions` gains `undo`, `ToolApprovalRequest` gains `undoable`,
+  `AgentEvent::ToolApprovalRequested` gains `undoable`, and `JournalApproval` gains `undoable`.
+
 ## 0.7.0
 
 _2026-12-31_

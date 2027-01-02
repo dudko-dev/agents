@@ -737,6 +737,7 @@ impl WebFetch {
                 grant: Some(site_write_grant(&host)),
                 site_write: Some(tool.describe_write(input.clone())),
                 refused: false,
+                can_undo: None,
             }
         })
     }

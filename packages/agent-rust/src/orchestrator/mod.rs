@@ -521,6 +521,8 @@ pub(crate) struct NodeRun {
     pub run_dir: Option<crate::config::RunDir>,
     /// The run's journal: each visit journals its calls under a place of its own in it.
     pub journal: Option<Arc<crate::agent::journal::JournalScope>>,
+    /// The journal of the run's task (`RunOptions::undo`): what a node changes is on it too.
+    pub undo: Option<crate::undo::TaskUndoJournal>,
 }
 
 /// A message of the person, as the graph editor reads it. The editor must know who read it already:
@@ -717,6 +719,7 @@ async fn run_agent_node(
         mcp_skills: run.mcp_skills.clone(),
         elicitations: run.elicitations.clone(),
         control: None,
+        undo: run.undo.clone(),
         steer: steer.clone(),
         // The run's skills, read now (the lessons and the MCP servers' ones among them), in place
         // of the config's: what the node's brief names is there to load.

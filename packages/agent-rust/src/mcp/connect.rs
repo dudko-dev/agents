@@ -1307,6 +1307,7 @@ fn mount(shared: &Arc<Shared>, name: &str, descriptors: &[Json]) {
             call_consent: None,
             site_consent: None,
             keeps: &[],
+            undo_check: None,
             description: description.clone(),
             input_schema,
             execute: Arc::new(move |input, ctx| {

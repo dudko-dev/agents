@@ -242,6 +242,9 @@ pub struct JournalApproval {
     pub reason: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remember: Option<bool>,
+    /// The question answered said the call can be undone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undoable: Option<bool>,
 }
 
 /// The answer to a question of the approval gate (from `on_request`, or from `answers`).
@@ -659,16 +662,19 @@ fn approval_of(answer: &Value) -> JournalApproval {
             approved: *b,
             reason: None,
             remember: None,
+            undoable: None,
         },
         Value::Object(o) => JournalApproval {
             approved: o.get("approved") == Some(&Value::Bool(true)),
             reason: o.get("reason").and_then(Value::as_str).map(str::to_string),
             remember: (o.get("remember") == Some(&Value::Bool(true))).then_some(true),
+            undoable: None,
         },
         _ => JournalApproval {
             approved: false,
             reason: Some("invalid approval decision".into()),
             remember: None,
+            undoable: None,
         },
     }
 }
@@ -936,6 +942,8 @@ pub(crate) struct JournalQuestion {
     pub(crate) given: Option<JournalApproval>,
     /// Parked on an earlier attempt and not answered: parks again, nobody is asked.
     pub(crate) pending: bool,
+    /// Whether the card parked on said the call can be undone.
+    pub(crate) parked_undoable: Option<bool>,
     last_pending: Option<ParkedItem>,
 }
 
@@ -958,6 +966,7 @@ impl JournalQuestion {
                 approved: answer.approved,
                 reason: answer.reason.clone(),
                 remember: answer.remember.filter(|r| *r),
+                undoable: answer.undoable.filter(|u| *u),
             },
         }))
         .await
@@ -1710,6 +1719,17 @@ impl JournalScope {
         self.session.append(JournalEntry::Tool(entry)).await
     }
 
+    /// A call refused before it made any change, as one that could no longer be undone: its
+    /// failure is on record under a name of its own, which a resume reads.
+    pub(crate) async fn record_unmade_refusal(&self, at: &ToolCallAt, error: &Error) -> Result<()> {
+        let mut entry = self.tool_entry(at, false);
+        entry.error = Some(JournalError {
+            name: crate::undo::NOT_KEPT_ERROR.into(),
+            message: error.to_string(),
+        });
+        self.session.append(JournalEntry::Tool(entry)).await
+    }
+
     /// The tool returned [`defer_result`]: the call is on record as pending, and the run parks
     /// at the end of its round.
     pub(crate) async fn defer_call(
@@ -1824,6 +1844,30 @@ impl JournalScope {
         }
     }
 
+    /// The hashes of the questions about `call` whose card said it can be undone, parked on
+    /// or answered: empty on a run that has no such record.
+    pub(crate) fn told_undoable(&self, call: &CallRef) -> Vec<&str> {
+        let asked = format!("{}.q", call.position);
+        self.session
+            .by_position
+            .iter()
+            .filter(|(position, _)| position.starts_with(&asked))
+            .flat_map(|(_, entries)| entries)
+            .filter_map(|e| match e {
+                JournalEntry::Answer(a) if a.parent == call.parent => {
+                    (a.answer.undoable == Some(true)).then_some(a.hash.as_str())
+                }
+                JournalEntry::Pending(p) if p.parent == call.parent => match &p.item {
+                    ParkedItem::Approval { request, .. } => (request.get("undoable")
+                        == Some(&Value::Bool(true)))
+                    .then_some(p.hash.as_str()),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect()
+    }
+
     /// The journal's view of a question of the approval gate asked inside `call`.
     pub(crate) fn question(
         self: &Arc<Self>,
@@ -1871,7 +1915,18 @@ impl JournalScope {
             })
             .unwrap_or_default();
         let last = mine.last();
+        // What the card of a question parked on said of undoing the call, answered since or not.
+        let parked_undoable = mine.iter().rev().find_map(|e| match e {
+            JournalEntry::Pending(p) => match &p.item {
+                ParkedItem::Approval { request, .. } => {
+                    Some(request.get("undoable") == Some(&Value::Bool(true)))
+                }
+                _ => None,
+            },
+            _ => None,
+        });
         JournalQuestion {
+            parked_undoable,
             scope: self.clone(),
             recorded: match last {
                 Some(JournalEntry::Answer(a)) => Some(a.answer.clone()),

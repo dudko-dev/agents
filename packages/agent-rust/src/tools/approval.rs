@@ -82,6 +82,11 @@ pub struct ToolApprovalRequest {
     /// (`egress.site_headers`): the method, the address, the body and the NAMES of the headers
     /// that hold a key, never a value.
     pub site_write: Option<EgressSiteWrite>,
+    /// The call can be undone: the run has an undo journal (`RunOptions::undo`), the tool says
+    /// so ([`crate::undo::with_undo`]) and there is room for what it takes. `false`: take it as
+    /// one that cannot be. If it no longer can be once you allowed it, the call fails with
+    /// nothing done.
+    pub undoable: bool,
 }
 
 /// What a tool says of one call for the gate, when it is not the same for every call: `web_fetch`
@@ -98,7 +103,12 @@ pub(crate) struct CallConsent {
     /// What the request says of the call. Fails when the call cannot be described: then it is
     /// not put at all.
     pub(crate) site_write: Option<DescribeWrite>,
+    /// Whether the call can be undone (a task's journal and the tool's check): asked only when
+    /// a person is.
+    pub(crate) can_undo: Option<CanUndo>,
 }
+
+pub(crate) type CanUndo = Arc<dyn Fn() -> BoxFuture<'static, bool> + Send + Sync>;
 
 pub(crate) type DescribeWrite =
     Arc<dyn Fn(CancellationToken) -> BoxFuture<'static, Result<EgressSiteWrite>> + Send + Sync>;
@@ -181,6 +191,9 @@ pub(crate) fn request_json(req: &ToolApprovalRequest) -> Value {
             "mcpSkills".into(),
             serde_json::to_value(m).unwrap_or(Value::Null),
         );
+    }
+    if req.undoable {
+        o.insert("undoable".into(), Value::Bool(true));
     }
     if let Some(r) = &req.rule {
         o.insert("rule".into(), Value::String(r.clone()));
@@ -365,6 +378,11 @@ impl ApprovalState {
         self.permission_under(tool_name, tool_name, read_only)
     }
 
+    /// Whether a writing tool of that name is refused by the mode or a rule as things are.
+    pub(crate) fn denies(&self, tool_name: &str) -> bool {
+        self.permission(tool_name, false) == ToolPermission::Deny
+    }
+
     /// The permission of a call whose "always allow" is remembered under `grant`.
     pub(crate) fn permission_under(
         &self,
@@ -415,6 +433,7 @@ pub(crate) fn requested_event(req: &ToolApprovalRequest) -> AgentEvent {
         mcp_skills: req.mcp_skills.clone(),
         site: req.site.clone(),
         site_write: req.site_write.clone().map(Box::new),
+        undoable: req.undoable,
     }
 }
 
@@ -453,11 +472,13 @@ pub async fn gate_tool_call(
         CallConsent::default(),
     )
     .await
+    .map(|_| ())
 }
 
 /// [`gate_tool_call`] with the run's journal: the call the question is asked in (its id stable,
 /// an answer on record or given with a resume, a question parked on) - or why the question
-/// cannot park. `parked` hears the question's id when the run parks on it.
+/// cannot park. `parked` hears the question's id when the run parks on it. `Ok(true)`: the call
+/// was allowed by an answer given on a request that said it can be undone.
 pub(crate) async fn gate_tool_call_in(
     state: &ApprovalState,
     call: GatedCall<'_>,
@@ -466,13 +487,13 @@ pub(crate) async fn gate_tool_call_in(
     journal: std::result::Result<&crate::agent::journal::JournalCall, &str>,
     parked: &(dyn Fn(&str) + Send + Sync),
     own: CallConsent,
-) -> Result<()> {
+) -> Result<bool> {
     let grant = own.grant.as_deref().unwrap_or(call.tool_name);
     let by_policy = state.permission_under(call.tool_name, grant, call.read_only);
     let permission = tighten_for_mcp_skills(by_policy, call.code_execution, &call.mcp_skills);
     // A call the tool refuses anyway is left to it: a question about it would promise it.
     if permission == ToolPermission::Allow || (permission == ToolPermission::Ask && own.refused) {
-        return Ok(());
+        return Ok(false);
     }
     // Asked only because the run acts on an MCP server's skill: the request says which.
     let by_skill = permission != by_policy;
@@ -529,6 +550,17 @@ pub(crate) async fn gate_tool_call_in(
         Some(describe) => Some(describe(cancel.clone()).await?),
         None => None,
     };
+    // An answer on record and a question parked on say what their card said; else the call is
+    // asked now.
+    let said = question.as_ref().and_then(|q| match &q.recorded {
+        Some(answer) => Some(answer.undoable == Some(true)),
+        None => q.parked_undoable,
+    });
+    let undoable = match (said, &own.can_undo) {
+        (Some(said), _) => said,
+        (None, Some(check)) => check().await,
+        (None, None) => false,
+    };
     let req = ToolApprovalRequest {
         id: id.clone(),
         tool_name: call.tool_name.to_string(),
@@ -545,6 +577,7 @@ pub(crate) async fn gate_tool_call_in(
         mcp_skills: by_skill.then(|| call.mcp_skills.clone()),
         site: None,
         site_write,
+        undoable,
     };
     (events.requested)(&req);
     // The run parks at the end of the tool round with this question.
@@ -554,7 +587,7 @@ pub(crate) async fn gate_tool_call_in(
         shown: Value,
         id: &str,
         parked: &(dyn Fn(&str) + Send + Sync),
-    ) -> Result<()> {
+    ) -> Result<bool> {
         q.park(shown).await?;
         parked(id);
         Err(Error::RunParked)
@@ -612,6 +645,7 @@ pub(crate) async fn gate_tool_call_in(
             approved: decision.approved,
             reason: decision.reason.clone(),
             remember: decision.remember.then_some(true),
+            undoable: undoable.then_some(true),
         })
         .await?;
     }
@@ -626,7 +660,7 @@ pub(crate) async fn gate_tool_call_in(
         false,
     );
     if decision.approved {
-        Ok(())
+        Ok(undoable)
     } else {
         Err(tool_denied(decision.reason.as_deref()))
     }
@@ -813,6 +847,7 @@ pub(crate) async fn ask_person(
         mcp_skills: None,
         site,
         site_write: None,
+        undoable: false,
     };
     (events.requested)(&req);
     let shown = request_json(&req);
@@ -885,6 +920,7 @@ pub(crate) async fn ask_person(
             approved: decision.approved,
             reason: decision.reason.clone(),
             remember: decision.remember.then_some(true),
+            undoable: None,
         })
         .await?;
     }
