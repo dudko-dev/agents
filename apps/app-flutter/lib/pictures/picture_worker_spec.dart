@@ -16,7 +16,7 @@ const pictureWorkerUrl = 'pictures/picture-worker.js';
 /// transformers.js and onnxruntime-web's WebGPU build, and that build's WebAssembly gzipped), in
 /// bytes - `tool/picture_worker.mjs` fails when it is more than 1 % away, so the consent never says
 /// a stale size.
-const pictureGpuRuntimeBytes = 7178706;
+const pictureGpuRuntimeBytes = 7744839;
 
 /// The stages of a model run in stages, each in a worker of its own; Janus-Pro is one.
 List<String> pictureStages(DeviceImageModel m) =>

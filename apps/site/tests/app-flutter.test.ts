@@ -172,7 +172,8 @@ test('guard: what is deployed has a budget - no debug symbols, every file far un
   // runs; the models themselves are downloaded on request) - about 63.4 MB -, and 6.3 MB for chat
   // on the graphics chip (device-chat/: WebLLM's worker, loaded only at a download or a chat, and
   // its page module, loaded when that connect screen first opens) - about 69.7 MB locally, 73.2 MB
-  // in CI's build. The budget
+  // in CI's build. onnxruntime-web 1.31.1 adds 0.7 MB to both runtimes (search 3.9 MB, pictures
+  // 7.4 MB): 72.3 MiB measured locally. The budget
   // leaves room for the next on-device stage, not for drift.
   // Cloudflare's limit is 25 MiB a file. The app's own code is main.dart.wasm: 7.99 MiB before
   // several servers of the person's own, 8.05 MiB with them, 8.94 MiB with several chats at once

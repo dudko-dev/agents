@@ -749,8 +749,8 @@ one click to download it again - nothing else is used instead in the meantime.
 
 Every file comes from a pinned commit of its repository and is kept only at exactly its listed
 size with its listed SHA-256 (both from the repository's own listing). Plus the runtime from this
-site, at the first use: 14.2 MB - onnxruntime-web's WebAssembly (13.6 MB, 3.5 MB compressed) and
-transformers.js with the runtime's JavaScript (525 kB, 146 kB compressed) - nothing of it for
+site, at the first use: 14.9 MB - onnxruntime-web's WebAssembly (14.2 MB, 3.7 MB compressed) and
+transformers.js with the runtime's JavaScript (583 kB, 169 kB compressed) - nothing of it for
 anyone who never chooses a model here. Sizes here are as Settings says them, and as Chrome's and
 Firefox's storage pages count (a MB is 1,048,576 bytes); Safari's settings count by thousands, so
 there the same files read about 5 % larger. Each row says the languages its model understands
@@ -795,9 +795,9 @@ WebAssembly. Whisper large v3 turbo on the **graphics chip**, through WebGPU (on
 listed only where the browser has WebGPU and gives it a graphics chip (recent Chrome and Edge,
 Safari 26), and never runs on the CPU instead (it would take minutes a sentence); not on an iPhone
 or a device of 2 GB. Its runtime is a worker of its own, fetched from this site with the first
-model that needs it - 7 MB: onnxruntime-web's WebGPU build with transformers.js (569 kB), and
-that build's WebAssembly, a 25.6 MiB file - over what the site's host serves as one file - served
-gzipped (6.3 MB) and unpacked in the worker, which uses it only when it is byte for byte the
+model that needs it - 7.6 MB: onnxruntime-web's WebGPU build with transformers.js (628 kB), and
+that build's WebAssembly, a 27.4 MiB file - over what the site's host serves as one file - served
+gzipped (6.8 MB) and unpacked in the worker, which uses it only when it is byte for byte the
 pinned build's (its size and SHA-256). Its consent says that size. The app loads code from its own
 address only. A model's worker stops after two minutes
 without work (its memory freed); **Stop** on a dictation stops its model at once. After the

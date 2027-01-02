@@ -9,7 +9,7 @@
 //
 // Every file is PINNED: the package's version and each file's SHA-256 below - a different copy
 // in node_modules fails this script instead of reaching the site. The WebAssembly (14 MB) is kept
-// gzipped (3.7 MB: the site's Flutter budget, apps/site/tests/app-flutter.test.ts); the worker
+// gzipped (3.8 MB: the site's Flutter budget, apps/site/tests/app-flutter.test.ts); the worker
 // unpacks it and checks the SHA-256 written into it here before it is compiled.
 //
 //   node tool/ort_worker.mjs [--app <apps/app>]           write web/ort/
@@ -32,16 +32,16 @@ const app = at > 0 ? resolve(process.argv[at + 1]) : resolve(demo, '../app')
 const out = join(demo, 'web/ort')
 
 export const ORT_WEB = {
-  version: '1.31.0-dev.20260914-8d85527a0',
+  version: '1.31.1',
   bundle: {
     file: 'ort.wasm.bundle.min.mjs',
-    bytes: 73123,
-    sha256: '17b52c1ac62b421dc508b4c28b9a9675251c6e25dd512ef54b83a5e2c4242869',
+    bytes: 77024,
+    sha256: '51bd7168175767324ab0acfcfc4ca94a096a3826e3ebac9ccc4f195eb865f8dd',
   },
   wasm: {
     file: 'ort-wasm-simd-threaded.wasm',
-    bytes: 14264838,
-    sha256: '06ba057753da3847e4c24f02d91ab133455b0817c69a44993a9a53a2146df9e3',
+    bytes: 14848852,
+    sha256: '4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d',
   },
 }
 // The embedding model's worker, the speech models' and the voice models' (tool/ort/<name>), on

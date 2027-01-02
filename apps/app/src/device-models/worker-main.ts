@@ -47,7 +47,7 @@ import { loadSayer, type Sayer } from './tts.ts'
  * CDN - and if the runtime has no place for it, the worker fails rather than load the default
  * (jsDelivr); its JS factory is bundled (no `blob:` or remote import - the CSP's
  * `script-src 'self'`); one thread (the site is not cross-origin isolated). The WebGPU build's
- * WebAssembly (25.6 MiB, served gzipped): fetched through the same gate only once an adapter is
+ * WebAssembly (27.4 MiB, served gzipped): fetched through the same gate only once an adapter is
  * there, and handed to the runtime as bytes only when it is exactly the pinned build's
  * (`ownWebgpuWasm`) - or nothing loads.
  */

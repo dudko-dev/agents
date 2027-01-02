@@ -77,8 +77,8 @@ importers:
         specifier: 0.2.0
         version: 0.2.0
       onnxruntime-web:
-        specifier: 1.31.0-dev.20260914-8d85527a0
-        version: 1.31.0-dev.20260914-8d85527a0
+        specifier: 1.31.1
+        version: 1.31.1
       quickjs-emscripten:
         specifier: ^0.32.0
         version: 0.32.0

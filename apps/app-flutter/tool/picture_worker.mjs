@@ -2,7 +2,7 @@
 // - the web app's own flux.ts / sana.ts imported from apps/app/src/device-models, and
 // transformers.js with onnxruntime-web's WebGPU build, both the app's pinned dependencies: nothing
 // new is downloaded), bundled with the app's own Vite into web/pictures/ (git-ignored: built output
-// is never committed), with that build's WebAssembly GZIPPED next to it (25.6 MiB as it is - over
+// is never committed), with that build's WebAssembly GZIPPED next to it (27.4 MiB as it is - over
 // what Cloudflare serves as one file; the worker unpacks it and checks the SHA-256 written into it
 // here before it is compiled). `flutter build web` copies web/ into the build; the page starts the
 // worker only for a picture of a WebGPU model (lib/pictures/gpu_web.dart).
@@ -40,8 +40,8 @@ const WASM = 'ort-wasm-simd-threaded.asyncify.wasm'
 const GZ = `${WASM}.gz`
 const LICENCES = ['transformers-LICENSE.txt', 'onnxruntime-web-LICENSE.txt']
 const VERSIONS = {
-  '@huggingface/transformers': '4.3.2',
-  'onnxruntime-web': '1.31.0-dev.20260914-8d85527a0',
+  '@huggingface/transformers': '4.4.0',
+  'onnxruntime-web': '1.31.1',
 }
 
 const fail = (message) => {

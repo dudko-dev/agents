@@ -93,8 +93,8 @@ const noCdn = (): Plugin => ({
 
 /**
  * The on-device models' WebGPU runtime (`src/device-models/`): onnxruntime-web's WebGPU build's
- * WebAssembly is 25.6 MiB - over the 25 MiB a static asset may be on Cloudflare, so the site
- * cannot serve it as it is. The app serves it GZIPPED (6.3 MB, one hashed file of its own under
+ * WebAssembly is 27.4 MiB - over the 25 MiB a static asset may be on Cloudflare, so the site
+ * cannot serve it as it is. The app serves it GZIPPED (6.8 MB, one hashed file of its own under
  * `/app/assets/`, never a CDN): made here from the installed file - the pinned build transformers.js
  * names, checked against `WEBGPU_WASM` - and imported by the worker by its address
  * (`#ort-webgpu-wasm?url`), which unpacks it and checks it byte for byte (`gate.ts`'
@@ -124,7 +124,7 @@ const webgpuWasmGz = (): string => {
 /**
  * transformers.js imports onnxruntime-web's WebGPU build itself, for every model. The on-device
  * models have two workers, built apart (`src/device-models/`): in the WebAssembly one
- * (`device-models.worker.ts`) that import is the WebAssembly-only build (13.6 MB, its factory
+ * (`device-models.worker.ts`) that import is the WebAssembly-only build (14.2 MB, its factory
  * bundled) - a model on the CPU never fetches the WebGPU runtime; in the WebGPU one
  * (`device-models-gpu.worker.ts`) it stays the WebGPU build, whose WebAssembly the worker gets
  * gzipped (`webgpuWasmGz`). Vite builds each worker as a bundle of its own: the plugin reads which
@@ -173,7 +173,7 @@ const assetBytes = (f: Rolldown.OutputBundle[string]): number =>
 const WORKER_FILES = new Set<string>()
 /**
  * The document workers (PDF → Markdown: 4.9 MB of WebAssembly; raster → SVG: 1.1 MB) and the
- * on-device models' worker (transformers.js + onnxruntime-web's 13.6 MB of WebAssembly) are NOT part
+ * on-device models' worker (transformers.js + onnxruntime-web's 14.2 MB of WebAssembly) are NOT part
  * of the app shell: installing the app must not download megabytes for a tool most visits never
  * use. Each is fetched with the first PDF or the first trace, and kept then by the service
  * worker's run-time cache of `/assets/` (cache-first: sw-core.ts), so it works offline afterwards.
@@ -235,7 +235,7 @@ const workerFiles = (): Plugin => ({
     const dead = (id: string | null | undefined) =>
       !!id && DEAD_WORKER_MODULES.some((r) => r.test(id))
     const deadNames = new Set<string>()
-    // The WebGPU build's own WebAssembly (25.6 MiB) is served gzipped: its plain copy goes.
+    // The WebGPU build's own WebAssembly (27.4 MiB) is served gzipped: its plain copy goes.
     for (const name of Object.keys(bundle)) if (WEBGPU_WASM_RAW.test(name)) deadNames.add(name)
     for (const f of Object.values(bundle)) {
       // A worker build's own entry stays (Vite emits it); what a build only carries along goes.
