@@ -423,13 +423,12 @@ const fi: Catalog = {
   'search.costGoogle':
     'Jokainen haku on lyhyt Gemini-kutsu Google Searchin kanssa. Googlen ilmaistaso sallii noin 20 hakua päivässä mallia ja avainta kohden; joillakin malleilla ja uudemmilla tileillä ei ole ilmaisia hakuja.',
   'search.costAnthropic':
-    'Anthropic veloittaa 10 USD 1 000 haulta. Tilin ylläpitäjä voi poistaa verkkohaun käytöstä.',
-  'search.costOpenai': 'OpenAI veloittaa 10 USD 1 000 haulta päättelevällä mallilla, 25 USD ilman.',
+    'Anthropic veloittaa jokaisesta hausta. Tilin ylläpitäjä voi poistaa verkkohaun käytöstä.',
+  'search.costOpenai': 'OpenAI veloittaa jokaisesta hausta.',
   'search.costOpenrouter':
-    'OpenRouter veloittaa jokaisen haun krediiteistäsi (noin 0,007 USD Exa-haulla), myös ilmaisella mallilla.',
-  'search.costKimi': 'Moonshot AI veloittaa 0,005 USD haulta.',
-  'search.costQwen':
-    'Model Studio veloittaa jokaisesta hausta: 10 USD 1 000 haulta Singaporessa, noin 0,57 USD 1 000 haulta Pekingissä.',
+    'OpenRouter veloittaa jokaisen haun krediiteistäsi, myös ilmaisella mallilla.',
+  'search.costKimi': 'Moonshot AI veloittaa jokaisesta hausta.',
+  'search.costQwen': 'Model Studio veloittaa jokaisesta hausta.',
   'search.tokens':
     'Hakumallin tokenit tulevat lisäksi; ne lasketaan vastauksen kulutukseen, hakukohtaiset maksut eivät.',
   'search.failed': 'Verkkohaku ei toteutunut ({model}). {reason} Vastaus jatkui ilman sitä.',
@@ -448,7 +447,7 @@ const fi: Catalog = {
   'voice.sttModel': 'Puhe tekstiksi -malli',
   'voice.sttSound':
     'Ääni menee palveluun {provider} avaimellasi vain, kun käytät mikrofonia tai liität äänitteen. Mikrofonin kuulemaa ei säilytetä tällä laitteella.',
-  'voice.sttCostOpenai': 'OpenAI laskuttaa äänen minuuttien mukaan: noin $0.0045 (gpt-transcribe).',
+  'voice.sttCostOpenai': 'OpenAI laskuttaa äänen minuuttien mukaan.',
   'voice.sttCostGoogle':
     'Google laskuttaa äänen mallin syötetokeneina (noin 25 sekunnissa); ilmaisella avaimella on päiväraja.',
   'voice.sttCostOpenrouter':
@@ -484,13 +483,10 @@ const fi: Catalog = {
     'Vastauksen teksti kulkee Cloudflare AI Gatewaysi kautta aina, kun painat Kuuntele.',
   'voice.sttSoundGateway':
     'Ääni kulkee Cloudflare AI Gatewaysi kautta vain, kun käytät mikrofonia tai liität äänitteen. Mikrofonin kuulemaa ei säilytetä tällä laitteella.',
-  'voice.sttCostCloudflare':
-    'Workers AI laskuttaa äänen keston mukaan: noin $0.0005 minuutilta (whisper-large-v3-turbo).',
-  'voice.ttsCostCloudflare':
-    'Workers AI laskuttaa luetun tekstin mukaan: $0.015 (aura-1) tai $0.030 (aura-2) tuhatta merkkiä kohti.',
+  'voice.sttCostCloudflare': 'Workers AI laskuttaa äänen keston mukaan.',
+  'voice.ttsCostCloudflare': 'Workers AI laskuttaa luetun tekstin mukaan.',
   'voice.ttsModel': 'Teksti puheeksi -malli',
-  'voice.ttsCostOpenai':
-    'OpenAI laskuttaa luetusta tekstistä: noin $0.015 minuutilta (gpt-4o-mini-tts), $15 miljoonalta merkiltä (tts-1).',
+  'voice.ttsCostOpenai': 'OpenAI laskuttaa luetusta tekstistä.',
   'voice.ttsCostGoogle':
     'Google laskuttaa puheen mallin tulostetokeneina; ilmaisella avaimella on päiväraja.',
   'voice.voice': 'Ääni',
@@ -524,8 +520,7 @@ const fi: Catalog = {
   'talk.way': 'Puhumisen tapa',
   'talk.wayLive': 'Google AI -suoratoisto',
   'talk.wayChain': 'Tunnistus ja ääneen luku',
-  'talk.price': 'Noin {price} minuutilta',
-  'talk.priceUnder': 'Alle {price} minuutilta',
+  'talk.billed': 'Tarjoaja laskuttaa',
   'talk.soundLive': 'Ääni lähetetään avaimellasi suorana Google AI:lle, ja Google vastaa ääneen.',
   'talk.soundSent': 'Ääni lähetetään avaimellasi palveluun {provider} tekstiksi kirjoitettavaksi.',
   'talk.soundServer': 'Ääni lähetetään palvelimellesi {provider} tekstiksi kirjoitettavaksi.',
@@ -1202,7 +1197,8 @@ const fi: Catalog = {
   'ks.semSwitch': 'Vaihda ja lähetä uudelleen',
   'ks.semCost':
     'Lähetettävää indeksin nykyisestä sisällöstä: noin {tokens} tokenia, noin {cost} palveluntarjoajan listahinnalla.',
-  'ks.semCostUnknown': 'Lähetettävää indeksin nykyisestä sisällöstä: noin {tokens} tokenia.',
+  'ks.semCostUnknown':
+    'Lähetettävää indeksin nykyisestä sisällöstä: noin {tokens} tokenia, tarjoaja laskuttaa ne.',
   'ks.semProgress': 'Indeksin osat, joilla on vektori: {embedded}/{chunks}.',
   'ks.semStarting': 'Alkaa, kun keskustelu on auki.',
   'ks.semBuilding': 'Tehdään vektoreita, muutama osa kerrallaan…',

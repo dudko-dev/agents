@@ -59,9 +59,8 @@ class _ConversationBlockState extends State<ConversationBlock> {
         route.chain.stt != null && tts != null && (tts.engine != 'device' || route.canSpeak)
         ? turnEngines(route.chain, widget.nameOf)
         : null;
-    final price = way == null ? null : priceOf(way, route.chain);
-    // The card says what turn by turn costs, else where the sound goes.
-    final turnPrice = turns == null ? null : priceOf(voiceWayChain, route.chain);
+    // The card says that turn by turn is billed, else where the sound goes.
+    final turnsBilled = turns != null && isBilled(voiceWayChain, route.chain);
     // The limits, autopilot and the strict yes are both modes'.
     final both = (way != null && talk.on) || turns != null;
     final small = look.text(size: 14, color: look.muted).copyWith(height: 1.55);
@@ -104,7 +103,10 @@ class _ConversationBlockState extends State<ConversationBlock> {
           key: const ValueKey('mode-conversation'),
           icon: _headphones,
           title: tr('talk.title'),
-          lines: [if (way != null) wayTitle(way), if (price != null) priceText(price)],
+          lines: [
+            if (way != null) wayTitle(way),
+            if (way != null && isBilled(way, route.chain)) tr('talk.billed'),
+          ],
           onChange: () {
             if (_switch.currentContext case final at?) Scrollable.ensureVisible(at);
           },
@@ -120,9 +122,9 @@ class _ConversationBlockState extends State<ConversationBlock> {
                     'recognition': turns.recognition,
                     'voice': turns.voice,
                   }),
-                  turnPrice == null
-                      ? soundSentence(voiceWayChain, route.chain, widget.nameOf)
-                      : priceText(turnPrice),
+                  turnsBilled
+                      ? tr('talk.billed')
+                      : soundSentence(voiceWayChain, route.chain, widget.nameOf),
                 ],
           onChange: widget.onVoiceSettings,
         ),
@@ -151,10 +153,7 @@ class _ConversationBlockState extends State<ConversationBlock> {
                   _Way(
                     key: ValueKey('talk-way-$w'),
                     title: wayTitle(w),
-                    price: switch (priceOf(w, route.chain)) {
-                      final price? => priceText(price),
-                      null => null,
-                    },
+                    billed: isBilled(w, route.chain) ? tr('talk.billed') : null,
                     note:
                         '${soundSentence(w, route.chain, widget.nameOf)} '
                                 '${readSentence(w, route.chain, widget.nameOf)}'
@@ -333,18 +332,18 @@ class _Mode extends StatelessWidget {
   }
 }
 
-/// A way to talk: a radio, its name, its price and where the sound goes.
+/// A way to talk: a radio, its name, who bills it and where the sound goes.
 class _Way extends StatelessWidget {
   const _Way({
     super.key,
     required this.title,
-    required this.price,
+    required this.billed,
     required this.note,
     required this.selected,
     required this.onSelect,
   });
   final String title;
-  final String? price;
+  final String? billed;
   final String note;
   final bool selected;
   final VoidCallback onSelect;
@@ -357,7 +356,7 @@ class _Way extends StatelessWidget {
       radio: true,
       checked: selected,
       button: true,
-      label: [title, ?price, note].join('. '),
+      label: [title, ?billed, note].join('. '),
       onTap: onSelect,
       child: GestureDetector(
         onTap: onSelect,
@@ -382,7 +381,7 @@ class _Way extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(title, style: look.text(weight: const FontWeight(650))),
-                          if (price != null) Text(price!, style: small),
+                          if (billed != null) Text(billed!, style: small),
                           Text(note, style: small),
                         ],
                       ),

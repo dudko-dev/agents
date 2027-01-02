@@ -816,6 +816,8 @@ const Map<String, Object> catalogCs = {
   'voice.lead':
       'Asistent poslouchá, odpovídá nahlas a znovu poslouchá. Co zazní, zůstane v chatu jako text; zvuk se neukládá.',
   'voice.ways': 'Jak mluvit',
+  'voice.duplexBilling':
+      'Účtuje se každá minuta spojení, i ticho: stojí to mnohem víc než běžný živý rozhovor.',
   'voice.endsBoth': 'Skončí sám {silence} nebo {time}.',
   'voice.endsOne': 'Skončí sám {when}.',
   'voice.afterSilence': {

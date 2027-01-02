@@ -739,6 +739,8 @@ export const catalog: AgentLabelCatalog = {
   'voice.lead':
     'Assistenten lytter, svarer høyt og lytter igjen. Det som blir sagt, blir liggende i chatten som tekst; lyden lagres ikke.',
   'voice.ways': 'Måte å snakke på',
+  'voice.duplexBilling':
+    'Hvert tilkoblet minutt belastes, også stillhet: det koster mye mer enn en vanlig direktesamtale.',
   'voice.endsBoth': 'Den avsluttes av seg selv {silence} eller {time}.',
   'voice.endsOne': 'Den avsluttes av seg selv {when}.',
   'voice.afterSilence': {

@@ -745,6 +745,8 @@ const Map<String, Object> catalogTr = {
   'voice.lead':
       'Asistan dinler, sesli yanıt verir ve yeniden dinler. Söylenenler sohbette metin olarak kalır; ses kaydedilmez.',
   'voice.ways': 'Konuşma şekli',
+  'voice.duplexBilling':
+      'Bağlı kalınan her dakika ücretlendirilir, sessizlik de: sıradan bir canlı konuşmadan çok daha pahalıdır.',
   'voice.endsBoth': '{silence} veya {time} kendiliğinden biter.',
   'voice.endsOne': '{when} kendiliğinden biter.',
   'voice.afterSilence': {

@@ -272,10 +272,8 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
           VoiceScreenWay(
             id: way,
             title: wayTitle(way),
-            price: switch (priceOf(way, route.chain)) {
-              final price? => priceText(price),
-              null => null,
-            },
+            // The dialog's line beside the name: who bills it, never an amount.
+            price: isBilled(way, route.chain) ? tr('talk.billed') : null,
             note:
                 '${soundSentence(way, route.chain, host.nameOf)} '
                         '${readSentence(way, route.chain, host.nameOf)}'

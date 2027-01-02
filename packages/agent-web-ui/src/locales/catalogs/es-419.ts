@@ -18,6 +18,8 @@ export const catalog: AgentLabelCatalog = {
   elicitUrlDone: 'Ya terminé allí',
   mcpToolsChanged: 'Sus herramientas cambiaron',
   notebookEmpty: 'El asistente aún no anotó ninguna lección.',
+  'voice.duplexBilling':
+    'Se cobra cada minuto de conexión, también el silencio: cuesta mucho más que una conversación en vivo normal.',
   'voice.ended': 'La conversación terminó',
   'voice.errorLost': 'Se perdió el micrófono',
   'voice.errorUnknown': 'La conversación se interrumpió',

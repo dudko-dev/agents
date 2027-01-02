@@ -737,6 +737,8 @@ export const catalog: AgentLabelCatalog = {
   'voice.lead':
     'Asistan an koute, li reponn fò epi li koute ankò. Sa ki di rete nan chat la kòm tèks; yo pa kenbe son an.',
   'voice.ways': 'Ki jan pou pale',
+  'voice.duplexBilling':
+    'Yo fè w peye chak minit koneksyon, menm silans: li koute pi chè anpil pase yon konvèsasyon an dirèk òdinè.',
   'voice.endsBoth': 'Li fini pou kont li {silence} oswa {time}.',
   'voice.endsOne': 'Li fini pou kont li {when}.',
   'voice.afterSilence': {

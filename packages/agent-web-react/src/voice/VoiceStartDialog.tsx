@@ -174,6 +174,9 @@ export const VoiceStartDialog = ({
                       <span className="awr-voiceway__title">{w.title}</span>
                       {w.price && <span className="awr-voiceway__price">{w.price}</span>}
                     </span>
+                    {w.id === 'gemini-duplex' && (
+                      <span className="awr-voiceway__note">{L.voice.duplexBilling}</span>
+                    )}
                     {w.note && <span className="awr-voiceway__note">{w.note}</span>}
                   </label>
                 ))}

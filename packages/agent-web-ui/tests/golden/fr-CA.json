@@ -1223,6 +1223,7 @@
  "voice.title": "Conversation vocale",
  "voice.lead": "L’assistant écoute, répond à voix haute puis écoute de nouveau. Ce qui est dit reste dans la discussion sous forme de texte; le son n’est pas conservé.",
  "voice.ways": "Manière de parler",
+ "voice.duplexBilling": "Chaque minute de connexion est facturée, même le silence : bien plus cher qu’une conversation en direct ordinaire.",
  "voice.endsBoth([\"Ab «1» x\",\"x\"])": "Elle se termine d’elle-même Ab «1» x ou x.",
  "voice.endsOne([\"Ab «1» x\"])": "Elle se termine d’elle-même Ab «1» x.",
  "voice.afterSilence([0])": "après ⟦fr-CA: 0⟧ minute de silence",
