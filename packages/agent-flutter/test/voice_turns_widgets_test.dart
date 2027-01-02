@@ -321,10 +321,7 @@ void main() {
       (r) async {
         await r.pump();
         await r.tap('composer-turns');
-        expect(
-          find.textContaining('say anything to stop it, then speak once it listens'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('keep talking for a second or two to stop it'), findsOneWidget);
         expect(find.textContaining('more reliably with headphones'), findsOneWidget);
         await r.press('voice-begin');
         await r.feed(false, 200);
@@ -371,7 +368,7 @@ void main() {
       await show(
         const VoiceTurnsSnapshot(status: VoiceTurnsStatus.reading, bargeIn: VoiceTurnsBargeIn.auto),
       );
-      expect(find.text('Say anything to stop, then speak'), findsOneWidget);
+      expect(find.text('Keep talking to stop it, or press stop'), findsOneWidget);
       await show(const VoiceTurnsSnapshot(status: VoiceTurnsStatus.listening, settling: true));
       expect(find.text('One moment…'), findsOneWidget);
       expect(find.text('Speak once I am listening'), findsOneWidget);

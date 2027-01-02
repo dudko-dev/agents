@@ -52,13 +52,17 @@ const voiceTurnsEchoTailMs = 600;
 /// their sentence, after a pause, is not taken by itself.
 const voiceTurnsAfreshMs = 2000;
 
-/// With [VoiceTurnsBargeIn.auto]: this long after a reading without the quiet it waits for, they
-/// are asked to say it again. Nothing is recorded before that quiet comes all the same.
+/// With [VoiceTurnsBargeIn.auto]: this long after a reading without the quiet it waits for, it
+/// records all the same, and what they said meanwhile is not taken.
 const voiceTurnsSettleMostMs = 10000;
 
 /// With [VoiceTurnsBargeIn.auto]: this much of what they said was not taken, and they are asked
 /// again.
 const _spokeMs = 200;
+
+/// Until it is that long, a sound adds up only with what follows it this closely: knocks or a
+/// ticking clock, one now and then, are not something said.
+const _spokeGapMs = 500;
 const _decideTimeoutMs = 4000;
 
 enum VoiceTurnsStatus {
@@ -395,15 +399,29 @@ bool isReadingEcho(String said, String read) {
   return half(heard) && half(heard.where((w) => w.telling).toList());
 }
 
+/// What was heard of the person's voice: how long, how long of it with a tone, and when last.
+class _Spoken {
+  num spoke = 0;
+  num tone = 0;
+  num at = double.negativeInfinity;
+
+  /// One frame more of it. Once it is something said, it is kept over longer pauses.
+  void hear(VoiceFrame frame, num when) {
+    if (when - at > (spoke < _spokeMs ? _spokeGapMs : voiceTurnsAfreshMs)) spoke = tone = 0;
+    spoke += frame.ms;
+    // (A detector that does not tell of a tone: any sound may be a voice.)
+    if (frame.voiced != false) tone += frame.ms;
+    at = when;
+  }
+}
+
 /// With `auto`, after a reading, while it does not record yet: when the reading [ended], the [last]
-/// moment something like speech was heard, how long of what the person said is not taken ([spoke]),
-/// and whether it has taken too long ([late]).
+/// moment something like speech was heard, and what of the person's voice is not taken ([said]).
 class _Settle {
-  _Settle({required this.ended, required this.last, required this.spoke});
+  _Settle({required this.ended, required this.last, required this.said});
   final num ended;
   num last;
-  num spoke;
-  var late = false;
+  final _Spoken said;
   void Function()? stop;
 }
 
@@ -533,9 +551,8 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
   /// The reading is turned down while the gate looks whether the microphone follows it.
   var _probing = false;
 
-  /// When a sound that may be the person was last heard over a reading, and how much of it.
-  num _personAt = double.negativeInfinity;
-  num _overMs = 0;
+  /// What was heard over a reading that is more than echo and room explain.
+  var _over = _Spoken();
 
   /// After a reading ([VoiceTurnsBargeIn.auto]): nothing is recorded until its echo is gone.
   _Settle? _settle;
@@ -649,7 +666,7 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
       reading: _reading,
       bargeIn: _on && _mode != VoiceTurnsBargeIn.off ? _mode : null,
       bargeInFallback: _on && _fellBack,
-      settling: _status == VoiceTurnsStatus.listening && _settle?.late == false,
+      settling: _status == VoiceTurnsStatus.listening && _settle != null,
       bargeInUnavailable: _on ? _unavailable : null,
       unfinished: _on && _lastAnswer()?.heardUpTo != null,
       waiting: _waiting,
@@ -702,6 +719,8 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     _stopOpening();
     _deaf = true;
     _ears++;
+    // (An opening asked for before this opens nothing, and is not waited for.)
+    _opened = Future.value();
     _transport?.mute(true).ignore();
     for (final meter in [..._meters]) {
       meter(0);
@@ -735,10 +754,15 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     final mine = _session;
     final turn = ++_ears;
     try {
-      // (One asked for while another opens it waits for that one too.)
-      await (_opened = Future.wait([_opened, _transport?.mute(false) ?? Future.value()]));
-      // Open, and not closed since: what it gives now is the room.
-      if (turn == _ears) _deaf = false;
+      final asked = _transport?.mute(false) ?? Future<void>.value();
+      // One asked for while another opens it: what the microphone gives is the room once both have.
+      final all = _opened = Future.wait([_opened, asked]);
+      // Open, and not closed since. (Whoever asked goes on with its own answer: a microphone that
+      // never answers an earlier one holds up no reading.)
+      all.then((_) {
+        if (turn == _ears) _deaf = false;
+      }, onError: (_) {}).ignore();
+      await asked;
     } catch (err) {
       _opened = Future.value();
       if (mine == _session) _end(VoiceTurnsCloseReason.error, err);
@@ -832,6 +856,22 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     _settle = null;
   }
 
+  /// What they said and was not recorded is not taken: they are asked to say it again. Nothing is
+  /// asked where no voice of theirs was heard.
+  void _recordAgain() {
+    final said = _settle!.said;
+    _clearSettle();
+    _transport?.standBy(false);
+    final listens =
+        _status == VoiceTurnsStatus.listening ||
+        _status == VoiceTurnsStatus.countdown ||
+        _status == VoiceTurnsStatus.asking;
+    if (listens && said.spoke >= _spokeMs && said.tone >= echoGateVoicedMs) {
+      _problem = VoiceTurnsProblem.transcribe;
+    }
+    _publish();
+  }
+
   /// A reading's sound is over, or dies away for [fadeMs]: what follows is its echo first.
   void _readingOver(num fadeMs) {
     _probing = false;
@@ -845,16 +885,11 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     _standBy();
     // Heard over the reading just before it ended (their voice that stopped it, or over the end of
     // one that ran out): where what they say began is not recorded.
-    final spoke = now() - _personAt < voiceTurnsAfreshMs ? _overMs : 0;
-    final mine = _Settle(ended: now() + fadeMs, last: _personAt, spoke: spoke);
-    // No quiet for this long: they are asked, and nothing is taken before a quiet comes.
-    mine.stop = setTimer(() {
-      mine.late = true;
-      if (_status == VoiceTurnsStatus.listening || _status == VoiceTurnsStatus.countdown) {
-        _problem = VoiceTurnsProblem.transcribe;
-      }
-      _publish();
-    }, fadeMs + voiceTurnsSettleMostMs);
+    final said = now() - _over.at < voiceTurnsAfreshMs ? _over : _Spoken();
+    final mine = _Settle(ended: now() + fadeMs, last: _over.at, said: said);
+    // No quiet for this long: it records all the same, as `off` does after its tail. It must not
+    // say that it listens for longer than this while it does not.
+    mine.stop = setTimer(_recordAgain, fadeMs + voiceTurnsSettleMostMs);
     _settle = mine;
   }
 
@@ -889,7 +924,7 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     _gate?.newReading();
     _clearSettle();
     _probing = false;
-    _personAt = double.negativeInfinity;
+    _over = _Spoken();
     if (_strikes > 0) {
       _clean = _struck ? 0 : _clean + 1;
       if (_clean >= echoGateStrikeReadings) _strikes = _clean = 0;
@@ -986,33 +1021,28 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
   }
 
   /// After a reading: the microphone records again at a quiet moment once its echo can no longer
-  /// come. Anything like speech before that starts the quiet anew, whether it is the echo or not:
-  /// what began then is not taken, however long it goes on. Where something they said was not
-  /// taken, or their voice stopped the reading, the quiet is longer and they are asked to say it
-  /// again: a sentence with a pause in it is not taken from the pause on.
+  /// come, and no sooner than [echoTailMs], as with `off`. Anything like speech before that starts
+  /// the quiet anew, whether it is the echo or not: what began then is not taken. Where something
+  /// they said was not taken, or their voice stopped the reading, the quiet is longer and they are
+  /// asked to say it again: a sentence with a pause in it is not taken from the pause on. Where no
+  /// quiet comes for [voiceTurnsSettleMostMs], it records all the same.
   void _settling(VoiceFrame frame, num at, EchoGateVerdict? verdict) {
     final settle = _settle!;
     final gate = _gate!;
-    final again = settle.spoke >= _spokeMs;
     if (!frame.speech) {
       final quietMs = math.max(
         (endpointer ?? _turnEndpointer).silenceMs,
-        again ? voiceTurnsAfreshMs : 0,
+        settle.said.spoke >= _spokeMs ? voiceTurnsAfreshMs : 0,
       );
-      if (at < settle.ended + gate.tailMs || at - settle.last < quietMs) return;
-      _clearSettle();
-      _transport?.standBy(false);
-      // What they said was not taken: they are asked to say it again.
-      if ((again || settle.late) &&
-          (_status == VoiceTurnsStatus.listening || _status == VoiceTurnsStatus.countdown)) {
-        _problem = VoiceTurnsProblem.transcribe;
+      if (at < settle.ended + math.max(echoTailMs, gate.tailMs) || at - settle.last < quietMs) {
+        return;
       }
-      return _publish();
+      return _recordAgain();
     }
     settle.last = at;
     // What the reading's echo cannot be was said by them, and is not taken.
     if (verdict == EchoGateVerdict.voice || gate.louder || at >= settle.ended + gate.echoedMs) {
-      settle.spoke += frame.ms;
+      settle.said.hear(frame, at);
     }
   }
 
@@ -1075,10 +1105,7 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
       _publish();
     }
     if (verdict != null && _reading != null && _mode == VoiceTurnsBargeIn.auto) {
-      if (verdict == EchoGateVerdict.voice || gate.louder) {
-        _overMs = at - _personAt < voiceTurnsAfreshMs ? _overMs + frame.ms : frame.ms;
-        _personAt = at;
-      }
+      if (verdict == EchoGateVerdict.voice || gate.louder) _over.hear(frame, at);
       _watch(verdict);
     }
     if (_settle != null) _settling(frame, at, verdict);
@@ -1400,7 +1427,7 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     _banded = _unbanded = _unreadable = _fellBack = false;
     _strikes = _clean = 0;
     _struck = _probing = false;
-    _personAt = double.negativeInfinity;
+    _over = _Spoken();
     _clearSettle();
     _startedAt = now();
     _decisions = AbortController();

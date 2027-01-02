@@ -6,10 +6,14 @@
   `VoiceTurnsBargeIn.auto` the microphone's detector goes on while an answer is read and an echo
   gate compares what it hears with what is played: a voice over the reading turns it down and, where
   the microphone does not follow it down, stops it - and no more. While a reading sounds no
-  recording is made, and after it none before its echo is expected to be gone and the room is quiet:
-  the request is said once it listens (`VoiceTurnsSnapshot.settling` until then). Where your voice
-  stopped the reading, or it heard before that something that was not the echo, it asks to say it
-  again; where no quiet comes, it asks 10 s after the reading (`voiceTurnsSettleMostMs`). Where the
+  recording is made, and after it none before its echo is expected to be gone and the room is quiet,
+  and never sooner than with `off`: the request is said once it listens
+  (`VoiceTurnsSnapshot.settling` until then). Where your voice stopped the reading, or it heard
+  before that a voice that was not the echo, it asks to say it again (so does a "yes" said to a
+  request for approval before it listens); where no quiet comes, it records all the same 10 s after
+  the reading (`voiceTurnsSettleMostMs`). A knock or a ticking clock now and then is not taken for a
+  voice. Stopping a reading takes a second or two of continuous speech; a single short word may not,
+  and a voice barely louder than the loudspeaker may not at all - the stop button does. Where the
   reading's samples cannot be had (the device's own voices, audio that is not WAV without a
   `decodeReference`), the detector gives no speech bands, the player does not say where it is, or
   its volume cannot be set, it behaves exactly like `off`, which stays the default, and

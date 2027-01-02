@@ -718,7 +718,7 @@ const Map<String, Object> catalogNl = {
   'turns.leadBargeIn':
       'Handsfree: na een pauze gaat wat u zei als bericht naar de chat en wordt het antwoord voorgelezen. Praat om het voorlezen te onderbreken en zeg daarna ‘lees verder’. Terwijl de assistent werkt, is de microfoon dicht.',
   'turns.leadAutoBargeIn':
-      'Handsfree: na een pauze gaat wat u zei als bericht naar de chat en wordt het antwoord voorgelezen. Waar uw stem van het voorlezen te onderscheiden is, zegt u iets om het te stoppen en spreekt u zodra er geluisterd wordt: wat u eroverheen zegt, wordt niet verzonden. Elders stopt de stopknop het. Zeg ‘lees verder’ om de rest te horen. Terwijl de assistent werkt, is de microfoon dicht.',
+      'Handsfree: na een pauze gaat wat u zei als bericht naar de chat en wordt het antwoord voorgelezen. Waar uw stem van het voorlezen te onderscheiden is, blijft u een seconde of twee praten om het te stoppen (één kort woord is misschien niet genoeg) en spreekt u zodra er geluisterd wordt: wat u eroverheen zegt, wordt niet verzonden. Elders, of als uw stem het niet stopt, drukt u op stop. Zeg ‘lees verder’ om de rest te horen. Terwijl de assistent werkt, is de microfoon dicht.',
   'turns.engines': 'Herkenning: {recognition} · Stem: {voice}',
   'turns.settings': 'Wijzigen in de instellingen',
   'turns.autopilotWarning': 'De automatische piloot staat in deze modus aan',
@@ -738,7 +738,7 @@ const Map<String, Object> catalogNl = {
   'turns.hintAsking': 'Of druk in de kaart',
   'turns.hintReading': 'Druk op stop om te onderbreken',
   'turns.hintReadingBargeIn': 'Praat om te onderbreken',
-  'turns.hintReadingStop': 'Zeg iets om te stoppen en spreek daarna',
+  'turns.hintReadingStop': 'Blijf praten om te stoppen, of druk op stop',
   'turns.hintReadingFallback': 'Hij hoorde zichzelf. Druk op stop om te onderbreken',
   'turns.hintResumed': '‘Lees verder’ gehoord',
   'turns.problemTranscribe': 'Dat verstond ik niet. Zeg het nog eens',

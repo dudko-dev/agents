@@ -656,7 +656,7 @@ const appWordsEn =
     'Always\u0001'
     'With headphones. On a loudspeaker the assistant hears itself.\u0001'
     'Smart\u0001'
-    'Say anything to stop the reading, then speak once it listens: what you say over the reading is not sent. With some voices, such as this device’s own, your voice cannot be told from the reading, and the microphone stays closed. Where the reading comes back very late, as over many Bluetooth speakers, your voice does not stop it: use the stop button.\u0001'
+    'Keep talking for a second or two to stop the reading, then speak once it listens: what you say over the reading is not sent. A single short word may not stop it, and a voice barely louder than the speaker may not stop it at all. With some voices, such as this device’s own, your voice cannot be told from the reading, and the microphone stays closed. Where the reading comes back very late, as over many Bluetooth speakers, your voice does not stop it: use the stop button.\u0001'
     'Off\u0001'
     'The microphone is closed while an answer is read. The stop button ends the reading.\u0001'
     'Change\u0001'

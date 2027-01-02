@@ -31,6 +31,10 @@ const echoGateLongestDelayMs = 2500;
 /// So much of the reference (loud, in all) must have sounded before that quiet.
 const echoGateProofMs = 500;
 
+/// The reference silent this long is a pause: that nothing comes back, shown before it, does not
+/// shorten the wait after what is read after it.
+const echoGatePauseMs = 700;
+
 /// The stretch that says whether sound follows the reference at some delay.
 const echoGateFollowMs = 1000;
 
@@ -427,6 +431,13 @@ class EchoGate {
 
   /// Frames of this reading: a proof is of them alone.
   num _fresh = 0;
+
+  /// Frames in a row the reference has been silent, and frames since its last pause.
+  num _hush = 0;
+  num _lately = double.infinity;
+
+  /// The reference has paused since it was shown that nothing comes back of what is read now.
+  var _stale = false;
   _Probe? _probing;
   EchoGateProbe? _probed;
 
@@ -440,11 +451,11 @@ class EchoGate {
   bool get sure => _known || _proven != null;
 
   /// How long after the reference is gone its echo may still come, in ms: 0 where it was proven
-  /// in this reading that nothing comes back; by the delay once this reading has confirmed it (an
-  /// echo seen at it while the reference sounded); as long as the latest loudspeaker takes
-  /// otherwise.
+  /// in this reading, of what sounded since its last pause, that nothing comes back; by the delay
+  /// once this reading has confirmed it (an echo seen at it while the reference sounded); as long
+  /// as the latest loudspeaker takes otherwise.
   num get tailMs {
-    if (!_known && _proven != null) return 0;
+    if (!_known && _proven != null && !_stale) return 0;
     return _lateBy(
       _known && _confirmed ? _lag! * _frameMs : math.max(options.maxLagMs, options.longestDelayMs),
     );
@@ -533,7 +544,27 @@ class EchoGate {
     _proven = null;
     _probing = null;
     _seen = null;
-    _since = _fresh = _later = 0;
+    _since = _fresh = _later = _hush = 0;
+    _lately = double.infinity;
+    _stale = false;
+  }
+
+  /// The microphone's quiet up to now, [most] frames at most: how long, and how many frames of it
+  /// had a loud reference old enough to have come back by now.
+  ({int quiet, int loud}) _quietOf(int most, int longest) {
+    var quiet = 0;
+    // (Digital silence is not quiet: a microphone that gives none hears nothing, and shows
+    // nothing of the echo.)
+    while (quiet < most) {
+      final heardAt = _heard[_heard.length - 1 - quiet].mic;
+      if (!(heardAt > _noSoundDb && heardAt < _noiseDb + options.noiseMarginDb)) break;
+      quiet++;
+    }
+    var loud = 0;
+    for (var ago = longest; ago < quiet; ago++) {
+      if (_heard[_heard.length - 1 - ago].level > options.silentDb + _loudRefDb) loud++;
+    }
+    return (quiet: quiet, loud: loud);
   }
 
   /// For how many of the last [length] frames the reference sounded [shift] frames before them.
@@ -576,7 +607,9 @@ class EchoGate {
 
   /// Another reading begins: that there is no echo is to be proven anew, and the delay seen.
   void newReading() {
-    _fresh = 0;
+    _fresh = _hush = 0;
+    _lately = double.infinity;
+    _stale = false;
     _seen = null;
     _proven = null;
     _follows = false;
@@ -698,6 +731,7 @@ class EchoGate {
     _frames++;
     _since++;
     _fresh++;
+    _lately++;
 
     final mic = [for (final b in _bands) b < frame.mic.length ? frame.mic[b] : 0.0];
     final given = frame.ref;
@@ -705,6 +739,15 @@ class EchoGate {
     final micDb = [for (final v in mic) _dbOf(v)];
     final level = _dbOf(_total(mic));
     final playing = _dbOf(_total(ref));
+    if (playing <= o.silentDb) {
+      _hush++;
+    } else {
+      if (_hush >= _count(echoGatePauseMs)) {
+        _stale = true;
+        _lately = 1;
+      }
+      _hush = 0;
+    }
     final entry = _Heard(
       frame.at,
       level,
@@ -915,20 +958,7 @@ class EchoGate {
     // Quiet for longer than any loudspeaker is late, and the reference sounded before that: it
     // would have been heard. So a headset, which lets nothing back, is accounted for too.
     if (_proven == null) {
-      final heard = math.min(_fresh.toInt(), _heard.length);
-      var quiet = 0;
-      // (Digital silence is not quiet: a microphone that gives none hears nothing, and shows
-      // nothing of the echo.)
-      while (quiet < heard) {
-        final heardAt = _heard[_heard.length - 1 - quiet].mic;
-        if (!(heardAt > _noSoundDb && heardAt < noiseDb + o.noiseMarginDb)) break;
-        quiet++;
-      }
-      // The loud frames of the reference that are old enough to have come back by now.
-      var loud = 0;
-      for (var ago = longest; ago < quiet; ago++) {
-        if (_heard[_heard.length - 1 - ago].level > o.silentDb + _loudRefDb) loud++;
-      }
+      final (:quiet, :loud) = _quietOf(math.min(_fresh.toInt(), _heard.length), longest);
       if (loud >= _count(echoGateProofMs)) {
         final early = _playedBetween(longest, quiet - 1);
         _proven = [
@@ -944,6 +974,12 @@ class EchoGate {
           _coupling[b] = null;
         }
       }
+    }
+    // The sound may have gone another way during a pause: the wait is short again only once what
+    // was read after it has shown the same.
+    if (_stale) {
+      final most = math.min(math.min<num>(_fresh, _lately).toInt(), _heard.length);
+      if (_quietOf(most, longest).loud >= _count(echoGateProofMs)) _stale = false;
     }
 
     // ── for long enough, and a voice ──

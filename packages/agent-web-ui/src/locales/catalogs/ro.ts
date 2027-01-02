@@ -737,7 +737,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.leadBargeIn':
     'Fără mâini: după o pauză, ce ați spus ajunge în chat ca mesaj, iar răspunsul este citit cu voce tare. Vorbiți ca să întrerupeți citirea, apoi spuneți „citește până la capăt”. Cât timp asistentul lucrează, microfonul este închis.',
   'turns.leadAutoBargeIn':
-    'Fără mâini: după o pauză, ce ați spus ajunge în chat ca mesaj, iar răspunsul este citit cu voce tare. Acolo unde vocea dumneavoastră poate fi deosebită de citire, spuneți orice ca s-o opriți și vorbiți când ascultă din nou: ce spuneți peste citire nu se trimite. În rest o oprește butonul de oprire. Spuneți „citește până la capăt” ca să auziți restul. Cât timp asistentul lucrează, microfonul este închis.',
+    'Fără mâini: după o pauză, ce ați spus ajunge în chat ca mesaj, iar răspunsul este citit cu voce tare. Acolo unde vocea dumneavoastră poate fi deosebită de citire, continuați să vorbiți una-două secunde ca s-o opriți (un singur cuvânt scurt poate să nu ajungă) și vorbiți când ascultă din nou: ce spuneți peste citire nu se trimite. În rest, sau dacă vocea nu o oprește, apăsați oprire. Spuneți „citește până la capăt” ca să auziți restul. Cât timp asistentul lucrează, microfonul este închis.',
   'turns.engines': 'Recunoaștere: {recognition} · Voce: {voice}',
   'turns.settings': 'Modificați în setări',
   'turns.autopilotWarning': 'Pilotul automat va fi activ în acest mod',
@@ -757,7 +757,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintAsking': 'Sau apăsați în card',
   'turns.hintReading': 'Apăsați oprire ca să întrerupeți',
   'turns.hintReadingBargeIn': 'Vorbiți ca să întrerupeți',
-  'turns.hintReadingStop': 'Spuneți orice ca să mă opresc, apoi vorbiți',
+  'turns.hintReadingStop': 'Continuați să vorbiți ca să mă opresc sau apăsați stop',
   'turns.hintReadingFallback': 'S-a auzit pe sine. Apăsați oprire ca să întrerupeți',
   'turns.hintResumed': 'Am auzit „citește până la capăt”',
   'turns.problemTranscribe': 'Nu am înțeles. Repetați',

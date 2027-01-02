@@ -728,7 +728,7 @@ const Map<String, Object> catalogDe = {
   'turns.leadBargeIn':
       'Freihändig: Nach einer Pause geht das Gesagte als Nachricht in den Chat, und die Antwort wird vorgelesen. Sprechen unterbricht das Vorlesen, mit „Lies weiter“ hören Sie den Rest. Während der Assistent arbeitet, ist das Mikrofon aus.',
   'turns.leadAutoBargeIn':
-      'Freihändig: Nach einer Pause geht das Gesagte als Nachricht in den Chat, und die Antwort wird vorgelesen. Wo sich Ihre Stimme vom Vorlesen unterscheiden lässt, sagen Sie irgendetwas, um es zu beenden, und sprechen Sie, sobald zugehört wird: Was Sie darüber sprechen, wird nicht gesendet. Sonst beendet es die Stopp-Taste. Mit „Lies weiter“ hören Sie den Rest. Während der Assistent arbeitet, ist das Mikrofon aus.',
+      'Freihändig: Nach einer Pause geht das Gesagte als Nachricht in den Chat, und die Antwort wird vorgelesen. Wo sich Ihre Stimme vom Vorlesen unterscheiden lässt, sprechen Sie ein bis zwei Sekunden weiter, um es zu beenden (ein einzelnes kurzes Wort reicht womöglich nicht), und sprechen Sie dann, sobald zugehört wird: Was Sie darüber sprechen, wird nicht gesendet. Sonst, oder wenn Ihre Stimme es nicht beendet, drücken Sie Stopp. Mit „Lies weiter“ hören Sie den Rest. Während der Assistent arbeitet, ist das Mikrofon aus.',
   'turns.engines': 'Erkennung: {recognition} · Stimme: {voice}',
   'turns.settings': 'In den Einstellungen ändern',
   'turns.autopilotWarning': 'Der Autopilot ist in diesem Modus eingeschaltet',
@@ -748,7 +748,7 @@ const Map<String, Object> catalogDe = {
   'turns.hintAsking': 'Oder tippen Sie in der Karte',
   'turns.hintReading': 'Zum Unterbrechen Stopp drücken',
   'turns.hintReadingBargeIn': 'Sprechen Sie, um zu unterbrechen',
-  'turns.hintReadingStop': 'Sagen Sie etwas zum Stoppen, dann sprechen Sie',
+  'turns.hintReadingStop': 'Weitersprechen zum Stoppen, oder Stopp drücken',
   'turns.hintReadingFallback': 'Er hat sich selbst gehört. Zum Unterbrechen Stopp drücken',
   'turns.hintResumed': '„Lies weiter“ gehört',
   'turns.problemTranscribe': 'Das habe ich nicht verstanden. Noch einmal bitte',

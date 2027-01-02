@@ -768,7 +768,7 @@ const Map<String, Object> catalogCs = {
   'turns.leadBargeIn':
       'Bez rukou: po pauze se to, co řeknete, odešle do chatu jako zpráva a odpověď se přečte nahlas. Čtení přerušíte hlasem a pak řeknete „dočti“. Když asistent pracuje, mikrofon je vypnutý.',
   'turns.leadAutoBargeIn':
-      'Bez rukou: po pauze se to, co řeknete, odešle do chatu jako zpráva a odpověď se přečte nahlas. Tam, kde lze váš hlas odlišit od čtení, řekněte cokoli, čtení se zastaví, a mluvte, až začnu poslouchat: co řeknete přes čtení, se neodesílá. Jinak ho ukončí tlačítko stop. Řekněte „dočti“ a uslyšíte zbytek. Když asistent pracuje, mikrofon je vypnutý.',
+      'Bez rukou: po pauze se to, co řeknete, odešle do chatu jako zpráva a odpověď se přečte nahlas. Tam, kde lze váš hlas odlišit od čtení, mluvte vteřinu či dvě a čtení se zastaví (jedno krátké slovo stačit nemusí), a pak mluvte, až začnu poslouchat: co řeknete přes čtení, se neodesílá. Jinak, nebo když ho váš hlas nezastaví, stiskněte stop. Řekněte „dočti“ a uslyšíte zbytek. Když asistent pracuje, mikrofon je vypnutý.',
   'turns.engines': 'Rozpoznávání: {recognition} · Hlas: {voice}',
   'turns.settings': 'Změnit v nastavení',
   'turns.autopilotWarning': 'V tomto režimu bude zapnutý autopilot',
@@ -788,7 +788,7 @@ const Map<String, Object> catalogCs = {
   'turns.hintAsking': 'Nebo klepněte v kartě',
   'turns.hintReading': 'Přerušíte mě tlačítkem stop',
   'turns.hintReadingBargeIn': 'Přerušíte mě hlasem',
-  'turns.hintReadingStop': 'Řekněte cokoli a přestanu, pak mluvte',
+  'turns.hintReadingStop': 'Mluvte dál a přestanu, nebo stiskněte stop',
   'turns.hintReadingFallback': 'Slyšel sám sebe. Přerušíte mě tlačítkem stop',
   'turns.hintResumed': 'Slyšel jsem „dočti“',
   'turns.problemTranscribe': 'Nerozuměl jsem. Zopakujte to',

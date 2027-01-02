@@ -703,7 +703,7 @@ const Map<String, Object> catalogFi = {
   'turns.leadBargeIn':
       'Kädet vapaina: tauon jälkeen sanomasi lähtee keskusteluun viestinä, ja vastaus luetaan ääneen. Keskeytä luku puhumalla ja sano sitten ”lue loppuun”. Kun avustaja työskentelee, mikrofoni on kiinni.',
   'turns.leadAutoBargeIn':
-      'Kädet vapaina: tauon jälkeen sanomasi lähtee keskusteluun viestinä, ja vastaus luetaan ääneen. Kun äänesi voidaan erottaa lukemisesta, keskeytä luku sanomalla mitä tahansa ja puhu, kun sinua kuunnellaan: luvun päälle sanottua ei lähetetä. Muutoin luvun lopettaa pysäytyspainike. Sano ”lue loppuun” kuullaksesi loput. Kun avustaja työskentelee, mikrofoni on kiinni.',
+      'Kädet vapaina: tauon jälkeen sanomasi lähtee keskusteluun viestinä, ja vastaus luetaan ääneen. Kun äänesi voidaan erottaa lukemisesta, keskeytä luku puhumalla sekunti tai pari (yksi lyhyt sana ei välttämättä riitä) ja puhu, kun sinua kuunnellaan: luvun päälle sanottua ei lähetetä. Muutoin, tai jos äänesi ei keskeytä lukua, paina pysäytyspainiketta. Sano ”lue loppuun” kuullaksesi loput. Kun avustaja työskentelee, mikrofoni on kiinni.',
   'turns.engines': 'Tunnistus: {recognition} · Ääni: {voice}',
   'turns.settings': 'Muuta asetuksissa',
   'turns.autopilotWarning': 'Autopilotti on päällä tässä tilassa',
@@ -723,7 +723,7 @@ const Map<String, Object> catalogFi = {
   'turns.hintAsking': 'Tai paina kortissa',
   'turns.hintReading': 'Keskeytä pysäytyspainikkeella',
   'turns.hintReadingBargeIn': 'Keskeytä puhumalla',
-  'turns.hintReadingStop': 'Sano jotain keskeyttääksesi, puhu sitten',
+  'turns.hintReadingStop': 'Jatka puhumista keskeyttääksesi tai paina pysäytystä',
   'turns.hintReadingFallback': 'Se kuuli itsensä. Keskeytä pysäytyspainikkeella',
   'turns.hintResumed': 'Kuulin ”lue loppuun”',
   'turns.problemTranscribe': 'En saanut selvää. Sano uudelleen',

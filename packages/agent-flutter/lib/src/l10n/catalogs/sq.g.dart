@@ -710,7 +710,7 @@ const Map<String, Object> catalogSq = {
   'turns.leadBargeIn':
       'Pa duar: pas një pauze, ajo që thoni shkon në bisedë si mesazh dhe përgjigjja lexohet me zë. Flisni për ta ndërprerë leximin, pastaj thoni „lexoje deri në fund“. Ndërsa asistenti punon, mikrofoni është i mbyllur.',
   'turns.leadAutoBargeIn':
-      'Pa duar: pas një pauze, ajo që thoni shkon në bisedë si mesazh dhe përgjigjja lexohet me zë. Aty ku zëri juaj mund të dallohet nga leximi, thoni çfarëdo për ta ndalur dhe flisni kur të dëgjojë përsëri: ajo që thoni sipër leximit nuk dërgohet. Përndryshe e ndal butoni i ndalimit. Thoni „lexoje deri në fund“ për të dëgjuar pjesën tjetër. Ndërsa asistenti punon, mikrofoni është i mbyllur.',
+      'Pa duar: pas një pauze, ajo që thoni shkon në bisedë si mesazh dhe përgjigjja lexohet me zë. Aty ku zëri juaj mund të dallohet nga leximi, vazhdoni të flisni një a dy sekonda për ta ndalur (një fjalë e vetme e shkurtër mund të mos mjaftojë) dhe flisni kur të dëgjojë përsëri: ajo që thoni sipër leximit nuk dërgohet. Përndryshe, ose nëse zëri juaj nuk e ndal, shtypni ndalo. Thoni „lexoje deri në fund“ për të dëgjuar pjesën tjetër. Ndërsa asistenti punon, mikrofoni është i mbyllur.',
   'turns.engines': 'Njohja: {recognition} · Zëri: {voice}',
   'turns.settings': 'Ndrysho te cilësimet',
   'turns.autopilotWarning': 'Autopiloti do të jetë aktiv në këtë mënyrë',
@@ -730,7 +730,7 @@ const Map<String, Object> catalogSq = {
   'turns.hintAsking': 'Ose shtypni te karta',
   'turns.hintReading': 'Shtypni ndal për ta ndërprerë',
   'turns.hintReadingBargeIn': 'Flisni për ta ndërprerë',
-  'turns.hintReadingStop': 'Thoni diçka që të ndalem, pastaj flisni',
+  'turns.hintReadingStop': 'Vazhdoni të flisni që të ndalem, ose shtypni ndalo',
   'turns.hintReadingFallback': 'Dëgjoi veten. Shtypni ndal për ta ndërprerë',
   'turns.hintResumed': 'Dëgjova „lexoje deri në fund“',
   'turns.problemTranscribe': 'Nuk e kuptova. Thojeni përsëri',

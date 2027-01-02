@@ -548,7 +548,7 @@ const gn: Catalog = {
     'Micrófono oñemboty oñemoñe’ẽ aja peteĩ ñembohovái. Botõ “pyta” omohu’ã moñe’ẽ.',
   'talk.bargeInAuto': 'Arandu',
   'talk.bargeInAutoHint':
-    'Eremíramo jepe emombyta moñe’ẽ ha eñe’ẽ aplicación ohendu jave: ere vaekue moñe’ẽ ári noñemondói. Oĩ ñe’ẽ, aparato mba’éva, ndikatúiva ndive oikuaa mba’épa nde ñe’ẽ: upérõ micrófono opyta oñembotýva. Moñe’ẽ ryapu ou jey tapykueterei jave, heta parlante Bluetooth-pe ojehuháicha, nde ñe’ẽ nomombytái: eiporu botón omombytáva.',
+    'Eñe’ẽ meme peteĩ térã mokõi segundo emombyta hag̃ua moñe’ẽ ha eñe’ẽ aplicación ohendu jave: ere vaekue moñe’ẽ ári noñemondói. Peteĩ ñe’ẽ mbyky’i ikatu ndohupytýi, ha ñe’ẽ hatãve’imíva parlante-gui ikatu nomombytái voi. Oĩ ñe’ẽ, aparato mba’éva, ndikatúiva ndive oikuaa mba’épa nde ñe’ẽ: upérõ micrófono opyta oñembotýva. Moñe’ẽ ryapu ou jey tapykueterei jave, heta parlante Bluetooth-pe ojehuháicha, nde ñe’ẽ nomombytái: eiporu botón omombytáva.',
   'talk.bargeInAlways': 'Akóinte',
   'talk.bargeInAlwaysHint': 'Apysápe jeguareve. Parlante rupive pytyvõhára ohendu ijehe.',
   'talk.tasks': 'Heta mbaʼe oñondive',

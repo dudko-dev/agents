@@ -607,6 +607,73 @@ void main() {
       expect(long.tailMs, greaterThanOrEqualTo(4000), reason: 'a longer one is kept');
     });
 
+    test('a proof from before a pause of the reference does not shorten the wait after it', () {
+      for (final seed in _seeds) {
+        // Nothing comes back of eight seconds; a pause; a few last words, by then to who knows
+        // where.
+        final gate = EchoGate();
+        var at = 0;
+        void read(Float64List ref) {
+          final seconds = ref.length / echoRate;
+          _fed(gate, ref, _room(seed, seconds), t0: at);
+          at += (seconds * 1000).round();
+        }
+
+        read(_reading(seed, 8));
+        expect(gate.tailMs, 0, reason: 'seed $seed: nothing comes back');
+        read(silence(0.1));
+        read(speech(0.6, seed + 40, -18));
+        expect(gate.tailMs, 0, reason: 'seed $seed: a breath between two words is no pause');
+        read(silence(1.3));
+        expect(gate.tailMs, 0, reason: 'seed $seed: nothing was read since');
+        read(speech(0.6, seed + 50, -18));
+        expect(gate.tailMs, greaterThanOrEqualTo(2500), reason: 'seed $seed, after the pause');
+        expect(gate.sure, isTrue, reason: 'and a voice over it is still told as before');
+        read(speech(6, seed + 60, -18));
+        expect(gate.tailMs, 0, reason: 'seed $seed: shown again by what was read since');
+      }
+    });
+
+    test('what cannot be told of the reference ends what was known: the wait is long again', () {
+      final gate = EchoGate();
+      _fed(gate, _reading(1, 8), _room(1, 8));
+      expect(gate.tailMs, 0, reason: 'nothing comes back');
+      final bands = bandFrames(_room(1, 1), echoRate).first;
+      gate.push(
+        EchoGateFrame(ms: echoGateFrameMs, at: 8000 + echoGateFrameMs, mic: bands, unknown: true),
+      );
+      expect(gate.sure, isFalse);
+      expect(gate.tailMs, greaterThanOrEqualTo(2500));
+    });
+
+    test('after what cannot be told, what comes back of it is no voice', () {
+      for (final seed in _seeds) {
+        final ref = _reading(seed, 14);
+        final gate = EchoGate();
+        final echo = mix([echoOf(ref, (_) => 300, -10), _room(seed)]);
+        _fed(
+          gate,
+          Float64List.sublistView(ref, 0, 8 * echoRate),
+          Float64List.sublistView(echo, 0, 8 * echoRate),
+        );
+        // A player that stops telling where it is for a second, and then falls silent: what it
+        // had played meanwhile still comes back.
+        final back = bandFrames(
+          mix([echoOf(speech(2, seed + 70, -18), (_) => 0, -10), _room(seed, 2)]),
+          echoRate,
+        );
+        var at = 8000;
+        var louder = 0;
+        for (var i = 0; i < back.length; i++) {
+          at += echoGateFrameMs;
+          final unknown = i < 50;
+          gate.push(EchoGateFrame(ms: echoGateFrameMs, at: at, mic: back[i], unknown: unknown));
+          if (!unknown && i < 65 && gate.louder) louder++;
+        }
+        expect(louder, 0, reason: 'seed $seed');
+      }
+    });
+
     test('the proof is of one reading: headphones, then the loudspeaker, and never a voice', () {
       for (final gain in [-12, -20]) {
         for (final seed in [1, 2, 3, 4, 5, 6, 7, 8]) {

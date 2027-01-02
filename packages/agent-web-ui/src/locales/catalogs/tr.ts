@@ -695,7 +695,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.leadBargeIn':
     'Eller serbest: bir duraklamadan sonra söyledikleriniz sohbete ileti olarak gider ve yanıt sesli okunur. Okumayı konuşarak kesin, sonra “okumayı bitir” deyin. Asistan çalışırken mikrofon kapalıdır.',
   'turns.leadAutoBargeIn':
-    'Eller serbest: bir duraklamadan sonra söyledikleriniz sohbete ileti olarak gider ve yanıt sesli okunur. Sesinizin okumadan ayırt edilebildiği yerde, okumayı durdurmak için herhangi bir şey söyleyin ve dinlemeye başlayınca konuşun: okumanın üstüne söyledikleriniz gönderilmez. Diğer durumlarda durdur düğmesi bitirir. Kalanını duymak için “okumayı bitir” deyin. Asistan çalışırken mikrofon kapalıdır.',
+    'Eller serbest: bir duraklamadan sonra söyledikleriniz sohbete ileti olarak gider ve yanıt sesli okunur. Sesinizin okumadan ayırt edilebildiği yerde, okumayı durdurmak için bir iki saniye konuşmayı sürdürün (tek bir kısa sözcük yetmeyebilir) ve dinlemeye başlayınca konuşun: okumanın üstüne söyledikleriniz gönderilmez. Diğer durumlarda veya sesiniz okumayı durdurmazsa durdur düğmesine basın. Kalanını duymak için “okumayı bitir” deyin. Asistan çalışırken mikrofon kapalıdır.',
   'turns.engines': 'Tanıma: {recognition} · Ses: {voice}',
   'turns.settings': 'Ayarlardan değiştir',
   'turns.autopilotWarning': 'Bu modda otomatik pilot açık olacak',
@@ -715,7 +715,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintAsking': 'Ya da karta basın',
   'turns.hintReading': 'Kesmek için durdur’a basın',
   'turns.hintReadingBargeIn': 'Kesmek için konuşun',
-  'turns.hintReadingStop': 'Durdurmak için bir şey söyleyin, sonra konuşun',
+  'turns.hintReadingStop': 'Durdurmak için konuşmayı sürdürün ya da durdur’a basın',
   'turns.hintReadingFallback': 'Kendi sesini duydu. Kesmek için durdur’a basın',
   'turns.hintResumed': '“Okumayı bitir” duyuldu',
   'turns.problemTranscribe': 'Anlayamadım. Tekrar söyleyin',

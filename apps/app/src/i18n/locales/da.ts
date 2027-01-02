@@ -546,7 +546,7 @@ const da: Catalog = {
     'Mikrofonen er lukket, mens et svar læses op. Stopknappen afslutter oplæsningen.',
   'talk.bargeInAuto': 'Smart',
   'talk.bargeInAutoHint':
-    'Sig hvad som helst for at stoppe oplæsningen, og tal, når appen lytter: det, du siger oven i oplæsningen, sendes ikke. Med nogle stemmer, som enhedens egne, kan den ikke skelne din stemme fra oplæsningen: så forbliver mikrofonen lukket. Når lyden af oplæsningen kommer meget forsinket tilbage, som med mange Bluetooth-højttalere, stopper din stemme den ikke: brug stopknappen.',
+    'Tal et sekund eller to for at stoppe oplæsningen, og tal, når appen lytter: det, du siger oven i oplæsningen, sendes ikke. Et enkelt kort ord er måske ikke nok, og en stemme, der kun er lidt højere end højttaleren, stopper den måske slet ikke. Med nogle stemmer, som enhedens egne, kan den ikke skelne din stemme fra oplæsningen: så forbliver mikrofonen lukket. Når lyden af oplæsningen kommer meget forsinket tilbage, som med mange Bluetooth-højttalere, stopper din stemme den ikke: brug stopknappen.',
   'talk.bargeInAlways': 'Altid',
   'talk.bargeInAlwaysHint': 'Med høretelefoner. Fra en højttaler hører assistenten sig selv.',
   'talk.tasks': 'Flere ting på én gang',

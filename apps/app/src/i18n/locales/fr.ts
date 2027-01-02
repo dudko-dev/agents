@@ -569,7 +569,7 @@ const fr: Catalog = {
     'Le micro est fermé pendant la lecture d’une réponse. Le bouton d’arrêt met fin à la lecture.',
   'talk.bargeInAuto': 'Intelligent',
   'talk.bargeInAutoHint':
-    'Dites n’importe quoi pour arrêter la lecture, puis parlez dès que l’application écoute : ce que vous dites par-dessus la lecture n’est pas envoyé. Avec certaines voix, comme celles de l’appareil, elle ne peut pas distinguer votre voix de la lecture : le micro reste alors fermé. Quand le son de la lecture revient avec beaucoup de retard, comme avec de nombreuses enceintes Bluetooth, la voix ne l’arrête pas : utilisez le bouton d’arrêt.',
+    'Continuez à parler une ou deux secondes pour arrêter la lecture, puis parlez dès que l’application écoute : ce que vous dites par-dessus la lecture n’est pas envoyé. Un seul mot bref peut ne pas suffire, et une voix à peine plus forte que le haut-parleur peut ne pas l’arrêter du tout. Avec certaines voix, comme celles de l’appareil, elle ne peut pas distinguer votre voix de la lecture : le micro reste alors fermé. Quand le son de la lecture revient avec beaucoup de retard, comme avec de nombreuses enceintes Bluetooth, la voix ne l’arrête pas : utilisez le bouton d’arrêt.',
   'talk.bargeInAlways': 'Toujours',
   'talk.bargeInAlwaysHint': 'Avec un casque. Sur haut-parleur, l’assistant s’entend lui-même.',
   'talk.tasks': 'Plusieurs choses à la fois',

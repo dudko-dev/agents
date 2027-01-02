@@ -254,7 +254,7 @@ export const ES_LABELS: AgentLabels = {
     leadBargeIn:
       'Manos libres: tras una pausa, lo que ha dicho va al chat como mensaje y la respuesta se lee en voz alta. Hable para interrumpir la lectura y luego diga «termina de leer». Mientras el asistente trabaja, el micrófono está cerrado.',
     leadAutoBargeIn:
-      'Manos libres: tras una pausa, lo que ha dicho va al chat como mensaje y la respuesta se lee en voz alta. Donde su voz se pueda distinguir de la lectura, diga cualquier cosa para detenerla y hable cuando vuelva a escuchar: lo que diga por encima no se envía. Si no, la detiene el botón de parar. Diga «termina de leer» para oír el resto. Mientras el asistente trabaja, el micrófono está cerrado.',
+      'Manos libres: tras una pausa, lo que ha dicho va al chat como mensaje y la respuesta se lee en voz alta. Donde su voz se pueda distinguir de la lectura, siga hablando uno o dos segundos para detenerla (una sola palabra corta puede no bastar) y hable cuando vuelva a escuchar: lo que diga por encima no se envía. Si no, o si su voz no la detiene, pulse parar. Diga «termina de leer» para oír el resto. Mientras el asistente trabaja, el micrófono está cerrado.',
     engines: (recognition, voice) => `Reconocimiento: ${recognition} · Voz: ${voice}`,
     settings: 'Cambiar en la configuración',
     autopilotWarning: 'El piloto automático estará activado en este modo',
@@ -274,7 +274,7 @@ export const ES_LABELS: AgentLabels = {
     hintAsking: 'O pulse en la tarjeta',
     hintReading: 'Pulse parar para interrumpir',
     hintReadingBargeIn: 'Hable para interrumpir',
-    hintReadingStop: 'Diga algo para pararme y luego hable',
+    hintReadingStop: 'Siga hablando para pararme o pulse parar',
     hintReadingFallback: 'Se ha oído a sí mismo. Pulse parar para interrumpir',
     hintResumed: 'He oído «termina de leer»',
     problemTranscribe: 'No lo he entendido. Repítalo',
@@ -1138,7 +1138,7 @@ export const DE_LABELS: AgentLabels = {
     leadBargeIn:
       'Freihändig: Nach einer Pause geht das Gesagte als Nachricht in den Chat, und die Antwort wird vorgelesen. Sprechen unterbricht das Vorlesen, mit „Lies weiter“ hören Sie den Rest. Während der Assistent arbeitet, ist das Mikrofon aus.',
     leadAutoBargeIn:
-      'Freihändig: Nach einer Pause geht das Gesagte als Nachricht in den Chat, und die Antwort wird vorgelesen. Wo sich Ihre Stimme vom Vorlesen unterscheiden lässt, sagen Sie irgendetwas, um es zu beenden, und sprechen Sie, sobald zugehört wird: Was Sie darüber sprechen, wird nicht gesendet. Sonst beendet es die Stopp-Taste. Mit „Lies weiter“ hören Sie den Rest. Während der Assistent arbeitet, ist das Mikrofon aus.',
+      'Freihändig: Nach einer Pause geht das Gesagte als Nachricht in den Chat, und die Antwort wird vorgelesen. Wo sich Ihre Stimme vom Vorlesen unterscheiden lässt, sprechen Sie ein bis zwei Sekunden weiter, um es zu beenden (ein einzelnes kurzes Wort reicht womöglich nicht), und sprechen Sie dann, sobald zugehört wird: Was Sie darüber sprechen, wird nicht gesendet. Sonst, oder wenn Ihre Stimme es nicht beendet, drücken Sie Stopp. Mit „Lies weiter“ hören Sie den Rest. Während der Assistent arbeitet, ist das Mikrofon aus.',
     engines: (recognition, voice) => `Erkennung: ${recognition} · Stimme: ${voice}`,
     settings: 'In den Einstellungen ändern',
     autopilotWarning: 'Der Autopilot ist in diesem Modus eingeschaltet',
@@ -1158,7 +1158,7 @@ export const DE_LABELS: AgentLabels = {
     hintAsking: 'Oder tippen Sie in der Karte',
     hintReading: 'Zum Unterbrechen Stopp drücken',
     hintReadingBargeIn: 'Sprechen Sie, um zu unterbrechen',
-    hintReadingStop: 'Sagen Sie etwas zum Stoppen, dann sprechen Sie',
+    hintReadingStop: 'Weitersprechen zum Stoppen, oder Stopp drücken',
     hintReadingFallback: 'Er hat sich selbst gehört. Zum Unterbrechen Stopp drücken',
     hintResumed: '„Lies weiter“ gehört',
     problemTranscribe: 'Das habe ich nicht verstanden. Noch einmal bitte',

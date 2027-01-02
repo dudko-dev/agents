@@ -743,7 +743,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.leadBargeIn':
     'Senza mani: dopo una pausa, quello che dite va nella chat come messaggio e la risposta viene letta ad alta voce. Parlate per interrompere la lettura, poi dite «finisci di leggere». Mentre l’assistente lavora, il microfono è chiuso.',
   'turns.leadAutoBargeIn':
-    'Senza mani: dopo una pausa, quello che dite va nella chat come messaggio e la risposta viene letta ad alta voce. Dove la vostra voce si può distinguere dalla lettura, dite qualsiasi cosa per fermarla e parlate quando torna ad ascoltare: quello che dite sopra la lettura non viene inviato. Altrove la ferma il pulsante di stop. Dite «finisci di leggere» per sentire il resto. Mentre l’assistente lavora, il microfono è chiuso.',
+    'Senza mani: dopo una pausa, quello che dite va nella chat come messaggio e la risposta viene letta ad alta voce. Dove la vostra voce si può distinguere dalla lettura, continuate a parlare per un secondo o due per fermarla (una sola parola breve può non bastare) e parlate quando torna ad ascoltare: quello che dite sopra la lettura non viene inviato. Altrove, o se la vostra voce non la ferma, premete stop. Dite «finisci di leggere» per sentire il resto. Mentre l’assistente lavora, il microfono è chiuso.',
   'turns.engines': 'Riconoscimento: {recognition} · Voce: {voice}',
   'turns.settings': 'Modifica nelle impostazioni',
   'turns.autopilotWarning': 'Il pilota automatico sarà attivo in questa modalità',
@@ -763,7 +763,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintAsking': 'Oppure premete nella scheda',
   'turns.hintReading': 'Premete stop per interrompere',
   'turns.hintReadingBargeIn': 'Parlate per interrompere',
-  'turns.hintReadingStop': 'Dite qualcosa per fermarmi, poi parlate',
+  'turns.hintReadingStop': 'Continuate a parlare per fermarmi o premete stop',
   'turns.hintReadingFallback': 'Ha sentito sé stesso. Premete stop per interrompere',
   'turns.hintResumed': 'Ho sentito «finisci di leggere»',
   'turns.problemTranscribe': 'Non ho capito. Ripetete',

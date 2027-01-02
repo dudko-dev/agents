@@ -756,7 +756,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.leadBargeIn':
     'Sem mãos: depois de uma pausa, o que disse segue para o chat como mensagem e a resposta é lida em voz alta. Fale para interromper a leitura e depois diga «acaba de ler». Enquanto o assistente trabalha, o microfone está fechado.',
   'turns.leadAutoBargeIn':
-    'Sem mãos: depois de uma pausa, o que disse segue para o chat como mensagem e a resposta é lida em voz alta. Onde a sua voz possa ser distinguida da leitura, diga qualquer coisa para a parar e fale quando voltar a ouvir: o que disser por cima não é enviado. Caso contrário, o botão parar termina-a. Diga «acaba de ler» para ouvir o resto. Enquanto o assistente trabalha, o microfone está fechado.',
+    'Sem mãos: depois de uma pausa, o que disse segue para o chat como mensagem e a resposta é lida em voz alta. Onde a sua voz possa ser distinguida da leitura, continue a falar um ou dois segundos para a parar (uma única palavra curta pode não bastar) e fale quando voltar a ouvir: o que disser por cima não é enviado. Caso contrário, ou se a sua voz não a parar, prima parar. Diga «acaba de ler» para ouvir o resto. Enquanto o assistente trabalha, o microfone está fechado.',
   'turns.engines': 'Reconhecimento: {recognition} · Voz: {voice}',
   'turns.settings': 'Alterar nas definições',
   'turns.autopilotWarning': 'O piloto automático fica ligado neste modo',
@@ -776,7 +776,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintAsking': 'Ou toque no cartão',
   'turns.hintReading': 'Prima parar para interromper',
   'turns.hintReadingBargeIn': 'Fale para interromper',
-  'turns.hintReadingStop': 'Diga algo para eu parar e depois fale',
+  'turns.hintReadingStop': 'Continue a falar para eu parar ou prima parar',
   'turns.hintReadingFallback': 'Ouviu-se a si próprio. Prima parar para interromper',
   'turns.hintResumed': 'Ouvi «acaba de ler»',
   'turns.problemTranscribe': 'Não percebi. Repita',

@@ -759,7 +759,7 @@ const Map<String, Object> catalogPtBR = {
   'turns.leadBargeIn':
       'Sem as mãos: depois de uma pausa, o que você disse vai para o chat como mensagem e a resposta é lida em voz alta. Fale para interromper a leitura e depois diga “termine de ler”. Enquanto o assistente trabalha, o microfone fica fechado.',
   'turns.leadAutoBargeIn':
-      'Sem as mãos: depois de uma pausa, o que você disse vai para o chat como mensagem e a resposta é lida em voz alta. Onde sua voz puder ser distinguida da leitura, diga qualquer coisa para pará-la e fale quando voltar a ouvir: o que você disser por cima não é enviado. Caso contrário, o botão parar a encerra. Diga “termine de ler” para ouvir o resto. Enquanto o assistente trabalha, o microfone fica fechado.',
+      'Sem as mãos: depois de uma pausa, o que você disse vai para o chat como mensagem e a resposta é lida em voz alta. Onde sua voz puder ser distinguida da leitura, continue falando por um ou dois segundos para pará-la (uma única palavra curta pode não bastar) e fale quando voltar a ouvir: o que você disser por cima não é enviado. Caso contrário, ou se sua voz não a parar, toque em parar. Diga “termine de ler” para ouvir o resto. Enquanto o assistente trabalha, o microfone fica fechado.',
   'turns.engines': 'Reconhecimento: {recognition} · Voz: {voice}',
   'turns.settings': 'Alterar nas configurações',
   'turns.autopilotWarning': 'O piloto automático fica ligado neste modo',
@@ -779,7 +779,7 @@ const Map<String, Object> catalogPtBR = {
   'turns.hintAsking': 'Ou toque no cartão',
   'turns.hintReading': 'Toque em parar para interromper',
   'turns.hintReadingBargeIn': 'Fale para interromper',
-  'turns.hintReadingStop': 'Diga algo para eu parar e depois fale',
+  'turns.hintReadingStop': 'Continue falando para eu parar ou toque em parar',
   'turns.hintReadingFallback': 'Ele ouviu a si mesmo. Toque em parar para interromper',
   'turns.hintResumed': 'Ouvi “termine de ler”',
   'turns.problemTranscribe': 'Não entendi. Repita',

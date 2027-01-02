@@ -705,7 +705,7 @@ const Map<String, Object> catalogSv = {
   'turns.leadBargeIn':
       'Handsfree: efter en paus går det du sagt till chatten som ett meddelande och svaret läses upp. Prata för att avbryta uppläsningen och säg sedan ”läs klart”. Medan assistenten arbetar är mikrofonen stängd.',
   'turns.leadAutoBargeIn':
-      'Handsfree: efter en paus går det du sagt till chatten som ett meddelande och svaret läses upp. Där din röst kan skiljas från uppläsningen, säg vad som helst för att stoppa den och prata när det lyssnas: det du säger ovanpå uppläsningen skickas inte. Annars stoppar stoppknappen den. Säg ”läs klart” för att höra resten. Medan assistenten arbetar är mikrofonen stängd.',
+      'Handsfree: efter en paus går det du sagt till chatten som ett meddelande och svaret läses upp. Där din röst kan skiljas från uppläsningen, prata i en sekund eller två för att stoppa den (ett enda kort ord räcker kanske inte) och prata när det lyssnas: det du säger ovanpå uppläsningen skickas inte. Annars, eller om din röst inte stoppar den, tryck på stopp. Säg ”läs klart” för att höra resten. Medan assistenten arbetar är mikrofonen stängd.',
   'turns.engines': 'Igenkänning: {recognition} · Röst: {voice}',
   'turns.settings': 'Ändra i inställningarna',
   'turns.autopilotWarning': 'Autopiloten är på i det här läget',
@@ -725,7 +725,7 @@ const Map<String, Object> catalogSv = {
   'turns.hintAsking': 'Eller tryck i kortet',
   'turns.hintReading': 'Tryck på stopp för att avbryta',
   'turns.hintReadingBargeIn': 'Prata för att avbryta',
-  'turns.hintReadingStop': 'Säg vad som helst så slutar jag, prata sedan',
+  'turns.hintReadingStop': 'Prata vidare för att stoppa, eller tryck på stopp',
   'turns.hintReadingFallback': 'Den hörde sig själv. Tryck på stopp för att avbryta',
   'turns.hintResumed': 'Hörde ”läs klart”',
   'turns.problemTranscribe': 'Jag uppfattade inte det. Säg igen',

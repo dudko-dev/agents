@@ -543,6 +543,70 @@ describe('the echo gate', () => {
     assert.ok(gate.tailMs >= 2500, `${gate.tailMs}`)
   })
 
+  test('a proof from before a pause of the reference does not shorten the wait after it', () => {
+    for (const seed of SEEDS) {
+      // Nothing comes back of eight seconds; a pause; a few last words, by then to who knows where.
+      const gate = createEchoGate()
+      let at = 0
+      const read = (ref: Float64Array) => {
+        fed(gate, ref, room(seed, ref.length / RATE), { t0: at })
+        at += (ref.length / RATE) * 1000
+      }
+      read(reading(seed, 8))
+      assert.equal(gate.tailMs, 0, `seed ${seed}: nothing comes back`)
+      read(silence(0.1))
+      read(speech(0.6, seed + 40, -18))
+      assert.equal(gate.tailMs, 0, `seed ${seed}: a breath between two words is no pause`)
+      read(silence(1.3))
+      assert.equal(gate.tailMs, 0, `seed ${seed}: nothing was read since`)
+      read(speech(0.6, seed + 50, -18))
+      assert.ok(gate.tailMs >= 2500, `seed ${seed}, after the pause: ${gate.tailMs}`)
+      assert.equal(gate.sure, true, 'and a voice over it is still told as before')
+      read(speech(6, seed + 60, -18))
+      assert.equal(gate.tailMs, 0, `seed ${seed}: shown again by what was read since`)
+    }
+  })
+
+  test('what cannot be told of the reference ends what was known: the wait is long again', () => {
+    const gate = createEchoGate()
+    fed(gate, reading(1, 8), room(1, 8))
+    assert.equal(gate.tailMs, 0, 'nothing comes back')
+    const [bands] = bandFrames(room(1, 1), RATE)
+    gate.push({ ms: ECHO_GATE_FRAME_MS, at: 8000 + ECHO_GATE_FRAME_MS, mic: bands!, unknown: true })
+    assert.equal(gate.sure, false)
+    assert.ok(gate.tailMs >= 2500, `${gate.tailMs}`)
+  })
+
+  test('after what cannot be told, what comes back of it is no voice', () => {
+    for (const seed of SEEDS) {
+      const ref = reading(seed, 14)
+      const gate = createEchoGate()
+      const echo = mix(
+        echoOf(ref, () => 300, -10),
+        room(seed),
+      )
+      fed(gate, ref.subarray(0, 8 * RATE), echo.subarray(0, 8 * RATE))
+      // A player that stops telling where it is for a second, and then falls silent: what it had
+      // played meanwhile still comes back.
+      const back = bandFrames(
+        mix(
+          echoOf(speech(2, seed + 70, -18), () => 0, -10),
+          room(seed, 2),
+        ),
+        RATE,
+      )
+      let at = 8000
+      let louder = 0
+      back.forEach((mic, i) => {
+        at += ECHO_GATE_FRAME_MS
+        const unknown = i < 50
+        gate.push({ ms: ECHO_GATE_FRAME_MS, at, mic, ...(unknown ? { unknown } : {}) })
+        if (!unknown && i < 65 && gate.louder) louder++
+      })
+      assert.equal(louder, 0, `seed ${seed}`)
+    }
+  })
+
   test('the delay shortens the wait only once this reading has shown it', () => {
     const ref = reading(1)
     const back = mix(

@@ -551,7 +551,7 @@ const fi: Catalog = {
     'Mikrofoni on kiinni, kun vastausta luetaan. Pysäytyspainike lopettaa luvun.',
   'talk.bargeInAuto': 'Älykäs',
   'talk.bargeInAutoHint':
-    'Keskeytä luku sanomalla mitä tahansa ja puhu, kun sovellus kuuntelee: luvun päälle sanottua ei lähetetä. Joidenkin äänien, kuten laitteen omien, kanssa se ei pysty erottamaan ääntäsi lukemisesta: silloin mikrofoni pysyy kiinni. Jos luvun ääni palaa selvästi viiveellä, kuten monilla Bluetooth-kaiuttimilla, puhe ei keskeytä sitä: käytä pysäytyspainiketta.',
+    'Keskeytä luku puhumalla sekunti tai pari ja puhu, kun sovellus kuuntelee: luvun päälle sanottua ei lähetetä. Yksi lyhyt sana ei välttämättä riitä, eikä vain vähän kaiutinta kovempi ääni välttämättä keskeytä lukua lainkaan. Joidenkin äänien, kuten laitteen omien, kanssa se ei pysty erottamaan ääntäsi lukemisesta: silloin mikrofoni pysyy kiinni. Jos luvun ääni palaa selvästi viiveellä, kuten monilla Bluetooth-kaiuttimilla, puhe ei keskeytä sitä: käytä pysäytyspainiketta.',
   'talk.bargeInAlways': 'Aina',
   'talk.bargeInAlwaysHint': 'Kuulokkeilla. Kaiuttimesta avustaja kuulee itsensä.',
   'talk.tasks': 'Useita asioita yhtä aikaa',

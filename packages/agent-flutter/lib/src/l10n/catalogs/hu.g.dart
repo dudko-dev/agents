@@ -714,7 +714,7 @@ const Map<String, Object> catalogHu = {
   'turns.leadBargeIn':
       'Kéz nélkül: szünet után az elmondottak üzenetként kerülnek a csevegésbe, a választ pedig felolvassa. A felolvasást beszéddel megszakíthatja, majd mondja: „olvasd végig”. Amíg az asszisztens dolgozik, a mikrofon ki van kapcsolva.',
   'turns.leadAutoBargeIn':
-      'Kéz nélkül: szünet után az elmondottak üzenetként kerülnek a csevegésbe, a választ pedig felolvassa. Ahol az Ön hangja megkülönböztethető a felolvasástól, mondjon bármit a leállításához, és akkor beszéljen, amikor már figyel: amit a felolvasás közben mond, nem küldi el. Máshol a leállítás gomb fejezi be. Mondja: „olvasd végig”, hogy hallja a többit. Amíg az asszisztens dolgozik, a mikrofon ki van kapcsolva.',
+      'Kéz nélkül: szünet után az elmondottak üzenetként kerülnek a csevegésbe, a választ pedig felolvassa. Ahol az Ön hangja megkülönböztethető a felolvasástól, beszéljen egy-két másodpercig a leállításához (egyetlen rövid szó talán nem elég), majd akkor beszéljen, amikor már figyel: amit a felolvasás közben mond, nem küldi el. Máshol, vagy ha a hangja nem állítja le, nyomja meg a leállítás gombot. Mondja: „olvasd végig”, hogy hallja a többit. Amíg az asszisztens dolgozik, a mikrofon ki van kapcsolva.',
   'turns.engines': 'Felismerés: {recognition} · Hang: {voice}',
   'turns.settings': 'Módosítás a beállításokban',
   'turns.autopilotWarning': 'Ebben a módban be lesz kapcsolva a robotpilóta',
@@ -734,7 +734,7 @@ const Map<String, Object> catalogHu = {
   'turns.hintAsking': 'Vagy nyomjon a kártyán',
   'turns.hintReading': 'A megszakításhoz nyomja meg a leállítást',
   'turns.hintReadingBargeIn': 'Szóljon közbe a megszakításhoz',
-  'turns.hintReadingStop': 'Szóljon, és megállok, utána beszéljen',
+  'turns.hintReadingStop': 'Beszéljen tovább a leállításhoz, vagy nyomjon stopot',
   'turns.hintReadingFallback': 'Saját magát hallotta. A megszakításhoz nyomja meg a leállítást',
   'turns.hintResumed': 'Hallottam: „olvasd végig”',
   'turns.problemTranscribe': 'Nem értettem. Mondja újra',

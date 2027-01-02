@@ -1353,17 +1353,18 @@ for you: the stop button ends the reading, and it listens. **Interrupt the readi
 (Settings → Voice) has three choices:
 
 - **Off** (the default): the microphone is closed over a reading.
-- **Smart**: say anything to stop the reading, then speak. What you say over the reading only stops
+- **Smart**: keep talking to stop the reading, then speak. What you say over the reading only stops
   it and is not sent: say your request once it shows "Listening" (about two seconds after you fall
   silent, a few seconds after a very short reading; after a reading over a loudspeaker a second or
-  two after the sound ends). It takes about a second of speech, and in headphones the first few
-  seconds of each reading do not hear you. Where the reading comes back very late, as over many
-  Bluetooth speakers, your voice does not stop it: use the stop button. If the app twice finds that
-  what made it turn a reading down was the reading itself, the microphone is closed over readings
-  until you switch the mode off, and the screen says so. It needs a voice whose samples the app can
-  read: OpenAI's (asked for as WAV) or Google's, and a volume it can turn down. With this device's
-  own voice, a gateway's or a server's MP3, and in a browser on iOS, it is exactly as Off. It has
-  not been tried on real loudspeakers yet.
+  two after the sound ends). It takes a second or two of continuous speech - a single short word may
+  not do, and a voice barely louder than the loudspeaker takes three seconds or more, or does not
+  stop it at all - and in headphones the first few seconds of each reading do not hear you. Where
+  the reading comes back very late, as over many Bluetooth speakers, your voice does not stop it:
+  use the stop button. If the app twice finds that what made it turn a reading down was the reading
+  itself, the microphone is closed over readings until you switch the mode off, and the screen says
+  so. It needs a voice whose samples the app can read: OpenAI's (asked for as WAV) or Google's, and
+  a volume it can turn down. With this device's own voice, a gateway's or a server's MP3, and in a
+  browser on iOS, it is exactly as Off. It has not been tried on real loudspeakers yet.
 - **Always**, for headphones: your words stop the reading, and the words being read are taken for
   their echo and dropped. On Android without headphones the microphone hears nothing over the
   reading, so there a button stops it.

@@ -1511,19 +1511,26 @@ be recorded, as the app's own words.
   goes on from there - and a request to say again what was not said.
 - **After a reading**, ended or stopped, the turn says "Listening" once it records again
   (`snapshot.settling` until then): after the time the echo may still take, and then at a quiet
-  moment. That time is nothing where this reading showed that nothing comes back, the delay and a
-  quarter of a second where this reading showed the delay (an echo seen at it), and 2.8 s otherwise:
-  a short reading says nothing, and a delay learned in an earlier one does not shorten the wait. The
-  quiet is the endpointer's `silenceMs` (900 ms), or 2 s (`VOICE_TURNS_AFRESH_MS`) where your voice
-  stopped the reading or something you said was not taken. Any sound like speech before it records
-  starts that quiet anew, the echo's own included: over a loudspeaker it records about a second
-  after the echo has died away. What is begun before it records is not taken, in whole or in part. It
-  says that it did not make that out whenever your voice stopped the reading, and whenever it heard
-  something that was not the echo (louder than it, or later than an echo takes): say it again once it
-  says "Listening". A sound no louder than the echo that ends within that time cannot be told from
-  it, and is dropped without a word. A pause longer than the quiet in the middle of a sentence still
-  sends the rest of it by itself. Noise that never pauses keeps it from recording: 10 s after the
-  reading (`VOICE_TURNS_SETTLE_MOST_MS`) it asks you to say it again, and records once it is quiet.
+  moment. It is never less than `echoTailMs` (600 ms): `auto` may wait longer than `'off'`, never
+  shorter. By the echo it is nothing where this reading showed that nothing comes back of what it
+  read since its last pause of 0.7 s or more, the delay and a quarter of a second where this reading
+  showed the delay (an echo seen at it), and 2.8 s otherwise: a short reading says nothing, nor does
+  a short stretch after a pause, and a delay learned in an earlier reading does not shorten the
+  wait. The quiet is the endpointer's `silenceMs` (900 ms), or 2 s (`VOICE_TURNS_AFRESH_MS`) where
+  your voice stopped the reading or something you said was not taken. Any sound like speech before
+  it records starts that quiet anew, the echo's own included: over a loudspeaker it records about a
+  second after the echo has died away. What is begun before it records is not taken, in whole or in
+  part. It says that it did not make that out whenever your voice stopped the reading, and whenever
+  it heard a voice that was not the echo (louder than it, or later than an echo takes): say it again
+  once it says "Listening". A sound no louder than the echo that ends within that time cannot be
+  told from it, and is dropped without a word. A pause longer than the quiet in the middle of a
+  sentence still sends the rest of it by itself. Where no quiet comes for 10 s after the reading
+  (`VOICE_TURNS_SETTLE_MOST_MS`), it records all the same, as `'off'` does, and asks you to say it
+  again only where a voice was heard meanwhile; if you are still speaking then, the rest of your
+  sentence is taken. A short sound now and then (a knock, a ticking clock) does not count as a
+  voice, nor does sound with no tone of one, where the detector tells: a whisper in that time is
+  dropped without a word. A "yes" or "no" said to a request for approval before it records is not
+  taken either: say it again.
 - **Before anything is a voice** the gate has to know either how late the reading comes back (up to
   600 ms) and how loud, or that nothing comes back at all, shown by a microphone that stayed quiet
   while half a second of the reading and the 2.5 s after it (the latest a loudspeaker is taken to be)
@@ -1542,16 +1549,22 @@ be recorded, as the app's own words.
   where `echoGate.onDeviceChange` tells of it, in a browser by itself, what was learned of the echo
   is let go.
 
-How long you have to speak over a reading to stop it, measured on made signals: over a loudspeaker
-whose delay is found, 0.7 s and more (under 0.6 s does nothing); in headphones, about 1.1 s and more
-(under 0.9 s does nothing). It stops 0.7 to 1.2 s after you begin, and records again about two seconds
-after you fall silent. Where the echo comes back later than about 0.7 s, as over many Bluetooth
-speakers, your voice does not stop a reading at all: the stop button does.
+How long you have to speak over a reading to stop it, measured on made signals: keep talking. It
+usually takes 1 to 2 s of continuous speech, 3 s and more where your voice is barely louder than the
+loudspeaker, and sometimes it does not stop the reading at all. A single short word may not: over a
+loudspeaker, with a voice 10 dB or more above the echo, 0.8 s of speech stopped at most 1 reading in
+10 and 1.2 s 3 to 8 in 10; at 6 dB above it, 1.2 s stopped none and 2.5 s 4 in 10. Once stopped, it
+records again about two seconds after you fall silent. Where the echo comes back later than about
+0.7 s, as over many Bluetooth speakers, your voice does not stop a reading at all: the stop button
+does.
 
-What is lost after a reading that ran out: in headphones after a reading of a few seconds, nothing.
-Over a loudspeaker, what begins in the first 1 to 2 s after it. After a reading of under three
-seconds or so, what begins in the first 1 to 2.8 s. After your voice stopped one, what begins within
-2 s of your last word: wait for "Listening".
+What is lost after a reading that ran out: what begins before it records is not taken. In
+headphones, after a reading of a few seconds, that is the first 0.6 s (`echoTailMs`); over a
+loudspeaker the first 1 to 2 s; after a reading of under three seconds or so, or where only a short
+part was read after a pause near its end, the first 1 to 2.8 s. After your voice stopped one, what
+begins within 2 s of your last word: wait for "Listening". The shorter waits rest on what this
+reading showed: an output moved to a loudspeaker later than `echoTailMs` in the very last words,
+with no pause before them, can still have those words recorded, as with `'off'`.
 
 `'auto'` is exactly `'off'`, and the snapshot says why in `bargeInUnavailable`, where there is
 nothing to compare with or nothing to turn down:
@@ -1567,8 +1580,8 @@ does not follow the volume could still pass an echo for a voice.
 
 `createEchoGate(options)` is the judge: no DOM and no clock, fed one frame at a time with the
 microphone's and the reference's mean square in `ECHO_GATE_BANDS_HZ` (`createBandMeter`,
-`bandFrames`), it answers `'echo'`, `'silence'` or `'voice'`. Every threshold is an exported constant
-(`ECHO_GATE_*`) and an option of `echoGate` with that default; the ones worth changing:
+`bandFrames`), it answers `'echo'`, `'silence'` or `'voice'`. Its thresholds are exported constants (`ECHO_GATE_*`), most of them also options of `echoGate` with
+that default; the ones worth changing:
 
 | Option | Default | What |
 | --- | --- | --- |
