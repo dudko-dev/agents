@@ -4,6 +4,8 @@
 
 import 'dart:async';
 
+import '../abort.dart';
+import '../agent/task_undo_shared.dart' show UndoRecord, UndoableChange;
 import '../json.dart';
 import 'tool.dart';
 
@@ -99,14 +101,26 @@ class ConsentAnswer extends ConsentPrepared {
 
 /// A change to put to the person.
 class ConsentAsk extends ConsentPrepared {
-  const ConsentAsk({required this.change, required this.key, required this.apply});
+  const ConsentAsk({
+    required this.change,
+    required this.key,
+    required this.apply,
+    required this.back,
+  });
   final ToolChangeView change;
 
   /// The identity of this change: a refusal of it is remembered for the run.
   final String key;
 
-  /// Once a person allowed it. Answers with the call's result.
-  final FutureOr<Object?> Function() apply;
+  /// Once a person allowed it. Calls `doing` right before it asks the app to change anything (it
+  /// throws where a task was stopped: ask for nothing), and says with what comes back how that
+  /// went. Answers with the call's result: `changed: true` when the change was made. [stop]: the
+  /// call's - once it is aborted, a change still waiting for its turn is not made.
+  final FutureOr<Object?> Function(UndoRecord? Function() doing, AbortSignal? stop) apply;
+
+  /// The change with its way back, for a task's undo journal: known before it is made. Null: it
+  /// cannot be undone.
+  final UndoableChange? back;
 }
 
 /// How a tool that is asked every time runs (`createHostSettings` builds them). The agent's gate
@@ -114,8 +128,9 @@ class ConsentAsk extends ConsentPrepared {
 class ConsentEveryTime {
   const ConsentEveryTime(this.prepare);
 
-  /// Before anyone is asked: check the call against the host's data.
-  final FutureOr<ConsentPrepared> Function(Object? input) prepare;
+  /// Before anyone is asked: check the call against the host's data. [records]: the run is a task
+  /// that keeps what it takes to undo the change.
+  final FutureOr<ConsentPrepared> Function(Object? input, bool records) prepare;
 }
 
 /// Mark a tool as the main run's alone: see [withoutMainRunTools]. Returns it.

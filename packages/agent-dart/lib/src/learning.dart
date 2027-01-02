@@ -18,14 +18,32 @@ import 'dart:async';
 
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart' show Digest, sha256;
+
+import 'abort.dart';
+import 'agent/task_undo_shared.dart';
 import 'events.dart' show AgentEvent, JsonAgentEvent;
+import 'files/undo.dart' show workspaceIdOf;
 import 'files/vfs.dart';
 import 'skills.dart';
 import 'tools/tool.dart';
-import 'tools/wrap.dart' show toolRunContextOf;
+import 'tools/wrap.dart' show toolRunContextOf, toolUndoOf;
 
 const saveSkillToolName = 'save_skill';
 const forgetSkillToolName = 'forget_skill';
+
+/// One change of a lesson at a time where one of them is recorded, by the place it is kept in and
+/// its name: an undo writes over no save the agent's tools did not let it see, and two places never
+/// wait for each other.
+final _lessonTurns = RecordedTurns();
+final _storeIds = Expando<int>('skillStores');
+int _lastStoreId = 0;
+
+/// Where a store's lessons are: the folder of a workspace for a store of files, whichever object
+/// reads it, else the store itself.
+String _placeOf(SkillStore store) => store is VfsSkillStore
+    ? 'files ${workspaceIdOf(store.vfs)} ${store.dir}'
+    : 'store ${_storeIds[store] ??= ++_lastStoreId}';
 const defaultMaxLearnedSkills = 50;
 const defaultMaxSkillChars = 6000;
 const maxSkillDescriptionChars = 300;
@@ -40,6 +58,14 @@ abstract class SkillStore {
   FutureOr<bool> remove(String name);
 }
 
+/// A [SkillStore] that says its `remove` takes away only what `save` wrote, and `save` brings a
+/// removed lesson back whole. Only then can the undo of a task take back a lesson that was new in
+/// it, or one it forgot ([MemorySkillStore] and [VfsSkillStore] themselves need not say it). A
+/// store whose `remove` takes a whole folder, with files of the person's own in it, must not.
+abstract interface class RemovesOnlyWhatItSaved {
+  bool get removesOnlyWhatItSaved;
+}
+
 /// Lives as long as the agent: the open session.
 class MemorySkillStore implements SkillStore {
   final _skills = <String, Skill>{};
@@ -50,6 +76,10 @@ class MemorySkillStore implements SkillStore {
   @override
   bool remove(String name) => _skills.remove(name) != null;
 }
+
+/// The `SKILL.md` a store of files keeps for [skill].
+String _markdownOf(Skill skill) =>
+    '---\nname: ${skill.name}\ndescription: ${jsonEncode(skill.description)}\n---\n\n${skill.content.trim()}\n';
 
 /// `<dir>/<name>/SKILL.md` in a workspace (`VfsSkillStore`): the user can see and edit lessons
 /// like any file. A sidecar `.origin.json` says where each came from. Default dir `/skills`.
@@ -97,9 +127,7 @@ class VfsSkillStore implements SkillStore {
       throw ArgumentError('invalid skill name "${skill.name}"');
     }
     final folder = '$dir/${skill.name}';
-    final markdown =
-        '---\nname: ${skill.name}\ndescription: ${jsonEncode(skill.description)}\n---\n\n${skill.content.trim()}\n';
-    await vfs.write('$folder/SKILL.md', markdown, mimeType: 'text/markdown');
+    await vfs.write('$folder/SKILL.md', _markdownOf(skill), mimeType: 'text/markdown');
     final origin = skill.origin;
     if (origin != null) {
       await vfs.write(
@@ -179,6 +207,62 @@ String? normalizeSkillName(String raw) {
   name = name.replaceFirst(RegExp(r'-$'), '');
   return skillNameRe.hasMatch(name) ? name : null;
 }
+
+Digest _hash(Object? value) => sha256.convert(utf8.encode(jsonEncode(value)));
+
+/// A lesson as a change left it, told again without keeping its text.
+class _Print {
+  _Print(Skill skill)
+    : text = _hash([skill.description, skill.content.trim()]),
+      files = _hash([for (final file in skill.files ?? const <SkillFile>[]) file.toJson()]),
+      markdown = _hash(_markdownOf(skill)),
+      origin = skill.origin;
+
+  final Digest text;
+  final Digest files;
+
+  /// Of its `SKILL.md`, as a store of files writes it.
+  final Digest markdown;
+  final SkillOrigin? origin;
+
+  /// [stored] is this lesson. Its origin is compared only where the store keeps one, and its other
+  /// files not of a store of files ([inFiles]): `SKILL.md` is looked at itself there, and the other
+  /// files stay where they are.
+  bool matches(Skill stored, bool inFiles) {
+    final now = _Print(stored);
+    if (now.text != text || (!inFiles && now.files != files)) return false;
+    final there = stored.origin;
+    return there == null ||
+        (there.at == origin?.at &&
+            there.revision == origin?.revision &&
+            there.runId == origin?.runId);
+  }
+}
+
+/// What a change leaves: the lesson written, and the same with the files there before it, which a
+/// store may keep through a save. Null: it is forgotten.
+List<_Print>? _leftBy(Skill? after, Skill? before) {
+  if (after == null) return null;
+  final files = before?.files;
+  return [
+    _Print(after),
+    if (files != null)
+      _Print(
+        Skill(
+          name: after.name,
+          description: after.description,
+          content: after.content,
+          files: files,
+          origin: after.origin,
+        ),
+      ),
+  ];
+}
+
+/// [stored] is one of [left]; null for a lesson that is not there.
+bool _isLeft(Skill? stored, List<_Print>? left, bool inFiles) => left == null
+    ? stored == null
+    : stored != null && left.any((print) => print.matches(stored, inFiles));
 
 /// A URL kept as origin + path: a query string can carry a secret.
 String plainUrl(String raw) {
@@ -273,6 +357,164 @@ Future<Learning> createLearning(
     return learned();
   }
 
+  // The lesson as the store has it now: another tab or agent may have written it since this one
+  // last read.
+  Future<Skill?> storedLesson(String name) async {
+    for (final s in await store.list()) {
+      if (s.name == name) return s;
+    }
+    return null;
+  }
+
+  // A store of files: a person can put into a lesson's file more than the fields of a skill show,
+  // and none of that may be lost.
+  final folder = store is VfsSkillStore ? store : null;
+
+  // `SKILL.md` word for word; null: none.
+  Future<String?> look(VfsSkillStore files, String name) async =>
+      (await files.vfs.read('${files.dir}/$name/SKILL.md'))?.content;
+
+  // Whether a `remove` of this store is known to take only what its `save` wrote.
+  bool removesItsOwn() => switch (store as Object) {
+    final RemovesOnlyWhatItSaved says => says.removesOnlyWhatItSaved,
+    final built => built.runtimeType == MemorySkillStore || built.runtimeType == VfsSkillStore,
+  };
+
+  // Whether what is there can be put back word for word: not when a person added their own lines
+  // to the lesson's file. Of a store that shows only a skill's fields, those are all there is.
+  Future<bool> restorable(String name, Skill? before, bool forgetting) async {
+    // A new lesson goes back by `remove`, a forgotten one by `save`: what another's `remove` takes
+    // with it cannot be known. Writing over a lesson removes nothing.
+    if ((before == null || forgetting) && !removesItsOwn()) return false;
+    if (folder == null) return true;
+    try {
+      return await look(folder, name) == (before == null ? null : _markdownOf(before));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // The way back of a lesson about to be written ([after]) or forgotten (null). [before]: the
+  // version an undo saves again.
+  UndoableChange wayBack(String name, Skill? before, Skill? after) {
+    final was = before == null ? null : [_Print(before)];
+    final left = _leftBy(after, before);
+    return UndoableChange(
+      kind: 'lesson',
+      name: name,
+      // Of what is left only digests are held, so only the version to go back to counts (the
+      // browser core holds the text left too, and counts both).
+      size: before?.content.length ?? 0,
+      // A new lesson is forgotten again; another is saved as it was.
+      inverse: before == null ? forgetSkillToolName : saveSkillToolName,
+      undo: (gaveUp) => _lessonTurns.run('${_placeOf(store)}\n$name', true, () async {
+        final now = await storedLesson(name);
+        final inFiles = folder != null;
+        if (!_isLeft(now, left, inFiles)) {
+          return _isLeft(now, was, inFiles) ? UndoOutcome.already : UndoOutcome.changed;
+        }
+        if (folder != null) {
+          final file = await look(folder, name);
+          if ((file == null ? null : _hash(file)) != left?.first.markdown) {
+            return UndoOutcome.changed;
+          }
+        }
+        if (before != null) {
+          await store.save(before);
+        } else {
+          await store.remove(name);
+        }
+        // Looked up after the write: the list may have changed while the store worked.
+        final at = skills.indexWhere((s) => s.name == name && s.learned);
+        if (at >= 0) {
+          if (before != null) {
+            skills[at] = before;
+          } else {
+            skills.removeAt(at);
+          }
+        } else if (before != null) {
+          skills.add(before);
+        }
+        return UndoOutcome.undone;
+      }, gaveUp),
+    );
+  }
+
+  // Write or remove a lesson ([write]: false where there was nothing to do), telling the undo
+  // journal of it before, and how it came out after. A call stopped by [stop] while it waited, or
+  // while the version before was read, changes nothing.
+  Future<void> changeLesson(
+    ToolUndo? undo,
+    String name,
+    Skill? after,
+    FutureOr<bool> Function() write, [
+    AbortSignal? stop,
+  ]) => _lessonTurns.run('${_placeOf(store)}\n$name', undo != null, () async {
+    if (undo == null) {
+      await write();
+      return;
+    }
+    Skill? before;
+    var exactly = false;
+    var nothing = false;
+    try {
+      final stored = await storedLesson(name);
+      before = stored == null ? null : lessonOf(stored);
+      nothing = before == null && after == null;
+      if (!nothing) exactly = await restorable(name, before, after == null);
+    } catch (_) {
+      // No version to go back to.
+    }
+    stop?.throwIfAborted();
+    if (nothing) {
+      await write();
+      return;
+    }
+    final record = undo.record(
+      exactly ? wayBack(name, before, after) : TaskUndoItem(kind: 'lesson', name: name),
+    );
+    final bool done;
+    try {
+      done = await write();
+    } catch (_) {
+      var came = UndoMade.unknown;
+      if (exactly) {
+        // By what the store holds now: what it held, the change, else not known. A removal that
+        // failed is never taken as made: a lesson that is gone is not brought back.
+        try {
+          final now = await storedLesson(name);
+          final inFiles = folder != null;
+          if (_isLeft(now, before == null ? null : [_Print(before)], inFiles)) {
+            came = UndoMade.notMade;
+          } else if (after != null && _isLeft(now, _leftBy(after, before), inFiles)) {
+            came = UndoMade.made;
+          }
+        } catch (_) {
+          // Not known what the store holds.
+        }
+      }
+      record.settle(came);
+      rethrow;
+    }
+    record.settle(done ? UndoMade.made : UndoMade.notMade);
+  }, stop);
+
+  Future<bool> canUndoLesson(Object? input, UndoRoom room, bool forgetting) async {
+    final name = input is Map ? normalizeSkillName('${input['name'] ?? ''}') : null;
+    if (name == null) return false;
+    final stored = await storedLesson(name);
+    final before = stored == null ? null : lessonOf(stored);
+    if (!await restorable(name, before, forgetting)) return false;
+    return room.fits(
+      before?.content.length ?? 0,
+      UndoSubject(
+        kind: 'lesson',
+        name: name,
+        inverse: before == null ? forgetSkillToolName : saveSkillToolName,
+      ),
+    );
+  }
+
   Future<Map<String, Object?>> save(Map<String, Object?> input, ToolCallOptions options) async {
     final rawName = '${input['name'] ?? ''}';
     final name = normalizeSkillName(rawName);
@@ -338,7 +580,10 @@ Future<Learning> createLearning(
         ),
       ),
     );
-    await store.save(skill);
+    await changeLesson(toolUndoOf(options), name, skill, () async {
+      await store.save(skill);
+      return true;
+    }, options.abortSignal);
     final at = skills.indexWhere((s) => s.name == name);
     if (at >= 0) {
       skills[at] = skill;
@@ -358,11 +603,18 @@ Future<Learning> createLearning(
     return {'saved': true, 'name': name, 'update': existing != null};
   }
 
-  Future<bool> forget(String name, void Function(AgentEvent event)? emit) async {
-    final at = skills.indexWhere((s) => s.name == name && s.learned);
+  Future<bool> forget(
+    String name,
+    void Function(AgentEvent event)? emit, [
+    ToolUndo? undo,
+    AbortSignal? stop,
+  ]) async {
+    var at = skills.indexWhere((s) => s.name == name && s.learned);
     if (at < 0) return false;
-    await store.remove(name);
-    skills.removeAt(at);
+    await changeLesson(undo, name, null, () => store.remove(name), stop);
+    // Looked up again: the list may have changed while this waited for its turn and the store.
+    at = skills.indexWhere((s) => s.name == name && s.learned);
+    if (at >= 0) skills.removeAt(at);
     emit?.call(JsonAgentEvent({'type': 'skill.forgotten', 'name': name}));
     return true;
   }
@@ -419,7 +671,8 @@ Future<Learning> createLearning(
       promptHint: '{ name: string }',
       execute: (input, options) async {
         final name = '${(input as Map)['name']}';
-        if (!await forget(name, toolRunContextOf(options)?.emit)) {
+        final run = toolRunContextOf(options);
+        if (!await forget(name, run?.emit, toolUndoOf(options), options.abortSignal)) {
           final yours = learned().map((s) => s.name).join(', ');
           throw StateError(
             'there is no lesson of yours named "$name" (yours: ${yours.isEmpty ? 'none' : yours})',
@@ -429,5 +682,7 @@ Future<Learning> createLearning(
       },
     ),
   };
+  withUndo(tools[saveSkillToolName]!, (input, room) => canUndoLesson(input, room, false));
+  withUndo(tools[forgetSkillToolName]!, (input, room) => canUndoLesson(input, room, true));
   return Learning._(tools, learned, forget, reload);
 }

@@ -196,6 +196,12 @@ int comparePaths(String a, String b) {
   return c != 0 ? c : a.compareTo(b);
 }
 
+final _stores = Expando<VfsStore>('fileStores');
+
+/// The store [vfs] keeps its files in. Internal (the undo of a task asks it); null for a class that
+/// only implements [VirtualFileSystem].
+VfsStore? fileStoreOf(VirtualFileSystem vfs) => _stores[vfs];
+
 /// The workspace (`VirtualFileSystem`).
 class VirtualFileSystem {
   VirtualFileSystem({
@@ -205,7 +211,9 @@ class VirtualFileSystem {
     int Function()? now,
   }) : _store = store ?? MemoryVfsStore(),
        _maxFileBytes = maxFileBytes,
-       _now = now ?? (() => DateTime.now().millisecondsSinceEpoch);
+       _now = now ?? (() => DateTime.now().millisecondsSinceEpoch) {
+    _stores[this] = _store;
+  }
 
   final VfsStore _store;
 

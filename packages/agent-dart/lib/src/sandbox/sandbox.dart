@@ -12,6 +12,7 @@
 // Without a worker `run_js` is still mounted and says that no engine is installed - as the browser
 // core does without its optional peer.
 
+import '../agent/task_undo_shared.dart';
 import '../events.dart';
 import '../tools/tool.dart';
 import '../tools/wrap.dart';
@@ -148,11 +149,13 @@ Sandbox createSandbox(
       request.modules = await collectModules(files, code, filename, approve, limits.maxCodeChars);
       request.hostOps = sandboxHostOps(files);
     }
+    // Its writes are recorded by the file host, so one may be called undoable.
+    final SandboxApprove? recorded = agentRun?.approveRecorded;
     final hostCall = files == null
         ? null
         : createFileHost(
             files,
-            approve,
+            recorded ?? approve,
             (file) => agentRun?.emit(
               FileWrittenEvent(
                 path: file.path,
@@ -161,6 +164,8 @@ Sandbox createSandbox(
                 step: agentRun.step,
               ),
             ),
+            agentRun?.undo,
+            signal,
           );
     final result = await queue(() async {
       final make = config.worker;
@@ -205,6 +210,9 @@ Sandbox createSandbox(
     // It runs code: asked whenever the run acts on an MCP server's skill (tools/approval.dart).
     codeExecution: true,
   );
+  // What it does to the workspace it records itself, and it can do nothing else; as a whole it is
+  // never said to be one that can be undone, for what it will write is not known.
+  withUndo(runJs, (_, _) => false);
   return Sandbox(
     tools: {runJsTool: runJs},
     notes: (

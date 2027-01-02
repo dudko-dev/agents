@@ -563,12 +563,15 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   (the `RunResult`, or the error) and `subscribe(listener)` report it; `requests(id)` are the
   pending requests whole, for the screen; `actions(id)` are the tool calls it made, in order (name,
   `callId`, times, `ok`, `failure`; at most 200, `progress.dropped` counts the rest; never an argument or a result), kept after a stop: null
-  `ok` is a call that never answered, which may have taken effect. A stop undoes nothing.
+  `ok` is a call that never answered, which may have taken effect. A stop undoes nothing; a board
+  made with `undo: true` can put a task's changes back
+  ([Undoing what a task did](#undoing-what-a-task-did)).
 - **A dispatcher for them** (`createTaskDispatcher(board: board, tools: agent.listTools)`): the tools
   of a fast model - a realtime voice, a small chat model - that talks to the person while the tasks
   work. `dispatcher.prompt` goes into its system prompt, `dispatcher.tools` are function declarations
-  (`task_start`, `task_status`, `task_steer`, `task_stop`, `task_result`; `parameters` is a JSON
-  Schema), `dispatcher.execute(name, args, signal:)` answers with a map for the model and never throws.
+  (`task_start`, `task_status`, `task_steer`, `task_stop`, `task_result`, and `task_undo` when
+  `undo:` is given; `parameters` is a JSON Schema), `dispatcher.execute(name, args, signal:)` answers
+  with a map for the model and never throws.
   A task with failures that still stand is not reported as simply finished (`trouble`); a call
   that failed and then worked with the same arguments, and what the person refused, is counted apart. `agentName` goes into the prompt:
   the model is to act only when it is addressed. A task's text is
@@ -745,6 +748,245 @@ A person can still be persuaded to press "Allow": the card says exactly what wou
 
 A setting whose change rebuilds the agent should be applied after the running answer, and declared
 with `applies: HostApplies.nextMessage` so the model and the person are told.
+
+## Undoing what a task did
+
+A board made with `undo` keeps what it takes to put a task's changes back:
+
+```dart
+final board = createTaskBoard(agent: () => agent, undo: true);
+// or undo: const TaskUndoOptions(maxTaskChars:, maxChars:, maxChanges:, maxAgeMs:, waitMs:)
+
+board.undoable(id);        // what would be put back, and what cannot be: for your consent card
+await board.undo(id);      // stop it if it goes, then put back, the last change first
+board.forgetUndo(id);      // the chat was deleted: let the saved versions go
+board.forgetUndo();        // of every task
+```
+
+**What can be undone.** Only what a tool says it can, and saved before it changed it:
+
+| Tool | What is put back |
+| ---- | ---------------- |
+| `createFileTools` (`fs_write`, `fs_delete`) and what `run_js` writes into the workspace | the file as it was, or its absence |
+| `save_skill`, `forget_skill` (`learning`) | the lesson as it was. A new agent over the same store reads it with `reloadLearnedSkills()` |
+| `set_app_setting`, `run_app_action` (`createHostSettings`) | through the setting's earlier value, or the action's own `undo` |
+| your tool, marked `withUndo` | whatever its `undo` does |
+
+Everything else that may change something - an MCP server's tool, a tool without the mark,
+`generate_image`, a write to a site, a subagent tool of your own (with whatever its agent writes),
+a database - is counted as **cannot be undone**, with the tool's name and how many calls. Read-only
+tools are not counted. What a helper started with `spawn_subagent` and the nodes of the Orchestrator
+mode change belongs to the task like the rest.
+
+**Your own tool.** Say before the call whether it can be undone, and record each change before you
+make it:
+
+```dart
+final rename = withUndo(
+  defineTool(
+    description: 'Rename a card',
+    inputSchema: const {
+      'type': 'object',
+      'properties': {'id': {'type': 'string'}, 'title': {'type': 'string'}},
+      'required': ['id', 'title'],
+    },
+    execute: (input, options) async {
+      final {'id': String id, 'title': String title} = input as Map;
+      final before = await cards.titleOf(id);
+      final record = toolUndoOf(options)?.record(
+        UndoableChange(
+          kind: 'other',
+          name: 'card $id',
+          size: before.length,
+          undo: (gaveUp) async {
+            // Someone else's work since: leave it.
+            if (await cards.titleOf(id) != title) return UndoOutcome.changed;
+            await cards.rename(id, before);
+            return UndoOutcome.undone;
+          },
+        ),
+      );
+      try {
+        await cards.rename(id, title);
+      } catch (_) {
+        record?.settle(UndoMade.unknown); // UndoMade.notMade when you know it was not
+        rethrow;
+      }
+      return 'renamed';
+    },
+  ),
+  // The same kind and name as the change it will record, and its `inverse` if it has one.
+  (input, room) =>
+      room.fits(1000, UndoSubject(kind: 'other', name: 'card ${(input as Map)['id']}')),
+);
+```
+
+The mark is a promise: a change the tool makes and does not record is taken as not made. Ask
+`fits` about the thing itself - the `kind` and `name` (or `key`) you will record, with the `inverse`
+you will pass: a thing whose earlier version is not kept takes no later one, and a rule may refuse
+what putting it back takes. Asked about anything else, a call can be announced undoable and then
+refused.
+
+**The way back** is waited for at most `waitMs`, and is not started a second time while it is at
+work. `gaveUp` is aborted when the undo stops waiting: a way back that queues its work makes nothing
+of it after that.
+
+**Say what came of it.** `record` answers with an `UndoRecord`, whose `settle(UndoMade.made |
+notMade | unknown)` takes the first word. A change that was not made is dropped. One that may or may
+not have been made is never put back: the report says it may have taken effect. A change that nothing
+was said about counts as made when the call ended well, and as unknown when it failed.
+
+More fields of a change, all optional: `key` (what tells two things of one name apart; `name` is what
+the person reads), `inverse` (the name of the tool whose kind of change `undo` makes - deleting what
+the task created is `fs_delete`'s; the rules for it apply to putting back) and `join` (one way back
+for this change and the task's earlier one of the same thing, answering null when someone changed it
+in between: then the two take one place under the limits).
+
+**Said before the call.** Where a person is asked about a call, `ToolApprovalRequest.undoable` (and
+the `tool.approval-requested` event) is `true` when it can be undone, and absent when it cannot -
+also when the earlier version does not fit the limits, when an earlier version of the same thing was
+not kept (it did not fit, expired, or was the 201st), and when putting it back takes a tool that the
+rules refuse. A lesson whose `SKILL.md` a person added their own lines to cannot be put back word for
+word, so a change of it is not undoable either. Nor is a new or a forgotten lesson of a `SkillStore`
+of your own: taking it back means `remove` (or a `save` that brings everything back), and what your
+`remove` takes with a lesson cannot be known - a store whose `remove` takes only what `save` wrote,
+and whose `save` brings a removed lesson back whole, says so by implementing
+`RemovesOnlyWhatItSaved`. Writing over a lesson removes nothing and is undoable with any store. A host that runs some writes without asking because
+they can be taken back decides by this field. A call that was allowed as undoable and no longer can
+be by the time it runs fails with nothing done. In a task that keeps undo, a setting whose earlier
+value its own rules would refuse now is not said to be undoable, and neither is an app action whose
+`undo.state` already says `applied` (or cannot be read): what was there before the task is not the
+task's to take away. An action that turns out to be done by the time the person allows it is not run.
+
+**The answer** (`TaskUndoReport`) is built from what was found and done, by no model: `undone`,
+`already` (as before), `partly` (some of a thing's changes went back and others did not: it is
+neither as before the task nor as the task left it), `changed` (not as the task left it - changed
+since by the person or another task, or the task's write failed: left as it is. A file that no longer
+holds what the task left is `changed` even where it looks as it did before the task. What looks as
+before only because a later task changed it is `changed` too, and is judged again once that task is
+undone),
+`busy` (a call of the task is still changing it, because its tool does not heed the stop, or wrote to
+it after the plan was read: left alone, ask again), `denied` (putting it back takes a tool that the
+rules refuse: left as it is), `unavailable`, `failed` (another `undo` tries again), `lost` (there is
+no saved version to go back to: the thing is left as it is, and an older version of it is not put in
+its place), `irreversible`, and `before` (put back by an earlier undo, not touched again).
+`renderTaskUndo(report)` says it in English. The task's `summary` and `TaskInfo.undone` say it too; a
+task of which nothing was put back has no `undone`. Two runs of one app action with different inputs
+are two things of one name.
+
+**Only what the task did.** A change that failed is not put back: a write that threw and left the file
+as it was, an app action that did not run or is `notFinished`, a deletion or a removal that failed.
+Where it is not known whether it happened (the state cannot be read), it is reported among
+`irreversible` as perhaps done, and nothing is touched. Several changes a task makes to one file with
+nothing written in between - a long file written in parts - are kept as one way back: the version
+before the first, compared with what the task left last.
+
+**Which file is which.** A file is its path in its workspace. Two `VirtualFileSystem` objects are
+one workspace only where that is certain: both `VirtualFileSystem` itself, no class extending it,
+over one store object and namespace. Every other one is a workspace of its own, so no text of one
+lands in another (keep one object to one workspace for its life). Where two of those hold one file
+all the same, they are still told of as two. Over one store object - two file systems of a class of
+your own, or views of one store - what an undo put back through one is known to the other, so tasks
+on top of each other are each put back. Over two store objects each knows only what it wrote: a
+version the other put back is not taken for the task's, so a change from before that is left and
+reported as `changed` - or as `partly`, where the same task changed the file through both and one
+step did go back. Two files of one path that cannot be one - in two `MemoryVfsStore`s, or in two
+namespaces - are each told of on their own. Changes and undos of one file run one at a time: one
+path in one workspace.
+
+A lesson has a turn too: while a task keeps versions, `save_skill`, `forget_skill`,
+`forgetSkill` and an undo of one lesson - one name in one store object, or in one folder of a
+`VfsSkillStore` - run one at a time, so an undo writes over none of those unseen: one made meanwhile
+comes after it, or is found and left as `changed`. Nothing else takes this turn. A `store.save` of
+your own, or an edit of `SKILL.md`, that lands while the undo is writing is written over, and the
+lesson is reported as put back. Two programs that share a store have no turn either.
+
+**One workspace, one store object.** A turn goes by the object: two store objects over one database
+share none, even where they are `==` (as two `PortSkillStore`s over one backend are), so a write
+through the second while an undo writes through the first can be written over and reported as put
+back. Give the agent and your own code the same object.
+
+**No undo waits without end.** An undo waits `waitMs` at a time - for a call of the task that is
+still going, for another change of the same file, lesson, setting or action, for its own way back -
+then reports that thing `busy` and goes on with the rest; ask again in a moment (where part of the
+thing did go back, it is in `partly` and `askAgain` is `true`). A way back still waiting for its turn
+is then not made; one already at work goes on, and the next undo says what came of it without
+starting it again. What has given up holds nobody else up. `HostSettings.undo` waits the default
+`waitMs` for an action already being taken back, then throws `UndoStillBusyError` and runs nothing;
+an app's `undo.run`, once begun, is not timed there.
+
+An undo, or a task's write, that is still waiting for its turn holds back no file or lesson write of
+a run that keeps no versions: that one goes first, and the undo then finds it and leaves it. (Writes
+of one setting are made one at a time, in the order they came.) A write of a run that is behind a
+task's write, or behind a way back at work, waits as long as that takes. A call waiting for its turn when its run is stopped leaves at once and changes nothing. In a
+run that keeps no versions, a write that was only behind another write of the same path by the same
+file tools, with no turn to wait for, is made as without `undo`.
+
+A setting is told by its value and by the agent's own writes of it: one that a later task has set is
+not taken back by an earlier one, even to the same value. An app action is the latest run's: only the
+last run of it with the same input is taken back. The program keeps that history, whichever
+`createHostSettings` call made the tools, and `HostSettings.undo` (the "Undo" under an answer) counts
+in it when it had something to write, over the latest write that had returned. It waits for no write
+of a task. While a task keeps versions, a
+write of a setting and a task's undo of it run one after the other, and an app action's `undo.run` is
+not run twice at once: an Undo under the answer pressed while the task's undo takes the action back
+(or the other way round) waits - the task's undo asks again, right before it writes, whether the
+change in force is still its own - and then finds it taken back - or, after `waitMs`, says that it is
+still busy and runs nothing. The person picking that same value again in the app looks no different,
+so it is taken back with the task.
+
+**Limits.** In memory only: once the app is closed nothing can be undone. 8 000 000 characters of
+saved versions a task (the version before each thing's first change), 24 000 000 in all, 200 changes a task, 24 hours; a finished task the board
+drops (`keepFinished`) takes its versions with it. An undo waits `waitMs` (10 seconds) at a
+time for what is still going (below). Saved versions are in no event, log, checkpoint, model request or report.
+`board.undo` asks nobody: ask the person first, and give it the plan you showed
+(`board.undo(id, board.undoable(id))`), so that nothing written after that is taken back unseen. It
+knows no rules either: a host with `deny` rules passes them to both, as `bool denies(String tool)` -
+`board.undoable(id, denies)` lists what they keep in `plan.denied`, and `board.undo(id, plan, denies)`
+leaves those as they are (the dispatcher does this itself). A rule keeps back the change that takes
+the refused tool and the earlier ones of the same thing; later ones go back. Such a thing, like one
+with a lost version behind later changes, is in `plan.partly` and in no other list of the plan - say
+"only in part" of it on your card - and in the report's `partly`.
+
+### `task_undo` for the dispatcher
+
+```dart
+final dispatcher = createTaskDispatcher(
+  board: board,
+  tools: agent.listTools,
+  undo: TaskDispatcherUndo(
+    // This turn's words, typed or transcribed, and which turn: null when nobody spoke.
+    said: () => (words: lastWordsOfThePerson(), turn: turnId()),
+    // A closed question, asked about those words only.
+    decide: (question, signal) => agent.decide(question, signal: signal),
+    mode: () => chatApprovalMode(),
+    rules: chatToolRules, // as in ToolApprovalConfig.rules
+    approve: (request, signal) => askOnACard(request),
+  ),
+);
+```
+
+The tool stops the task first. It refuses without the person's words of this turn, or when the
+judge does not say that they ask for this undo (the judge sees the words, the task's title and the
+titles of the other tasks that changed something, nothing a task's answer, a page or a file said).
+A yes is dropped when the person has said more, or a new turn has begun, while the judge was asked.
+`said` must return null for words that are not the person's. The words of one turn take back one
+task, unless the judge says they ask for several: a second `task_undo` for another task is refused,
+and a task already taken back in the turn stays in front of the judge. `turn` (a text or a number)
+is what tells one turn from the next: without it nothing is undone. Then the chat's mode and rules
+apply, as to any change: the strictest of what `task_undo`, each tool whose change is taken back
+and each tool whose kind of change putting it back makes need (a file that `run_js` wrote needs
+`fs_write` too, and deleting a file that the task created needs `fs_delete`). What a `deny` rule
+refuses is left as it is and reported as `denied` (as `partly` where later changes of the same thing
+went back); the rest is put back, and when all of it is refused nothing is done. A setting or an action of the app is asked about every time, on autopilot too, as
+making the change was. If a task does not end within `stopWaitMs`, nothing is undone and the model is
+told to say so. A refusal after the task was stopped for the undo says that it was stopped. Without
+`undo` the dispatcher has no such tool and its prompt is unchanged.
+
+A thing changed since is never overwritten. What an undo cannot do: take back what has left the
+device (a mail, a request to a server), keep a person's own save made in the very instant a file is
+put back (the file system has no compare-and-swap), or see a change that a tool marked `withUndo`
+made and did not record.
 
 ## Where the Dart port differs
 
@@ -980,6 +1222,21 @@ Every feature of the browser core is here, or has an analogue below.
   nothing is sent); for another model, its provider options (`anthropic.thinking.type:
   'adaptive'`). In manual thinking (a budget) the loop stays append-only, as in the browser core,
   and so does a loop whose model says nothing and holds signed thinking.
+- **Undo's expiry has no timer**: a saved version older than `maxAgeMs` is let go of the next
+  time the board or its journal is used (a timer would keep a command-line program running for as
+  long as a version is held), so it may stay in memory longer; it is never used past its age. A
+  board that is thrown away takes its versions with it: there is nothing to dispose.
+- **Undo never calls a file "as before already" by its words**: one that does not hold what the
+  task left is `changed`, also where it reads as it did before the task (the browser core says
+  `already` there). And two file systems are one only where both are `VirtualFileSystem` itself (the
+  browser core also takes a subclass that changes none of `read`, `write`, `delete` and `key`).
+- **A write no journal keeps never waits behind an undo that has not started**: a file or lesson
+  write of a run that keeps no versions goes ahead of an undo, or of a task's write, that is still
+  waiting for its turn (the browser core holds it there until that one is done or gives up). So
+  writes of one file that never let up can keep an undo, or a task's write, of that file waiting
+  (an undo gives up and says `busy`).
+- **Undo keeps a digest of what a change left**, not its text, for a file and a lesson: only the
+  version before takes room under `maxTaskChars` and `maxChars`.
 - **`plan.thought-delta`** is not emitted: the Node core streams the planner's `thought` from its
   partial structured output, which this port's structured output does not stream (neither does the
   browser core's). `model.load` is not emitted either: the browser core declares it and never
