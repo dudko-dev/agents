@@ -346,7 +346,13 @@ export const useVoiceTurns = (options: UseVoiceTurnsOptions): UseVoiceTurnsRetur
               onCancel={() => setDialog(undefined)}
               className="is-turn"
               title={<VoiceTurnsHeading>{L.turns.title}</VoiceTurnsHeading>}
-              lead={bargeIn === 'off' ? L.turns.lead : L.turns.leadBargeIn}
+              lead={
+                bargeIn === 'off'
+                  ? L.turns.lead
+                  : bargeIn === 'auto'
+                    ? L.turns.leadAutoBargeIn
+                    : L.turns.leadBargeIn
+              }
               headphones={bargeIn !== 'off'}
               about={
                 engines && (

@@ -330,7 +330,7 @@ Conversation _conversation(
       silenceMinutes: 3,
       maxMinutes: 30,
       strict: false,
-      turnsBargeIn: false,
+      turnsBargeIn: 'off',
       autopilot: false,
       autopilotSeenVersion: 0,
       consent: consent,
@@ -406,6 +406,30 @@ void main() {
     await expectLater(refused.resume(), throwsStateError);
     expect(FakeLiveAudio.made.last.closed, 1);
     refused.stop();
+  });
+
+  test('turn by turn: the microphone gives no lag of its own, so a gap stays a gap', () async {
+    FakeLiveAudio.made.clear();
+    var now = 1000;
+    final audio = PausableFakeAudio();
+    final microphone = ChainMicrophone(
+      audio: () => audio,
+      agentSpeaks: () => false,
+      now: () => now,
+    );
+    final lags = <num?>[];
+    await microphone.start((frame) => lags.add(frame.lagMs), (error) => fail('$error'));
+    for (var i = 0; i < 4; i++) {
+      now += 50;
+      audio.say(50, loud: false);
+    }
+    // Two seconds the microphone delivers nothing of.
+    now += 2000;
+    audio.say(50, loud: false);
+    expect(lags, isNotEmpty);
+    // Only how far into its own chunk a frame is: nothing of the two seconds.
+    expect(lags, everyElement(lessThan(50)), reason: 'dated as it comes');
+    microphone.stop();
   });
 
   test('turn by turn: a microphone that pauses is kept; one not had again fails', () async {

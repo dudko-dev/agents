@@ -885,6 +885,11 @@ export interface TurnsLabels {
   lead: string
   /** The dialog, when the person's voice may stop a reading (`bargeIn`). */
   leadBargeIn: string
+  /**
+   * The dialog with `bargeIn: 'auto'`: the voice stops a reading where it can be told apart, and
+   * nothing said over it is sent.
+   */
+  leadAutoBargeIn: string
   /** The dialog: what recognises speech and what voice reads. */
   engines: (recognition: string, voice: string) => string
   /** The dialog's link to where they are chosen. */
@@ -900,9 +905,13 @@ export interface TurnsLabels {
   reading: string
   /** The answer is read on from where it was stopped. */
   readingOn: string
+  /** `bargeIn: 'auto'`, after a reading: the microphone does not record yet. */
+  settling: string
   hintListening: string
   /** Listening, after a reading that was stopped. */
   hintUnfinished: string
+  /** Under `settling`: when to speak. */
+  hintSettling: string
   hintWorking: string
   /** The agent waits for an approval of a kind a voice cannot answer. */
   hintCard: string
@@ -914,6 +923,10 @@ export interface TurnsLabels {
   hintReading: string
   /** An answer is read aloud, and the person's voice may stop it (`bargeIn`). */
   hintReadingBargeIn: string
+  /** The same with `bargeIn: 'auto'`, which only stops it: what is said over it is not sent. */
+  hintReadingStop: string
+  /** An answer is read aloud after `bargeIn: 'auto'` gave up: the microphone is closed. */
+  hintReadingFallback: string
   /** The reading goes on because the person asked for it by voice. */
   hintResumed: string
   /** What was said could not be transcribed. */
@@ -1957,6 +1970,8 @@ export const defaultLabels: AgentLabels = {
     lead: 'Hands-free: after a pause, what you said goes to the chat as a message, and the answer is read aloud. While it is read and while the assistant works, the microphone is closed: the stop button ends the reading, then say “finish reading” to hear the rest.',
     leadBargeIn:
       'Hands-free: after a pause, what you said goes to the chat as a message, and the answer is read aloud. Speak to interrupt the reading, then say “finish reading” to hear the rest. While the assistant works, the microphone is closed.',
+    leadAutoBargeIn:
+      'Hands-free: after a pause, what you said goes to the chat as a message, and the answer is read aloud. Where your voice can be told from the reading, keep talking for a second or two to stop it (a single short word may not), then speak once it listens: what you say over it is not sent. Elsewhere, or if your voice does not stop it, press stop. Say “finish reading” to hear the rest. While the assistant works, the microphone is closed.',
     engines: (recognition, voice) => `Recognition: ${recognition} · Voice: ${voice}`,
     settings: 'Change in settings',
     autopilotWarning: 'Autopilot will be on for this mode',
@@ -1966,14 +1981,18 @@ export const defaultLabels: AgentLabels = {
     working: 'The agent is working',
     reading: 'Reading the answer',
     readingOn: 'Reading on',
+    settling: 'One moment…',
     hintListening: 'Speak. I send it after a pause',
     hintUnfinished: 'Say “finish reading” to hear the rest',
+    hintSettling: 'Speak once I am listening',
     hintWorking: 'The microphone is closed until the answer',
     hintCard: 'Answer in the card above',
     hintQuestion: 'Answer the question above',
     hintAsking: 'Or press in the card',
     hintReading: 'Press stop to interrupt',
     hintReadingBargeIn: 'Speak to interrupt',
+    hintReadingStop: 'Keep talking to stop it, or press stop',
+    hintReadingFallback: 'It heard itself. Press stop to interrupt',
     hintResumed: 'Heard “finish reading”',
     problemTranscribe: 'I did not make that out. Say it again',
     problemSpeech: 'The answer could not be read aloud',

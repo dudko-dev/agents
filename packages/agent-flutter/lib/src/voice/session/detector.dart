@@ -5,6 +5,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'echo_gate.dart';
 import 'endpointer.dart';
 import 'level.dart';
 
@@ -118,11 +119,13 @@ class EnergyVoiceDetector {
   EnergyVoiceDetector({required this.sampleRate, EnergyVad? vad})
     : vad = vad ?? EnergyVad(),
       _size = (sampleRate * 20 / 1000).round(),
-      _voicing = _Voicing(sampleRate);
+      _voicing = _Voicing(sampleRate),
+      _bands = BandMeter(sampleRate);
   final int sampleRate;
   final EnergyVad vad;
   final int _size;
   final _Voicing _voicing;
+  final BandMeter _bands;
   double _sum = 0;
   var _at = 0;
 
@@ -134,6 +137,7 @@ class EnergyVoiceDetector {
       final value = pcm[i] / 0x8000;
       _sum += value * value;
       _voicing.add(value);
+      _bands.add(value);
       if (++_at < _size) continue;
       final db = dbOfRms(math.sqrt(_sum / _at));
       final ms = _at * 1000 / sampleRate;
@@ -146,6 +150,7 @@ class EnergyVoiceDetector {
           lagMs: lagMs + (pcm.length - 1 - i) * 1000 / sampleRate,
           level: levelOfDb(db),
           voiced: _voicing.voiced,
+          bands: _bands.take(),
         ),
       );
     }

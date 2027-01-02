@@ -246,7 +246,12 @@ class DemoSettings {
   int get voiceChatMaxMinutes => _v('voiceChatMaxMinutes');
   bool get voiceChatStrict => _v('voiceChatStrict');
 
-  /// Voice turn by turn: the person's words stop a reading (for headphones).
+  /// Voice turn by turn: what the person's voice does to a reading, one of
+  /// [voiceTurnsBargeInChoices] (the package's `VoiceTurnsBargeIn` names).
+  String get voiceTurnsBargeInMode => _v('voiceTurnsBargeInMode');
+
+  /// Whether that choice is "Always": the switch that versions before there were three choices
+  /// know, written beside it so that one of them can still read what is stored or backed up.
   bool get voiceTurnsBargeIn => _v('voiceTurnsBargeIn');
   bool get voiceChatAutopilot => _v('voiceChatAutopilot');
   int get voiceChatAutopilotSeenVersion => _v('voiceChatAutopilotSeenVersion');
@@ -365,7 +370,9 @@ class DemoSettings {
   /// 'auto' | 'light' | 'dark'.
   String get theme => _v('theme');
 
-  DemoSettings update(Map<String, Object?> patch) => DemoSettings({..._set, ...patch});
+  DemoSettings update(Map<String, Object?> patch) =>
+      // (Of barge-in, what the patch says is the later choice, by either name.)
+      DemoSettings({..._set, ...patch, ..._bargeIn(patch)});
 
   /// The enabled skills an agent gets: the built-in examples and the person's own ([user]).
   List<Skill> activeSkillsWith(List<Skill> user) => [
@@ -499,7 +506,8 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'voiceChatSilenceMinutes': 3,
   'voiceChatMaxMinutes': 30,
   'voiceChatStrict': false,
-  // Off: over a loudspeaker the reading would be heard as the person.
+  // Off: over a loudspeaker the reading could be heard as the person.
+  'voiceTurnsBargeInMode': 'off',
   'voiceTurnsBargeIn': false,
   'voiceChatAutopilot': true,
   'voiceChatAutopilotSeenVersion': 0,
@@ -561,6 +569,27 @@ Skill? _skillOf(Object? raw) {
 const searchProviderIds = ['google', 'anthropic', 'openai', 'openrouter', 'kimi', 'qwen'];
 
 final _toolName = RegExp(r'^[a-z][a-z0-9_.-]{0,63}$', caseSensitive: false);
+
+/// The app's `VOICE_TURNS_BARGE_IN`: the microphone closed over a reading, "Smart" and "Always".
+const voiceTurnsBargeInChoices = ['off', 'auto', 'confirmed'];
+
+/// A stored or restored choice: [mode], or where it says nothing, the switch from before there were
+/// three choices ([was]: on is "Always"). Null where neither says anything.
+String? voiceTurnsBargeInOf(Object? mode, Object? was) => switch ((mode, was)) {
+  (final String choice, _) when voiceTurnsBargeInChoices.contains(choice) => choice,
+  (_, true) => 'confirmed',
+  (_, false) => 'off',
+  _ => null,
+};
+
+/// Barge-in as [value] says it: the choice, and the old switch written from it. Nothing where
+/// [value] says neither.
+Map<String, Object?> _bargeIn(Map<Object?, Object?> value) {
+  final choice = voiceTurnsBargeInOf(value['voiceTurnsBargeInMode'], value['voiceTurnsBargeIn']);
+  return choice == null
+      ? const {}
+      : {'voiceTurnsBargeInMode': choice, 'voiceTurnsBargeIn': choice == 'confirmed'};
+}
 
 bool _oneOf(Object? v, List<String> allowed) => v is String && allowed.contains(v);
 bool _intIn(Object? v, int min, int max) => v is int && v >= min && v <= max;
@@ -629,6 +658,7 @@ bool _valid(String key, Object? value) => switch (key) {
   'ttsVoice' ||
   'deviceVoice' => value is String && value.length <= 200 && findSecret(value) == null,
   'voiceChatWay' => _oneOf(value, const ['', voiceWayLive, voiceWayChain]),
+  'voiceTurnsBargeInMode' => _oneOf(value, voiceTurnsBargeInChoices),
   'voiceChatName' => value is String && value.length <= voiceNameChars && findSecret(value) == null,
   'voiceChatSilenceMinutes' => _intIn(value, 1, 60),
   'voiceChatMaxMinutes' => _intIn(value, 1, 120),
@@ -673,6 +703,7 @@ final _controlChars = RegExp(r'[\x00-\x1f\x7f]');
 Map<String, Object?> _knownOnly(Map<Object?, Object?> value) => {
   for (final key in defaultSettings.keys)
     if (value.containsKey(key) && _valid(key, value[key])) key: value[key],
+  ..._bargeIn(value),
 };
 
 /// What of [set] may be written to the database: the known settings, each a plain value of its

@@ -22,6 +22,12 @@ export interface VoiceFrame {
    * stops the agent at once (`bargeInVoicedMs`); absent: the detector does not tell.
    */
   voiced?: boolean
+  /**
+   * Its mean square in each speech band (`ECHO_GATE_BANDS_HZ`, `createBandMeter`): what
+   * `bargeIn: 'auto'` tells a voice from an echo by. Absent: the detector does not tell, and
+   * `'auto'` behaves like `'off'`.
+   */
+  bands?: readonly number[]
 }
 
 /**

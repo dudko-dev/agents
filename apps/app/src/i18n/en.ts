@@ -565,7 +565,14 @@ export const en = {
     'In a conversation you say yes and the number you hear; turn by turn, only a button allows it.',
   'talk.needsPress': 'Only a button allows this one: a spoken yes does not.',
   'talk.bargeIn': 'Interrupt the reading by voice',
-  'talk.bargeInHint': 'With headphones. On a loudspeaker the assistant hears itself.',
+  'talk.bargeInOff': 'Off',
+  'talk.bargeInOffHint':
+    'The microphone is closed while an answer is read. The stop button ends the reading.',
+  'talk.bargeInAuto': 'Smart',
+  'talk.bargeInAutoHint':
+    'Keep talking for a second or two to stop the reading, then speak once it listens: what you say over the reading is not sent. A single short word may not stop it, and a voice barely louder than the speaker may not stop it at all. With some voices, such as this device’s own, your voice cannot be told from the reading, and the microphone stays closed. Where the reading comes back very late, as over many Bluetooth speakers, your voice does not stop it: use the stop button.',
+  'talk.bargeInAlways': 'Always',
+  'talk.bargeInAlwaysHint': 'With headphones. On a loudspeaker the assistant hears itself.',
   'talk.tasks': 'Several things at once',
   'talk.tasksHint':
     'Up to 3 tasks work in the background while you talk. Each asks before it changes something, and you can ask how it is going or stop it. Off: one thing at a time.',

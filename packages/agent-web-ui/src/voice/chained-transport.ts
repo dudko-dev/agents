@@ -16,6 +16,7 @@ import {
   createSpeechQueue,
   type EnqueueOptions,
   type SpeechItem,
+  type SpeechQueue,
   type SpeechQueueOptions,
 } from './speech-queue.js'
 import type { SpokenText, VoiceTransport, VoiceTransportHandlers } from './transport.js'
@@ -101,8 +102,20 @@ export interface ChainedTransport extends VoiceTransport {
    * again.
    */
   mute(on: boolean): Promise<void>
+  /**
+   * Stand by, or stop standing by: the detector goes on, and nothing of what it hears is taken for
+   * an utterance, recorded or kept. An utterance under way is dropped; what was recorded is thrown
+   * away. Afterwards the recording is a new one, with nothing from before in it.
+   */
+  standBy(on: boolean): void
   /** `fade`: what is being said dies away (`fadeOutMs`), as when somebody speaks over it. */
   interrupt(options?: { fade?: boolean }): void
+  /** `SpeechQueue.duck`: turn what is said down to this part of its volume (1: back up). */
+  duck(to: number): void
+  /** `SpeechQueue.sounding`: the audio heard now, how far into it, and at what volume. */
+  readonly sounding: SpeechQueue['sounding']
+  /** `SpeechQueue.duckable`: whether it can be turned down. */
+  readonly duckable: SpeechQueue['duckable']
 }
 
 /** In quiet a new recording is started this often: how much of it an utterance can bring along. */
@@ -151,6 +164,9 @@ interface Turn {
   over: boolean
 }
 
+/** How a recognizer's interim text begins: the same while it is the same phrase. */
+const firstWords = (text: string) => text.toLowerCase().trim().split(/\s+/).slice(0, 2).join(' ')
+
 /**
  * The transport made of separate calls: the recording of an utterance -> `transcribe` ->
  * `respond` -> its sentences -> `synthesize` (or a browser voice, `speak`). Works with any
@@ -176,6 +192,7 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
     let turn: Turn | undefined
     let openingGuard = createOpeningGuard(options.openingGuardMs)
     let muted = false
+    let standing = false
     /** Utterances of others waiting for their answer. */
     const waiting: { text: string; source: VoiceSource }[] = []
     const closed = () => closing.signal.aborted
@@ -297,6 +314,10 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
       /** The recordings of utterances that ended, until they have stopped: `close` lets them go. */
       const stopping = new Set<Take>()
       let opened = false
+      /** The first words of what `partials` made while it stood by: the reading's, not theirs. */
+      let stale: string | undefined
+      /** Whether it ever stood by (`'auto'`). */
+      let stood = false
       /** When the speech heard now began, as far as is known. */
       let began = 0
       /** Sound before this must not be read with an utterance that began after it. */
@@ -458,7 +479,7 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
       }
 
       const push = (frame: VoiceFrame) => {
-        if (closed() || muted) return
+        if (closed() || muted || standing) return
         // The first words come back before the echo canceller has settled: not speech.
         if (source === 'owner' && openingGuard.covers(frame.ms, queue.speaking))
           frame = { ...frame, speech: false }
@@ -480,6 +501,14 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
         }
       }
 
+      /** Drop the utterance under way and every recording. */
+      const clear = () => {
+        if (utterance) talking.delete(utterance.id)
+        utterance = undefined
+        endpointer = createEndpointer(options.endpointer)
+        drop([...takes])
+      }
+
       return {
         /** Nothing heard before `until` may be read with an utterance that begins after it. */
         forget(until: number) {
@@ -489,23 +518,38 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
           if (utterance) utterance.bargedIn = true
         },
         mute() {
-          if (utterance) talking.delete(utterance.id)
-          utterance = undefined
-          endpointer = createEndpointer(options.endpointer)
-          drop([...takes])
+          clear()
           mic?.close()
           input.detector.pause?.()
         },
         async unmute() {
           await input.detector.resume?.()
-          // Closed again, or for good, while the microphone was asked for.
-          if (muted || closed() || takes.length) return
+          // Closed again, or for good, while the microphone was asked for; or it stands by.
+          if (muted || closed() || standing || takes.length) return
           clean = now()
           start()
           await takes.at(-1)!.recording
         },
+        standBy(on: boolean) {
+          if (on) {
+            stood = true
+            return clear()
+          }
+          endpointer = createEndpointer(options.endpointer)
+          // Closed: `unmute` starts the recording.
+          if (muted || takes.length || !opened) return
+          clean = now()
+          start()
+        },
         async open() {
           input.partials?.((text) => {
+            // What a recognizer begins to make while nothing is taken is the reading. It goes on
+            // coming afterwards, and is not what the person says then.
+            if (standing || (muted && stood)) return void (stale = firstWords(text))
+            if (stale !== undefined) {
+              if (firstWords(text) === stale) return
+              stale = undefined
+            }
             if (utterance && !closed()) handlers.onPartialTranscript?.(utterance.id, text)
           })
           // The detector first: a `record` of its own stream needs it running.
@@ -593,10 +637,23 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
         )
         await Promise.all(channels.map((c) => c.unmute()))
       },
+      standBy(on: boolean) {
+        if (closed() || on === standing) return
+        standing = on
+        for (const channel of channels) channel.standBy(on)
+        if (on) queue.kick()
+      },
       interrupt(fade?: boolean) {
         waiting.length = 0
         stopTurn()
         queue.interrupt(fade)
+      },
+      duck: (to: number) => queue.duck(to),
+      get sounding() {
+        return queue.sounding
+      },
+      get duckable() {
+        return queue.duckable
       },
     }
   }
@@ -626,6 +683,14 @@ export const createChainedTransport = (options: ChainedTransportOptions): Chaine
     ask: (text, context) => running().ask(text, context),
     hold: (on) => session?.hold(on),
     mute: (on) => running().mute(on),
+    standBy: (on) => session?.standBy(on),
     interrupt: (how) => session?.interrupt(how?.fade),
+    duck: (to) => session?.duck(to),
+    get sounding() {
+      return session?.sounding
+    },
+    get duckable() {
+      return session?.duckable
+    },
   }
 }

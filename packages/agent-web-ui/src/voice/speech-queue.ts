@@ -1,5 +1,5 @@
 import type { VoiceFrame } from './endpointer.js'
-import { VOICE_FADE_OUT_MS } from './fade.js'
+import { rampTo, settable, VOICE_FADE_OUT_MS } from './fade.js'
 import {
   createAudioSpeaker,
   type AudioLike,
@@ -83,6 +83,8 @@ export interface SpeechQueueOptions {
   fadeOutMs?: number
   /** The timers of the fade (tests). */
   setTimer?: (run: () => void, ms: number) => () => void
+  /** A monotonic clock in ms (tests): how long a player's position has stood still. */
+  now?: () => number
   /** Asked before an item starts; call `kick()` when the answer may have changed. */
   canStart?: (item: { urgent: boolean }) => boolean
   /** The agent began or stopped making sound. */
@@ -110,6 +112,21 @@ export interface SpeechQueue {
   remove(...items: readonly SpeechItem[]): void
   /** Look again whether the next item may start. */
   kick(): void
+  /**
+   * With `synthesize`: turn what is said down to this part of its volume over `fadeOutMs` (1: back
+   * up). It lasts until the agent is silent; nothing where a volume cannot be set (iOS).
+   */
+  duck(to: number): void
+  /**
+   * Whether what is said can be turned down (iOS keeps an element's volume at 1 whatever is
+   * written); undefined: there is no audio element yet.
+   */
+  readonly duckable: boolean | undefined
+  /**
+   * With `synthesize`: the audio heard now, how far into it (undefined: the element has stopped
+   * telling), and the element's volume.
+   */
+  readonly sounding: { audio: Blob; ms: number | undefined; volume: number } | undefined
   /** Call inside the person's tap: iOS lets an element play later only then. */
   unlock(): void
   readonly speaking: boolean
@@ -124,6 +141,8 @@ export interface SpeechQueue {
 }
 
 export const BARGE_IN_MS = 300
+/** A position that has stood still this long is no longer known: the player is stuck, or silent. */
+const STALL_MS = 250
 export const BARGE_IN_VOICED_MS = 100
 
 /** The text up to the word a playback at `part` (0-1) of it had reached. */
@@ -144,6 +163,7 @@ interface Item extends SpeechItem {
   options: EnqueueOptions
   controller: AbortController
   audio?: Promise<Blob>
+  blob?: Blob
   ready: boolean
   /** Its audio could not be made: told when its turn comes, not while another one plays. */
   failure?: { err: unknown }
@@ -156,8 +176,27 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
   const bargeInMs = options.bargeInMs ?? BARGE_IN_MS
   const bargeInVoicedMs = options.bargeInVoicedMs ?? BARGE_IN_VOICED_MS
   const fadeOutMs = options.fadeOutMs ?? VOICE_FADE_OUT_MS
+  const now = options.now ?? (() => performance.now())
+  /** The element's position as last read, and when it last moved. */
+  let position = -1
+  let movedAt = 0
   /** A cut sentence still dying away: nothing starts, and the agent still sounds, until it has. */
   let dying: SpeechPlayback | undefined
+  /** The sentence that dies away, and whether the one playing has begun to sound. */
+  let fading: Item | undefined
+  let started = false
+  /** The part of its volume the reading is at, and the element's own. */
+  let ducked = 1
+  /** Looked at once: the look writes the volume. */
+  let duckable: boolean | undefined
+  let own: number | undefined
+  let stopRamp: (() => void) | undefined
+  const setTimer =
+    options.setTimer ??
+    ((run: () => void, ms: number) => {
+      const id = setTimeout(run, ms)
+      return () => clearTimeout(id)
+    })
   let voiced = 0
   let doubted = false
   let waiting: Item[] = []
@@ -188,10 +227,10 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
     item.settle()
   }
 
-  const setSpeaking = (now: boolean) => {
-    if (speaking === now) return
-    speaking = now
-    options.onSpeaking?.(now)
+  const setSpeaking = (next: boolean) => {
+    if (speaking === next) return
+    speaking = next
+    options.onSpeaking?.(next)
   }
 
   const fail = (item: Item, err: unknown) => {
@@ -205,7 +244,8 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
     item.audio = (async () =>
       synthesize(item.speech, { lang: item.options.lang, signal: item.controller.signal }))()
     item.audio.then(
-      () => {
+      (blob) => {
+        item.blob = blob
         item.ready = true
         pump()
       },
@@ -227,7 +267,7 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
     if (playing !== item) return
     unlocking?.stop()
     unlocking = undefined
-    let started = false
+    started = false
     let handle: SpeechPlayback
     try {
       const say = item.audio ? audioSpeaker(() => item.audio!, false) : speak!
@@ -288,7 +328,19 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
     }
     const next = waiting.find((i) => i.speech)
     if (next) prepare(next)
-    if (!playing && !dying) setSpeaking(false)
+    if (!playing && !dying) {
+      unduck()
+      setSpeaking(false)
+    }
+  }
+
+  /** The reading's volume is its own again, at once. */
+  const unduck = () => {
+    stopRamp?.()
+    stopRamp = undefined
+    if (own !== undefined && element) element.volume = own
+    own = undefined
+    ducked = 1
   }
 
   const stopPlaying = (fade = false) => {
@@ -300,13 +352,18 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
     playback = undefined
     settle(item, 'cut', heardOf(item.text, part))
     if (!handle) return
+    // The fade starts from where the volume is now.
+    stopRamp?.()
+    stopRamp = undefined
     const silent = fade && fadeOutMs > 0 ? handle.fadeOut?.(fadeOutMs) : undefined
     // `stop` of one that faded at once does nothing.
     if (!silent) return handle.stop()
     dying = handle
+    fading = item
     void silent.then(() => {
       if (dying !== handle) return
       dying = undefined
+      fading = undefined
       pump()
     })
   }
@@ -315,6 +372,7 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
   const hush = () => {
     const handle = dying
     dying = undefined
+    fading = undefined
     handle?.stop()
   }
 
@@ -389,6 +447,43 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
       pump()
     },
     kick: pump,
+    duck(to) {
+      const target = Math.min(1, Math.max(0, to))
+      // What dies away is the fade's to turn.
+      if (disposed || dying || target === ducked || element?.volume === undefined) return
+      own ??= element.volume
+      stopRamp?.()
+      const mine = rampTo(element, own * target, fadeOutMs, setTimer, () => {
+        stopRamp = undefined
+        if (target === 1) own = undefined
+      })
+      if (!mine) {
+        own = undefined
+        return
+      }
+      ducked = target
+      // A ramp that was over at once has nothing to stop.
+      if (own !== undefined) stopRamp = mine
+    },
+    get duckable() {
+      if (duckable === undefined && element && own === undefined && !dying)
+        duckable = settable(element)
+      return duckable
+    },
+    get sounding() {
+      const item = playing ?? fading
+      if (!item?.blob || !element || element.paused || (playing && !started)) return undefined
+      const at = (element.currentTime ?? 0) * 1000
+      if (at !== position) {
+        position = at
+        movedAt = now()
+      }
+      return {
+        audio: item.blob,
+        ms: now() - movedAt > STALL_MS ? undefined : at,
+        volume: element.volume ?? 1,
+      }
+    },
     unlock() {
       if (!synthesize || disposed || playing || dying || unlocking) return
       unlocking = audioSpeaker(() => new Promise<Blob>(() => {}), true)('.', { onState: () => {} })
@@ -415,6 +510,7 @@ export const createSpeechQueue = (options: SpeechQueueOptions): SpeechQueue => {
       waiting = []
       hush()
       stopPlaying()
+      unduck()
       for (const item of dropped) settle(item, 'dropped', '')
       setSpeaking(false)
     },

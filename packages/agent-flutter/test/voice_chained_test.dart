@@ -26,7 +26,7 @@ class _Setup {
     num openingGuardMs = 0,
   }) {
     session = VoiceSession(
-      transport: ChainedTransport(
+      transport: transport = ChainedTransport(
         inputs: inputs ?? [mic.input, call.input],
         transcribe:
             transcribe ??
@@ -79,6 +79,7 @@ class _Setup {
   final synthesized = <String>[];
   final void Function(String text)? synthesize;
   late final VoiceSession session;
+  late final ChainedTransport transport;
 
   VoiceSessionSnapshot get now => session.value;
   List<T> of<T extends VoiceSessionEvent>() => events.whereType<T>().toList();
@@ -171,6 +172,34 @@ Future<({List<String> read, int? attempt, bool allowed, bool denied})> _refusal(
 }
 
 void main() {
+  test('standing by: the detector goes on, and nothing heard then is ever taken', () async {
+    final h = _Setup();
+    await h.session.start();
+    await h.feed(h.mic, true, 300);
+    h.mic.say('half a phrase');
+    await h.feed(h.mic, true, 300);
+    // The phrase under way is dropped, with its recording.
+    h.transport.standBy(true);
+    await settled();
+    expect(h.mic.recording, 0);
+    await h.feed(h.mic, true, 600);
+    await h.feed(h.mic, false, 1500);
+    expect(h.read, isEmpty);
+    // A mute lifted meanwhile does not start it again.
+    await h.transport.mute(true);
+    await h.transport.mute(false);
+    expect(h.mic.recording, 0);
+    await h.say('said while standing by');
+    expect(h.read, isEmpty);
+    expect(h.mic.listening, isTrue, reason: 'the detector goes on');
+    h.transport.standBy(false);
+    await settled();
+    expect(h.mic.recording, 1);
+    await h.say('and now');
+    expect(h.read, ['and now']);
+    h.session.stop();
+  });
+
   test('a turn: heard, answered sentence by sentence, said, listening again', () async {
     final h = _Setup();
     await h.session.start();

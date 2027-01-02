@@ -700,6 +700,8 @@ export const catalog: AgentLabelCatalog = {
     'Kädet vapaina: tauon jälkeen sanomasi lähtee keskusteluun viestinä, ja vastaus luetaan ääneen. Luennan ajan ja avustajan työskennellessä mikrofoni on kiinni: pysäytyspainike lopettaa luennan, ja sano sitten ”lue loppuun”.',
   'turns.leadBargeIn':
     'Kädet vapaina: tauon jälkeen sanomasi lähtee keskusteluun viestinä, ja vastaus luetaan ääneen. Keskeytä luku puhumalla ja sano sitten ”lue loppuun”. Kun avustaja työskentelee, mikrofoni on kiinni.',
+  'turns.leadAutoBargeIn':
+    'Kädet vapaina: tauon jälkeen sanomasi lähtee keskusteluun viestinä, ja vastaus luetaan ääneen. Kun äänesi voidaan erottaa lukemisesta, keskeytä luku puhumalla sekunti tai pari (yksi lyhyt sana ei välttämättä riitä) ja puhu, kun sinua kuunnellaan: luvun päälle sanottua ei lähetetä. Muutoin, tai jos äänesi ei keskeytä lukua, paina pysäytyspainiketta. Sano ”lue loppuun” kuullaksesi loput. Kun avustaja työskentelee, mikrofoni on kiinni.',
   'turns.engines': 'Tunnistus: {recognition} · Ääni: {voice}',
   'turns.settings': 'Muuta asetuksissa',
   'turns.autopilotWarning': 'Autopilotti on päällä tässä tilassa',
@@ -709,7 +711,9 @@ export const catalog: AgentLabelCatalog = {
   'turns.working': 'Agentti työskentelee',
   'turns.reading': 'Luen vastausta',
   'turns.readingOn': 'Jatkan lukemista',
+  'turns.settling': 'Hetki…',
   'turns.hintListening': 'Puhu – lähetän tauon jälkeen',
+  'turns.hintSettling': 'Puhu, kun kuuntelen',
   'turns.hintUnfinished': 'Sano ”lue loppuun”, niin kuulet lopun',
   'turns.hintWorking': 'Mikrofoni on kiinni vastaukseen asti',
   'turns.hintCard': 'Vastaa yllä olevassa kortissa',
@@ -717,6 +721,8 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintAsking': 'Tai paina kortissa',
   'turns.hintReading': 'Keskeytä pysäytyspainikkeella',
   'turns.hintReadingBargeIn': 'Keskeytä puhumalla',
+  'turns.hintReadingStop': 'Jatka puhumista keskeyttääksesi tai paina pysäytystä',
+  'turns.hintReadingFallback': 'Se kuuli itsensä. Keskeytä pysäytyspainikkeella',
   'turns.hintResumed': 'Kuulin ”lue loppuun”',
   'turns.problemTranscribe': 'En saanut selvää. Sano uudelleen',
   'turns.problemSpeech': 'Vastausta ei voitu lukea ääneen',

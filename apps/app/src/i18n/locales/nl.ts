@@ -553,7 +553,14 @@ const nl: Catalog = {
   'talk.needsPress':
     'Dit kan alleen met een knop worden toegestaan: een gesproken „ja” is niet genoeg.',
   'talk.bargeIn': 'Voorlezen met je stem onderbreken',
-  'talk.bargeInHint': 'Met een koptelefoon. Via een luidspreker hoort de assistent zichzelf.',
+  'talk.bargeInOff': 'Uit',
+  'talk.bargeInOffHint':
+    'De microfoon is dicht terwijl een antwoord wordt voorgelezen. De stopknop beëindigt het voorlezen.',
+  'talk.bargeInAuto': 'Slim',
+  'talk.bargeInAutoHint':
+    'Blijf een seconde of twee praten om het voorlezen te stoppen en spreek zodra de app luistert: wat u over het voorlezen heen zegt, wordt niet verzonden. Eén kort woord is misschien niet genoeg, en een stem die nauwelijks luider is dan de luidspreker, stopt het misschien helemaal niet. Bij sommige stemmen, zoals die van het apparaat, kan de app uw stem niet van het voorlezen onderscheiden: dan blijft de microfoon dicht. Komt het geluid van het voorlezen sterk vertraagd terug, zoals bij veel Bluetooth-luidsprekers, dan stopt uw stem het niet: gebruik de stopknop.',
+  'talk.bargeInAlways': 'Altijd',
+  'talk.bargeInAlwaysHint': 'Met een koptelefoon. Via een luidspreker hoort de assistent zichzelf.',
   'talk.tasks': 'Meerdere dingen tegelijk',
   'talk.tasksHint':
     'Tot 3 taken werken op de achtergrond terwijl u praat. Elke taak vraagt het voordat er iets verandert, en u kunt vragen hoe het gaat of de taak stoppen. Uit: één ding tegelijk.',

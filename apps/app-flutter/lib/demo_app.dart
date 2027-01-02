@@ -5430,7 +5430,7 @@ class DemoAppState extends State<DemoApp> {
     approvalMode: _settings.approvalMode,
     tasks: _settings.voiceChatTasks,
     taskTokens: _settings.voiceChatTaskTokens,
-    turnsBargeIn: _settings.voiceTurnsBargeIn,
+    turnsBargeIn: _settings.voiceTurnsBargeInMode,
   );
 
   /// The ways of a conversation that can work with what is connected now.
@@ -5576,7 +5576,11 @@ class DemoAppState extends State<DemoApp> {
 
   /// What voice turn by turn hears and speaks with: the chain's.
   TurnsAudio _turnsAudio(bool Function() reading, void Function(String? words) onProblem) {
-    final synthesize = _talkReading?.engine == 'provider' ? _talkSynthesize(onProblem) : null;
+    // "Smart" interruption compares the microphone with the reading's samples, which only WAV
+    // gives here.
+    final synthesize = _talkReading?.engine == 'provider'
+        ? _talkSynthesize(onProblem, wav: _settings.voiceTurnsBargeInMode == 'auto')
+        : null;
     return (
       input: turnsInput(audio: _deps.liveAudio ?? platformLiveAudio, reading: reading),
       transcribe: (recording, {required lang, required signal}) =>
@@ -5628,7 +5632,8 @@ class DemoAppState extends State<DemoApp> {
   }
 
   /// A provider's voice for the chain; null when it cannot be built (the device's voices read).
-  SynthesizeSpeech? _talkSynthesize(void Function(String? words) onProblem) {
+  /// [wav]: as WAV where the provider is asked for a format (OpenAI's; Google answers WAV).
+  SynthesizeSpeech? _talkSynthesize(void Function(String? words) onProblem, {bool wav = false}) {
     final tts = _ttsChoice;
     final spec = tts == null ? null : _specOn(tts.provider, tts.modelId);
     final to = tts == null ? null : _recipientOf(tts.provider);
@@ -5640,6 +5645,7 @@ class DemoAppState extends State<DemoApp> {
       client: _imageClient,
       build: isGatewayProvider(tts.provider) ? _gatewaySpeech : null,
       models: _voiceModels,
+      format: wav && tts.provider == 'openai' ? 'wav' : null,
     );
     return (text, {lang, required signal}) async {
       // The answer's text goes to the provider only once the person allowed it (before the

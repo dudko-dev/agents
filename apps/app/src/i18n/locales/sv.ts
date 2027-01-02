@@ -548,7 +548,14 @@ const sv: Catalog = {
     'I ett samtal säger du ”ja” och talet du hör; turvis är det bara en knapp som tillåter det.',
   'talk.needsPress': 'Det här tillåts bara med en knapp: ett muntligt ”ja” räcker inte.',
   'talk.bargeIn': 'Avbryt uppläsningen med rösten',
-  'talk.bargeInHint': 'Med hörlurar. Från en högtalare hör assistenten sig själv.',
+  'talk.bargeInOff': 'Av',
+  'talk.bargeInOffHint':
+    'Mikrofonen är stängd medan ett svar läses upp. Stoppknappen avslutar uppläsningen.',
+  'talk.bargeInAuto': 'Smart',
+  'talk.bargeInAutoHint':
+    'Prata i en sekund eller två för att stoppa uppläsningen och prata när appen lyssnar: det du säger ovanpå uppläsningen skickas inte. Ett enda kort ord räcker kanske inte, och en röst som bara är lite starkare än högtalaren stoppar den kanske inte alls. Med vissa röster, som enhetens egna, kan den inte skilja din röst från uppläsningen: då förblir mikrofonen stängd. När ljudet från uppläsningen kommer tillbaka med stor fördröjning, som med många Bluetooth-högtalare, stoppar rösten den inte: använd stoppknappen.',
+  'talk.bargeInAlways': 'Alltid',
+  'talk.bargeInAlwaysHint': 'Med hörlurar. Från en högtalare hör assistenten sig själv.',
   'talk.tasks': 'Flera saker samtidigt',
   'talk.tasksHint':
     'Upp till 3 uppgifter arbetar i bakgrunden medan du pratar. Var och en frågar innan den ändrar något, och du kan fråga hur det går eller stoppa den. Av: en sak i taget.',

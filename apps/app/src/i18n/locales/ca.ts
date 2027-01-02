@@ -560,7 +560,14 @@ const ca: Catalog = {
     'En una conversa dieu «sí» i el número que sentiu; per torns, només un botó ho permet.',
   'talk.needsPress': 'Això només es permet amb un botó: un «sí» parlat no ho fa.',
   'talk.bargeIn': 'Interrompre la lectura amb la veu',
-  'talk.bargeInHint': 'Amb auriculars. Per l’altaveu, l’assistent se sent a si mateix.',
+  'talk.bargeInOff': 'Desactivada',
+  'talk.bargeInOffHint':
+    'El micròfon està tancat mentre es llegeix una resposta. El botó d’aturar acaba la lectura.',
+  'talk.bargeInAuto': 'Intel·ligent',
+  'talk.bargeInAutoHint':
+    'Continueu parlant un o dos segons per aturar la lectura i parleu quan l’aplicació torni a escoltar: el que digueu per damunt de la lectura no s’envia. Una sola paraula curta pot no bastar, i una veu a penes més forta que l’altaveu pot no aturar-la gens. Amb algunes veus, com les del dispositiu, no pot distingir la vostra veu de la lectura: llavors el micròfon es manté tancat. Quan el so de la lectura torna amb molt de retard, com amb molts altaveus Bluetooth, la veu no l’atura: feu servir el botó d’aturar.',
+  'talk.bargeInAlways': 'Sempre',
+  'talk.bargeInAlwaysHint': 'Amb auriculars. Per l’altaveu, l’assistent se sent a si mateix.',
   'talk.tasks': 'Diverses coses alhora',
   'talk.tasksHint':
     'Fins a 3 tasques treballen en segon pla mentre parleu. Cadascuna pregunta abans de canviar res, i podeu demanar com va o aturar-la. Desactivat: una cosa cada vegada.',

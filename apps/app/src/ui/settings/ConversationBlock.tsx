@@ -13,6 +13,8 @@ import {
   VOICE_CHAT_SILENCE_MINUTES,
   VOICE_CHAT_TASK_TOKENS,
   type SettingsPatch,
+  VOICE_TURNS_BARGE_IN,
+  type VoiceTurnsBargeInSetting,
 } from '../../state/settings.ts'
 import { priceOf, wayOf, waysFor, type ChainRoute, type VoiceWay } from '../../voice-chat/logic.ts'
 import {
@@ -41,8 +43,8 @@ export interface TalkSettings {
   /** Several things at once, and the tokens they may spend together (0: no limit). */
   tasks: boolean
   taskTokens: number
-  /** Voice turn by turn: the person's voice may stop a reading (with headphones). */
-  turnsBargeIn: boolean
+  /** Voice turn by turn: what the person's voice does to a reading. */
+  turnsBargeIn: VoiceTurnsBargeInSetting
   /** A Google key is connected: the streamed way can work. */
   googleKey: boolean
   /** The routed speech to text and read aloud: the other way. */
@@ -109,6 +111,13 @@ const ModeIcon = ({ turns }: { turns?: boolean }) => (
     )}
   </svg>
 )
+
+/** The words of each choice of "Interrupt the reading by voice". */
+const BARGE_IN_WORDS = {
+  off: { name: 'talk.bargeInOff', hint: 'talk.bargeInOffHint' },
+  auto: { name: 'talk.bargeInAuto', hint: 'talk.bargeInAutoHint' },
+  confirmed: { name: 'talk.bargeInAlways', hint: 'talk.bargeInAlwaysHint' },
+} as const
 
 const show = (selector: string) =>
   document.querySelector(selector)?.scrollIntoView({ block: 'start' })
@@ -331,14 +340,32 @@ export const ConversationBlock = ({ talk }: { talk: TalkSettings }) => {
             )}
           </>
         )}
-        {turns &&
-          row(
-            t('talk.bargeIn'),
-            t('talk.bargeInHint'),
-            talk.turnsBargeIn,
-            (voiceTurnsBargeIn) => onChange({ voiceTurnsBargeIn }),
-            'talk-bargein',
-          )}
+        {turns && (
+          <fieldset className="field choice" data-testid="talk-bargein">
+            <legend>{t('talk.bargeIn')}</legend>
+            <div className="choice__options">
+              {VOICE_TURNS_BARGE_IN.map((value) => (
+                <label key={value} className="choice__option">
+                  <input
+                    type="radio"
+                    name="talk-bargein"
+                    value={value}
+                    checked={talk.turnsBargeIn === value}
+                    // The old switch is written with it, for a release that knows only that.
+                    onChange={() =>
+                      onChange({
+                        voiceTurnsBargeInMode: value,
+                        voiceTurnsBargeIn: value === 'confirmed',
+                      })
+                    }
+                  />
+                  <span>{t(BARGE_IN_WORDS[value].name)}</span>
+                </label>
+              ))}
+            </div>
+            <span className="muted small">{t(BARGE_IN_WORDS[talk.turnsBargeIn].hint)}</span>
+          </fieldset>
+        )}
       </div>
     </div>
   )

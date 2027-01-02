@@ -555,7 +555,14 @@ const sk: Catalog = {
     'V rozhovore poviete „áno“ a číslo, ktoré počujete; v režime Na striedačku akciu povolí len tlačidlo.',
   'talk.needsPress': 'Toto povolí len tlačidlo: vyslovené „áno“ nestačí.',
   'talk.bargeIn': 'Prerušovať čítanie hlasom',
-  'talk.bargeInHint': 'So slúchadlami. Z reproduktora asistent počuje sám seba.',
+  'talk.bargeInOff': 'Vypnuté',
+  'talk.bargeInOffHint':
+    'Počas čítania odpovede je mikrofón vypnutý. Čítanie ukončí tlačidlo stop.',
+  'talk.bargeInAuto': 'Inteligentne',
+  'talk.bargeInAutoHint':
+    'Hovorte sekundu či dve a čítanie sa zastaví, a hovorte, keď aplikácia začne počúvať: čo poviete cez čítanie, sa neodosiela. Jedno krátke slovo stačiť nemusí a hlas len o málo silnejší než reproduktor ho nemusí zastaviť vôbec. Pri niektorých hlasoch, napríklad hlasoch tohto zariadenia, nedokáže váš hlas od čítania odlíšiť: mikrofón potom zostane vypnutý. Keď sa zvuk čítania vracia s veľkým oneskorením, ako pri mnohých reproduktoroch Bluetooth, hlasom ho nezastavíte: použite tlačidlo zastavenia.',
+  'talk.bargeInAlways': 'Vždy',
+  'talk.bargeInAlwaysHint': 'So slúchadlami. Z reproduktora asistent počuje sám seba.',
   'talk.tasks': 'Viac vecí naraz',
   'talk.tasksHint':
     'Počas rozhovoru pracujú na pozadí až 3 úlohy. Každá sa opýta, skôr než niečo zmení; môžete sa opýtať, ako to ide, alebo ju zastaviť. Vypnuté: jedna vec po druhej.',

@@ -546,7 +546,14 @@ const sq: Catalog = {
     'Në një bisedë thoni «po» dhe numrin që dëgjoni; me radhë, e lejon vetëm një buton.',
   'talk.needsPress': 'Këtë e lejon vetëm një buton: një «po» me zë nuk mjafton.',
   'talk.bargeIn': 'Ndërprerja e leximit me zë',
-  'talk.bargeInHint': 'Me kufje. Nga altoparlanti asistenti dëgjon veten.',
+  'talk.bargeInOff': 'Joaktive',
+  'talk.bargeInOffHint':
+    'Mikrofoni është i mbyllur ndërsa lexohet një përgjigje. Butoni i ndalimit e përfundon leximin.',
+  'talk.bargeInAuto': 'E zgjuar',
+  'talk.bargeInAutoHint':
+    'Vazhdoni të flisni një a dy sekonda për ta ndalur leximin dhe flisni kur aplikacioni të dëgjojë përsëri: ajo që thoni sipër leximit nuk dërgohet. Një fjalë e vetme e shkurtër mund të mos mjaftojë, dhe një zë pak më i fortë se altoparlanti mund të mos e ndalë fare. Me disa zëra, si ata të pajisjes, nuk mund ta dallojë zërin tuaj nga leximi: atëherë mikrofoni mbetet i mbyllur. Kur tingulli i leximit kthehet me shumë vonesë, si me shumë altoparlantë Bluetooth, zëri nuk e ndal: përdorni butonin e ndalimit.',
+  'talk.bargeInAlways': 'Gjithmonë',
+  'talk.bargeInAlwaysHint': 'Me kufje. Nga altoparlanti asistenti dëgjon veten.',
   'talk.tasks': 'Disa gjëra njëherësh',
   'talk.tasksHint':
     'Deri në 3 detyra punojnë në sfond ndërsa flisni. Secila pyet para se të ndryshojë diçka, dhe mund të pyesni si po shkon ose ta ndalni. Joaktive: një gjë në një kohë.',

@@ -688,6 +688,8 @@ export const catalog: AgentLabelCatalog = {
     'San men: apre yon ti poz, sa ou di a ale nan chat la kòm yon mesaj, epi yo li repons lan ak vwa. Pandan y ap li li e pandan asistan an ap travay, mikwo a fèmen: bouton kanpe a sispann lekti a, epi di “fini li”.',
   'turns.leadBargeIn':
     'San men: apre yon ti poz, sa ou di a ale nan chat la kòm yon mesaj, epi yo li repons lan ak vwa. Pale pou koupe lekti a, epi di “fini li”. Pandan asistan an ap travay, mikwo a fèmen.',
+  'turns.leadAutoBargeIn':
+    'San men: apre yon ti poz, sa ou di a ale nan chat la kòm yon mesaj, epi yo li repons lan ak vwa. Kote yo ka distenge vwa ou ak lekti a, kontinye pale yon segonn oswa de pou kanpe li (yon sèl ti mo kapab pa sifi), epi pale lè l ap koute: sa ou di pandan lekti a pa voye. Lòt kote, oswa si vwa ou pa kanpe li, peze bouton kanpe a. Di “fini li” pou tande rès la. Pandan asistan an ap travay, mikwo a fèmen.',
   'turns.engines': 'Rekonesans: {recognition} · Vwa: {voice}',
   'turns.settings': 'Chanje nan paramèt yo',
   'turns.autopilotWarning': 'Pilòt otomatik la ap aktive nan mòd sa a',
@@ -697,7 +699,9 @@ export const catalog: AgentLabelCatalog = {
   'turns.working': 'Ajan an ap travay',
   'turns.reading': 'M ap li repons lan',
   'turns.readingOn': 'M ap kontinye li',
+  'turns.settling': 'Yon ti moman…',
   'turns.hintListening': 'Pale; m ap voye apre yon poz',
+  'turns.hintSettling': 'Pale lè m ap koute',
   'turns.hintUnfinished': 'Di “fini li” pou tande rès la',
   'turns.hintWorking': 'Mikwo a fèmen jiskaske repons lan vini',
   'turns.hintCard': 'Reponn nan kat anwo a',
@@ -705,6 +709,8 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintAsking': 'Oswa peze nan kat la',
   'turns.hintReading': 'Peze kanpe pou koupe',
   'turns.hintReadingBargeIn': 'Pale pou koupe',
+  'turns.hintReadingStop': 'Kontinye pale pou kanpe li, oswa peze kanpe',
+  'turns.hintReadingFallback': 'Li tande pwòp tèt li. Peze kanpe pou koupe',
   'turns.hintResumed': 'Mwen tande “fini li”',
   'turns.problemTranscribe': 'Mwen pa konprann. Repete l',
   'turns.problemSpeech': 'Yo pa t ka li repons lan',

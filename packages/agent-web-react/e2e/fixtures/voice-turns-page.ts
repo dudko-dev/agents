@@ -18,7 +18,8 @@ import { addStyles, mountPoint } from './mount.ts'
  * engine, detector and recorder. Speech is scripted: the microphone is a sound made in the page
  * that the test lets through for as long as a phrase takes (`say`), the transcription answers with
  * the phrase's words, and the read aloud is a tone as long as its text. The model is scripted.
- * `?bargeIn=confirmed`: the person's words may stop a reading.
+ * `?bargeIn=confirmed`: the person's words may stop a reading. `?bargeIn=auto`: the read aloud
+ * swells as words do and comes back into the microphone, late and quieter, as from a loudspeaker.
  */
 
 const ANSWER = [
@@ -81,10 +82,11 @@ navigator.mediaDevices.getUserMedia = async () => {
 
 const phrases: string[] = []
 const spoken: string[] = []
+/** How many recordings were given to the transcription. */
+let transcribed = 0
 
-/** A quiet tone of `ms`, as a text-to-speech would hand back its audio. */
-const tone = (ms: number): Blob => {
-  const rate = 8000
+/** A mono WAV of `ms`, its samples `at` each moment (seconds). */
+const wav = (ms: number, rate: number, at: (t: number) => number): Blob => {
   const samples = Math.round((rate * ms) / 1000)
   const view = new DataView(new ArrayBuffer(44 + samples * 2))
   const ascii = (at: number, text: string) =>
@@ -101,10 +103,78 @@ const tone = (ms: number): Blob => {
   view.setUint16(34, 16, true)
   ascii(36, 'data')
   view.setUint32(40, samples * 2, true)
-  for (let i = 0; i < samples; i++)
-    view.setInt16(44 + i * 2, Math.sin((i / rate) * 2 * Math.PI * 300) * 800, true)
+  for (let i = 0; i < samples; i++) view.setInt16(44 + i * 2, at(i / rate) * 32767, true)
   return new Blob([view.buffer], { type: 'audio/wav' })
 }
+
+/** A quiet tone of `ms`, as a text-to-speech would hand back its audio. */
+const tone = (ms: number): Blob => wav(ms, 8000, (t) => Math.sin(t * 2 * Math.PI * 300) * 0.025)
+
+/** Loud and quiet in turns, as words are, over the speech bands: what a reading sounds like. */
+const words = (ms: number): Blob => {
+  const loud = [1, 0.15, 0.8, 1, 0.05, 0.6, 1, 0.3, 0.05, 0.9, 0.7, 0.1, 1, 0.5, 0.2, 0.85]
+  return wav(ms, 16000, (t) => {
+    const n = Math.floor(t / 0.13)
+    const along = t / 0.13 - n
+    const swell = loud[n % loud.length]! * (1 - along) + loud[(n + 1) % loud.length]! * along
+    const voice = [420, 850, 1600, 2700].reduce(
+      (sum, hz) => sum + Math.sin(t * 2 * Math.PI * hz),
+      0,
+    )
+    return voice * swell * 0.05
+  })
+}
+
+// ── the loudspeaker (`?bargeIn=auto`) ──
+
+const bargeIn = new URLSearchParams(location.search).get('bargeIn') as 'confirmed' | 'auto' | null
+
+/** What an element plays comes back into the microphone 150 ms later, at 0.3 of its level. */
+const loudspeaker = () => {
+  const { play, pause } = HTMLMediaElement.prototype
+  const echoes = new WeakMap<HTMLMediaElement, () => void>()
+  const silence = (element: HTMLMediaElement) => {
+    echoes.get(element)?.()
+    echoes.delete(element)
+  }
+  HTMLMediaElement.prototype.play = function () {
+    silence(this)
+    const context = audio
+    const microphone = out
+    if (context && microphone) {
+      const level = context.createGain()
+      const follow = () => (level.gain.value = 0.3 * this.volume)
+      let source: AudioBufferSourceNode | undefined
+      let over = false
+      follow()
+      this.addEventListener('volumechange', follow)
+      echoes.set(this, () => {
+        over = true
+        this.removeEventListener('volumechange', follow)
+        source?.stop()
+      })
+      void fetch(this.src)
+        .then((response) => response.arrayBuffer())
+        .then((bytes) => context.decodeAudioData(bytes))
+        .then((buffer) => {
+          if (over) return
+          source = context.createBufferSource()
+          source.buffer = buffer
+          const delay = context.createDelay(1)
+          delay.delayTime.value = 0.15
+          source.connect(delay).connect(level).connect(microphone)
+          source.start(0, this.currentTime)
+        })
+        .catch(() => {})
+    }
+    return play.call(this)
+  }
+  HTMLMediaElement.prototype.pause = function () {
+    silence(this)
+    pause.call(this)
+  }
+}
+if (bargeIn === 'auto') loudspeaker()
 
 // ── the chat ──
 
@@ -155,8 +225,6 @@ const model = () => {
 
 addStyles(styles)
 
-const bargeIn = new URLSearchParams(location.search).get('bargeIn') as 'confirmed' | null
-
 let messages: () => { role: string; content: string; byVoice?: boolean }[] = () => []
 
 const Page = () => {
@@ -196,10 +264,10 @@ const Page = () => {
           return createVoiceTurns({
             chat,
             input: { detector: microphone, record: microphone.record },
-            transcribe: async () => phrases.shift() ?? '',
+            transcribe: async () => (transcribed++, phrases.shift() ?? ''),
             synthesize: async (text) => {
               spoken.push(text)
-              return tone(Math.max(400, text.length * 45))
+              return (bargeIn === 'auto' ? words : tone)(Math.max(400, text.length * 45))
             },
             ...choice,
           })
@@ -240,6 +308,7 @@ const api = {
   },
   release: () => release(),
   spoken: () => [...spoken],
+  transcribed: () => transcribed,
   messages: () => messages(),
   asked: () => [...asked],
   ran: () => [...ran],

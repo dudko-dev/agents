@@ -74,7 +74,11 @@ class VoiceTurnsStartDialog extends StatelessWidget {
       words: [
         const _Heading(),
         Text(
-          l.t(options.bargeIn == VoiceTurnsBargeIn.off ? 'turns.lead' : 'turns.leadBargeIn'),
+          l.t(switch (options.bargeIn) {
+            VoiceTurnsBargeIn.off => 'turns.lead',
+            VoiceTurnsBargeIn.auto => 'turns.leadAutoBargeIn',
+            VoiceTurnsBargeIn.confirmed || VoiceTurnsBargeIn.instant => 'turns.leadBargeIn',
+          }),
           style: t.text().copyWith(height: 1.45),
         ),
         if (options.engines case final engines?)

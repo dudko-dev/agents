@@ -11,6 +11,22 @@ registerProcessor('dd-voice-detector', class extends AudioWorkletProcessor {
     this.taken = 0
     this.before = 0
     this.next = 0
+    // The speech bands, for the echo gate: the filters of the library's createBandMeter.
+    this.filters = [[300,600],[600,1200],[1200,2200],[2200,3400]].map(([low, high]) => {
+      const centre = Math.sqrt(low * high)
+      const angle = (2 * Math.PI * centre) / sampleRate
+      const alpha = (Math.sin(angle) * (high - low)) / (2 * centre)
+      const b = high < sampleRate / 2 ? alpha / (1 + alpha) : 0
+      const a1 = (-2 * Math.cos(angle)) / (1 + alpha)
+      return { b, a1, a2: (1 - alpha) / (1 + alpha), z1: 0, z2: 0, sum: 0 }
+    })
+    this.idle = true
+  }
+  // Nothing of the sound heard before is kept: what the filters held of it dies away.
+  forget() {
+    this.sum = this.at = this.part = this.taken = this.before = this.next = 0
+    this.ring.fill(0)
+    for (const f of this.filters) f.z1 = f.z2 = f.sum = 0
   }
   // Whether what was heard last has a tone of a voice: it repeats after 1/400 to 1/60 of a second.
   voiced() {
@@ -37,10 +53,24 @@ registerProcessor('dd-voice-detector', class extends AudioWorkletProcessor {
   }
   process([input]) {
     const samples = input[0]
+    // No source is connected (paused, or being opened again): nothing is heard, so nothing is
+    // measured or posted.
+    if (!samples) {
+      if (!this.idle) this.forget()
+      this.idle = true
+      return true
+    }
+    this.idle = false
     for (let i = 0; i < 128; i++) {
-      const value = samples ? samples[i] : 0
+      const value = samples[i]
       this.sum += value * value
       this.part += value
+      for (const f of this.filters) {
+        const out = f.b * value + f.z1
+        f.z1 = f.z2 - f.a1 * out
+        f.z2 = -f.b * value - f.a2 * out
+        f.sum += out * out
+      }
       if (++this.taken === this.step) {
         // The differences: a rumble or a hiss becomes noise with no tone, a voice keeps its own.
         const low = this.part / this.step
@@ -56,7 +86,9 @@ registerProcessor('dd-voice-detector', class extends AudioWorkletProcessor {
         ms: (this.at * 1000) / sampleRate,
         end: currentTime + (i + 1) / sampleRate,
         voiced: this.voiced(),
+        bands: this.filters.map((f) => f.sum / this.at),
       })
+      for (const f of this.filters) f.sum = 0
       this.sum = 0
       this.at = 0
     }

@@ -561,7 +561,15 @@ const pt: Catalog = {
     'Numa conversa, diga «sim» e o número que ouvir; à vez, só um botão o permite.',
   'talk.needsPress': 'Só um botão permite isto: um «sim» falado não chega.',
   'talk.bargeIn': 'Interromper a leitura com a voz',
-  'talk.bargeInHint': 'Com auscultadores. Num altifalante, o assistente ouve-se a si próprio.',
+  'talk.bargeInOff': 'Desligado',
+  'talk.bargeInOffHint':
+    'O microfone está fechado enquanto uma resposta é lida. O botão parar termina a leitura.',
+  'talk.bargeInAuto': 'Inteligente',
+  'talk.bargeInAutoHint':
+    'Continue a falar um ou dois segundos para parar a leitura e fale quando a aplicação voltar a ouvir: o que disser por cima da leitura não é enviado. Uma única palavra curta pode não bastar, e uma voz pouco mais alta do que o altifalante pode nem sequer a parar. Com algumas vozes, como as do aparelho, não consegue distinguir a sua voz da leitura: o microfone mantém-se então fechado. Quando o som da leitura regressa com muito atraso, como em muitas colunas Bluetooth, a voz não a para: use o botão de parar.',
+  'talk.bargeInAlways': 'Sempre',
+  'talk.bargeInAlwaysHint':
+    'Com auscultadores. Num altifalante, o assistente ouve-se a si próprio.',
   'talk.tasks': 'Várias coisas ao mesmo tempo',
   'talk.tasksHint':
     'Até 3 tarefas trabalham em segundo plano enquanto fala. Cada uma pergunta antes de alterar algo, e pode perguntar como está a correr ou pará-la. Desativado: uma coisa de cada vez.',

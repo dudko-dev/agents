@@ -543,7 +543,14 @@ const gn: Catalog = {
     'Ñemongetápe ere “héẽ” ha papapy rehendúva; Peteĩteĩ-pe peteĩ votõ añónte omoneĩ.',
   'talk.needsPress': 'Kóva omoneĩ peteĩ votõ añónte: “héẽ” ere hag̃ua ndoikói.',
   'talk.bargeIn': 'Ombyty moñe’ẽ ñe’ẽ rupive',
-  'talk.bargeInHint': 'Apysápe jeguareve. Parlante rupive pytyvõhára ohendu ijehe.',
+  'talk.bargeInOff': 'Oñembogue',
+  'talk.bargeInOffHint':
+    'Micrófono oñemboty oñemoñe’ẽ aja peteĩ ñembohovái. Botõ “pyta” omohu’ã moñe’ẽ.',
+  'talk.bargeInAuto': 'Arandu',
+  'talk.bargeInAutoHint':
+    'Eñe’ẽ meme peteĩ térã mokõi segundo emombyta hag̃ua moñe’ẽ ha eñe’ẽ aplicación ohendu jave: ere vaekue moñe’ẽ ári noñemondói. Peteĩ ñe’ẽ mbyky’i ikatu ndohupytýi, ha ñe’ẽ hatãve’imíva parlante-gui ikatu nomombytái voi. Oĩ ñe’ẽ, aparato mba’éva, ndikatúiva ndive oikuaa mba’épa nde ñe’ẽ: upérõ micrófono opyta oñembotýva. Moñe’ẽ ryapu ou jey tapykueterei jave, heta parlante Bluetooth-pe ojehuháicha, nde ñe’ẽ nomombytái: eiporu botón omombytáva.',
+  'talk.bargeInAlways': 'Akóinte',
+  'talk.bargeInAlwaysHint': 'Apysápe jeguareve. Parlante rupive pytyvõhára ohendu ijehe.',
   'talk.tasks': 'Heta mbaʼe oñondive',
   'talk.tasksHint':
     '3 peve tembiapo ombaʼapo tapykuépe reñeʼẽ aja. Peteĩteĩ oporandu omoambue mboyve mbaʼe, ha ikatu reporandu mbaʼéichapa oho térã rejoko. Mboguepyre: peteĩ mbaʼe peteĩ jey.',

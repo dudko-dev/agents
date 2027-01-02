@@ -628,8 +628,10 @@ and may be misheard. The agent works as in the chat, with the microphone closed.
 read aloud by itself (whatever Listen does outside), by default with the microphone closed too:
 the stop button ends the reading and the mode listens. The answer's text stays whole, "read up to
 here" marks where it stopped, and "Finish reading" (or saying it) reads on from there. Where it
-stopped goes to the model with your next message. The hook's `bargeIn: 'confirmed'`, for
-headphones, lets your words stop a reading (`'instant'`: as soon as you speak). An approval is the ordinary card, which a spoken yes (allow once) or no (decline) also
+stopped goes to the model with your next message. The hook's `bargeIn` lets your voice stop a
+reading: `'auto'` where the reading's own audio can be compared with what the microphone hears
+(also over a loudspeaker; it only stops the reading), `'confirmed'` by your words, for headphones,
+`'instant'` as soon as you speak. An approval is the ordinary card, which a spoken yes (allow once) or no (decline) also
 answers; "always allow" takes a press. Tapping the message box pauses the mode until you send or
 press Continue. The screen is kept on where the browser can (`navigator.wakeLock`).
 
@@ -671,7 +673,7 @@ missing, with "Set up recognition" (`onSetUp`).
 | `onSettings`                                                         | "Change in settings" of the start dialog                                                                                                                                                   |
 | `limits`, `warnAutopilot`, `approvalModeName`, `confirm`             | As for the conversation's dialog; the dialog comes once per chat                                                                                                                           |
 | `consentKey`                                                         | What the start dialog asks to agree to (say, who gets the sound): the dialog comes again in a chat when it changes                                                                         |
-| `bargeIn`                                                            | `'off'` (default), `'confirmed'` or `'instant'`: what your voice does to a reading. It goes to `create` in `choice`, and the start dialog's words follow it                                |
+| `bargeIn`                                                            | `'off'` (default), `'auto'`, `'confirmed'` or `'instant'`: what your voice does to a reading. It goes to `create` in `choice`, and the start dialog's words follow it                      |
 | `disabled`, `labels`                                                 | The entry off; your words (the `turns` group)                                                                                                                                              |
 | `showButton`, `showFace`, `showWave`, `showTimer`, `showAutopilot`   | Hide the waveform button, the box as the mode's face, its wave, the header's indicator, its "Autopilot"                                                                                    |
 | `showReadMark`, `showFinishReading`, `showPlayingMark`, `showClosed` | Hide "read up to here", "Finish reading", the mark on the answer being read, the line that says why it switched itself off                                                                 |
@@ -686,7 +688,12 @@ approval takes a press), `words` (your yes, no and stop phrases), `silenceTimeou
 A phrase that means "finish reading" or "stop", and a yes or no to an approval, are recognised by
 the chat's decision model when it has one (`chat.decide`); without one, by the yes, no and stop
 phrases alone. With the microphone open over loudspeakers the voice reaches it, and a recognizer
-may turn the echo into words that were never said: offer `bargeIn` for headphones.
+may turn the echo into words that were never said. So the microphone is closed over a reading by
+default. `bargeIn: 'auto'` listens over it and takes the reading itself as the reference: a voice
+over the reading stops it and no more - nothing said over it is sent, and the request is said once
+the face says it listens. It needs a voice whose audio can be decoded (`synthesize`, not a browser
+voice, `speak`) and is exactly `'off'` without one. `bargeIn: 'confirmed'` is for headphones. The mode's options of `'auto'` (`echoGate`)
+are in the [engine's manual](https://github.com/dudko-dev/agents/blob/main/packages/agent-web-ui/README.md#voice-turn-by-turn).
 
 The face draws three shapes: bars from the microphone's level while it listens, flowing lines while
 the answer is read, running dots while the agent works; with reduced motion, a still one. Its

@@ -539,7 +539,13 @@ const tr: Catalog = {
     'Konuşmada “evet” ve duyduğunuz sayıyı söyleyin; Sırayla modunda yalnızca bir düğme izin verir.',
   'talk.needsPress': 'Buna yalnızca bir düğmeyle izin verilir: sözlü “evet” yetmez.',
   'talk.bargeIn': 'Okumayı sesle kesme',
-  'talk.bargeInHint': 'Kulaklıkla. Hoparlörde asistan kendi sesini duyar.',
+  'talk.bargeInOff': 'Kapalı',
+  'talk.bargeInOffHint': 'Bir yanıt okunurken mikrofon kapalıdır. Durdur düğmesi okumayı bitirir.',
+  'talk.bargeInAuto': 'Akıllı',
+  'talk.bargeInAutoHint':
+    'Okumayı durdurmak için bir iki saniye konuşmayı sürdürün ve uygulama dinlemeye başlayınca konuşun: okumanın üstüne söyledikleriniz gönderilmez. Tek bir kısa sözcük yetmeyebilir; hoparlörden yalnızca biraz daha yüksek bir ses ise okumayı hiç durdurmayabilir. Cihazın kendi sesleri gibi bazı seslerde sesinizi okumadan ayırt edemez: o zaman mikrofon kapalı kalır. Okumanın sesi çok geç geri geliyorsa, örneğin birçok Bluetooth hoparlörde, sesiniz okumayı durdurmaz: durdurma düğmesini kullanın.',
+  'talk.bargeInAlways': 'Her zaman',
+  'talk.bargeInAlwaysHint': 'Kulaklıkla. Hoparlörde asistan kendi sesini duyar.',
   'talk.tasks': 'Aynı anda birkaç iş',
   'talk.tasksHint':
     'Siz konuşurken arka planda en fazla 3 görev çalışır. Her biri bir şeyi değiştirmeden önce sorar; nasıl gittiğini sorabilir veya durdurabilirsiniz. Kapalı: her seferinde tek iş.',

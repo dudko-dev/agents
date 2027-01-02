@@ -541,7 +541,14 @@ const da: Catalog = {
     'I en samtale siger du „ja“ og tallet, du hører; på skift tillader kun en knap det.',
   'talk.needsPress': 'Kun en knap tillader denne: et mundtligt „ja“ gør ikke.',
   'talk.bargeIn': 'Afbryd oplæsningen med stemmen',
-  'talk.bargeInHint': 'Med høretelefoner. Fra en højttaler hører assistenten sig selv.',
+  'talk.bargeInOff': 'Fra',
+  'talk.bargeInOffHint':
+    'Mikrofonen er lukket, mens et svar læses op. Stopknappen afslutter oplæsningen.',
+  'talk.bargeInAuto': 'Smart',
+  'talk.bargeInAutoHint':
+    'Tal et sekund eller to for at stoppe oplæsningen, og tal, når appen lytter: det, du siger oven i oplæsningen, sendes ikke. Et enkelt kort ord er måske ikke nok, og en stemme, der kun er lidt højere end højttaleren, stopper den måske slet ikke. Med nogle stemmer, som enhedens egne, kan den ikke skelne din stemme fra oplæsningen: så forbliver mikrofonen lukket. Når lyden af oplæsningen kommer meget forsinket tilbage, som med mange Bluetooth-højttalere, stopper din stemme den ikke: brug stopknappen.',
+  'talk.bargeInAlways': 'Altid',
+  'talk.bargeInAlwaysHint': 'Med høretelefoner. Fra en højttaler hører assistenten sig selv.',
   'talk.tasks': 'Flere ting på én gang',
   'talk.tasksHint':
     'Op til 3 opgaver arbejder i baggrunden, mens du taler. Hver af dem spørger, før den ændrer noget, og du kan høre, hvordan det går, eller stoppe den. Fra: én ting ad gangen.',

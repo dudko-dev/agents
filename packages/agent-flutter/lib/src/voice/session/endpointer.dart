@@ -7,7 +7,14 @@ import 'dart:math' as math;
 
 /// One frame of audio, as a voice activity detector heard it.
 class VoiceFrame {
-  const VoiceFrame({required this.speech, required this.ms, this.lagMs, this.level, this.voiced});
+  const VoiceFrame({
+    required this.speech,
+    required this.ms,
+    this.lagMs,
+    this.level,
+    this.voiced,
+    this.bands,
+  });
   final bool speech;
 
   /// How long the frame is. Frames follow one another: none left out, none twice.
@@ -24,6 +31,11 @@ class VoiceFrame {
   /// It has the tone of a voice, which a breath, a hiss or a knock has not. It decides only what
   /// stops the agent at once (`bargeInVoicedMs`); null: the detector does not tell.
   final bool? voiced;
+
+  /// Its mean square in each speech band (`echoGateBandsHz`, [BandMeter]): what
+  /// `VoiceTurnsBargeIn.auto` tells a voice from an echo by. Null: the detector does not tell, and
+  /// `auto` behaves like `off`.
+  final List<double>? bands;
 }
 
 /// The seam of a voice activity detector (a model, an energy meter, a provider's own). No model is

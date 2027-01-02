@@ -564,7 +564,14 @@ const fr: Catalog = {
     'Dans une conversation, dites « oui » et le nombre entendu ; en « Chacun son tour », seul un bouton autorise l’action.',
   'talk.needsPress': 'Seul un bouton autorise ceci : un « oui » parlé ne suffit pas.',
   'talk.bargeIn': 'Interrompre la lecture à la voix',
-  'talk.bargeInHint': 'Avec un casque. Sur haut-parleur, l’assistant s’entend lui-même.',
+  'talk.bargeInOff': 'Désactivé',
+  'talk.bargeInOffHint':
+    'Le micro est fermé pendant la lecture d’une réponse. Le bouton d’arrêt met fin à la lecture.',
+  'talk.bargeInAuto': 'Intelligent',
+  'talk.bargeInAutoHint':
+    'Continuez à parler une ou deux secondes pour arrêter la lecture, puis parlez dès que l’application écoute : ce que vous dites par-dessus la lecture n’est pas envoyé. Un seul mot bref peut ne pas suffire, et une voix à peine plus forte que le haut-parleur peut ne pas l’arrêter du tout. Avec certaines voix, comme celles de l’appareil, elle ne peut pas distinguer votre voix de la lecture : le micro reste alors fermé. Quand le son de la lecture revient avec beaucoup de retard, comme avec de nombreuses enceintes Bluetooth, la voix ne l’arrête pas : utilisez le bouton d’arrêt.',
+  'talk.bargeInAlways': 'Toujours',
+  'talk.bargeInAlwaysHint': 'Avec un casque. Sur haut-parleur, l’assistant s’entend lui-même.',
   'talk.tasks': 'Plusieurs choses à la fois',
   'talk.tasksHint':
     'Jusqu’à 3 tâches travaillent en arrière-plan pendant que vous parlez. Chacune demande avant de changer quoi que ce soit, et vous pouvez demander où elle en est ou l’arrêter. Désactivé : une chose à la fois.',

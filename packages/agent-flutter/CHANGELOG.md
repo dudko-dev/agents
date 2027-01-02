@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased
+
+- **Voice turn by turn: stop a reading by speaking over it, on a loudspeaker too.** With
+  `VoiceTurnsBargeIn.auto` the microphone's detector goes on while an answer is read and an echo
+  gate compares what it hears with what is played: a voice over the reading turns it down and, where
+  the microphone does not follow it down, stops it - and no more. While a reading sounds no
+  recording is made, and after it none before its echo is expected to be gone and the room is quiet,
+  and never sooner than with `off`: the request is said once it listens
+  (`VoiceTurnsSnapshot.settling` until then). Where your voice stopped the reading, or it heard
+  before that a voice that was not the echo, it asks to say it again (so does a "yes" said to a
+  request for approval before it listens); where no quiet comes, it records all the same 10 s after
+  the reading (`voiceTurnsSettleMostMs`). A knock or a ticking clock now and then is not taken for a
+  voice. Stopping a reading takes a second or two of continuous speech; a single short word may not,
+  and a voice barely louder than the loudspeaker may not at all - the stop button does. Where the
+  reading's samples cannot be had (the device's own voices, audio that is not WAV without a
+  `decodeReference`), the detector gives no speech bands, the player does not say where it is, or
+  its volume cannot be set, it behaves exactly like `off`, which stays the default, and
+  `bargeInUnavailable` says why. After your voice stopped a reading, or where something you said was
+  not taken, it records again only after 2 s of quiet (`voiceTurnsAfreshMs`). Where the microphone
+  `strikes` (2) times follows a turned-down reading - it was the reading itself - the mode behaves
+  as `off` until it is switched off (`bargeInFallback`); stopping a reading and saying nothing never
+  counts. Where the echo comes back later than about 0.7 s, as over many Bluetooth speakers, a voice
+  does not stop a reading: the stop button does.
+- New: `VoiceTurns(echoGate:)` (`VoiceTurnsEchoGateOptions`, with `onDeviceChange`: tells it that
+  the sound goes another way; by default only a browser does), `EchoGate` and `EchoGateOptions`,
+  `BandMeter`, `VoiceFrame.bands` (filled by `EnergyVoiceDetector`), `wavSamples` and
+  `EchoReferenceSound`, `DuckableSound` (a player that can be turned down, and says so with
+  `volumeSettable`; `rampVolume(to:)`), `TimedSound` (a player that says where it is),
+  `ChainedTransport.standBy`.
+- Labels: `turns.leadAutoBargeIn`, `turns.hintReadingStop`, `turns.settling`, `turns.hintSettling`
+  and `turns.hintReadingFallback` are new.
+
 ## 0.10.1
 
 - The card of a voice conversation keeps the line breaks of what a call is given: code and text of

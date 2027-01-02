@@ -200,6 +200,17 @@ void main() {
         ('gpt-4o-mini-tts', 'nova', 'Hello there.'),
       );
       expect(body['response_format'], 'mp3');
+
+      // As WAV when asked: what "Smart" interruption reads the samples of.
+      final wav = synthesizeWith(
+        (provider: 'openai', modelId: 'gpt-4o-mini-tts', label: '', voice: 'nova'),
+        spec,
+        keys,
+        client: client,
+        format: 'wav',
+      );
+      await wav('Hello there.', signal: AbortController().signal);
+      expect((jsonDecode(seen.last.body) as Map)['response_format'], 'wav');
     });
 
     test('Gemini 2.5 / 3.1 TTS: the words to read it, not answer it, before the text', () async {

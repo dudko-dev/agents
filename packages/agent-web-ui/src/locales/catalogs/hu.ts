@@ -707,6 +707,8 @@ export const catalog: AgentLabelCatalog = {
     'Kéz nélkül: szünet után az elmondottak üzenetként kerülnek a csevegésbe, a választ pedig felolvassa. Felolvasás közben és amíg az asszisztens dolgozik, a mikrofon ki van kapcsolva: a leállítás gomb fejezi be a felolvasást, utána mondja: „olvasd végig”.',
   'turns.leadBargeIn':
     'Kéz nélkül: szünet után az elmondottak üzenetként kerülnek a csevegésbe, a választ pedig felolvassa. A felolvasást beszéddel megszakíthatja, majd mondja: „olvasd végig”. Amíg az asszisztens dolgozik, a mikrofon ki van kapcsolva.',
+  'turns.leadAutoBargeIn':
+    'Kéz nélkül: szünet után az elmondottak üzenetként kerülnek a csevegésbe, a választ pedig felolvassa. Ahol az Ön hangja megkülönböztethető a felolvasástól, beszéljen egy-két másodpercig a leállításához (egyetlen rövid szó talán nem elég), majd akkor beszéljen, amikor már figyel: amit a felolvasás közben mond, nem küldi el. Máshol, vagy ha a hangja nem állítja le, nyomja meg a leállítás gombot. Mondja: „olvasd végig”, hogy hallja a többit. Amíg az asszisztens dolgozik, a mikrofon ki van kapcsolva.',
   'turns.engines': 'Felismerés: {recognition} · Hang: {voice}',
   'turns.settings': 'Módosítás a beállításokban',
   'turns.autopilotWarning': 'Ebben a módban be lesz kapcsolva a robotpilóta',
@@ -716,7 +718,9 @@ export const catalog: AgentLabelCatalog = {
   'turns.working': 'Az ügynök dolgozik',
   'turns.reading': 'Felolvasom a választ',
   'turns.readingOn': 'Folytatom a felolvasást',
+  'turns.settling': 'Egy pillanat…',
   'turns.hintListening': 'Beszéljen – szünet után elküldöm',
+  'turns.hintSettling': 'Beszéljen, amikor már figyelek',
   'turns.hintUnfinished': 'Mondja: „olvasd végig”, és jön a többi',
   'turns.hintWorking': 'A mikrofon a válaszig ki van kapcsolva',
   'turns.hintCard': 'Válaszoljon a fenti kártyán',
@@ -724,6 +728,8 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintAsking': 'Vagy nyomjon a kártyán',
   'turns.hintReading': 'A megszakításhoz nyomja meg a leállítást',
   'turns.hintReadingBargeIn': 'Szóljon közbe a megszakításhoz',
+  'turns.hintReadingStop': 'Beszéljen tovább a leállításhoz, vagy nyomjon stopot',
+  'turns.hintReadingFallback': 'Saját magát hallotta. A megszakításhoz nyomja meg a leállítást',
   'turns.hintResumed': 'Hallottam: „olvasd végig”',
   'turns.problemTranscribe': 'Nem értettem. Mondja újra',
   'turns.problemSpeech': 'A választ nem sikerült felolvasni',

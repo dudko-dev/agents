@@ -726,6 +726,8 @@ const Map<String, Object> catalogSrLatn = {
       'Bez ruku: posle pauze ono što kažete ide u ćaskanje kao poruka, a odgovor se čita naglas. Dok se čita i dok pomoćnik radi, mikrofon je isključen: dugme za zaustavljanje prekida čitanje, a zatim recite „pročitaj do kraja“.',
   'turns.leadBargeIn':
       'Bez ruku: posle pauze ono što kažete ide u ćaskanje kao poruka, a odgovor se čita naglas. Prekinite čitanje govorom, a zatim recite „pročitaj do kraja“. Dok pomoćnik radi, mikrofon je isključen.',
+  'turns.leadAutoBargeIn':
+      'Bez ruku: posle pauze ono što kažete ide u ćaskanje kao poruka, a odgovor se čita naglas. Tamo gde se vaš glas može razlikovati od čitanja, nastavite da govorite sekund-dva da ga zaustavite (jedna kratka reč možda neće biti dovoljna) pa govorite kad počne da sluša: ono što kažete preko čitanja ne šalje se. Drugde, ili ako ga vaš glas ne zaustavi, pritisnite dugme za zaustavljanje. Recite „pročitaj do kraja“ da čujete ostatak. Dok pomoćnik radi, mikrofon je isključen.',
   'turns.engines': 'Prepoznavanje: {recognition} · Glas: {voice}',
   'turns.settings': 'Promeni u podešavanjima',
   'turns.autopilotWarning': 'Autopilot će biti uključen u ovom režimu',
@@ -735,7 +737,9 @@ const Map<String, Object> catalogSrLatn = {
   'turns.working': 'Agent radi',
   'turns.reading': 'Čitam odgovor',
   'turns.readingOn': 'Čitam dalje',
+  'turns.settling': 'Trenutak…',
   'turns.hintListening': 'Govorite – šaljem posle pauze',
+  'turns.hintSettling': 'Govorite kad počnem da slušam',
   'turns.hintUnfinished': 'Recite „pročitaj do kraja“ za ostatak',
   'turns.hintWorking': 'Mikrofon je isključen do odgovora',
   'turns.hintCard': 'Odgovorite na kartici iznad',
@@ -743,6 +747,8 @@ const Map<String, Object> catalogSrLatn = {
   'turns.hintAsking': 'Ili pritisnite na kartici',
   'turns.hintReading': 'Pritisnite zaustavi za prekid',
   'turns.hintReadingBargeIn': 'Progovorite za prekid',
+  'turns.hintReadingStop': 'Nastavite da govorite da stanem ili pritisnite stop',
+  'turns.hintReadingFallback': 'Čuo je sam sebe. Pritisnite zaustavi za prekid',
   'turns.hintResumed': 'Čuo sam „pročitaj do kraja“',
   'turns.problemTranscribe': 'Nisam razumeo. Ponovite',
   'turns.problemSpeech': 'Odgovor nije mogao da se pročita',

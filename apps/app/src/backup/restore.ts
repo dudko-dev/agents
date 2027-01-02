@@ -437,6 +437,10 @@ const overDevice = (
   // What goes with another: why Search by meaning is off, which sites a chat added.
   if (named.has('semanticSearch') || named.has('semanticEngine')) named.add('semanticOff')
   if (named.has('egressAllow')) named.add('egressFromChat')
+  // A backup from before there were three choices says only the switch: the choice goes with it,
+  // or the one here would win over what the file says.
+  if (named.has('voiceTurnsBargeIn') || named.has('voiceTurnsBargeInMode'))
+    for (const name of ['voiceTurnsBargeIn', 'voiceTurnsBargeInMode']) named.add(name)
   named.delete('v')
   for (const name of flutter?.defaulted ?? []) named.delete(name)
   const out = lay(before, settings, named) as unknown as AppSettings

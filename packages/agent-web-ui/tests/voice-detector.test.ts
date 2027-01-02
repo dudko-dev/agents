@@ -101,10 +101,43 @@ test('the worklet measures 20 ms at a time and says when it ended', () => {
   assert.equal(posted[0].ms, 20)
   assert.ok(Math.abs(posted[0].end - 0.02) < 1e-9, String(posted[0].end))
   assert.ok(Math.abs(posted[1].end - 0.04) < 1e-9)
-  // No input (the track ended): silence, not a crash.
-  for (let block = 0; block < 8; block++) node.process([[]])
-  assert.equal(posted.length, 3)
-  assert.equal(posted[2].rms, 0)
+})
+
+test('with no source connected the worklet posts nothing, and keeps nothing of the sound', () => {
+  const posted: { rms: number; bands: number[] }[] = []
+  const processor = () => {
+    let Processor!: new () => { process(inputs: Float32Array[][]): boolean }
+    runInNewContext(VOICE_DETECTOR_WORKLET, {
+      sampleRate: 48_000,
+      currentTime: 0,
+      AudioWorkletProcessor: class {
+        port = { postMessage: (m: never) => posted.push({ ...(m as object) } as never) }
+      },
+      registerProcessor: (_: string, value: never) => (Processor = value),
+    })
+    return new Processor()
+  }
+  const tone = (node: ReturnType<typeof processor>, blocks: number) => {
+    for (let block = 0; block < blocks; block++) {
+      const samples = Float32Array.from({ length: 128 }, (_, i) =>
+        Math.sin((2 * Math.PI * 500 * (block * 128 + i)) / 48_000),
+      )
+      assert.equal(node.process([[samples]]), true)
+    }
+  }
+  const node = processor()
+  // One frame and a half of a loud tone, then the source is taken away.
+  tone(node, 11)
+  assert.equal(posted.length, 1)
+  for (let block = 0; block < 200; block++) assert.equal(node.process([[]]), true)
+  assert.equal(posted.length, 1, 'no frame of silence, nor of the filters ringing down')
+  // Connected again, it begins as a new one does.
+  posted.length = 0
+  tone(node, 8)
+  tone(processor(), 8)
+  assert.equal(posted.length, 2)
+  // (Made in another realm each: compared as text.)
+  assert.equal(JSON.stringify(posted[0]), JSON.stringify(posted[1]))
 })
 
 // ── a voice or a noise ──
@@ -343,9 +376,17 @@ test('paused it lets the microphone go and keeps its sound; resumed it asks agai
     await settled()
     assert.equal(browser.tracks[0].stopped, true)
     assert.equal(browser.contexts[0].state, 'running')
+    // What a served copy of an older worklet still posts for a microphone that is not connected
+    // is nothing heard.
+    const post = () => browser.nodes[0].port.onmessage!({ data: { rms: 0, ms: 20, end: 0 } })
+    post()
+    assert.equal(heard.length, 0)
     // The track it stopped itself is no lost microphone.
     browser.tracks[0].end()
-    await detector.resume!()
+    const resuming = detector.resume!()
+    post()
+    assert.equal(heard.length, 0, 'nor while it is being asked for again')
+    await resuming
     assert.equal(browser.asked.length, 2)
     assert.equal(browser.contexts.length, 1, 'the same context: none is made outside a tap')
     assert.equal(browser.tracks[1].stopped, false)

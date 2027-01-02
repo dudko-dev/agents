@@ -131,6 +131,7 @@ const setup = (
     await settled()
   }
   return {
+    transport,
     mic,
     call,
     audio,
@@ -1049,5 +1050,34 @@ test('words with no voice in them stop the agent once they are recognized, howev
   assert.equal(h.of('barge-in').length, 1)
   assert.equal(h.of('agent')[0].interrupted, true)
   assert.equal(h.heard.at(-1)?.text, 'И')
+  h.session.stop()
+})
+
+test('standing by: the detector goes on, and nothing heard then is ever taken', async () => {
+  const h = setup({}, {})
+  await h.session.start()
+  await h.feed(h.mic, true, 300)
+  h.mic.say('half a phrase')
+  await h.feed(h.mic, true, 300)
+  // The phrase under way is dropped, with its recording.
+  const transport = h.transport
+  transport.standBy(true)
+  await settled()
+  assert.equal(h.mic.recording(), 0)
+  await h.feed(h.mic, true, 600)
+  await h.feed(h.mic, false, 1500)
+  assert.equal(h.read.length, 0)
+  // A mute lifted meanwhile does not start it again.
+  await transport.mute(true)
+  await transport.mute(false)
+  assert.equal(h.mic.recording(), 0)
+  await h.say('said while standing by')
+  assert.equal(h.read.length, 0)
+  assert.equal(h.mic.listening(), true, 'the detector goes on')
+  transport.standBy(false)
+  await settled()
+  assert.equal(h.mic.recording(), 1)
+  await h.say('and now')
+  assert.deepEqual(h.read, ['and now'])
   h.session.stop()
 })

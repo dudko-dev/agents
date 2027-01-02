@@ -216,10 +216,44 @@ describe('stored state', () => {
         voiceChatConsent: [],
         voiceChatTasks: true,
         voiceChatTaskTokens: 1_000_000,
+        voiceTurnsBargeInMode: 'off',
         voiceTurnsBargeIn: false,
       },
     )
     assert.equal(parseSettings('{"imageGeneration":false}').imageGeneration, false)
+    // Barge-in was a switch: on is "Always". The choice, where it is there, wins over the switch,
+    // which is written from it for the releases that know no choice. Anything else unknown is the
+    // closed microphone.
+    const bargeIn = (stored: object) => {
+      const settings = parseSettings(JSON.stringify(stored))
+      return [settings.voiceTurnsBargeInMode, settings.voiceTurnsBargeIn]
+    }
+    assert.deepEqual(
+      [
+        { voiceTurnsBargeIn: true },
+        { voiceTurnsBargeIn: false },
+        { voiceTurnsBargeIn: 1 },
+        { voiceTurnsBargeIn: 'auto' },
+        { voiceTurnsBargeInMode: 'auto', voiceTurnsBargeIn: false },
+        { voiceTurnsBargeInMode: 'confirmed' },
+        { voiceTurnsBargeInMode: 'off', voiceTurnsBargeIn: true },
+        { voiceTurnsBargeInMode: 'instant', voiceTurnsBargeIn: true },
+        { voiceTurnsBargeInMode: 'instant' },
+        { voiceTurnsBargeInMode: true },
+      ].map(bargeIn),
+      [
+        ['confirmed', true],
+        ['off', false],
+        ['off', false],
+        ['off', false],
+        ['auto', false],
+        ['confirmed', true],
+        ['off', false],
+        ['confirmed', true],
+        ['off', false],
+        ['off', false],
+      ],
+    )
     // When I ask for a picture: Ask me (the default), Always generate, Always draw - a stored
     // record of before the field reads as Ask (no version: nothing to migrate).
     assert.equal(DEFAULT_SETTINGS.pictures, 'ask')
@@ -318,6 +352,7 @@ describe('stored state', () => {
         voiceChatConsent: [],
         voiceChatTasks: true,
         voiceChatTaskTokens: 1_000_000,
+        voiceTurnsBargeInMode: 'off',
         voiceTurnsBargeIn: false,
       },
     )

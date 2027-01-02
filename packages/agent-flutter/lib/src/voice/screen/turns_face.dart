@@ -20,7 +20,7 @@ import 'turns_wave.dart';
 /// Whose turn it is, in words.
 String voiceTurnsTitle(VoiceTurnsSnapshot snapshot, AgentLabels l) => switch (snapshot.status) {
   VoiceTurnsStatus.opening => l.t('voice.opening'),
-  VoiceTurnsStatus.listening => l.t('voice.listening'),
+  VoiceTurnsStatus.listening => l.t(snapshot.settling ? 'turns.settling' : 'voice.listening'),
   VoiceTurnsStatus.countdown => l.t('turns.sendingIn', {
     'seconds': snapshot.countdown?.secondsLeft ?? 0,
   }),
@@ -40,7 +40,11 @@ String _hint(VoiceTurnsSnapshot snapshot, AgentLabels l) {
   return switch (snapshot.status) {
     VoiceTurnsStatus.opening => l.t('voice.hintOpening'),
     VoiceTurnsStatus.listening => l.t(
-      snapshot.unfinished ? 'turns.hintUnfinished' : 'turns.hintListening',
+      snapshot.settling
+          ? 'turns.hintSettling'
+          : snapshot.unfinished
+          ? 'turns.hintUnfinished'
+          : 'turns.hintListening',
     ),
     VoiceTurnsStatus.working => l.t(switch (snapshot.waiting) {
       VoiceTurnsWaiting.question => 'turns.hintQuestion',
@@ -51,6 +55,11 @@ String _hint(VoiceTurnsSnapshot snapshot, AgentLabels l) {
     VoiceTurnsStatus.reading => l.t(
       (snapshot.reading?.byVoice ?? false) && (snapshot.reading?.from ?? 0) > 0
           ? 'turns.hintResumed'
+          : snapshot.bargeInFallback
+          ? 'turns.hintReadingFallback'
+          // `auto` only stops the reading: what they say then is not taken.
+          : snapshot.bargeIn == VoiceTurnsBargeIn.auto
+          ? 'turns.hintReadingStop'
           : snapshot.bargeIn != null
           ? 'turns.hintReadingBargeIn'
           : 'turns.hintReading',

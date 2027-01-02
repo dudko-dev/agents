@@ -109,6 +109,7 @@ const everySetting = <String, Object?>{
   'voiceChatSilenceMinutes': 5,
   'voiceChatMaxMinutes': 60,
   'voiceChatStrict': true,
+  'voiceTurnsBargeInMode': 'confirmed',
   'voiceTurnsBargeIn': true,
   'voiceChatAutopilot': false,
   'voiceChatAutopilotSeenVersion': 2,

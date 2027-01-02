@@ -315,6 +315,68 @@ void main() {
       );
     }
 
+    _turnsTest(
+      'barge-in auto: the dialog says where the voice interrupts; with no reference it is off',
+      options: (o) => o.copyWith(bargeIn: VoiceTurnsBargeIn.auto),
+      (r) async {
+        await r.pump();
+        await r.tap('composer-turns');
+        expect(find.textContaining('keep talking for a second or two to stop it'), findsOneWidget);
+        expect(find.textContaining('more reliably with headphones'), findsOneWidget);
+        await r.press('voice-begin');
+        await r.feed(false, 200);
+        expect(r.choices.single.bargeIn, VoiceTurnsBargeIn.auto);
+        await r.toReading();
+        // This microphone tells no speech bands and this voice is no audio to decode.
+        expect(r.text('turns-hint'), 'Press stop to interrupt');
+        expect(r.mic.paused, isTrue);
+      },
+    );
+
+    testWidgets('the face says when auto gave up', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              height: 240,
+              child: VoiceTurnsFace(
+                snapshot: const VoiceTurnsSnapshot(
+                  status: VoiceTurnsStatus.reading,
+                  bargeInFallback: true,
+                ),
+                onCancel: () {},
+                onResume: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('It heard itself. Press stop to interrupt'), findsOneWidget);
+    });
+
+    testWidgets('the face says what auto does: it stops the reading, then listens', (tester) async {
+      Future<void> show(VoiceTurnsSnapshot snapshot) => tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              height: 240,
+              child: VoiceTurnsFace(snapshot: snapshot, onCancel: () {}, onResume: () {}),
+            ),
+          ),
+        ),
+      );
+      await show(
+        const VoiceTurnsSnapshot(status: VoiceTurnsStatus.reading, bargeIn: VoiceTurnsBargeIn.auto),
+      );
+      expect(find.text('Keep talking to stop it, or press stop'), findsOneWidget);
+      await show(const VoiceTurnsSnapshot(status: VoiceTurnsStatus.listening, settling: true));
+      expect(find.text('One moment…'), findsOneWidget);
+      expect(find.text('Speak once I am listening'), findsOneWidget);
+      await show(const VoiceTurnsSnapshot(status: VoiceTurnsStatus.listening));
+      expect(find.text('One moment…'), findsNothing);
+      expect(find.text('Speak once I am listening'), findsNothing);
+    });
+
     _turnsTest('another consent key asks again', (r) async {
       await r.pump();
       await r.on();

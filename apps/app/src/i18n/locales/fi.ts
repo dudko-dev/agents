@@ -546,7 +546,14 @@ const fi: Catalog = {
     'Keskustelussa sanot ”kyllä” ja kuulemasi luvun; Vuorotellen-tilassa vain painike sallii toiminnon.',
   'talk.needsPress': 'Tämän sallii vain painike: puhuttu ”kyllä” ei riitä.',
   'talk.bargeIn': 'Keskeytä luenta äänellä',
-  'talk.bargeInHint': 'Kuulokkeilla. Kaiuttimesta avustaja kuulee itsensä.',
+  'talk.bargeInOff': 'Pois',
+  'talk.bargeInOffHint':
+    'Mikrofoni on kiinni, kun vastausta luetaan. Pysäytyspainike lopettaa luvun.',
+  'talk.bargeInAuto': 'Älykäs',
+  'talk.bargeInAutoHint':
+    'Keskeytä luku puhumalla sekunti tai pari ja puhu, kun sovellus kuuntelee: luvun päälle sanottua ei lähetetä. Yksi lyhyt sana ei välttämättä riitä, eikä vain vähän kaiutinta kovempi ääni välttämättä keskeytä lukua lainkaan. Joidenkin äänien, kuten laitteen omien, kanssa se ei pysty erottamaan ääntäsi lukemisesta: silloin mikrofoni pysyy kiinni. Jos luvun ääni palaa selvästi viiveellä, kuten monilla Bluetooth-kaiuttimilla, puhe ei keskeytä sitä: käytä pysäytyspainiketta.',
+  'talk.bargeInAlways': 'Aina',
+  'talk.bargeInAlwaysHint': 'Kuulokkeilla. Kaiuttimesta avustaja kuulee itsensä.',
   'talk.tasks': 'Useita asioita yhtä aikaa',
   'talk.tasksHint':
     'Enintään 3 tehtävää toimii taustalla, kun puhut. Jokainen kysyy ennen kuin muuttaa jotain, ja voit kysyä, miten se etenee, tai pysäyttää sen. Pois: yksi asia kerrallaan.',

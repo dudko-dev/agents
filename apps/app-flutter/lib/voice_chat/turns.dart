@@ -156,8 +156,8 @@ class TurnMode extends ChangeNotifier implements AgentChatTurns {
         maxMinutes: talk.maxMinutes,
         inSettings: true,
       ),
-      // With headphones: the person's own words stop a reading.
-      bargeIn: talk.turnsBargeIn ? VoiceTurnsBargeIn.confirmed : VoiceTurnsBargeIn.off,
+      // Over a loudspeaker the assistant can hear itself: by voice only where the person said so.
+      bargeIn: VoiceTurnsBargeIn.values.byName(talk.turnsBargeIn),
       warnAutopilot: warn,
       approvalModeName: mode,
       // A stricter mode of the chat keeps its cards: nothing runs by itself then.
@@ -201,18 +201,21 @@ class TurnMode extends ChangeNotifier implements AgentChatTurns {
     );
     final sound = soundTo(voiceWayChain, host.route().chain.stt);
     VoiceTurns? made;
-    // With barge-in the microphone must hear over the reading: nothing it hears is zeroed then.
-    // Not so on Android, where the microphone knows whether headphones are there: without them
-    // the loudspeaker's voice is zeroed, whatever the switch says.
-    final audio = host.audio(
-      () =>
-          (choice.bargeIn == VoiceTurnsBargeIn.off ||
-              defaultTargetPlatform == TargetPlatform.android) &&
-          made?.value.status == VoiceTurnsStatus.reading,
-      (words) {
-        if (!_disposed) problem.value = words;
-      },
-    );
+    // Whether what the microphone hears over a reading is zeroed. With "Always" it must hear:
+    // not so on Android, where the microphone knows whether headphones are there, and without
+    // them the loudspeaker's voice is zeroed whatever was chosen. "Smart" compares what it hears
+    // with the reading, so it needs it as it is; the engine itself closes the microphone where
+    // there is nothing to compare with.
+    bool zeroed() => switch (choice.bargeIn) {
+      VoiceTurnsBargeIn.off => true,
+      VoiceTurnsBargeIn.auto => false,
+      _ => defaultTargetPlatform == TargetPlatform.android,
+    };
+    final audio = host.audio(() => zeroed() && made?.value.status == VoiceTurnsStatus.reading, (
+      words,
+    ) {
+      if (!_disposed) problem.value = words;
+    });
     final mic = _Agreed(audio.input, () => _agree(sound), () => made?.stop());
     final turns = made = VoiceTurns(
       chat: chat,

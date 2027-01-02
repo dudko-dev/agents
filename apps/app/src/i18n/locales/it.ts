@@ -559,7 +559,14 @@ const it: Catalog = {
     'In una conversazione dica «sì» e il numero che sente; a turni, la consente solo un pulsante.',
   'talk.needsPress': 'Questo lo consente solo un pulsante: un «sì» a voce non basta.',
   'talk.bargeIn': 'Interrompere la lettura con la voce',
-  'talk.bargeInHint': 'Con le cuffie. Dall’altoparlante l’assistente sente se stesso.',
+  'talk.bargeInOff': 'Disattivata',
+  'talk.bargeInOffHint':
+    'Il microfono è chiuso mentre viene letta una risposta. Il pulsante di stop termina la lettura.',
+  'talk.bargeInAuto': 'Intelligente',
+  'talk.bargeInAutoHint':
+    'Continui a parlare per un secondo o due per fermare la lettura e parli quando l’app torna ad ascoltare: quello che dice sopra la lettura non viene inviato. Una sola parola breve può non bastare, e una voce appena più forte dell’altoparlante può non fermarla affatto. Con alcune voci, come quelle del dispositivo, non può distinguere la sua voce dalla lettura: il microfono allora resta chiuso. Quando l’audio della lettura torna con molto ritardo, come con molti altoparlanti Bluetooth, la voce non la ferma: usi il pulsante di arresto.',
+  'talk.bargeInAlways': 'Sempre',
+  'talk.bargeInAlwaysHint': 'Con le cuffie. Dall’altoparlante l’assistente sente se stesso.',
   'talk.tasks': 'Più cose insieme',
   'talk.tasksHint':
     'Fino a 3 attività lavorano in background mentre parla. Ognuna chiede prima di modificare qualcosa, e può chiedere a che punto è o fermarla. Disattivato: una cosa alla volta.',

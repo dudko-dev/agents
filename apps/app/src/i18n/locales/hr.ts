@@ -554,7 +554,14 @@ const hr: Catalog = {
     'U razgovoru recite „da” i broj koji čujete; u načinu Naizmjence radnju dopušta samo gumb.',
   'talk.needsPress': 'Ovo dopušta samo gumb: izgovoreno „da” nije dovoljno.',
   'talk.bargeIn': 'Prekidanje čitanja glasom',
-  'talk.bargeInHint': 'Sa slušalicama. Na zvučniku asistent čuje sam sebe.',
+  'talk.bargeInOff': 'Isključeno',
+  'talk.bargeInOffHint':
+    'Mikrofon je isključen dok se čita odgovor. Gumb za zaustavljanje završava čitanje.',
+  'talk.bargeInAuto': 'Pametno',
+  'talk.bargeInAutoHint':
+    'Nastavite govoriti sekundu-dvije da zaustavite čitanje pa govorite kad aplikacija počne slušati: ono što kažete preko čitanja ne šalje se. Jedna kratka riječ možda neće biti dovoljna, a glas tek malo glasniji od zvučnika možda ga uopće neće zaustaviti. S nekim glasovima, primjerice glasovima ovog uređaja, ne može razlikovati vaš glas od čitanja: tada mikrofon ostaje isključen. Kad se zvuk čitanja vraća sa znatnim kašnjenjem, kao kod mnogih Bluetooth zvučnika, glas ga ne zaustavlja: upotrijebite gumb za zaustavljanje.',
+  'talk.bargeInAlways': 'Uvijek',
+  'talk.bargeInAlwaysHint': 'Sa slušalicama. Na zvučniku asistent čuje sam sebe.',
   'talk.tasks': 'Više stvari odjednom',
   'talk.tasksHint':
     'Do 3 zadatka rade u pozadini dok razgovarate. Svaki pita prije nego što nešto promijeni, a možete pitati kako ide ili ga zaustaviti. Isključeno: jedna po jedna stvar.',

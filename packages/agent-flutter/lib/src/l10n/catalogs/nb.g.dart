@@ -693,6 +693,8 @@ const Map<String, Object> catalogNb = {
       'Håndfritt: etter en pause går det du har sagt til chatten som en melding, og svaret leses høyt. Mens det leses opp, og mens assistenten jobber, er mikrofonen lukket: stoppknappen avslutter opplesningen, og si så «les ferdig».',
   'turns.leadBargeIn':
       'Håndfritt: etter en pause går det du har sagt til chatten som en melding, og svaret leses høyt. Snakk for å avbryte opplesningen, og si så «les ferdig». Mens assistenten jobber, er mikrofonen lukket.',
+  'turns.leadAutoBargeIn':
+      'Håndfritt: etter en pause går det du har sagt til chatten som en melding, og svaret leses høyt. Der stemmen din kan skilles fra opplesningen, snakk i et sekund eller to for å stoppe den (ett kort ord er kanskje ikke nok), og snakk når det lyttes: det du sier oppå opplesningen, sendes ikke. Ellers, eller hvis stemmen din ikke stopper den, trykk på stopp. Si «les ferdig» for å høre resten. Mens assistenten jobber, er mikrofonen lukket.',
   'turns.engines': 'Gjenkjenning: {recognition} · Stemme: {voice}',
   'turns.settings': 'Endre i innstillingene',
   'turns.autopilotWarning': 'Autopiloten er på i denne modusen',
@@ -702,7 +704,9 @@ const Map<String, Object> catalogNb = {
   'turns.working': 'Agenten jobber',
   'turns.reading': 'Leser svaret',
   'turns.readingOn': 'Leser videre',
+  'turns.settling': 'Et øyeblikk…',
   'turns.hintListening': 'Snakk – jeg sender etter en pause',
+  'turns.hintSettling': 'Snakk når jeg lytter',
   'turns.hintUnfinished': 'Si «les ferdig» for å høre resten',
   'turns.hintWorking': 'Mikrofonen er lukket til svaret kommer',
   'turns.hintCard': 'Svar i kortet over',
@@ -710,6 +714,8 @@ const Map<String, Object> catalogNb = {
   'turns.hintAsking': 'Eller trykk i kortet',
   'turns.hintReading': 'Trykk på stopp for å avbryte',
   'turns.hintReadingBargeIn': 'Snakk for å avbryte',
+  'turns.hintReadingStop': 'Snakk videre for å stoppe, eller trykk stopp',
+  'turns.hintReadingFallback': 'Den hørte seg selv. Trykk på stopp for å avbryte',
   'turns.hintResumed': 'Hørte «les ferdig»',
   'turns.problemTranscribe': 'Det fikk jeg ikke med meg. Si det igjen',
   'turns.problemSpeech': 'Svaret kunne ikke leses opp',

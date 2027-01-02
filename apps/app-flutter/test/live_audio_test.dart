@@ -90,6 +90,16 @@ class FadingFakePlayer extends FakePlayer implements FadingPcmPlayer {
 class VolumePlayer implements AudioPlayer {
   final volumes = <double>[];
   var stopped = 0;
+  var played = false;
+  var positionsAskedEarly = false;
+  final positions = StreamController<Duration>(onCancel: () async {});
+
+  // As the plugin: there is nothing to tell before it plays.
+  @override
+  Stream<Duration> get onPositionChanged {
+    positionsAskedEarly = !played;
+    return positions.stream;
+  }
 
   // Its cancel is a future of the test's own zone: a pump finishes it.
   @override
@@ -102,7 +112,7 @@ class VolumePlayer implements AudioPlayer {
     AudioContext? ctx,
     Duration? position,
     PlayerMode? mode,
-  }) async {}
+  }) async => played = true;
   @override
   Future<void> setVolume(double volume) async => volumes.add(volume);
   @override
@@ -815,6 +825,46 @@ void main() {
     }
     expect(inner.volumes.last, lessThan(0.2));
     expect(player.fadeOut(150), isNull, reason: 'stopped');
+  });
+
+  testWidgets('a provider’s voice turned down, and a fade goes on from there', (tester) async {
+    final inner = VolumePlayer();
+    final player = AudioPlayersSpeech(player: inner);
+    await player.play(SpeechAudio(Uint8List(4), 'audio/wav'), onEnded: () {}, onError: (_) {});
+    player.setVolume(0.25);
+    expect(inner.volumes, [0.25]);
+    unawaited(player.fadeOut(150));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(inner.volumes.skip(1), everyElement(lessThan(0.25)));
+    player.setVolume(1);
+    expect(inner.volumes.last, lessThan(0.25), reason: 'stopped: nothing to turn up');
+  });
+
+  testWidgets('a provider’s voice says where it is, and whether it can be turned down', (
+    tester,
+  ) async {
+    final inner = VolumePlayer();
+    final player = AudioPlayersSpeech(player: inner);
+    expect(player.position, isNull);
+    await player.play(SpeechAudio(Uint8List(4), 'audio/wav'), onEnded: () {}, onError: (_) {});
+    expect(inner.positionsAskedEarly, isFalse, reason: 'asked for once it plays');
+    expect(player.position, isNull, reason: 'the platform has not told yet');
+    inner.positions.add(const Duration(milliseconds: 120));
+    await tester.pump();
+    expect(player.position, const Duration(milliseconds: 120));
+    unawaited(player.stop());
+    await tester.pump();
+    expect(player.position, isNull);
+
+    expect(player.volumeSettable, isTrue);
+    for (final platform in TargetPlatform.values) {
+      expect(
+        readingVolumeSettable(web: true, platform: platform),
+        platform != TargetPlatform.iOS,
+        reason: '$platform',
+      );
+      expect(readingVolumeSettable(web: false, platform: platform), isTrue, reason: '$platform');
+    }
   });
 
   group('WAV', () {

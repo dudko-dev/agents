@@ -694,6 +694,8 @@ const Map<String, Object> catalogDa = {
       'Håndfrit: efter en pause sendes det, du har sagt, til chatten som en besked, og svaret læses højt. Mens det læses op, og mens assistenten arbejder, er mikrofonen lukket: stopknappen afslutter oplæsningen, og sig så “læs færdig”.',
   'turns.leadBargeIn':
       'Håndfrit: efter en pause sendes det, du har sagt, til chatten som en besked, og svaret læses højt. Tal for at afbryde oplæsningen, og sig så “læs færdig”. Mens assistenten arbejder, er mikrofonen lukket.',
+  'turns.leadAutoBargeIn':
+      'Håndfrit: efter en pause sendes det, du har sagt, til chatten som en besked, og svaret læses højt. Hvor din stemme kan skelnes fra oplæsningen, så tal et sekund eller to for at stoppe den (et enkelt kort ord er måske ikke nok), og tal, når der lyttes: det, du siger oven i oplæsningen, sendes ikke. Ellers, eller hvis din stemme ikke stopper den, så tryk på stop. Sig “læs færdig” for at høre resten. Mens assistenten arbejder, er mikrofonen lukket.',
   'turns.engines': 'Genkendelse: {recognition} · Stemme: {voice}',
   'turns.settings': 'Skift i indstillingerne',
   'turns.autopilotWarning': 'Autopiloten er slået til i denne tilstand',
@@ -703,7 +705,9 @@ const Map<String, Object> catalogDa = {
   'turns.working': 'Agenten arbejder',
   'turns.reading': 'Læser svaret',
   'turns.readingOn': 'Læser videre',
+  'turns.settling': 'Et øjeblik…',
   'turns.hintListening': 'Tal – jeg sender efter en pause',
+  'turns.hintSettling': 'Tal, når jeg lytter',
   'turns.hintUnfinished': 'Sig “læs færdig” for at høre resten',
   'turns.hintWorking': 'Mikrofonen er lukket, indtil svaret kommer',
   'turns.hintCard': 'Svar i kortet ovenfor',
@@ -711,6 +715,8 @@ const Map<String, Object> catalogDa = {
   'turns.hintAsking': 'Eller tryk i kortet',
   'turns.hintReading': 'Tryk på stop for at afbryde',
   'turns.hintReadingBargeIn': 'Tal for at afbryde',
+  'turns.hintReadingStop': 'Tal videre for at stoppe, eller tryk på stop',
+  'turns.hintReadingFallback': 'Den hørte sig selv. Tryk på stop for at afbryde',
   'turns.hintResumed': 'Hørte “læs færdig”',
   'turns.problemTranscribe': 'Det fik jeg ikke fat i. Sig det igen',
   'turns.problemSpeech': 'Svaret kunne ikke læses op',

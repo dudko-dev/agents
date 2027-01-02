@@ -560,7 +560,14 @@ const pl: Catalog = {
     'W rozmowie powiedz „tak” i usłyszaną liczbę; w trybie Na zmianę zezwala tylko przycisk.',
   'talk.needsPress': 'Na to zezwala tylko przycisk: „tak” na głos nie wystarczy.',
   'talk.bargeIn': 'Przerywanie czytania głosem',
-  'talk.bargeInHint': 'W słuchawkach. Przez głośnik asystent słyszy sam siebie.',
+  'talk.bargeInOff': 'Wyłączone',
+  'talk.bargeInOffHint':
+    'Gdy odpowiedź jest czytana, mikrofon jest wyłączony. Przycisk stop kończy czytanie.',
+  'talk.bargeInAuto': 'Inteligentne',
+  'talk.bargeInAutoHint':
+    'Mów przez sekundę lub dwie, aby przerwać czytanie, i mów, gdy aplikacja zacznie słuchać: to, co powiesz w trakcie czytania, nie jest wysyłane. Jedno krótkie słowo może nie wystarczyć, a głos ledwie głośniejszy od głośnika może go w ogóle nie przerwać. Przy niektórych głosach, na przykład głosach tego urządzenia, nie potrafi odróżnić twojego głosu od czytania: wtedy mikrofon pozostaje wyłączony. Gdy dźwięk czytania wraca z dużym opóźnieniem, jak w wielu głośnikach Bluetooth, głos go nie przerwie: użyj przycisku zatrzymania.',
+  'talk.bargeInAlways': 'Zawsze',
+  'talk.bargeInAlwaysHint': 'W słuchawkach. Przez głośnik asystent słyszy sam siebie.',
   'talk.tasks': 'Kilka rzeczy naraz',
   'talk.tasksHint':
     'Do 3 zadań działa w tle podczas rozmowy. Każde pyta, zanim coś zmieni; możesz zapytać, jak idzie, albo je zatrzymać. Wyłączone: jedna rzecz naraz.',

@@ -722,6 +722,8 @@ export const catalog: AgentLabelCatalog = {
     'Mana makiwan: huk ch’inyay qhipaman, nisqayki chatman willay hina rin, kutichiytaq sinchita ñawinchakun. Ñawinchakuchkaptin, yanapaq llank’achkaptinpas, micrófono wisq’asqa: “sayachiy” ñit’inam ñawinchayta sayachin, chaymanta “ñawinchayta tukuy” niy.',
   'turns.leadBargeIn':
     'Mana makiwan: huk ch’inyay qhipaman, nisqayki chatman willay hina rin, kutichiytaq sinchita ñawinchakun. Ñawinchayta sayachinaykipaq rimay, chaymanta “ñawinchayta tukuy” niy. Yanapaq llank’achkaptin, micrófono wisq’asqa.',
+  'turns.leadAutoBargeIn':
+    'Mana makiwan: huk ch’inyay qhipaman, nisqayki chatman willay hina rin, kutichiytaq sinchita ñawinchakun. Kunkayki ñawinchaymanta riqsiy atikuptin, sayachinaykipaq huk iskay segundo rimayraq (huk pisi simillaqa manachá aypanmanchu), uyarichkaptintaq rimay: ñawinchay hawanpi nisqayki manan apachikunchu. Mana chayqa, utaq kunkayki mana sayachiptinqa, “sayachiy” ñit’iy. Puchuqta uyarinaykipaq “ñawinchayta tukuy” niy. Yanapaq llank’achkaptin, micrófono wisq’asqa.',
   'turns.engines': 'Riqsiy: {recognition} · Kunka: {voice}',
   'turns.settings': 'Allichaykunapi t’ikray',
   'turns.autopilotWarning': 'Kay modopiqa piloto automático kawsachkanqa',
@@ -731,7 +733,9 @@ export const catalog: AgentLabelCatalog = {
   'turns.working': 'Agente llank’achkan',
   'turns.reading': 'Kutichiyta ñawinchachkani',
   'turns.readingOn': 'Ñawinchayta qatichkani',
+  'turns.settling': 'Huk ratulla…',
   'turns.hintListening': 'Rimay; ch’inyay qhipaman apachisaq',
+  'turns.hintSettling': 'Uyarichkaptiy rimay',
   'turns.hintUnfinished': 'Puchuqta uyarinaykipaq “ñawinchayta tukuy” niy',
   'turns.hintWorking': 'Kutichiykama micrófono wisq’asqa',
   'turns.hintCard': 'Hanaqpi tarjetapi kutichiy',
@@ -739,6 +743,8 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintAsking': 'Utaq tarjetapi ñit’iy',
   'turns.hintReading': 'Sayachinaykipaq “sayachiy” ñit’iy',
   'turns.hintReadingBargeIn': 'Sayachinaykipaq rimay',
+  'turns.hintReadingStop': 'Sayachinaykipaq rimallay, utaq “sayachiy” ñit’iy',
+  'turns.hintReadingFallback': 'Kikinta uyarikurqan. Sayachinaykipaq “sayachiy” ñit’iy',
   'turns.hintResumed': '“Ñawinchayta tukuy” nisqata uyarirqani',
   'turns.problemTranscribe': 'Mana hap’irqanichu. Kutichispa niy',
   'turns.problemSpeech': 'Kutichiyta mana ñawinchayta atikurqanchu',

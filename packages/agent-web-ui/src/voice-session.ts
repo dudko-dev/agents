@@ -4,6 +4,7 @@
 // voice mode carries none of it. No framework, no core; only the realtime transports (Google,
 // OpenAI) and the speech of ElevenLabs open a connection, once the session is started.
 export * from './voice/endpointer.js'
+export * from './voice/echo-gate.js'
 export * from './voice/sentences.js'
 export * from './voice/speech-queue.js'
 export { VOICE_FADE_OUT_MS } from './voice/fade.js'

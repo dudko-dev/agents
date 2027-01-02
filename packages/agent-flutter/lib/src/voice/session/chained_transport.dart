@@ -143,6 +143,7 @@ class ChainedTransport extends VoiceTransport {
     this.endpointer = const EndpointerOptions(),
     this.openingGuardMs = voiceOpeningGuardMs,
     this.now = voiceNow,
+    this.setTimer = voiceTimer,
   }) {
     if (inputs.isEmpty) throw ArgumentError('ChainedTransport needs an input');
     // Nobody is taken for the owner by an omission.
@@ -164,6 +165,7 @@ class ChainedTransport extends VoiceTransport {
   /// mid-syllable (0: at once): see [SpeechQueue].
   final num fadeOutMs;
   final VoiceStopOn stopOn;
+
   final String? lang;
 
   /// When an utterance ends.
@@ -176,6 +178,9 @@ class ChainedTransport extends VoiceTransport {
 
   /// A monotonic clock in ms (tests).
   final num Function() now;
+
+  /// Its timers, where the queue turns a volume down step by step (tests).
+  final void Function() Function(void Function() run, num ms) setTimer;
 
   _Listening? _session;
   _Listening get _running => _session ?? (throw StateError('The voice transport is not open'));
@@ -230,6 +235,23 @@ class ChainedTransport extends VoiceTransport {
   /// that is a [PausableVoiceDetector] lets the device's microphone go meanwhile. Fails when it
   /// cannot be had again.
   Future<void> mute(bool on) => _running.mute(on);
+
+  /// Stand by, or stop standing by: the detector goes on, and nothing of what it hears is taken for
+  /// an utterance, recorded or kept. An utterance under way is dropped; what was recorded is thrown
+  /// away. Afterwards the recording is a new one, with nothing from before in it.
+  void standBy(bool on) => _session?.standBy(on);
+
+  /// [SpeechQueue.duck]: turn what is said down to this part of its volume (1: back up).
+  void duck(double to) => _session?.queue.duck(to);
+
+  /// [SpeechQueue.sounding]: the audio heard now, how far into it, and at what volume.
+  ({SpeechAudio audio, num? ms, double volume})? get sounding => _session?.queue.sounding;
+
+  /// [SpeechQueue.duckable]: whether it can be turned down.
+  bool? get duckable => _session?.queue.duckable;
+
+  /// [SpeechQueue.timed]: whether its player tells where it is.
+  bool? get timed => _session?.queue.timed;
 }
 
 class _Listening {
@@ -246,6 +268,7 @@ class _Listening {
   var ids = 0;
   var held = false;
   var muted = false;
+  var standing = false;
   _Turn? turn;
   late var openingGuard = OpeningGuard(o.openingGuardMs);
 
@@ -280,6 +303,8 @@ class _Listening {
     bargeInMs: o.bargeInMs,
     bargeInVoicedMs: o.bargeInVoicedMs,
     fadeOutMs: o.fadeOutMs,
+    now: o.now,
+    setTimer: o.setTimer,
     canStart: ({required urgent}) => !closed && talking.isEmpty && (urgent || !held),
     onSpeaking: (speaking) {
       handlers.onAgentSpeech(speaking);
@@ -467,12 +492,25 @@ class _Listening {
     await Future.wait([for (final channel in channels) channel.unmute()], eagerError: true);
   }
 
+  void standBy(bool on) {
+    if (closed || on == standing) return;
+    standing = on;
+    for (final channel in channels) {
+      channel.standBy(on);
+    }
+    if (on) queue.kick();
+  }
+
   void interrupt(bool fade) {
     waiting.clear();
     stopTurn();
     queue.interrupt(fade: fade);
   }
 }
+
+/// How a recognizer's interim text begins: the same while it is the same phrase.
+String _firstWords(String text) =>
+    text.toLowerCase().trim().split(RegExp(r'\s+')).take(2).join(' ');
 
 /// One input, listened to.
 class _Channel {
@@ -493,6 +531,12 @@ class _Channel {
   /// The recordings of utterances that ended, until they have stopped: [close] lets them go.
   final stopping = <_Take>{};
   var opened = false;
+
+  /// The first words of what [VoiceInput.partials] made while it stood by: the reading's.
+  String? stale;
+
+  /// Whether it ever stood by (`auto`).
+  var stood = false;
 
   /// When the speech heard now began, as far as is known.
   num began = 0;
@@ -641,7 +685,7 @@ class _Channel {
   }
 
   void push(VoiceFrame frame) {
-    if (l.closed || l.muted) return;
+    if (l.closed || l.muted || l.standing) return;
     // The first words come back before the echo canceller has settled: not speech.
     if (source == VoiceSource.owner && l.openingGuard.covers(frame.ms, l.queue.speaking)) {
       frame = VoiceFrame(
@@ -650,6 +694,7 @@ class _Channel {
         lagMs: frame.lagMs,
         level: frame.level,
         voiced: frame.voiced,
+        bands: frame.bands,
       );
     }
     if (l.byWords) {
@@ -676,25 +721,52 @@ class _Channel {
   /// Nothing heard before [until] may be read with an utterance that begins after it.
   void forget(num until) => clean = math.max(clean, until);
 
-  void mute() {
+  /// Drop the utterance under way and every recording.
+  void _clear() {
     if (utterance case final u?) l.talking.remove(u.id);
     utterance = null;
     endpointer = Endpointer(l.o.endpointer);
     drop([...takes]);
+  }
+
+  void mute() {
+    _clear();
     if (input.detector case final PausableVoiceDetector detector) detector.pause();
   }
 
   Future<void> unmute() async {
     if (input.detector case final PausableVoiceDetector detector) await detector.resume();
-    // Closed again, or for good, while the microphone was asked for.
-    if (l.muted || l.closed || takes.isNotEmpty) return;
+    // Closed again, or for good, while the microphone was asked for; or it stands by.
+    if (l.muted || l.closed || l.standing || takes.isNotEmpty) return;
     clean = now();
     start();
     await takes.last.recording;
   }
 
+  void standBy(bool on) {
+    if (on) {
+      stood = true;
+      return _clear();
+    }
+    endpointer = Endpointer(l.o.endpointer);
+    // Closed: [unmute] starts the recording.
+    if (l.muted || takes.isNotEmpty || !opened) return;
+    clean = now();
+    start();
+  }
+
   Future<void> open() async {
     input.partials?.call((text) {
+      // What a recognizer begins to make while nothing is taken is the reading. It goes on coming
+      // afterwards, and is not what the person says then.
+      if (l.standing || (l.muted && stood)) {
+        stale = _firstWords(text);
+        return;
+      }
+      if (stale != null) {
+        if (_firstWords(text) == stale) return;
+        stale = null;
+      }
       if (utterance case final u? when !l.closed) l.handlers.onPartialTranscript(u.id, text);
     });
     // The detector first: a `record` of its own stream needs it running.

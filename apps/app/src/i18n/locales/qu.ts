@@ -557,7 +557,14 @@ const qu: Catalog = {
     'Rimanakuypi “arí” nispa uyarisqayki yupayta niy; Kuti kutimanta nisqapi butunllam saqillan.',
   'talk.needsPress': 'Kaytaqa butunllam saqillan: rimasqa “arí” nisqaqa manan aypanchu.',
   'talk.bargeIn': 'Ñawinchayta kunkawan sayachiy',
-  'talk.bargeInHint': 'Audífonowan. Parlantepiqa yanapaq kikinta uyarin.',
+  'talk.bargeInOff': 'Wañuchisqa',
+  'talk.bargeInOffHint':
+    'Kutichiy ñawinchakuchkaptin micrófono wisq’asqa. “Sayachiy” ñit’ina ñawinchayta tukuchin.',
+  'talk.bargeInAuto': 'Yachaysapa',
+  'talk.bargeInAutoHint':
+    'Ñawinchayta sayachinaykipaq huk iskay segundo rimayraq, app uyarichkaptintaq rimay: ñawinchay hawanpi nisqayki manan apachikunchu. Huk pisi simillaqa manachá aypanmanchu, parlantemanta aslla sinchi kunkataq manachá sayachinmanpaschu. Wakin kunkakunawan, kay aparatoq kunkanhina, mana atinchu kunkaykita ñawinchaymanta riqsiyta: chaypacha micrófono wisq’asqa qhipan. Ñawinchaypa qapariynin ancha qhipaman kutimuptin, achka Bluetooth parlantekunapi hina, kunkaykiqa mana sayachinchu: sayachina botonta llamk’achiy.',
+  'talk.bargeInAlways': 'Sapa kuti',
+  'talk.bargeInAlwaysHint': 'Audífonowan. Parlantepiqa yanapaq kikinta uyarin.',
   'talk.tasks': 'Achka ruwaykuna kuska',
   'talk.tasksHint':
     '3 ruwaykama qhipapi llamkʼan rimanaykikama. Sapa huk tapun manaraq imatapas tikrachkaptin; imaynataq purichkan tapuyta otaq sayachiyta atinki. Wañusqa: hukmanta huk.',
