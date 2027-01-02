@@ -63,10 +63,11 @@ export const inFileTurn = <T>(
 }
 
 /**
- * A version that was put back has a new time. By that time and the path of the record (a view may
- * read other records than its path says): the times it had before. It only answers whether a text is
- * one an undo wrote, so it is shared by all that keep the file in one place (`keptAt`). Held only by
- * their changes: it goes with the last of them that a journal holds.
+ * A version that was put back has a new time. By that time, the path of the record and what it holds
+ * (`versionOf`): the times it had before. It only answers whether a text is exactly one an undo
+ * wrote, so it is shared by all that keep the file in one place (`keptAt`), views that read other
+ * records than their paths say included. Held only by their changes: it goes with the last of them
+ * that a journal holds.
  */
 class PutBack extends Map<string, Set<number>> {
   /** The place of the file it is of. */
@@ -92,7 +93,23 @@ const putBackOf = (key: string): PutBack => {
   return memory
 }
 
-const versionOf = (file: VirtualFile): string => `${file.updatedAt}\n${file.path}`
+/** A text's length and 64 bits of it: told apart, never kept. */
+const printOf = (text: string): string => {
+  let a = 0xdeadbeef
+  let b = 0x41c6ce57
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i)
+    a = Math.imul(a ^ code, 0x9e3779b1)
+    b = Math.imul(b ^ code, 0x5f356495)
+    a ^= b >>> 15
+    b ^= a >>> 13
+  }
+  return `${text.length}:${a >>> 0}:${b >>> 0}`
+}
+
+/** One version of a file: the record it is, what it holds and the time it was written. */
+const versionOf = (file: VirtualFile): string =>
+  `${file.updatedAt}\n${file.path}\n${file.encoding}\n${printOf(file.content)}`
 
 const wasWrittenAt = (file: VirtualFile, at: number, putBack: PutBack): boolean =>
   file.updatedAt === at || !!putBack.get(versionOf(file))?.has(at)
@@ -104,8 +121,10 @@ const restore = async (
   putBack: PutBack,
 ): Promise<void> => {
   await vfs.write(path, file.content, { mimeType: file.mimeType, encoding: file.encoding })
+  // Read back for its time: the store's is the one kept, and a store may stamp its own.
   const now = await vfs.read(path).catch(() => undefined)
-  if (!now) return
+  // Overtaken already: what was put back is not what is there.
+  if (!now || now.content !== file.content || now.encoding !== file.encoding) return
   const was = [...(putBack.get(versionOf(file)) ?? []), file.updatedAt]
   putBack.set(versionOf(now), new Set([...(putBack.get(versionOf(now)) ?? []), ...was]))
 }
@@ -267,6 +286,7 @@ export const changeFile = async <T>(
     throw err
   }
   if (body !== undefined) {
+    // A file that holds something else by now was overtaken: what the task wrote is not there.
     const now = await vfs.read(path).catch(() => undefined)
     if (now && textContentOf(now) === body) writtenAt = now.updatedAt
   }

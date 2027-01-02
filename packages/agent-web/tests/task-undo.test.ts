@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import { Session } from 'node:inspector/promises'
 import { createRequire } from 'node:module'
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
 import { z } from 'zod'
@@ -1168,6 +1168,85 @@ test('guard: the same words written by the person after an undo are not taken fo
   await t.vfs.write('/a.md', 'X')
   assert.deepEqual(names((await t.undone(first)).changed), ['/a.md'])
   assert.equal(await t.text('/a.md'), 'X')
+})
+
+/** `Date.now` stands where the test puts it. */
+const clockAt = (c: TestContext, start: number) => {
+  const real = Date.now
+  const clock = { now: start }
+  Date.now = () => clock.now
+  c.after(() => void (Date.now = real))
+  return clock
+}
+
+test('guard: a version put back twice is still every version it was', async (c) => {
+  const clock = clockAt(c, 1000)
+  const later = () => void (clock.now += 10)
+  const t = await setUp()
+  await t.vfs.write('/a.md', 'v0')
+  later()
+  const first = await t.run(write('/a.md', 'v1'))
+  later()
+  const second = await t.run(write('/a.md', 'v2'))
+  later()
+  await t.undone(second)
+  later()
+  const third = await t.run(write('/a.md', 'v3'))
+  later()
+  await t.undone(third)
+  later()
+  assert.deepEqual(names((await t.undone(first)).undone), ['/a.md'])
+  assert.equal(await t.text('/a.md'), 'v0')
+})
+
+test('guard: folder views that strip their folder share a memory, and nothing of the person’s is written over', async (c) => {
+  const clock = clockAt(c, 500)
+  const base = new VirtualFileSystem({ memory: true })
+  /** The files of `folder`, under the paths they have inside it. */
+  const inside = (folder: string) => {
+    const view = Object.create(base) as VirtualFileSystem
+    view.read = async (path) => {
+      const file = await base.read(folder + path)
+      return file && { ...file, path }
+    }
+    view.write = (path, content, options) => base.write(folder + path, content, options)
+    view.delete = (path) => base.delete(folder + path)
+    return view
+  }
+  const [one, two] = [inside('/a'), inside('/b')]
+  const t = await setUp({
+    tools: { ...createFileTools(one), ...createFileTools(two, { prefix: 'docs_' }) },
+  })
+  await one.write('/a.md', 'of the first')
+  await two.write('/a.md', 'of the second')
+  // All in one millisecond.
+  const theirs = await t.run(['docs_write', { path: '/a.md', content: 'the same words' }])
+  const mine = await t.run(write('/a.md', 'new'))
+  clock.now = 900
+  assert.deepEqual(names((await t.undone(mine)).undone), ['/a.md'])
+  // In the millisecond of that put-back the person writes the other task's words themselves.
+  await two.write('/a.md', 'the same words')
+  assert.deepEqual(names((await t.undone(theirs)).changed), ['/a.md'])
+  assert.equal((await two.read('/a.md'))?.content, 'the same words')
+})
+
+test('guard: a write overtaken before it was seen is not taken for what is there', async (c) => {
+  clockAt(c, 1000)
+  const t = await setUp()
+  await t.vfs.write('/a.md', 'old')
+  const put = t.vfs.write.bind(t.vfs)
+  let once = true
+  t.vfs.write = async (path, content, options) => {
+    const info = await put(path, content, options)
+    if (once) await put(path, 'overtaken')
+    once = false
+    return info
+  }
+  const id = await t.run(write('/a.md', 'new'))
+  // The same words, by the person.
+  await put('/a.md', 'new')
+  assert.deepEqual(names((await t.undone(id)).changed), ['/a.md'])
+  assert.equal(await t.text('/a.md'), 'new')
 })
 
 test('guard: a setting is put to the person as one that can be undone only when its way back fits', async () => {
@@ -3660,3 +3739,58 @@ test('guard: what is remembered of a version put back is let go with the journal
   t.tasks.forgetUndo()
   assert.equal(await held(), 0)
 })
+
+/**
+ * A store that stamps a file with a time of its own, as one over a storage port does: what the
+ * file system answered a write with is not the time that is kept.
+ */
+const stamping = (putMs: number): VfsStore => {
+  const files = new MemoryVfsStore()
+  let at = 0
+  return {
+    get: (key) => files.get(key),
+    put: async (key, file) => {
+      if (putMs) await new Promise((resolve) => setTimeout(resolve, putMs))
+      await files.put(key, { ...file, updatedAt: (at += 7) })
+    },
+    delete: (key) => files.delete(key),
+    all: (prefix) => files.all(prefix),
+  }
+}
+
+for (const putMs of [0, 3]) {
+  const slow = putMs ? ', slowly' : ''
+  const over = async () => {
+    const vfs = new VirtualFileSystem({ store: stamping(putMs) })
+    const t = await setUp({ tools: createFileTools(vfs) })
+    await vfs.write('/a.md', 'v0')
+    const text = async () => (await vfs.read('/a.md'))?.content
+    return { ...t, vfs, text }
+  }
+
+  test(`undo: over a store that stamps its own time${slow}, what a task wrote is put back`, async () => {
+    const t = await over()
+    const id = await t.run(write('/a.md', 'v1'))
+    const report = await t.undone(id)
+    assert.deepEqual([names(report.undone), report.changed], [['/a.md'], []])
+    assert.equal(await t.text(), 'v0')
+  })
+
+  test(`undo: over a store that stamps its own time${slow}, writes one after another are one change`, async () => {
+    const t = await over()
+    const id = await t.run(write('/a.md', 'v1'), write('/a.md', '+', { append: true }))
+    const report = await t.undone(id)
+    assert.deepEqual([names(report.undone), report.changed], [['/a.md'], []])
+    assert.equal(await t.text(), 'v0')
+  })
+
+  test(`undo: over a store that stamps its own time${slow}, an earlier change goes back after a later one`, async () => {
+    const t = await over()
+    const first = await t.run(write('/a.md', 'v1'))
+    const second = await t.run(write('/a.md', 'v2'))
+    assert.deepEqual(names((await t.undone(second)).undone), ['/a.md'])
+    assert.equal(await t.text(), 'v1')
+    assert.deepEqual(names((await t.undone(first)).undone), ['/a.md'])
+    assert.equal(await t.text(), 'v0')
+  })
+}

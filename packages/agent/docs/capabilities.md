@@ -1850,7 +1850,11 @@ themselves need no such word. A lesson's changes and its undo take turns - by it
 `DirSkillStore`'s folder, else in the store object - so an undo does not write over a save made
 through `save_skill` or `forget_skill`. Your own `store.save`, or a direct edit of the file, made
 during the undo's write can be overwritten. A `save_skill` or `forget_skill` that had to take turns
-with an undo is not made if its run was stopped meanwhile.
+with an undo is not made if its run was stopped meanwhile. A task's save of a lesson, and a way back,
+starts once nothing else is writing that lesson, and these go in the order they came; a run that keeps
+no versions waits only for one of them that is at work, never for one still waiting its turn. One of
+them that never returns keeps its turn: later saves of that lesson wait as long as that takes, other
+lessons are not held.
 
 Everything else that may change something - an MCP server's tool, a tool without the mark, a
 subagent tool of your own - is counted as **cannot be undone**, with the tool's name and how many

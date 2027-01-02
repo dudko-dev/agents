@@ -345,6 +345,7 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Ojejapóma',
   changeSince: 'Upe guive oñemoambue jey',
   changeNextMessage: 'Oiko nde marandu oúva guive',
+  changeBusy: 'Oñemba’apo gueteri hína, eha’ã jey sapy’ami rire',
   siteLead: 'Pytyvõhára omoñe’ẽse peteĩ ñanduti renda',
   siteOnce: 'Peteĩ jey',
   siteAlways: 'Tapiaite',

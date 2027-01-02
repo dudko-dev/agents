@@ -396,6 +396,7 @@ const Map<String, Object> catalogCs = {
   'changeDone': 'Hotovo',
   'changeSince': 'Od té doby znovu změněno',
   'changeNextMessage': 'Platí od vaší další zprávy',
+  'changeBusy': 'Stále zaneprázdněno, zkuste to za chvíli znovu',
   'siteLead': 'Asistent chce přečíst web',
   'siteOnce': 'Jednou',
   'siteAlways': 'Vždy',

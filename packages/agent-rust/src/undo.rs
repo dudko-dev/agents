@@ -1201,7 +1201,8 @@ impl Journal {
             let wait = self.budget.limits.wait;
             let came = tokio::time::timeout(wait, running.came.wait_for(Option::is_some))
                 .await
-                .map(|came| came.ok().and_then(|came| *came).unwrap_or(Came::Failed));
+                // Nobody left to say: the runtime it ran on went, and the next undo starts it anew.
+                .map(|came| came.ok().and_then(|came| *came).unwrap_or(Came::Left));
             let how = match came {
                 Ok(Came::Back(how)) => Some(how),
                 Ok(Came::Failed) => None,
@@ -2812,6 +2813,29 @@ mod tests {
             assert_eq!(names(&report.undone), ["/slow"], "{undo_too}: {report:?}");
             assert_eq!(slow.started(), 2, "{undo_too}");
         }
+    }
+
+    /// A runtime that goes while an undo waits for a way back left on it: not one that failed.
+    #[test]
+    fn guard_a_way_back_that_goes_with_its_runtime_under_a_waiting_undo_is_busy() {
+        let desk = waits(1_000);
+        let journal = desk.open("t");
+        let slow = Slow::default();
+        call(&journal, slow.change("/slow")).unwrap();
+        let first = runtime();
+        first.block_on(async { assert_eq!(names(&asked(&desk).await.busy), ["/slow"]) });
+        let later = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            drop(first);
+        });
+        let second = runtime();
+        let report = second.block_on(asked(&desk));
+        later.join().unwrap();
+        assert!(report.failed.is_empty(), "{report:?}");
+        assert_eq!(names(&report.busy), ["/slow"], "{report:?}");
+        slow.release.notify_one();
+        assert_eq!(names(&second.block_on(asked(&desk)).undone), ["/slow"]);
+        assert_eq!(slow.started(), 2);
     }
 
     /// A way back already waited for again says what came of it, a failure too.

@@ -384,6 +384,7 @@ const Map<String, Object> catalogRo = {
   'changeDone': 'Gata',
   'changeSince': 'Modificată din nou de atunci',
   'changeNextMessage': 'Se aplică de la următorul mesaj',
+  'changeBusy': 'Încă ocupat, încearcă din nou într-o clipă',
   'siteLead': 'Asistentul vrea să citească un site',
   'siteOnce': 'O dată',
   'siteAlways': 'Mereu',

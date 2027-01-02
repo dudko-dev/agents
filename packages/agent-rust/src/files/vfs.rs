@@ -10,8 +10,10 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as B64;
 use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError, Weak};
+use tokio::sync::{OwnedRwLockWriteGuard, oneshot};
 use tokio_util::sync::CancellationToken;
 
 /// A file of the workspace (`VirtualFile`).
@@ -243,8 +245,8 @@ pub struct VirtualFileSystem {
 /// store's lessons are kept the same way (`learning`).
 pub(crate) struct Workspace {
     id: (usize, String),
-    /// One turn per path that is being changed.
-    turns: Mutex<HashMap<String, Arc<tokio::sync::RwLock<()>>>>,
+    /// One lane per path that is being changed.
+    turns: Mutex<HashMap<String, Arc<Lane>>>,
     /// The versions the undos put back.
     put_back: Mutex<PutBack>,
 }
@@ -253,6 +255,45 @@ pub(crate) struct Workspace {
 /// whatever they hold.
 static WORKSPACES: LazyLock<Mutex<HashMap<(usize, String), Weak<Workspace>>>> =
     LazyLock::new(Mutex::default);
+
+/// Who has the turn of one path, and who is next. Nothing is ever queued at `held` to have it
+/// alone: one that is would hold up all who come after it, and a change nothing is kept of is not
+/// to wait for one that only waits.
+#[derive(Default)]
+struct Lane {
+    /// Changes nothing is kept of share it; a kept one and an undo have it alone.
+    held: Arc<tokio::sync::RwLock<()>>,
+    /// Kept changes and undos, first come, first served: who holds this is the next of them.
+    next: tokio::sync::Mutex<()>,
+    /// Where the next of them is told that the path is its.
+    asked: Mutex<Option<oneshot::Sender<OwnedRwLockWriteGuard<()>>>>,
+}
+
+impl Lane {
+    /// The path by itself: at once where nobody holds it, else from the last that lets it go.
+    async fn alone(&self) -> Held {
+        let _next = self.next.lock().await;
+        let (tell, told) = oneshot::channel();
+        *self.asked.lock().unwrap() = Some(tell);
+        self.hand_over();
+        Held::Alone(told.await.expect("only the next one asks for the path"))
+    }
+
+    /// Give the path to who asks for it, where nobody holds it: called by who lets it go.
+    fn hand_over(&self) {
+        // A wait given up takes nothing: what it is sent comes back, and is let go after the lock.
+        let _refused = {
+            let mut asked = self.asked.lock().unwrap();
+            if asked.is_none() {
+                return;
+            }
+            let Ok(held) = self.held.clone().try_write_owned() else {
+                return;
+            };
+            asked.take().map(|tell| tell.send(held))
+        };
+    }
+}
 
 impl Drop for Workspace {
     fn drop(&mut self) {
@@ -294,44 +335,35 @@ impl Workspace {
         } else {
             Workspace::watched(&id)?
         };
-        let (mut turn, lock) = workspace.place(name);
+        let (mut turn, lane) = workspace.place(name);
         turn.held = Some(if kept {
-            Held::Alone(lock.write_owned().await)
+            lane.alone().await
         } else {
-            Held::Shared(lock.read_owned().await)
+            Held::Shared(lane.held.clone().read_owned().await)
         });
         Some(turn)
     }
 
-    /// The turn of an undo at `name`, by itself: taken only when nobody holds it, and asked for
-    /// again until `stop` is cancelled - what it was for is then not made. It is never queued:
-    /// one who waits to be alone holds up all who come after it, so an undo that waits would
-    /// hold up changes that nothing is kept of.
+    /// The turn of an undo at `name`, by itself, in its place among the kept changes. `stop`
+    /// cancelled: the place is left, and what the turn was for is then not made.
     pub(crate) async fn turn_when_free(
         id: (usize, String),
         name: String,
         stop: &CancellationToken,
     ) -> Result<Turn> {
-        let (mut turn, lock) = Workspace::watch(id).place(name);
-        loop {
-            if stop.is_cancelled() {
-                return Err(Error::aborted());
-            }
-            if let Ok(held) = lock.clone().try_write_owned() {
-                turn.held = Some(Held::Alone(held));
-                return Ok(turn);
-            }
-            tokio::select! {
-                () = stop.cancelled() => {}
-                () = tokio::time::sleep(TURN_RETRY) => {}
-            }
-        }
+        let (mut turn, lane) = Workspace::watch(id).place(name);
+        turn.held = Some(tokio::select! {
+            biased;
+            () = stop.cancelled() => return Err(Error::aborted()),
+            held = lane.alone() => held,
+        });
+        Ok(turn)
     }
 
-    /// The turn that is to hold `name`, and its lock. The turn is made before it holds anything,
-    /// and dropped after the lock's other holder: one that is given up leaves nothing behind.
-    fn place(self: Arc<Self>, name: String) -> (Turn, Arc<tokio::sync::RwLock<()>>) {
-        let lock = self
+    /// The turn that is to hold `name`, and its lane. The turn is made before it holds anything,
+    /// and dropped after the other use of the lane: one that is given up leaves nothing behind.
+    fn place(self: Arc<Self>, name: String) -> (Turn, Arc<Lane>) {
+        let lane = self
             .turns
             .lock()
             .unwrap()
@@ -340,31 +372,36 @@ impl Workspace {
             .clone();
         let turn = Turn {
             held: None,
+            lane: Some(lane.clone()),
             workspace: self,
             path: name,
         };
-        (turn, lock)
+        (turn, lane)
     }
 }
-
-/// How often an undo asks for a turn that somebody holds.
-const TURN_RETRY: std::time::Duration = std::time::Duration::from_millis(5);
 
 /// The most versions put back that a workspace remembers.
 const MAX_PUT_BACK: usize = 10_000;
 
-/// A version an undo put back has a new time: by that time and the path, the times it had before.
+/// One version of a file as put back: the record and what it holds.
+fn version_of(file: &VirtualFile) -> String {
+    let holds = Sha256::digest(file.content.as_bytes());
+    format!("{}\n{}\n{holds:x}", file.path, file.encoding)
+}
+
+/// A version an undo put back has a new time: by that time and what it is ([`version_of`]), the
+/// times it had before. It only answers whether a text is exactly one an undo wrote.
 #[derive(Default)]
 struct PutBack(HashMap<(u64, String), HashSet<u64>>);
 
 impl PutBack {
-    /// The version of `path` written at `was` is now the one written at `now`. Past `max`, the one
+    /// The version `of` written at `was` is now the one written at `now`. Past `max`, the one
     /// written longest ago is forgotten: an earlier change of it is then left as changed.
-    fn note(&mut self, path: String, now: u64, was: u64, max: usize) {
+    fn note(&mut self, of: String, now: u64, was: u64, max: usize) {
         // The version it is put back from is gone: what it had been goes on with the new one.
-        let mut times = self.0.remove(&(was, path.clone())).unwrap_or_default();
+        let mut times = self.0.remove(&(was, of.clone())).unwrap_or_default();
         times.insert(was);
-        let version = (now, path);
+        let version = (now, of);
         if self.0.len() >= max && !self.0.contains_key(&version) {
             let oldest = self.0.keys().min_by_key(|(at, _)| *at).cloned();
             if let Some(oldest) = oldest {
@@ -374,11 +411,9 @@ impl PutBack {
         self.0.entry(version).or_default().extend(times);
     }
 
-    /// Is the version of `path` written at `now` the one written at `at`, put back?
-    fn holds(&self, path: String, now: u64, at: u64) -> bool {
-        self.0
-            .get(&(now, path))
-            .is_some_and(|was| was.contains(&at))
+    /// Is the version `of` written at `now` the one written at `at`, put back?
+    fn holds(&self, of: String, now: u64, at: u64) -> bool {
+        self.0.get(&(now, of)).is_some_and(|was| was.contains(&at))
     }
 }
 
@@ -386,6 +421,7 @@ impl PutBack {
 /// of a path forgets it, so that nothing is left of a write.
 pub(crate) struct Turn {
     held: Option<Held>,
+    lane: Option<Arc<Lane>>,
     workspace: Arc<Workspace>,
     path: String,
 }
@@ -394,17 +430,21 @@ enum Held {
     /// With others of its kind: nothing of it is kept for an undo.
     Shared(#[allow(dead_code)] tokio::sync::OwnedRwLockReadGuard<()>),
     /// By itself.
-    Alone(#[allow(dead_code)] tokio::sync::OwnedRwLockWriteGuard<()>),
+    Alone(#[allow(dead_code)] OwnedRwLockWriteGuard<()>),
 }
 
 impl Drop for Turn {
     fn drop(&mut self) {
         self.held = None;
+        // Handed over here and now: nothing that comes after gets in before who is next.
+        if let Some(lane) = self.lane.take() {
+            lane.hand_over();
+        }
         let mut turns = self.workspace.turns.lock().unwrap();
         // Who else holds it or waits for it has a clone of its own.
         if turns
             .get(&self.path)
-            .is_some_and(|turn| Arc::strong_count(turn) == 1)
+            .is_some_and(|lane| Arc::strong_count(lane) == 1)
         {
             turns.remove(&self.path);
         }
@@ -558,8 +598,10 @@ impl VirtualFileSystem {
 
     /// Changes of one file of the workspace - the file tools', a program's and an undo's - wait
     /// for each other where one of them is kept for an undo (`kept`): hold what this gives back
-    /// while you change it. A change that is not kept, in a workspace no journal watches, takes
-    /// nothing: `None`, as for a path the file system refuses itself.
+    /// while you change it. A kept one waits for every change that is going, and kept ones and
+    /// undos take their turns in the order they ask; any other waits only for one that has its
+    /// turn, never for one still waiting. A change that is not kept, in a workspace no journal
+    /// watches, takes nothing: `None`, as for a path the file system refuses itself.
     pub(crate) async fn turn(&self, path: &str, kept: bool) -> Option<Turn> {
         let path = normalize_path(path).ok()?;
         Workspace::turn(self.workspace_id(), path, kept).await
@@ -585,7 +627,7 @@ impl VirtualFileSystem {
             return;
         };
         let mut put_back = workspace.put_back.lock().unwrap();
-        put_back.note(file.path.clone(), file.updated_at, was, MAX_PUT_BACK);
+        put_back.note(version_of(file), file.updated_at, was, MAX_PUT_BACK);
     }
 
     /// Is `file` the one written at `at`, or that version put back?
@@ -597,7 +639,7 @@ impl VirtualFileSystem {
             return false;
         };
         let put_back = workspace.put_back.lock().unwrap();
-        put_back.holds(file.path.clone(), file.updated_at, at)
+        put_back.holds(version_of(file), file.updated_at, at)
     }
 
     /// Delete a file: `true` when it was there.
@@ -704,6 +746,26 @@ mod tests {
         assert!(!vfs.was_written_at(&written(11), 7));
     }
 
+    /// What was put back is known by what it holds too: other words under the same path and time
+    /// are not what an undo wrote.
+    #[test]
+    fn guard_other_words_of_the_same_moment_are_nothing_that_was_put_back() {
+        let vfs = VirtualFileSystem::new();
+        let _watching = vfs.watch();
+        let written = |content: &str, encoding: &str| VirtualFile {
+            path: "/a.txt".into(),
+            content: content.into(),
+            encoding: encoding.into(),
+            mime_type: "text/plain".into(),
+            size: 0,
+            updated_at: 5,
+        };
+        vfs.note_put_back(&written("put back", "utf8"), 1);
+        assert!(vfs.was_written_at(&written("put back", "utf8"), 1));
+        assert!(!vfs.was_written_at(&written("the person's", "utf8"), 1));
+        assert!(!vfs.was_written_at(&written("put back", "base64"), 1));
+    }
+
     #[test]
     fn guard_only_so_many_versions_put_back_are_remembered() {
         let mut put_back = PutBack::default();
@@ -776,10 +838,10 @@ mod tests {
         assert_eq!(held(&vfs), Some(0));
     }
 
-    /// An undo's turn is never queued: who changes meanwhile does not wait for it, it is taken
-    /// once nobody holds it, and one given up leaves no path behind.
+    /// An undo that waits holds up nothing that is not kept, takes its turn once nobody holds the
+    /// path, and one given up leaves no path behind.
     #[tokio::test]
-    async fn guard_the_turn_of_an_undo_is_never_queued() {
+    async fn guard_an_undo_that_waits_holds_up_no_change_that_is_not_kept() {
         let (vfs, path) = (VirtualFileSystem::new(), "/a.txt");
         let _watching = vfs.watch();
         let stop = CancellationToken::new();
@@ -807,6 +869,68 @@ mod tests {
         assert_eq!(held(&vfs), Some(0));
     }
 
+    /// A kept change that only waits holds up none that is not kept, and takes its turn after
+    /// them, before an undo that asked later.
+    #[tokio::test]
+    async fn guard_a_kept_change_that_only_waits_holds_up_no_other() {
+        let (vfs, path) = (VirtualFileSystem::new(), "/a.txt");
+        let _watching = vfs.watch();
+        let first = vfs.turn(path, false).await;
+        let mut kept = Box::pin(vfs.turn(path, true));
+        assert!(futures::poll!(kept.as_mut()).is_pending());
+        let beside = tokio::time::timeout(Duration::from_millis(100), vfs.turn(path, false));
+        let beside = beside.await.expect("held up by a change that only waits");
+        drop(first);
+        assert!(futures::poll!(kept.as_mut()).is_pending());
+        // The undo came after the kept change: free as the path becomes, it is not the undo's.
+        let stop = CancellationToken::new();
+        let mut undo = Box::pin(vfs.turn_when_free(path, &stop));
+        assert!(futures::poll!(undo.as_mut()).is_pending());
+        drop(beside);
+        assert!(futures::poll!(undo.as_mut()).is_pending());
+        let kept = kept.await.unwrap();
+        drop(kept);
+        assert!(undo.await.unwrap().is_some());
+        assert_eq!(held(&vfs), Some(0));
+    }
+
+    /// The path goes to who is next the moment it is let go: changes that are not kept, one after
+    /// another, cannot keep a kept one waiting.
+    #[tokio::test]
+    async fn guard_a_kept_change_is_next_the_moment_the_path_is_let_go() {
+        let (vfs, path) = (VirtualFileSystem::new(), "/a.txt");
+        let _watching = vfs.watch();
+        let first = vfs.turn(path, false).await;
+        let mut kept = Box::pin(vfs.turn(path, true));
+        assert!(futures::poll!(kept.as_mut()).is_pending());
+        drop(first);
+        // The very next change, with nothing run in between.
+        let mut next = Box::pin(vfs.turn(path, false));
+        assert!(futures::poll!(next.as_mut()).is_pending());
+        drop(kept.await);
+        assert!(next.await.is_some());
+        assert_eq!(held(&vfs), Some(0));
+    }
+
+    /// An undo and a kept change take their turns in the order they ask.
+    #[tokio::test]
+    async fn guard_an_undo_and_a_kept_change_go_in_the_order_they_ask() {
+        let (vfs, path) = (VirtualFileSystem::new(), "/a.txt");
+        let _watching = vfs.watch();
+        let stop = CancellationToken::new();
+        let first = vfs.turn(path, false).await;
+        let mut undo = Box::pin(vfs.turn_when_free(path, &stop));
+        assert!(futures::poll!(undo.as_mut()).is_pending());
+        let mut kept = Box::pin(vfs.turn(path, true));
+        assert!(futures::poll!(kept.as_mut()).is_pending());
+        drop(first);
+        let undo = undo.await.unwrap();
+        assert!(futures::poll!(kept.as_mut()).is_pending());
+        drop(undo);
+        drop(kept.await);
+        assert_eq!(held(&vfs), Some(0));
+    }
+
     /// A stopped run drops a change that waits: also one that was just given the turn.
     #[tokio::test]
     async fn guard_a_wait_given_up_leaves_no_path_behind() {
@@ -817,6 +941,32 @@ mod tests {
         assert!(futures::poll!(waiting.as_mut()).is_pending());
         drop(first);
         drop(waiting);
+        assert_eq!(held(&vfs), Some(0));
+        // Handed the path and dropped without taking it, with another behind: it goes on to that.
+        let first = vfs.turn(path, false).await;
+        let (mut one, mut two) = (
+            Box::pin(vfs.turn(path, true)),
+            Box::pin(vfs.turn(path, true)),
+        );
+        assert!(futures::poll!(one.as_mut()).is_pending());
+        assert!(futures::poll!(two.as_mut()).is_pending());
+        drop(first);
+        drop(one);
+        let two = tokio::time::timeout(Duration::from_millis(100), two).await;
+        drop(two.expect("the path was lost with a wait given up"));
+        assert_eq!(held(&vfs), Some(0));
+        // An undo given up while it is next leaves that place to who is behind it.
+        let first = vfs.turn(path, false).await;
+        let stop = CancellationToken::new();
+        let mut undo = Box::pin(vfs.turn_when_free(path, &stop));
+        let mut kept = Box::pin(vfs.turn(path, true));
+        assert!(futures::poll!(undo.as_mut()).is_pending());
+        assert!(futures::poll!(kept.as_mut()).is_pending());
+        stop.cancel();
+        assert!(undo.await.is_err());
+        drop(first);
+        let kept = tokio::time::timeout(Duration::from_millis(100), kept).await;
+        drop(kept.expect("the place of an undo given up was not left"));
         assert_eq!(held(&vfs), Some(0));
     }
 }

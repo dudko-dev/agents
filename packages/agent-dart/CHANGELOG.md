@@ -25,8 +25,10 @@
   signal, `gaveUp`, and is not started twice), and then reports the thing `busy`
   (`TaskUndoReport.askAgain` where part of it did go back); `HostSettings.undo` throws
   `UndoStillBusyError` for an action another Undo is still taking back. A file or lesson write of
-  a run that keeps no versions is not held behind an undo still waiting for its turn. With the option off nothing changes: no journal, no tool, the same
-  prompts.
+  a run that keeps no versions is not held behind an undo, or a task's write, still waiting for its
+  turn. With the option off nothing changes: no journal, no tool, the same prompts.
+- Task undo: what an undo put back is known by what it holds too, so views of one file system that
+  show their folder as the root do not take one another's files for their own.
 
 ## 0.3.6
 

@@ -30,7 +30,12 @@ async fn restore(vfs: &VirtualFileSystem, path: &str, file: &VirtualFile) -> Res
         Some(&file.encoding),
     )
     .await?;
-    if let Ok(Some(now)) = vfs.read(path).await {
+    // Read back for its time: the store's is the one kept, and a store may stamp its own. Overtaken
+    // already where it holds something else: what was put back is not what is there.
+    if let Ok(Some(now)) = vfs.read(path).await
+        && now.content == file.content
+        && now.encoding == file.encoding
+    {
         vfs.note_put_back(&now, file.updated_at);
     }
     Ok(())
@@ -239,6 +244,8 @@ pub(crate) async fn change_file<T: Happened>(
     let kept = undo.record_told(way_back(vfs, &path, before.clone(), this, names), told)?;
     match change.await {
         Ok(out) => {
+            // A file that holds something else by now was overtaken: what the task wrote is not
+            // there.
             if let Some(body) = body
                 && let Ok(Some(now)) = vfs.read(&path).await
                 && now.text() == body

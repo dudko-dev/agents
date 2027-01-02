@@ -412,7 +412,6 @@ const inTime = <T>(work: Promise<T>, ms: number): Promise<T | typeof LATE> =>
     )
   })
 
-/** Until it is this one's turn, or `signal` aborts. */
 /** One change of a thing, in its place among the others of it. */
 interface Turn {
   /** Kept for a task's undo: it waits for all before it, and every later one waits for it. */
@@ -424,10 +423,11 @@ interface Turn {
 /**
  * Changes of one thing (`key`), one after the other where one of them is kept for a task's undo
  * (`journaled`), the undo's own write included: a kept one waits for every change of the thing that
- * began before it, and any other waits for the kept ones. With none kept in flight a change starts
- * at once, as without the feature. Things of different keys never wait for each other. `signal`: a
- * stopped run's, or an undo's that stopped waiting - a change waiting for another leaves at once
- * when it aborts, is not made, and nobody waits behind it.
+ * is going, and kept ones start in the order they came; any other waits only for a kept one that has
+ * its turn, never for one still waiting - it goes first, and the kept one waits for it too. With
+ * none kept in flight a change starts at once, as without the feature. Things of different keys
+ * never wait for each other. `signal`: a stopped run's, or an undo's that stopped waiting - a change
+ * waiting for another leaves at once when it aborts, is not made, and nobody waits behind it.
  */
 export const createTurns = () => {
   const queues = new Map<string, Turn[]>()
@@ -448,10 +448,13 @@ export const createTurns = () => {
     signal?: AbortSignal,
   ): Promise<T> => {
     const queue = queues.get(key) ?? []
-    const waits = journaled ? queue.length > 0 : queue.some((t) => t.journaled)
+    // A kept one that is first has its turn; one further on is still waiting for it.
+    const waits = journaled ? queue.length > 0 : !!queue[0]?.journaled
     if (waits && signal?.aborted) return Promise.reject(signal.reason)
     const turn: Turn = { journaled }
-    queue.push(turn)
+    // What nobody records goes ahead of a kept one still waiting, which then waits for it too.
+    const waiting = journaled ? -1 : queue.findIndex((t, at) => at > 0 && t.journaled)
+    queue.splice(waiting < 0 ? queue.length : waiting, 0, turn)
     queues.set(key, queue)
     const over = (): void => leave(key, turn)
     let made: Promise<T>
@@ -465,8 +468,6 @@ export const createTurns = () => {
         turn.go = () => {
           turn.go = undefined
           signal?.removeEventListener('abort', quit)
-          // Another that left on the same signal may have let it go before it heard of the stop.
-          if (signal?.aborted) return quit()
           // Started here and now: nothing that comes after it gets in before it.
           try {
             fn().then(resolve, reject)

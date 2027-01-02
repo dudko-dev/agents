@@ -353,6 +353,7 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Klaar',
   changeSince: 'Sindsdien opnieuw gewijzigd',
   changeNextMessage: 'Geldt vanaf je volgende bericht',
+  changeBusy: 'Nog bezig, probeer het zo meteen opnieuw',
   siteLead: 'De assistent wil een website lezen',
   siteOnce: 'Eén keer',
   siteAlways: 'Altijd',

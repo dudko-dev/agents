@@ -331,9 +331,9 @@ const recordsOf = (store: VfsStore): string =>
   isShipped(store) ? `idb:${store.dbName}` : ownId(store)
 
 /**
- * Where a file system keeps the file of `path`: the records of its store and the key there. Views,
- * wrappers and subclasses over them share it, whatever their identity. Of one that does not say:
- * undefined.
+ * Where a file system keeps the file of `path`: the records of its store and the key there. Views of
+ * it (`Object.create`, a proxy) and subclasses share it, whatever their identity. Of one that does
+ * not say - an object that only calls another's `read`, `write` and `delete` - undefined.
  */
 export const keptAt = (vfs: VirtualFileSystem, path: string): string | undefined => {
   try {

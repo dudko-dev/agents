@@ -350,6 +350,7 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Valmis',
   changeSince: 'Muutettu sen jälkeen uudelleen',
   changeNextMessage: 'Voimassa seuraavasta viestistäsi alkaen',
+  changeBusy: 'Vielä varattu, yritä hetken kuluttua uudelleen',
   siteLead: 'Avustaja haluaa lukea verkkosivuston',
   siteOnce: 'Kerran',
   siteAlways: 'Aina',

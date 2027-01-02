@@ -363,6 +363,7 @@ const Map<String, Object> catalogEl = {
   'changeDone': 'Έγινε',
   'changeSince': 'Άλλαξε ξανά από τότε',
   'changeNextMessage': 'Ισχύει από το επόμενο μήνυμά σας',
+  'changeBusy': 'Είναι ακόμη απασχολημένο, δοκιμάστε ξανά σε λίγο',
   'siteLead': 'Ο βοηθός θέλει να διαβάσει έναν ιστότοπο',
   'siteOnce': 'Μία φορά',
   'siteAlways': 'Πάντα',

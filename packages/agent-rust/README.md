@@ -1363,10 +1363,12 @@ one, is two files, and two `VirtualFileSystem`s given the same store (one `Arc`)
 the same workspace. While a journal holds a way back in a workspace, changes of one of its files
 made by the file tools, by `run_js` and by an undo take turns, a run's without a journal too (one
 already going when the first such change began took none). Your own `VirtualFileSystem::write` and
-`delete` take none: one made while an undo puts the file back can be written over. A change that was
-waiting its turn behind an undo is not made once its run is stopped. An undo that waits for such a
-change holds up no other: it takes its turn only once the file is free. With no journal there a
-write does nothing but write, and a slow store holds up no other workspace. **Share one store for
+`delete` take none: one made while an undo puts the file back can be written over. A task's change
+and a way back wait for every change of the file that is going, and take their turns in the order
+they ask; a change of a run with no journal waits only for one of them that has its turn, never for
+one still waiting: it goes first. A change that is waiting its turn is not made once its run is
+stopped. With no journal there a write does nothing but write, and a slow
+store holds up no other workspace. **Share one store for
 one set of files.** Two store objects are two workspaces even over the same files (a store made for
 every run, say): a write made through one while an undo puts the file back through the other can be
 written over, and what an undo put back through one is unknown to the other, so a change made before
@@ -1511,7 +1513,10 @@ went back and how many did not.
 **A way back that never returns** (a store call of its own that hangs, say) keeps the turn of its
 file or lesson: the undo reports it `busy`, but later changes of it by the file tools, `run_js`,
 `save_skill` and `forget_skill` wait as long as that takes, or until their run is stopped.
-`forget_undo` and `drop_task` do not free it.
+`forget_undo` and `drop_task` do not free it. A task's change that never returns keeps the turn the
+same way. One of a run with no journal holds an undo (`busy`) and the tasks' changes of that file
+or lesson; of a file it also holds the later `fs_write` calls of that path through the same file
+tools, which write one path one call at a time, with or without an undo.
 
 **Limits.** In memory only: after a restart nothing can be undone. 8 000 000 characters of saved
 versions a task, 24 000 000 in all, 200 changes a task, 24 hours (`TaskUndoOptions`; a computer's

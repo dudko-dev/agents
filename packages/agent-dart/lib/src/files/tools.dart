@@ -209,10 +209,13 @@ ToolSet createFileTools(VirtualFileSystem vfs, [FileToolsOptions opts = const Fi
       final content = '${a['content'] ?? ''}';
       final mimeType = a['mimeType'] is String ? a['mimeType'] as String : null;
       final undo = toolUndoOf(options);
-      // Where a change of the file is recorded, no other one runs alongside it.
-      final info = await serialised(
+      // Where a change of the file is recorded, no other one runs alongside it. The turn first: a
+      // call waiting for it keeps no place that a call with its turn waits behind.
+      final info = await inFileTurn(
+        vfs,
         path,
-        () => inFileTurn(vfs, path, undo != null, () async {
+        undo != null,
+        () => serialised(path, () async {
           var body = content;
           if (a['append'] == true) {
             final before = await vfs.read(path);
@@ -231,7 +234,8 @@ ToolSet createFileTools(VirtualFileSystem vfs, [FileToolsOptions opts = const Fi
             tools: namesFor(made, undo),
             stop: options.abortSignal,
           );
-        }, options.abortSignal),
+        }),
+        options.abortSignal,
       );
       final run = toolRunContextOf(options);
       run?.emit(

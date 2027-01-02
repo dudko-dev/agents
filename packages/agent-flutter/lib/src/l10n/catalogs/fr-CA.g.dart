@@ -390,6 +390,7 @@ const Map<String, Object> catalogFrCA = {
   'changeDone': 'Fait',
   'changeSince': 'Modifié de nouveau depuis',
   'changeNextMessage': 'S’applique à partir de votre prochain message',
+  'changeBusy': 'Encore occupé, réessayez dans un instant',
   'siteLead': 'L’assistant veut lire un site',
   'siteOnce': 'Une fois',
   'siteAlways': 'Toujours',

@@ -6,6 +6,9 @@
   billed, silence too, and that it costs much more than an ordinary live conversation
   (`voice.duplexBilling`), above the host's own note.
 
+### :bug: Fixes
+- The line under an answer for a change says "Still busy, try again in a moment" when its "Undo" is refused with `UndoStillBusyError`
+
 # 1.17.0 / 2027-01-01
 
 ### :tada: Enhancements

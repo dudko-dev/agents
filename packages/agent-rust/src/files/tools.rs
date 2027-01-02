@@ -325,6 +325,10 @@ pub fn create_file_tools(vfs: Arc<VirtualFileSystem>, opts: &FileToolsOptions) -
                         let content = text_arg(&input, "content");
                         let mime_type = input.get("mimeType").and_then(Value::as_str).map(str::to_string);
                         let append = input.get("append") == Some(&Value::Bool(true));
+                        // The turn first: a call waiting for it keeps no place in the queue that
+                        // a call with its turn waits behind.
+                        let undo = tool_undo_of(&ctx);
+                        let _turn = fs.turn(&path, undo.is_some()).await;
                         // A path the file system refuses is refused by the write itself.
                         let lock = normalize_path(&path).ok().map(|key| {
                             queues.lock().unwrap().entry(key).or_default().clone()
@@ -333,8 +337,6 @@ pub fn create_file_tools(vfs: Arc<VirtualFileSystem>, opts: &FileToolsOptions) -
                             Some(l) => Some(l.lock().await),
                             None => None,
                         };
-                        let undo = tool_undo_of(&ctx);
-                        let _turn = fs.turn(&path, undo.is_some()).await;
                         let mut body = content;
                         if append && let Some(before) = fs.read(&path).await? {
                             if before.encoding == "base64" {

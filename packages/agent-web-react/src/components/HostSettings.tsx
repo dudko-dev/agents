@@ -59,6 +59,8 @@ export const HostChangeNote = ({
   const L = useLabels(labels)
   const [state, setState] = useState<HostChangeState | undefined>()
   const [busy, setBusy] = useState(false)
+  // The change whose last "Undo" was refused: another "Undo" of the action was still running.
+  const [stillBusy, setStillBusy] = useState<string | undefined>()
   const alive = useRef(true)
   const read = () =>
     void Promise.resolve()
@@ -75,12 +77,19 @@ export const HostChangeNote = ({
   }, [])
   // Read again at every draw: the person may have changed it since, anywhere in the app.
   useEffect(read)
+  // The busy words were about the line as it stood.
+  useEffect(() => setStillBusy(undefined), [state])
   const undo = () => {
     if (busy) return
     setBusy(true)
+    setStillBusy(undefined)
     void Promise.resolve()
       .then(() => hostSettings.undo(change))
-      .catch(() => {})
+      .catch((err: unknown) => {
+        // By its name: this package has no runtime import of the core.
+        const { name } = (err ?? {}) as { name?: unknown }
+        if (alive.current && name === 'UndoStillBusyError') setStillBusy(change.id)
+      })
       .finally(() => {
         if (!alive.current) return
         setBusy(false)
@@ -114,6 +123,11 @@ export const HostChangeNote = ({
         </span>
         {setting && change.applies === 'next-message' && state === 'applied' && (
           <span className="awr-hostchange__label">{L.changeNextMessage}</span>
+        )}
+        {stillBusy === change.id && state === 'applied' && (
+          <span className="awr-hostchange__label" role="status">
+            {L.changeBusy}
+          </span>
         )}
       </div>
       {/* Until the host has said how it stands: the button's room, so the line never grows. */}

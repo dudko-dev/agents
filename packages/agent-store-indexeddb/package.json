@@ -78,6 +78,7 @@
           "default",
           "^production",
           "{workspaceRoot}/packages/agent-protocol/storage/**/*",
+          "{workspaceRoot}/packages/agent-web/tests/helpers/scripted-model.ts",
           "{workspaceRoot}/apps/app/src/**/*",
           "{workspaceRoot}/.github/scripts/packed-package.mjs"
         ]

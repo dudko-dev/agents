@@ -6738,6 +6738,370 @@ void main() {
       await Future.wait(all);
     });
   });
+
+  group('what a version put back is known by', () {
+    test('guard: a version put back twice is still every version it was', () async {
+      var now = 1000;
+      final vfs = _Vfs(now: () => now++);
+      final t = await _setUp(vfs: vfs);
+      await vfs.write('/a.md', 'v0');
+      final first = await t.run([_write('/a.md', 'v1')]);
+      await t.undone(await t.run([_write('/a.md', 'v2')]));
+      await t.undone(await t.run([_write('/a.md', 'v3')]));
+      expect(_names((await t.undone(first)).undone), ['/a.md']);
+      expect(await t.text('/a.md'), 'v0');
+    });
+
+    test('guard: folder views that strip their folder share a memory, and nothing of the '
+        'person’s is written over', () async {
+      var now = 500;
+      final store = MemoryVfsStore();
+      final one = _Stripping(store, '/a', () => now);
+      final two = _Stripping(store, '/b', () => now);
+      final t = await _setUp(
+        tools: {
+          ...createFileTools(one),
+          ...createFileTools(two, const FileToolsOptions(prefix: 'docs_')),
+        },
+        fileTools: false,
+      );
+      await one.write('/a.md', 'of the first');
+      await two.write('/a.md', 'of the second');
+      // All in one millisecond.
+      final theirs = await t.run([
+        ('docs_write', {'path': '/a.md', 'content': 'the same words'}),
+      ]);
+      final mine = await t.run([_write('/a.md', 'new')]);
+      now = 900;
+      expect(_names((await t.undone(mine)).undone), ['/a.md']);
+      // In the millisecond of that put-back the person writes the other task's words themselves.
+      await two.write('/a.md', 'the same words');
+      expect(_names((await t.undone(theirs)).changed), ['/a.md']);
+      expect((await two.read('/a.md'))?.content, 'the same words');
+    });
+
+    for (final putMs in [0, 3]) {
+      final slow = putMs > 0 ? ', slowly' : '';
+
+      /// A bench over a store that stamps its own time, with `a.md` there already.
+      Future<_Bench> over() async {
+        final vfs = _Vfs(store: _Stamping(putMs));
+        final t = await _setUp(vfs: vfs);
+        await vfs.write('/a.md', 'v0');
+        return t;
+      }
+
+      test('over a store that stamps its own time$slow, what a task wrote is put back', () async {
+        final t = await over();
+        final report = await t.undone(await t.run([_write('/a.md', 'v1')]));
+        expect(
+          [_names(report.undone), _names(report.changed)],
+          [
+            ['/a.md'],
+            <String>[],
+          ],
+        );
+        expect(await t.text('/a.md'), 'v0');
+      });
+
+      test('over a store that stamps its own time$slow, writes one after another are one '
+          'change', () async {
+        final t = await over();
+        final id = await t.run([
+          _write('/a.md', 'v1'),
+          _write('/a.md', '+', {'append': true}),
+        ]);
+        final report = await t.undone(id);
+        expect(
+          [_names(report.undone), _names(report.changed)],
+          [
+            ['/a.md'],
+            <String>[],
+          ],
+        );
+        expect(await t.text('/a.md'), 'v0');
+      });
+
+      test('over a store that stamps its own time$slow, an earlier change goes back after a '
+          'later one', () async {
+        final t = await over();
+        final first = await t.run([_write('/a.md', 'v1')]);
+        final second = await t.run([_write('/a.md', 'v2')]);
+        expect(_names((await t.undone(second)).undone), ['/a.md']);
+        expect(await t.text('/a.md'), 'v1');
+        expect(_names((await t.undone(first)).undone), ['/a.md']);
+        expect(await t.text('/a.md'), 'v0');
+      });
+    }
+  });
+
+  // A store that hangs, and what an undo, a task and a run without undo do meanwhile. The
+  // browser, Node and Rust cores have the same table under the same names.
+  group('hung store', () {
+    const short = TaskUndoOptions(waitMs: 200);
+    const late = Duration(seconds: 5);
+
+    /// The write of [content] waits: its gate, when it is reached, and every text that reached
+    /// [vfs].
+    (Completer<void>, Completer<void>, List<Object>) slowDisk(_Vfs vfs, String content) {
+      final gate = Completer<void>();
+      final reached = Completer<void>();
+      final written = <Object>[];
+      vfs.beforeWrite = (text) async {
+        if (text == content && !reached.isCompleted) {
+          reached.complete();
+          await gate.future;
+        }
+        written.add(text);
+      };
+      return (gate, reached, written);
+    }
+
+    /// An agent over [vfs] whose runs keep no versions.
+    Future<_Bench> plain(_Vfs vfs) => _setUp(undo: false, vfs: vfs);
+
+    test('another run’s write of the file', () async {
+      final b = await _setUp(undo: short);
+      await b.vfs.write('/a.md', 'v0');
+      final id = await b.run([_write('/b.md', 'new'), _write('/a.md', 'v1')]);
+      final a = await plain(b.vfs);
+      final (gate, reached, _) = slowDisk(b.vfs, 'hung');
+      final hung = a.start([_write('/a.md', 'hung')]);
+      await reached.future;
+      final report = await b.undone(id).timeout(late);
+      expect(
+        [_names(report.busy), _names(report.undone)],
+        [
+          ['/a.md'],
+          ['/b.md'],
+        ],
+      );
+      gate.completeError(StateError('the disk is full'));
+      await a.tasks.wait(hung);
+      expect(_names((await b.undone(id).timeout(late)).undone), ['/a.md']);
+      expect(await b.text('/a.md'), 'v0');
+    });
+
+    test('another run’s save of a lesson', () async {
+      final store = _HeldStore();
+      final (_, toolApproval) = _asking();
+      Future<_Bench> over(Object? undo) => _setUp(
+        learning: LearningConfig(store: store),
+        toolApproval: toolApproval,
+        undo: undo,
+      );
+      String words(String name) => store.list().firstWhere((s) => s.name == name).content;
+      final a = await over(false);
+      await a.run([_lesson('one', 'v0')]);
+      final b = await over(short);
+      final id = await b.run([_lesson('two', 'v1'), _lesson('one', 'v1')]);
+      final gate = store.holdNext();
+      final hung = a.start([_lesson('one', 'hung')]);
+      await store.held.future;
+      final report = await b.undone(id).timeout(late);
+      expect(
+        [_names(report.busy), _names(report.undone)],
+        [
+          ['one'],
+          ['two'],
+        ],
+      );
+      gate.completeError(StateError('the disk is full'));
+      await a.tasks.wait(hung);
+      expect(_names((await b.undone(id).timeout(late)).undone), ['one']);
+      expect(words('one'), endsWith('v0'));
+    });
+
+    test('the undo’s own way back', () async {
+      final b = await _setUp(undo: short);
+      await b.vfs.write('/a.md', 'v0');
+      final id = await b.run([_write('/b.md', 'new'), _write('/a.md', 'v1')]);
+      final (gate, reached, _) = slowDisk(b.vfs, 'v0');
+      final report = await b.undone(id).timeout(late);
+      expect(
+        [_names(report.busy), _names(report.undone)],
+        [
+          ['/a.md'],
+          ['/b.md'],
+        ],
+      );
+      expect(reached.isCompleted, isTrue);
+      // The way back holds the turn of its file: a later write of it waits, others go on.
+      final a = await plain(b.vfs);
+      var ended = false;
+      final later = a.run([_write('/a.md', 'later')]).whenComplete(() => ended = true);
+      await _pause(300);
+      expect(ended, isFalse, reason: 'a write of the file did not wait for the way back');
+      final c = await plain(b.vfs);
+      await c.run([_write('/c.md', 'c')]).timeout(late);
+      gate.complete();
+      await later.timeout(late);
+      expect(await b.text('/a.md'), 'later');
+    });
+
+    test('a run without undo in another workspace never waits', () async {
+      final store = _HeldStore();
+      final (_, toolApproval) = _asking();
+      Future<_Bench> over(SkillStore notes, {Object? undo = true, _Vfs? vfs}) => _setUp(
+        learning: LearningConfig(store: notes),
+        toolApproval: toolApproval,
+        undo: undo,
+        vfs: vfs,
+      );
+      final b = await over(store);
+      await b.vfs.write('/a.md', 'v0');
+      final id = await b.run([_write('/a.md', 'v1'), _lesson('one', 'v1')]);
+      final a = await over(store, undo: false, vfs: b.vfs);
+      final (gate, reached, _) = slowDisk(b.vfs, 'hung');
+      final saving = store.holdNext();
+      final hung = [
+        a.start([_write('/a.md', 'hung')]),
+        a.start([_lesson('one', 'hung')]),
+      ];
+      await reached.future;
+      await store.held.future;
+      final undoing = b.undone(id);
+      final own = MemorySkillStore();
+      final other = await over(own);
+      await other.run([_write('/a.md', 'other'), _lesson('one', 'other')]).timeout(late);
+      expect(await other.text('/a.md'), 'other');
+      expect(own.list(), hasLength(1));
+      gate.complete();
+      saving.complete();
+      await undoing;
+      for (final run in hung) {
+        await a.tasks.wait(run);
+      }
+    });
+
+    /// A write of `a.md` that hangs, with nothing else: `first` is the run that made it.
+    Future<({_Bench b, String id, _Bench a, Completer<void> gate, String first})>
+    hungWrite() async {
+      final b = await _setUp(undo: const TaskUndoOptions(waitMs: 2000));
+      await b.vfs.write('/a.md', 'v0');
+      final id = await b.run([_write('/a.md', 'v1')]);
+      final a = await plain(b.vfs);
+      final (gate, reached, _) = slowDisk(b.vfs, 'hung');
+      final first = a.start([_write('/a.md', 'hung')]);
+      await reached.future;
+      return (b: b, id: id, a: a, gate: gate, first: first);
+    }
+
+    test('a run without undo is not held by an undo that is only waiting', () async {
+      final (:b, :id, :a, :gate, :first) = await hungWrite();
+      var answered = false;
+      final undoing = b.undone(id).whenComplete(() => answered = true);
+      await _pause(20);
+      final c = await plain(b.vfs);
+      await c.run([_write('/a.md', 'third')]).timeout(const Duration(seconds: 1));
+      expect(answered, isFalse);
+      expect(await b.text('/a.md'), 'third');
+      // The undo still waits for the first write, and then finds the file another's.
+      gate.complete();
+      await a.tasks.wait(first);
+      expect(_names((await undoing).changed), ['/a.md']);
+      expect(await b.text('/a.md'), 'hung');
+    });
+
+    test('a run without undo is not held by a kept write that is only waiting', () async {
+      final (:b, id: _, :a, :gate, :first) = await hungWrite();
+      final queued = b.start([_write('/a.md', 'kept')]);
+      await _pause(100);
+      final c = await plain(b.vfs);
+      await c.run([_write('/a.md', 'third')]).timeout(const Duration(seconds: 1));
+      expect(await b.text('/a.md'), 'third');
+      // The task's write comes after every write it was behind, and is recorded as such.
+      gate.complete();
+      await a.tasks.wait(first);
+      expect((await b.tasks.wait(queued))?.state, TaskState.done);
+      expect(await b.text('/a.md'), 'kept');
+      expect(_names((await b.undone(queued)).undone), ['/a.md']);
+      expect(await b.text('/a.md'), 'hung');
+    });
+
+    test('one set of file tools: a run without undo is not held by a kept write that is only '
+        'waiting', () async {
+      final b = await _setUp(undo: const TaskUndoOptions(waitMs: 2000));
+      await b.vfs.write('/a.md', 'v0');
+      final (gate, reached, written) = slowDisk(b.vfs, 'hung');
+      // Other tools hold the turn of the file.
+      final other = await plain(b.vfs);
+      final first = other.start([_write('/a.md', 'hung')]);
+      await reached.future;
+      // The one set both of these use: the task's write waits for its turn, the other goes.
+      final queued = b.start([_write('/a.md', 'kept')]);
+      await _pause(100);
+      await b.agent.run(_goalOf([_write('/a.md', 'third')])).timeout(const Duration(seconds: 1));
+      expect(written, ['third']);
+      gate.complete();
+      await other.tasks.wait(first);
+      expect((await b.tasks.wait(queued))?.state, TaskState.done);
+      expect(written, ['third', 'hung', 'kept']);
+    });
+
+    test('a waiter that gives up leaves the queue', () async {
+      final b = await _setUp(undo: short);
+      await b.vfs.write('/a.md', 'v0');
+      final id = await b.run([_write('/a.md', 'v1')]);
+      final a = await plain(b.vfs);
+      final (gate, reached, _) = slowDisk(b.vfs, 'hung');
+      final hung = a.start([_write('/a.md', 'hung')]);
+      await reached.future;
+      expect(_names((await b.undone(id).timeout(late)).busy), ['/a.md']);
+      gate.completeError(StateError('the disk is full'));
+      await a.tasks.wait(hung);
+      // Nothing is left in the queue in front of these.
+      await a.run([_write('/a.md', 'v1')]).timeout(late);
+      await b.run([_write('/a.md', 'v2')]).timeout(late);
+      expect(_names((await b.undone(id).timeout(late)).changed), ['/a.md']);
+    });
+
+    test('a stop while it waits, and nothing is written later', () async {
+      final b = await _setUp(undo: short);
+      await b.vfs.write('/a.md', 'v0');
+      final id = await b.run([_write('/a.md', 'v1')]);
+      final (gate, _, written) = slowDisk(b.vfs, 'v0');
+      expect(_names((await b.undone(id).timeout(late)).busy), ['/a.md']);
+      // A task and a run without undo, both waiting behind the way back.
+      final task = b.start([_write('/a.md', 'of a task')]);
+      final a = await plain(b.vfs);
+      final run = a.start([_write('/a.md', 'of a run')]);
+      await _pause(200);
+      b.tasks.stop(task);
+      a.tasks.stop(run);
+      await b.tasks.wait(task).timeout(late);
+      await a.tasks.wait(run).timeout(late);
+      gate.complete();
+      await _pause(100);
+      expect(written, ['v0']);
+      expect(await b.text('/a.md'), 'v0');
+      // An undo that stopped waiting for its turn writes nothing later either.
+      final second = await b.run([_write('/a.md', 'v2')]);
+      final (other, reached, _) = slowDisk(b.vfs, 'hung');
+      final hung = a.start([_write('/a.md', 'hung')]);
+      await reached.future;
+      expect(_names((await b.undone(second).timeout(late)).busy), ['/a.md']);
+      other.completeError(StateError('the disk is full'));
+      await a.tasks.wait(hung);
+      await _pause(100);
+      expect(await b.text('/a.md'), 'v2');
+    });
+
+    test('undo.run is never called twice', () async {
+      final app = _Counter();
+      final (_, toolApproval) = _asking();
+      final t = await _setUp(tools: app.settings.tools, toolApproval: toolApproval, undo: short);
+      final id = await t.run([_act('add')]);
+      final gate = app.gate = Completer<void>();
+      for (var attempt = 0; attempt < 2; attempt++) {
+        expect(_names((await t.undone(id).timeout(late)).busy), ['Add one']);
+      }
+      expect(app.takenBack, 1);
+      gate.complete();
+      expect(_names((await t.undone(id).timeout(late)).undone), ['Add one']);
+      expect([app.takenBack, app.count], [1, 0]);
+    });
+  });
 }
 
 _Step _lesson(String name, [String more = '']) => (
@@ -6967,6 +7331,30 @@ class _Journal implements ToolUndo, UndoRecord {
   void settle(UndoMade how) {}
 }
 
+/// A store that stamps a file with a time of its own, as one over a storage port does: what the
+/// file system answered a write with is not the time that is kept.
+class _Stamping extends MemoryVfsStore {
+  _Stamping(this.putMs);
+  final int putMs;
+  var _at = 0;
+
+  @override
+  Future<void> put(String key, VirtualFile file) async {
+    if (putMs > 0) await Future<void>.delayed(Duration(milliseconds: putMs));
+    await super.put(
+      key,
+      VirtualFile(
+        path: file.path,
+        content: file.content,
+        encoding: file.encoding,
+        mimeType: file.mimeType,
+        size: file.size,
+        updatedAt: _at += 7,
+      ),
+    );
+  }
+}
+
 /// A store that takes a write and never answers, once told to.
 class _StuckFiles extends MemoryVfsStore {
   bool stuck = false;
@@ -7139,4 +7527,23 @@ class _SayingStore extends _SilentStore implements RemovesOnlyWhatItSaved {
 
   @override
   final bool removesOnlyWhatItSaved;
+}
+
+/// A view of a file system whose paths are all inside [folder], and read back without it.
+class _Stripping extends _InFolder {
+  _Stripping(super.store, super.folder, [super.now]);
+
+  @override
+  Future<VirtualFile?> read(String path) async {
+    final file = await super.read(path);
+    if (file == null) return null;
+    return VirtualFile(
+      path: path,
+      content: file.content,
+      encoding: file.encoding,
+      mimeType: file.mimeType,
+      size: file.size,
+      updatedAt: file.updatedAt,
+    );
+  }
 }

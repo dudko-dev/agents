@@ -3,6 +3,10 @@
 ### :tada: Enhancements
 - **Undo what a background task did**: `createTaskBoard({ agent, undo: true })` and `board.undo(id)` put back workspace files (also what `run_js` writes), lessons, app settings (`host-settings`) and your tools marked `withUndo`, the last change first, and report what was changed since (left as it is), what was put back only in part and what cannot be undone. Only what a task did is taken back: a change that failed is not, and what takes a tool that a rule refuses stays and is reported. While a board keeps versions, `settings.undo` of an app action waits at most 10 seconds for another Undo of it and then rejects with `UndoStillBusyError`. A tool approval request and the `tool.approval-requested` event carry `undoable: true` when the call can be undone. A lesson store of your own may say `removesOnlyWhatItSaved: true`; without it a lesson that was new in a task, or forgotten by it, is not undoable. `createTaskDispatcher({ undo })` adds `task_undo`, which needs the person's own words of the turn (one turn takes back one task unless they ask for several) and obeys the chat's approval mode. Off by default. See [Undoing what a task did](docs/capabilities.md#undoing-what-a-task-did)
 
+### :bug: Fixes
+- Task undo: a run that keeps no versions is not held behind a task's write of a file or a lesson, or a way back, that is only waiting for its turn: it goes first
+- Task undo: what an undo put back is known by what it holds too, so views of one file system that show their folder as the root do not take one another's files for their own
+
 # 1.15.1 / 2027-01-01
 
 ### :bug: Fixes

@@ -291,6 +291,8 @@ export interface AgentLabels {
   /** Something else changed it since: nothing to undo. */
   changeSince: string
   changeNextMessage: string
+  /** "Undo" did not run: another "Undo" of the action is still running. It may be pressed again. */
+  changeBusy: string
 
   // ── a site the assistant asks to read (`ApprovalView.site`) ───────────────
   siteLead: string
@@ -1236,6 +1238,7 @@ export const defaultLabels: AgentLabels = {
   changeDone: 'Done',
   changeSince: 'Changed again since',
   changeNextMessage: 'Applies from your next message',
+  changeBusy: 'Still busy, try again in a moment',
   siteLead: 'The assistant wants to read a site',
   siteOnce: 'Once',
   siteAlways: 'Always',

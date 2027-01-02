@@ -364,6 +364,7 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Ruwasqaña',
   changeSince: 'Chaymantapacha musuqmanta tikrasqa',
   changeNextMessage: 'Qatiq willakuyniykimanta hap’in',
+  changeBusy: 'Hinallaraqmi ruwachkan, huk ratomanta yapamanta ruray',
   siteLead: 'Yanapaqqa huk sitio webta ñawinchayta munan',
   siteOnce: 'Huk kutilla',
   siteAlways: 'Sapa kuti',

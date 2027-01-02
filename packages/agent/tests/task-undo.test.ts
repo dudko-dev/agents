@@ -192,18 +192,24 @@ test('guard: one that gave up its turn is waited behind by nobody', async () => 
   assert.deepEqual(ran, ['during', 'after'])
 })
 
-test('guard: a stop that lets a later change go does not get it made when it is its own', async () => {
-  const turns = createTurns()
-  const ran: string[] = []
-  const log = (what: string) => async () => void ran.push(what)
-  void turns('k', () => new Promise<void>(() => {}), false)
-  const stop = new AbortController()
-  const first = turns('k', log('first'), true, stop.signal)
-  const second = turns('k', log('second'), false, stop.signal)
-  stop.abort(new Error('stopped'))
-  await assert.rejects(first, /stopped/)
-  await assert.rejects(second, /stopped/)
-  assert.deepEqual(ran, [])
+test('guard: a stop that reaches two waiting changes makes neither', async () => {
+  // Behind a change that goes: two kept ones, or two that nobody records behind a kept one.
+  for (const [going, waiting] of [
+    [false, true],
+    [true, false],
+  ]) {
+    const turns = createTurns()
+    const ran: string[] = []
+    const log = (what: string) => async () => void ran.push(what)
+    void turns('k', () => new Promise<void>(() => {}), going)
+    const stop = new AbortController()
+    const first = turns('k', log('first'), waiting, stop.signal)
+    const second = turns('k', log('second'), waiting, stop.signal)
+    stop.abort(new Error('stopped'))
+    await assert.rejects(first, /stopped/)
+    await assert.rejects(second, /stopped/)
+    assert.deepEqual(ran, [])
+  }
 })
 
 test('guard: one that is already stopped does not wait for its turn', async () => {
@@ -214,7 +220,7 @@ test('guard: one that is already stopped does not wait for its turn', async () =
   await assert.rejects(soon(turns('k', async () => {}, true, stop.signal)), /stopped/)
 })
 
-test('turns: a kept change waits for all before it, and they start in the order they came', async () => {
+test('turns: kept changes go in their order, and only one with its turn is waited behind', async () => {
   const turns = createTurns()
   const ran: string[] = []
   const ends: (() => void)[] = []
@@ -229,19 +235,23 @@ test('turns: a kept change waits for all before it, and they start in the order 
   }
   const all = [
     turns('k', held('a'), false),
+    turns('k', held('first'), true),
     turns('k', held('b'), false),
-    turns('k', held('kept'), true),
-    turns('k', held('c'), false),
-    turns('k', held('d'), false),
+    turns('k', held('second'), true),
   ]
-  assert.deepEqual(ran, ['a', 'b'])
-  await step(1)
+  // Nobody is held behind a kept one that is only waiting.
   assert.deepEqual(ran, ['a', 'b'])
   await step(0)
-  assert.deepEqual(ran, ['a', 'b', 'kept'])
+  assert.deepEqual(ran, ['a', 'b'])
+  await step(1)
+  assert.deepEqual(ran, ['a', 'b', 'first'])
+  all.push(turns('k', held('c'), false))
+  assert.deepEqual(ran, ['a', 'b', 'first'])
+  // The one still waiting came before `c`, which goes ahead of it all the same.
   await step(2)
-  assert.deepEqual(ran, ['a', 'b', 'kept', 'c', 'd'])
-  ends[3]()
+  assert.deepEqual(ran, ['a', 'b', 'first', 'c'])
+  await step(3)
+  assert.deepEqual(ran, ['a', 'b', 'first', 'c', 'second'])
   ends[4]()
   await Promise.all(all)
 })
@@ -1450,6 +1460,35 @@ const rewriting = async (
       await fn(board, id)
     },
   )
+
+test('guard: a version put back twice is still every version it was', async () => {
+  const store = new MemorySkillStore()
+  const says = async () => (await store.list())[0].content.trim().slice(LESSON.length + 1)
+  await store.save(elsewhere(5))
+  await withLlm(
+    (req) => {
+      const version = /write (v\d)/.exec(userOf(req))?.[1]
+      const args = { name: 'one', description: 'By a task', instructions: `${LESSON} ${version}` }
+      return inTurn([['save_skill', args]])(req)
+    },
+    async ({ llm, open }) => {
+      const agent = await open(config(llm.baseURL, { planning: false, learning: { store } }))
+      const board = createTaskBoard({ agent, undo: true })
+      const task = async (version: string) => {
+        const { id } = board.start(`write ${version}`, { title: version })
+        await board.wait(id)
+        return id
+      }
+      const undone = async (id: string) => names((await board.undo(id))?.undone ?? [])
+      const first = await task('v1')
+      assert.deepEqual(await undone(await task('v2')), ['one'])
+      assert.deepEqual(await undone(await task('v3')), ['one'])
+      assert.equal(await says(), 'v1')
+      assert.deepEqual(await undone(first), ['one'])
+      assert.equal(await says(), 'In another tab.')
+    },
+  )
+})
 
 test('guard: an undo goes back to what the store held, not to what the agent last read', async () => {
   const store = new MemorySkillStore()

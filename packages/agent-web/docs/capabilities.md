@@ -3109,13 +3109,14 @@ object to one workspace for its life**: a store that follows whatever project is
 undo write one project's text into another's, and the library cannot see it.
 
 Known as two, a file changed through both is still put back or left by what it holds, but is listed
-once for each, and changes through the two do not wait for each other. A version that was put back is
-known to both where they keep the file in one place - the same key in one store object, or in one
-database of the unchanged `IndexedDBVfsStore`, as the views or wrappers of a file system made for each
-run do - so tasks one on top of the other are undone through either. Two store objects of yours over one
-backend are two workspaces for undo: what one put back is not taken for the other's, which may then be
-`changed`. Where two files of one name go differently
-and may be one - their database or memory store and their namespace are the same, or not known - the
+once for each, and changes through the two do not wait for each other. A version that was put back
+is known to both where they keep the file in one place - the same key in one store object, or in one
+database of the unchanged `IndexedDBVfsStore`, as the views of one file system made for each run do
+(`Object.create`, a proxy, a subclass) - so tasks one on top of the other are undone through either.
+An object of your own that only calls another's `read`, `write` and `delete` shares no such memory.
+Two store objects of yours over one backend are two workspaces for undo: what one put back is not
+taken for the other's, which may then be `changed`. Where two files of one name go differently and
+may be one - their database or memory store and their namespace are the same, or not known - the
 report says `partly`, never that the path is as before. Two databases, two memory stores and two
 namespaces are told of apart.
 
@@ -3142,6 +3143,17 @@ without starting it again. The card's Undo (`settings.undo`) waits at most 10 se
 of the same action and then rejects with `UndoStillBusyError` (from `@dudko.dev/agent-web/host-settings`),
 having taken nothing back: ask again. A `save_skill`, `forget_skill`, file write, deletion or setting
 change that had to take turns with an undo is not made if its run was stopped meanwhile.
+
+**Who waits for whom.** A task's write of a file or a lesson, and a way back, starts once nothing
+else is writing that thing, and these go in the order they came. A run that keeps no versions waits
+only for one of them that is at work, never for one still waiting its turn: it goes first, and the
+waiting one comes after it. Once a board keeps versions, the writes of one setting go one at a time in
+the order they came, whoever makes them. One that never returns keeps its turn: where it is a task's
+write or a way back, later writes of that file or lesson, by any run, wait as long as that takes;
+where it is a write of a setting, the later ones of that setting do. A write that never returns of a
+run that keeps no versions holds an undo (`busy`) and the task writes of that file or lesson. Of a
+file it also holds the later `fs_write` calls of that path through the same file tools, which write
+one path one call at a time, with or without `undo`. Other files, lessons and settings are not held.
 
 `board.undo` asks nobody: ask the person first, and give it the plan you showed
 (`board.undo(id, board.undoable(id))`), so that nothing written after that is taken back unseen. It

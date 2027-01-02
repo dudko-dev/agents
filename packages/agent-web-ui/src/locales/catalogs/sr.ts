@@ -363,6 +363,7 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Готово',
   changeSince: 'Од тада поново промењено',
   changeNextMessage: 'Важи од ваше следеће поруке',
+  changeBusy: 'Још увек је заузето, покушајте поново за који тренутак',
   siteLead: 'Асистент жели да прочита сајт',
   siteOnce: 'Једном',
   siteAlways: 'Увек',

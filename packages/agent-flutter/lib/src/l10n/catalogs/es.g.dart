@@ -387,6 +387,7 @@ const Map<String, Object> catalogEs = {
   'changeDone': 'Hecho',
   'changeSince': 'Se ha vuelto a cambiar desde entonces',
   'changeNextMessage': 'Se aplica desde tu próximo mensaje',
+  'changeBusy': 'Sigue ocupado, inténtalo de nuevo en un momento',
   'siteLead': 'El asistente quiere leer un sitio web',
   'siteOnce': 'Una vez',
   'siteAlways': 'Siempre',
