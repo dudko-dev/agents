@@ -4548,17 +4548,21 @@ void main() {
         return (one, t);
       }
 
-      // What one of them put back, the other does not know as its own: it is left, and it is said.
-      test("guard: $how: a version the other put back is not taken for the task's", () async {
+      // Each knows what the other put back only where both keep the file in one store object.
+      // Apart, what one of them put back is not the other's own: it is left, and it is said.
+      final apart = how == 'two stores over one backend';
+      test('guard: $how: what the other put back, within one task', () async {
         final (one, t) = await setUpBoth();
         final id = await t.run([_write('/a.md', 'v1'), docs('v2')]);
         await _pause(5);
         final report = await t.undone(id);
-        expect((await one.read('/a.md'))?.content, 'v1');
-        expect([report.undone, report.already, report.changed].map(_names), everyElement(isEmpty));
-        expect(_names(report.partly), ['/a.md']);
+        expect((await one.read('/a.md'))?.content, apart ? 'v1' : 'v0');
+        expect([report.already, report.changed].map(_names), everyElement(isEmpty));
+        // Two workspaces still: where both were put back, each is told of.
+        expect(_names(report.undone), apart ? <String>[] : ['/a.md', '/a.md']);
+        expect(_names(report.partly), apart ? ['/a.md'] : <String>[]);
         expect(renderTaskUndo(report), isNot(contains('As before the task')));
-        expect(renderTaskUndo(report), isNot(contains('Put back as before')));
+        if (apart) expect(renderTaskUndo(report), isNot(contains('Put back as before')));
       });
 
       test("guard: $how: nothing is said to be put back where the person's text came", () async {
@@ -4597,7 +4601,7 @@ void main() {
         expect(renderTaskUndo(report), isNot(contains('Put back as before')));
       });
 
-      test("guard: $how: what undoing a later task put back is not the earlier one's", () async {
+      test('guard: $how: what undoing a later task put back, to the earlier one', () async {
         final (one, t) = await setUpBoth();
         final third = await t.run([_write('/a.md', 'A'), _write('/b.md', 'made')]);
         final fourth = await t.run([
@@ -4609,9 +4613,10 @@ void main() {
         expect(_names(early.changed), ['/b.md', '/a.md']);
         await _pause(5);
         await t.undone(fourth);
-        expect(_names((await t.undone(third)).changed), ['/b.md', '/a.md']);
-        expect((await one.read('/a.md'))?.content, 'A');
-        expect((await one.read('/b.md'))?.content, 'made');
+        final after = await t.undone(third);
+        expect(_names(apart ? after.changed : after.undone), ['/b.md', '/a.md']);
+        expect((await one.read('/a.md'))?.content, apart ? 'A' : 'v0');
+        expect((await one.read('/b.md'))?.content, apart ? 'made' : null);
       });
     }
 
@@ -4802,24 +4807,42 @@ void main() {
       expect((await one.read('/a.md'))?.content, 'theirs');
     });
 
-    test('guard: a version put back in one workspace says nothing of another', () async {
-      var now = 1000;
-      final one = VirtualFileSystem(now: () => now);
-      final two = VirtualFileSystem(now: () => now);
-      final t = await _setUp(fileTools: false, tools: both(one, two));
-      await one.write('/a.md', 'v0');
-      await two.write('/a.md', 'of the second');
-      // Written in the same millisecond as the first workspace's earlier version.
-      final inSecond = await t.run([docs('same')]);
-      now = 2000;
-      final inFirst = await t.run([_write('/a.md', 'v1')]);
-      now = 3000;
-      expect(_names((await t.undone(inFirst)).undone), ['/a.md']);
-      // The person writes the same words, as the first workspace's version is put back.
-      await two.write('/a.md', 'same');
-      expect(_names((await t.undone(inSecond)).changed), ['/a.md']);
-      expect((await two.read('/a.md'))?.content, 'same');
-    });
+    final apartViews =
+        <String, (VirtualFileSystem, VirtualFileSystem) Function(int Function() now)>{
+          'two memory stores': (now) => (VirtualFileSystem(now: now), VirtualFileSystem(now: now)),
+          'two namespaces of one store': (now) {
+            final store = MemoryVfsStore();
+            return (
+              VirtualFileSystem(store: store, namespace: 'one', now: now),
+              VirtualFileSystem(store: store, namespace: 'two', now: now),
+            );
+          },
+          'two folders of one store': (now) {
+            final store = MemoryVfsStore();
+            return (_InFolder(store, '/x', now), _InFolder(store, '/y', now));
+          },
+          "file systems of the host's own": (now) =>
+              (_OwnSystem(VirtualFileSystem(now: now)), _OwnSystem(VirtualFileSystem(now: now))),
+        };
+    for (final MapEntry(key: how, value: make) in apartViews.entries) {
+      test('guard: $how: a version put back in one says nothing of the other', () async {
+        var now = 1000;
+        final (one, two) = make(() => now);
+        final t = await _setUp(fileTools: false, tools: both(one, two));
+        await one.write('/a.md', 'v0');
+        await two.write('/a.md', 'of the second');
+        // Written in the same millisecond as the first one's earlier version.
+        final inSecond = await t.run([docs('same')]);
+        now = 2000;
+        final inFirst = await t.run([_write('/a.md', 'v1')]);
+        now = 3000;
+        expect(_names((await t.undone(inFirst)).undone), ['/a.md']);
+        // The person writes the same words, as the first one's version is put back.
+        await two.write('/a.md', 'same');
+        expect(_names((await t.undone(inSecond)).changed), ['/a.md']);
+        expect((await two.read('/a.md'))?.content, 'same');
+      });
+    }
 
     for (final (how, make) in [
       ('two memory stores', () => (VirtualFileSystem(), VirtualFileSystem())),
@@ -4916,6 +4939,98 @@ void main() {
       expect(report.already, isEmpty);
       expect(_names(report.changed), ['/c.md']);
       expect(renderTaskUndo(report), isNot(contains('As before the task')));
+    });
+
+    for (final how in ['failed', 'still being changed', 'refused']) {
+      test('guard: "as before" is not final while a newer step of the thing has $how', () async {
+        var blocked = true;
+        var asked = 0;
+        final never = Completer<UndoOutcome>();
+        final t = await _setUp(
+          undo: const TaskUndoOptions(waitMs: 50),
+          tools: {
+            'host_file': _undoable((input, options) {
+              final n = (input as Map)['n'] as int;
+              // Two records of what may be one file: told as one, and undone each on its own.
+              toolUndoOf(options)!.record(
+                UndoableChange(
+                  kind: 'file',
+                  name: '/a.md',
+                  key: 'record $n',
+                  workspace: const UndoWorkspace(),
+                  inverse: n == 2 && how == 'refused' ? 'other_tool' : null,
+                  size: 1,
+                  undo: (_) {
+                    if (n == 1) {
+                      asked++;
+                      return UndoOutcome.already;
+                    }
+                    if (blocked && how == 'failed') throw StateError('no');
+                    return blocked ? never.future : UndoOutcome.undone;
+                  },
+                ),
+              );
+              return 'done';
+            }),
+          },
+        );
+        final id = await t.run([
+          ('host_file', {'n': 1}),
+          ('host_file', {'n': 2}),
+        ]);
+        bool denies(String tool) => blocked && how == 'refused' && tool == 'other_tool';
+        final first = (await t.tasks.undo(id, null, denies))!;
+        expect(first.already, isEmpty);
+        expect(
+          _names(switch (how) {
+            'failed' => first.failed,
+            'refused' => first.denied,
+            _ => first.busy,
+          }),
+          ['/a.md'],
+        );
+        // The earlier step was not given up as done: asked again.
+        final before = asked;
+        blocked = false;
+        if (how == 'still being changed') never.complete(UndoOutcome.undone);
+        await _pause();
+        await t.tasks.undo(id, null, denies);
+        expect(asked, before + 1);
+      });
+    }
+
+    test('two objects over one store: tasks one on top of the other are each put back', () async {
+      var now = 1000;
+      final store = MemoryVfsStore();
+      final one = _Vfs(store: store, now: () => now);
+      final two = _Vfs(store: store, now: () => now);
+      final t = await _setUp(fileTools: false, tools: both(one, two));
+      await one.write('/a.md', 'v0');
+      now = 2000;
+      final first = await t.run([_write('/a.md', 'v1')]);
+      now = 3000;
+      final second = await t.run([docs('v2')]);
+      now = 4000;
+      expect(_names((await t.undone(second)).undone), ['/a.md']);
+      now = 5000;
+      expect(_names((await t.undone(first)).undone), ['/a.md']);
+      expect((await one.read('/a.md'))?.content, 'v0');
+    });
+
+    test('two objects over one store: one task through both leaves the file as it was', () async {
+      var now = 1000;
+      final store = MemoryVfsStore();
+      final one = _Vfs(store: store, now: () => now);
+      final two = _Vfs(store: store, now: () => now);
+      final t = await _setUp(fileTools: false, tools: both(one, two));
+      await one.write('/a.md', 'v0');
+      now = 2000;
+      final id = await t.run([_write('/a.md', 'v1'), docs('v0')]);
+      now = 3000;
+      final report = await t.undone(id);
+      expect([report.partly, report.changed].map(_names), everyElement(isEmpty));
+      expect((await one.read('/a.md'))?.content, 'v0');
+      expect(t.tasks.undoable(id)?.items ?? const [], isEmpty);
     });
 
     test("guard: a file a host's tool records with no workspace is not told with one", () async {
@@ -5429,6 +5544,24 @@ void main() {
       await a.tasks.wait(hung);
     });
 
+    test('guard: a lesson way back that gave up waiting is not made later', () async {
+      final store = _HeldStore();
+      final b = await lessons(store);
+      final one = await b.run([_lesson('tip', 'first')]);
+      final a = await lessons(store, undo: false);
+      final gate = store.holdNext();
+      final hung = a.start([_lesson('tip', 'hung')]);
+      await store.held.future;
+      expect(_names((await b.undone(one).timeout(late)).busy), ['tip']);
+      // The save in the way fails: the lesson is as the task left it, and stays so.
+      gate.completeError(StateError('no'));
+      await a.tasks.wait(hung);
+      await _pause(20);
+      expect(store.list().single.content, endsWith('first'));
+      expect(_names((await b.undone(one)).undone), ['tip']);
+      expect(store.list(), isEmpty);
+    });
+
     /// Holds the write of `stuck` to `/a.md` until the returned completer is completed.
     Future<(Completer<void>, Completer<void>)> stuckWrite(_Vfs vfs) async {
       final gate = Completer<void>();
@@ -5455,6 +5588,23 @@ void main() {
       expect(await b.text('/a.md'), 'third');
       gate.complete();
       await a.tasks.wait(hung);
+    });
+
+    test('guard: a way back that gave up waiting for its turn is not made later', () async {
+      final b = await _setUp(undo: short);
+      await b.vfs.write('/a.md', 'old');
+      final one = await b.run([_write('/a.md', 'new')]);
+      final a = await _setUp(undo: false, vfs: b.vfs);
+      final (gate, reached) = await stuckWrite(b.vfs);
+      final hung = a.start([_write('/a.md', 'stuck')]);
+      await reached.future;
+      expect(_names((await b.undone(one).timeout(late)).busy), ['/a.md']);
+      // The write in the way fails: the file is as the task left it, and stays so.
+      gate.completeError(StateError('no'));
+      await a.tasks.wait(hung);
+      await _pause(20);
+      expect(await b.text('/a.md'), 'new');
+      expect(_names((await b.undone(one)).undone), ['/a.md']);
     });
 
     test('guard: a task stopped while it waited for a turn holds up nobody else', () async {
@@ -5574,24 +5724,139 @@ void main() {
       final failed = expectLater(c, throwsStateError);
       final later = [change('d', recorded: true), change('e')];
       await _pause();
-      expect(began, ['a', 'b']);
+      // Neither recorded one has its turn, so what nobody records goes.
+      expect(began, ['a', 'b', 'c', 'e']);
       stop.abort();
       await gone;
       await _pause();
-      // `c` waited only for the one that left; `d` still waits for `a`, `b` and `c`.
-      expect(began, ['a', 'b', 'c']);
+      // `d` still waits for `a`, `b`, `c` and `e`.
+      expect(began, ['a', 'b', 'c', 'e']);
       await end('b');
       // One that fails has left too.
       gates['c']!.completeError(StateError('failed'));
       await failed;
-      await _pause();
-      expect(began, ['a', 'b', 'c']);
       await end('a');
-      expect(began, ['a', 'b', 'c', 'd']);
-      await end('d');
-      expect(began, ['a', 'b', 'c', 'd', 'e']);
+      expect(began, ['a', 'b', 'c', 'e']);
       await end('e');
+      expect(began, ['a', 'b', 'c', 'e', 'd']);
+      await end('d');
       await Future.wait([...first, ...later]);
+    });
+
+    test('guard: a waiter that leaves sends nothing alongside the one with its turn', () async {
+      final turns = RecordedTurns();
+      final began = <String>[];
+      final gates = <String, Completer<void>>{};
+      Future<void> change(String name, {bool recorded = false, AbortSignal? stop}) =>
+          turns.run('k', recorded, () {
+            began.add(name);
+            return (gates[name] = Completer<void>()).future;
+          }, stop);
+      Future<void> end(String name) async {
+        gates[name]!.complete();
+        await _pause();
+      }
+
+      final stop = AbortController();
+      final all = [change('undo', recorded: true), change('write')];
+      final gone = expectLater(
+        change('gone', recorded: true, stop: stop.signal),
+        throwsA(isA<AbortError>()),
+      );
+      await _pause();
+      expect(began, ['undo']);
+      stop.abort();
+      await gone;
+      await _pause();
+      expect(began, ['undo']);
+      await end('undo');
+      expect(began, ['undo', 'write']);
+      await end('write');
+      await Future.wait(all);
+    });
+
+    test(
+      'guard: what nobody records waits for a recorded one with its turn, and no other',
+      () async {
+        final turns = RecordedTurns();
+        final began = <String>[];
+        final gates = <String, Completer<void>>{};
+        Future<void> change(String name, {bool recorded = false}) => turns.run('k', recorded, () {
+          began.add(name);
+          return (gates[name] = Completer<void>()).future;
+        });
+        Future<void> end(String name) async {
+          gates[name]!.complete();
+          await _pause();
+        }
+
+        final all = [
+          change('one', recorded: true),
+          change('two', recorded: true),
+          change('three'),
+          change('four'),
+          change('last', recorded: true),
+        ];
+        await _pause();
+        expect(began, ['one']);
+        // `one` is over: what nobody records goes, and `two` waits for all of it.
+        await end('one');
+        expect(began, ['one', 'three', 'four']);
+        await end('three');
+        expect(began, ['one', 'three', 'four']);
+        await end('four');
+        expect(began, ['one', 'three', 'four', 'two']);
+        final after = change('five');
+        await _pause();
+        expect(began, ['one', 'three', 'four', 'two']);
+        await end('two');
+        // The one still waiting came before `five`, which went ahead of it.
+        expect(began, ['one', 'three', 'four', 'two', 'five']);
+        await end('five');
+        await end('last');
+        await Future.wait([...all, after]);
+      },
+    );
+
+    test('guard: a write of a run without undo is not held behind an undo with no turn', () async {
+      final b = await _setUp(undo: const TaskUndoOptions(waitMs: 2000));
+      await b.vfs.write('/a.md', 'old');
+      final one = await b.run([_write('/a.md', 'new')]);
+      final a = await _setUp(undo: false, vfs: b.vfs);
+      final (gate, reached) = await stuckWrite(b.vfs);
+      final hung = a.start([_write('/a.md', 'stuck')]);
+      await reached.future;
+      var answered = false;
+      final undoing = b.undone(one).whenComplete(() => answered = true);
+      await _pause(20);
+      final c = await _setUp(undo: false, vfs: b.vfs);
+      await c.run([_write('/a.md', 'third')]).timeout(late);
+      expect(answered, isFalse);
+      expect(await b.text('/a.md'), 'third');
+      // The undo still waits for both, and then finds the file another's.
+      gate.complete();
+      await a.tasks.wait(hung);
+      expect(_names((await undoing).changed), ['/a.md']);
+      expect(await b.text('/a.md'), 'stuck');
+    });
+
+    test("guard: an action the card's Undo took while a task's undo waited is left", () async {
+      final app = _Counter();
+      final (_, toolApproval) = _asking();
+      final t = await _setUp(tools: app.settings.tools, toolApproval: toolApproval);
+      final one = await t.run([_act('add')]);
+      final card = app.settings.changeOf('run_app_action', _outputs(t, 'run_app_action').last)!;
+      // The person does it again by hand before the card's taking back returns.
+      app.afterTakeBack = () => app.count++;
+      final gate = app.gate = Completer<void>();
+      final clicked = app.settings.undo(card);
+      await app.reached.future;
+      final undoing = t.undone(one);
+      await _pause(20);
+      gate.complete();
+      expect(await clicked, HostUndoResult.undone);
+      expect(_names((await undoing).changed), ['Add one']);
+      expect([app.takenBack, app.count], [1, 1]);
     });
 
     /// A host's tool whose change is put back by [way].
@@ -6439,11 +6704,12 @@ void main() {
       });
       final all = [change(1), change(2), change(3, recorded: true), change(4)];
       await _pause(10);
-      // The recorded one waits for those before it; what comes after it waits for it.
-      expect(began, [1, 2]);
+      // The recorded one waits for those before it; what nobody records does not wait for it
+      // while it has no turn, and it waits for that one too.
+      expect(began, [1, 2, 4]);
       release.complete();
       await Future.wait(all);
-      expect(began, [1, 2, 3, 4]);
+      expect(began, [1, 2, 4, 3]);
     });
 
     test("guard: the person's own undos run as they always did", () async {
@@ -6668,7 +6934,7 @@ class _Over implements VfsStore {
 
 /// A view of a file system whose paths are all inside [folder].
 class _InFolder extends VirtualFileSystem {
-  _InFolder(VfsStore store, this.folder) : super(store: store);
+  _InFolder(VfsStore store, this.folder, [int Function()? now]) : super(store: store, now: now);
   final String folder;
 
   @override
@@ -6826,6 +7092,7 @@ class _HeldStore implements SkillStore, RemovesOnlyWhatItSaved {
 class _Counter {
   var count = 0;
   var takenBack = 0;
+  void Function()? afterTakeBack;
   Completer<void>? gate;
   final reached = Completer<void>();
 
@@ -6847,6 +7114,7 @@ class _Counter {
                 await gate!.future;
               }
               count--;
+              if (takenBack == 1) afterTakeBack?.call();
             },
           ),
         ),

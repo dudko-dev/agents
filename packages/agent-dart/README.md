@@ -885,11 +885,14 @@ before the first, compared with what the task left last.
 one workspace only where that is certain: both `VirtualFileSystem` itself, no class extending it,
 over one store object and namespace. Every other one is a workspace of its own, so no text of one
 lands in another (keep one object to one workspace for its life). Where two of those hold one file
-all the same, each knows only what it wrote: a version the other put back is not taken for the
-task's, so a change from before that is left and reported as `changed` - or as `partly`, where the
-same task changed the file through both and one step did go back. Two files of one path that cannot
-be one - in two `MemoryVfsStore`s, or in two namespaces - are each told of on their own. Changes and
-undos of one file run one at a time: one path in one workspace.
+all the same, they are still told of as two. Over one store object - two file systems of a class of
+your own, or views of one store - what an undo put back through one is known to the other, so tasks
+on top of each other are each put back. Over two store objects each knows only what it wrote: a
+version the other put back is not taken for the task's, so a change from before that is left and
+reported as `changed` - or as `partly`, where the same task changed the file through both and one
+step did go back. Two files of one path that cannot be one - in two `MemoryVfsStore`s, or in two
+namespaces - are each told of on their own. Changes and undos of one file run one at a time: one
+path in one workspace.
 
 A lesson has a turn too: while a task keeps versions, `save_skill`, `forget_skill`,
 `forgetSkill` and an undo of one lesson - one name in one store object, or in one folder of a
@@ -912,8 +915,10 @@ starting it again. What has given up holds nobody else up. `HostSettings.undo` w
 `waitMs` for an action already being taken back, then throws `UndoStillBusyError` and runs nothing;
 an app's `undo.run`, once begun, is not timed there.
 
-A write of a run that is behind a task's write, or behind a way back at work, waits as long as that
-takes. A call waiting for its turn when its run is stopped leaves at once and changes nothing. In a
+An undo, or a task's write, that is still waiting for its turn holds back no file or lesson write of
+a run that keeps no versions: that one goes first, and the undo then finds it and leaves it. (Writes
+of one setting are made one at a time, in the order they came.) A write of a run that is behind a
+task's write, or behind a way back at work, waits as long as that takes. A call waiting for its turn when its run is stopped leaves at once and changes nothing. In a
 run that keeps no versions, a write that was only behind another write of the same path by the same
 file tools, with no turn to wait for, is made as without `undo`.
 
@@ -925,7 +930,8 @@ in it when it had something to write, over the latest write that had returned. I
 of a task. While a task keeps versions, a
 write of a setting and a task's undo of it run one after the other, and an app action's `undo.run` is
 not run twice at once: an Undo under the answer pressed while the task's undo takes the action back
-(or the other way round) waits, and then finds it taken back - or, after `waitMs`, says that it is
+(or the other way round) waits - the task's undo asks again, right before it writes, whether the
+change in force is still its own - and then finds it taken back - or, after `waitMs`, says that it is
 still busy and runs nothing. The person picking that same value again in the app looks no different,
 so it is taken back with the task.
 
@@ -1224,6 +1230,11 @@ Every feature of the browser core is here, or has an analogue below.
   task left is `changed`, also where it reads as it did before the task (the browser core says
   `already` there). And two file systems are one only where both are `VirtualFileSystem` itself (the
   browser core also takes a subclass that changes none of `read`, `write`, `delete` and `key`).
+- **A write no journal keeps never waits behind an undo that has not started**: a file or lesson
+  write of a run that keeps no versions goes ahead of an undo, or of a task's write, that is still
+  waiting for its turn (the browser core holds it there until that one is done or gives up). So
+  writes of one file that never let up can keep an undo, or a task's write, of that file waiting
+  (an undo gives up and says `busy`).
 - **Undo keeps a digest of what a change left**, not its text, for a file and a lesson: only the
   version before takes room under `maxTaskChars` and `maxChars`.
 - **`plan.thought-delta`** is not emitted: the Node core streams the planner's `thought` from its

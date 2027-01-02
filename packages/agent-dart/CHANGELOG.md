@@ -24,7 +24,8 @@
   `waitMs` at most for another change of the same thing, or for its own way back (which is given a
   signal, `gaveUp`, and is not started twice), and then reports the thing `busy`
   (`TaskUndoReport.askAgain` where part of it did go back); `HostSettings.undo` throws
-  `UndoStillBusyError` for an action another Undo is still taking back. With the option off nothing changes: no journal, no tool, the same
+  `UndoStillBusyError` for an action another Undo is still taking back. A file or lesson write of
+  a run that keeps no versions is not held behind an undo still waiting for its turn. With the option off nothing changes: no journal, no tool, the same
   prompts.
 
 ## 0.3.6

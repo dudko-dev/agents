@@ -372,19 +372,22 @@ class _Turn {
 }
 
 /// Changes of one thing, one after the other where one of them is recorded: a recorded one (a
-/// task's change, or an undo) waits for every change of the thing that began before it, and any
-/// other waits for the recorded ones. Where nothing is recorded - no board with undo - nothing
-/// waits for anything.
+/// task's change, or an undo) waits for every change of the thing before it, and any other waits for
+/// a recorded one that has its turn. Where nothing is recorded - no board with undo - nothing waits
+/// for anything.
 class RecordedTurns {
   final _queues = <String, List<_Turn>>{};
 
   /// [change] in its turn. One that [stop] aborts while it waits leaves at once with the signal's
-  /// reason: it is never made, and nobody waits behind it.
+  /// reason: it is never made, and nobody waits behind it. What nobody records is never held behind
+  /// a recorded one still waiting for its turn: it goes before that one, which waits for it too.
   Future<T> run<T>(String key, bool recorded, Future<T> Function() change, [AbortSignal? stop]) {
     final queue = _queues[key] ??= [];
-    final waits = recorded ? queue.isNotEmpty : queue.any((turn) => turn.recorded);
+    // A recorded one that is first has its turn; any further on is still waiting for it.
+    final waits = recorded ? queue.isNotEmpty : queue.isNotEmpty && queue.first.recorded;
     final turn = _Turn(recorded);
-    queue.add(turn);
+    final waiting = recorded ? -1 : queue.indexWhere((other) => other.recorded, 1);
+    queue.insert(waiting < 0 ? queue.length : waiting, turn);
     final out = waits
         ? _turnOrStop(turn.may.future, stop).then((_) => change())
         : Future.sync(change);
@@ -823,6 +826,12 @@ class UndoDesk {
         how = null;
       }
       j.putting = null;
+      // Not final either while another step of what may be the same thing is still to go, which
+      // may change it: this one keeps its version and says nothing, the other one does.
+      if (how == UndoOutcome.already &&
+          [busy, failed, denied].any((items) => _among(items, change.item))) {
+        continue;
+      }
       (switch (how) {
         UndoOutcome.undone => undone,
         UndoOutcome.already => already,

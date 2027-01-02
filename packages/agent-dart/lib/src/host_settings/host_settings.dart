@@ -541,34 +541,42 @@ class HostSettings {
     // It writes over the newest write that had returned: one still on its way is not this one's,
     // nor is one made while this waits. Picked now, taken out by its number.
     final over = _inForce[key]?.reversed.where((w) => !_onItsWay.contains(w)).firstOrNull;
-    final (how, wrote) = await _takeBack(change);
-    // What was written back is no longer in force for a task either; nothing written, nothing is:
-    // the one in force may be another task's.
-    if (wrote) _drop(key, over);
-    return how;
+    return (await _takeBack(change, over)).$1;
   }
 
-  /// What [undo] does; the second of the answer: the app was asked to change something. An app's
-  /// `undo.run` is not to be run twice at once; the value of a setting may be written twice. The
-  /// wait for another one of the action ends with [gaveUp] (a task's undo); without it, after the
-  /// default [TaskUndoOptions.waitMs].
-  Future<(HostUndoResult, bool)> _takeBack(HostChange change, [AbortSignal? gaveUp]) {
-    if (!_journaled || change.kind != 'action') return _takeBackNow(change);
+  /// Take [change] back and, where the app was asked to change something (the second of the
+  /// answer), the write [out] is no longer in force; nothing written, nothing is: the one in force
+  /// may be another task's. An app's `undo.run` is not to be run twice at once; the value of a
+  /// setting may be written twice. The wait for another one of the action ends with [gaveUp] (a
+  /// task's undo); without it, after the default [TaskUndoOptions.waitMs]. [still]: as for
+  /// [_takeBackNow].
+  Future<(HostUndoResult, bool)> _takeBack(
+    HostChange change,
+    int? out, {
+    AbortSignal? gaveUp,
+    bool Function()? still,
+  }) {
     final key = _keyOfChange(change);
-    if (gaveUp != null) {
-      return _takingBack.run(key, true, () => _takeBackNow(change), gaveUp);
+    Future<(HostUndoResult, bool)> take() async {
+      final taken = await _takeBackNow(change, still);
+      // Before the next one's turn: it reads what is in force.
+      if (taken.$2) _drop(key, out);
+      return taken;
     }
+
+    if (!_journaled || change.kind != 'action') return take();
+    if (gaveUp != null) return _takingBack.run(key, true, take, gaveUp);
     final own = AbortController();
     final bound = Timer(
       Duration(milliseconds: const TaskUndoOptions().waitMs),
       () => own.abort(UndoStillBusyError()),
     );
-    return _takingBack
-        .run(key, true, () => _takeBackNow(change), own.signal)
-        .whenComplete(bound.cancel);
+    return _takingBack.run(key, true, take, own.signal).whenComplete(bound.cancel);
   }
 
-  Future<(HostUndoResult, bool)> _takeBackNow(HostChange change) async {
+  /// [still]: asked after the wait for the turn and the read of how things are, right before
+  /// anything is written; no longer true, nothing is.
+  Future<(HostUndoResult, bool)> _takeBackNow(HostChange change, [bool Function()? still]) async {
     switch (await changeState(change)) {
       case HostChangeState.undone:
         return (HostUndoResult.undone, false);
@@ -579,6 +587,7 @@ class HostSettings {
       case HostChangeState.applied:
         break;
     }
+    if (still != null && !still()) return (HostUndoResult.changed, false);
     if (change.kind == 'action') {
       final undo = _action(change.id)?.undo;
       if (undo == null) return (HostUndoResult.unavailable, false);
@@ -975,9 +984,13 @@ HostSettings createHostSettings(
         }
         // Done again since, perhaps with the same value: not this change's to take back.
         if (!latest) return UndoOutcome.changed;
-        final (how, wrote) = await self._takeBack(change, gaveUp);
-        // By its number: the person's own Undo may have taken another out while this waited.
-        if (wrote) held.remove(mine.number);
+        // Asked again at the write: the card's Undo may have taken this one meanwhile.
+        final (how, wrote) = await self._takeBack(
+          change,
+          mine.number,
+          gaveUp: gaveUp,
+          still: () => held.lastOrNull == mine.number,
+        );
         // Found as before by the time of the write: nothing was put back.
         if (how == HostUndoResult.undone && !wrote) return UndoOutcome.already;
         return switch (how) {

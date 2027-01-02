@@ -92,11 +92,15 @@ _Workspace _settle(VirtualFileSystem vfs) {
 /// A number for the workspace of [vfs]: what is told apart by it is never taken for one another.
 int workspaceIdOf(VirtualFileSystem vfs) => _workspaceOf(vfs).id;
 
-/// A version that was put back has a new time: by that time, the times it had before. One for a
-/// thing, held by the changes that go by it and by nothing else, so it goes with their journals.
+/// A version that was put back has a new time: by that time and the path of the record (a view may
+/// read other records than its path says), the times it had before. It only answers whether a text
+/// is one an undo wrote, so it is shared by all that keep the file in one place ([_keptAt]). Held by
+/// the changes that go by it and by nothing else, so it goes with their journals.
 class _PutBack {
-  final at = <int, Set<int>>{};
+  final at = <String, Set<int>>{};
 }
+
+String _versionOf(VirtualFile file) => '${file.updatedAt}\n${file.path}';
 
 final _putBack = <String, WeakReference<_PutBack>>{};
 final _letGo = Finalizer<String>((key) {
@@ -117,6 +121,15 @@ Iterable<String> get putBackMemories => _putBack.keys;
 
 String _keyFor(VirtualFileSystem vfs, String path) => '${_workspaceOf(vfs).id}\n$path';
 
+/// Where [vfs] keeps the file of [path]: its store and the key there. Every object over them shares
+/// it - a view or a class of the host's too - whatever its workspace. Of one with no store to ask:
+/// the file of its workspace.
+String _keptAt(VirtualFileSystem vfs, String path) {
+  final store = fileStoreOf(vfs);
+  if (store == null) return _keyFor(vfs, path);
+  return 'store ${_stores[store] ??= ++_lastId}\n${vfs.namespace}:$path';
+}
+
 Digest _digest(String text) => sha256.convert(utf8.encode(text));
 
 Future<VirtualFile?> _readOrNull(VirtualFileSystem vfs, String path) async {
@@ -131,9 +144,9 @@ Future<void> _restore(VirtualFileSystem vfs, String path, VirtualFile file, _Put
   await vfs.write(path, file.content, mimeType: file.mimeType, encoding: file.encoding);
   final now = await _readOrNull(vfs, path);
   if (now == null) return;
-  memory.at[now.updatedAt] = {
-    ...?memory.at[now.updatedAt],
-    ...?memory.at[file.updatedAt],
+  memory.at[_versionOf(now)] = {
+    ...?memory.at[_versionOf(now)],
+    ...?memory.at[_versionOf(file)],
     file.updatedAt,
   };
 }
@@ -214,7 +227,7 @@ class _FileWay {
     return now != null &&
         at != null &&
         _digest(now.text) == text &&
-        (now.updatedAt == at || (putBack.at[now.updatedAt]?.contains(at) ?? false));
+        (now.updatedAt == at || (putBack.at[_versionOf(now)]?.contains(at) ?? false));
   }
 
   UndoableChange? join(UndoableChange earlier) {
@@ -308,7 +321,7 @@ Future<T> changeFile<T>(
   stop?.throwIfAborted();
   if (before == null && body == null) return change();
   final left = _Left(body == null ? null : _digest(body));
-  final way = _FileWay(vfs, path, before, left, tools, under, _putBackOf(_keyFor(vfs, path)));
+  final way = _FileWay(vfs, path, before, left, tools, under, _putBackOf(_keptAt(vfs, path)));
   final record = undo.record(way.change(), told);
   final T out;
   try {
@@ -349,7 +362,7 @@ Future<bool> canUndoFile(
   // earlier changes of the file. What the change will leave need not be known.
   final left = _Left(op == 'delete' ? null : _digest(''));
   // Only asked about: nothing new is remembered.
-  final memory = _putBack[_keyFor(vfs, path)]?.target ?? _PutBack();
+  final memory = _putBack[_keptAt(vfs, path)]?.target ?? _PutBack();
   final way = _FileWay(vfs, path, before, left, tools, null, memory);
   return room.fits(before?.content.length ?? 0, way.change());
 }
