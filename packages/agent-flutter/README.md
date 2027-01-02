@@ -1022,7 +1022,7 @@ voice.addListener(show);
 final screen = VoiceScreenController(
   state: view,
   options: const VoiceScreenOptions(
-    ways: [VoiceScreenWay(id: 'chain', title: 'Speech to text and a voice', price: r'$0.01 a minute')],
+    ways: [VoiceScreenWay(id: 'chain', title: 'Speech to text and a voice', price: 'Billed by your provider')],
     limits: VoiceScreenLimits(silenceMinutes: 1, maxMinutes: 30),
     warnAutopilot: true,
   ),

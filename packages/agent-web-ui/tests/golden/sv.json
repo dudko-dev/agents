@@ -1223,6 +1223,7 @@
  "voice.title": "Röstsamtal",
  "voice.lead": "Assistenten lyssnar, svarar högt och lyssnar igen. Det som sägs finns kvar i chatten som text; ljudet sparas inte.",
  "voice.ways": "Hur du vill prata",
+ "voice.duplexBilling": "Varje uppkopplad minut debiteras, även tystnad: det kostar mycket mer än ett vanligt livesamtal.",
  "voice.endsBoth([\"Ab «1» x\",\"x\"])": "Det avslutas av sig självt Ab «1» x eller x.",
  "voice.endsOne([\"Ab «1» x\"])": "Det avslutas av sig självt Ab «1» x.",
  "voice.afterSilence([0])": "efter ⟦sv: 0⟧ minuters tystnad",

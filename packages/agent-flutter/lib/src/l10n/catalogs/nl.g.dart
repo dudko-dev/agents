@@ -766,6 +766,8 @@ const Map<String, Object> catalogNl = {
   'voice.lead':
       'De assistent luistert, antwoordt hardop en luistert weer. Wat er gezegd wordt blijft als tekst in de chat; het geluid wordt niet bewaard.',
   'voice.ways': 'Manier van praten',
+  'voice.duplexBilling':
+      'Elke verbonden minuut wordt berekend, ook stilte: het kost veel meer dan een gewoon live gesprek.',
   'voice.endsBoth': 'Het stopt vanzelf {silence} of {time}.',
   'voice.endsOne': 'Het stopt vanzelf {when}.',
   'voice.afterSilence': {'one': 'na {count} minuut stilte', 'other': 'na {count} minuten stilte'},

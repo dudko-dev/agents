@@ -434,14 +434,12 @@ const ca: Catalog = {
   'search.costGoogle':
     'Cada cerca és una crida curta a Gemini amb Google Search. El nivell gratuït de Google permet unes 20 cerques al dia per model i clau; alguns models, i els comptes més nous, no en tenen de gratuïtes.',
   'search.costAnthropic':
-    'Anthropic cobra 10 USD per cada 1.000 cerques. Un administrador del compte pot desactivar la cerca web.',
-  'search.costOpenai':
-    'OpenAI cobra 10 USD per cada 1.000 cerques amb un model de raonament, i 25 USD sense.',
+    'Anthropic cobra cada cerca. Un administrador del compte pot desactivar la cerca web.',
+  'search.costOpenai': 'OpenAI cobra cada cerca.',
   'search.costOpenrouter':
-    'OpenRouter cobra cada cerca dels teus crèdits (uns 0,007 USD amb la cerca d’Exa), també amb un model gratuït.',
-  'search.costKimi': 'Moonshot AI cobra 0,005 USD per cerca.',
-  'search.costQwen':
-    'Model Studio cobra cada cerca: 10 USD per cada 1.000 a Singapur, uns 0,57 USD per cada 1.000 a Pequín.',
+    'OpenRouter cobra cada cerca dels teus crèdits, també amb un model gratuït.',
+  'search.costKimi': 'Moonshot AI cobra cada cerca.',
+  'search.costQwen': 'Model Studio cobra cada cerca.',
   'search.tokens':
     'Els tokens del model de cerca s’hi afegeixen; es compten en el consum de la resposta, les tarifes per cerca no.',
   'search.failed': 'La cerca web no s’ha fet ({model}). {reason} La resposta ha continuat sense.',
@@ -460,7 +458,7 @@ const ca: Catalog = {
   'voice.sttModel': 'Model de veu a text',
   'voice.sttSound':
     'El so va a {provider} amb la vostra clau, només quan feu servir el micròfon o adjunteu una gravació. El que sent el micròfon no es desa en aquest dispositiu.',
-  'voice.sttCostOpenai': 'OpenAI cobra per minut d’àudio: uns $0.0045 (gpt-transcribe).',
+  'voice.sttCostOpenai': 'OpenAI cobra per minut d’àudio.',
   'voice.sttCostGoogle':
     'Google factura l’àudio com a tokens d’entrada del model (uns 25 per segon); una clau gratuïta té un límit diari.',
   'voice.sttCostOpenrouter':
@@ -497,13 +495,10 @@ const ca: Catalog = {
     'El text de la resposta passa pel vostre Cloudflare AI Gateway cada vegada que premeu Escolta.',
   'voice.sttSoundGateway':
     'El so passa pel vostre Cloudflare AI Gateway, només quan feu servir el micròfon o adjunteu una gravació. El que sent el micròfon no es desa en aquest dispositiu.',
-  'voice.sttCostCloudflare':
-    'Workers AI factura per minut d’àudio: uns $0.0005 (whisper-large-v3-turbo).',
-  'voice.ttsCostCloudflare':
-    'Workers AI factura pel text llegit: $0.015 (aura-1) o $0.030 (aura-2) per cada mil caràcters.',
+  'voice.sttCostCloudflare': 'Workers AI factura per minut d’àudio.',
+  'voice.ttsCostCloudflare': 'Workers AI factura pel text llegit.',
   'voice.ttsModel': 'Model de text a veu',
-  'voice.ttsCostOpenai':
-    'OpenAI cobra pel text llegit: uns $0.015 per minut (gpt-4o-mini-tts), $15 per milió de caràcters (tts-1).',
+  'voice.ttsCostOpenai': 'OpenAI cobra pel text llegit.',
   'voice.ttsCostGoogle':
     'Google factura la veu com a tokens de sortida del model; una clau gratuïta té un límit diari.',
   'voice.voice': 'Veu',
@@ -537,8 +532,7 @@ const ca: Catalog = {
   'talk.way': 'Com parlar',
   'talk.wayLive': 'Transmissió de Google AI',
   'talk.wayChain': 'Reconeixement i lectura en veu alta',
-  'talk.price': 'Uns {price} per minut',
-  'talk.priceUnder': 'Menys de {price} per minut',
+  'talk.billed': 'Ho cobra el proveïdor',
   'talk.soundLive':
     'El so es transmet a Google AI amb la vostra clau, i Google respon en veu alta.',
   'talk.soundSent': 'El so s’envia a {provider} amb la vostra clau per escriure’l com a text.',
@@ -1219,7 +1213,8 @@ const ca: Catalog = {
   'ks.semSwitch': 'Canvia i torna a enviar',
   'ks.semCost':
     'Per enviar el que conté ara l’índex: uns {tokens} tokens, uns {cost} al preu de tarifa del proveïdor.',
-  'ks.semCostUnknown': 'Per enviar el que conté ara l’índex: uns {tokens} tokens.',
+  'ks.semCostUnknown':
+    'Per enviar el que conté ara l’índex: uns {tokens} tokens, que cobra el proveïdor.',
   'ks.semProgress': 'Parts de l’índex amb vectors: {embedded} de {chunks}.',
   'ks.semStarting': 'Comença quan hi ha un xat obert.',
   'ks.semBuilding': 'S’estan fent vectors, unes quantes parts cada vegada…',

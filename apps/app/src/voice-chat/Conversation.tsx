@@ -42,7 +42,7 @@ import {
   failureOf,
   needsNetwork,
   notAgreed,
-  priceOf,
+  isBilled,
   replyReaderOf,
   soundTo,
   warnsAutopilot,
@@ -52,14 +52,7 @@ import {
   type VoiceWay,
 } from './logic.ts'
 import { chatOf, transportOf } from './session.ts'
-import {
-  priceText,
-  readSentence,
-  soundSentence,
-  stopWord,
-  voiceWordsOf,
-  wayTitle,
-} from './words.ts'
+import { readSentence, soundSentence, stopWord, voiceWordsOf, wayTitle } from './words.ts'
 
 const NO_TASKS: readonly VoiceChatTask[] = []
 const IDLE: VoiceViewState = {
@@ -369,15 +362,13 @@ export const Conversation = memo(function Conversation({
     onSendOverheard: (id) => current.current?.sendOverheard(id),
     onRetry: retry,
     onDismiss: () => setView(IDLE),
-    ways: ways.map((w) => {
-      const price = priceOf(w, talk.chain)
-      return {
-        id: w,
-        title: wayTitle(t, w),
-        ...(price ? { price: priceText(t, price) } : {}),
-        note: `${soundSentence(t, w, talk.chain)} ${readSentence(t, w, talk.chain)}`.trim(),
-      }
-    }),
+    ways: ways.map((w) => ({
+      id: w,
+      title: wayTitle(t, w),
+      // The dialog's line beside the name: who bills it, never an amount.
+      ...(isBilled(w, talk.chain) ? { price: t('talk.billed') } : {}),
+      note: `${soundSentence(t, w, talk.chain)} ${readSentence(t, w, talk.chain)}`.trim(),
+    })),
     ...(way ? { way } : {}),
     onWayChange: (id) => talk.onChange({ voiceChatWay: id as VoiceWay }),
     limits: {

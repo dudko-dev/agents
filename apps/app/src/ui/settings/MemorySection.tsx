@@ -334,13 +334,13 @@ const FAILURE_TEXT: Record<EmbedFailureKind, MessageKey> = {
 /**
  * "Search by meaning", under the index's switch: OFF until the person turns it on - it sends the
  * text of the indexed files and chats to a connected provider and costs money. Before the switch:
- * the suggested provider and model, what is sent where, the estimate from the index's size and
- * the model's price, that the vectors stay on this device and are not in a backup. Turning it on
- * saves the provider and the model shown: only they embed, whatever the chat uses or whatever is
- * connected later. On: the progress, Stop / Resume / Try again; another provider or model is a
- * switch the person confirms (what is sent where, what it costs - everything is sent again). Why
- * it turned itself off (the provider or the model gone), until it is turned on again. Without a
- * provider that embeds, why it cannot be turned on.
+ * the suggested provider and model, what is sent where, how much of it there is (and what it
+ * costs, where the provider's listing gives the price), that the vectors stay on this device and
+ * are not in a backup. Turning it on saves the provider and the model shown: only they embed,
+ * whatever the chat uses or whatever is connected later. On: the progress, Stop / Resume / Try
+ * again; another provider or model is a switch the person confirms (what is sent where -
+ * everything is sent again). Why it turned itself off (the provider or the model gone), until it
+ * is turned on again. Without a provider that embeds, why it cannot be turned on.
  */
 const SemanticSearch = ({
   connected,
@@ -396,8 +396,7 @@ const SemanticSearch = ({
   const name = provider ? PROVIDERS[provider].label : ''
   // On: what is left to send; a switch, or off: all of the index.
   const tokens = on && !draft && progress.state !== 'off' ? progress.pendingTokens : progress.tokens
-  const estimate =
-    provider && pick ? embeddingEstimate(provider, pick.model.id, tokens, pick.model) : undefined
+  const estimate = provider && pick ? embeddingEstimate(tokens, pick.model) : undefined
   const usd = (n: number) =>
     new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' }).format(n)
   // A few cents or less: "< $0.01", never "$0.00".

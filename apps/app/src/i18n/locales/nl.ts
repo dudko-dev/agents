@@ -424,14 +424,12 @@ const nl: Catalog = {
   'search.costGoogle':
     'Elke zoekopdracht is een korte Gemini-aanroep met Google Search. De gratis laag van Google staat ongeveer 20 zoekopdrachten per dag per model en sleutel toe; sommige modellen, en nieuwere accounts, hebben geen gratis zoekopdrachten.',
   'search.costAnthropic':
-    'Anthropic rekent 10 USD per 1.000 zoekopdrachten. Een beheerder van het account kan zoeken op het web uitzetten.',
-  'search.costOpenai':
-    'OpenAI rekent 10 USD per 1.000 zoekopdrachten met een redeneermodel, 25 USD zonder.',
+    'Anthropic rekent elke zoekopdracht af. Een beheerder van het account kan zoeken op het web uitzetten.',
+  'search.costOpenai': 'OpenAI rekent elke zoekopdracht af.',
   'search.costOpenrouter':
-    'OpenRouter rekent elke zoekopdracht af van je tegoed (ongeveer 0,007 USD met de Exa-zoekfunctie), ook met een gratis model.',
-  'search.costKimi': 'Moonshot AI rekent 0,005 USD per zoekopdracht.',
-  'search.costQwen':
-    'Model Studio rekent elke zoekopdracht af: 10 USD per 1.000 in Singapore, ongeveer 0,57 USD per 1.000 in Beijing.',
+    'OpenRouter rekent elke zoekopdracht af van je tegoed, ook met een gratis model.',
+  'search.costKimi': 'Moonshot AI rekent elke zoekopdracht af.',
+  'search.costQwen': 'Model Studio rekent elke zoekopdracht af.',
   'search.tokens':
     'De tokens van het zoekmodel komen erbij; ze tellen mee in het verbruik van het antwoord, de kosten per zoekopdracht niet.',
   'search.failed':
@@ -451,7 +449,7 @@ const nl: Catalog = {
   'voice.sttModel': 'Spraak-naar-tekstmodel',
   'voice.sttSound':
     'Het geluid gaat met uw sleutel naar {provider}, alleen als u de microfoon gebruikt of een opname bijvoegt. Wat de microfoon hoort, blijft niet op dit apparaat.',
-  'voice.sttCostOpenai': 'OpenAI rekent per minuut audio: ongeveer $0.0045 (gpt-transcribe).',
+  'voice.sttCostOpenai': 'OpenAI rekent per minuut audio.',
   'voice.sttCostGoogle':
     'Google rekent de audio als invoertokens van het model (ongeveer 25 per seconde); een gratis sleutel heeft een daglimiet.',
   'voice.sttCostOpenrouter':
@@ -488,13 +486,10 @@ const nl: Catalog = {
     'De tekst van het antwoord gaat via uw Cloudflare AI Gateway, elke keer dat u op Luisteren drukt.',
   'voice.sttSoundGateway':
     'Het geluid gaat via uw Cloudflare AI Gateway, alleen wanneer u de microfoon gebruikt of een opname bijvoegt. Wat de microfoon hoort, blijft niet op dit apparaat.',
-  'voice.sttCostCloudflare':
-    'Workers AI rekent per minuut audio: ongeveer $0.0005 (whisper-large-v3-turbo).',
-  'voice.ttsCostCloudflare':
-    'Workers AI rekent per gelezen tekst: $0.015 (aura-1) of $0.030 (aura-2) per duizend tekens.',
+  'voice.sttCostCloudflare': 'Workers AI rekent per minuut audio.',
+  'voice.ttsCostCloudflare': 'Workers AI rekent per gelezen tekst.',
   'voice.ttsModel': 'Tekst-naar-spraakmodel',
-  'voice.ttsCostOpenai':
-    'OpenAI rekent de voorgelezen tekst af: ongeveer $0.015 per minuut (gpt-4o-mini-tts), $15 per miljoen tekens (tts-1).',
+  'voice.ttsCostOpenai': 'OpenAI rekent de voorgelezen tekst af.',
   'voice.ttsCostGoogle':
     'Google rekent de spraak als uitvoertokens van het model; een gratis sleutel heeft een daglimiet.',
   'voice.voice': 'Stem',
@@ -528,8 +523,7 @@ const nl: Catalog = {
   'talk.way': 'Manier van praten',
   'talk.wayLive': 'Google AI-streaming',
   'talk.wayChain': 'Herkennen en voorlezen',
-  'talk.price': 'Ongeveer {price} per minuut',
-  'talk.priceUnder': 'Minder dan {price} per minuut',
+  'talk.billed': 'Wordt door de aanbieder in rekening gebracht',
   'talk.soundLive':
     'Geluid wordt met uw sleutel naar Google AI gestreamd, en Google antwoordt hardop.',
   'talk.soundSent': 'Geluid wordt met uw sleutel naar {provider} gestuurd om het uit te schrijven.',
@@ -1219,7 +1213,8 @@ const nl: Catalog = {
   'ks.semSwitch': 'Overstappen en opnieuw sturen',
   'ks.semCost':
     'Te versturen voor wat de index nu bevat: ongeveer {tokens} tokens, ongeveer {cost} tegen de catalogusprijs van de aanbieder.',
-  'ks.semCostUnknown': 'Te versturen voor wat de index nu bevat: ongeveer {tokens} tokens.',
+  'ks.semCostUnknown':
+    'Te versturen voor wat de index nu bevat: ongeveer {tokens} tokens, in rekening gebracht door de aanbieder.',
   'ks.semProgress': 'Delen van de index met vectoren: {embedded} van {chunks}.',
   'ks.semStarting': 'Begint als er een chat open is.',
   'ks.semBuilding': 'Vectoren worden gemaakt, een paar delen tegelijk…',

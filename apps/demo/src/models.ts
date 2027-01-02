@@ -124,7 +124,7 @@ export const MODELS: ModelOption[] = [
     model: 'gemini-3.5-flash-lite',
     ...GOOGLE,
     contextWindow: 1_048_576,
-    note: 'Cheap and fast ($0.30 / $2.50 per 1M tokens), images and PDFs, a free tier.',
+    note: 'Cheap and fast, images and PDFs, a free tier.',
   },
   {
     id: 'google-flash',
@@ -134,7 +134,7 @@ export const MODELS: ModelOption[] = [
     model: 'gemini-3.8-flash',
     ...GOOGLE,
     contextWindow: 1_048_576,
-    note: 'The latest Flash and the demo’s default: tool use, images and PDFs, a free tier ($0.75 / $3.75 per 1M tokens through December 31, 2026, then $1.50 / $7.50).',
+    note: 'The latest Flash and the demo’s default: tool use, images and PDFs, a free tier.',
   },
   {
     id: 'google-hydrogen',
@@ -144,7 +144,7 @@ export const MODELS: ModelOption[] = [
     model: 'gemini-4-hydrogen',
     ...GOOGLE,
     contextWindow: 1_048_576,
-    note: 'Google’s everyday Gemini 4: stronger tool use, images and PDFs, a free tier ($1.50 / $7.50 per 1M tokens).',
+    note: 'Google’s everyday Gemini 4: stronger tool use, images and PDFs, a free tier.',
   },
   {
     id: 'google-pro',
@@ -154,7 +154,7 @@ export const MODELS: ModelOption[] = [
     model: 'gemini-4-carbon',
     ...GOOGLE,
     contextWindow: 1_048_576,
-    note: 'Google’s strongest reasoning model, images and PDFs ($4 / $20 per 1M tokens; no free tier).',
+    note: 'Google’s strongest reasoning model, images and PDFs (no free tier).',
   },
 
   // ── Anthropic (Claude) ───────────────────────────────────────────────────────
@@ -196,7 +196,7 @@ export const MODELS: ModelOption[] = [
     model: 'claude-fable-5-2',
     ...ANTHROPIC,
     contextWindow: 1_000_000,
-    note: 'The most capable Claude ($8 / $40 per 1M tokens), a 1M window.',
+    note: 'The most capable Claude, a 1M window.',
   },
 
   // ── OpenAI (GPT-6) ───────────────────────────────────────────────────────────
@@ -208,7 +208,7 @@ export const MODELS: ModelOption[] = [
     model: 'gpt-6-luna',
     ...OPENAI,
     contextWindow: 922_000,
-    note: 'The cheapest GPT-6 ($0.10 / $0.50 per 1M tokens), images.',
+    note: 'The cheapest GPT-6, images.',
   },
   {
     id: 'openai-sol',
@@ -218,7 +218,7 @@ export const MODELS: ModelOption[] = [
     model: 'gpt-6.2-sol',
     ...OPENAI,
     contextWindow: 922_000,
-    note: 'OpenAI’s everyday model ($2 / $10 per 1M tokens), images (tools through the Responses API, which the AI SDK uses).',
+    note: 'OpenAI’s everyday model, images (tools through the Responses API, which the AI SDK uses).',
   },
   {
     id: 'openai-astra',
@@ -228,7 +228,7 @@ export const MODELS: ModelOption[] = [
     model: 'gpt-6.3-astra',
     ...OPENAI,
     contextWindow: 922_000,
-    note: 'OpenAI’s flagship, for complex coding and research ($8 / $40 per 1M tokens), images.',
+    note: 'OpenAI’s flagship, for complex coding and research, images.',
   },
 
   // ── Moonshot (Kimi) ──────────────────────────────────────────────────────────
@@ -302,7 +302,7 @@ export const MODELS: ModelOption[] = [
     model: 'mistral-small-2603',
     ...MISTRAL,
     contextWindow: 262_144,
-    note: 'Cheap ($0.15 / $0.60 per 1M tokens) and quick, images.',
+    note: 'Cheap and quick, images.',
   },
   {
     id: 'mistral-large',
@@ -312,7 +312,7 @@ export const MODELS: ModelOption[] = [
     model: 'mistral-large-4-0',
     ...MISTRAL,
     contextWindow: 1_000_000,
-    note: 'Mistral’s most capable model ($0.70 / $2.10 per 1M tokens), images, a 1M window.',
+    note: 'Mistral’s most capable model, images, a 1M window.',
   },
 
   // ── OpenRouter: one key, any model ───────────────────────────────────────────

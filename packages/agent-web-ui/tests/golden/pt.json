@@ -1223,6 +1223,7 @@
  "voice.title": "Conversa por voz",
  "voice.lead": "O assistente ouve, responde em voz alta e volta a ouvir. O que é dito fica no chat como texto; o som não é guardado.",
  "voice.ways": "Forma de falar",
+ "voice.duplexBilling": "Cada minuto de ligação é cobrado, mesmo o silêncio: custa muito mais do que uma conversa ao vivo normal.",
  "voice.endsBoth([\"Ab «1» x\",\"x\"])": "Termina sozinha Ab «1» x ou x.",
  "voice.endsOne([\"Ab «1» x\"])": "Termina sozinha Ab «1» x.",
  "voice.afterSilence([0])": "após ⟦pt: 0⟧ minuto de silêncio",

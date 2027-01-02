@@ -418,14 +418,11 @@ const tr: Catalog = {
   'search.costGoogle':
     "Her arama, Google Search ile kısa bir Gemini çağrısıdır. Google'ın ücretsiz katmanı model ve anahtar başına günde yaklaşık 20 aramaya izin verir; bazı modellerde ve yeni hesaplarda ücretsiz arama yoktur.",
   'search.costAnthropic':
-    'Anthropic 1.000 arama için 10 USD ücret alır. Hesabın bir yöneticisi web aramasını kapatabilir.',
-  'search.costOpenai':
-    'OpenAI, akıl yürüten bir modelle 1.000 arama için 10 USD, onsuz 25 USD ücret alır.',
-  'search.costOpenrouter':
-    'OpenRouter her aramayı kredilerinizden düşer (Exa aramasıyla yaklaşık 0,007 USD), ücretsiz bir modelde de.',
-  'search.costKimi': 'Moonshot AI arama başına 0,005 USD ücret alır.',
-  'search.costQwen':
-    "Model Studio her arama için ücret alır: Singapur'da 1.000 arama için 10 USD, Pekin'de 1.000 arama için yaklaşık 0,57 USD.",
+    'Anthropic her arama için ücret alır. Hesabın bir yöneticisi web aramasını kapatabilir.',
+  'search.costOpenai': 'OpenAI her arama için ücret alır.',
+  'search.costOpenrouter': 'OpenRouter her aramayı kredilerinizden düşer, ücretsiz bir modelde de.',
+  'search.costKimi': 'Moonshot AI her arama için ücret alır.',
+  'search.costQwen': 'Model Studio her arama için ücret alır.',
   'search.tokens':
     "Arama modelinin token'ları buna eklenir; yanıtın kullanımına sayılırlar, arama başına ücretler sayılmaz.",
   'search.failed': 'Web araması yapılmadı ({model}). {reason} Yanıt onsuz devam etti.',
@@ -443,8 +440,7 @@ const tr: Catalog = {
   'voice.sttModel': 'Konuşmadan metne modeli',
   'voice.sttSound':
     'Ses, yalnızca mikrofonu kullandığınızda veya bir kayıt eklediğinizde anahtarınızla {provider} sağlayıcısına gider. Mikrofonun duyduğu bu cihazda saklanmaz.',
-  'voice.sttCostOpenai':
-    'OpenAI ses dakikası başına ücret alır: yaklaşık $0.0045 (gpt-transcribe).',
+  'voice.sttCostOpenai': 'OpenAI ses dakikası başına ücret alır.',
   'voice.sttCostGoogle':
     'Google sesi modelin girdi tokenleri olarak ücretlendirir (saniyede yaklaşık 25); ücretsiz anahtarın günlük sınırı vardır.',
   'voice.sttCostOpenrouter':
@@ -479,13 +475,10 @@ const tr: Catalog = {
     'Dinle’ye her bastığınızda yanıtın metni Cloudflare AI Gateway’inizden geçer.',
   'voice.sttSoundGateway':
     'Ses, yalnızca mikrofonu kullandığınızda veya bir kayıt eklediğinizde Cloudflare AI Gateway’inizden geçer. Mikrofonun duyduğu bu cihazda saklanmaz.',
-  'voice.sttCostCloudflare':
-    'Workers AI ses dakikası başına ücretlendirir: yaklaşık $0.0005 (whisper-large-v3-turbo).',
-  'voice.ttsCostCloudflare':
-    'Workers AI okunan metne göre ücretlendirir: bin karakter başına $0.015 (aura-1) ya da $0.030 (aura-2).',
+  'voice.sttCostCloudflare': 'Workers AI ses dakikası başına ücretlendirir.',
+  'voice.ttsCostCloudflare': 'Workers AI okunan metne göre ücretlendirir.',
   'voice.ttsModel': 'Metinden konuşmaya modeli',
-  'voice.ttsCostOpenai':
-    'OpenAI okunan metin için ücret alır: dakikada yaklaşık $0.015 (gpt-4o-mini-tts), milyon karakter başına $15 (tts-1).',
+  'voice.ttsCostOpenai': 'OpenAI okunan metin için ücret alır.',
   'voice.ttsCostGoogle':
     'Google konuşmayı modelin çıktı tokenleri olarak ücretlendirir; ücretsiz anahtarın günlük sınırı vardır.',
   'voice.voice': 'Ses',
@@ -517,8 +510,7 @@ const tr: Catalog = {
   'talk.way': 'Konuşma yöntemi',
   'talk.wayLive': 'Google AI canlı akışı',
   'talk.wayChain': 'Tanıma ve sesli okuma',
-  'talk.price': 'Dakikada yaklaşık {price}',
-  'talk.priceUnder': 'Dakikada {price} altında',
+  'talk.billed': 'Sağlayıcı ücretlendirir',
   'talk.soundLive': 'Ses, anahtarınızla Google AI’a canlı aktarılır ve Google sesli yanıt verir.',
   'talk.soundSent': 'Ses, yazıya dökülmesi için anahtarınızla {provider} hizmetine gönderilir.',
   'talk.soundServer': 'Ses, yazıya dökülmesi için sunucunuza, {provider}, gönderilir.',
@@ -1194,7 +1186,8 @@ const tr: Catalog = {
   'ks.semSwitch': 'Geç ve yeniden gönder',
   'ks.semCost':
     'Dizinde şu an olanı göndermek için: yaklaşık {tokens} token, sağlayıcının liste fiyatıyla yaklaşık {cost}.',
-  'ks.semCostUnknown': 'Dizinde şu an olanı göndermek için: yaklaşık {tokens} token.',
+  'ks.semCostUnknown':
+    'Dizinde şu an olanı göndermek için: yaklaşık {tokens} token, sağlayıcı ücretlendirir.',
   'ks.semProgress': 'Vektörü olan dizin parçaları: {embedded} / {chunks}.',
   'ks.semStarting': 'Bir sohbet açıkken başlar.',
   'ks.semBuilding': 'Vektörler yapılıyor, birkaç parça birden…',

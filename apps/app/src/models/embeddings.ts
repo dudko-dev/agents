@@ -8,8 +8,8 @@ export { EMBEDDING_LIMITS } from '../knowledge/limits.ts'
 
 /**
  * "Search by meaning" (Settings → Memory): which connected provider embeds the index's text, with
- * which of its models, the bounds of the work, and what it would cost. Pure - the same listing
- * gives the same pick, like the search model's (`search.ts`).
+ * which of its models, the bounds of the work, and how much there is to send. Pure - the same
+ * listing gives the same pick, like the search model's (`search.ts`).
  */
 
 /** Whether a provider can embed here at all (an embedding model its package has, from a page). */
@@ -81,17 +81,16 @@ export const embeddingKey = (provider: ProviderId, modelId: string): string =>
 
 /**
  * What sending so many tokens (the index's estimate: `knowledge/tokens.ts`, which errs high) to a
- * model costs, in US dollars (undefined: price unknown).
+ * model costs, in US dollars, by the price the provider's own listing gives (OpenRouter's).
+ * Undefined where it gives none: the app compiles no price in.
  */
 export const embeddingEstimate = (
-  provider: ProviderId,
-  modelId: string,
   tokens: number,
-  /** The model as listed (its price, where the listing has one). */
+  /** The model as listed. */
   model?: ModelInfo,
 ): { tokens: number; usd: number | undefined } => {
   const n = Math.max(0, Math.ceil(tokens))
-  const price = PROVIDERS[provider].embeddings?.price(modelId, model)
+  const price = model?.price?.input
   return { tokens: n, usd: price === undefined ? undefined : (n / 1_000_000) * price }
 }
 

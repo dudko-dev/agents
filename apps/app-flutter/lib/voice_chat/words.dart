@@ -17,10 +17,6 @@ String stopWord() => voiceWords().stopPhrases.first;
 /// The name a way is chosen by.
 String wayTitle(String way) => tr(way == voiceWayLive ? 'talk.wayLive' : 'talk.wayChain');
 
-/// A way's price, as the start dialog and the settings say it.
-String priceText(MinutePrice price) =>
-    tr(price.under ? 'talk.priceUnder' : 'talk.price', {'price': price.price});
-
 /// Where the microphone's sound goes when it is held this way. [nameOf]: a provider's name.
 String soundSentence(String way, ChainRoute chain, String Function(String provider) nameOf) {
   if (way == voiceWayLive) return tr('talk.soundLive');
@@ -48,7 +44,6 @@ String readSentence(String way, ChainRoute chain, String Function(String provide
 VoiceTurnsEngines turnEngines(ChainRoute chain, String Function(String provider) nameOf) {
   final stt = chain.stt;
   final tts = chain.tts;
-  final price = priceOf(voiceWayChain, chain);
   return VoiceTurnsEngines(
     recognition: stt == null
         ? ''
@@ -59,7 +54,7 @@ VoiceTurnsEngines turnEngines(ChainRoute chain, String Function(String provider)
         ? nameOf(tts!.provider!)
         : tr(tts?.engine == 'model' ? 'voice.readModel' : 'voice.readDevice'),
     note: [
-      if (price != null) '${priceText(price)}.',
+      if (isBilled(voiceWayChain, chain)) '${tr('talk.billed')}.',
       soundSentence(voiceWayChain, chain, nameOf),
       readSentence(voiceWayChain, chain, nameOf),
     ].where((line) => line.isNotEmpty).join(' '),

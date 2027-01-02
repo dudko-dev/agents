@@ -725,6 +725,7 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
       notSent: (words) => t('voice.notSent', { words }),
       lead: t('voice.lead'),
       ways: t('voice.ways'),
+      duplexBilling: t('voice.duplexBilling'),
       endsBoth: (silence, time) => t('voice.endsBoth', { silence, time }),
       endsOne: (when) => t('voice.endsOne', { when }),
       afterSilence: (count) => t('voice.afterSilence', { count }),

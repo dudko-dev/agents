@@ -442,16 +442,17 @@ Settings → Web search (shown when a connected provider can search): **Search t
 until you turn it on; then which provider searches (when more than one can) and with which of its
 models - the app picks the cheapest that searches from the provider's own list, and you can pick
 another. The page says what a search sends (the query the assistant writes - never your
-conversation or files - to that provider, with your key for it) and what it may cost.
+conversation or files - to that provider, with your key for it) and who bills it. The app shows
+no amounts: prices are between you and the provider.
 
-| Provider | How it searches | What it costs |
+| Provider | How it searches | What is billed |
 | --- | --- | --- |
 | Google AI | Google Search through Gemini grounding (the core's `search: { provider: 'google' }`): a short `generateContent` call with the query | a few hundred tokens; the free tier allows about 20 a day per model and key, and some models and newer accounts have none |
-| Anthropic | the Messages API's web search tool, one search per call | $10 / 1,000 searches + tokens; an administrator can switch it off |
-| OpenAI | the Responses API's `web_search` | $10 / 1,000 with a reasoning model, $25 without, + tokens |
-| OpenRouter | its `web` plugin on Exa | about $0.007 a search from your credits + tokens |
-| Kimi | its Responses API's `web_search` (K3 models) | $0.005 a search + tokens |
-| Qwen | Model Studio's Responses API `web_search` | $10 / 1,000 (Singapore), about $0.57 (Beijing) + tokens |
+| Anthropic | the Messages API's web search tool, one search per call | each search and its tokens; an administrator can switch it off |
+| OpenAI | the Responses API's `web_search` | each search and its tokens |
+| OpenRouter | its `web` plugin on Exa | each search, from your credits, and its tokens |
+| Kimi | its Responses API's `web_search` (K3 models) | each search and its tokens |
+| Qwen | Model Studio's Responses API `web_search` | each search and its tokens |
 
 DeepSeek has no web search, so it is not offered. Each search is a request of its own to that
 provider's host, made from the page like every other call (no relay); the results come back as
@@ -626,20 +627,20 @@ or not at all.
 **Who receives your text never changes by itself.** Turning it on saves the provider and the
 model Settings showed (before that, Settings suggests your pick, else the chat's provider, else
 the first that can); only they embed, whatever the chat uses later or whatever you connect. To
-use another one, pick it in Settings: it asks first - what is sent where and what it costs, as
-everything is embedded again with it. If that provider's key is removed, or the model leaves its
+use another one, pick it in Settings: it asks first - what is sent where, and that it is billed,
+as everything is embedded again with it. If that provider's key is removed, or the model leaves its
 listing, Search by meaning turns itself OFF (the vectors deleted, nothing sent anywhere else) and
 Settings says why - also when no provider was saved for it at all (it was turned on before the
 app saved one). While the app has not read your keys or the model's listing yet (or reads the
 listing again), nothing more is sent and nothing is deleted; then it carries on as it was - a
 Stop stays a Stop, a failure waits for Try again, and a batch already sent is kept.
 
-| Provider | Model the app picks (you can pick another) | Price |
+| Provider | Model the app picks (you can pick another) | Price in Settings |
 | --- | --- | --- |
-| Google AI | `gemini-embedding-001` (768 numbers each), or `gemini-embedding-2` | $0.15 / $0.20 per million tokens |
-| OpenAI | `text-embedding-3-small` (768), `-3-large`, `ada-002` | $0.02 / $0.13 / $0.10 per million tokens |
-| Qwen | `text-embedding-v4` / `-v3` (768), at your key's region | about $0.07 per million tokens |
-| OpenRouter | a paid multilingual model from its listing (for example `baai/bge-m3`, 1,024 numbers each), never an English-only or a free one; every model at its own size | the model's price in OpenRouter's listing (bge-m3: $0.01 per million tokens), shown in Settings |
+| Google AI | `gemini-embedding-001` (768 numbers each), or `gemini-embedding-2` | none: Google bills the tokens |
+| OpenAI | `text-embedding-3-small` (768), `-3-large`, `ada-002` | none: OpenAI bills the tokens |
+| Qwen | `text-embedding-v4` / `-v3` (768), at your key's region | none: Model Studio bills the tokens |
+| OpenRouter | a paid multilingual model from its listing (for example `baai/bge-m3`, 1,024 numbers each), never an English-only or a free one; every model at its own size | the model's price in OpenRouter's listing |
 
 A [Cloudflare AI Gateway](#cloudflare-ai-gateway) embeds too: the app picks its `bge-m3`, else
 its `text-embedding-3-small`, else you choose.
@@ -665,10 +666,11 @@ Not offered: Anthropic, DeepSeek and Kimi have no embedding API.
   included (under the free tiers' per-minute limits; a search over it answers by words alone),
   and at most 8,000 vectors (more than the index's 8 million characters make). The tokens are an
   estimate by kind of character that errs high - Cyrillic, Greek and Chinese count two to four
-  times what English does, so neither the price shown nor the per-minute bound is too low for
-  them. Before you turn it on, Settings estimates the tokens and the price from what the index
-  holds now; while it runs, it shows the progress, the tokens sent, and Stop. A batch already sent
-  is kept when a file changes meanwhile (only the parts whose text changed are dropped).
+  times what English does, so neither the tokens shown nor the per-minute bound is too low for
+  them. Before you turn it on, Settings estimates the tokens from what the index holds now, and
+  their price where the provider's listing gives one (OpenRouter's); while it runs, it shows the
+  progress, the tokens sent, and Stop. A batch already sent is kept when a file changes meanwhile
+  (only the parts whose text changed are dropped).
 - **Two tabs**: one embeds at a time (a lock in the browser); the other takes from the database
   what the first made. The per-minute bound is counted by the tab that holds the lock, and the
   lock changes hands whenever that tab's work pauses for a change (a file or a chat saved) - so
@@ -1018,10 +1020,10 @@ where. The top of the conversation's block says what each mode runs on.
   **provider's voice** (you choose it): the answer's text goes to that provider with your key
   each time you press Listen, and its audio is played in the page.
 
-| Provider | Speech to text | Read aloud | What it costs |
+| Provider | Speech to text | Read aloud | What is billed |
 | --- | --- | --- | --- |
 | Google AI | `gemini-3.5-transcribe` (the Interactions API) | the Gemini TTS models (Flash-Lite first), 30 voices | billed as the model's tokens (about 25 audio tokens a second); free-tier keys have a daily limit |
-| OpenAI | `gpt-transcribe` (else another transcription model your key lists) | the speech models your key lists, 9 voices | about $0.0045 a minute to transcribe with `gpt-transcribe`; reading is billed by the text read |
+| OpenAI | `gpt-transcribe` (else another transcription model your key lists) | the speech models your key lists, 9 voices | transcribing is billed by the minute of audio, reading by the text read |
 | OpenRouter | a chat model whose listing says it takes audio (the cheapest priced one by default, or the one you choose), asked to write down only what was said | - (this device's voices) | that model's audio input at the prices OpenRouter lists for it |
 
 A [Cloudflare AI Gateway](#cloudflare-ai-gateway) does both too, where its list has the models.
@@ -1167,14 +1169,13 @@ Its code is the library's controller and screen (`@dudko.dev/agent-web-ui/voice-
 `@dudko.dev/agent-web-react/voice`), loaded as its own chunk once the switch is on
 (`src/voice-chat/`); the button shows only when it is loaded, so the tap opens the microphone.
 
-| Way | Needs | The sound goes to | A minute, about |
-| --- | --- | --- | --- |
-| Streaming | a Google key | Google (`wss://generativelanguage.googleapis.com`), which answers in its own voice | $0.012 |
-| Recognition and read aloud | speech to text and a reader (see the table above, a model on this device, or your server) | the speech to text; the answers' text to the reader | by what is used: $0.02 to $0.03 with both at providers, less with a free reader or recognition |
+| Way | Needs | The sound goes to |
+| --- | --- | --- |
+| Streaming | a Google key | Google (`wss://generativelanguage.googleapis.com`), which answers in its own voice |
+| Recognition and read aloud | speech to text and a reader (see the table above, a model on this device, or your server) | the speech to text; the answers' text to the reader |
 
-The app shows the price of what is really used: speech to text alone at its provider's price (OpenAI
-$0.0045, Cloudflare $0.0005, Google under $0.01; OpenRouter's depends on the model, so none is shown),
-reading alone at $0.015 to $0.03, nothing where both stay on the device or your server.
+Where a provider bills a way, the app says "Billed by the provider" beside it and shows no amount;
+where both sides stay on the device or your server, it says nothing of billing.
 
 Streaming is the default with a Google key; only the ways that can work are offered. Before the
 first conversation that sends sound to a provider the app asks, once per provider. The app stores
@@ -1328,9 +1329,7 @@ can be any model of any connected provider:
   frontier model a step lighter than Carbon, at Carbon's price - plays Smart when a key's list has
   no Carbon. Each code name is placed by its exact id, so a new one, or another version of one,
   is not ranked until the app knows it. Gemini 4 comes before any 3.x model of its role.
-  Prices per million tokens, input / output: Carbon and Argon $4 / $20, Neon $3 / $15, Hydrogen
-  $1.50 / $7.50; for comparison, Gemini 3.8 Flash is $0.75 / $3.75 ($1.50 / $7.50 from
-  2027-01-01) and 3.5 Flash-Lite $0.30 / $2.50. Carbon, Argon and Neon have no free tier: with a free-tier key Smart and Balanced
+  Carbon, Argon and Neon have no free tier: with a free-tier key Smart and Balanced
   answer "not available with this key", said under the answer, and you pick another model for
   them (Hydrogen, 3.8 Flash and 3.5 Flash-Lite have a free tier).
 - **One provider's models** (its card's Models, in Settings → Models or → Providers, with two or

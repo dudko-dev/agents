@@ -17,28 +17,6 @@ export interface ChainRoute {
   tts: ChatVoice['readAloud']
 }
 
-/** A minute's price, about (USD); `under`: only that it is less. */
-export interface MinutePrice {
-  price: string
-  under?: true
-}
-
-/** What a minute costs at cloud providers, about (their public prices). */
-export const VOICE_CHAT_PRICES = {
-  live: '$0.012',
-  /** A provider writes the sound down and another reads the answers. */
-  chain: '$0.02–0.03',
-  /** The answers alone are read by a provider. */
-  reading: '$0.015–0.03',
-} as const
-
-/** Speech to text alone. None where the price is that of whichever model was chosen. */
-const HEARING_PRICES: Partial<Record<ProviderId, MinutePrice>> = {
-  openai: { price: '$0.0045' },
-  'cloudflare-gateway': { price: '$0.0005' },
-  google: { price: '$0.01', under: true },
-}
-
 /** The ways that can work, the default first: streaming with a Google key, else the chain. */
 export const waysFor = ({
   googleKey,
@@ -71,19 +49,16 @@ export const notAgreed = (to: readonly ProviderId[], agreed: readonly ProviderId
   to.filter((provider) => !agreed.includes(provider))
 
 /**
- * The price a way is shown with, of what it really uses: none where neither side is a provider
- * that bills (the browser's voices, a model on this device, your own server).
+ * Whether a way is billed by a provider, of what it really uses: not where neither side is one
+ * that bills (the browser's voices, a model on this device, your own server). The app says that
+ * much and no amount: the price is between the person and the provider.
  */
-export const priceOf = (way: VoiceWay, chain: ChainRoute): MinutePrice | undefined => {
-  if (way === 'gemini-live') return { price: VOICE_CHAT_PRICES.live }
+export const isBilled = (way: VoiceWay, chain: ChainRoute): boolean => {
+  if (way === 'gemini-live') return true
   const billed = (provider: ProviderId) => !isServerProvider(provider)
-  const hearing =
-    chain.stt && !('device' in chain.stt) && billed(chain.stt.provider)
-      ? chain.stt.provider
-      : undefined
+  const hearing = chain.stt && !('device' in chain.stt) && billed(chain.stt.provider)
   const reading = chain.tts?.engine === 'provider' && billed(chain.tts.choice.provider)
-  if (hearing) return reading ? { price: VOICE_CHAT_PRICES.chain } : HEARING_PRICES[hearing]
-  return reading ? { price: VOICE_CHAT_PRICES.reading } : undefined
+  return Boolean(hearing || reading)
 }
 
 /** The chat modes a conversation may run actions in by itself; a stricter one is kept. */

@@ -30,7 +30,6 @@ class EmbeddingDef {
     required this.rank,
     required this.maxPerCall,
     required this.dimensions,
-    required this.price,
     required this.base,
     this.defaultable,
   });
@@ -50,9 +49,6 @@ class EmbeddingDef {
   /// The size asked for (part of the vectors' key), or null: the model's own.
   final int? Function(String id) dimensions;
 
-  /// US dollars per million input tokens, or null when not known.
-  final num? Function(String id, ModelInfo? m) price;
-
   /// The API's address when the key's own has none.
   final String base;
 }
@@ -61,13 +57,6 @@ class EmbeddingDef {
 const googleEmbeddingDimensions = 768;
 
 final _openaiEmbeds = RegExp(r'^text-embedding-(?:3-small|3-large|ada-002)$');
-
-/// US dollars per million input tokens (OpenAI's pricing, read 2026-11-29 for the app).
-const _openaiPrice = {
-  'text-embedding-3-small': 0.02,
-  'text-embedding-3-large': 0.13,
-  'text-embedding-ada-002': 0.1,
-};
 
 final _multilingual = RegExp(
   r'^(?:baai/bge-m3|intfloat/multilingual-e5-large(?:-instruct)?|qwen/qwen3-embedding-(?:0\.6b|4b|8b)|mongodb/voyage-4(?:-large)?|cohere/embed-5-(?:fast|pro)|google/gemini-embedding-2)(?::[a-z0-9-]+)?$',
@@ -102,11 +91,6 @@ final Map<String, EmbeddingDef> embeddingDefs = {
     // `batchEmbedContents` takes 100 texts.
     maxPerCall: 100,
     dimensions: (_) => googleEmbeddingDimensions,
-    price: (id, _) => id == 'gemini-embedding-001'
-        ? 0.15
-        : id.startsWith('gemini-embedding-2')
-        ? 0.2
-        : null,
     base: 'https://generativelanguage.googleapis.com/v1beta',
   ),
   'openai': EmbeddingDef(
@@ -121,7 +105,6 @@ final Map<String, EmbeddingDef> embeddingDefs = {
     ],
     maxPerCall: 2048,
     dimensions: (id) => id.startsWith('text-embedding-3-') ? 768 : null,
-    price: (id, _) => _openaiPrice[id],
     base: 'https://api.openai.com/v1',
   ),
   'openrouter': EmbeddingDef(
@@ -132,7 +115,6 @@ final Map<String, EmbeddingDef> embeddingDefs = {
     // OpenRouter documents no bound, and the vendors behind it differ: the app's own.
     maxPerCall: 32,
     dimensions: (_) => null,
-    price: (_, m) => m?.price?.input,
     base: 'https://openrouter.ai/api/v1',
   ),
   'qwen': EmbeddingDef(
@@ -140,11 +122,10 @@ final Map<String, EmbeddingDef> embeddingDefs = {
     rank: (m) => _version(m.id.replaceFirst('text-embedding-v', '')),
     maxPerCall: 10,
     dimensions: (_) => 768,
-    price: (_, _) => 0.072,
     base: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
   ),
   // BGE-M3 (multilingual, on Workers AI) before OpenAI's small one; else the person chooses. The
-  // address is the person's own, so there is none here, nor a price to say.
+  // address is the person's own, so there is none here.
   gatewayProvider: EmbeddingDef(
     isModel: (m) => m.embedding,
     rank: (m) => [
@@ -157,7 +138,6 @@ final Map<String, EmbeddingDef> embeddingDefs = {
     defaultable: (m) => m.id.endsWith('/bge-m3') || m.id.endsWith('/text-embedding-3-small'),
     maxPerCall: 32,
     dimensions: (_) => null,
-    price: (_, _) => null,
     base: '',
   ),
 };
@@ -226,16 +206,12 @@ String? resolveEmbeddingProvider({
 String embeddingKey(String provider, String modelId) =>
     '$provider|$modelId|${embeddingDefs[provider]?.dimensions(modelId) ?? 'native'}';
 
-/// What sending so many tokens (the core's estimate, which errs high) costs, in US dollars (null:
-/// price unknown).
-({int tokens, double? usd}) embeddingEstimate(
-  String provider,
-  String modelId,
-  num tokens, [
-  ModelInfo? model,
-]) {
+/// What sending so many tokens (the core's estimate, which errs high) costs, in US dollars, by
+/// the price the provider's own listing gives (OpenRouter's). Null where it gives none: the app
+/// compiles no price in.
+({int tokens, double? usd}) embeddingEstimate(num tokens, [ModelInfo? model]) {
   final n = tokens <= 0 ? 0 : tokens.ceil();
-  final price = embeddingDefs[provider]?.price(modelId, model);
+  final price = model?.price?.input;
   return (tokens: n, usd: price == null ? null : n / 1000000 * price);
 }
 

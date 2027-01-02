@@ -808,6 +808,8 @@ const Map<String, Object> catalogEs419 = {
   'voice.lead':
       'El asistente escucha, responde en voz alta y vuelve a escuchar. Lo que se dice queda en el chat como texto; el sonido no se guarda.',
   'voice.ways': 'Forma de hablar',
+  'voice.duplexBilling':
+      'Se cobra cada minuto de conexión, también el silencio: cuesta mucho más que una conversación en vivo normal.',
   'voice.endsBoth': 'Termina sola {silence} o {time}.',
   'voice.endsOne': 'Termina sola {when}.',
   'voice.afterSilence': {
