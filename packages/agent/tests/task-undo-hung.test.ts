@@ -222,6 +222,12 @@ test('hung store: a run without undo is not held by an undo that is only waiting
     assert.equal(await b.notes.says('one'), 'hung')
   }))
 
+test(
+  'hung store: one set of file tools: a run without undo is not held by a kept write that is only waiting',
+  { skip: 'this package mounts no workspace file tools' },
+  () => {},
+)
+
 test('hung store: a run without undo is not held by a kept write that is only waiting', () =>
   withBench(async (open) => {
     const b = await hungSave(open)

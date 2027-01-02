@@ -256,6 +256,25 @@ test('hung store: a run without undo is not held by a kept write that is only wa
   assert.equal(await b.text('/a.md'), 'hung')
 })
 
+test('hung store: one set of file tools: a run without undo is not held by a kept write that is only waiting', async () => {
+  const b = await bench({ undo: { waitMs: 2_000 } })
+  await b.vfs.write('/a.md', 'v0')
+  const disk = slowDisk(b.vfs, 'hung')
+  disk.arm()
+  // Other tools hold the turn of the file.
+  const first = b.plain(write('/a.md', 'hung', 'docs'))
+  await disk.entered
+  // The one set both of these use: the task's write waits for its turn, the other goes.
+  const queued = b.start(write('/a.md', 'kept'))
+  await after(100)
+  await ends(b.plain(write('/a.md', 'third')), 'the run without undo', 1_000)
+  assert.deepEqual(disk.written, ['third'])
+  disk.release()
+  await first
+  assert.equal((await ends(b.tasks.wait(queued), 'the task'))?.state, 'done')
+  assert.deepEqual(disk.written, ['third', 'hung', 'kept'])
+})
+
 test('hung store: a waiter that gives up leaves the queue', async () => {
   const b = await bench({ undo: SHORT })
   await b.vfs.write('/a.md', 'v0')

@@ -3151,8 +3151,9 @@ waiting one comes after it. Once a board keeps versions, the writes of one setti
 the order they came, whoever makes them. One that never returns keeps its turn: where it is a task's
 write or a way back, later writes of that file or lesson, by any run, wait as long as that takes;
 where it is a write of a setting, the later ones of that setting do. A write that never returns of a
-run that keeps no versions holds only an undo (`busy`) and the task writes of that file or lesson.
-Other files, lessons and settings are not held.
+run that keeps no versions holds an undo (`busy`) and the task writes of that file or lesson. Of a
+file it also holds the later `fs_write` calls of that path through the same file tools, which write
+one path one call at a time, with or without `undo`. Other files, lessons and settings are not held.
 
 `board.undo` asks nobody: ask the person first, and give it the plan you showed
 (`board.undo(id, board.undoable(id))`), so that nothing written after that is taken back unseen. It

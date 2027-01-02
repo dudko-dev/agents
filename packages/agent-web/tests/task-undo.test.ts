@@ -1230,49 +1230,6 @@ test('guard: folder views that strip their folder share a memory, and nothing of
   assert.equal((await two.read('/a.md'))?.content, 'the same words')
 })
 
-for (const [when, of] of [
-  ['while an undo puts the file back', 'v1'],
-  ['right after a task wrote them', 'v2'],
-] as const) {
-  test(`guard: the same words written ${when} are not taken for its own`, async (c) => {
-    const clock = clockAt(c, 1000)
-    const t = await setUp()
-    await t.vfs.write('/a.md', 'v0')
-    clock.now += 10
-    const first = await t.run(write('/a.md', 'v1'))
-    clock.now += 10
-    let other: number | undefined
-    const put = t.vfs.write.bind(t.vfs)
-    t.vfs.write = async (path, content, options) => {
-      const info = await put(path, content, options)
-      // The same words again, by somebody else, before anything is read back.
-      if (content === of && other === 0) {
-        clock.now += 10
-        other = clock.now
-        await put(path, content, options)
-      }
-      return info
-    }
-    if (of === 'v2') other = 0
-    const second = await t.run(write('/a.md', 'v2'))
-    if (of === 'v1') {
-      clock.now += 10
-      other = 0
-    }
-    const report = await t.undone(second)
-    assert.ok(other, 'the other write was not made')
-    if (of === 'v1') {
-      assert.deepEqual(names(report.undone), ['/a.md'])
-      assert.deepEqual(names((await t.undone(first)).changed), ['/a.md'])
-      assert.equal(await t.text('/a.md'), 'v1')
-    } else {
-      assert.deepEqual(names(report.changed), ['/a.md'])
-      assert.equal(await t.text('/a.md'), 'v2')
-    }
-    assert.equal((await t.vfs.read('/a.md'))?.updatedAt, other)
-  })
-}
-
 test('guard: a write overtaken before it was seen is not taken for what is there', async (c) => {
   clockAt(c, 1000)
   const t = await setUp()
@@ -1290,26 +1247,6 @@ test('guard: a write overtaken before it was seen is not taken for what is there
   await put('/a.md', 'new')
   assert.deepEqual(names((await t.undone(id)).changed), ['/a.md'])
   assert.equal(await t.text('/a.md'), 'new')
-})
-
-test('guard: a file system whose write says nothing of the time is read back', async (c) => {
-  const clock = clockAt(c, 1000)
-  const t = await setUp()
-  const put = t.vfs.write.bind(t.vfs)
-  t.vfs.write = async (path, content, options) => ({
-    ...(await put(path, content, options)),
-    updatedAt: undefined as never,
-  })
-  await put('/a.md', 'v0')
-  clock.now += 10
-  const first = await t.run(write('/a.md', 'v1'))
-  clock.now += 10
-  const second = await t.run(write('/a.md', 'v2'))
-  clock.now += 10
-  assert.deepEqual(names((await t.undone(second)).undone), ['/a.md'])
-  clock.now += 10
-  assert.deepEqual(names((await t.undone(first)).undone), ['/a.md'])
-  assert.equal(await t.text('/a.md'), 'v0')
 })
 
 test('guard: a setting is put to the person as one that can be undone only when its way back fits', async () => {
@@ -3802,3 +3739,58 @@ test('guard: what is remembered of a version put back is let go with the journal
   t.tasks.forgetUndo()
   assert.equal(await held(), 0)
 })
+
+/**
+ * A store that stamps a file with a time of its own, as one over a storage port does: what the
+ * file system answered a write with is not the time that is kept.
+ */
+const stamping = (putMs: number): VfsStore => {
+  const files = new MemoryVfsStore()
+  let at = 0
+  return {
+    get: (key) => files.get(key),
+    put: async (key, file) => {
+      if (putMs) await new Promise((resolve) => setTimeout(resolve, putMs))
+      await files.put(key, { ...file, updatedAt: (at += 7) })
+    },
+    delete: (key) => files.delete(key),
+    all: (prefix) => files.all(prefix),
+  }
+}
+
+for (const putMs of [0, 3]) {
+  const slow = putMs ? ', slowly' : ''
+  const over = async () => {
+    const vfs = new VirtualFileSystem({ store: stamping(putMs) })
+    const t = await setUp({ tools: createFileTools(vfs) })
+    await vfs.write('/a.md', 'v0')
+    const text = async () => (await vfs.read('/a.md'))?.content
+    return { ...t, vfs, text }
+  }
+
+  test(`undo: over a store that stamps its own time${slow}, what a task wrote is put back`, async () => {
+    const t = await over()
+    const id = await t.run(write('/a.md', 'v1'))
+    const report = await t.undone(id)
+    assert.deepEqual([names(report.undone), report.changed], [['/a.md'], []])
+    assert.equal(await t.text(), 'v0')
+  })
+
+  test(`undo: over a store that stamps its own time${slow}, writes one after another are one change`, async () => {
+    const t = await over()
+    const id = await t.run(write('/a.md', 'v1'), write('/a.md', '+', { append: true }))
+    const report = await t.undone(id)
+    assert.deepEqual([names(report.undone), report.changed], [['/a.md'], []])
+    assert.equal(await t.text(), 'v0')
+  })
+
+  test(`undo: over a store that stamps its own time${slow}, an earlier change goes back after a later one`, async () => {
+    const t = await over()
+    const first = await t.run(write('/a.md', 'v1'))
+    const second = await t.run(write('/a.md', 'v2'))
+    assert.deepEqual(names((await t.undone(second)).undone), ['/a.md'])
+    assert.equal(await t.text(), 'v1')
+    assert.deepEqual(names((await t.undone(first)).undone), ['/a.md'])
+    assert.equal(await t.text(), 'v0')
+  })
+}

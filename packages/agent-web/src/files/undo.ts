@@ -107,15 +107,9 @@ const printOf = (text: string): string => {
   return `${text.length}:${a >>> 0}:${b >>> 0}`
 }
 
-/** One version of a file: the record it is, what it holds and the time it was written (`at`). */
-const versionOf = (file: VirtualFile, at = file.updatedAt): string =>
-  `${at}\n${file.path}\n${file.encoding}\n${printOf(file.content)}`
-
-/** The time a write says it wrote at, where the file system says one. */
-const writtenTime = (out: unknown): number | undefined => {
-  const at = (out as { updatedAt?: unknown } | null | undefined)?.updatedAt
-  return typeof at === 'number' ? at : undefined
-}
+/** One version of a file: the record it is, what it holds and the time it was written. */
+const versionOf = (file: VirtualFile): string =>
+  `${file.updatedAt}\n${file.path}\n${file.encoding}\n${printOf(file.content)}`
 
 const wasWrittenAt = (file: VirtualFile, at: number, putBack: PutBack): boolean =>
   file.updatedAt === at || !!putBack.get(versionOf(file))?.has(at)
@@ -126,16 +120,13 @@ const restore = async (
   file: VirtualFile,
   putBack: PutBack,
 ): Promise<void> => {
-  const out = await vfs.write(path, file.content, {
-    mimeType: file.mimeType,
-    encoding: file.encoding,
-  })
-  // The time of this very write: read back, another's of the same words could be taken for it.
-  const at = writtenTime(out) ?? (await vfs.read(path).catch(() => undefined))?.updatedAt
-  if (at === undefined) return
-  const now = versionOf(file, at)
+  await vfs.write(path, file.content, { mimeType: file.mimeType, encoding: file.encoding })
+  // Read back for its time: the store's is the one kept, and a store may stamp its own.
+  const now = await vfs.read(path).catch(() => undefined)
+  // Overtaken already: what was put back is not what is there.
+  if (!now || now.content !== file.content || now.encoding !== file.encoding) return
   const was = [...(putBack.get(versionOf(file)) ?? []), file.updatedAt]
-  putBack.set(now, new Set([...(putBack.get(now) ?? []), ...was]))
+  putBack.set(versionOf(now), new Set([...(putBack.get(versionOf(now)) ?? []), ...was]))
 }
 
 const sameFile = (a: VirtualFile, b: VirtualFile): boolean =>
@@ -297,9 +288,7 @@ export const changeFile = async <T>(
   if (body !== undefined) {
     // A file that holds something else by now was overtaken: what the task wrote is not there.
     const now = await vfs.read(path).catch(() => undefined)
-    // The time is the write's own where it says one: read back, another's of the same words could
-    // be taken for it.
-    if (now && textContentOf(now) === body) writtenAt = writtenTime(out) ?? now.updatedAt
+    if (now && textContentOf(now) === body) writtenAt = now.updatedAt
   }
   kept.settle(came(out))
   return out

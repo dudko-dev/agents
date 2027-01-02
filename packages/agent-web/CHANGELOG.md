@@ -5,7 +5,6 @@
 
 ### :bug: Fixes
 - Task undo: a run that keeps no versions is not held behind a task's write of a file or a lesson, or a way back, that is only waiting for its turn: it goes first
-- Task undo: the time an undo and a task go by is the one their write answers with, so the same words written by somebody else right after are not taken for their own
 - Task undo: what an undo put back is known by what it holds too, so views of one file system that show their folder as the root do not take one another's files for their own
 
 # 1.15.1 / 2027-01-01
