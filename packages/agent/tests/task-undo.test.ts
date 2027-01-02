@@ -206,6 +206,14 @@ test('guard: a stop that lets a later change go does not get it made when it is 
   assert.deepEqual(ran, [])
 })
 
+test('guard: one that is already stopped does not wait for its turn', async () => {
+  const turns = createTurns()
+  void turns('k', () => new Promise<void>(() => {}), true)
+  const stop = new AbortController()
+  stop.abort(new Error('stopped'))
+  await assert.rejects(soon(turns('k', async () => {}, true, stop.signal)), /stopped/)
+})
+
 test('turns: a kept change waits for all before it, and they start in the order they came', async () => {
   const turns = createTurns()
   const ran: string[] = []
