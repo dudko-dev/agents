@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import { Session } from 'node:inspector/promises'
 import { createRequire } from 'node:module'
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
 import { z } from 'zod'
@@ -1168,6 +1168,148 @@ test('guard: the same words written by the person after an undo are not taken fo
   await t.vfs.write('/a.md', 'X')
   assert.deepEqual(names((await t.undone(first)).changed), ['/a.md'])
   assert.equal(await t.text('/a.md'), 'X')
+})
+
+/** `Date.now` stands where the test puts it. */
+const clockAt = (c: TestContext, start: number) => {
+  const real = Date.now
+  const clock = { now: start }
+  Date.now = () => clock.now
+  c.after(() => void (Date.now = real))
+  return clock
+}
+
+test('guard: a version put back twice is still every version it was', async (c) => {
+  const clock = clockAt(c, 1000)
+  const later = () => void (clock.now += 10)
+  const t = await setUp()
+  await t.vfs.write('/a.md', 'v0')
+  later()
+  const first = await t.run(write('/a.md', 'v1'))
+  later()
+  const second = await t.run(write('/a.md', 'v2'))
+  later()
+  await t.undone(second)
+  later()
+  const third = await t.run(write('/a.md', 'v3'))
+  later()
+  await t.undone(third)
+  later()
+  assert.deepEqual(names((await t.undone(first)).undone), ['/a.md'])
+  assert.equal(await t.text('/a.md'), 'v0')
+})
+
+test('guard: folder views that strip their folder share a memory, and nothing of the person’s is written over', async (c) => {
+  const clock = clockAt(c, 500)
+  const base = new VirtualFileSystem({ memory: true })
+  /** The files of `folder`, under the paths they have inside it. */
+  const inside = (folder: string) => {
+    const view = Object.create(base) as VirtualFileSystem
+    view.read = async (path) => {
+      const file = await base.read(folder + path)
+      return file && { ...file, path }
+    }
+    view.write = (path, content, options) => base.write(folder + path, content, options)
+    view.delete = (path) => base.delete(folder + path)
+    return view
+  }
+  const [one, two] = [inside('/a'), inside('/b')]
+  const t = await setUp({
+    tools: { ...createFileTools(one), ...createFileTools(two, { prefix: 'docs_' }) },
+  })
+  await one.write('/a.md', 'of the first')
+  await two.write('/a.md', 'of the second')
+  // All in one millisecond.
+  const theirs = await t.run(['docs_write', { path: '/a.md', content: 'the same words' }])
+  const mine = await t.run(write('/a.md', 'new'))
+  clock.now = 900
+  assert.deepEqual(names((await t.undone(mine)).undone), ['/a.md'])
+  // In the millisecond of that put-back the person writes the other task's words themselves.
+  await two.write('/a.md', 'the same words')
+  assert.deepEqual(names((await t.undone(theirs)).changed), ['/a.md'])
+  assert.equal((await two.read('/a.md'))?.content, 'the same words')
+})
+
+for (const [when, of] of [
+  ['while an undo puts the file back', 'v1'],
+  ['right after a task wrote them', 'v2'],
+] as const) {
+  test(`guard: the same words written ${when} are not taken for its own`, async (c) => {
+    const clock = clockAt(c, 1000)
+    const t = await setUp()
+    await t.vfs.write('/a.md', 'v0')
+    clock.now += 10
+    const first = await t.run(write('/a.md', 'v1'))
+    clock.now += 10
+    let other: number | undefined
+    const put = t.vfs.write.bind(t.vfs)
+    t.vfs.write = async (path, content, options) => {
+      const info = await put(path, content, options)
+      // The same words again, by somebody else, before anything is read back.
+      if (content === of && other === 0) {
+        clock.now += 10
+        other = clock.now
+        await put(path, content, options)
+      }
+      return info
+    }
+    if (of === 'v2') other = 0
+    const second = await t.run(write('/a.md', 'v2'))
+    if (of === 'v1') {
+      clock.now += 10
+      other = 0
+    }
+    const report = await t.undone(second)
+    assert.ok(other, 'the other write was not made')
+    if (of === 'v1') {
+      assert.deepEqual(names(report.undone), ['/a.md'])
+      assert.deepEqual(names((await t.undone(first)).changed), ['/a.md'])
+      assert.equal(await t.text('/a.md'), 'v1')
+    } else {
+      assert.deepEqual(names(report.changed), ['/a.md'])
+      assert.equal(await t.text('/a.md'), 'v2')
+    }
+    assert.equal((await t.vfs.read('/a.md'))?.updatedAt, other)
+  })
+}
+
+test('guard: a write overtaken before it was seen is not taken for what is there', async (c) => {
+  clockAt(c, 1000)
+  const t = await setUp()
+  await t.vfs.write('/a.md', 'old')
+  const put = t.vfs.write.bind(t.vfs)
+  let once = true
+  t.vfs.write = async (path, content, options) => {
+    const info = await put(path, content, options)
+    if (once) await put(path, 'overtaken')
+    once = false
+    return info
+  }
+  const id = await t.run(write('/a.md', 'new'))
+  // The same words, by the person.
+  await put('/a.md', 'new')
+  assert.deepEqual(names((await t.undone(id)).changed), ['/a.md'])
+  assert.equal(await t.text('/a.md'), 'new')
+})
+
+test('guard: a file system whose write says nothing of the time is read back', async (c) => {
+  const clock = clockAt(c, 1000)
+  const t = await setUp()
+  const put = t.vfs.write.bind(t.vfs)
+  t.vfs.write = async (path, content, options) => ({
+    ...(await put(path, content, options)),
+    updatedAt: undefined as never,
+  })
+  await put('/a.md', 'v0')
+  clock.now += 10
+  const first = await t.run(write('/a.md', 'v1'))
+  clock.now += 10
+  const second = await t.run(write('/a.md', 'v2'))
+  clock.now += 10
+  assert.deepEqual(names((await t.undone(second)).undone), ['/a.md'])
+  clock.now += 10
+  assert.deepEqual(names((await t.undone(first)).undone), ['/a.md'])
+  assert.equal(await t.text('/a.md'), 'v0')
 })
 
 test('guard: a setting is put to the person as one that can be undone only when its way back fits', async () => {
