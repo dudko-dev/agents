@@ -363,7 +363,6 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
         vscode.env.remoteName !== undefined &&
         context.extension.extensionKind === vscode.ExtensionKind.Workspace,
       require: (file) => require(file) as unknown,
-      join: path.join,
     })
   const voiceAudio = createVoiceAudio({ load: nativeAudio })
   const voiceProviders = async () =>

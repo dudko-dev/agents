@@ -41,7 +41,13 @@ console.log(`${from} -> ${path.join(dir, 'audio.node')}`)
 const metadata = JSON.parse(
   execFileSync(
     'cargo',
-    ['metadata', '--format-version', '1', '--locked', ...(triple ? ['--filter-platform', triple] : [])],
+    [
+      'metadata',
+      '--format-version',
+      '1',
+      '--locked',
+      ...(triple ? ['--filter-platform', triple] : []),
+    ],
     { cwd: root, maxBuffer: 256 * 1024 * 1024 },
   ).toString(),
 )

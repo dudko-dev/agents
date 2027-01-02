@@ -117,7 +117,6 @@ const loader = (over: Partial<Parameters<typeof loadNativeAudio>[0]> = {}) => ({
   dir: '/ext/dist/native',
   platform: 'linux',
   arch: 'x64',
-  join: (...p: string[]) => p.join('/'),
   require: (): unknown => fakeAddon().addon,
   ...over,
 })

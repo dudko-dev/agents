@@ -916,6 +916,7 @@
     "@ai-sdk/openai-compatible": "^3.0.112",
     "@ai-sdk/xai": "^5.0.70",
     "@dudko.dev/agent": "workspace:*",
+    "@dudko.dev/agent-audio-native": "workspace:*",
     "@dudko.dev/agent-web": "workspace:*",
     "@dudko.dev/agent-web-element": "workspace:*",
     "@dudko.dev/agent-web-ui": "workspace:*",

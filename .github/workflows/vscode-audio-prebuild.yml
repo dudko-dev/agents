@@ -141,6 +141,11 @@ jobs:
           path: packages/agent-audio-native/prebuilds
           merge-multiple: true
       - run: ls -l packages/agent-audio-native/prebuilds/*/
+      # The library's own checks, its loader against the Linux binary just built among them.
+      - run: pnpm nx run-many -t typecheck format:check build test -p @dudko.dev/agent-audio-native
+      - name: The platform packages have their binaries
+        working-directory: packages/agent-audio-native
+        run: node tools/prepublish.mjs --check
       - run: pnpm nx build vscode
       - name: One .vsix per system, and one without a module
         working-directory: apps/vscode

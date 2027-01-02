@@ -1,37 +1,58 @@
 {
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
-  "name": "agent-audio-native",
+  "name": "@dudko.dev/agent-audio-native",
   "projectType": "library",
   "sourceRoot": "packages/agent-audio-native/src",
-  "tags": ["lang:rust"],
+  "tags": [
+    "lang:rust"
+  ],
   "targets": {
     "rust:check": {
       "command": "cargo clippy --locked --all-targets -- -D warnings",
-      "options": { "cwd": "packages/agent-audio-native" },
+      "options": {
+        "cwd": "packages/agent-audio-native"
+      },
       "cache": true,
-      "inputs": ["default"]
+      "inputs": [
+        "default"
+      ]
     },
     "rust:format-check": {
       "command": "cargo fmt --check",
-      "options": { "cwd": "packages/agent-audio-native" },
+      "options": {
+        "cwd": "packages/agent-audio-native"
+      },
       "cache": true,
-      "inputs": ["default"]
+      "inputs": [
+        "default"
+      ]
     },
     "rust:test": {
       "command": "cargo test --locked --no-default-features --features device",
-      "options": { "cwd": "packages/agent-audio-native" },
+      "options": {
+        "cwd": "packages/agent-audio-native"
+      },
       "cache": true,
-      "inputs": ["default"]
+      "inputs": [
+        "default"
+      ]
     },
     "rust:licenses": {
       "command": "python3 tools/check_licenses.py",
-      "options": { "cwd": "packages/agent-audio-native" },
+      "options": {
+        "cwd": "packages/agent-audio-native"
+      },
       "cache": true,
-      "inputs": ["{projectRoot}/Cargo.lock", "{projectRoot}/tools/check_licenses.py"]
+      "inputs": [
+        "{projectRoot}/Cargo.lock",
+        "{projectRoot}/tools/check_licenses.py"
+      ]
     },
     "rust:build": {
       "command": "node tools/prebuild.mjs",
-      "options": { "cwd": "packages/agent-audio-native" },
+      "options": {
+        "cwd": "packages/agent-audio-native"
+      },
       "cache": false
     }
   }

@@ -1,2 +1,6 @@
 target/
 prebuilds/
+dist/
+npm/*/audio.node
+npm/*/THIRD_PARTY_NOTICES.txt
+npm/*/LICENSE

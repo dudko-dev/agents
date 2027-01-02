@@ -1,82 +1,39 @@
 // The microphone and the loudspeaker of a conversation by voice. A webview gets no microphone and
-// the extension host has no audio API, so both are a native addon (`packages/agent-audio-native`:
+// the extension host has no audio API, so both are a native addon (`@dudko.dev/agent-audio-native`:
 // capture, playback, and echo cancellation with the addon's own playback as the reference), loaded
 // by platform from `dist/native/`. Where none matches or it does not load, the extension works as
 // before and the voice buttons say why. The addon opens no connection and writes no file.
 //
 // No `vscode` here: tested in Node with a stand-in addon (`tests/native-audio.test.ts`).
 
-/** One 20 ms frame of the microphone: 16 kHz mono, 16-bit little-endian. */
-export const FRAME_BYTES = 640
-export const CAPTURE_RATE = 16_000
+import {
+  AudioLoadError,
+  CAPTURE_RATE,
+  FRAME_BYTES,
+  TARGETS,
+  audioProblemOf,
+  loadAudio,
+  type AudioBinding,
+  type AudioEngine,
+  type AudioEngineOptions,
+  type AudioEvent,
+} from '@dudko.dev/agent-audio-native'
 
-export interface NativeEngineOptions {
-  echoCancellation?: boolean
-  noiseSuppression?: boolean
-  input?: string
-  output?: string
-  /** Each frame carries the processed, the raw and the reference signal (the self-test). */
-  tap?: boolean
-}
-
-export interface NativeAudioEvent {
-  type: 'started' | 'device-changed' | 'failed'
-  input?: string
-  output?: string
-  kind?: string
-  message?: string
-}
-
-/** The addon's engine (`packages/agent-audio-native/src/node.rs`). */
-export interface NativeEngine {
-  /** Throws `<kind>: <message>` when the devices cannot be opened. */
-  start(
-    options: NativeEngineOptions,
-    onFrame: (frame: Uint8Array) => void,
-    onEvent: (event: NativeAudioEvent) => void,
-  ): void
-  /** Queue sound: 16-bit little-endian mono at `rate`. */
-  play(pcm: Uint8Array, rate: number): void
-  playedMs(): number
-  queuedMs(): number
-  silence(): void
-  fadeOut(ms: number): void
-  stop(): void
-}
-
-export interface NativeAudioAddon {
-  AudioEngine: new () => NativeEngine
-  listDevices(): {
-    id: string
-    name: string
-    input: boolean
-    output: boolean
-    defaultInput: boolean
-    defaultOutput: boolean
-  }[]
-}
-
+export { CAPTURE_RATE, FRAME_BYTES }
+/** The library's names, as this extension has called them. */
+export type NativeEngineOptions = AudioEngineOptions
+export type NativeAudioEvent = AudioEvent
+export type NativeEngine = AudioEngine
+export type NativeAudioAddon = AudioBinding
 /** The systems a prebuilt addon ships for, as `<platform>-<arch>` of Node. */
-export const NATIVE_TARGETS = [
-  'darwin-arm64',
-  'darwin-x64',
-  'win32-x64',
-  'win32-arm64',
-  'linux-x64',
-  'linux-arm64',
-] as const
+export const NATIVE_TARGETS = TARGETS
 
 export type NativeLoad = { addon: NativeAudioAddon } | { reason: string }
 
-const isAddon = (v: unknown): v is NativeAudioAddon =>
-  typeof v === 'object' &&
-  v !== null &&
-  typeof (v as NativeAudioAddon).AudioEngine === 'function' &&
-  typeof (v as NativeAudioAddon).listDevices === 'function'
-
 /**
- * Load the addon for this system: `<dir>/<platform>-<arch>/audio.node`. Never throws - a missing
- * or broken binary is a reason in words.
+ * Load the addon for this system: `<dir>/<platform>-<arch>/audio.node`, the library's loader
+ * pointed at the folder this build ships. Never throws - a missing or broken binary is a reason
+ * in words, never the system's own text.
  */
 export const loadNativeAudio = (o: {
   dir: string
@@ -85,7 +42,6 @@ export const loadNativeAudio = (o: {
   /** Where the extension runs: on a remote machine there is no microphone of the person's. */
   remote?: boolean
   require: (path: string) => unknown
-  join: (...parts: string[]) => string
 }): NativeLoad => {
   if (o.remote) {
     return {
@@ -94,31 +50,34 @@ export const loadNativeAudio = (o: {
     }
   }
   const target = `${o.platform}-${o.arch}`
-  if (!(NATIVE_TARGETS as readonly string[]).includes(target)) {
-    return { reason: `Voice is not built for this system (${target}).` }
-  }
   try {
-    const addon = o.require(o.join(o.dir, target, 'audio.node'))
-    if (!isAddon(addon)) return { reason: 'The audio module of this build cannot be used.' }
-    return { addon }
+    return {
+      addon: loadAudio({
+        prebuildsDir: o.dir,
+        platform: o.platform,
+        arch: o.arch,
+        require: o.require,
+      }),
+    }
   } catch (err) {
-    const code = (err as { code?: unknown } | undefined)?.code
-    if (code === 'MODULE_NOT_FOUND' || code === 'ENOENT') {
-      return { reason: `This build has no audio module for this system (${target}).` }
+    switch (err instanceof AudioLoadError ? err.code : 'load-failed') {
+      case 'unsupported-target':
+        return { reason: `Voice is not built for this system (${target}).` }
+      case 'not-installed':
+        return { reason: `This build has no audio module for this system (${target}).` }
+      case 'missing-system-library':
+        return { reason: 'The audio module needs ALSA (libasound2), which this system lacks.' }
+      case 'invalid':
+        return { reason: 'The audio module of this build cannot be used.' }
+      default:
+        return { reason: 'The audio module of this build could not be loaded on this system.' }
     }
-    const text = err instanceof Error ? err.message : ''
-    // Linux: the system's sound library is not installed.
-    if (/libasound/.test(text)) {
-      return { reason: 'The audio module needs ALSA (libasound2), which this system lacks.' }
-    }
-    return { reason: 'The audio module of this build could not be loaded on this system.' }
   }
 }
 
 /** Why the devices did not open, in words for the person - never the system's own text. */
 export const audioProblem = (err: unknown): { kind: string; message: string } => {
-  const text = err instanceof Error ? err.message : String(err)
-  const kind = /^([a-z-]{1,24}):/.exec(text)?.[1] ?? 'failed'
+  const { kind } = audioProblemOf(err)
   switch (kind) {
     case 'permission-denied':
       return {

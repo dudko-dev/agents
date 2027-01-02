@@ -402,7 +402,7 @@ with a mutation check.
 
 ## The native audio module
 
-`packages/agent-audio-native` (Rust, napi): capture and playback through cpal, echo cancellation
+`@dudko.dev/agent-audio-native` (`packages/agent-audio-native`, a library of its own with its own README and MAINTAINERS.md; the extension takes it as a `workspace:*` dev dependency and bundles its loader - `src/native-audio.ts` is the glue to the webview): capture and playback through cpal, echo cancellation
 and noise suppression through sonora (a Rust port of WebRTC's audio processing) with the module's
 own playback as the reference, and a delay aligner in front of it (`src/dsp/align.rs`) for devices
 whose echo comes later than the canceller's own window. Its checks are nx targets
