@@ -1,3 +1,8 @@
+# 0.2.1 / 2027-01-02
+
+### :tada: Enhancements
+- Updated dependencies: ajv
+
 # 0.2.0 / 2026-12-31
 
 ### :tada: Enhancements

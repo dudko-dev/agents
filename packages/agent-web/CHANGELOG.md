@@ -1,3 +1,8 @@
+# 1.15.2 / 2027-01-02
+
+### :tada: Enhancements
+- Updated dependencies: ai
+
 # 1.15.1 / 2027-01-01
 
 ### :bug: Fixes

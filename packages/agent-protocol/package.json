@@ -1,6 +1,6 @@
 {
   "name": "@dudko.dev/agent-protocol",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A language-neutral contract for agent backends, chat clients and storage backends: an OpenAPI 3.1 document and the event stream's JSON Schema, a storage model and its ports, conformance scenarios with runners for any gateway, store or agent core, and client traces.",
   "type": "module",
   "sideEffects": false,
@@ -152,7 +152,7 @@
     "node": ">=18"
   },
   "dependencies": {
-    "ajv": "^8.20.0",
+    "ajv": "^8.21.0",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
@@ -160,7 +160,7 @@
     "@dudko.dev/agent-web": "workspace:*",
     "@dudko.dev/agent-web-ui": "workspace:*",
     "@types/node": "^22.9.0",
-    "ai": "^7.1.20",
+    "ai": "^7.1.23",
     "prettier": "^3.10.3",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3"
