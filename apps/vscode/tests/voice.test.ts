@@ -7,9 +7,11 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import {
   FRAME_BYTES,
+  OPEN_LIMIT_MS,
   POSITION_MS,
   QUEUE_MAX_MS,
   audioProblem,
+  carriesNativeAudio,
   createVoiceAudio,
   loadNativeAudio,
   type NativeAudioAddon,
@@ -18,7 +20,7 @@ import {
   type VoiceAudioState,
 } from '../src/native-audio.ts'
 import { reportOf, runAudioSelfTest, testSignal, wavOf } from '../src/audio-self-test.ts'
-import { hostMessageOf } from '../src/protocol.ts'
+import { hostMessageOf, type ClosedQuestion } from '../src/protocol.ts'
 import { voiceBargeInOf, voiceProvidersOf, voiceRecognitionOf } from '../src/setup-names.ts'
 import {
   TRANSCRIBE_MAX_BYTES,
@@ -29,8 +31,11 @@ import {
   type TranscribeDeps,
 } from '../src/transcribe.ts'
 
-/** A stand-in for the addon: records what it was asked, and lets the test speak into it. */
-const fakeAddon = (o: { failStart?: string } = {}) => {
+/**
+ * A stand-in for the addon: records what it was asked, and lets the test speak into it.
+ * `failStart`: `start` throws; `failAtOnce`: it tells a failure of that kind before it returns.
+ */
+const fakeAddon = (o: { failStart?: string; failAtOnce?: string } = {}) => {
   const log: string[] = []
   const engines: {
     options: NativeEngineOptions
@@ -52,6 +57,7 @@ const fakeAddon = (o: { failStart?: string } = {}) => {
         if (o.failStart) throw new Error(o.failStart)
         engines.push({ options, frame, event, played: 0, queued: 0, stopped: false })
         log.push('start')
+        if (o.failAtOnce) event({ type: 'failed', kind: o.failAtOnce, message: 'raw text' })
       }
       play(pcm: Uint8Array, rate: number) {
         engines[this.me]!.queued += (pcm.byteLength / 2 / rate) * 1000
@@ -75,6 +81,7 @@ const fakeAddon = (o: { failStart?: string } = {}) => {
       stop() {
         engines[this.me]!.stopped = true
         log.push('stop')
+        return true
       }
     },
   }
@@ -202,9 +209,12 @@ test('the addon is loaded at the first use, once', () => {
     },
   })
   assert.equal(loads, 0)
-  assert.equal(audio.unavailable(), undefined)
+  // Asking why there is none loads nothing.
+  assert.equal(audio.problem(), undefined)
+  assert.equal(loads, 0)
   audio.open(sinkOf().sink).close()
-  audio.unavailable()
+  audio.open(sinkOf().sink).close()
+  assert.equal(audio.problem(), undefined)
   assert.equal(loads, 1)
 })
 
@@ -311,9 +321,9 @@ test('a start that fails, and a build without the addon, are said in words', () 
   assert.equal(denied.active(), false)
 
   const none = createVoiceAudio({ load: () => ({ reason: 'No module here.' }) })
-  assert.equal(none.unavailable(), 'No module here.')
   const t = sinkOf()
   none.open(t.sink)
+  assert.equal(none.problem(), 'No module here.')
   assert.deepEqual(t.states, [{ state: 'failed', kind: 'unavailable', error: 'No module here.' }])
 
   for (const kind of ['no-device', 'no-host', 'busy', 'unsupported']) {
@@ -321,6 +331,45 @@ test('a start that fails, and a build without the addon, are said in words', () 
     assert.doesNotMatch(audioProblem(new Error(`${kind}: raw text`)).message, /raw text/)
   }
   assert.equal(audioProblem(new Error('something odd')).kind, 'failed')
+})
+
+test('guard: a system that never answers is given up, and the devices with it', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const fake = fakeAddon()
+  const audio = createVoiceAudio({ load: () => ({ addon: fake.addon }), ...timers() })
+  const s = sinkOf()
+  audio.open(s.sink)
+  t.mock.timers.tick(OPEN_LIMIT_MS - 1)
+  assert.equal(s.states.length, 0)
+  t.mock.timers.tick(1)
+  assert.equal(s.states[0]?.state, 'failed')
+  assert.equal(fake.engines[0]!.stopped, true)
+  assert.equal(audio.active(), false)
+  // One that opened in time goes on.
+  const late = sinkOf()
+  audio.open(late.sink)
+  fake.engines[1]!.event({ type: 'started' })
+  t.mock.timers.tick(OPEN_LIMIT_MS * 2)
+  assert.deepEqual(late.states, [{ state: 'started' }])
+})
+
+test('whether this build carries the module is told by the file, which is not loaded', () => {
+  const asked: string[] = []
+  const place = {
+    dir: '/ext/dist/native',
+    platform: 'linux',
+    arch: 'x64',
+    exists: (file: string) => {
+      asked.push(file)
+      return true
+    },
+  }
+  assert.equal(carriesNativeAudio(place), true)
+  assert.deepEqual(asked, ['/ext/dist/native/linux-x64/audio.node'])
+  assert.equal(carriesNativeAudio({ ...place, exists: () => false }), false)
+  assert.equal(carriesNativeAudio({ ...place, remote: true }), false)
+  assert.equal(carriesNativeAudio({ ...place, arch: 'riscv64' }), false)
+  assert.equal(asked.length, 1)
 })
 
 test('guard: a page cannot queue sound without end', () => {
@@ -579,7 +628,7 @@ test('the self-test records three signals, measures, and lets the devices go', a
     addon: fake.addon,
     sleep: async (ms) => {
       const engine = fake.engines[0]!
-      if (ms === 300) engine.event({ type: 'started', input: 'Mic', output: 'Speakers' })
+      if (ms === 50) return engine.event({ type: 'started', input: 'Mic', output: 'Speakers' })
       for (let i = 0; i < ms / 20; i++) engine.frame(frameOf(16_384, 328))
       // A frame of another size (no tap) is not taken.
       engine.frame(new Uint8Array(FRAME_BYTES))
@@ -612,7 +661,10 @@ test('guard: a self-test that fails still lets the devices go, and says why in w
   )
   const silent = fakeAddon()
   await assert.rejects(
-    runAudioSelfTest({ addon: silent.addon, sleep: async () => {} }),
+    runAudioSelfTest({
+      addon: silent.addon,
+      sleep: async () => silent.engines[0]!.event({ type: 'started' }),
+    }),
     /gave no sound/,
   )
   assert.equal(silent.engines[0]!.stopped, true)
@@ -630,11 +682,22 @@ test('guard: a self-test that fails still lets the devices go, and says why in w
 
 // ---- The view channel's half.
 
-const channelOf = async (over: { provider?: 'openai' | 'google' } = {}) => {
+const channelOf = async (
+  over: {
+    provider?: 'openai' | 'google'
+    addon?: Parameters<typeof fakeAddon>[0]
+    noModule?: string
+  } = {},
+) => {
   const { createViewChannel, TRANSCRIBING_MAX } = await import('../src/view-channel.ts')
   const posted: import('../src/protocol.ts').HostMessage[] = []
-  const fake = fakeAddon()
-  const audio = createVoiceAudio({ load: () => ({ addon: fake.addon }), ...timers() })
+  const fake = fakeAddon(over.addon)
+  const audio = createVoiceAudio({
+    load: () => (over.noModule ? { reason: over.noModule } : { addon: fake.addon }),
+    ...timers(),
+  })
+  const may: { refused?: string } = {}
+  const asked: { question: ClosedQuestion; signal: AbortSignal; done: (c?: string) => void }[] = []
   const heard: {
     audio: Uint8Array
     lang?: string
@@ -675,10 +738,13 @@ const channelOf = async (over: { provider?: 'openai' | 'google' } = {}) => {
         bargeIn: 'off',
       }),
       speechProvider: async () => over.provider,
+      refused: () => may.refused,
+      decide: (question, signal) =>
+        new Promise((done) => void asked.push({ question, signal, done })),
     },
   })
   const settle = () => new Promise((r) => setTimeout(r, 5))
-  return { channel, posted, fake, audio, heard, spoken, settle, TRANSCRIBING_MAX }
+  return { channel, posted, fake, audio, heard, spoken, settle, may, asked, TRANSCRIBING_MAX }
 }
 
 test('the view: the microphone opens on voice-open only, frames and positions reach the page', async () => {
@@ -688,10 +754,10 @@ test('the view: the microphone opens on voice-open only, frames and positions re
   assert.ok(c.posted.some((m) => m.type === 'voice' && m.available))
   assert.equal(c.fake.engines.length, 0, 'nothing opens before the page asks')
   // Sound for a session that is not open goes nowhere.
-  c.channel.receive({ type: 'voice-play', clip: 1, rate: 24_000, pcm: 'AAAA' })
+  c.channel.receive({ type: 'voice-play', session: 'v1', clip: 1, rate: 24_000, pcm: 'AAAA' })
   assert.equal(c.fake.engines.length, 0)
 
-  c.channel.receive({ type: 'voice-open' })
+  c.channel.receive({ type: 'voice-open', session: 'v1' })
   assert.equal(c.fake.engines.length, 1)
   c.fake.engines[0]!.event({ type: 'started' })
   c.fake.engines[0]!.frame(new Uint8Array(FRAME_BYTES).fill(1))
@@ -703,29 +769,195 @@ test('the view: the microphone opens on voice-open only, frames and positions re
 
   c.channel.receive({
     type: 'voice-play',
+    session: 'v1',
     clip: 1,
     rate: 24_000,
     pcm: Buffer.alloc(480).toString('base64'),
   })
   assert.equal(c.fake.log.at(-1), 'play 480@24000')
-  c.channel.receive({ type: 'voice-silence', fadeMs: 80 })
+  c.channel.receive({ type: 'voice-silence', session: 'v1', fadeMs: 80 })
   assert.equal(c.fake.log.at(-1), 'fade 80')
-  c.channel.receive({ type: 'voice-close' })
+  c.channel.receive({ type: 'voice-close', session: 'v1' })
   assert.equal(c.fake.engines[0]!.stopped, true)
-  assert.deepEqual(c.posted.at(-1), { type: 'voice-state', state: 'stopped' })
+  assert.deepEqual(c.posted.at(-1), { type: 'voice-state', session: 'v1', state: 'stopped' })
 })
 
 test('guard: the microphone is let go when the view goes, and when its page loads again', async () => {
   const gone = await channelOf()
-  gone.channel.receive({ type: 'voice-open' })
+  gone.channel.receive({ type: 'voice-open', session: 'v1' })
   gone.channel.dispose()
   assert.equal(gone.fake.engines[0]!.stopped, true)
   assert.equal(gone.audio.active(), false)
 
   const again = await channelOf()
-  again.channel.receive({ type: 'voice-open' })
+  again.channel.receive({ type: 'voice-open', session: 'v1' })
   again.channel.receive({ type: 'ready' })
   assert.equal(again.fake.engines[0]!.stopped, true)
+})
+
+test('a start that fails at once is told to the page, whatever the reason', async () => {
+  const cases: [Parameters<typeof channelOf>[0], string][] = [
+    ...['permission-denied', 'no-device', 'busy'].flatMap(
+      (kind): [Parameters<typeof channelOf>[0], string][] => [
+        // Told before `start` returns, and thrown by it.
+        [{ addon: { failAtOnce: kind } }, kind],
+        [{ addon: { failStart: `${kind}: raw text` } }, kind],
+      ],
+    ),
+    [{ noModule: 'No module here.' }, 'unavailable'],
+  ]
+  for (const [over, kind] of cases) {
+    const c = await channelOf(over)
+    c.channel.receive({ type: 'voice-open', session: 'v1' })
+    await c.settle()
+    const states = c.posted.filter((m) => m.type === 'voice-state')
+    assert.equal(states.length, 1, kind)
+    const [state] = states
+    assert.ok(state?.type === 'voice-state' && state.state === 'failed')
+    assert.equal(state.session, 'v1')
+    assert.equal(state.kind, kind)
+    assert.ok(state.error && !/raw text/.test(state.error))
+    assert.equal(c.audio.active(), false)
+    // And the next try is a new one.
+    c.channel.receive({ type: 'voice-open', session: 'v2' })
+    assert.equal(c.posted.filter((m) => m.type === 'voice-state').length, 2)
+    c.channel.dispose()
+  }
+})
+
+test('guard: the host refuses the microphone itself, and takes it back', async () => {
+  const c = await channelOf()
+  c.may.refused = 'Voice is switched off in the settings.'
+  c.channel.receive({ type: 'voice-open', session: 'v1' })
+  assert.equal(c.fake.engines.length, 0)
+  assert.deepEqual(c.posted.at(-1), {
+    type: 'voice-state',
+    session: 'v1',
+    state: 'failed',
+    kind: 'unavailable',
+    error: 'Voice is switched off in the settings.',
+  })
+  delete c.may.refused
+  c.channel.receive({ type: 'voice-open', session: 'v2' })
+  c.channel.refreshSetup()
+  assert.equal(c.fake.engines[0]!.stopped, false)
+  // Switched off while it runs.
+  c.may.refused = 'Voice is switched off in the settings.'
+  c.channel.refreshSetup()
+  assert.equal(c.fake.engines[0]!.stopped, true)
+})
+
+test('guard: the microphone is let go when the view is hidden or its page stops answering', async (t) => {
+  const { VOICE_SILENT_PAGE_MS, bindView } = await import('../src/view-channel.ts')
+  const c = await channelOf()
+  let hide = () => {}
+  let gone = () => {}
+  let say = (_: unknown) => {}
+  let left = 0
+  let ended = 0
+  const sub = { dispose: () => void (left += 1) }
+  const view = {
+    visible: true,
+    onDidChangeVisibility: (run: () => void) => ((hide = run), sub),
+    onDidDispose: (run: () => void) => void (gone = run),
+    webview: { onDidReceiveMessage: (run: (raw: unknown) => void) => ((say = run), sub) },
+  }
+  bindView(view, c.channel, () => void (ended += 1))
+  say({ type: 'voice-open', session: 'v1' })
+  hide()
+  assert.equal(c.fake.engines[0]!.stopped, false, 'shown')
+  view.visible = false
+  hide()
+  assert.equal(c.fake.engines[0]!.stopped, true, 'hidden')
+  view.visible = true
+
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  say({ type: 'voice-open', session: 'v2' })
+  c.fake.engines[1]!.event({ type: 'started' })
+  for (let i = 0; i < 20; i++) {
+    t.mock.timers.tick(VOICE_SILENT_PAGE_MS - 100)
+    say({ type: 'voice-alive', session: 'v2' })
+  }
+  assert.equal(c.fake.engines[1]!.stopped, false, 'alive')
+  // Another session's word keeps nothing open.
+  t.mock.timers.tick(VOICE_SILENT_PAGE_MS - 100)
+  say({ type: 'voice-alive', session: 'v1' })
+  t.mock.timers.tick(100)
+  assert.equal(c.fake.engines[1]!.stopped, true, 'silent')
+  // A page that never says a word after it asked.
+  say({ type: 'voice-open', session: 'v2b' })
+  t.mock.timers.tick(VOICE_SILENT_PAGE_MS)
+  assert.equal(c.fake.engines[2]!.stopped, true, 'never a word')
+  t.mock.timers.reset()
+
+  say({ type: 'voice-open', session: 'v3' })
+  gone()
+  assert.equal(c.fake.engines[3]!.stopped, true, 'gone')
+  assert.equal(left, 2)
+  assert.equal(ended, 1)
+})
+
+test('guard: what is about another session is not taken', async () => {
+  const c = await channelOf()
+  c.channel.receive({ type: 'voice-open', session: 'v1' })
+  c.channel.receive({ type: 'voice-open', session: 'v2' })
+  assert.equal(c.fake.engines[0]!.stopped, true)
+  assert.deepEqual(c.posted.at(-1), { type: 'voice-state', session: 'v1', state: 'stopped' })
+  const before = c.fake.log.length
+  c.channel.receive({ type: 'voice-play', session: 'v1', clip: 1, rate: 24_000, pcm: 'AAAA' })
+  c.channel.receive({ type: 'voice-silence', session: 'v1' })
+  c.channel.receive({ type: 'voice-close', session: 'v1' })
+  assert.equal(c.fake.log.length, before)
+  assert.equal(c.fake.engines[1]!.stopped, false)
+  c.fake.engines[1]!.event({ type: 'started' })
+  assert.deepEqual(c.posted.at(-1), { type: 'voice-state', session: 'v2', state: 'started' })
+  c.channel.dispose()
+})
+
+test('guard: a closed question is answered only while the microphone is open, and bounded', async () => {
+  const { DECIDING_MAX, DECIDING_PER_MINUTE } = await import('../src/view-channel.ts')
+  const c = await channelOf()
+  const ask = (id: string) =>
+    c.channel.receive({
+      type: 'voice-decide',
+      id,
+      question: 'Said to the assistant?',
+      options: [{ id: 'addressed' }, { id: 'not' }],
+      context: '"hello"',
+    })
+  ask('d0')
+  assert.equal(c.asked.length, 0)
+  assert.deepEqual(c.posted.at(-1), { type: 'voice-decided', id: 'd0' })
+
+  c.channel.receive({ type: 'voice-open', session: 'v1' })
+  ask('d1')
+  c.asked[0]!.done('addressed')
+  await c.settle()
+  assert.deepEqual(c.posted.at(-1), { type: 'voice-decided', id: 'd1', choice: 'addressed' })
+  // An answer that is no option is none.
+  ask('d2')
+  c.asked[1]!.done('run')
+  await c.settle()
+  assert.deepEqual(c.posted.at(-1), { type: 'voice-decided', id: 'd2' })
+  // Given up: nothing is told.
+  ask('d3')
+  c.channel.receive({ type: 'voice-decide-cancel', id: 'd3' })
+  assert.equal(c.asked[2]!.signal.aborted, true)
+  const told = c.posted.length
+  c.asked[2]!.done('not')
+  await c.settle()
+  assert.equal(c.posted.length, told)
+
+  for (let i = 0; i < DECIDING_MAX + 1; i++) ask(`m${i}`)
+  assert.equal(c.asked.length, 3 + DECIDING_MAX)
+  for (let i = 0; i < DECIDING_PER_MINUTE + 5; i++) {
+    c.asked.at(-1)!.done()
+    await c.settle()
+    ask(`n${i}`)
+  }
+  assert.equal(c.asked.length, DECIDING_PER_MINUTE)
+  c.channel.dispose()
+  assert.equal(c.asked[3]!.signal.aborted, true)
 })
 
 test('the view: an utterance is written down by the host, bounded and cancellable', async () => {

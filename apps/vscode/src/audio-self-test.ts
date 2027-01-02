@@ -6,6 +6,7 @@
 import {
   CAPTURE_RATE,
   FRAME_BYTES,
+  OPEN_LIMIT_MS,
   audioProblem,
   type NativeAudioAddon,
   type NativeAudioEvent,
@@ -166,6 +167,7 @@ export const runAudioSelfTest = async (o: {
   const frames: Uint8Array[] = []
   let devices: NativeAudioEvent | undefined
   let lost: string | undefined
+  let started = false
   try {
     engine.start(
       { echoCancellation: true, noiseSuppression: true, tap: true },
@@ -174,13 +176,19 @@ export const runAudioSelfTest = async (o: {
       },
       (event) => {
         if (event.type === 'failed') lost = event.kind ?? 'failed'
-        else devices = event
+        else if (event.type === 'started') {
+          started = true
+          devices = event
+        }
       },
     )
   } catch (err) {
     throw new Error(audioProblem(err).message)
   }
   try {
+    // The devices open on a thread of the module's own.
+    for (let waited = 0; !started && !lost && waited < OPEN_LIMIT_MS; waited += 50) await sleep(50)
+    if (lost || !started) throw new Error(audioProblem(`${lost ?? 'failed'}: not opened`).message)
     // Let the devices settle, then play; record a little past the end (the room's tail).
     await sleep(300)
     const lead = frames.length

@@ -2,29 +2,43 @@
 //! the echo canceller's reference, so the microphone's frames come out without it.
 //!
 //! One thread owns both streams (a stream is not `Send` everywhere); dropping them is what turns
-//! the system's microphone indicator off. Nothing here touches the network or a file.
+//! the system's microphone indicator off. The caller never waits for the system: `start` returns
+//! at once and the outcome is an event, `stop` waits `STOP_LIMIT` at most. The devices' own
+//! callbacks wait for nobody and do no more than hand samples over; the echo is taken out on a
+//! thread of its own. Nothing here touches the network or a file.
 
 use std::collections::VecDeque;
-use std::sync::mpsc::{self, RecvTimeoutError, Sender};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{ErrorKind, FromSample, Sample, SampleFormat, SizedSample, StreamConfig};
 
-use crate::dsp::{CAPTURE_RATE, EchoProcessor, FRAME, PlayQueue, ProcessorOptions, Resampler};
+use crate::dsp::{
+    CAPTURE_RATE, EchoProcessor, FRAME, PlayQueue, ProcessorOptions, REFERENCE_RING, Reference,
+    Resampler, RingReader, RingWriter, ring,
+};
 
 /// What is to be played is kept at this rate, whatever the device's.
 pub const PLAY_RATE: u32 = 48_000;
 /// Frames handed to the host: 20 ms.
 pub const OUT_FRAME: usize = 2 * FRAME;
-/// The reference may run this far ahead of the microphone before the oldest is dropped.
-const REFERENCE_MAX: usize = CAPTURE_RATE as usize * 3 / 10;
-const REFERENCE_KEEP: usize = CAPTURE_RATE as usize / 10;
 /// At most this much waits to be played (two minutes): a caller that never stops cannot grow it.
 const QUEUE_MAX: usize = PLAY_RATE as usize * 120;
+/// A new default device is looked for this often.
 const POLL: Duration = Duration::from_secs(2);
+/// Between closing the streams and opening them again: some systems give a device to one.
+const SETTLE: Duration = Duration::from_millis(200);
+/// `stop` waits this long for the streams to close; a system that takes longer closes them
+/// without the caller.
+pub const STOP_LIMIT: Duration = Duration::from_millis(500);
+/// How often the microphone's sound is taken up by the echo canceller.
+const TAKE_UP: Duration = Duration::from_millis(5);
+/// The microphone's sound that may wait for it: two seconds of pairs.
+const HEARD_RING: usize = 8 * CAPTURE_RATE as usize;
 
 #[derive(Clone, Debug, Default)]
 pub struct EngineOptions {
@@ -135,48 +149,17 @@ pub fn list_devices() -> Result<Vec<DeviceInfo>, EngineError> {
     Ok(out)
 }
 
-/// What both callbacks and the caller share.
-struct Shared {
-    play: Mutex<Play>,
-    /// What the loudspeaker was given, at 16 kHz, for the microphone's callback.
-    reference: Mutex<Reference>,
-}
-
-struct Play {
-    queue: PlayQueue,
-    /// The caller's rate → `PLAY_RATE`, kept between pieces of one sound.
-    resampler: Option<(u32, Resampler)>,
-}
-
+/// What the loudspeaker's callback and the caller share.
 #[derive(Default)]
-struct Reference {
-    fifo: VecDeque<f32>,
-    /// Silence the microphone was given in place of samples that had not come yet: as many are
-    /// dropped when they do, so the reference never falls behind the clock.
-    debt: usize,
+struct Shared {
+    play: Mutex<PlayQueue>,
+    /// `stop` was called: no frame and no event comes after it.
+    closed: AtomicBool,
 }
 
-impl Reference {
-    fn push(&mut self, samples: &[f32]) {
-        let skip = self.debt.min(samples.len());
-        self.debt -= skip;
-        self.fifo.extend(&samples[skip..]);
-        if self.fifo.len() > REFERENCE_MAX {
-            let drop = self.fifo.len() - REFERENCE_KEEP;
-            self.fifo.drain(..drop);
-        }
-    }
-
-    fn pop(&mut self, out: &mut [f32]) {
-        for slot in out.iter_mut() {
-            *slot = match self.fifo.pop_front() {
-                Some(sample) => sample,
-                None => {
-                    self.debt = (self.debt + 1).min(REFERENCE_MAX);
-                    0.0
-                }
-            };
-        }
+impl Shared {
+    fn closed(&self) -> bool {
+        self.closed.load(Ordering::Acquire)
     }
 }
 
@@ -185,106 +168,150 @@ enum Command {
     Rebuild,
 }
 
+enum Told<'a, S> {
+    Started(&'a S),
+    Changed,
+    Failed(EngineError),
+}
+
+/// Wait out `SETTLE`, more requests to open anew with it. False: a stop came, or the caller is
+/// gone.
+fn settled(inbox: &Receiver<Command>, settle: Duration) -> bool {
+    let until = Instant::now() + settle;
+    loop {
+        match inbox.recv_timeout(until.saturating_duration_since(Instant::now())) {
+            Ok(Command::Rebuild) => {}
+            Ok(Command::Stop) | Err(RecvTimeoutError::Disconnected) => return false,
+            Err(RecvTimeoutError::Timeout) => return true,
+        }
+    }
+}
+
+/// The engine's thread: `open` the streams, open them anew when asked or when the defaults
+/// `moved`, close them at a stop. Returns with them closed.
+fn serve<S>(
+    inbox: &Receiver<Command>,
+    settle: Duration,
+    mut open: impl FnMut() -> Result<S, EngineError>,
+    moved: impl Fn(&S) -> bool,
+    tell: impl Fn(Told<'_, S>),
+) {
+    let mut streams = match open() {
+        Ok(streams) => streams,
+        Err(error) => return tell(Told::Failed(error)),
+    };
+    tell(Told::Started(&streams));
+    loop {
+        match inbox.recv_timeout(POLL) {
+            Ok(Command::Stop) | Err(RecvTimeoutError::Disconnected) => return,
+            Ok(Command::Rebuild) => {}
+            // A host that does not tell of a new default device is asked.
+            Err(RecvTimeoutError::Timeout) => {
+                if !moved(&streams) {
+                    continue;
+                }
+            }
+        }
+        drop(streams);
+        if !settled(inbox, settle) {
+            return;
+        }
+        streams = match open() {
+            Ok(streams) => streams,
+            Err(error) => return tell(Told::Failed(error)),
+        };
+        tell(Told::Changed);
+        tell(Told::Started(&streams));
+    }
+}
+
+/// A thread that is waited for no longer than a limit.
+struct Bounded {
+    thread: JoinHandle<()>,
+    /// Disconnected when the thread is over.
+    over: Receiver<()>,
+}
+
+impl Bounded {
+    fn spawn(name: &str, run: impl FnOnce() + Send + 'static) -> Result<Self, EngineError> {
+        let (running, over) = mpsc::channel::<()>();
+        let thread = thread::Builder::new()
+            .name(name.into())
+            .spawn(move || {
+                let _running = running;
+                run();
+            })
+            .map_err(|e| EngineError {
+                kind: "failed",
+                message: e.to_string(),
+            })?;
+        Ok(Self { thread, over })
+    }
+
+    /// True: it is over. Otherwise it is left to end by itself.
+    fn join(self, limit: Duration) -> bool {
+        if self.over.recv_timeout(limit) == Err(RecvTimeoutError::Timeout) {
+            return false;
+        }
+        let _ = self.thread.join();
+        true
+    }
+}
+
 pub struct Engine {
     shared: Arc<Shared>,
     commands: Sender<Command>,
-    thread: Option<JoinHandle<()>>,
+    thread: Option<Bounded>,
+    /// The caller's rate → `PLAY_RATE`, kept between pieces of one sound. Never held together
+    /// with the queue.
+    resampler: Mutex<Option<(u32, Resampler)>>,
 }
 
 impl Engine {
-    /// Open the microphone and the loudspeaker. Returns once both run, or with why not.
+    /// Begin to open the microphone and the loudspeaker; returns at once. `Event::Started` says
+    /// that both run, `Event::Failed` why not.
     pub fn start(
         options: EngineOptions,
         on_frame: OnFrame,
         on_event: OnEvent,
     ) -> Result<Self, EngineError> {
-        let shared = Arc::new(Shared {
-            play: Mutex::new(Play {
-                queue: PlayQueue::default(),
-                resampler: None,
-            }),
-            reference: Mutex::new(Reference::default()),
-        });
+        let shared = Arc::new(Shared::default());
         let (commands, inbox) = mpsc::channel();
-        let (ready, started) = mpsc::channel();
-        let thread = {
+        let on_event: OnEvent = {
             let shared = shared.clone();
-            let commands = commands.clone();
-            thread::Builder::new()
-                .name("dudko-agent-audio".into())
-                .spawn(move || {
-                    let build =
-                        || Streams::open(&options, &shared, &on_frame, &on_event, &commands);
-                    let mut streams = match build() {
-                        Ok(streams) => {
-                            let _ = ready.send(Ok(()));
-                            streams
-                        }
-                        Err(error) => {
-                            let _ = ready.send(Err(error));
-                            return;
-                        }
-                    };
-                    on_event(Event::Started {
-                        input: streams.input_name.clone(),
-                        output: streams.output_name.clone(),
-                    });
-                    loop {
-                        let rebuild = match inbox.recv_timeout(POLL) {
-                            Ok(Command::Stop) | Err(RecvTimeoutError::Disconnected) => break,
-                            Ok(Command::Rebuild) => true,
-                            // A host that does not tell of a new default device is asked.
-                            Err(RecvTimeoutError::Timeout) => streams.defaults_moved(&options),
-                        };
-                        if !rebuild {
-                            continue;
-                        }
-                        // The old streams are closed first: some systems give a device to one.
-                        drop(streams);
-                        thread::sleep(Duration::from_millis(200));
-                        while inbox
-                            .try_recv()
-                            .is_ok_and(|c| matches!(c, Command::Rebuild))
-                        {}
-                        streams = match build() {
-                            Ok(streams) => streams,
-                            Err(error) => {
-                                on_event(Event::Failed {
-                                    kind: error.kind,
-                                    message: error.message,
-                                });
-                                return;
-                            }
-                        };
-                        on_event(Event::DeviceChanged);
-                        on_event(Event::Started {
+            Arc::new(move |event| {
+                if !shared.closed() {
+                    on_event(event);
+                }
+            })
+        };
+        let thread = {
+            let (shared, commands) = (shared.clone(), commands.clone());
+            Bounded::spawn("dudko-agent-audio", move || {
+                serve(
+                    &inbox,
+                    SETTLE,
+                    || Streams::open(&options, &shared, &on_frame, &on_event, &commands),
+                    |streams| streams.defaults_moved(&options),
+                    |told| match told {
+                        Told::Started(streams) => on_event(Event::Started {
                             input: streams.input_name.clone(),
                             output: streams.output_name.clone(),
-                        });
-                    }
-                    // Dropping the streams closes the microphone.
-                    drop(streams);
-                })
-                .map_err(|e| EngineError {
-                    kind: "failed",
-                    message: e.to_string(),
-                })?
+                        }),
+                        Told::Changed => on_event(Event::DeviceChanged),
+                        Told::Failed(EngineError { kind, message }) => {
+                            on_event(Event::Failed { kind, message });
+                        }
+                    },
+                );
+            })?
         };
-        match started.recv() {
-            Ok(Ok(())) => Ok(Self {
-                shared,
-                commands,
-                thread: Some(thread),
-            }),
-            Ok(Err(error)) => {
-                let _ = thread.join();
-                Err(error)
-            }
-            Err(_) => Err(EngineError {
-                kind: "failed",
-                message: "the audio thread ended".into(),
-            }),
-        }
+        Ok(Self {
+            shared,
+            commands,
+            thread: Some(thread),
+            resampler: Mutex::new(None),
+        })
     }
 
     /// Add mono samples at `rate` to what is played.
@@ -292,59 +319,63 @@ impl Engine {
         if samples.is_empty() || !(8_000..=192_000).contains(&rate) {
             return;
         }
+        if lock(&self.shared.play).queued() > QUEUE_MAX {
+            return;
+        }
         let input: Vec<f32> = samples.iter().map(|s| f32::from(*s) / 32768.0).collect();
-        let mut play = lock(&self.shared.play);
-        if play.queue.queued() > QUEUE_MAX {
-            return;
-        }
-        if rate == PLAY_RATE {
-            play.resampler = None;
-            play.queue.push(&input);
-            return;
-        }
-        if play
-            .resampler
-            .as_ref()
-            .is_none_or(|(from, _)| *from != rate)
-        {
-            play.resampler = Some((rate, Resampler::new(rate, PLAY_RATE)));
-        }
-        let mut out = Vec::with_capacity(input.len() * PLAY_RATE as usize / rate as usize + 64);
-        if let Some((_, resampler)) = play.resampler.as_mut() {
-            resampler.process(&input, &mut out);
-        }
-        play.queue.push(&out);
+        let sound = {
+            let mut resampler = lock(&self.resampler);
+            if rate == PLAY_RATE {
+                *resampler = None;
+                input
+            } else {
+                if resampler.as_ref().is_none_or(|(from, _)| *from != rate) {
+                    *resampler = Some((rate, Resampler::new(rate, PLAY_RATE)));
+                }
+                let mut out =
+                    Vec::with_capacity(input.len() * PLAY_RATE as usize / rate as usize + 64);
+                if let Some((_, resampler)) = resampler.as_mut() {
+                    resampler.process(&input, &mut out);
+                }
+                out
+            }
+        };
+        // The queue is let go of before what it has finished with is freed.
+        let spent = lock(&self.shared.play).push(sound);
+        drop(spent);
     }
 
     /// How much of what was added since the last `silence` / `fade_out` the device was given (ms).
     pub fn played_ms(&self) -> f64 {
-        lock(&self.shared.play).queue.played() as f64 * 1000.0 / f64::from(PLAY_RATE)
+        lock(&self.shared.play).played() as f64 * 1000.0 / f64::from(PLAY_RATE)
     }
 
     /// How much still waits (ms).
     pub fn queued_ms(&self) -> f64 {
-        lock(&self.shared.play).queue.queued() as f64 * 1000.0 / f64::from(PLAY_RATE)
+        lock(&self.shared.play).queued() as f64 * 1000.0 / f64::from(PLAY_RATE)
     }
 
     pub fn silence(&self) {
-        let mut play = lock(&self.shared.play);
-        play.queue.silence();
-        play.resampler = None;
+        *lock(&self.resampler) = None;
+        let spent = lock(&self.shared.play).silence();
+        drop(spent);
     }
 
     pub fn fade_out(&self, ms: u32) {
-        let mut play = lock(&self.shared.play);
-        play.queue
-            .fade_out(ms.min(2_000) as usize * PLAY_RATE as usize / 1000);
-        play.resampler = None;
+        *lock(&self.resampler) = None;
+        let samples = ms.min(2_000) as usize * PLAY_RATE as usize / 1000;
+        let spent = lock(&self.shared.play).fade_out(samples);
+        drop(spent);
     }
 
-    /// Close both streams; returns once they are closed.
-    pub fn stop(&mut self) {
+    /// Close both streams. No frame and no event comes after this. True: they are closed; false:
+    /// the system takes longer than `STOP_LIMIT`, and they close as soon as it lets them.
+    pub fn stop(&mut self) -> bool {
+        self.shared.closed.store(true, Ordering::Release);
         let _ = self.commands.send(Command::Stop);
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
+        self.thread
+            .take()
+            .is_none_or(|thread| thread.join(STOP_LIMIT))
     }
 }
 
@@ -357,6 +388,8 @@ impl Drop for Engine {
 struct Streams {
     _input: cpal::Stream,
     _output: cpal::Stream,
+    /// After the streams: what they handed over is taken up by it.
+    _canceller: Canceller,
     input_name: String,
     output_name: String,
     /// The defaults' ids when the streams were opened.
@@ -416,8 +449,9 @@ impl Streams {
             .default_output_config()
             .map_err(|e| engine_error(&e))?;
 
-        // The reference starts anew with the streams.
-        *lock(&shared.reference) = Reference::default();
+        // The reference and what was heard start anew with the streams.
+        let (played, reference) = ring(REFERENCE_RING);
+        let (heard, pairs) = ring(HEARD_RING);
 
         let on_error = |commands: Sender<Command>, on_event: OnEvent| {
             move |error: cpal::Error| match error.kind() {
@@ -430,12 +464,7 @@ impl Streams {
             }
         };
 
-        let capture = Capture::new(
-            options,
-            input_config.sample_rate(),
-            shared.clone(),
-            on_frame.clone(),
-        );
+        let capture = Capture::new(input_config.sample_rate(), reference, heard);
         let input_stream = build_input(
             &input,
             input_config.sample_format(),
@@ -443,7 +472,7 @@ impl Streams {
             capture,
             on_error(commands.clone(), on_event.clone()),
         )?;
-        let render = Render::new(output_config.sample_rate(), shared.clone());
+        let render = Render::new(output_config.sample_rate(), shared.clone(), played);
         let output_stream = build_output(
             &output,
             output_config.sample_format(),
@@ -451,6 +480,7 @@ impl Streams {
             render,
             on_error(commands.clone(), on_event.clone()),
         )?;
+        let canceller = Canceller::spawn(options, pairs, shared.clone(), on_frame.clone())?;
         output_stream.play().map_err(|e| engine_error(&e))?;
         input_stream.play().map_err(|e| engine_error(&e))?;
         Ok(Self {
@@ -458,6 +488,7 @@ impl Streams {
             output_name: name_of(&output),
             _input: input_stream,
             _output: output_stream,
+            _canceller: canceller,
             default_input,
             default_output,
         })
@@ -498,7 +529,7 @@ fn build_input(
         f32: FromSample<T>,
     {
         let channels = usize::from(config.channels).max(1);
-        let mut mono = Vec::new();
+        let mut mono = Vec::with_capacity(SCRATCH);
         device.build_input_stream(
             config,
             move |data: &[T], _: &cpal::InputCallbackInfo| {
@@ -541,7 +572,7 @@ fn build_output(
         T: SizedSample + FromSample<f32>,
     {
         let channels = usize::from(config.channels).max(1);
-        let mut mono = Vec::new();
+        let mut mono = Vec::with_capacity(SCRATCH);
         device.build_output_stream(
             config,
             move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
@@ -568,28 +599,68 @@ fn build_output(
     .map_err(|e| engine_error(&e))
 }
 
+/// Room in the callbacks' buffers for the longest block a device is likely to ask for, so that
+/// they grow no more.
+const SCRATCH: usize = 16_384;
+
 fn to_i16(sample: f32) -> i16 {
     (sample * 32767.0).clamp(-32768.0, 32767.0) as i16
 }
 
-/// The microphone's side: the device's samples in, frames without the echo out.
-pub(crate) struct Capture {
+/// The microphone's callback: what it heard at 16 kHz, each sample with the one the loudspeaker
+/// was given meanwhile.
+struct Capture {
     resampler: Option<Resampler>,
     at_16k: Vec<f32>,
-    pending: VecDeque<f32>,
+    played: Vec<f32>,
+    reference: Reference,
+    heard: RingWriter,
+}
+
+impl Capture {
+    fn new(rate: u32, reference: RingReader, heard: RingWriter) -> Self {
+        Self {
+            resampler: (rate != CAPTURE_RATE).then(|| Resampler::new(rate, CAPTURE_RATE)),
+            at_16k: Vec::with_capacity(SCRATCH),
+            played: Vec::with_capacity(SCRATCH),
+            reference: Reference::new(reference),
+            heard,
+        }
+    }
+
+    fn feed(&mut self, mono: &[f32]) {
+        self.at_16k.clear();
+        match self.resampler.as_mut() {
+            Some(resampler) => resampler.process(mono, &mut self.at_16k),
+            None => self.at_16k.extend_from_slice(mono),
+        }
+        self.played.clear();
+        self.played.resize(self.at_16k.len(), 0.0);
+        self.reference.read(&mut self.played);
+        let pairs = self.at_16k.iter().zip(&self.played);
+        self.heard
+            .write(pairs.flat_map(|(mic, ref_)| [*mic, *ref_]));
+    }
+}
+
+/// Takes the echo out of what the microphone's callback handed over, and gives the host frames.
+struct Cancelling {
+    pairs: RingReader,
     processor: EchoProcessor,
     shared: Arc<Shared>,
     on_frame: OnFrame,
     tap: bool,
-    out: Frame,
 }
 
-impl Capture {
-    fn new(options: &EngineOptions, rate: u32, shared: Arc<Shared>, on_frame: OnFrame) -> Self {
+impl Cancelling {
+    fn new(
+        options: &EngineOptions,
+        pairs: RingReader,
+        shared: Arc<Shared>,
+        on_frame: OnFrame,
+    ) -> Self {
         Self {
-            resampler: (rate != CAPTURE_RATE).then(|| Resampler::new(rate, CAPTURE_RATE)),
-            at_16k: Vec::new(),
-            pending: VecDeque::new(),
+            pairs,
             processor: EchoProcessor::new(ProcessorOptions {
                 echo_cancellation: options.echo_cancellation,
                 noise_suppression: options.noise_suppression,
@@ -598,55 +669,86 @@ impl Capture {
             shared,
             on_frame,
             tap: options.tap,
-            out: Frame {
-                processed: Vec::new(),
-                raw: Vec::new(),
-                reference: Vec::new(),
-            },
         }
     }
 
-    fn feed(&mut self, mono: &[f32]) {
-        match self.resampler.as_mut() {
-            Some(resampler) => {
-                self.at_16k.clear();
-                resampler.process(mono, &mut self.at_16k);
-                self.pending.extend(&self.at_16k);
+    /// Every whole frame that waits.
+    fn take_up(&mut self) {
+        while !self.shared.closed() && self.pairs.waiting() >= 2 * OUT_FRAME {
+            let mut frame = Frame {
+                processed: Vec::with_capacity(OUT_FRAME),
+                raw: Vec::new(),
+                reference: Vec::new(),
+            };
+            for _ in 0..OUT_FRAME / FRAME {
+                let (mut capture, mut reference) = ([0i16; FRAME], [0i16; FRAME]);
+                for (mic, played) in capture.iter_mut().zip(&mut reference) {
+                    *mic = to_i16(self.pairs.take());
+                    *played = to_i16(self.pairs.take());
+                }
+                let mut clean = [0i16; FRAME];
+                self.processor.process(&reference, &capture, &mut clean);
+                frame.processed.extend_from_slice(&clean);
+                if self.tap {
+                    frame.raw.extend_from_slice(&capture);
+                    frame.reference.extend_from_slice(&reference);
+                }
             }
-            None => self.pending.extend(mono),
-        }
-        while self.pending.len() >= FRAME {
-            let mut capture = [0i16; FRAME];
-            for slot in capture.iter_mut() {
-                *slot = to_i16(self.pending.pop_front().unwrap_or(0.0));
-            }
-            let mut played = [0f32; FRAME];
-            lock(&self.shared.reference).pop(&mut played);
-            let reference: [i16; FRAME] = std::array::from_fn(|i| to_i16(played[i]));
-            let mut clean = [0i16; FRAME];
-            self.processor.process(&reference, &capture, &mut clean);
-            self.out.processed.extend_from_slice(&clean);
-            if self.tap {
-                self.out.raw.extend_from_slice(&capture);
-                self.out.reference.extend_from_slice(&reference);
-            }
-            if self.out.processed.len() >= OUT_FRAME {
-                let frame = std::mem::replace(
-                    &mut self.out,
-                    Frame {
-                        processed: Vec::new(),
-                        raw: Vec::new(),
-                        reference: Vec::new(),
-                    },
-                );
+            if !self.shared.closed() {
                 (self.on_frame)(frame);
             }
         }
     }
 }
 
-/// The loudspeaker's side: what waits to be played out, and a copy of it as the reference.
-pub(crate) struct Render {
+/// The thread of `Cancelling`, as long as the streams.
+struct Canceller {
+    over: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Canceller {
+    fn spawn(
+        options: &EngineOptions,
+        pairs: RingReader,
+        shared: Arc<Shared>,
+        on_frame: OnFrame,
+    ) -> Result<Self, EngineError> {
+        let mut cancelling = Cancelling::new(options, pairs, shared, on_frame);
+        let over = Arc::new(AtomicBool::new(false));
+        let thread = {
+            let over = over.clone();
+            thread::Builder::new()
+                .name("dudko-agent-echo".into())
+                .spawn(move || {
+                    while !over.load(Ordering::Acquire) {
+                        cancelling.take_up();
+                        thread::sleep(TAKE_UP);
+                    }
+                })
+                .map_err(|e| EngineError {
+                    kind: "failed",
+                    message: e.to_string(),
+                })?
+        };
+        Ok(Self {
+            over,
+            thread: Some(thread),
+        })
+    }
+}
+
+impl Drop for Canceller {
+    fn drop(&mut self) {
+        self.over.store(true, Ordering::Release);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+/// The loudspeaker's callback: what waits to be played out, and a copy of it as the reference.
+struct Render {
     /// `PLAY_RATE` → the device's.
     to_device: Option<Resampler>,
     /// `PLAY_RATE` → 16 kHz.
@@ -654,29 +756,50 @@ pub(crate) struct Render {
     ready: VecDeque<f32>,
     scratch: Vec<f32>,
     shared: Arc<Shared>,
+    played: RingWriter,
 }
 
 /// Taken from the queue at a time: 10 ms.
 const CHUNK: usize = PLAY_RATE as usize / 100;
+/// The caller holds the queue for a few instructions; after this many tries it was put aside by
+/// the system while it did, and the sound has a gap of one chunk.
+const TRIES: usize = 2_000;
+
+/// The next chunk, without waiting for a caller that holds the queue.
+fn pull(play: &Mutex<PlayQueue>, chunk: &mut [f32]) {
+    for _ in 0..TRIES {
+        let mut queue = match play.try_lock() {
+            Ok(queue) => queue,
+            Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+            Err(TryLockError::WouldBlock) => {
+                std::hint::spin_loop();
+                continue;
+            }
+        };
+        queue.pull(chunk);
+        return;
+    }
+}
 
 impl Render {
-    fn new(rate: u32, shared: Arc<Shared>) -> Self {
+    fn new(rate: u32, shared: Arc<Shared>, played: RingWriter) -> Self {
         Self {
             to_device: (rate != PLAY_RATE).then(|| Resampler::new(PLAY_RATE, rate)),
             to_reference: Resampler::new(PLAY_RATE, CAPTURE_RATE),
-            ready: VecDeque::new(),
-            scratch: Vec::new(),
+            ready: VecDeque::with_capacity(SCRATCH),
+            scratch: Vec::with_capacity(SCRATCH),
             shared,
+            played,
         }
     }
 
     fn fill(&mut self, out: &mut [f32]) {
         while self.ready.len() < out.len() {
             let mut chunk = [0f32; CHUNK];
-            lock(&self.shared.play).queue.pull(&mut chunk);
+            pull(&self.shared.play, &mut chunk);
             self.scratch.clear();
             self.to_reference.process(&chunk, &mut self.scratch);
-            lock(&self.shared.reference).push(&self.scratch);
+            self.played.write(self.scratch.iter().copied());
             match self.to_device.as_mut() {
                 Some(resampler) => {
                     self.scratch.clear();
@@ -695,48 +818,113 @@ impl Render {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::atomic::AtomicUsize;
 
-    fn shared() -> Arc<Shared> {
-        Arc::new(Shared {
-            play: Mutex::new(Play {
-                queue: PlayQueue::default(),
-                resampler: None,
-            }),
-            reference: Mutex::new(Reference::default()),
-        })
-    }
-
-    #[test]
-    fn the_reference_never_falls_behind_the_clock() {
-        let mut reference = Reference::default();
-        // The microphone asks before the loudspeaker gave anything: silence, and a debt.
-        let mut out = [1.0f32; 160];
-        reference.pop(&mut out);
-        assert_eq!(out, [0.0; 160]);
-        // What comes then is as old as that silence: it is dropped, the rest is in time.
-        let samples: Vec<f32> = (0..320).map(|i| i as f32).collect();
-        reference.push(&samples);
-        reference.pop(&mut out);
-        assert_eq!(out[0], 160.0);
-    }
-
-    #[test]
-    fn a_reference_nobody_reads_does_not_grow() {
-        let mut reference = Reference::default();
-        for _ in 0..1000 {
-            reference.push(&[0.5; 160]);
+    /// Streams that count themselves: how many are open now.
+    struct Fake(Arc<AtomicUsize>);
+    impl Fake {
+        fn open(open: &Arc<AtomicUsize>) -> Self {
+            open.fetch_add(1, Ordering::SeqCst);
+            Self(open.clone())
         }
-        assert!(reference.fifo.len() <= REFERENCE_MAX);
+    }
+    impl Drop for Fake {
+        fn drop(&mut self) {
+            self.0.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+
+    /// The engine's thread on fake streams; it must be over soon after a stop.
+    fn stops(before: &[Command]) {
+        let open = Arc::new(AtomicUsize::new(0));
+        let (commands, inbox) = mpsc::channel();
+        for command in before {
+            let _ = commands.send(match command {
+                Command::Stop => Command::Stop,
+                Command::Rebuild => Command::Rebuild,
+            });
+        }
+        let thread = {
+            let open = open.clone();
+            Bounded::spawn("test", move || {
+                serve(
+                    &inbox,
+                    Duration::from_millis(50),
+                    || Ok(Fake::open(&open)),
+                    |_| false,
+                    |_| {},
+                );
+            })
+            .unwrap()
+        };
+        // (`commands` lives on: the streams' callbacks hold one too.)
+        assert!(
+            thread.join(Duration::from_secs(1)),
+            "the thread goes on with the microphone after a stop"
+        );
+        assert_eq!(open.load(Ordering::SeqCst), 0, "a stream is still open");
+        drop(commands);
+    }
+
+    #[test]
+    fn a_stop_that_comes_while_the_streams_are_opened_anew_is_not_lost() {
+        stops(&[Command::Stop]);
+        stops(&[Command::Rebuild, Command::Stop]);
+        stops(&[Command::Rebuild, Command::Rebuild, Command::Stop]);
+    }
+
+    #[test]
+    fn a_system_that_hangs_holds_the_caller_no_longer_than_the_limit() {
+        // Opening the device takes for ever: `start` has returned, and `stop` does too.
+        let (release, hang) = mpsc::channel::<()>();
+        let thread = Bounded::spawn("test", move || {
+            let _ = hang.recv();
+        })
+        .unwrap();
+        let (commands, _inbox) = mpsc::channel();
+        let mut engine = Engine {
+            shared: Arc::new(Shared::default()),
+            commands,
+            thread: Some(thread),
+            resampler: Mutex::new(None),
+        };
+        let began = Instant::now();
+        assert!(!engine.stop(), "it is not closed, and says so");
+        assert!(began.elapsed() < STOP_LIMIT * 3, "{:?}", began.elapsed());
+        assert!(engine.shared.closed());
+        drop(release);
+    }
+
+    #[test]
+    fn a_start_that_fails_is_an_event() {
+        let (_commands, inbox) = mpsc::channel();
+        let told = Mutex::new(Vec::new());
+        serve(
+            &inbox,
+            Duration::ZERO,
+            || {
+                Err::<(), _>(EngineError {
+                    kind: "busy",
+                    message: "held".into(),
+                })
+            },
+            |()| false,
+            |t| {
+                lock(&told).push(match t {
+                    Told::Failed(e) => e.kind,
+                    _ => "other",
+                });
+            },
+        );
+        assert_eq!(*lock(&told), ["busy"]);
     }
 
     #[test]
     fn what_is_played_reaches_the_device_at_its_rate_and_the_reference_at_16k() {
-        let shared = shared();
-        lock(&shared.play)
-            .queue
-            .push(&[0.5; PLAY_RATE as usize / 10]);
-        let mut render = Render::new(44_100, shared.clone());
+        let shared = Arc::new(Shared::default());
+        drop(lock(&shared.play).push(vec![0.5; PLAY_RATE as usize / 10]));
+        let (played, mut reference) = ring(REFERENCE_RING);
+        let mut render = Render::new(44_100, shared, played);
         let mut out = vec![0f32; 4410];
         render.fill(&mut out);
         let loud = out.iter().filter(|s| s.abs() > 0.4).count();
@@ -744,7 +932,7 @@ mod tests {
             (4200..=4410).contains(&loud),
             "{loud} of 4410 samples sound"
         );
-        let reference = lock(&shared.reference).fifo.len();
+        let reference = reference.waiting();
         assert!(
             (1500..=1800).contains(&reference),
             "{reference} reference samples for 100 ms"
@@ -752,36 +940,101 @@ mod tests {
     }
 
     #[test]
-    fn the_microphone_comes_out_in_20_ms_frames_at_16k() {
-        let frames = Arc::new(AtomicUsize::new(0));
-        let sizes = Arc::new(Mutex::new(Vec::new()));
+    fn a_caller_that_holds_the_queue_does_not_hold_the_loudspeaker() {
+        let play = Mutex::new(PlayQueue::default());
+        let _held = lock(&play);
+        let mut chunk = [0f32; CHUNK];
+        pull(&play, &mut chunk);
+        assert_eq!(chunk, [0.0; CHUNK]);
+    }
+
+    /// The microphone's callback and the canceller after it, without their threads.
+    fn listening(rate: u32, tap: bool) -> (Capture, Cancelling, RingWriter, Heard) {
+        let (played, reference) = ring(REFERENCE_RING);
+        let (heard, pairs) = ring(HEARD_RING);
+        let frames = Heard::default();
         let on_frame: OnFrame = {
-            let (frames, sizes) = (frames.clone(), sizes.clone());
-            Arc::new(move |frame: Frame| {
-                frames.fetch_add(1, Ordering::SeqCst);
-                lock(&sizes).push((
-                    frame.processed.len(),
-                    frame.raw.len(),
-                    frame.reference.len(),
-                ));
-            })
+            let frames = frames.clone();
+            Arc::new(move |frame| lock(&frames).push(frame))
         };
         let options = EngineOptions {
             echo_cancellation: true,
-            tap: true,
+            tap,
             ..Default::default()
         };
-        let mut capture = Capture::new(&options, 48_000, shared(), on_frame);
+        (
+            Capture::new(rate, reference, heard),
+            Cancelling::new(&options, pairs, Arc::new(Shared::default()), on_frame),
+            played,
+            frames,
+        )
+    }
+    type Heard = Arc<Mutex<Vec<Frame>>>;
+
+    #[test]
+    fn the_microphone_comes_out_in_20_ms_frames_at_16k() {
+        let (mut capture, mut cancelling, _played, frames) = listening(48_000, true);
         // One second of the device's sound, in the pieces a device gives.
         for _ in 0..100 {
             capture.feed(&[0.1; 480]);
+            cancelling.take_up();
         }
-        let n = frames.load(Ordering::SeqCst);
-        assert!((48..=50).contains(&n), "{n} frames for a second");
+        let frames = lock(&frames);
         assert!(
-            lock(&sizes)
-                .iter()
-                .all(|s| *s == (OUT_FRAME, OUT_FRAME, OUT_FRAME))
+            (48..=50).contains(&frames.len()),
+            "{} frames for a second",
+            frames.len()
         );
+        assert!(frames.iter().all(|f| {
+            [&f.processed, &f.raw, &f.reference].map(Vec::len) == [OUT_FRAME, OUT_FRAME, OUT_FRAME]
+        }));
+    }
+
+    #[test]
+    fn nothing_is_heard_after_a_stop() {
+        let (mut capture, mut cancelling, _played, frames) = listening(16_000, false);
+        capture.feed(&[0.1; OUT_FRAME]);
+        cancelling.shared.closed.store(true, Ordering::Release);
+        cancelling.take_up();
+        assert!(lock(&frames).is_empty());
+    }
+
+    #[test]
+    fn the_echo_goes_also_when_the_loudspeaker_ran_long_before_the_microphone() {
+        // 300 ms are played before the microphone's first callback, and the echo comes 40 ms
+        // after its sound: a reference that waited those 300 ms would come after its echo.
+        let (mut capture, mut cancelling, mut played, frames) = listening(16_000, true);
+        let mut seed = 1u32;
+        let sound: Vec<f32> = (0..16_000 * 12)
+            .map(|i| {
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                let syllable = ((i / 2_400) % 3 != 0) as u32 as f32;
+                (seed as f32 / u32::MAX as f32 - 0.5) * 0.5 * syllable
+            })
+            .collect();
+        let (lead, delay) = (4_800, 640);
+        played.write(sound[..lead].iter().copied());
+        for at in (lead..sound.len() - FRAME).step_by(FRAME) {
+            played.write(sound[at..at + FRAME].iter().copied());
+            let echo: Vec<f32> = sound[at - delay..at - delay + FRAME]
+                .iter()
+                .map(|s| s * 0.5)
+                .collect();
+            capture.feed(&echo);
+            cancelling.take_up();
+        }
+        let frames = lock(&frames);
+        let end = &frames[frames.len() * 2 / 3..];
+        let power = |of: fn(&Frame) -> &Vec<i16>| {
+            end.iter()
+                .flat_map(of)
+                .map(|s| f64::from(*s).powi(2))
+                .sum::<f64>()
+                + 1.0
+        };
+        let db = 10.0 * (power(|f| &f.raw) / power(|f| &f.processed)).log10();
+        assert!(db > 25.0, "only {db:.1} dB of the echo went");
     }
 }

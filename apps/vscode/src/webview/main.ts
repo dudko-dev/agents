@@ -319,6 +319,7 @@ window.addEventListener('message', (event: MessageEvent<unknown>) => {
     message.type === 'voice-state' ||
     message.type === 'voice-frame' ||
     message.type === 'voice-position' ||
+    message.type === 'voice-decided' ||
     message.type === 'transcript'
   ) {
     voice.receive(message)

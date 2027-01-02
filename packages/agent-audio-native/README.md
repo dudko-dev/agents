@@ -32,7 +32,7 @@ editor, your Electron app): the addon runs inside it.
 ## Use
 
 ```ts
-import { loadAudio, audioProblemOf, AudioLoadError, FRAME_BYTES } from '@dudko.dev/agent-audio-native'
+import { loadAudio, AudioLoadError, FRAME_BYTES } from '@dudko.dev/agent-audio-native'
 
 let audio
 try {
@@ -43,20 +43,17 @@ try {
 }
 
 const engine = new audio.AudioEngine()
-try {
-  engine.start(
-    { echoCancellation: true, noiseSuppression: true },
-    (frame) => {
-      // 20 ms of the microphone: FRAME_BYTES (640) bytes, 16 kHz mono, 16-bit little-endian,
-      // with the loudspeaker's sound taken out.
-    },
-    (event) => {
-      // { type: 'started' | 'device-changed' | 'failed', input?, output?, kind?, message? }
-    },
-  )
-} catch (error) {
-  console.log(audioProblemOf(error).kind) // 'permission-denied', 'no-device', …
-}
+engine.start(
+  { echoCancellation: true, noiseSuppression: true },
+  (frame) => {
+    // 20 ms of the microphone: FRAME_BYTES (640) bytes, 16 kHz mono, 16-bit little-endian,
+    // with the loudspeaker's sound taken out.
+  },
+  (event) => {
+    // { type: 'started' | 'device-changed' | 'failed', input?, output?, kind?, message? }
+    if (event.type === 'failed') console.log(event.kind) // 'permission-denied', 'no-device', …
+  },
+)
 
 engine.play(pcm, 24000) // 16-bit little-endian mono at 8000…48000 Hz; queued
 engine.playedMs() // how much of what was queued has been played
@@ -105,12 +102,12 @@ Throws **`AudioLoadError`** with `target` and a `code`:
 
 | | |
 | --- | --- |
-| `start(options, onFrame, onEvent)` | Opens the devices. Throws an `Error` whose message is `<kind>: <words>`; `audioProblemOf(error)` gives the `kind` |
+| `start(options, onFrame, onEvent)` | Begins to open the devices and returns at once: a system may take its time, or ask the person. The outcome is an event, `started` or `failed`. Throws only when no thread can be started (`audioProblemOf(error)` reads it) |
 | `play(pcm, rate)` | Queue 16-bit little-endian mono PCM at `rate` (8000 to 48000) |
 | `playedMs()`, `queuedMs()` | How much of what was queued since the last `silence()` was played, and how much waits |
 | `silence()` | Drop the queue at once |
 | `fadeOut(ms)` | Fade out over `ms`, then drop the rest |
-| `stop()` | Close both devices |
+| `stop()` → `boolean` | Close both devices; no frame and no event comes afterwards. Waits half a second at most: `false` when the system takes longer, and the devices close without you |
 
 `start`'s options:
 
@@ -127,7 +124,7 @@ Throws **`AudioLoadError`** with `target` and a `code`:
 | --- | --- |
 | `started` | The devices are open; `input` and `output` are their names |
 | `device-changed` | The engine moved to other devices (headphones plugged in, the default changed) |
-| `failed` | The devices stopped working; `kind` and `message` say why. The engine is stopped |
+| `failed` | The devices could not be opened, or stopped working; `kind` and `message` say why. The engine is stopped |
 
 Problem kinds: `permission-denied`, `no-device`, `no-host` (no sound service), `busy`,
 `unsupported` (a format the engine does not handle), `failed`.
@@ -146,7 +143,7 @@ comes and delays the reference to match, for devices - Bluetooth above all - who
 than the canceller's own window.
 
 Measured on a known signal and its echo through a six-tap synthetic room at half the level (how
-much quieter the echo comes out, second half of a 10 s run):
+much quieter the echo comes out, in the last third of a 30 s run; `tests/echo.rs`):
 
 | Echo delay | The canceller alone | With the delay aligner |
 | --- | --- | --- |
@@ -156,7 +153,11 @@ much quieter the echo comes out, second half of a 10 s run):
 | 800 ms | 2 dB | 58 dB |
 | 1200 ms | 1 dB | 43 dB |
 
-With a near voice over the echo (double talk) the near voice loses 2 to 4 dB.
+With a near voice over the echo (double talk), the voice that comes out is compared with the same
+voice put through the same processing while nothing plays - only where both sound at once. Their
+waveforms correlate 0.73 at an echo delay of 50 ms, 0.84 at 150 ms, 0.76 at 400 ms and 0.68 at
+800 ms (1 is the same wave, a canceller that merely mutes gives about 0): the voice is heard, and it
+is changed.
 
 - An echo later than **2000 ms** is not cancelled: the aligner searches no further.
 - These are numbers for a linear room. A small loudspeaker driven hard distorts, and a distorted

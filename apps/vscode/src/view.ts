@@ -6,7 +6,7 @@ import type { FetchHandler } from './bridge.ts'
 import type { HostMessage, ViewCommand } from './protocol.ts'
 import type { ViewChannelOptions } from './view-channel.ts'
 import type { Setup } from './setup.ts'
-import { createViewChannel, webviewHtml } from './view-channel.ts'
+import { bindView, createViewChannel, webviewHtml } from './view-channel.ts'
 
 export const VIEW_ID = 'dudkoAgent.chat'
 const SESSION_STATE = 'dudkoAgent.session'
@@ -61,10 +61,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       styleUri: view.webview.asWebviewUri(vscode.Uri.joinPath(media, 'webview.css')).toString(),
       lang: vscode.env.language,
     })
-    const sub = view.webview.onDidReceiveMessage((raw: unknown) => channel.receive(raw))
-    view.onDidDispose(() => {
-      sub.dispose()
-      channel.dispose()
+    bindView(view, channel, () => {
       this.#channels.delete(channel)
       if (this.#view === view) this.#view = undefined
       if (this.#channel === channel) this.#channel = undefined

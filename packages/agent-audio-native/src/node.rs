@@ -94,8 +94,9 @@ impl AudioEngine {
         Self { engine: None }
     }
 
-    /// Open the microphone and the loudspeaker. `onFrame` gets the microphone's sound, `onEvent`
-    /// what happens to the devices. Throws `"<kind>: <message>"` when they cannot be opened.
+    /// Begin to open the microphone and the loudspeaker, and return at once: a system may take
+    /// its time. `onEvent` tells `started`, or `failed` with its kind, and later what happens to
+    /// the devices; `onFrame` gets the microphone's sound.
     #[napi]
     pub fn start(
         &mut self,
@@ -210,11 +211,11 @@ impl AudioEngine {
         self.engine.is_some()
     }
 
-    /// Close the microphone and the loudspeaker. Returns once they are closed.
+    /// Close the microphone and the loudspeaker; no frame and no event comes afterwards. True:
+    /// they are closed. False: the system had not closed them after half a second, and does so
+    /// without the caller waiting.
     #[napi]
-    pub fn stop(&mut self) {
-        if let Some(mut engine) = self.engine.take() {
-            engine.stop();
-        }
+    pub fn stop(&mut self) -> bool {
+        self.engine.take().is_none_or(|mut engine| engine.stop())
     }
 }

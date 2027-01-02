@@ -21,7 +21,14 @@ import {
 } from '@dudko.dev/agent-web-ui/voice-session'
 import type { RecordedAudio, Recording } from '@dudko.dev/agent-web-ui'
 import type { ElementVoice } from '@dudko.dev/agent-web-element/element'
-import type { HostMessage, VoiceInfo, WebviewMessage } from '../protocol.ts'
+import {
+  DECIDE_CONTEXT_MAX_CHARS,
+  type HostMessage,
+  type VoiceInfo,
+  type WebviewMessage,
+} from '../protocol.ts'
+import { createReadingGate } from './reading-gate.ts'
+import { createVoiceLink } from './voice-link.ts'
 
 /** What the host's frames are: 16 kHz mono. */
 const RATE = 16_000
@@ -112,8 +119,15 @@ export const createVoice = (deps: VoiceDeps) => {
   const outlets: MediaStreamAudioDestinationNode[] = []
   const recorders = new Set<(frame: Int16Array<ArrayBuffer>) => void>()
   /** The host's devices: asked for, open, or neither. */
-  let opened: Promise<void> | undefined
-  let settle: { resolve: () => void; reject: (e: Error) => void } | undefined
+  const link = createVoiceLink({
+    post,
+    nextId: () => nextId('voice'),
+    errorOf: micError,
+    onLost: () => {
+      for (const audio of players) audio.lost()
+      endOutlets()
+    },
+  })
   /** Who holds the microphone (a mode); another taking it ends the first. */
   let owner: object | undefined
 
@@ -131,14 +145,7 @@ export const createVoice = (deps: VoiceDeps) => {
   const open = (who: object): Promise<void> => {
     owner = who
     audioContext()
-    if (!opened) {
-      opened = new Promise<void>((resolve, reject) => {
-        settle = { resolve, reject }
-      })
-      opened.catch(() => {})
-      post({ type: 'voice-open' })
-    }
-    return opened
+    return link.open()
   }
 
   /** The tracks handed out end: the library's detector says the microphone was lost. */
@@ -155,9 +162,7 @@ export const createVoice = (deps: VoiceDeps) => {
   const close = (who: object): void => {
     if (owner !== who) return
     owner = undefined
-    if (opened) post({ type: 'voice-close' })
-    opened = undefined
-    settle = undefined
+    link.close()
     for (const audio of players) audio.lost()
     endOutlets()
     recorders.clear()
@@ -167,6 +172,7 @@ export const createVoice = (deps: VoiceDeps) => {
   }
 
   const getStream = async (): Promise<MediaStream> => {
+    const opened = link.opened()
     if (!opened) throw micError(undefined, 'Voice mode is not on.')
     await opened
     const ctx = audioContext()
@@ -179,7 +185,7 @@ export const createVoice = (deps: VoiceDeps) => {
   }
 
   const onFrame = (pcm: string): void => {
-    if (!context || !bus || !opened) return
+    if (!context || !bus) return
     const bytes = bytesOf(pcm)
     const frame: Int16Array<ArrayBuffer> = new Int16Array(bytes.buffer, 0, bytes.byteLength >> 1)
     for (const recorder of recorders) recorder(frame)
@@ -198,6 +204,7 @@ export const createVoice = (deps: VoiceDeps) => {
 
   /** One recording of the microphone, from now: the frames as they come (no second encoder). */
   const record = async (): Promise<Recording> => {
+    const opened = link.opened()
     if (!opened) throw micError(undefined, 'Voice mode is not on.')
     await opened
     const frames: Int16Array<ArrayBuffer>[] = []
@@ -345,7 +352,8 @@ export const createVoice = (deps: VoiceDeps) => {
           decoded = { of, pcm }
           offset = 0
         }
-        if (!opened) throw new Error('Voice mode is not on.')
+        const session = link.id()
+        if (!session) throw new Error('Voice mode is not on.')
         const rest = decoded.pcm.subarray(offset)
         clip = clips += 1
         playedMs = 0
@@ -355,6 +363,7 @@ export const createVoice = (deps: VoiceDeps) => {
           const piece = rest.subarray(at, at + PIECE)
           post({
             type: 'voice-play',
+            session,
             clip,
             rate: PLAY_RATE,
             pcm: base64Of(new Uint8Array(piece.buffer, piece.byteOffset, piece.byteLength)),
@@ -372,7 +381,8 @@ export const createVoice = (deps: VoiceDeps) => {
         offset += Math.round((playedMs / 1000) * PLAY_RATE)
         clip = -1
         playedMs = 0
-        post({ type: 'voice-silence', fadeMs: FADE_MS })
+        const session = link.id()
+        if (session) post({ type: 'voice-silence', session, fadeMs: FADE_MS })
       },
       position: (of, played, queued) => {
         if (of !== clip || audio.paused) return
@@ -396,6 +406,36 @@ export const createVoice = (deps: VoiceDeps) => {
     players.add(audio)
     return audio
   }
+
+  // ---- "Was this said to the assistant?": asked of the host's model.
+  const deciding = new Map<string, (choice: string | undefined) => void>()
+  const decide: VoiceChatController['decide'] = (question, options) =>
+    new Promise((resolve) => {
+      const id = nextId('decide')
+      const done = (choice: string | undefined) => {
+        if (deciding.delete(id)) resolve(choice)
+      }
+      deciding.set(id, done)
+      options?.signal?.addEventListener(
+        'abort',
+        () => {
+          if (deciding.has(id)) post({ type: 'voice-decide-cancel', id })
+          done(undefined)
+        },
+        { once: true },
+      )
+      post({
+        type: 'voice-decide',
+        id,
+        question: question.question,
+        options: question.options.map((o) => ({
+          id: o.id,
+          ...(o.description ? { description: o.description } : {}),
+        })),
+        // (The new words come last.)
+        context: question.context.slice(-DECIDE_CONTEXT_MAX_CHARS),
+      })
+    })
 
   // ---- The two modes, as the element's `voice` takes them.
   const detectorOf = () => {
@@ -432,13 +472,29 @@ export const createVoice = (deps: VoiceDeps) => {
   const talkOf = (chat: VoiceChatController): VoiceChat => {
     const who = {}
     void open(who).catch(() => {})
+    const input = detectorOf()
     const voice = createVoiceChat({
-      chat,
-      transport: { kind: 'chain', lang: deps.lang(), inputs: detectorOf(), ...audioOf() },
+      // The chat of a server cannot judge what was said; the extension's host can.
+      chat: { ...chat, decide },
+      transport: {
+        kind: 'chain',
+        lang: deps.lang(),
+        // `dudkoAgent.voice.bargeIn` off: nothing said over a reading is taken, and none of it stops
+        // the reading (the library's conversation has no such switch: it stops at a voice).
+        inputs:
+          info?.bargeIn === 'off'
+            ? {
+                ...input,
+                detector: createReadingGate(input.detector, () =>
+                  [...players].some((audio) => !audio.paused),
+                ),
+              }
+            : input,
+        ...audioOf(),
+      },
       // The agent runs in the extension host: the chat's own turn, its cards for every approval,
       // no background tasks and no autopilot from here.
       autopilot: false,
-      listenFor: 'everything',
       tasks: false,
     })
     let on = false
@@ -450,12 +506,16 @@ export const createVoice = (deps: VoiceDeps) => {
     return voice
   }
 
-  /** The element's `voice`: both modes while voice can run here, a button that says why otherwise. */
+  /**
+   * The element's `voice`: both modes while voice can run here; a button that says why not where the
+   * person can do something about it; nothing at all where voice cannot be had.
+   */
   const property = (): ElementVoice | undefined => {
     if (!info) return undefined
     if (!info.available) {
+      const { reason } = info
+      if (!reason) return undefined
       // The waveform button stays: a tap says why there is no voice here.
-      const reason = info.reason ?? 'Voice cannot run in this window.'
       return {
         turns: {
           showAutopilot: false,
@@ -503,22 +563,21 @@ export const createVoice = (deps: VoiceDeps) => {
           return true
         }
         case 'voice-frame':
+          if (!link.isMine(message)) return true
           onFrame(message.pcm)
+          link.alive()
           return true
         case 'voice-position':
+          if (!link.isMine(message)) return true
           for (const audio of players) {
             audio.position(message.clip, message.playedMs, message.queuedMs)
           }
           return true
         case 'voice-state':
-          if (message.state === 'started') settle?.resolve()
-          else if (message.state === 'failed' || message.state === 'stopped') {
-            settle?.reject(micError(message.kind, message.error ?? 'The microphone was let go.'))
-            opened = undefined
-            settle = undefined
-            for (const audio of players) audio.lost()
-            endOutlets()
-          }
+          link.state(message)
+          return true
+        case 'voice-decided':
+          deciding.get(message.id)?.(message.choice)
           return true
         case 'transcript': {
           const waiting = hearing.get(message.id)

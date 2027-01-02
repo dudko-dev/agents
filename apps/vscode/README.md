@@ -181,7 +181,7 @@ How well a given local model plans and calls tools is the model's: try a bigger 
 | Web search | **Off** until you switch it on (⚙ → Web search, or `dudkoAgent.webSearch.enabled`): `web_search` through the chat's provider's OWN search - Anthropic's web search tool, OpenAI's, Google's grounding, xAI's - one call of the chat's model with your key, the query the model wrote sent to that provider; results cleaned and capped by the core, page text is data. DeepSeek and an OpenAI-compatible server have none. |
 | Helpers | **On** by default (`dudkoAgent.subagents`): the agent may hand a part of a task to a helper (`spawn_subagent`) - an independent question, a long read whose conclusion is all it needs. A helper works on that part alone and reports back; the chat shows it as a row under the step that started it, and the **agents** chip counts them. A helper only ever has **less** than the agent: some of its tools (only the reading ones unless the agent names others it has), the same models and keys, the same rules - every change, command and push it would make is asked on the **same card** (which says which helper asks), a file change shown in the diff first, a push confirmed in the modal as well. In Restricted Mode, in `read-only` and in a `/review` a helper reads only. At most 6 helpers a turn, 2 at a time; a helper starts no helper of its own. Its model calls count in the turn's usage. |
 | Read aloud | A **Listen** button under each finished answer, with Pause, Resume and Stop: this computer's voices, or OpenAI's or Google's with your key (⚙ → Read aloud). Below. |
-| Voice | **Turn by turn** (the waveform button: what you say becomes a message after a pause, the answer is read aloud) and a **voice conversation** (the headphones button), with an OpenAI or a Google key. The microphone and the loudspeaker are the extension's own audio module on your computer, with echo cancellation. macOS, Windows and Linux on the desktop; not in a remote window. Below. |
+| Voice | **Turn by turn** (the waveform button: what you say becomes a message after a pause, the answer is read aloud) and a **voice conversation** (the headphones button), with an OpenAI or a Google key. The microphone and the loudspeaker are the extension's own audio module on your computer, with echo cancellation. Only in a build that carries the module for your system (macOS, Windows, Linux on the desktop) and not in a remote window: elsewhere there are no voice buttons. Below. |
 | Editor context | What you are looking at, sent with each message - each piece a switch, **all off** by default (`dudkoAgent.context.*`): the active file and its language, the selection, the cursor, the file's problems, the open editors, the workspace's name. The chat's **Sharing** chip shows what goes before you send, and you can leave it out of a message. |
 
 ## Settings
@@ -216,8 +216,8 @@ How well a given local model plans and calls tools is the model's: try a bigger 
 | `dudkoAgent.codeIndex.maxFileKb` | `256` | The largest file indexed |
 | `dudkoAgent.readAloud.engine` | `device` | Whose voice **Listen** reads with: `device` (this computer's voices), `openai`, `google` (the provider's, with your key: the answer's text goes there), `off` (no button). **User setting only** |
 | `dudkoAgent.readAloud.voice` | (the provider's default) | The provider's voice, by the name the provider gives it. **User setting only** |
-| `dudkoAgent.voice.recognition` | `auto` | Who writes down what you say in the voice modes: `auto` (OpenAI or Google, whichever has a saved key; OpenAI first), `openai`, `google`, `off` (no voice buttons). **User setting only** |
-| `dudkoAgent.voice.bargeIn` | `off` | What your voice does while an answer is read in voice turn by turn: `off` (the microphone is closed while it reads; the stop button ends the reading), `confirmed` (for headphones: recognised words stop it), `instant` (any speech stops it at once), `auto` (as `off` here). **User setting only** |
+| `dudkoAgent.voice.recognition` | `auto` | Who writes down what you say in the voice modes: `auto` (OpenAI or Google, whichever has a saved key; OpenAI first), `openai`, `google`, `off` (no voice buttons). Without the audio module there are none either, whatever this says. **User setting only** |
+| `dudkoAgent.voice.bargeIn` | `off` | What your voice does while an answer is read: `off` (nothing said over a reading is taken or stops it; the microphone stays open until the mode ends, and the stop button ends the reading), `confirmed` (for headphones: recognised words stop it), `instant` (any speech stops it at once), `auto` (turn by turn as `off` here). In a voice conversation every value but `off` lets speech stop a reading. **User setting only** |
 | `dudkoAgent.context.activeFile` / `.selection` / `.cursor` / `.diagnostics` / `.openEditors` / `.workspaceName` | `false` | What of the editor goes with a message. **User settings only** |
 | `dudkoAgent.mcp.servers` | `{}` | Your MCP servers: `"name": { "command": "npx", "args": ["-y", "pkg"], "env": {…}, "cwd": "/abs" }` (stdio) or `"name": { "url": "https://…/mcp", "oauth": true }` (`"type": "sse"` for an HTTP+SSE server); `"enabled": false` switches one off. `headers` only with the secret from the environment (`"Authorization": "Bearer ${env:MY_TOKEN}"`): a literal secret does not belong in a setting. **User setting only** |
 | `dudkoAgent.skills.folders` | `[]` | More folders of your own skills (absolute paths). **User setting only** |
@@ -326,17 +326,26 @@ blocks are not spelled out. Whose voice is `dudkoAgent.readAloud.engine` (⚙ �
 
 ## Voice
 
+Voice needs the extension's audio module for your system (below, "Where it works"). In a build
+without it the chat has **no voice buttons**, the voice settings change nothing, and **Agent: Audio
+Self-Test** says what is missing.
+
 Two ways to talk to the agent, the same two the web app has:
 
 - **Turn by turn** - the waveform button in the message box. You speak; after a pause what you said
   goes to the chat as a message; the answer is read aloud; then it listens again. It stays in the
   chat: the transcript, the cards and the diffs are where they always are.
 - **A voice conversation** - the headphones button (the send button while the box is empty), or
-  `/voice`. The same exchange with a screen of its own: what it heard, what it is saying, End.
+  `/voice`. The same exchange with a screen of its own: what it heard, what it is saying, End. It
+  acts on what is said **to it**: a quick question to your chat's model (or to
+  `dudkoAgent.decisionModel` when you set one) judges whether the words were for the assistant, and
+  words that were not are shown as overheard and go no further.
 
 Either starts only when you start it, after a dialog that says who gets the sound, and ends when
-you end it, when nothing is said for a while, or when the chat's view is closed. Every change, every
-command and every push is still asked on its card in the chat: nothing is approved by voice.
+you end it, when nothing is said for a while, or when the chat's view is closed or hidden (another
+view in its place, the side bar closed). **Your voice never answers an approval card in VS Code**:
+every change, every command and every push is asked on its card in the chat and answered there, by
+hand - saying "yes" approves nothing. The voice modes need a trusted workspace.
 
 **What it needs.** A key for **OpenAI** or **Google** saved in the chat (⚙ → Keys): that provider
 writes down what you say (speech to text) and reads the answers (text to speech), billed to your
@@ -347,31 +356,37 @@ any provider's. Without such a key the voice buttons say so and open the setting
 **What is sent.** Each thing you say - from the moment you start speaking to the pause after it -
 goes to that provider as one recording (a WAV), and each answer as text to be read, both from the
 extension host with your key, at the address your user settings use that key at (as for Read
-aloud). Nothing is sent while you are silent, and nothing is stored: no recording is written to
-disk.
+aloud). In a conversation the written words, with the last few messages of the chat, also go to the
+chat's model (or your decision model) for the question whether they were said to the assistant.
+Nothing is sent while you are silent, and nothing is stored: no recording is written to disk.
 
 **The microphone.** VS Code gives an extension's view no microphone, so the extension brings its
 own audio module: a native library, loaded by the extension on your computer when you first start
 a voice mode, that opens the system's default microphone and loudspeaker. It opens no connection
 and writes no file. While a voice mode is on, the microphone stays open and your system shows
-**Visual Studio Code** as using it; it is let go when the mode ends. The answers are played through
+**Visual Studio Code** as using it; it is let go when the mode ends, when the chat is hidden or
+closed, and when the chat's page stops answering. The answers are played through
 the same module, so that what the loudspeaker plays can be taken out of what the microphone hears
 (echo cancellation) and the agent is less likely to hear itself. How well that works depends on
 the room and the devices - loudspeakers at a high volume and Bluetooth headsets are the hard
-cases; headphones are the easy one. With `dudkoAgent.voice.bargeIn` at its default (`off`) the
-microphone is not listened to while an answer is read, so an echo cannot interrupt the reading.
+cases; headphones are the easy one. With `dudkoAgent.voice.bargeIn` at its default (`off`), in both
+modes, the microphone stays open while an answer is read but nothing it hears is taken: neither your
+voice nor an echo stops the reading, the stop button does.
 
 **The permission.** The first time, your system may ask whether Visual Studio Code may use the
 microphone (macOS: System Settings → Privacy & Security → Microphone; Windows: Settings → Privacy &
 security → Microphone, "Let desktop apps access your microphone"). Refused, the voice mode says so
 and nothing is recorded.
 
-**Where it works.** VS Code on the desktop, on macOS (Apple silicon and Intel), Windows (x64 and
-Arm) and Linux (x64 and Arm, with ALSA - `libasound2` - which desktop systems have). Where the
-build has no audio module for the system, or it cannot be loaded, the chat works as ever - text,
-and Listen - and the voice button says why. **Not in a remote window**: with Remote - SSH, WSL, a
-dev container or a codespace the extension runs on the remote machine, which has no microphone of
-yours, and in VS Code in a browser there is no native module at all; the voice buttons say so.
+**Where it works.** VS Code on the desktop, in a build of the extension that carries the audio
+module for your system. The module can be built for macOS (Apple silicon and Intel), Windows (x64 and
+Arm) and Linux (x64 and Arm, with ALSA - `libasound2` - which desktop systems have); whether the
+build you installed has yours, **Agent: Audio Self-Test** tells. Without it the chat works as ever -
+text, and Listen - and shows no voice buttons. A module that is there and cannot be loaded (Linux
+without ALSA) says so when you first start a voice mode, and on the voice button from then on.
+**Not in a remote window**: with Remote - SSH, WSL, a dev container or a codespace the extension
+runs on the remote machine, which has no microphone of yours, and in VS Code in a browser there is
+no native module at all: no voice buttons there.
 
 **Agent: Audio Self-Test** (the Command Palette) checks the microphone, the loudspeaker and the
 echo cancellation on your devices without sending anything: it plays a tone and a voice-like sound

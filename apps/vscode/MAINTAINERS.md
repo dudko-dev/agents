@@ -388,10 +388,21 @@ webview gets none (VS Code's frames do not delegate it).
 
 Voice (`voice.test.ts`, `e2e/voice.spec.ts`) - the native audio module
 (`packages/agent-audio-native`, `dist/native/<platform>-<arch>/audio.node`) is loaded at the first
-use, never at activation, and never in a remote window; a load that fails is a reason in words
-(no path, no system text) and the extension works without it; the microphone opens only on the
-page's `voice-open`, is let go on `voice-close`, when another session opens, when the view is
-disposed and when its page loads again; nothing reaches the page after the end; the sound one view
+use, never at activation nor when the view is ready, and never in a remote window; whether the build
+carries it is told by the file alone (`carriesNativeAudio`): without it, or with recognition `off`,
+the page gets `available: false` with no reason and shows no voice button; a load that fails is a
+reason in words (no path, no system text) and the extension works without it; the microphone opens
+only on the page's `voice-open`, and the HOST refuses it itself (`voice.refused`) without the module,
+with recognition `off` and in an untrusted workspace; every opening is a session with an id in every
+message both ways, and what is about another one is not taken on either side
+(`webview/voice-link.ts`, `voice-link.test.ts`); it is let go on `voice-close`, when another session
+opens, when the view is hidden or disposed (`bindView`), when its page loads again, when the page has
+not said `voice-alive` for `VOICE_SILENT_PAGE_MS`, when a setting or the trust takes it back, and when
+the system has not answered for `OPEN_LIMIT_MS`; a start that fails is told to the page whether the
+module throws or tells it before `start` returns; nothing reaches the page after the end; with
+barge-in `off` a conversation hears no speech while a reading sounds (`webview/reading-gate.ts`); the
+closed question "was this said to the assistant" (`decide.ts`) is asked only while the microphone is
+open, bounded, its answer one of the page's option ids or nothing; the sound one view
 may queue is bounded; an utterance is bounded in bytes and in number per minute (counted before it
 goes), goes to the provider's own address or the ONE address the user settings name for it, never
 through a redirect, and the provider's own error text never reaches the page; the page names no

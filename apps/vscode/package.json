@@ -413,7 +413,7 @@
             ],
             "default": "auto",
             "scope": "application",
-            "markdownDescription": "Who writes down what you say in the chat's voice modes. The microphone opens only when you start a voice mode; each thing you say is sent to this provider as a recording. The answers are read by the **Read aloud** provider when one is picked there, else by this one. User setting only.",
+            "markdownDescription": "Who writes down what you say in the chat's voice modes (none in a build without the extension's audio module for your system). The microphone opens only when you start a voice mode; each thing you say is sent to this provider as a recording. The answers are read by the **Read aloud** provider when one is picked there, else by this one. User setting only.",
             "order": 1
           },
           "dudkoAgent.voice.bargeIn": {
@@ -425,14 +425,14 @@
               "instant"
             ],
             "enumDescriptions": [
-              "The microphone is closed while an answer is read; a button stops the reading",
-              "As off in this extension: its loudspeaker has no volume the chat can turn down",
-              "For headphones: the microphone stays open and recognised words stop the reading",
-              "The microphone stays open and any speech stops the reading at once"
+              "Nothing said over a reading is taken or stops it, in both voice modes; the microphone stays open until the mode ends. A button stops the reading",
+              "Turn by turn as off (this extension's loudspeaker has no volume the chat can turn down); in a conversation speech stops the reading",
+              "For headphones: recognised words stop the reading; in a conversation speech stops it",
+              "Any speech stops the reading at once"
             ],
             "default": "off",
             "scope": "application",
-            "markdownDescription": "What your voice does while an answer is read in voice turn by turn. User setting only.",
+            "markdownDescription": "What your voice does while an answer is read in a voice mode. No effect in a build without the extension's audio module for your system. User setting only.",
             "order": 2
           }
         }

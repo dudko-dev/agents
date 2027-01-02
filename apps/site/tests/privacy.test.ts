@@ -113,6 +113,8 @@ test('it holds the key statements', () => {
     "The extension's voice modes (turn by turn, and a conversation by voice) start only when you start one",
     'Each thing you say is sent, as one recording, to the speech-to-text of the provider you chose',
     'no recording is stored',
+    'stays open until the mode ends or the chat is hidden',
+    'which judges whether they were said to the assistant',
     // Store sections.
     'Microphone',
     'Files and photos',

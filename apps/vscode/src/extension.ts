@@ -14,6 +14,7 @@ import {
   statusBarEntryShown,
   whereHintText,
 } from './entry-point.ts'
+import { existsSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import * as vscode from 'vscode'
@@ -50,7 +51,7 @@ import { listModels } from './models.ts'
 import { createSetup } from './setup.ts'
 import { createSpeech } from './speech.ts'
 import { createTranscriber } from './transcribe.ts'
-import { createVoiceAudio, loadNativeAudio } from './native-audio.ts'
+import { carriesNativeAudio, createVoiceAudio, loadNativeAudio } from './native-audio.ts'
 import { runAudioSelfTest } from './audio-self-test.ts'
 import {
   readAloudEngineOf,
@@ -67,7 +68,7 @@ import {
   viewChats,
 } from './chat-store.ts'
 import { createVscodeMcp } from './vscode-mcp.ts'
-import type { ViewCommand } from './protocol.ts'
+import type { ClosedQuestion, ViewCommand } from './protocol.ts'
 import { ChatViewProvider, VIEW_ID } from './view.ts'
 import {
   createReviewer,
@@ -352,18 +353,28 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
 
   // Voice in the chat: the microphone and the loudspeaker are a native module of this build,
   // loaded at the first use (never at activation); who hears and who reads is the settings'.
+  const nativePlace = {
+    dir: path.join(context.extensionPath, 'dist', 'native'),
+    platform: process.platform,
+    arch: process.arch,
+    // On a remote machine (SSH, a container, a codespace) the extension runs far from the
+    // person's microphone.
+    remote:
+      vscode.env.remoteName !== undefined &&
+      context.extension.extensionKind === vscode.ExtensionKind.Workspace,
+  }
   const nativeAudio = () =>
-    loadNativeAudio({
-      dir: path.join(context.extensionPath, 'dist', 'native'),
-      platform: process.platform,
-      arch: process.arch,
-      // On a remote machine (SSH, a container, a codespace) the extension runs far from the
-      // person's microphone.
-      remote:
-        vscode.env.remoteName !== undefined &&
-        context.extension.extensionKind === vscode.ExtensionKind.Workspace,
-      require: (file) => require(file) as unknown,
-    })
+    loadNativeAudio({ ...nativePlace, require: (file) => require(file) as unknown })
+  // Without the module there is no voice here: no button, and the settings change nothing.
+  const voiceOffered = carriesNativeAudio({ ...nativePlace, exists: existsSync })
+  const voiceRefused = (): string | undefined => {
+    if (!voiceOffered) return 'Voice is not part of this build for this system.'
+    if (voiceRecognitionOf(config().get('voice.recognition')) === 'off') {
+      return 'Voice is switched off in the settings.'
+    }
+    if (!vscode.workspace.isTrusted) return 'Voice needs a trusted workspace.'
+    return undefined
+  }
   const voiceAudio = createVoiceAudio({ load: nativeAudio })
   const voiceProviders = async () =>
     voiceProvidersOf({
@@ -382,12 +393,15 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     audio: voiceAudio,
     transcriber,
     speechProvider: async () => (await voiceProviders()).tts,
+    refused: voiceRefused,
+    decide: (question: ClosedQuestion, signal: AbortSignal) => runner.decide(question, signal),
     info: async () => {
       const bargeIn = voiceBargeInOf(config().get('voice.bargeIn'))
-      if (voiceRecognitionOf(config().get('voice.recognition')) === 'off') {
-        return { available: false, reason: 'Voice is switched off in the settings.', bargeIn }
+      // Nothing to offer: no button. (The module is not loaded for this: the first use does.)
+      if (!voiceOffered || voiceRecognitionOf(config().get('voice.recognition')) === 'off') {
+        return { available: false, bargeIn }
       }
-      const reason = voiceAudio.unavailable()
+      const reason = voiceRefused() ?? voiceAudio.problem()
       if (reason) return { available: false, reason, bargeIn }
       const { stt, tts } = await voiceProviders()
       if (!stt || !tts) {
@@ -690,7 +704,10 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
       }
     }),
     // Trust given: the next turn is built with the project's conventions and the writing tools.
-    vscode.workspace.onDidGrantWorkspaceTrust(() => runner.invalidate()),
+    vscode.workspace.onDidGrantWorkspaceTrust(() => {
+      runner.invalidate()
+      view?.refreshSetup()
+    }),
     vscode.workspace.onDidChangeWorkspaceFolders(() => runner.invalidate()),
     reviewer,
     commands,

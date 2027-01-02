@@ -3,7 +3,8 @@
 
 Allowed: MIT, BSD, Apache-2.0, ISC, Unicode, Zlib and the like; MPL-2.0 only as an unmodified
 dependency. Refused: GPL, LGPL, AGPL, PolyForm, anything non-commercial, and a crate that names no
-licence. An `A OR B` expression passes when one side is allowed; `A AND B` needs both.
+licence. An `A OR B` expression passes when one side is allowed; `A AND B` needs both
+(tools/test_check_licenses.py).
 
     python3 tools/check_licenses.py            # check, print a summary, exit 1 on a refusal
 """
@@ -34,13 +35,53 @@ ALLOWED = {
 
 
 def allowed(expr: str) -> bool:
-    expr = expr.replace("/", " OR ")
-    expr = re.sub(r"[()]", " ", expr)
-    for alt in re.split(r"\s+OR\s+", expr):
-        parts = [p.strip() for p in re.split(r"\s+AND\s+", alt) if p.strip()]
-        if parts and all(p in ALLOWED for p in parts):
-            return True
-    return False
+    """An SPDX expression, read as SPDX reads it: WITH, then AND, then OR, parentheses before all.
+    An old "A/B" is an OR. What cannot be read is not allowed."""
+    tokens = re.findall(r"[()/]|[^\s()/]+", expr)
+    at = 0
+
+    def peek() -> str:
+        return tokens[at] if at < len(tokens) else ""
+
+    def take() -> str:
+        nonlocal at
+        at += 1
+        return tokens[at - 1] if at <= len(tokens) else ""
+
+    def either() -> bool:
+        ok = both()
+        while peek() in ("OR", "/"):
+            take()
+            # (Both sides are read, whatever the first one said.)
+            ok = both() or ok
+        return ok
+
+    def both() -> bool:
+        ok = one()
+        while peek() == "AND":
+            take()
+            ok = one() and ok
+        return ok
+
+    def one() -> bool:
+        token = take()
+        if token == "(":
+            ok = either()
+            if take() != ")":
+                raise ValueError("a parenthesis is not closed")
+            return ok
+        if not token or token in ("OR", "AND", "WITH", ")", "/"):
+            raise ValueError("a licence is missing")
+        if peek() == "WITH":
+            take()
+            token = f"{token} WITH {take()}"
+        return token in ALLOWED
+
+    try:
+        ok = either()
+    except ValueError:
+        return False
+    return ok and at == len(tokens)
 
 
 def main() -> int:

@@ -54,10 +54,11 @@ export interface AudioEvent {
 
 export interface AudioEngine {
   /**
-   * Open the microphone and the loudspeaker. `onFrame` gets each frame of the microphone
-   * (`FRAME_BYTES`, or `TAP_FRAME_BYTES` with `tap`), `onEvent` what happens to the devices.
-   * Throws an `Error` whose message is `<kind>: <words>` when they cannot be opened
-   * (`audioProblemOf` reads it).
+   * Begin to open the microphone and the loudspeaker, and return at once: a system may take its
+   * time (and some ask the person first). `onEvent` tells `started`, or `failed` with its `kind`,
+   * and later what happens to the devices; `onFrame` gets each frame of the microphone
+   * (`FRAME_BYTES`, or `TAP_FRAME_BYTES` with `tap`). Neither is called after `stop()`. Throws
+   * only when no thread can be started (`audioProblemOf` reads the error).
    */
   start(
     options: AudioEngineOptions,
@@ -74,8 +75,11 @@ export interface AudioEngine {
   silence(): void
   /** Fade what is playing out over `ms`, then drop the rest. */
   fadeOut(ms: number): void
-  /** Close both devices: the system's microphone indicator goes off. */
-  stop(): void
+  /**
+   * Close both devices: the system's microphone indicator goes off. Waits half a second at most.
+   * True: they are closed. False: the system takes longer, and closes them without you waiting.
+   */
+  stop(): boolean
 }
 
 export interface AudioDevice {

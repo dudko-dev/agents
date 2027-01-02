@@ -6,7 +6,8 @@ What the README does not say: how it is built, checked and published.
 
 - `src/` - the Rust crate `dudko-agent-audio` (`publish = false`: never on crates.io). `dsp/` is
   the signal processing with no device and no Node in it (the echo canceller behind `dsp/echo.rs`,
-  the delay aligner, the resampler, the playback queue); `device.rs` is cpal; `node.rs` the
+  the delay aligner, the resampler, the playback queue, the reference's ring in step with the
+  microphone - `dsp/reference.rs`); `device.rs` is cpal; `node.rs` the
   Node-API surface. Cargo features: `device`, `node` (default both).
 - `lib/index.ts` - the loader and the types, built by tsup into `dist/` (ESM and CommonJS). The
   types there are written by hand to match `node.rs`: change both.
@@ -24,9 +25,19 @@ node tools/prebuild.mjs [--target <rust triple>]   # prebuilds/<platform>-<arch>
 
 `rust:test` runs without the `node` feature: a test program has no Node to give it the Node-API
 symbols. Linux needs `libasound2-dev` to build. `tools/check_licenses.py` fails on a crate in
-`Cargo.lock` under anything but MIT, BSD, Apache-2.0, ISC, Zlib, Unicode or the Unlicense.
-`ci.yml` runs none of the `rust:*` targets; the workflow `vscode-audio-prebuild.yml` (by hand) does,
-on macOS, Windows and Linux.
+`Cargo.lock` under anything but MIT, BSD, Apache-2.0, ISC, Zlib, Unicode or the Unlicense (or
+MPL-2.0, as an unmodified dependency); `tools/test_check_licenses.py` tests how it reads an expression.
+`ci.yml`'s "Native audio module" job runs the `rust:*` targets on Linux when this folder changes
+(not for a draft); the workflow `vscode-audio-prebuild.yml` (by hand) runs them on macOS, Windows and
+Linux and builds the binaries.
+
+## Threads
+
+The sound callbacks only copy: the loudspeaker's takes samples from the queue (a `try_lock`, no
+allocation, nothing freed there) and writes them into a lock-free ring, the microphone's pairs its
+samples with that ring and hands them on. The canceller runs on a thread of its own. The devices are
+opened and closed on another, so a system that hangs holds neither `start()` (it returns at once; the
+outcome is an event) nor `stop()` (half a second at most).
 
 ## Publishing (not set up; nothing here publishes)
 

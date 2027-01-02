@@ -180,24 +180,99 @@ fn the_canceller_alone_loses_a_late_echo_which_is_why_the_reference_is_aligned()
     );
 }
 
+/// How much of somebody's voice is in `out`, over the steps in which the echo is audible and
+/// they speak (no other counts: that is where a gate would be silent): the correlation of the
+/// two waveforms at the lag that fits best. 1 is the voice alone, 0 nothing of it. `voice` is
+/// what the same processing makes of the clean voice with nothing playing: its filters turn the
+/// phase, which is no loss.
+fn voice_kept(out: &[i16], voice: &[i16], echo: &[f64]) -> f64 {
+    const MAX_LAG: usize = 320;
+    let steps: Vec<usize> = (MAX_LAG..out.len().saturating_sub(FRAME))
+        .step_by(FRAME)
+        .filter(|at| {
+            power_i16(&voice[*at - MAX_LAG..*at + FRAME]) > AUDIBLE
+                && power(&echo[*at..*at + FRAME]) > AUDIBLE
+        })
+        .collect();
+    assert!(
+        steps.len() > 100,
+        "too little speech over the echo to judge"
+    );
+    let mut best = 0.0f64;
+    for lag in 0..=MAX_LAG {
+        let (mut both, mut of_voice, mut of_out) = (0.0, 0.0, 0.0);
+        for i in steps.iter().flat_map(|at| *at..*at + FRAME) {
+            let (x, y) = (f64::from(voice[i - lag]), f64::from(out[i]));
+            both += x * y;
+            of_voice += x * x;
+            of_out += y * y;
+        }
+        best = best.max(both / (of_voice * of_out).sqrt().max(1e-9));
+    }
+    best
+}
+
+/// Above this (mean square) a step is heard: -50 dB.
+const AUDIBLE: f64 = 1e-5;
+/// The least of the voice that must be left.
+const KEPT: f64 = 0.6;
+
+/// 30 s of echo with somebody speaking over it in the last third, when the canceller has settled.
+struct DoubleTalk {
+    far: Vec<f64>,
+    echo: Vec<f64>,
+    mic: Vec<f64>,
+    /// The clean voice, through the processor with nothing playing.
+    voice: Vec<i16>,
+    from: usize,
+}
+
+fn double_talk(delay_ms: usize) -> DoubleTalk {
+    let far = voice(30.0, 7);
+    let echo = room(&far, delay_ms, 0.5);
+    let from = far.len() * 2 / 3;
+    let near: Vec<f64> = voice(30.0, 99)
+        .iter()
+        .enumerate()
+        .map(|(i, v)| if i >= from { v * 0.8 } else { 0.0 })
+        .collect();
+    let mic = echo.iter().zip(&near).map(|(e, n)| e + n).collect();
+    let (voice, _) = run(&vec![0.0; far.len()], &near, ProcessorOptions::default());
+    DoubleTalk {
+        far,
+        echo,
+        mic,
+        voice,
+        from,
+    }
+}
+
 #[test]
 fn somebody_speaking_over_the_echo_is_still_heard() {
-    for delay in [150, 800] {
-        let far = voice(30.0, 7);
-        let near = voice(30.0, 99);
-        let echo = room(&far, delay, 0.5);
-        // They speak in the last third only: the canceller has settled by then.
-        let from = far.len() * 2 / 3;
-        let mic: Vec<f64> = echo
-            .iter()
-            .enumerate()
-            .map(|(i, e)| e + if i >= from { near[i] * 0.8 } else { 0.0 })
-            .collect();
-        let (out, _) = run(&far, &mic, ProcessorOptions::default());
-        let kept = db(power_i16(&out[from..])) - db(power(&near[from..]) * 0.64);
-        println!("{delay} ms: the voice over the echo comes through at {kept:.1} dB of itself");
-        assert!(kept > -8.0, "{delay} ms: the near voice lost {kept:.1} dB");
+    for delay in [50, 150, 400, 800] {
+        let t = double_talk(delay);
+        let (out, _) = run(&t.far, &t.mic, ProcessorOptions::default());
+        let kept = voice_kept(&out[t.from..], &t.voice[t.from..], &t.echo[t.from..]);
+        println!("{delay:>4} ms  the voice over the echo: correlation {kept:.2} with itself");
+        assert!(kept >= KEPT, "{delay} ms: only {kept:.2} of the voice");
     }
+}
+
+#[test]
+fn a_gate_that_mutes_while_the_echo_sounds_is_no_canceller() {
+    // What such a gate would let through: the microphone, silent wherever the echo is audible.
+    // The measure above must refuse it.
+    let t = double_talk(150);
+    let gated: Vec<i16> = t
+        .mic
+        .as_chunks::<FRAME>()
+        .0
+        .iter()
+        .zip(t.echo.as_chunks::<FRAME>().0)
+        .flat_map(|(m, e)| m.map(|s| if power(e) > AUDIBLE { 0 } else { to_i16(s) }))
+        .collect();
+    let kept = voice_kept(&gated[t.from..], &t.voice[t.from..], &t.echo[t.from..]);
+    assert!(kept < 0.1, "a gate passes: {kept:.2}");
 }
 
 #[test]

@@ -6,6 +6,7 @@
 //
 // No `vscode` here: tested in Node with a stand-in addon (`tests/native-audio.test.ts`).
 
+import path from 'node:path'
 import {
   AudioLoadError,
   CAPTURE_RATE,
@@ -126,17 +127,40 @@ export interface VoiceAudioSession {
   close: () => void
 }
 
+/**
+ * Whether this build carries the module for this system, by the file alone: nothing is loaded.
+ * Where it does not (or the extension runs far from the person's microphone), voice is not
+ * offered at all.
+ */
+export const carriesNativeAudio = (o: {
+  dir: string
+  platform: string
+  arch: string
+  remote?: boolean
+  exists: (path: string) => boolean
+}): boolean => {
+  const target = `${o.platform}-${o.arch}`
+  return (
+    !o.remote &&
+    (NATIVE_TARGETS as readonly string[]).includes(target) &&
+    o.exists(path.join(o.dir, target, 'audio.node'))
+  )
+}
+
+/** A system that has not opened the devices after this long is given up (ms). */
+export const OPEN_LIMIT_MS = 20_000
 /** How often a session is told the position (ms). */
 export const POSITION_MS = 50
 /** Sound one session may have waiting (ms): a page gone wrong cannot fill the memory. */
 export const QUEUE_MAX_MS = 10 * 60 * 1000
 
 export interface VoiceAudio {
-  /** Why there is no voice here; `undefined` when there is. */
-  unavailable: () => string | undefined
+  /** Why the module did not load, once it was tried; asking loads nothing. */
+  problem: () => string | undefined
   /**
    * Open the microphone and the loudspeaker for one session. Another session that was open is
-   * ended first (one conversation at a time). The outcome is told through `sink.state`.
+   * ended first (one conversation at a time). The outcome is told through `sink.state` - possibly
+   * before `open` returns.
    */
   open: (sink: VoiceAudioSink, options?: NativeEngineOptions) => VoiceAudioSession
   /** Whether a session holds the microphone now. */
@@ -149,18 +173,19 @@ export const createVoiceAudio = (deps: {
   load: () => NativeLoad
   setInterval?: (run: () => void, ms: number) => unknown
   clearInterval?: (handle: unknown) => void
+  setTimeout?: (run: () => void, ms: number) => unknown
+  clearTimeout?: (handle: unknown) => void
 }): VoiceAudio => {
   const every = deps.setInterval ?? ((run, ms) => setInterval(run, ms))
   const clear = deps.clearInterval ?? ((h) => clearInterval(h as NodeJS.Timeout))
+  const later = deps.setTimeout ?? ((run, ms) => setTimeout(run, ms))
+  const forget = deps.clearTimeout ?? ((h) => clearTimeout(h as NodeJS.Timeout))
   let loaded: NativeLoad | undefined
   const load = (): NativeLoad => (loaded ??= deps.load())
   let current: { end: (state: VoiceAudioState) => void } | undefined
 
   return {
-    unavailable: () => {
-      const l = load()
-      return 'reason' in l ? l.reason : undefined
-    },
+    problem: () => (loaded && 'reason' in loaded ? loaded.reason : undefined),
     active: () => current !== undefined,
     open: (sink, options = {}) => {
       current?.end({ state: 'stopped' })
@@ -176,13 +201,16 @@ export const createVoiceAudio = (deps: {
       }
       let engine: NativeEngine
       let open = true
+      let started = false
       let clip = -1
       let timer: unknown
+      let limit: unknown
       const end = (state: VoiceAudioState): void => {
         if (!open) return
         open = false
         if (current === me) current = undefined
         if (timer !== undefined) clear(timer)
+        if (limit !== undefined) forget(limit)
         try {
           engine.stop()
         } catch {
@@ -210,6 +238,11 @@ export const createVoiceAudio = (deps: {
               const problem = audioProblem(`${event.kind ?? 'failed'}: lost`)
               end({ state: 'failed', kind: problem.kind, error: problem.message })
             } else {
+              if (event.type === 'started') {
+                started = true
+                if (limit !== undefined) forget(limit)
+                limit = undefined
+              }
               sink.state({
                 state: event.type,
                 ...(event.input ? { input: event.input.slice(0, 200) } : {}),
@@ -223,7 +256,15 @@ export const createVoiceAudio = (deps: {
         sink.state({ state: 'failed', kind: problem.kind, error: problem.message })
         return closedSession
       }
+      // (A binding may tell its outcome inside `start`.)
+      if (!open) return closedSession
       current = me
+      if (!started) {
+        limit = later(() => {
+          const problem = audioProblem('failed: no answer')
+          end({ state: 'failed', kind: problem.kind, error: problem.message })
+        }, OPEN_LIMIT_MS)
+      }
       timer = every(() => {
         if (open && clip >= 0) sink.position(clip, engine.playedMs(), engine.queuedMs())
       }, POSITION_MS)

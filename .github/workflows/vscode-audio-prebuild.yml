@@ -34,41 +34,31 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: linux-x64
-            os: ubuntu-latest
-            native: x86_64-unknown-linux-gnu
-          - name: linux-arm64
-            os: ubuntu-24.04-arm
-            native: aarch64-unknown-linux-gnu
-          - name: windows
-            os: windows-latest
-            native: x86_64-pc-windows-msvc
-            cross: aarch64-pc-windows-msvc
-          - name: macos
-            os: macos-latest
-            native: aarch64-apple-darwin
-            cross: x86_64-apple-darwin
+        # macOS only when asked for: without it no macOS runner is taken at all.
+        include: >-
+          ${{ fromJSON(inputs.macos && '[
+          {"name":"linux-x64","os":"ubuntu-latest","native":"x86_64-unknown-linux-gnu"},
+          {"name":"linux-arm64","os":"ubuntu-24.04-arm","native":"aarch64-unknown-linux-gnu"},
+          {"name":"windows","os":"windows-latest","native":"x86_64-pc-windows-msvc","cross":"aarch64-pc-windows-msvc"},
+          {"name":"macos","os":"macos-latest","native":"aarch64-apple-darwin","cross":"x86_64-apple-darwin"}
+          ]' || '[
+          {"name":"linux-x64","os":"ubuntu-latest","native":"x86_64-unknown-linux-gnu"},
+          {"name":"linux-arm64","os":"ubuntu-24.04-arm","native":"aarch64-unknown-linux-gnu"},
+          {"name":"windows","os":"windows-latest","native":"x86_64-pc-windows-msvc","cross":"aarch64-pc-windows-msvc"}
+          ]') }}
     defaults:
       run:
         shell: bash
         working-directory: packages/agent-audio-native
     steps:
-      - name: Skipped
-        if: matrix.name == 'macos' && !inputs.macos
-        working-directory: .
-        run: echo "macOS was not asked for."
       - uses: actions/checkout@v7
-        if: matrix.name != 'macos' || inputs.macos
       - uses: actions/setup-node@v7
-        if: matrix.name != 'macos' || inputs.macos
         with:
           node-version: '24'
       - name: ALSA's headers
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev
       - name: Install the pinned toolchain
-        if: matrix.name != 'macos' || inputs.macos
         run: |
           set -euo pipefail
           rustup toolchain install || rustup show
@@ -77,22 +67,20 @@ jobs:
           rustc --version && cargo --version
 
       - name: Format, lints, licences
-        if: matrix.name != 'macos' || inputs.macos
         run: |
           set -euo pipefail
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
-          python3 tools/check_licenses.py
+          python=$(command -v python3 || command -v python)
+          "$python" tools/test_check_licenses.py
+          "$python" tools/check_licenses.py
       - name: Tests (the echo measurement among them)
-        if: matrix.name != 'macos' || inputs.macos
         # Without the Node-API surface: a test program has no Node to give it those symbols.
         run: cargo test --locked --no-default-features --features device -- --nocapture
 
       - name: Build (${{ matrix.native }})
-        if: matrix.name != 'macos' || inputs.macos
         run: node tools/prebuild.mjs --target "${{ matrix.native }}"
       - name: Node loads it
-        if: matrix.name != 'macos' || inputs.macos
         run: |
           set -euo pipefail
           node -e '
@@ -104,19 +92,27 @@ jobs:
             // A runner has no sound card: a list (possibly empty) or an error in words, never a crash.
             try { console.log("devices:", JSON.stringify(addon.listDevices())) }
             catch (error) { console.log("no devices here:", String(error.message)) }
+            // `start` and `stop` return at once, or soon, whatever the system does; the outcome is an
+            // event ("no device" on most runners).
             const engine = new addon.AudioEngine()
-            try { engine.start({ echoCancellation: true, noiseSuppression: true }, () => {}, () => {}); engine.stop(); console.log("opened and closed") }
-            catch (error) { console.log("start refused, as expected without devices:", String(error.message)) }
+            const from = Date.now()
+            engine.start({ echoCancellation: true, noiseSuppression: true }, () => {},
+              (event) => console.log("event:", JSON.stringify(event)))
+            setTimeout(() => {
+              const at = Date.now()
+              const closed = engine.stop()
+              console.log("stopped:", closed, "after", Date.now() - at, "ms")
+              if (at - from > 4000 || Date.now() - at > 2000) throw new Error("the caller was held up")
+              process.exit(0)
+            }, 2000)
           '
       - name: Build (${{ matrix.cross }}, not run)
-        if: matrix.cross && (matrix.name != 'macos' || inputs.macos)
+        if: matrix.cross
         run: node tools/prebuild.mjs --target "${{ matrix.cross }}"
 
       - name: Sizes
-        if: matrix.name != 'macos' || inputs.macos
         run: ls -l prebuilds/*/
       - uses: actions/upload-artifact@v7
-        if: matrix.name != 'macos' || inputs.macos
         with:
           name: audio-prebuild-${{ matrix.name }}
           path: packages/agent-audio-native/prebuilds/

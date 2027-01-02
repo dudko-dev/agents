@@ -38,14 +38,15 @@
       ]
     },
     "rust:licenses": {
-      "command": "python3 tools/check_licenses.py",
+      "command": "python3 tools/test_check_licenses.py && python3 tools/check_licenses.py",
       "options": {
         "cwd": "packages/agent-audio-native"
       },
       "cache": true,
       "inputs": [
         "{projectRoot}/Cargo.lock",
-        "{projectRoot}/tools/check_licenses.py"
+        "{projectRoot}/tools/check_licenses.py",
+        "{projectRoot}/tools/test_check_licenses.py"
       ]
     },
     "rust:build": {

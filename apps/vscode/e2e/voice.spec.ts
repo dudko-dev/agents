@@ -13,7 +13,7 @@ import {
   type NativeAudioAddon,
   type NativeAudioEvent,
 } from '../src/native-audio.ts'
-import type { HostMessage, VoiceInfo } from '../src/protocol.ts'
+import type { ClosedQuestion, HostMessage, VoiceInfo } from '../src/protocol.ts'
 import { createViewChannel, webviewHtml } from '../src/view-channel.ts'
 import { fsHost, tempDir } from '../tests/helpers/fs-host.ts'
 import { readFileScript, scriptedModel } from '../tests/helpers/scripted-model.ts'
@@ -71,7 +71,16 @@ test.afterAll(() => new Promise<void>((r) => server.close(() => r())))
 
 /** A microphone that hears a tone for `speechMs`, then silence; a loudspeaker that plays by the clock. */
 const standInAddon = (speechMs: number) => {
-  const state = { starts: 0, stops: 0, playedBytes: 0, running: false, speakAt: 0, now: 0 }
+  const state = {
+    starts: 0,
+    stops: 0,
+    playedBytes: 0,
+    silenced: 0,
+    running: false,
+    speakAt: 0,
+    now: 0,
+    refuse: undefined as string | undefined,
+  }
   const addon: NativeAudioAddon = {
     listDevices: () => [],
     AudioEngine: class {
@@ -83,6 +92,7 @@ const standInAddon = (speechMs: number) => {
         onFrame: (frame: Uint8Array) => void,
         onEvent: (event: NativeAudioEvent) => void,
       ) {
+        if (state.refuse) return onEvent({ type: 'failed', kind: state.refuse })
         state.starts += 1
         state.running = true
         let n = 0
@@ -119,18 +129,20 @@ const standInAddon = (speechMs: number) => {
       }
       fadeOut() {
         this.queued = 0
+        state.silenced += 1
       }
       stop() {
         clearInterval(this.timer)
         state.stops += 1
         state.running = false
+        return true
       }
     },
   }
   return { addon, state }
 }
 
-const openVoiceView = async (page: Page, info: VoiceInfo) => {
+const openVoiceView = async (page: Page, info: VoiceInfo, answerSeconds = 0.5) => {
   const root = path.join(await tempDir(), 'project')
   await mkdir(path.join(root, 'src'), { recursive: true })
   await writeFile(path.join(root, 'src', 'main.ts'), 'export const greeting = "hi"\n')
@@ -150,6 +162,7 @@ const openVoiceView = async (page: Page, info: VoiceInfo) => {
   const mic = standInAddon(1200)
   const heard: Uint8Array[] = []
   const spoken: string[] = []
+  const asked: ClosedQuestion[] = []
   let session: string | undefined
   let chain = Promise.resolve()
   const audio = createVoiceAudio({ load: () => ({ addon: mic.addon }) })
@@ -167,8 +180,10 @@ const openVoiceView = async (page: Page, info: VoiceInfo) => {
     speech: {
       speak: async (text) => {
         spoken.push(text)
-        // Half a second of a quiet tone, as a provider's voice would come.
-        const pcm = new Int16Array(12_000).map((_, i) => Math.round(Math.sin(i / 8) * 4000))
+        // A quiet tone, as a provider's voice would come.
+        const pcm = new Int16Array(24_000 * answerSeconds).map((_, i) =>
+          Math.round(Math.sin(i / 8) * 4000),
+        )
         return { audio: wavOf(new Uint8Array(pcm.buffer), 24_000), mediaType: 'audio/wav' }
       },
     },
@@ -182,6 +197,11 @@ const openVoiceView = async (page: Page, info: VoiceInfo) => {
       },
       info: async () => info,
       speechProvider: async () => 'openai',
+      refused: () => undefined,
+      decide: async (question) => {
+        asked.push(question)
+        return 'addressed'
+      },
     },
   })
   const problems: string[] = []
@@ -195,7 +215,7 @@ const openVoiceView = async (page: Page, info: VoiceInfo) => {
   })
   await page.exposeFunction('toHost', (raw: unknown) => channel.receive(raw))
   await page.goto(`${origin}/view.html`)
-  return { channel, mic, heard, spoken, audio, problems }
+  return { channel, mic, heard, spoken, asked, audio, problems }
 }
 
 const AVAILABLE: VoiceInfo = {
@@ -276,24 +296,72 @@ test('a conversation by voice: the same microphone and loudspeaker, let go at th
   view.mic.state.speakAt = view.mic.state.now + 100
   await expect.poll(() => view.heard.length, { timeout: 20_000 }).toBeGreaterThan(0)
   await expect.poll(() => view.spoken.length, { timeout: 30_000 }).toBeGreaterThan(0)
+  // Whether it was said to the assistant was asked, of what was heard.
+  expect(view.asked[0]!.options.map((o) => o.id)).toContain('addressed')
+  expect(view.asked[0]!.context).toContain('What does src/main.ts export?')
   await expect.poll(() => view.mic.state.playedBytes, { timeout: 10_000 }).toBeGreaterThan(0)
   await chat.getByRole('button', { name: /^end/i }).first().click()
   await expect.poll(() => view.mic.state.stops, { timeout: 10_000 }).toBe(1)
   expect(view.problems).toEqual([])
 })
 
-test('where voice cannot run, the button says why', async ({ page }) => {
+test('barge-in off: a voice over a reading neither stops it nor is taken', async ({ page }) => {
+  const view = await openVoiceView(page, AVAILABLE, 12)
+  const chat = page.locator('dd-agent-chat')
+  await page.waitForTimeout(1200)
+  await chat.locator('.awr-voiceentry').click()
+  await page.waitForTimeout(800)
+  await chat.locator('dialog[open]').getByRole('button', { name: /start/i }).click()
+  await expect.poll(() => view.mic.state.starts).toBe(1)
+  await page.waitForTimeout(1200)
+  view.mic.state.speakAt = view.mic.state.now + 100
+  // (A moment of silence is played first, as the mode starts: the answer is far longer.)
+  await expect.poll(() => view.mic.state.playedBytes, { timeout: 30_000 }).toBeGreaterThan(48_000)
+  const heard = view.heard.length
+  const silenced = view.mic.state.silenced
+  // Well inside the reading (its first seconds are guarded by the library anyway): a second of speech.
+  await page.waitForTimeout(4000)
+  view.mic.state.speakAt = view.mic.state.now + 100
+  await page.waitForTimeout(3500)
+  expect(view.mic.state.silenced).toBe(silenced)
+  expect(view.heard.length).toBe(heard)
+  await chat.getByRole('button', { name: /^end/i }).first().click()
+  await expect.poll(() => view.mic.state.stops, { timeout: 10_000 }).toBe(1)
+  expect(view.problems).toEqual([])
+})
+
+test('the microphone refused: the mode ends and says so, nothing hangs', async ({ page }) => {
+  const view = await openVoiceView(page, AVAILABLE)
+  view.mic.state.refuse = 'permission-denied'
+  const chat = page.locator('dd-agent-chat')
+  await chat.locator('.awr-turnsbtn').click()
+  await page.waitForTimeout(800)
+  await chat.locator('dialog[open]').getByRole('button', { name: 'Start' }).click()
+  await expect(chat.locator('.awr-turnsbtn')).not.toHaveClass(/is-on/)
+  await expect(chat.getByText(/microphone/i).first()).toBeVisible()
+  expect(view.audio.active()).toBe(false)
+  expect(view.problems).toEqual([])
+})
+
+test('without a key the button says why; without the module there is no voice button', async ({
+  page,
+}) => {
   const view = await openVoiceView(page, {
     available: false,
-    reason: 'This build has no audio module for this system (linux-riscv64).',
+    reason: 'Voice needs an OpenAI or a Google key.',
     bargeIn: 'off',
   })
   const chat = page.locator('dd-agent-chat')
   await chat.locator('.awr-turnsbtn').click()
-  await expect(chat.locator('dialog[open]')).toContainText(
-    'This build has no audio module for this system (linux-riscv64).',
-  )
+  await expect(chat.locator('dialog[open]')).toContainText('Voice needs an OpenAI or a Google key.')
   // No way into a conversation, and nothing was opened.
+  await expect(chat.locator('.awr-voiceentry')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  await page.evaluate(() =>
+    window.postMessage({ type: 'voice', available: false, bargeIn: 'off' }, '*'),
+  )
+  await expect(chat.locator('.awr-turnsbtn')).toHaveCount(0)
   await expect(chat.locator('.awr-voiceentry')).toHaveCount(0)
   expect(view.mic.state.starts).toBe(0)
   expect(view.problems).toEqual([])
