@@ -2544,8 +2544,11 @@ test('guard: a board that is let go takes its saved versions with it', async () 
     call.end('done')
     return new WeakRef(held)
   })()
-  await new Promise((resolve) => setTimeout(resolve, 10))
-  gc()
+  // Several passes: one collection is not sure to free what nothing holds any more.
+  for (let pass = 0; pass < 5; pass++) {
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    gc()
+  }
   assert.equal(version.deref(), undefined)
 })
 

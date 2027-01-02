@@ -3384,9 +3384,12 @@ test('guard: an agent without undo waits for no other store’s lesson of that n
 
 setFlagsFromString('--expose-gc')
 const gc = runInNewContext('gc') as () => void
+/** Several passes: one collection is not sure to free what nothing holds any more. */
 const collected = async (): Promise<void> => {
-  await new Promise((resolve) => setTimeout(resolve, 10))
-  gc()
+  for (let pass = 0; pass < 5; pass++) {
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    gc()
+  }
 }
 
 test('guard: a file written again keeps no version between the first and the last', async () => {
