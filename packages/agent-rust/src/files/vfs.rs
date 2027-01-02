@@ -11,7 +11,6 @@ use base64::engine::general_purpose::STANDARD as B64;
 use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::future::Future;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError, Weak};
 use tokio_util::sync::CancellationToken;
 
@@ -295,19 +294,7 @@ impl Workspace {
         } else {
             Workspace::watched(&id)?
         };
-        let lock = workspace
-            .turns
-            .lock()
-            .unwrap()
-            .entry(name.clone())
-            .or_default()
-            .clone();
-        // Made before the wait: one that is given up leaves nothing behind either.
-        let mut turn = Turn {
-            held: None,
-            workspace,
-            path: name,
-        };
+        let (mut turn, lock) = workspace.place(name);
         turn.held = Some(if kept {
             Held::Alone(lock.write_owned().await)
         } else {
@@ -315,20 +302,53 @@ impl Workspace {
         });
         Some(turn)
     }
-}
 
-/// `turn`, left when `stop` is cancelled while it is waited for: what it was for is then not
-/// made.
-pub(crate) async fn unless_stopped<T>(
-    stop: &CancellationToken,
-    turn: impl Future<Output = T>,
-) -> Result<T> {
-    tokio::select! {
-        biased;
-        () = stop.cancelled() => Err(Error::aborted()),
-        turn = turn => Ok(turn),
+    /// The turn of an undo at `name`, by itself: taken only when nobody holds it, and asked for
+    /// again until `stop` is cancelled - what it was for is then not made. It is never queued:
+    /// one who waits to be alone holds up all who come after it, so an undo that waits would
+    /// hold up changes that nothing is kept of.
+    pub(crate) async fn turn_when_free(
+        id: (usize, String),
+        name: String,
+        stop: &CancellationToken,
+    ) -> Result<Turn> {
+        let (mut turn, lock) = Workspace::watch(id).place(name);
+        loop {
+            if stop.is_cancelled() {
+                return Err(Error::aborted());
+            }
+            if let Ok(held) = lock.clone().try_write_owned() {
+                turn.held = Some(Held::Alone(held));
+                return Ok(turn);
+            }
+            tokio::select! {
+                () = stop.cancelled() => {}
+                () = tokio::time::sleep(TURN_RETRY) => {}
+            }
+        }
+    }
+
+    /// The turn that is to hold `name`, and its lock. The turn is made before it holds anything,
+    /// and dropped after the lock's other holder: one that is given up leaves nothing behind.
+    fn place(self: Arc<Self>, name: String) -> (Turn, Arc<tokio::sync::RwLock<()>>) {
+        let lock = self
+            .turns
+            .lock()
+            .unwrap()
+            .entry(name.clone())
+            .or_default()
+            .clone();
+        let turn = Turn {
+            held: None,
+            workspace: self,
+            path: name,
+        };
+        (turn, lock)
     }
 }
+
+/// How often an undo asks for a turn that somebody holds.
+const TURN_RETRY: std::time::Duration = std::time::Duration::from_millis(5);
 
 /// The most versions put back that a workspace remembers.
 const MAX_PUT_BACK: usize = 10_000;
@@ -545,6 +565,20 @@ impl VirtualFileSystem {
         Workspace::turn(self.workspace_id(), path, kept).await
     }
 
+    /// The turn of an undo at `path` ([`Workspace::turn_when_free`]). `None`: a path the file
+    /// system refuses itself.
+    pub(crate) async fn turn_when_free(
+        &self,
+        path: &str,
+        stop: &CancellationToken,
+    ) -> Result<Option<Turn>> {
+        let Ok(path) = normalize_path(path) else {
+            return Ok(None);
+        };
+        let turn = Workspace::turn_when_free(self.workspace_id(), path, stop).await?;
+        Ok(Some(turn))
+    }
+
     /// `file`, just written, is the version that was written at `was`.
     pub(crate) fn note_put_back(&self, file: &VirtualFile, was: u64) {
         let Some(workspace) = self.watched() else {
@@ -739,6 +773,37 @@ mod tests {
         assert!(late.is_err());
         drop(kept);
         assert!(vfs.turn(path, false).await.is_some());
+        assert_eq!(held(&vfs), Some(0));
+    }
+
+    /// An undo's turn is never queued: who changes meanwhile does not wait for it, it is taken
+    /// once nobody holds it, and one given up leaves no path behind.
+    #[tokio::test]
+    async fn guard_the_turn_of_an_undo_is_never_queued() {
+        let (vfs, path) = (VirtualFileSystem::new(), "/a.txt");
+        let _watching = vfs.watch();
+        let stop = CancellationToken::new();
+        let first = vfs.turn(path, false).await;
+        let mut undo = Box::pin(vfs.turn_when_free(path, &stop));
+        assert!(futures::poll!(undo.as_mut()).is_pending());
+        // A change that nothing is kept of goes on beside the first.
+        let beside = tokio::time::timeout(Duration::from_millis(100), vfs.turn(path, false));
+        assert!(beside.await.is_ok_and(|turn| turn.is_some()));
+        drop(first);
+        assert!(undo.await.unwrap().is_some());
+        assert_eq!(held(&vfs), Some(0));
+        // Stopped: not taken, free as it is.
+        stop.cancel();
+        assert!(vfs.turn_when_free(path, &stop).await.is_err());
+        assert_eq!(held(&vfs), Some(0));
+        // Given up while somebody holds it.
+        let first = vfs.turn(path, false).await;
+        let stop = CancellationToken::new();
+        let mut undo = Box::pin(vfs.turn_when_free(path, &stop));
+        assert!(futures::poll!(undo.as_mut()).is_pending());
+        stop.cancel();
+        assert!(undo.await.is_err());
+        drop(first);
         assert_eq!(held(&vfs), Some(0));
     }
 

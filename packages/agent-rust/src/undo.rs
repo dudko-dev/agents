@@ -170,8 +170,8 @@ impl std::fmt::Debug for UndoableChange {
 impl UndoableChange {
     /// A change with its way back. The token it is given is cancelled when the undo stops
     /// waiting for it ([`TaskUndoOptions::wait_ms`]): one still waiting for something of its
-    /// own then does nothing, and one at work goes on - the next undo asks after it and starts
-    /// no second one.
+    /// own then does nothing and returns [`Error::aborted`](crate::Error::aborted), which is no
+    /// failure; one at work goes on - the next undo asks after it and starts no second one.
     pub fn new<F, Fut>(kind: TaskUndoKind, name: impl Into<String>, size: usize, undo: F) -> Self
     where
         F: Fn(CancellationToken) -> Fut + Send + Sync + 'static,
@@ -438,8 +438,9 @@ pub struct TaskUndoPlan {
     pub items: Vec<TaskUndoItem>,
     /// What it would put back only in part: something of it stays, as the rules refuse what it
     /// takes or its earlier version is not kept. Also what was changed two ways that may be one
-    /// file (two store objects): where they are one, only one of them can go back. In none of
-    /// the other lists.
+    /// file (two store objects): where they are one, only one of them can go back, and where
+    /// they are two, both do. In none of the other lists: offer the undo when `items` or this is
+    /// not empty.
     pub partly: Vec<TaskUndoItem>,
     /// The names of the tools that made those changes: for the consent rules, never for a model.
     pub tools: Vec<String>,
@@ -664,12 +665,21 @@ struct Change {
     order: u64,
 }
 
+/// What a way back that was started came to.
+#[derive(Clone, Copy)]
+enum Came {
+    Back(UndoOutcome),
+    /// It left, with nothing made, because the undo stopped waiting: the next one starts it anew.
+    Left,
+    Failed,
+}
+
 /// A way back at work, on a task of its own: it goes on when no undo waits for it any longer,
 /// and none is started twice.
 #[derive(Clone)]
 struct Running {
-    /// `None` while it goes on; `Some(None)` once it failed.
-    came: watch::Receiver<Option<Option<UndoOutcome>>>,
+    /// `None` while it goes on.
+    came: watch::Receiver<Option<Came>>,
     /// Cancelled once an undo stops waiting for it.
     gave_up: CancellationToken,
 }
@@ -680,16 +690,21 @@ impl Running {
         let gave_up = CancellationToken::new();
         let stop = gave_up.clone();
         tokio::spawn(async move {
-            let back = AssertUnwindSafe(async { undo(stop).await })
+            let back = AssertUnwindSafe(async { undo(stop.clone()).await })
                 .catch_unwind()
                 .await;
-            told.send_replace(Some(back.ok().and_then(Result::ok)));
+            told.send_replace(Some(match back {
+                Ok(Ok(how)) => Came::Back(how),
+                Ok(Err(error)) if stop.is_cancelled() && error.is_abort() => Came::Left,
+                _ => Came::Failed,
+            }));
         });
         Running { came, gave_up }
     }
 
-    fn failed(&self) -> bool {
-        matches!(*self.came.borrow(), Some(None))
+    /// Over with nothing put back or judged: not one to ask after.
+    fn over(&self) -> bool {
+        matches!(*self.came.borrow(), Some(Came::Failed | Came::Left))
     }
 }
 
@@ -1167,9 +1182,9 @@ impl Journal {
                 }
                 let (thing, made) = (c.thing.clone(), c.order);
                 // One that an earlier undo stopped waiting for is asked after, not started
-                // again - unless it has failed since.
+                // again - unless it has failed or left since.
                 let running = match &c.running {
-                    Some(running) if !running.failed() => running.clone(),
+                    Some(running) if !running.over() => running.clone(),
                     _ => Running::start(c.undo.clone()),
                 };
                 st.changes[at].running = Some(running.clone());
@@ -1179,13 +1194,18 @@ impl Journal {
             let wait = self.budget.limits.wait;
             let came = tokio::time::timeout(wait, running.came.wait_for(Option::is_some))
                 .await
-                .map(|came| came.ok().and_then(|came| *came).flatten());
-            let Ok(how) = came else {
-                running.gave_up.cancel();
-                self.state.lock().unwrap().putting = None;
-                // Not put back yet, and so neither are the earlier versions of the thing.
-                busy.push(thing);
-                continue;
+                .map(|came| came.ok().and_then(|came| *came).unwrap_or(Came::Failed));
+            let how = match came {
+                Ok(Came::Back(how)) => Some(how),
+                Ok(Came::Failed) => None,
+                // Still going, or it left because an earlier undo stopped waiting: not put back
+                // yet, and so neither are the earlier versions of the thing.
+                Ok(Came::Left) | Err(_) => {
+                    running.gave_up.cancel();
+                    self.state.lock().unwrap().putting = None;
+                    busy.push(thing);
+                    continue;
+                }
             };
             // What looks as before only because of a later task is not final: the version
             // stays, and a later undo judges it again.
@@ -2705,6 +2725,42 @@ mod tests {
             assert_eq!(names(&asked(&desk).await.undone), ["/slow"], "{panics}");
             assert_eq!(slow.started(), 2);
         }
+    }
+
+    /// A way back that left because the undo stopped waiting is no failure: asked after while
+    /// it still ends, its thing is busy, and the next undo starts it anew. One that says it was
+    /// aborted with nobody having given up on it did fail.
+    #[tokio::test]
+    async fn guard_a_way_back_that_was_left_is_busy_and_not_failed() {
+        let desk = waits(30);
+        let journal = desk.open("t");
+        let started = Arc::new(AtomicU32::new(0));
+        let count = started.clone();
+        let left = UndoableChange::new(TaskUndoKind::File, "/a", 1, move |gave_up| {
+            let n = count.fetch_add(1, Ordering::SeqCst);
+            async move {
+                if n > 0 {
+                    return Ok(UndoOutcome::Undone);
+                }
+                gave_up.cancelled().await;
+                // It takes a moment to end.
+                tokio::time::sleep(Duration::from_millis(10)).await;
+                Err(Error::aborted())
+            }
+        });
+        let aborted = UndoableChange::new(TaskUndoKind::File, "/b", 1, |_gave_up| async {
+            Err(Error::aborted())
+        });
+        call(&journal, aborted).unwrap();
+        call(&journal, left).unwrap();
+        let first = asked(&desk).await;
+        assert_eq!(names(&first.busy), ["/a"]);
+        assert_eq!(names(&first.failed), ["/b"]);
+        let second = asked(&desk).await;
+        assert_eq!(names(&second.busy), ["/a"], "{second:?}");
+        assert_eq!(names(&second.failed), ["/b"]);
+        assert_eq!(names(&asked(&desk).await.undone), ["/a"]);
+        assert_eq!(started.load(Ordering::SeqCst), 2);
     }
 
     /// A way back already waited for again says what came of it, a failure too.

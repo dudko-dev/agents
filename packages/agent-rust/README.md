@@ -1363,15 +1363,17 @@ one, is two files, and two `VirtualFileSystem`s given the same store (one `Arc`)
 the same workspace. While a journal holds a way back in a workspace, changes of one of its files
 made by the file tools, by `run_js` and by an undo take turns, a run's without a journal too (one
 already going when the first such change began took none). Your own `VirtualFileSystem::write` and
-`delete` take none: one made while an undo puts the file back can be written over. A change
-that was waiting its turn behind an undo is not made once its run is stopped. With no journal
-there a write does nothing but write, and a slow store holds up no other workspace. **Share one store for one set of files.** Two store objects are two workspaces even over
-the same files (a store made for every run, say): a write made through one while an undo puts the
-file back through the other can be written over, and what an undo put back through one is unknown
-to the other, so an earlier change of the file is left and its path named as `partly`. One store
-object is taken to hold one set of files for its life: a store of yours that switches projects
-under itself cannot be told apart from itself, and an undo would write one's text into the
-other.
+`delete` take none: one made while an undo puts the file back can be written over. A change that was
+waiting its turn behind an undo is not made once its run is stopped. An undo that waits for such a
+change holds up no other: it takes its turn only once the file is free. With no journal there a
+write does nothing but write, and a slow store holds up no other workspace. **Share one store for
+one set of files.** Two store objects are two workspaces even over the same files (a store made for
+every run, say): a write made through one while an undo puts the file back through the other can be
+written over, and what an undo put back through one is unknown to the other, so a change made before
+it through that other one is left: `changed`, or `partly` where the same task's later change of the
+file went back. One store object is taken to hold one set of files for its life: a store of yours
+that switches projects under itself cannot be told apart from itself, and an undo would write one's
+text into the other.
 
 **Lessons of your own store.** Writing over a lesson is undoable with any `SkillStore`. A new
 lesson goes back by `remove` and a forgotten one by `save`, and what your `remove` takes with it
@@ -1450,7 +1452,8 @@ it (`with_inverse`: a thing that was created is removed again by your delete too
 tells apart two things of one name, and `joining` lets consecutive changes of one thing be kept
 as one version. The way back is given a `CancellationToken`, cancelled when the undo stops
 waiting for it: one that is still waiting for something of its own (a lock, a queue) should then
-do nothing; one already at work goes on.
+do nothing and return `Error::aborted()`, which is not counted as a failure; one already at work
+goes on.
 
 **Said before the call.** Where a person is asked about a call, `ToolApprovalRequest.undoable` (and
 the `tool.approval-requested` event) is `true` when it can be undone, and `false` (left out of the
@@ -1474,33 +1477,34 @@ that goes back is listed, so its path can be there twice. Where something stays,
 as one if they may be one file - the same path and namespace, in stores not certainly apart (two
 `MemoryVfsStore`s are; of a store of your own nothing is known) - and each on its own if they
 cannot be. The plan cannot tell whether two that may be one are, so it lists such a pair once,
-in `partly`: where they are one, only the later change goes back.
+in `partly`: where they are one, only the later change goes back, and where they are two, both
+do. **Offer the undo when `items` or `partly` is not empty.**
 
 **An undo** stops the task's runs first and waits for them (`wait_ms`), then puts back its own
 changes, the last first. It waits at most `wait_ms` for any one of them too: one that has to wait
 for another write of the thing, or whose way back does not end, is `busy`, the earlier changes of
-that thing stay with it, and the rest goes back. A way back still waiting its turn then is not
-made later. One already at work goes on, and the next `undo` says what came of it without starting
-it a second time (one that has failed meanwhile is started anew). The task is closed: it changes nothing more, and a run given its journal
-afterwards is cancelled. The report is built from what was found and done, by no model: `undone`,
-`already` (as before), `partly` (some of a thing's changes went back and others did not: it is
-neither as before the task nor as the task left it), `changed` (not as the task left it - changed
-since by the person or another task, or the task's write failed: left as it is. What looks as
-before only because a later task changed it, or a file that may be it, is `changed` too, and is
-judged again once that task is undone), `busy` (still being changed - by a call of the task, by
-another write or by the way back itself -, or written by the task after the plan was read: ask
-again), `denied`, `unavailable`, `failed` (another `undo` calls the way back
-again, so have yours look at what is there before it acts), `lost` (no earlier version kept: the
-thing is left as it is, and an older version of it is not put in its place), `irreversible`, and
-`before` (changes an earlier undo put back, not touched again). `ask_again` says that something of
-a `partly` thing was `busy`: another undo in a moment may do more.
-A call whose result comes later (`defer_result`, or a helper it started that waits for an answer)
-is settled when the answer is in. An undo before that lists what the call itself recorded as
-`busy` (what a helper of it had already finished is on record under the helper's own calls, and goes
-back at once); the task is closed then, so no answer can reach the call, and the next undo puts
-those changes back as it finds them - one with no earlier version kept is `lost`.
-`render_task_undo` says it in English. `desk.undone(id)` is set once an undo has put something
-back: how many changes went back and how many did not.
+that thing stay with it, and the rest goes back. A way back still waiting its turn then is not made
+later, and until then it holds up nobody: a run with no journal changes the thing meanwhile. One
+already at work goes on, and the next `undo` says what came of it without starting it a second time
+(one that has failed meanwhile is started anew). The task is closed: it changes nothing more, and a
+run given its journal afterwards is cancelled. The report is built from what was found and done, by
+no model: `undone`, `already` (as before), `partly` (some of a thing's changes went back and others
+did not: it is neither as before the task nor as the task left it), `changed` (not as the task left
+it - changed since by the person or another task, or the task's write failed: left as it is. What
+looks as before only because a later task changed it, or a file that may be it, is `changed` too,
+and is judged again once that task is undone), `busy` (still being changed - by a call of the task,
+by another write or by the way back itself -, or written by the task after the plan was read: ask
+again), `denied`, `unavailable`, `failed` (another `undo` calls the way back again, so have yours
+look at what is there before it acts), `lost` (no earlier version kept: the thing is left as it is,
+and an older version of it is not put in its place), `irreversible`, and `before` (changes an
+earlier undo put back, not touched again). `ask_again` says that something of a `partly` thing was
+`busy`: another undo in a moment may do more. A call whose result comes later (`defer_result`, or a
+helper it started that waits for an answer) is settled when the answer is in. An undo before that
+lists what the call itself recorded as `busy` (what a helper of it had already finished is on record
+under the helper's own calls, and goes back at once); the task is closed then, so no answer can
+reach the call, and the next undo puts those changes back as it finds them - one with no earlier
+version kept is `lost`. `render_task_undo` says it in English. `desk.undone(id)` is set once an undo
+has put something back: how many changes went back and how many did not.
 
 **Limits.** In memory only: after a restart nothing can be undone. 8 000 000 characters of saved
 versions a task, 24 000 000 in all, 200 changes a task, 24 hours (`TaskUndoOptions`; a computer's

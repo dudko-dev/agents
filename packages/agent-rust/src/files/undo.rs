@@ -6,9 +6,7 @@
 //! last.
 
 use crate::error::Result;
-use crate::files::vfs::{
-    VirtualFile, VirtualFileInfo, VirtualFileSystem, normalize_path, unless_stopped,
-};
+use crate::files::vfs::{VirtualFile, VirtualFileInfo, VirtualFileSystem, normalize_path};
 use crate::undo::{
     FileToolNames, TaskUndoKind, ToolUndo, UndoMade, UndoOutcome, UndoRoom, UndoableChange,
 };
@@ -101,7 +99,7 @@ fn way_back(
             let _watching = watching.clone();
             let (vfs, path, change) = (vfs.clone(), path.clone(), change.clone());
             async move {
-                let _turn = unless_stopped(&gave_up, vfs.turn(&path, true)).await?;
+                let _turn = vfs.turn_when_free(&path, &gave_up).await?;
                 let at = *change.written_at.lock().unwrap();
                 let before = change.before.as_deref();
                 back(&vfs, &path, before, change.body.as_deref(), at).await

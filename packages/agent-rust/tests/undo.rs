@@ -957,6 +957,20 @@ async fn guard_a_file_that_stays_is_named_in_one_list_only() {
     assert!(report.lost.is_empty(), "{report:?}");
 }
 
+#[tokio::test]
+async fn a_change_under_one_store_is_left_as_changed_once_a_later_task_was_undone_under_another() {
+    let (one, two) = two_ways();
+    put(&one, "/a.md", "v0").await;
+    let desk = desk();
+    run_two(&one, &two, Some(desk.open("a")), vec![write("/a.md", "v1")]).await;
+    run_two(&one, &two, Some(desk.open("b")), vec![docs_write("v2")]).await;
+    assert_eq!(names(&undo(&desk, "b").await.undone), ["/a.md"]);
+    let report = undo(&desk, "a").await;
+    assert_eq!(names(&report.changed), ["/a.md"], "{report:?}");
+    assert!(report.partly.is_empty(), "{report:?}");
+    assert_eq!(text_of(&one, "/a.md").await.as_deref(), Some("v1"));
+}
+
 /// Two file systems that cannot be one: two memory stores, and two namespaces of one.
 fn apart() -> [(&'static str, Arc<VirtualFileSystem>, Arc<VirtualFileSystem>); 2] {
     let store = Arc::new(MemoryVfsStore::new());
@@ -3731,6 +3745,100 @@ async fn guard_a_lesson_still_being_written_is_busy_and_never_put_back_later() {
     assert_eq!(steps_of(&store, "one").await, FIRST);
     assert_eq!(names(&undo(&desk, "t").await.undone), ["one"]);
     assert!(store.list().await.unwrap().is_empty());
+}
+
+fn waiting_for(ms: u64) -> Arc<UndoDesk> {
+    let options = TaskUndoOptions {
+        wait_ms: Some(ms),
+        ..Default::default()
+    };
+    Arc::new(create_undo_desk(options).unwrap())
+}
+
+fn undo_meanwhile(desk: &Arc<UndoDesk>) -> tokio::task::JoinHandle<TaskUndoReport> {
+    let desk = desk.clone();
+    tokio::spawn(async move { undo(&desk, "t").await })
+}
+
+/// Well under what the undo of these tests waits.
+const SOON: Duration = Duration::from_millis(600);
+
+/// An undo that waits for a turn holds up nobody: not the rest of the task, not an undo asked
+/// right after, and not a run with no journal - neither while it waits nor once it gave up.
+#[tokio::test]
+async fn guard_an_undo_waiting_for_a_lesson_holds_up_nobody() {
+    let (vfs, _) = workspace();
+    put(&vfs, "/a.txt", "old").await;
+    let store = Arc::new(Held::default());
+    let desk = waiting_for(1_500);
+    task(&desk, "t", &vfs, vec![write("/a.txt", "new")]).await;
+    rewrite(store.clone(), "tip", FIRST, Some(desk.open("t"))).await;
+    // Another run's save of that lesson does not end.
+    store.hold.store(true, Ordering::SeqCst);
+    let hanging = tokio::spawn(rewrite(store.clone(), "tip", SECOND, None));
+    store.held.notified().await;
+    let going = undo_meanwhile(&desk);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(!going.is_finished());
+    let save = |store: Arc<dyn SkillStore>| {
+        tokio::time::timeout(SOON, rewrite(store, "tip", SECOND, None))
+    };
+    save(store.clone())
+        .await
+        .expect("a save is not held up by a waiting undo");
+    // Nor one of another store, of the same name.
+    let other: Arc<dyn SkillStore> = Arc::new(MemorySkillStore::default());
+    save(other).await.expect("another store takes no turn");
+    let report = going.await.unwrap();
+    assert_eq!(names(&report.busy), ["tip"], "{report:?}");
+    assert_eq!(names(&report.undone), ["/a.txt"]);
+    assert_eq!(text_of(&vfs, "/a.txt").await.as_deref(), Some("old"));
+    let again = undo(&desk, "t").await;
+    assert_eq!(names(&again.busy), ["tip"], "{again:?}");
+    assert!(again.failed.is_empty(), "{again:?}");
+    save(store.clone())
+        .await
+        .expect("a save is not held up by an undo that gave up");
+    hanging.abort();
+    // Those saves are somebody else's: the lesson is left.
+    assert_eq!(names(&undo(&desk, "t").await.changed), ["tip"]);
+}
+
+#[tokio::test]
+async fn guard_an_undo_waiting_for_a_file_holds_up_nobody() {
+    let (vfs, store) = workspace();
+    put(&vfs, "/a.txt", "old").await;
+    let desk = waiting_for(1_500);
+    task(&desk, "t", &vfs, vec![write("/a.txt", "new")]).await;
+    let theirs = |text: &'static str| {
+        let vfs = vfs.clone();
+        async move {
+            let (_server, mut config) = scripted(vec![write("/a.txt", text)], Arc::default()).await;
+            mount(&mut config, &vfs);
+            run(config, None).await;
+        }
+    };
+    // Another run's write of that file does not end.
+    store.hold.store(true, Ordering::SeqCst);
+    let hanging = tokio::spawn(theirs("slow"));
+    store.held.notified().await;
+    let going = undo_meanwhile(&desk);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(!going.is_finished());
+    tokio::time::timeout(SOON, theirs("fast"))
+        .await
+        .expect("a write is not held up by a waiting undo");
+    let report = going.await.unwrap();
+    assert_eq!(names(&report.busy), ["/a.txt"], "{report:?}");
+    let again = undo(&desk, "t").await;
+    assert_eq!(names(&again.busy), ["/a.txt"], "{again:?}");
+    assert!(again.failed.is_empty(), "{again:?}");
+    tokio::time::timeout(SOON, theirs("faster"))
+        .await
+        .expect("a write is not held up by an undo that gave up");
+    hanging.abort();
+    assert_eq!(names(&undo(&desk, "t").await.changed), ["/a.txt"]);
+    assert_eq!(text_of(&vfs, "/a.txt").await.as_deref(), Some("faster"));
 }
 
 /// A run that was stopped while its change waited for an undo never makes it.
