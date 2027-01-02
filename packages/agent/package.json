@@ -1,6 +1,6 @@
 {
   "name": "@dudko.dev/agent",
-  "version": "1.14.0",
+  "version": "1.14.1",
   "type": "module",
   "description": "Tool-using planning agent over MCP servers, built on the Vercel AI SDK.",
   "keywords": [
@@ -144,7 +144,7 @@
   "dependencies": {
     "@modelcontextprotocol/client": "^2.6.0",
     "@opentelemetry/api": "^1.10.0",
-    "ai": "^7.1.20",
+    "ai": "^7.1.23",
     "zod": "^4.6.7"
   },
   "peerDependencies": {
@@ -208,13 +208,13 @@
     }
   },
   "devDependencies": {
-    "@ai-sdk/amazon-bedrock": "^5.0.172",
-    "@ai-sdk/anthropic": "^4.0.128",
-    "@ai-sdk/azure": "^4.0.152",
+    "@ai-sdk/amazon-bedrock": "^5.0.173",
+    "@ai-sdk/anthropic": "^4.0.129",
+    "@ai-sdk/azure": "^4.0.153",
     "@ai-sdk/deepseek": "^3.0.105",
-    "@ai-sdk/google": "^4.0.149",
-    "@ai-sdk/google-vertex": "^5.0.172",
-    "@ai-sdk/openai": "^4.0.144",
+    "@ai-sdk/google": "^4.0.150",
+    "@ai-sdk/google-vertex": "^5.0.174",
+    "@ai-sdk/openai": "^4.0.145",
     "@ai-sdk/openai-compatible": "^3.0.112",
     "@ai-sdk/provider-utils": "^5.0.99",
     "@ai-sdk/typesafe-ai": "^3.0.59",

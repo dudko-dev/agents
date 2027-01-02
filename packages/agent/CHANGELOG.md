@@ -1,3 +1,8 @@
+# 1.14.1 / 2027-01-02
+
+### :tada: Enhancements
+- Updated dependencies: ai
+
 # Unreleased
 
 ### :tada: Enhancements
