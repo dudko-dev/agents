@@ -2535,7 +2535,7 @@ const agent = useAgent({ ...config, tools: { ...tools, ...appSettings.tools } })
 
 Labels: `approvalLeadSetting`, `approvalLeadAction`, `changeNow`, `changeNext`, `changeAddress`,
 `valueOn`, `valueOff`, `changeMade`, `changeDone`, `changeSince`, `changeNextMessage`, `changeBusy`
-(an "Undo" refused because the change is still being made) and the `hostSettings…` set, in all 33
+(an "Undo" refused because another "Undo" of the same action is still running) and the `hostSettings…` set, in all 33
 languages. What a host must never declare, and the threat model:
 [the core's security notes](https://agent.dudko.dev/docs/browser/security/).
 

@@ -219,7 +219,7 @@ class _HostChangeNoteState extends State<HostChangeNote> {
   HostChangeState? _state;
   var _busy = false;
 
-  /// The change whose last "Undo" was refused: it was still being written.
+  /// The change whose last "Undo" was refused: another "Undo" of the action was still running.
   String? _stillBusy;
   var _reads = 0;
 
@@ -253,7 +253,13 @@ class _HostChangeNoteState extends State<HostChangeNote> {
       } catch (_) {
         return;
       }
-      if (mounted && n == _reads && next != _state) setState(() => _state = next);
+      if (mounted && n == _reads && next != _state) {
+        setState(() {
+          _state = next;
+          // The busy words were about the line as it stood.
+          _stillBusy = null;
+        });
+      }
     }());
   }
 

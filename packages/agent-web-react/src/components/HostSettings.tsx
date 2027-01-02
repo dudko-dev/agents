@@ -59,7 +59,7 @@ export const HostChangeNote = ({
   const L = useLabels(labels)
   const [state, setState] = useState<HostChangeState | undefined>()
   const [busy, setBusy] = useState(false)
-  // The change whose last "Undo" was refused: it was still being written.
+  // The change whose last "Undo" was refused: another "Undo" of the action was still running.
   const [stillBusy, setStillBusy] = useState<string | undefined>()
   const alive = useRef(true)
   const read = () =>
@@ -77,6 +77,8 @@ export const HostChangeNote = ({
   }, [])
   // Read again at every draw: the person may have changed it since, anywhere in the app.
   useEffect(read)
+  // The busy words were about the line as it stood.
+  useEffect(() => setStillBusy(undefined), [state])
   const undo = () => {
     if (busy) return
     setBusy(true)

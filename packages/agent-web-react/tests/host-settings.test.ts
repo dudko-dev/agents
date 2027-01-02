@@ -214,3 +214,35 @@ test('a change line: an Undo that is still busy says so, and may be pressed agai
   assert.ok(!html().includes('Still busy'), html())
   await drawn.unmount()
 })
+
+test('a change line: the busy words go when the line stands another way', async () => {
+  let state: 'applied' | 'changed' = 'applied'
+  const hostSettings = {
+    changeState: () => state,
+    undo: async () => {
+      throw Object.assign(new Error('still at work'), { name: 'UndoStillBusyError' })
+    },
+  } as unknown as HostSettingsHandle
+  const change = {
+    id: 'c1',
+    kind: 'setting' as const,
+    label: 'Web search',
+    from: { value: false },
+    to: { value: true },
+    undoable: true,
+  }
+  const drawn = renderHook(HostChangeNote, { change, hostSettings })
+  const html = () => renderToStaticMarkup(drawn.result.current as ReactElement)
+  await drawn.settle(() => !!undoButton(drawn.result.current), 'the button')
+  undoButton(drawn.result.current)!.props.onClick()
+  await drawn.settle(() => html().includes('Still busy'), 'the busy words')
+  // Drawn again once the value is another one, and again once it is the change's own.
+  state = 'changed'
+  await drawn.commit({ change, hostSettings })
+  await drawn.settle(() => html().includes('Changed again since'), 'the changed line')
+  state = 'applied'
+  await drawn.commit({ change, hostSettings })
+  await drawn.settle(() => !!undoButton(drawn.result.current), 'the button again')
+  assert.ok(!html().includes('Still busy'), html())
+  await drawn.unmount()
+})

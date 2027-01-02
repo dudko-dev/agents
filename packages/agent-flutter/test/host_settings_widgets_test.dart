@@ -172,8 +172,8 @@ List<String> _words(WidgetTester tester) => [
   for (final t in tester.widgetList<Text>(find.byType(Text))) t.data ?? t.textSpan!.toPlainText(),
 ];
 
-/// As the core refuses an "Undo" of a change still being made: by its name, which is all the card
-/// goes by (a published core may be without the class).
+/// As the core refuses an "Undo" while another one of the action is running: by its name, which is
+/// all the card goes by (a published core may be without the class).
 class _StillBusy extends NamedError {
   @override
   String get name => 'UndoStillBusyError';
@@ -536,6 +536,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.appearance, 'light');
     expect(_words(tester), contains('Undone'));
+    expect(_words(tester), isNot(contains(busy)));
+  });
+
+  testWidgets('the words of a busy "Undo" go when the line stands another way', (tester) async {
+    final app = _App()..appearance = 'dark';
+    final host = _Refusing(app.host)..refusal = _StillBusy();
+    final c = FakeController()
+      ..events(_answer([_setting('appearance', 'Appearance', 'light', 'dark')]));
+    Future<void> draw() async {
+      await _pump(tester, AgentChat(controller: c, hostSettings: host));
+      await tester.pumpAndSettle();
+    }
+
+    await draw();
+    const busy = 'Still busy, try again in a moment';
+    final undo = find.byKey(const ValueKey('host-change-undo'));
+    await tester.tap(undo);
+    await tester.pumpAndSettle();
+    expect(_words(tester), contains(busy));
+    // Drawn again once the value is another one, and again once it is the change's own.
+    app.appearance = 'sepia';
+    await draw();
+    expect(_words(tester), contains('Changed again since'));
+    app.appearance = 'dark';
+    await draw();
+    expect(undo, findsOneWidget);
     expect(_words(tester), isNot(contains(busy)));
   });
 

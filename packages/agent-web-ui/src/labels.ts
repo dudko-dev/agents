@@ -291,7 +291,7 @@ export interface AgentLabels {
   /** Something else changed it since: nothing to undo. */
   changeSince: string
   changeNextMessage: string
-  /** "Undo" did not run: the change is still being written. The person may press it again. */
+  /** "Undo" did not run: another "Undo" of the action is still running. It may be pressed again. */
   changeBusy: string
 
   // ── a site the assistant asks to read (`ApprovalView.site`) ───────────────
