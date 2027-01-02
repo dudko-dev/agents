@@ -166,7 +166,7 @@ export const transcribeOnDeviceWith =
     decode: DecodeAudio = browserDecodeAudio,
     run: typeof transcribeOnDevice = transcribeOnDevice,
   ): TranscribeAudio =>
-  async (audio, { signal }) => {
+  async (audio, { signal, lang }) => {
     try {
       const samples = await samplesOf(new Uint8Array(await audio.blob.arrayBuffer()), decode)
       if (signal.aborted) throw signal.reason ?? new DOMException('Aborted', 'AbortError')
@@ -174,7 +174,8 @@ export const transcribeOnDeviceWith =
       return await run(
         model,
         samples,
-        sttLanguage(model, locale),
+        // The language the mode speaks (the chat's own), where it says one.
+        sttLanguage(model, lang || locale),
         signal,
         transcribeBoundMs(model, seconds),
       )

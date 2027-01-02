@@ -1455,6 +1455,7 @@ const el: Catalog = {
   'od.deleteAskDecisions':
     'Διαγραφή του {model} ({size}) από αυτή τη συσκευή; Οι αποφάσεις σε αυτή τη συσκευή σταματούν μέχρι να το κατεβάσετε ξανά.',
   'self.chatModel': 'Μοντέλο συνομιλίας',
+  'self.chatLanguage': 'Γλώσσα συνομιλίας',
   'self.roleModel': 'Μοντέλο: {role}',
   'self.skill': 'Δεξιότητα: {name}',
   'self.connectMcp': 'Σύνδεση διακομιστή MCP',

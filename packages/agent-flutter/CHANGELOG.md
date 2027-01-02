@@ -35,6 +35,13 @@
   `ChainedTransport.standBy`.
 - Labels: `turns.leadAutoBargeIn`, `turns.hintReadingStop`, `turns.settling`, `turns.hintSettling`
   and `turns.hintReadingFallback` are new.
+- **A chat's own language.** `setChatLanguage(language, sessionId:)`, `getChatLanguage`, the
+  snapshot's `chatLanguage`, `LocalAgentController(appLanguage:)` and `chatLanguageOf(state)`:
+  recognition and the voices of that chat take it from the next phrase on (a live model is connected
+  anew in a quiet moment), and each message keeps the one it was produced in
+  (`ChatMessageView.lang`), which reading it aloud takes. `langNow:` on the chained and Gemini Live
+  transports, `VoiceTurns`, `VoiceChatChain` and `VoiceChatGeminiLive`; `VoiceLanguageAware` and
+  `VoiceSession.languageChanged()`.
 
 ## 0.10.1
 

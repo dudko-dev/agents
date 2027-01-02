@@ -62,8 +62,9 @@ class ReadAloudController extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  /// Read [text] as [id]: whatever else was being read stops first - one at a time.
-  void start(String id, String text) {
+  /// Read [text] as [id]: whatever else was being read stops first - one at a time. [written]:
+  /// the language it was produced in (`ChatMessageView.lang`), ahead of the interface's.
+  void start(String id, String text, {String? written}) {
     final speak = this.speak;
     if (speak == null || _disposed) return;
     stop();
@@ -82,7 +83,7 @@ class ReadAloudController extends ChangeNotifier {
       handle = speak(
         text,
         // The TEXT's language: a Russian answer in an English interface is read in Russian.
-        lang: languageOfText(text, [lang, ..._languages()]),
+        lang: languageOfText(text, [written, lang, ..._languages()]),
         onState: (s) {
           if (identical(_now, mine)) _set(id, s);
         },

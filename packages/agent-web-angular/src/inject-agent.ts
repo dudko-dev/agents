@@ -121,6 +121,9 @@ const inertActions = (): AgentControllerMethods => {
     setApprovalMode: () => {},
     setThinking: () => false,
     setThinkingLevels: () => {},
+    // There is no chat before there is a controller.
+    getChatLanguage: () => 'app',
+    setChatLanguage: () => false,
     approveAppToolCall: notReady,
     sampleForApp: notReady,
     compact: async () => undefined,
@@ -154,6 +157,8 @@ const actionsOf = (c: AgentController): AgentControllerMethods => ({
   setApprovalMode: c.setApprovalMode,
   setThinking: c.setThinking,
   setThinkingLevels: c.setThinkingLevels,
+  getChatLanguage: c.getChatLanguage,
+  setChatLanguage: c.setChatLanguage,
   approveAppToolCall: c.approveAppToolCall,
   sampleForApp: c.sampleForApp,
   compact: c.compact,

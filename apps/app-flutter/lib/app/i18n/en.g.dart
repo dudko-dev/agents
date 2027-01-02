@@ -500,6 +500,7 @@ const appWordsEn =
     'A search sends {provider} only the query the assistant writes - never your conversation or your files - with your {provider} key.\u0001'
     'Web search\u0001'
     'The search model’s tokens come on top; they are counted in the answer’s usage, the per-search fees are not.\u0001'
+    'Chat language\u0001'
     'Chat model\u0001'
     'Connect an MCP server\u0001'
     'Connect only a server you trust: what it answers goes to the model.\u0001'

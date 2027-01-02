@@ -538,7 +538,9 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `ProviderModelSpec` / `StageOverride` the agent builds over plain HTTP - OpenAI's images, speech
   and transcriptions, xAI's images, speech (`/tts`) and transcription (`/stt`), an
   OpenAI-compatible server's images, speech and transcriptions (OpenAI's routes at its baseURL),
-  Gemini's images, speech and transcription; `buildMediaModelFromSpec`). The key is a `credentialRef` read from the
+  Gemini's images, speech and transcription; `buildMediaModelFromSpec`). A transcription model that
+  is a `HintedTranscriptionModel` (OpenAI's, Google's) can be told the language and, for OpenAI's
+  `gpt-` models, a few words of context: `transcribeHinted`. The key is a `credentialRef` read from the
   `CredentialStore` at EACH call and sent in a header only (an inline `apiKey` is refused); a
   provider's error is reported by its status, never its text; an answer is read up to 48 MiB.
   Generated files go to the `VirtualFileSystem` (`media.files`, else the mounted file tools') in

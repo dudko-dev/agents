@@ -1431,6 +1431,7 @@ const bg: Catalog = {
   'od.deleteAskDecisions':
     'Да се изтрие ли {model} ({size}) от това устройство? Решенията на това устройство спират, докато не го изтеглите отново.',
   'self.chatModel': 'Модел на чата',
+  'self.chatLanguage': 'Език на чата',
   'self.roleModel': 'Модел: {role}',
   'self.skill': 'Умение: {name}',
   'self.connectMcp': 'Свързване на MCP сървър',

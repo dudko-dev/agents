@@ -249,8 +249,9 @@ A chat can speak a language of its own, apart from the app's. The snapshot's `ch
 - `appLanguage: () => locale` (a controller option) is the app's interface language. A chat that
   has no language of its own takes it as its first turn begins, and keeps it when the app's
   changes. Without the option a chat has a language only once one is set.
-- `setChatLanguage(language, sessionId?)` sets one chat's language, from now on (`'app'`: none of
-  its own). The answer being written takes it; what was written keeps its own.
+- `setChatLanguage(language, sessionId?)` sets one chat's language, from now on (`'app'`: back to
+  the app's). The answer being written takes it; what was written keeps its own.
+  `getChatLanguage(sessionId?)` reads one chat's, of a run not in view too.
 - Each message keeps the language it was produced in (`ChatMessage.lang`), so it is saved, restored
   and synced with the chat. A message without one is read aloud as the rest of the screen is.
 - The voice modes of that chat - `createVoiceChat`, `createVoiceTurns` - recognise and speak in it,

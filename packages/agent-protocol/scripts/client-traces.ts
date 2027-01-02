@@ -133,13 +133,15 @@ const settle = async (): Promise<void> => {
 
 // What a client keeps of the controller's snapshot: everything but the raw event log, the
 // person's settings for the next turn (`thinking`, `thinkingLevels`: the controller's options,
-// not state folded from the frames) and what is said of chats not on screen (`chats`, their marks,
+// not state folded from the frames; `chatLanguage`: set by the person, of no stream) and what is
+// said of chats not on screen (`chats`, their marks,
 // and `backgroundRuns`, whether a chat left goes on: the client's own, of no stream).
 const stateOf = (snapshot: Record<string, unknown>): unknown => {
   const {
     events: _events,
     thinking: _thinking,
     thinkingLevels: _levels,
+    chatLanguage: _language,
     chats: _chats,
     backgroundRuns: _backgroundRuns,
     ...rest
@@ -147,6 +149,7 @@ const stateOf = (snapshot: Record<string, unknown>): unknown => {
   void _events
   void _thinking
   void _levels
+  void _language
   void _chats
   void _backgroundRuns
   return JSON.parse(JSON.stringify(rest))

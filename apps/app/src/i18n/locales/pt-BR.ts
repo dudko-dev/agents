@@ -1440,6 +1440,7 @@ const ptBR: Catalog = {
   'od.deleteAskDecisions':
     'Excluir {model} ({size}) deste dispositivo? As decisões neste dispositivo param até você baixá-lo de novo.',
   'self.chatModel': 'Modelo do chat',
+  'self.chatLanguage': 'Idioma do chat',
   'self.roleModel': 'Modelo: {role}',
   'self.skill': 'Habilidade: {name}',
   'self.connectMcp': 'Conectar um servidor MCP',

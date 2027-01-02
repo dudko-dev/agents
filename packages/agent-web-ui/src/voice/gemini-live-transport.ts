@@ -955,6 +955,8 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
     let liveSince = 0
     /** The connection ends soon: leave it in the next quiet moment. */
     let leaving = false
+    /** The language changed: leave it once quiet and no call of the model waits. */
+    let relanguage = false
     let stopLeaving: (() => void) | undefined
     /** What waits for a connection, and notes for the model that wait for its silence. */
     let outbox: object[] = []
@@ -1020,6 +1022,8 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
     }
 
     const connect = () => {
+      // Set up with the language of now.
+      relanguage = false
       const mine = connectGeminiLive(deps, setupOf(handle), {
         ready() {
           const resumed = opened
@@ -1078,13 +1082,15 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
     }
     /** Change over to a new connection. */
     const leave = () => {
-      if (closed || !live || !leaving || !handle) return
+      if (closed || !live || !(leaving || relanguage) || !handle) return
       connection?.close()
       failures = 0
       lost(undefined, true)
     }
     const leaveIfQuiet = () => {
-      if (leaving && !utterance && !current && turns.length === 0) leave()
+      if (utterance || current || turns.length) return
+      // A resumed session may not know a call that is not answered yet.
+      if (leaving || (relanguage && !called.size)) leave()
     }
 
     const receive = (message: LiveServerMessage) => {
@@ -1342,10 +1348,10 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
         pump()
       },
       languageChanged() {
-        if (closed || langNow() === configured) return
+        if (closed) return
         // A connection is told its language once: as at `goAway`, another is made once nobody
         // speaks, and the conversation goes on from the handle.
-        leaving = true
+        relanguage = langNow() !== configured
         leaveIfQuiet()
       },
       interrupt() {

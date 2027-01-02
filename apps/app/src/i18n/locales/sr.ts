@@ -1419,6 +1419,7 @@ const sr: Catalog = {
   'od.deleteAskDecisions':
     'Обрисати {model} ({size}) са овог уређаја? Одлуке на овом уређају престају док га поново не преузмете.',
   'self.chatModel': 'Модел ћаскања',
+  'self.chatLanguage': 'Језик ћаскања',
   'self.roleModel': 'Модел: {role}',
   'self.skill': 'Вештина: {name}',
   'self.connectMcp': 'Повежи MCP сервер',

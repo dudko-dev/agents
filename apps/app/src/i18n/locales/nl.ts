@@ -1442,6 +1442,7 @@ const nl: Catalog = {
   'od.deleteAskDecisions':
     '{model} ({size}) van dit apparaat verwijderen? Beslissingen op dit apparaat stoppen totdat je het opnieuw downloadt.',
   'self.chatModel': 'Chatmodel',
+  'self.chatLanguage': 'Chattaal',
   'self.roleModel': 'Model: {role}',
   'self.skill': 'Vaardigheid: {name}',
   'self.connectMcp': 'Een MCP-server verbinden',

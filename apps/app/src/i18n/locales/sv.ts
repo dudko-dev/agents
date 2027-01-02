@@ -1421,6 +1421,7 @@ const sv: Catalog = {
   'od.deleteAskDecisions':
     'Ta bort {model} ({size}) från den här enheten? Beslut på den här enheten upphör tills du laddar ned den igen.',
   'self.chatModel': 'Chattmodell',
+  'self.chatLanguage': 'Chattspråk',
   'self.roleModel': 'Modell: {role}',
   'self.skill': 'Färdighet: {name}',
   'self.connectMcp': 'Anslut en MCP-server',

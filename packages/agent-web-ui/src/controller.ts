@@ -615,6 +615,11 @@ export interface AgentController extends AgentControllerActions {
    */
   setChatLanguage: (language: string, sessionId?: string) => boolean
   /**
+   * The language a chat speaks (`'app'`: none of its own), of one not in view too while a run of
+   * it is held. The snapshot's `chatLanguage` is the shown one's.
+   */
+  getChatLanguage: (sessionId?: string) => string
+  /**
    * Reading this answer aloud was stopped at `offset` of its text, or (`undefined`) no longer is:
    * the message shows it (`ChatMessage.heardUpTo`), and the run after it is told how far the
    * person heard. `sessionId`: the chat the message is of (default: the one shown).
@@ -1339,6 +1344,16 @@ export const createAgentController = (
     const lang = language === 'app' ? options.appLanguage?.() : language
     landIn(of, { type: 'chat-language', lang })
     return true
+  }
+
+  const getChatLanguage = (of: string = shown.sessionId): string => {
+    const lane =
+      of === shown.sessionId ? shown : [...lanes].find((l) => l.sessionId === of && !l.detached)
+    if (lane) return chatLanguageOf(lane.state) ?? 'app'
+    // Of a chat not held: what was set of it and waits for it to be shown.
+    for (const action of [...(unshown.get(of) ?? [])].reverse())
+      if (action.type === 'chat-language') return action.lang ?? 'app'
+    return 'app'
   }
 
   // The language of a turn that begins in the chat of `lane`.
@@ -2196,6 +2211,7 @@ export const createAgentController = (
     showSpoken,
     markHeard,
     setChatLanguage,
+    getChatLanguage,
     taskHost,
   }
 }

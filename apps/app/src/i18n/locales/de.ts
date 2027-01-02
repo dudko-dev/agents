@@ -1463,6 +1463,7 @@ const de: Catalog = {
   'od.deleteAskDecisions':
     '{model} ({size}) von diesem Gerät löschen? Entscheidungen auf diesem Gerät enden, bis Sie es erneut herunterladen.',
   'self.chatModel': 'Chat-Modell',
+  'self.chatLanguage': 'Chat-Sprache',
   'self.roleModel': 'Modell: {role}',
   'self.skill': 'Skill: {name}',
   'self.connectMcp': 'MCP-Server verbinden',

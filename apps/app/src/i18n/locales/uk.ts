@@ -1425,6 +1425,7 @@ const uk: Catalog = {
   'od.deleteAskDecisions':
     'Видалити {model} ({size}) з цього пристрою? Рішення на цьому пристрої припиняться, доки ви не завантажите його знову.',
   'self.chatModel': 'Модель чату',
+  'self.chatLanguage': 'Мова чату',
   'self.roleModel': 'Модель: {role}',
   'self.skill': 'Навичка: {name}',
   'self.connectMcp': 'Підключити MCP-сервер',

@@ -1172,6 +1172,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     showSpoken: () => {},
     // On the view alone: the server's agent is not told how far was heard.
     markHeard: (id, offset) => apply({ type: 'heard', id, offset }),
+    getChatLanguage: () => chatLanguageOf(state) ?? 'app',
     // On the view alone, as `markHeard`: the server's agent is not told of it.
     setChatLanguage: (language) => {
       if (disposed || (language !== 'app' && !/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(language)))

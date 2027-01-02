@@ -1420,6 +1420,7 @@ const be: Catalog = {
   'od.deleteAskDecisions':
     'Выдаліць {model} ({size}) з гэтай прылады? Рашэнні на гэтай прыладзе спыняцца, пакуль вы не спампуеце яго зноў.',
   'self.chatModel': 'Мадэль чата',
+  'self.chatLanguage': 'Мова чата',
   'self.roleModel': 'Мадэль: {role}',
   'self.skill': 'Навык: {name}',
   'self.connectMcp': 'Падключыць MCP-сервер',

@@ -1410,6 +1410,7 @@ const da: Catalog = {
   'od.deleteAskDecisions':
     'Slet {model} ({size}) fra denne enhed? Beslutninger på denne enhed stopper, indtil du henter den igen.',
   'self.chatModel': 'Chatmodel',
+  'self.chatLanguage': 'Chatsprog',
   'self.roleModel': 'Model: {role}',
   'self.skill': 'Færdighed: {name}',
   'self.connectMcp': 'Forbind en MCP-server',

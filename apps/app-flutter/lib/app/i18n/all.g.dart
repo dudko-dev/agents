@@ -584,6 +584,7 @@ const appWordKeys = <String>[
   'search.sends',
   'search.title',
   'search.tokens',
+  'self.chatLanguage',
   'self.chatModel',
   'self.connectMcp',
   'self.connectMcpNote',

@@ -1438,6 +1438,7 @@ export const en = {
   'od.deleteAskDecisions':
     'Delete {model} ({size}) from this device? Decisions on this device stop until you download it again.',
   'self.chatModel': 'Chat model',
+  'self.chatLanguage': 'Chat language',
   'self.roleModel': 'Model: {role}',
   'self.skill': 'Skill: {name}',
   'self.connectMcp': 'Connect an MCP server',

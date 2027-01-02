@@ -1415,6 +1415,7 @@ const gn: Catalog = {
   'od.deleteAskDecisions':
     'Ñamboguépa {model} ({size}) ko mba’e’okágui? Jeporavo ko mba’e’okápe opa remboguejy jey peve.',
   'self.chatModel': 'Ñomongeta modelo',
+  'self.chatLanguage': 'Ñomongeta ñeʼẽ',
   'self.roleModel': 'Modelo: {role}',
   'self.skill': 'Katupyry: {name}',
   'self.connectMcp': 'Embojoaju peteĩ MCP servidor',

@@ -575,6 +575,17 @@ void main() {
       expect(jsonDecode(r.body), {
         'audio': base64Encode([1, 2, 3]),
       });
+      // Told the language: beside the audio; no context goes.
+      await model.transcribeHinted(
+        Uint8List.fromList([1, 2, 3]),
+        signal,
+        language: 'ru-RU',
+        prompt: 'x',
+      );
+      expect(jsonDecode(g.requests.last.body), {
+        'audio': base64Encode([1, 2, 3]),
+        'language': 'ru',
+      });
       g.answer = (r) => reply({'result': <String, Object>{}});
       await expectLater(model.transcribe(Uint8List(1), signal), throwsA(isA<GatewayMediaError>()));
     });

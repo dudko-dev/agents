@@ -1444,6 +1444,7 @@ const qu: Catalog = {
   'od.deleteAskDecisions':
     '{model} ({size}) kay aparatomanta qulluchinkichu? Kay aparatopi akllaykuna sayanqa yapamanta uraqachinaykikama.',
   'self.chatModel': 'Rimanakuy modelo',
+  'self.chatLanguage': 'Rimanakuy simi',
   'self.roleModel': 'Modelo: {role}',
   'self.skill': 'Atiy: {name}',
   'self.connectMcp': 'Huk MCP servidorta tinkiy',

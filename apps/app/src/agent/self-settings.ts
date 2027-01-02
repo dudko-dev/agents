@@ -23,6 +23,7 @@ import { LOCALES, type Locale } from '../i18n/detect.ts'
 import { LOCALE_META } from '../i18n/meta.ts'
 import { DEVICE_MODELS, type DeviceModelId } from '../device-models/models.ts'
 import type { McpManager } from '../mcp/manager.ts'
+import { CHAT_LANGUAGES } from '../voice-chat/logic.ts'
 import {
   MCP_LIMITS,
   checkServerUrl,
@@ -49,6 +50,7 @@ import type { VoiceSettings } from '../state/use-voice.ts'
 import { APPEARANCE_LABEL, PICTURE_LABEL, SEARCH_COST } from '../ui/settings/labels.ts'
 import { TAB_LABEL, visibleTabs, type SettingsTab } from '../ui/settings/tabs.ts'
 import { voicesOn } from '../voice-clone/own.ts'
+import { CHAT_LANGUAGE_SETTING } from './chat-language.ts'
 import type { ToolFeatures } from './features.ts'
 
 /** The address an "add a server" form opens with: nothing else is ever prefilled. */
@@ -107,6 +109,16 @@ export interface SelfPage {
   skills: readonly string[]
   /** The browser's voices of the UI's language, and the one "Automatic" reads with. */
   deviceVoices: () => { auto: string | undefined; list: readonly HostChoice[] }
+  /** The chat's own language (`chat-language.ts`) and what it is where the chat has none. */
+  chatLanguage: {
+    /** `'app'`: none of its own. */
+    read: () => string
+    write: (language: string) => void
+    /** The app's interface language as speech takes it. */
+    app: () => string
+    /** The language the choices are named in. */
+    locale: string
+  }
 }
 
 export const SELF_ACTIONS = [
@@ -369,6 +381,11 @@ const modelKey = (m: RoleModel): string => `${m.provider}/${m.id}`
 const settingsOf = (t: Translate, c: () => SelfControls, page: SelfPage): HostSetting[] => {
   const s = () => c().stored()
 
+  const chatLanguageNow = () => {
+    const own = page.chatLanguage.read()
+    return own === 'app' ? page.chatLanguage.app() : own
+  }
+
   // ── the models ──
   const listed = () => c().listings.filter((l) => c().connected.includes(l.provider))
   const found = (choice: RoleModel | undefined) =>
@@ -548,6 +565,26 @@ const settingsOf = (t: Translate, c: () => SelfControls, page: SelfPage): HostSe
       ],
       read: () => s().language,
       write: (value) => c().setLanguage(value as 'auto' | Locale),
+    },
+    {
+      type: 'choice',
+      id: CHAT_LANGUAGE_SETTING,
+      label: t('self.chatLanguage'),
+      description:
+        'The language THIS CHAT speaks and listens in: voice recognition and reading aloud. The ' +
+        'value is a BCP-47 tag. Change it only when the person asks to speak or hear another ' +
+        'language - not because one message or one heard phrase was in another. Other chats and ' +
+        "the app's language stay.",
+      choices: () => {
+        const names = new Intl.DisplayNames([page.chatLanguage.locale], { type: 'language' })
+        const now = chatLanguageNow()
+        return [...new Set([...CHAT_LANGUAGES, now])].map((value) => ({
+          value,
+          label: names.of(value) ?? value,
+        }))
+      },
+      read: () => chatLanguageNow(),
+      write: (value) => page.chatLanguage.write(value),
     },
     chatModel,
     ...roles,

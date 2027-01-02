@@ -1429,6 +1429,7 @@ const hr: Catalog = {
   'od.deleteAskDecisions':
     'Izbrisati {model} ({size}) s ovog uređaja? Odluke na ovom uređaju prestaju dok ga ponovno ne preuzmete.',
   'self.chatModel': 'Model razgovora',
+  'self.chatLanguage': 'Jezik razgovora',
   'self.roleModel': 'Model: {role}',
   'self.skill': 'Vještina: {name}',
   'self.connectMcp': 'Poveži MCP poslužitelj',

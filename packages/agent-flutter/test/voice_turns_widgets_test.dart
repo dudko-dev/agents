@@ -2,6 +2,7 @@
 // transcript's marks and the dialogs, over the real engine with a fake microphone and loudspeaker
 // (agent-web-react's `e2e/voice-turns.spec.ts`, where it says what is on the screen).
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:dudko_agent_flutter/src/voice/screen/turns_wave.dart' show TurnsWaveState;
 import 'package:dudko_agent_flutter/voice_screen.dart';
 import 'package:dudko_agent_flutter/voice_session.dart';
 import 'package:flutter/services.dart';
@@ -328,7 +329,7 @@ void main() {
         expect(r.choices.single.bargeIn, VoiceTurnsBargeIn.auto);
         await r.toReading();
         // This microphone tells no speech bands and this voice is no audio to decode.
-        expect(r.text('turns-hint'), 'Press stop to interrupt');
+        expect(r.text('turns-hint'), 'Your voice cannot stop it here. Press stop to interrupt');
         expect(r.mic.paused, isTrue);
       },
     );
@@ -375,6 +376,33 @@ void main() {
       await show(const VoiceTurnsSnapshot(status: VoiceTurnsStatus.listening));
       expect(find.text('One moment…'), findsNothing);
       expect(find.text('Speak once I am listening'), findsNothing);
+    });
+
+    // The answer's wave is drawn by the clock: nothing of the reading's sound, or a gap in it,
+    // may stop it.
+    testWidgets('the answer’s wave moves every 100 ms while a reading goes on', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              height: 240,
+              child: VoiceTurnsFace(
+                snapshot: const VoiceTurnsSnapshot(status: VoiceTurnsStatus.reading),
+                onCancel: () {},
+                onResume: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      final wave = tester.state<TurnsWaveState>(find.byType(TurnsWave));
+      var at = wave.time;
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(wave.time, greaterThan(at));
+        expect(tester.binding.hasScheduledFrame, isTrue);
+        at = wave.time;
+      }
     });
 
     _turnsTest('another consent key asks again', (r) async {

@@ -1444,6 +1444,7 @@ const ca: Catalog = {
   'od.deleteAskDecisions':
     'Vols suprimir {model} ({size}) d’aquest dispositiu? Les decisions en aquest dispositiu s’aturen fins que el tornis a baixar.',
   'self.chatModel': 'Model del xat',
+  'self.chatLanguage': 'Idioma del xat',
   'self.roleModel': 'Model: {role}',
   'self.skill': 'Habilitat: {name}',
   'self.connectMcp': 'Connectar un servidor MCP',

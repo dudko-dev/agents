@@ -648,6 +648,87 @@ void main() {
     });
   });
 
+  group('a transcription told what it is about to hear', () {
+    Future<String> sent(String type, String model, {String? language, String? prompt}) async {
+      final seen = <http.Request>[];
+      final client = MockClient((request) async {
+        seen.add(request);
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode(
+              type == 'google'
+                  ? {
+                      'steps': [
+                        {
+                          'content': [
+                            {'text': 'а завтра'},
+                          ],
+                        },
+                      ],
+                    }
+                  : {'text': 'а завтра'},
+            ),
+          ),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      final stt =
+          buildMediaModelFromSpec(
+                ProviderModelSpec(providerType: type, model: model, credentialRef: 'k'),
+                'transcription',
+                MapCredentialStore({'k': 'test-key'}),
+                httpClient: client,
+              )
+              as HintedTranscriptionModel;
+      final heard = await stt.transcribeHinted(
+        mp3,
+        AbortController().signal,
+        language: language,
+        prompt: prompt,
+      );
+      expect(heard.text, 'а завтра');
+      return type == 'google' ? seen.single.body : latin1.decode(seen.single.bodyBytes);
+    }
+
+    String field(String name, String value) =>
+        'name="$name"\r\n\r\n${latin1.decode(utf8.encode(value))}';
+
+    test('OpenAI: `language`, `languages[]` of gpt-transcribe, a prompt for gpt- only', () async {
+      final mini = await sent(
+        'openai',
+        'gpt-4o-mini-transcribe',
+        language: 'ru-RU',
+        prompt: 'что сегодня',
+      );
+      expect(mini, contains(field('language', 'ru')));
+      expect(mini, contains('name="prompt"'));
+      final whisper = await sent('openai', 'whisper-1', language: 'nb-NO', prompt: 'x');
+      expect(whisper, contains(field('language', 'no')));
+      expect(whisper, isNot(contains('name="prompt"')));
+      final transcribe = await sent('openai', 'gpt-transcribe', language: 'ru-RU');
+      expect(transcribe, contains(field('languages[]', 'ru')));
+      expect(transcribe, isNot(contains('name="language"')));
+      for (final none in [null, 'russian', 'ru"; x']) {
+        expect(await sent('openai', 'whisper-1', language: none), isNot(contains('language')));
+      }
+    });
+
+    test('Google: language_codes of the transcription config', () async {
+      final told = await sent('google', 'gemini-3.5-transcribe', language: 'ru-RU');
+      expect(
+        jsonDecode(told),
+        containsPair('generation_config', {
+          'transcription_config': {
+            'language_codes': ['ru-RU'],
+          },
+        }),
+      );
+      final untold = await sent('google', 'gemini-3.5-transcribe');
+      expect(jsonDecode(untold), isNot(contains('generation_config')));
+    });
+  });
+
   group('attachments', () {
     test(
       'guard: attached audio becomes a fenced, marked transcript; the audio is not passed on',

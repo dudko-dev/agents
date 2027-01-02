@@ -350,15 +350,57 @@ String get dictationNoProvider => tr('fl.voice.noProvider');
 /// Dictation through the provider's speech-to-text (`transcribeWith`): the recording to text by
 /// THAT provider's model, its key read from the vault at the call and bound to it; one call,
 /// nothing retried (a retry is a second charge). A failure in the app's words; a stop is a stop.
-TranscribeAudio transcribeWith(TranscriptionModel model) =>
-    (audio, {required lang, required signal}) async {
-      try {
-        return (await model.transcribe(audio.bytes, signal)).text;
-      } catch (err) {
-        if (signal.aborted) rethrow;
-        throw Exception(dictationFailedText(err));
-      }
-    };
+/// [told]: a voice mode's transcription, which the model is told the chat's language of and, where
+/// it takes one, [context] - what was heard before.
+TranscribeAudio transcribeWith(
+  TranscriptionModel model, {
+  bool told = false,
+  String? Function()? context,
+}) => (audio, {required lang, required signal}) async {
+  try {
+    if (told && model is HintedTranscriptionModel) {
+      return (await model.transcribeHinted(
+        audio.bytes,
+        signal,
+        language: lang,
+        prompt: context?.call(),
+      )).text;
+    }
+    return (await model.transcribe(audio.bytes, signal)).text;
+  } catch (err) {
+    if (signal.aborted) rethrow;
+    throw Exception(dictationFailedText(err));
+  }
+};
+
+/// How much of what was heard before a transcription is told of ([withContext]).
+const _contextPhrases = 3;
+const _contextChars = 300;
+
+/// A transcription that is told the last phrases it heard in this conversation, for a model that
+/// takes them as context. Nothing else of the chat goes with the sound: these words went to the
+/// same service already, as sound.
+TranscribeAudio withContext(TranscribeAudio Function(String? Function() context) make) {
+  final heard = <String>[];
+  String? context() {
+    if (heard.isEmpty) return null;
+    final text = heard.join(' ');
+    return text.length > _contextChars ? text.substring(text.length - _contextChars) : text;
+  }
+
+  final call = make(context);
+  return (audio, {required lang, required signal}) async {
+    final before = context();
+    final text = await call(audio, lang: lang, signal: signal);
+    // The whole of what it was told, back again: the model read its context, not the sound.
+    if (heard.length > 1 && text.trim() == before) return '';
+    if (text.trim().isNotEmpty) {
+      heard.add(text.trim());
+      if (heard.length > _contextPhrases) heard.removeRange(0, heard.length - _contextPhrases);
+    }
+    return text;
+  };
+}
 
 /// Why a voice call failed, in the app's words: the status the media model answered with, or
 /// that the provider could not be reached.
@@ -595,7 +637,7 @@ TranscriptionModel? servedTranscriptionModel(
         );
 }
 
-class _ServedTranscription implements TranscriptionModel {
+class _ServedTranscription implements HintedTranscriptionModel {
   _ServedTranscription(this._first, this._build, this._next);
   final TranscriptionModel _first;
   final TranscriptionModel? Function(String modelId, http.Client client) _build;
@@ -608,6 +650,19 @@ class _ServedTranscription implements TranscriptionModel {
   @override
   Future<Transcription> transcribe(Uint8List audio, AbortSignal signal) =>
       _next.call((id, client) => _build(id, client)!.transcribe(audio, signal));
+
+  @override
+  Future<Transcription> transcribeHinted(
+    Uint8List audio,
+    AbortSignal signal, {
+    String? language,
+    String? prompt,
+  }) => _next.call((id, client) {
+    final model = _build(id, client)!;
+    return model is HintedTranscriptionModel
+        ? model.transcribeHinted(audio, signal, language: language, prompt: prompt)
+        : model.transcribe(audio, signal);
+  });
 }
 
 /// Read by [primary], and by [fallback] instead when, before anything was heard, the provider

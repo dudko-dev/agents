@@ -63,6 +63,12 @@ abstract class VoiceTransport {
   void sendFunctionResult(String id, Object? output) {}
 }
 
+/// A transport that told its model the conversation's language, and can tell it a new one without
+/// losing the conversation. One without this asks the language at each use.
+abstract interface class VoiceLanguageAware {
+  void languageChanged();
+}
+
 /// A transport of a model that talks: it can be handed what the app has to tell - a
 /// task has ended - as data, and says it in its own words. A transport without this has the text
 /// said by [VoiceTransport.say].

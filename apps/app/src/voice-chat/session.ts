@@ -18,7 +18,8 @@ import type { Translate } from '../i18n/format.ts'
 import { modelsStore, voiceModelsOf } from '../models/store.ts'
 import { PROVIDERS } from '../providers/registry.ts'
 import { getCredential } from '../state/vault.ts'
-import { speechLang, type ChainRoute, type VoiceWay } from './logic.ts'
+import { withContext } from '../providers/transcription-hints.ts'
+import { liveLang, speechLang, type ChainRoute, type VoiceWay } from './logic.ts'
 // The audio worklets as files of the app's own origin: the page's policy runs no `blob:` script
 // (tests/voice-chat.test.ts holds them to the library's).
 import captureUrl from './worklets/capture.js?url&no-inline'
@@ -108,11 +109,14 @@ const chainOf = ({
       }
     }
   const detector = createBrowserVoiceDetector({ workletUrl: detectorUrl })
+  // Every call is told the chat's language, which the mode gives with the recording.
+  const recognise =
+    'device' in stt
+      ? transcribeOnDeviceWith(stt.device, locale, t)
+      : withContext((context) => transcribeWith(stt, deps, { context }))
   return {
     input: { detector, record: detector.record },
-    transcribe: told(
-      'device' in stt ? transcribeOnDeviceWith(stt.device, locale, t) : transcribeWith(stt, deps),
-    ),
+    transcribe: told(recognise),
     // A provider's audio plays through the queue, on an element the tap unlocks.
     ...(tts.engine === 'provider'
       ? { synthesize: told(synthesizeWith(tts.choice, deps)) }
@@ -120,13 +124,25 @@ const chainOf = ({
   }
 }
 
-export const transportOf = ({ way, ...speech }: Speech & { way: VoiceWay }): VoiceChatTransport => {
+export const transportOf = ({
+  way,
+  chatLanguage,
+  ...speech
+}: Speech & {
+  way: VoiceWay
+  /** The language the chat in view has of its own (`'app'`: none), as it is now. */
+  chatLanguage: () => string
+}): VoiceChatTransport => {
   const { locale, t } = speech
   const lang = speechLang(locale, navigator.languages, way)
   if (way === 'gemini-live')
     return {
       kind: 'gemini-live',
-      lang,
+      // A live model takes only the languages of Google's list.
+      lang: () => {
+        const own = chatLanguage()
+        return own === 'app' ? lang : liveLang(own)
+      },
       workletUrl: captureUrl,
       credentials: async () => {
         const apiKey = (await getCredential('google'))?.apiKey

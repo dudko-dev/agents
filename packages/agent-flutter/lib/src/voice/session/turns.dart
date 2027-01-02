@@ -476,6 +476,7 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     required this.input,
     required this.transcribe,
     this.lang,
+    this.langNow,
     this.endpointer,
     this.openingGuardMs = voiceOpeningGuardMs,
     this.countdownMs = voiceTurnsCountdownMs,
@@ -504,6 +505,14 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
   final VoiceInput input;
   final TranscribeAudio transcribe;
   final String? lang;
+
+  /// The language of now, asked at each use; null from it: [lang]. Default: the chat's own
+  /// (`AgentController.setChatLanguage`) where it has one.
+  final String? Function()? langNow;
+  String? _chatLanguage() {
+    final own = chat.value.chatLanguage;
+    return own == 'app' ? null : own;
+  }
 
   /// Default: a phrase ends a little later than in a conversation.
   final EndpointerOptions? endpointer;
@@ -1013,7 +1022,7 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
       if (!identical(_reading, mine)) return;
     }
     chat.markHeard(messageId, null);
-    final marked = _marked = over.say(text).then((result) {
+    final marked = _marked = over.say(text, lang: message.lang).then((result) {
       // Where it stopped is kept, whatever stopped it.
       if (!result.completed) {
         chat.markHeard(
@@ -1549,6 +1558,7 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
       setTimer: setTimer,
       fadeOutMs: fadeOutMs,
       lang: lang,
+      langNow: langNow ?? _chatLanguage,
       endpointer: endpointer ?? _turnEndpointer,
       openingGuardMs: openingGuardMs,
       now: now,

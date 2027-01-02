@@ -6,7 +6,7 @@
 - Labels: `turns.leadAutoBargeIn`, `turns.hintReadingStop`, `turns.settling`, `turns.hintSettling`, `turns.hintReadingFallback` and `turns.hintReadingNoVoice` are new
 - `createVoiceTurns({ bargeInBlocked })`: the host says where nobody can be heard over a reading; that reading is as with `'off'`, and `bargeInUnavailable` is `'speaker'`
 - `bargeIn: 'auto'` is marked experimental: on real devices a voice often does not stop a reading with it
-- **A chat's own language.** `setChatLanguage(language, sessionId?)`, the snapshot's `chatLanguage`, the `appLanguage` option of the controller and `chatLanguageOf(state)`: recognition and the voices of that chat take it from the next utterance on, and each message keeps the one it was produced in (`ChatMessage.lang`), which reading it aloud takes. `lang` of the chained, Gemini Live, Gemini duplex and OpenAI Realtime transports may be a function; `VoiceSession.languageChanged()` tells a live model
+- **A chat's own language.** `setChatLanguage(language, sessionId?)`, `getChatLanguage(sessionId?)`, the snapshot's `chatLanguage`, the `appLanguage` option of the controller and `chatLanguageOf(state)`: recognition and the voices of that chat take it from the next utterance on, and each message keeps the one it was produced in (`ChatMessage.lang`), which reading it aloud takes. `lang` of the chained, Gemini Live, Gemini duplex and OpenAI Realtime transports may be a function; `VoiceSession.languageChanged()` tells a live model
 
 ### :boom: Changes
 - The built-in detector posts no frame while it is paused (its worklet had posted silence). A page that serves its own copy of the worklet (`workletUrl`) needs the text of the new `VOICE_DETECTOR_WORKLET`

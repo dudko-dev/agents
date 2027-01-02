@@ -99,6 +99,12 @@ export const TRANSCRIBE_INSTRUCTIONS =
   'down. Reply with the transcript between <transcript> and </transcript> and nothing else. If ' +
   'nothing is said, reply <transcript></transcript>.'
 
+/** With the language the chat speaks: a tag, and nothing else of anybody's. */
+const instructionsFor = (language: unknown): string =>
+  typeof language === 'string' && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(language)
+    ? `${TRANSCRIBE_INSTRUCTIONS} The speech is expected to be in the language "${language}" (BCP-47).`
+    : TRANSCRIBE_INSTRUCTIONS
+
 /** The most characters a transcript of this much speech can have (fast speech is ~20 a second). */
 export const maxTranscriptChars = (seconds: number): number => Math.ceil(seconds * 40) + 200
 
@@ -174,7 +180,10 @@ export const chatTranscriptionModel = (
       stopIfAborted(abortSignal)
       const result = await chat.doGenerate({
         prompt: [
-          { role: 'system', content: TRANSCRIBE_INSTRUCTIONS },
+          {
+            role: 'system',
+            content: instructionsFor(options.providerOptions?.openrouter?.language),
+          },
           {
             role: 'user',
             content: [

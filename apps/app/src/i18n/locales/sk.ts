@@ -1423,6 +1423,7 @@ const sk: Catalog = {
   'od.deleteAskDecisions':
     'Odstrániť {model} ({size}) z tohto zariadenia? Rozhodovanie na tomto zariadení sa zastaví, kým ho znova nestiahnete.',
   'self.chatModel': 'Model chatu',
+  'self.chatLanguage': 'Jazyk chatu',
   'self.roleModel': 'Model: {role}',
   'self.skill': 'Zručnosť: {name}',
   'self.connectMcp': 'Pripojiť server MCP',

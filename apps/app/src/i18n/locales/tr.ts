@@ -1414,6 +1414,7 @@ const tr: Catalog = {
   'od.deleteAskDecisions':
     '{model} ({size}) bu cihazdan silinsin mi? Bu cihazdaki kararlar, onu yeniden indirene kadar durur.',
   'self.chatModel': 'Sohbet modeli',
+  'self.chatLanguage': 'Sohbet dili',
   'self.roleModel': 'Model: {role}',
   'self.skill': 'Beceri: {name}',
   'self.connectMcp': 'Bir MCP sunucusu bağla',

@@ -11,6 +11,7 @@ import 'microphone.dart';
 VoiceChatTransport liveTransport({
   required Future<String?> Function() apiKey,
   required String lang,
+  String? Function()? langNow,
   required String providerName,
   required GeminiLiveAudio Function() audio,
 }) => VoiceChatGeminiLive(
@@ -22,6 +23,7 @@ VoiceChatTransport liveTransport({
     return GeminiLiveCredential.apiKey(key);
   },
   lang: lang,
+  langNow: langNow,
   createAudio: audio,
 );
 

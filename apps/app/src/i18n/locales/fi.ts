@@ -1424,6 +1424,7 @@ const fi: Catalog = {
   'od.deleteAskDecisions':
     'Poistetaanko {model} ({size}) tältä laitteelta? Päätökset tällä laitteella loppuvat, kunnes lataat sen uudelleen.',
   'self.chatModel': 'Keskustelun malli',
+  'self.chatLanguage': 'Keskustelun kieli',
   'self.roleModel': 'Malli: {role}',
   'self.skill': 'Taito: {name}',
   'self.connectMcp': 'Yhdistä MCP-palvelin',

@@ -27,9 +27,10 @@ Future<void> settle() async {
 /// The trace replayed: the snapshot after the send, then after each frame.
 /// What a trace records of the controller's snapshot (agent-protocol's `stateOf`): everything but
 /// the raw event log and the person's settings for the next turn (`thinking`, `thinkingLevels`:
-/// the controller's options, not state folded from the frames).
+/// the controller's options, not state folded from the frames; `chatLanguage`: set by the person,
+/// of no stream).
 Json stateOf(AgentSnapshot snapshot) =>
-    without(snapshot.toJson(), const ['thinking', 'thinkingLevels']);
+    without(snapshot.toJson(), const ['thinking', 'thinkingLevels', 'chatLanguage']);
 
 /// The `thinking` of the message that starts a trace's scenario (its `create` step), if any.
 String? thinkingOf(Json trace) {

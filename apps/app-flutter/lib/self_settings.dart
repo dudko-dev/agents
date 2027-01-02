@@ -22,6 +22,7 @@ import 'app/voice.dart';
 import 'app/words.dart';
 import 'settings/demo_settings.dart';
 import 'tts/tts_catalog.dart';
+import 'voice_chat/logic.dart' show chatLanguages;
 
 /// What the app gives the declaration: what Settings shows, and what Settings calls. Every member
 /// is read at the moment it is used, so nothing here goes stale between.
@@ -31,6 +32,11 @@ abstract interface class SelfControls {
 
   /// The screens' own way to change a setting.
   void update(Map<String, Object?> patch);
+
+  /// The language of the chat a change is for (`'app'`: none of its own), and what the app speaks.
+  String get chatLanguage;
+  set chatLanguage(String value);
+  String get appSpeechLanguage;
 
   // ── the models, as the chat's menu and Settings → Models have them ──
 
@@ -127,11 +133,26 @@ HostSettingsDeclaration selfDeclaration(SelfControls c) =>
 
 String _modelKey(RoleModel m) => '${m.provider}/${m.id}';
 
+/// The chat's own language, as the assistant reads and changes it.
+const chatLanguageSetting = 'chat_language';
+
+/// "Русский (ru-RU)": the app's own name of the language, and the tag.
+String _languageName(String tag) {
+  final name = appLocaleNames[tag] ?? appLocaleNames[tag.split('-').first];
+  return name == null ? tag : '$name ($tag)';
+}
+
 /// A setting's id: letters, digits, `_`, `.`, `-`, at most 64 (the core's rule).
 final _settingId = RegExp(r'^[a-z][a-z0-9_.-]{0,63}$', caseSensitive: false);
 
 List<HostSetting> _settingsOf(SelfControls c) {
   DemoSettings s() => c.settings;
+
+  // The chat's own, else what the app speaks.
+  String chatLanguageNow() {
+    final own = c.chatLanguage;
+    return own == 'app' ? c.appSpeechLanguage : own;
+  }
 
   // ── the models ──
   Iterable<ProviderListing> listed() => c.listings.where((l) => c.connected.contains(l.provider));
@@ -337,6 +358,21 @@ List<HostSetting> _settingsOf(SelfControls c) {
       ],
       read: () => s().lang,
       write: (value) => c.update({'lang': value}),
+    ),
+    HostSetting.choice(
+      id: chatLanguageSetting,
+      label: tr('self.chatLanguage'),
+      description:
+          'The language THIS CHAT speaks and listens in (speech recognition and reading aloud). '
+          'Change it only when the person asks to speak or hear another language - not because '
+          'one message or one heard phrase was in another. Other chats and the app\'s language '
+          'stay.',
+      choices: () => [
+        for (final tag in {...chatLanguages, chatLanguageNow()}.toList()..sort())
+          HostChoice(tag, _languageName(tag)),
+      ],
+      read: chatLanguageNow,
+      write: (value) => c.chatLanguage = value,
     ),
     chatModel,
     ...roles,

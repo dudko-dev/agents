@@ -1463,6 +1463,7 @@ const fr: Catalog = {
   'od.deleteAskDecisions':
     'Supprimer {model} ({size}) de cet appareil ? Les décisions sur cet appareil s’arrêtent jusqu’à ce que vous le téléchargiez de nouveau.',
   'self.chatModel': 'Modèle du chat',
+  'self.chatLanguage': 'Langue du chat',
   'self.roleModel': 'Modèle : {role}',
   'self.skill': 'Compétence : {name}',
   'self.connectMcp': 'Connecter un serveur MCP',

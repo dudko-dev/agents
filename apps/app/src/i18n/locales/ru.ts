@@ -1424,6 +1424,7 @@ const ru: Catalog = {
   'od.deleteAskDecisions':
     'Удалить {model} ({size}) с этого устройства? Решения на этом устройстве прекратятся, пока вы не скачаете его снова.',
   'self.chatModel': 'Модель чата',
+  'self.chatLanguage': 'Язык чата',
   'self.roleModel': 'Модель: {role}',
   'self.skill': 'Навык: {name}',
   'self.connectMcp': 'Подключить MCP-сервер',

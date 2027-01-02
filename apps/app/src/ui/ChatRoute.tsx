@@ -13,6 +13,7 @@ import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { useChatHistory } from '@dudko.dev/agent-web-react'
 import { useAppAgent, type ImageChoice } from '../agent/use-app-agent.ts'
 import type { SiteRefusal } from '../agent/egress.ts'
+import { createChatLanguage } from '../agent/chat-language.ts'
 import { useSelfSettings, type SelfSettings } from '../agent/use-self-settings.ts'
 import { useFitHistory } from '../agent/use-fit-history.ts'
 import { knownRunWindow, thresholdShare } from '../agent/fit-history.ts'
@@ -203,7 +204,9 @@ export default function ChatRoute(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [own.skills, featureKey],
   )
-  const self = useSelfSettings(props.self, skillNames)
+  // The chat's own language: the assistant's setting `chat_language`, and what voice modes take.
+  const [chatLanguage] = useState(createChatLanguage)
+  const self = useSelfSettings(props.self, skillNames, chatLanguage)
   // The assistant's notes (another tab's change is read again by the store); with memory off the
   // agent gets none of them, and no tool to keep one - nor its lessons.
   const [factStore] = useState(getFactsStore)
@@ -285,7 +288,9 @@ export default function ChatRoute(props: {
     self,
     locale,
     languageName: LOCALE_META[locale].name,
+    onRunEvent: chatLanguage.observe,
   })
+  chatLanguage.follow(agent.agentController)
 
   const { onRunning, onHiddenDrafts, covered } = props
   // Answers of THIS tab under way: the chat shown - a run of another tab followed here is not

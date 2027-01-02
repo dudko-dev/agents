@@ -223,6 +223,7 @@ export const useControllerStore = (
       sendRemote: (text) => c()?.sendRemote(text) ?? false,
       stopSubagent: (id) => c()?.stopSubagent(id) ?? false,
       // The chat in view's own language: there is none before there is a controller.
+      getChatLanguage: (sessionId) => c()?.getChatLanguage(sessionId) ?? 'app',
       setChatLanguage: (language, sessionId) => c()?.setChatLanguage(language, sessionId) ?? false,
       forgetSkill: async (name) => (await c()?.forgetSkill(name)) ?? false,
       sendUndelivered: () => c()?.sendUndelivered(),

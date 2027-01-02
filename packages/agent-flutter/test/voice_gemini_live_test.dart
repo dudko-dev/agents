@@ -49,8 +49,10 @@ class Harness {
     String? instructions,
     num openingGuardMs = voiceOpeningGuardMs,
     num fadeOutMs = voiceFadeOutMs,
+    String? Function()? langNow,
   }) {
     transport = GeminiLiveTransport(
+      langNow: langNow,
       credentials: () {
         asked++;
         return credentials?.call() ?? Future.value(const GeminiLiveCredential.apiKey('the-key'));
@@ -1658,6 +1660,63 @@ void main() {
         ..done();
       await t.clock.advance(300);
       expect(t.spoken.last, 'Хорошо.');
+    });
+
+    test('the chat’s language changes: told to a new connection in a quiet moment', () async {
+      String? lang;
+      final t = Harness(langNow: () => lang);
+      await t.start();
+      Object? listens(FakeSocket s) => s.setup['inputAudioTranscription'];
+      expect(listens(t.socket), {
+        'languageCodes': ['ru-RU'],
+      });
+      await t.ask('?');
+      t.socket.speak('Ответ.', 500);
+      lang = 'en-US';
+      t.session.languageChanged();
+      expect(t.live.sockets, hasLength(1), reason: 'not in the middle of an answer');
+      t.socket.done();
+      await t.clock.advance(500);
+      final second = t.live.sockets[1];
+      expect(listens(second), {
+        'languageCodes': ['en-US'],
+      });
+      expect(
+        ((second.setup['generationConfig'] as Map)['speechConfig'] as Map)['languageCode'],
+        'en-US',
+      );
+      expect(second.setup['sessionResumption'], {'handle': 'handle-1'}, reason: 'the same talk');
+      // Nothing of the language changed: the connection is left as it is.
+      t.session.languageChanged();
+      await t.clock.advance(1000);
+      expect(t.live.sockets, hasLength(2));
+      expect(t.of('error'), isEmpty);
+    });
+
+    test('a language changed by a call of the model waits for that call', () async {
+      String? lang;
+      final t = Harness(
+        langNow: () => lang,
+        thinkingLevel: GeminiLiveThinking.low,
+        functions: const [GeminiLiveFunction(name: 'switch')],
+      );
+      await t.start();
+      await t.ask('?');
+      t.socket
+        ..call('s', 'switch')
+        ..done();
+      await t.clock.advance(600);
+      lang = 'en-US';
+      t.session.languageChanged();
+      await t.clock.advance(600);
+      expect(t.live.sockets, hasLength(1), reason: 'a resumed session would not know the call');
+      t.session.sendFunctionResult('s', {'ok': true});
+      expect(t.live.sockets, hasLength(1), reason: 'the result is still to be spoken of');
+      t.socket
+        ..speak('Done.', 300)
+        ..done();
+      await t.clock.advance(600);
+      expect(t.live.sockets, hasLength(2));
     });
 
     test('with no quiet moment it changes over before the end', () async {

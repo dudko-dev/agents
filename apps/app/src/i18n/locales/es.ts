@@ -1445,6 +1445,7 @@ const es: Catalog = {
   'od.deleteAskDecisions':
     '¿Eliminar {model} ({size}) de este dispositivo? Las decisiones en este dispositivo se detienen hasta que lo vuelvas a descargar.',
   'self.chatModel': 'Modelo del chat',
+  'self.chatLanguage': 'Idioma del chat',
   'self.roleModel': 'Modelo: {role}',
   'self.skill': 'Habilidad: {name}',
   'self.connectMcp': 'Conectar un servidor MCP',

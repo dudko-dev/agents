@@ -100,6 +100,7 @@ class LocalAgentController extends AgentController {
     this.onRunEnd,
     this.pageContext,
     this.maxEvents,
+    this.appLanguage,
     this.autoStart = true,
     this.approvals = true,
     this.questions = true,
@@ -163,6 +164,11 @@ class LocalAgentController extends AgentController {
   }
 
   final int? maxEvents;
+
+  /// The app's interface language (BCP-47), asked as each turn begins: what a chat that has none
+  /// of its own speaks, and what its messages keep (`ChatMessageView.lang`). Without it a chat has
+  /// a language only once one is set ([setChatLanguage]).
+  final String? Function()? appLanguage;
   final bool autoStart;
 
   /// Route consent requests here when the config has no `toolApproval.onRequest` of its own.
@@ -304,6 +310,7 @@ class LocalAgentController extends AgentController {
     'pendingQuestions': lane.pendingQuestions,
     'approvalMode': _policyOf(lane).wire,
     'sessionId': lane.sessionId,
+    'chatLanguage': chatLanguageOf(s) ?? 'app',
   };
 
   @override
@@ -664,7 +671,15 @@ class LocalAgentController extends AgentController {
         resumeFromRunId == null &&
         (shownGoal.trim().isNotEmpty || (attachments?.isNotEmpty ?? false));
     if (shownAtAll) {
-      say(SubmittedAction(shownGoal, attachments: attachments, runId: runId, byVoice: byVoice));
+      say(
+        SubmittedAction(
+          shownGoal,
+          attachments: attachments,
+          runId: runId,
+          byVoice: byVoice,
+          lang: _languageFor(lane.state),
+        ),
+      );
     }
     final written = Completer<void>();
     _writing[written.future] = lane.sessionId;
@@ -719,6 +734,7 @@ class LocalAgentController extends AgentController {
                 at: _now(),
                 attachments: start && (attachments?.isNotEmpty ?? false) ? attachments : null,
                 byVoice: start && byVoice,
+                lang: start ? _languageFor(lane.state) : null,
               ),
             );
             try {
@@ -1143,7 +1159,18 @@ class LocalAgentController extends AgentController {
         await Future.wait(busy);
       }
       if (_cleared[of] != cleared) return;
-      if (!unseen) _landIn(of, exchange);
+      if (!unseen) {
+        final lane = _laneOf(of);
+        _landIn(
+          of,
+          ExchangeAction(
+            user: said,
+            assistant: answered,
+            at: exchange.at,
+            lang: lane == null ? null : _languageFor(lane.state),
+          ),
+        );
+      }
       final memory = _config.memory;
       if (memory == null) return;
       // Only the runner writes a "[done: ...]": a model's look-alike is made harmless.
@@ -1198,12 +1225,39 @@ class LocalAgentController extends AgentController {
     return null;
   }
 
+  _Lane? _laneOf(String session) => session == _shown.sessionId
+      ? _shown
+      : _lanes.where((l) => l.sessionId == session && !l.detached).firstOrNull;
+
+  // The language of a turn that begins in the chat of a state.
+  String? _languageFor(Json state) => chatLanguageOf(state) ?? appLanguage?.call();
+
+  @override
+  bool setChatLanguage(String language, {String? sessionId}) {
+    if (disposed || !AgentController.isChatLanguage(language)) return false;
+    _landIn(
+      sessionId ?? _shown.sessionId,
+      ChatLanguageAction(language == 'app' ? appLanguage?.call() : language),
+    );
+    return true;
+  }
+
+  @override
+  String getChatLanguage({String? sessionId}) {
+    final of = sessionId ?? _shown.sessionId;
+    final lane = _laneOf(of);
+    if (lane != null) return chatLanguageOf(lane.state) ?? 'app';
+    // Of a chat not held: what was set of it and waits for it to be shown.
+    for (final action in (_unshown[of] ?? const <AgentAction>[]).reversed) {
+      if (action is ChatLanguageAction) return action.lang ?? 'app';
+    }
+    return 'app';
+  }
+
   /// What no run says of a chat lands in that chat, shown or not.
   void _landIn(String session, AgentAction action) {
     if (disposed) return;
-    final lane = session == _shown.sessionId
-        ? _shown
-        : _lanes.where((l) => l.sessionId == session && !l.detached).firstOrNull;
+    final lane = _laneOf(session);
     if (lane != null) {
       _applyTo(lane, action);
     } else {

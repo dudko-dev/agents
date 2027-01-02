@@ -314,10 +314,11 @@ num _pauseAfter(_Clip clip, int from) {
 
 /// Google's Live API (`createGeminiLiveTransport`). One microphone, one model: hearing, thinking
 /// and speaking.
-class GeminiLiveTransport extends VoiceTransport implements VoiceAnnouncer {
+class GeminiLiveTransport extends VoiceTransport implements VoiceAnnouncer, VoiceLanguageAware {
   GeminiLiveTransport({
     required this.credentials,
     required this.lang,
+    this.langNow,
     required this.createAudio,
     this.model = geminiLiveModel,
     this.voice,
@@ -342,6 +343,11 @@ class GeminiLiveTransport extends VoiceTransport implements VoiceAnnouncer {
 
   /// The conversation's language, BCP-47 with a region ("ru-RU").
   final String lang;
+
+  /// The language of now where it may change while the conversation goes (a chat's own): asked at
+  /// each connection and at [languageChanged]; null: [lang].
+  final String? Function()? langNow;
+  String get _lang => langNow?.call() ?? lang;
 
   /// The microphone and the loudspeaker: a new one for every session.
   final GeminiLiveAudio Function() createAudio;
@@ -399,7 +405,7 @@ class GeminiLiveTransport extends VoiceTransport implements VoiceAnnouncer {
     'generationConfig': {
       'responseModalities': ['AUDIO'],
       'speechConfig': {
-        'languageCode': lang,
+        'languageCode': _lang,
         if (voice case final voice? when voice.isNotEmpty)
           'voiceConfig': {
             'prebuiltVoiceConfig': {'voiceName': voice},
@@ -438,7 +444,7 @@ class GeminiLiveTransport extends VoiceTransport implements VoiceAnnouncer {
           },
         ],
       'inputAudioTranscription': {
-        'languageCodes': [lang],
+        'languageCodes': [_lang],
       },
       'realtimeInputConfig': {
         'automaticActivityDetection': {
@@ -505,6 +511,9 @@ class GeminiLiveTransport extends VoiceTransport implements VoiceAnnouncer {
 
   @override
   void interrupt() => _session?.interrupt();
+
+  @override
+  void languageChanged() => _session?.languageChanged();
 
   @override
   void sendFunctionResult(String id, Object? output) => _session?.sendFunctionResult(id, output);
@@ -1203,6 +1212,12 @@ class _Listening {
   var leaving = false;
   void Function()? stopLeaving;
 
+  /// The language changed: leave it once quiet and no call of the model waits.
+  var relanguage = false;
+
+  /// The language the connection was last set up with.
+  String? configured;
+
   /// What waits for a connection, and notes for the model that wait for its silence.
   final outbox = <Map<String, Object?>>[];
   final notes = <String>[];
@@ -1290,6 +1305,9 @@ class _Listening {
   }
 
   void connect() {
+    // Set up with the language of now.
+    relanguage = false;
+    configured = o._lang;
     connection = LiveConnection(
       deps,
       o._setupOf(handle),
@@ -1353,14 +1371,24 @@ class _Listening {
 
   /// Change over to a new connection.
   void leave() {
-    if (closed || !live || !leaving || handle == null) return;
+    if (closed || !live || !(leaving || relanguage) || handle == null) return;
     connection?.close();
     failures = 0;
     lost(const GeminiLiveError('The connection to Gemini Live ends'), true);
   }
 
   void leaveIfQuiet() {
-    if (leaving && utterance == null && current == null && turns.isEmpty) leave();
+    if (utterance != null || current != null || turns.isNotEmpty) return;
+    // A resumed session may not know a call that is not answered yet.
+    if (leaving || (relanguage && called.isEmpty)) leave();
+  }
+
+  /// A connection is told its language once: as at `goAway`, another is made once nobody speaks,
+  /// and the conversation goes on from the handle.
+  void languageChanged() {
+    if (closed) return;
+    relanguage = o._lang != configured;
+    leaveIfQuiet();
   }
 
   void receive(LiveJson message) {
@@ -1451,7 +1479,7 @@ class _Listening {
       final controller = AbortController();
       Future<void> make() async {
         try {
-          final file = await synthesize(text, lang: o.lang, signal: controller.signal);
+          final file = await synthesize(text, lang: o._lang, signal: controller.signal);
           final pcm = await audio.decode(file);
           if (controller.signal.aborted) return;
           if (pcm.isEmpty) throw StateError('synthesize gave no sound');

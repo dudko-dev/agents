@@ -1386,6 +1386,7 @@ const ht: Catalog = {
   'od.deleteAskDecisions':
     'Efase {model} ({size}) sou aparèy sa a? Desizyon sou aparèy sa a ap kanpe jiskaske ou telechaje l ankò.',
   'self.chatModel': 'Modèl chat la',
+  'self.chatLanguage': 'Lang chat la',
   'self.roleModel': 'Modèl: {role}',
   'self.skill': 'Konpetans: {name}',
   'self.connectMcp': 'Konekte yon sèvè MCP',

@@ -1420,6 +1420,7 @@ const sq: Catalog = {
   'od.deleteAskDecisions':
     'Të fshihet {model} ({size}) nga kjo pajisje? Vendimet në këtë pajisje ndalen derisa ta shkarkoni përsëri.',
   'self.chatModel': 'Modeli i bisedës',
+  'self.chatLanguage': 'Gjuha e bisedës',
   'self.roleModel': 'Modeli: {role}',
   'self.skill': 'Aftësia: {name}',
   'self.connectMcp': 'Lidh një server MCP',

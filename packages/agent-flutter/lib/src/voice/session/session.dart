@@ -332,6 +332,12 @@ class VoiceSession implements ValueListenable<VoiceSessionSnapshot> {
     if (transport case final VoiceAnnouncer of) of.note(text);
   }
 
+  /// [VoiceLanguageAware.languageChanged], while it goes.
+  void languageChanged() {
+    if (!_running) return;
+    if (transport case final VoiceLanguageAware of) of.languageChanged();
+  }
+
   /// The agent or a subagent has begun, or all have finished, working in the background.
   void setWorking(bool working) {
     if (_disposed || _working == working) return;

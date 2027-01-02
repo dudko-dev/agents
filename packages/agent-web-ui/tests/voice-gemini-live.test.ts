@@ -2072,3 +2072,28 @@ test('the chat’s language changes: told to a new connection in a quiet moment'
   assert.equal(t.live.sockets.length, 2)
   assert.equal(t.of('error').length, 0)
 })
+
+test('a language changed by a call of the model waits for that call to be answered', async () => {
+  let lang = 'ru-RU'
+  const t = setup({
+    lang: () => lang,
+    thinkingLevel: 'low',
+    functions: [{ name: 'switch' }],
+  })
+  await t.start()
+  await t.ask('?')
+  t.socket().call('s', 'switch')
+  t.socket().done()
+  await t.clock.advance(600)
+  lang = 'en-US'
+  t.session.languageChanged()
+  await t.clock.advance(600)
+  assert.equal(t.live.sockets.length, 1, 'the resumed session would not know the call')
+  t.session.sendFunctionResult('s', { ok: true })
+  assert.equal(t.live.sockets.length, 1, 'the result is still to be spoken of')
+  t.socket().speak('Done.', 300)
+  t.socket().done()
+  await t.clock.advance(600)
+  assert.equal(t.live.sockets.length, 2)
+  assert.deepEqual(t.live.sockets[1].setup.inputAudioTranscription, { languageCodes: ['en-US'] })
+})

@@ -24,6 +24,9 @@ class _Chat extends AgentController {
   var sessionId = 'chat-1';
   var running = false;
   var mode = 'autopilot';
+
+  /// The chat's own language, or `'app'`.
+  var language = 'app';
   var list = <Json>[];
   var approvals = <Json>[];
   var questions = <Json>[];
@@ -62,6 +65,7 @@ class _Chat extends AgentController {
     'pendingQuestions': questions,
     'approvalMode': mode,
     'sessionId': sessionId,
+    'chatLanguage': language,
   };
 
   @override
@@ -237,11 +241,14 @@ class _Setup {
     VoiceTurnsBargeIn bargeIn = VoiceTurnsBargeIn.off,
     num echoTailMs = voiceTurnsEchoTailMs,
     bool Function()? bargeInBlocked,
+    String? lang,
   }) {
     turns = VoiceTurns(
       chat: chat,
       input: mic.input,
+      lang: lang,
       transcribe: (recorded, {required lang, required signal}) async {
+        heardIn.add(lang);
         if (deaf case final error?) throw error;
         final text = wordsOf(recorded);
         await holds[text]?.future;
@@ -249,6 +256,7 @@ class _Setup {
       },
       synthesize: (text, {lang, required signal}) async {
         synthesized.add(text);
+        readIn.add(lang);
         return soundOf(text);
       },
       createPlayer: sound.create,
@@ -280,6 +288,10 @@ class _Setup {
   final sound = FakeSound();
   final clock = FakeClock();
   final synthesized = <String>[];
+
+  /// The language each recording was to be written down in, and each piece read in.
+  final heardIn = <String>[];
+  final readIn = <String?>[];
   var taken = 0;
   var let = 0;
   Object? deaf;
@@ -734,6 +746,31 @@ Future<void> _closed(_Smart h) async {
 }
 
 void main() {
+  test('recognition and reading take the chat’s language, from the next phrase on', () async {
+    final h = _Setup(lang: 'de-DE');
+    await h.start();
+    await h.say('а завтра');
+    h.chat.language = 'ru-RU';
+    await h.clock.advance(2100);
+    h.chat.answer('Завтра дождь.');
+    await settled();
+    await h.feed(false, 200);
+    await h.listenOut();
+    await h.feed(false, 600);
+    await h.say('а потом');
+    expect(h.heardIn, ['de-DE', 'ru-RU']);
+    expect(h.readIn.toSet(), {'ru-RU'});
+    await h.clock.advance(2100);
+    // Said while it was German: read in it again, the chat since gone on to another.
+    h.chat.answer('Morgen regnet es.', const {'lang': 'de-DE'});
+    await settled();
+    await h.listenOut();
+    h.readIn.clear();
+    h.turns.read(h.chat.last.id);
+    await settled();
+    expect(h.readIn.toSet(), {'de-DE'});
+  });
+
   for (final silent in [false, true]) {
     group('bargeIn: auto, a paused microphone gives ${silent ? 'silence' : 'nothing'}', () {
       setUp(() => _silentWhilePaused = silent);

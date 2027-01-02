@@ -1442,6 +1442,7 @@ const hu: Catalog = {
   'od.deleteAskDecisions':
     'Törli a(z) {model} ({size}) modellt erről az eszközről? Az ezen az eszközön hozott döntések leállnak, amíg újra le nem tölti.',
   'self.chatModel': 'Csevegés modellje',
+  'self.chatLanguage': 'Csevegés nyelve',
   'self.roleModel': 'Modell: {role}',
   'self.skill': 'Készség: {name}',
   'self.connectMcp': 'MCP-kiszolgáló csatlakoztatása',

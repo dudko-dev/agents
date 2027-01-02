@@ -1449,6 +1449,7 @@ const pt: Catalog = {
   'od.deleteAskDecisions':
     'Eliminar {model} ({size}) deste dispositivo? As decisões neste dispositivo param até o voltar a transferir.',
   'self.chatModel': 'Modelo da conversa',
+  'self.chatLanguage': 'Idioma da conversa',
   'self.roleModel': 'Modelo: {role}',
   'self.skill': 'Competência: {name}',
   'self.connectMcp': 'Ligar um servidor MCP',

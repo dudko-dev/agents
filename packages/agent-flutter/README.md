@@ -207,6 +207,25 @@ chat its own options over the controller's; `showPageContext: false` hides the c
 (`AgentComposer(pageContext: ComposerPageContext(...), showPageContext:)` for a composer of your
 own). Not ported: the location (`geolocation`).
 
+### The chat's language
+
+A chat can speak a language of its own, apart from the app's, with the same names and rules as the
+web UI. The snapshot's `chatLanguage` is a BCP-47 tag, or `'app'`.
+
+- `LocalAgentController(config, appLanguage: () => tag)` is the app's interface language. A chat
+  that has no language of its own takes it as its first turn begins, and keeps it when the app's
+  changes. Without it a chat has a language only once one is set.
+- `setChatLanguage(language, sessionId:)` sets one chat's language, from now on (`'app'`: back to
+  the app's). The answer being written takes it; what was written keeps its own.
+  `getChatLanguage(sessionId:)` reads one chat's, of a run not in view too.
+- Each message keeps the language it was produced in (`ChatMessageView.lang`), so it is saved,
+  restored and synced with the chat. A message without one is read aloud as the rest of the screen
+  is.
+- `VoiceChat` and `VoiceTurns` of that chat recognise and speak in it from the next phrase on. A
+  live model is connected anew in a quiet moment, and the talk goes on.
+- A transport of your own takes it from `langNow:` (asked at each use; null: its `lang`), and
+  implements `VoiceLanguageAware` if a connection has to be told of a change.
+
 ### Thinking
 
 The reasoning effort a person picks for the NEXT run - the web UI's controllers' `thinking`, the
@@ -633,7 +652,8 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
   the host (`SynthesizeSpeech`, aborted on Stop) while the one before plays through the host's
   `SpeechAudioPlayer`. **No speech or audio plugin here either** (the Flutter app's `lib/engines/`).
   `ReadAloudController` is the same logic without the chat (`useReadAloud`); `ReadAloudControl`
-  the buttons alone.
+  the buttons alone. A message that keeps the language it was produced in
+  (`ChatMessageView.lang`, below) is read in that one.
 
 ### Voice session
 

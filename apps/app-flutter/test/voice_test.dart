@@ -31,6 +31,31 @@ List<ModelInfo> listing(String provider) {
 
 ModelInfo m(String id) => ModelInfo(id: id, label: id, tools: false);
 
+class _Hinted implements HintedTranscriptionModel {
+  final hints = <(String?, String?)>[];
+  late String Function() answer;
+
+  @override
+  String get provider => 'test';
+  @override
+  String get modelId => 'hinted';
+
+  @override
+  Future<Transcription> transcribe(Uint8List audio, AbortSignal signal) async =>
+      Transcription(text: answer());
+
+  @override
+  Future<Transcription> transcribeHinted(
+    Uint8List audio,
+    AbortSignal signal, {
+    String? language,
+    String? prompt,
+  }) async {
+    hints.add((language, prompt));
+    return Transcription(text: answer());
+  }
+}
+
 // Shaped like keys, made here: no real credential is in this file.
 final googleKey = 'AIza${'Kq3v' * 9}';
 final openaiKey = 'sk-${'Tq4w' * 10}';
@@ -58,6 +83,33 @@ class FakeProcess implements Process {
 }
 
 void main() {
+  test('a voice mode’s transcription is told the language and what was heard before', () async {
+    final model = _Hinted();
+    var say = 'что сегодня';
+    final told = withContext((context) => transcribeWith(model, told: true, context: context));
+    Future<String> hear() => told(
+      RecordedAudio(bytes: Uint8List(8), mediaType: 'audio/wav', durationMs: 1),
+      lang: 'ru-RU',
+      signal: AbortController().signal,
+    );
+    model.answer = () => say;
+    expect(await hear(), 'что сегодня');
+    say = 'а завтра';
+    expect(await hear(), 'а завтра');
+    expect(model.hints, [('ru-RU', null), ('ru-RU', 'что сегодня')]);
+    // All it was told, back again: it read its context, not the sound.
+    say = 'что сегодня а завтра';
+    expect(await hear(), '');
+    // Dictation tells nothing.
+    model.hints.clear();
+    await transcribeWith(model)(
+      RecordedAudio(bytes: Uint8List(8), mediaType: 'audio/wav', durationMs: 1),
+      lang: 'ru-RU',
+      signal: AbortController().signal,
+    );
+    expect(model.hints, isEmpty);
+  });
+
   group('the models (models/voice.ts)', () {
     test('picks as the app does on the same listings', () {
       final openai = listing('openai');

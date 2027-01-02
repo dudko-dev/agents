@@ -263,6 +263,7 @@ export const Conversation = memo(function Conversation({
         chat,
         transport: transportOf({
           way: chosen.way,
+          chatLanguage: () => controller.getSnapshot().chatLanguage,
           chain: talk.chain,
           locale,
           t,

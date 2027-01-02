@@ -1412,6 +1412,7 @@ const cs: Catalog = {
   'od.deleteAskDecisions':
     'Smazat {model} ({size}) z tohoto zařízení? Rozhodování na tomto zařízení skončí, dokud jej znovu nestáhnete.',
   'self.chatModel': 'Model chatu',
+  'self.chatLanguage': 'Jazyk chatu',
   'self.roleModel': 'Model: {role}',
   'self.skill': 'Dovednost: {name}',
   'self.connectMcp': 'Připojit server MCP',

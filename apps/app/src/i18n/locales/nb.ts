@@ -1418,6 +1418,7 @@ const nb: Catalog = {
   'od.deleteAskDecisions':
     'Slette {model} ({size}) fra denne enheten? Beslutninger på denne enheten stopper til du laster den ned igjen.',
   'self.chatModel': 'Chatmodell',
+  'self.chatLanguage': 'Chatspråk',
   'self.roleModel': 'Modell: {role}',
   'self.skill': 'Ferdighet: {name}',
   'self.connectMcp': 'Koble til en MCP-server',

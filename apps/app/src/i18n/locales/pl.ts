@@ -1436,6 +1436,7 @@ const pl: Catalog = {
   'od.deleteAskDecisions':
     'Usunąć {model} ({size}) z tego urządzenia? Decyzje na tym urządzeniu ustaną, dopóki nie pobierzesz go ponownie.',
   'self.chatModel': 'Model czatu',
+  'self.chatLanguage': 'Język czatu',
   'self.roleModel': 'Model: {role}',
   'self.skill': 'Umiejętność: {name}',
   'self.connectMcp': 'Podłącz serwer MCP',

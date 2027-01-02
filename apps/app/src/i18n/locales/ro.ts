@@ -1437,6 +1437,7 @@ const ro: Catalog = {
   'od.deleteAskDecisions':
     'Ștergi {model} ({size}) de pe acest dispozitiv? Deciziile pe acest dispozitiv se opresc până îl descarci din nou.',
   'self.chatModel': 'Modelul conversației',
+  'self.chatLanguage': 'Limba conversației',
   'self.roleModel': 'Model: {role}',
   'self.skill': 'Abilitate: {name}',
   'self.connectMcp': 'Conectarea unui server MCP',
