@@ -1,7 +1,6 @@
 {
   "name": "@dudko.dev/agent-audio-native",
   "version": "0.1.0",
-  "private": true,
   "description": "Microphone capture, PCM playback and echo cancellation for Node and Electron hosts, as a native Node-API addon: 16 kHz mono frames from the default microphone, playback through the default loudspeaker as the canceller's reference, noise suppression, the device list and device-change events. No network, no files.",
   "type": "module",
   "sideEffects": false,
@@ -32,6 +31,7 @@
   "scripts": {
     "build": "tsup",
     "prepack": "tsup",
+    "prepublishOnly": "node tools/prepublish.mjs --verify",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write \"lib/**/*.ts\" \"tests-js/**/*.ts\" \"tools/*.mjs\" tsup.config.ts",
     "format:check": "prettier --check \"lib/**/*.ts\" \"tests-js/**/*.ts\" \"tools/*.mjs\" tsup.config.ts",

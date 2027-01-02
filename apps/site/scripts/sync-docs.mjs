@@ -48,6 +48,12 @@ export const PAGES = [
     "The Node agent's REPL: run dd-agent with an .env file, its slash commands, answering approvals and questions at the prompt, and every environment variable.",
   ],
   [
+    'packages/agent-audio-native/README.md',
+    'audio-native/index',
+    'Audio for Node and Electron',
+    '@dudko.dev/agent-audio-native: microphone frames, PCM playback and echo cancellation for a Node or Electron host, as a native Node-API addon.',
+  ],
+  [
     'packages/agent-web/README.md',
     'browser/index',
     'Browser agent',

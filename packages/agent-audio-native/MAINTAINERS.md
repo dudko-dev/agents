@@ -40,29 +40,32 @@ samples with that ring and hands them on. The canceller runs on a thread of its 
 opened and closed on another, so a system that hangs holds neither `start()` (it returns at once; the
 outcome is an event) nor `stop()` (half a second at most).
 
-## Publishing (not set up; nothing here publishes)
+## Publishing
 
-The package is not in `.github/scripts/release-plan.mjs` and no workflow publishes it. What a first
-publication needs:
+The seven packages are public: `@dudko.dev/agent-audio-native` and
+`@dudko.dev/agent-audio-native-{darwin-arm64,darwin-x64,win32-x64,win32-arm64,linux-x64,linux-arm64}`.
+Their seven versions and the crate's are one number (`tests-js/load.test.ts` holds them equal).
 
-0. A Linux binary built by `tools/prebuild.mjs` on a new system asks for that system's glibc; the
-   ones to ship come from `tools/prebuild-linux.sh`, which refuses anything above glibc 2.28 (what
-   VS Code itself needs). `"private": true` in `package.json` becomes `false` - in the release pull request, not before.
-   The repository holds every public package to a docs page on the site, a row in every README's
-   family table, the docs overview, the landing page and the root README
-   (`.github/scripts/readme-family.test.mjs` names each missing piece), and the site
-   must not present a package npm does not have. That pull request adds those, and the package to
-   `release-plan.mjs` if `release.yml` is to publish it.
-1. Seven names on npm: `@dudko.dev/agent-audio-native` and
-   `@dudko.dev/agent-audio-native-{darwin-arm64,darwin-x64,win32-x64,win32-arm64,linux-x64,linux-arm64}`.
-   npm's Trusted Publishing is set per package and only on a package that exists, so the first
-   version of each is published by hand, and then each gets its Trusted Publisher (this
-   repository, the workflow file that will publish, its environment).
-2. The binaries, built on their own systems (the prebuild workflow's artifacts), in `prebuilds/`.
-3. `node tools/prepublish.mjs` - copies each binary and its notices into `npm/<target>/` and writes
-   `optionalDependencies` into `package.json` (`--check` only reports). Do not commit that change:
-   an install of the repository would ask the registry for packages made from it.
-4. `npm publish` in each `npm/<target>/` FIRST, then in the package itself - the main package
-   names the others by exact version.
+`release.yml` does not publish them, and the package stays out of
+`.github/scripts/release-plan.mjs`: that workflow builds no binaries, so it would publish the main
+package without its platform packages.
 
-The seven versions and the crate's are one number (`tests-js/load.test.ts` holds them equal).
+The first version is published by hand from the prebuild workflow's artifacts: npm's Trusted
+Publishing is set per package and only on a package that exists. Publishing later versions is not
+automated yet; they go the same way.
+
+1. Run the **VS Code audio prebuild** workflow (`.github/workflows/vscode-audio-prebuild.yml`) from
+   `main`, with macOS on. Its `audio-prebuild-*` artifacts hold the six binaries and their notices,
+   each system's in a `<platform>-<arch>/` folder: put all six folders into `prebuilds/`. The Linux
+   ones come from `tools/prebuild-linux.sh`, which refuses anything above glibc 2.28 (what VS Code
+   itself needs); a Linux binary built by `tools/prebuild.mjs` on a new system asks for that
+   system's glibc and is not one to ship.
+2. `pnpm nx build @dudko.dev/agent-audio-native`, then `node tools/prepublish.mjs`: it copies each
+   binary and its notices into `npm/<target>/` and writes `optionalDependencies` into
+   `package.json` (`--check` only reports). Do not commit that change: an install of the repository
+   would ask the registry for packages made from it.
+3. `npm publish` in each `npm/<target>/` FIRST, then in the package itself: the main package names
+   the others by exact version. Then restore `package.json`.
+
+Automating it takes a workflow that builds the binaries before it publishes, and a Trusted Publisher
+on each of the seven (this repository, that workflow's file, its environment).

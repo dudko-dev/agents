@@ -27,6 +27,7 @@ const LLMS_DETAILS = `Free and open source (MIT), by Siarhei Dudko (https://dudk
 
 - [Overview](${SITE}/docs/): which package to use.
 - [Node agent](${SITE}/docs/node/): @dudko.dev/agent, for servers and CLIs, over MCP servers.
+- [Audio for Node and Electron](${SITE}/docs/audio-native/): @dudko.dev/agent-audio-native, the microphone, the loudspeaker and echo cancellation as a native module.
 - [Browser agent](${SITE}/docs/browser/): @dudko.dev/agent-web, the same loop in a browser tab.
 - [React bindings](${SITE}/docs/react/): @dudko.dev/agent-web-react.
 - [Chat element](${SITE}/docs/element/): @dudko.dev/agent-web-element, the chat as a web component, for a page without React.
@@ -119,6 +120,7 @@ export default defineConfig({
               label: 'Search in files and chats',
               link: '/docs/node/capabilities/#searching-files-and-past-chats',
             },
+            { label: 'Audio for Node and Electron', slug: 'docs/audio-native' },
           ],
         },
         {

@@ -1,4 +1,5 @@
 import agent from '../../../../packages/agent/package.json'
+import agentAudioNative from '../../../../packages/agent-audio-native/package.json'
 import agentProtocol from '../../../../packages/agent-protocol/package.json'
 import agentStoreIndexeddb from '../../../../packages/agent-store-indexeddb/package.json'
 import agentWeb from '../../../../packages/agent-web/package.json'
@@ -130,7 +131,8 @@ export const DESCRIPTION =
 
 /**
  * The packages, with the versions in this repository (so the page cannot state a stale one): the
- * two agents, then the layers that put the agent's chat on a page.
+ * two agents, the layers that put the agent's chat on a page, then what is around them (storage,
+ * the server protocol, audio).
  */
 export const PACKAGES = [
   {
@@ -232,6 +234,16 @@ export const PACKAGES = [
       'The HTTP + SSE API between an agent backend and its chat UIs, and the storage contract, with conformance runners for a server in any language.',
     install: `npm install --save-dev ${agentProtocol.name}`,
     docs: '/docs/protocol/',
+  },
+  {
+    name: agentAudioNative.name,
+    version: agentAudioNative.version,
+    group: 'audio',
+    where: 'Node and Electron · audio',
+    summary:
+      'The microphone, the loudspeaker and echo cancellation between them, as a native module for a program with no audio API of its own.',
+    install: `npm install ${agentAudioNative.name}`,
+    docs: '/docs/audio-native/',
   },
 ] as const
 

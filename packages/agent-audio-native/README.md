@@ -1,5 +1,12 @@
 # @dudko.dev/agent-audio-native
 
+[![npm](https://img.shields.io/npm/v/@dudko.dev/agent-audio-native.svg)](https://www.npmjs.com/package/@dudko.dev/agent-audio-native)
+[![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-audio-native.svg)](https://www.npmjs.com/package/@dudko.dev/agent-audio-native)
+[![license](https://img.shields.io/npm/l/@dudko.dev/agent-audio-native.svg)](https://github.com/dudko-dev/agents/blob/main/LICENSE)
+[![last commit](https://img.shields.io/github/last-commit/dudko-dev/agents.svg?path=packages%2Fagent-audio-native)](https://github.com/dudko-dev/agents/commits/main/packages/agent-audio-native)
+
+**[agent.dudko.dev](https://agent.dudko.dev)** · [docs](https://agent.dudko.dev/docs/audio-native/) · [source](https://github.com/dudko-dev/agents/tree/main/packages/agent-audio-native)
+
 The microphone, the loudspeaker and echo cancellation between them, for a Node or Electron host -
 a native Node-API addon written in Rust.
 
@@ -14,6 +21,30 @@ npm install @dudko.dev/agent-audio-native
 
 The binary for your system comes as an optional dependency
 (`@dudko.dev/agent-audio-native-<platform>-<arch>`); nothing is compiled or downloaded at install.
+
+<!-- family -->
+## The family
+
+One planning loop: two agents, the layers that put its chat on a page, the storage and server
+contract behind them, and a native audio module for a desktop host. Every package has its page at
+[agent.dudko.dev/docs](https://agent.dudko.dev/docs/). The
+[live demo](https://agent.dudko.dev/demo/) and the [app](https://agent.dudko.dev/app/) are built
+on them.
+
+| Package | What it is |
+| --- | --- |
+| [`@dudko.dev/agent`](https://agent.dudko.dev/docs/node/) | The agent in Node: stdio and HTTP MCP servers, OAuth 2.1, a REPL CLI, persistence and resume |
+| [`@dudko.dev/agent-web`](https://agent.dudko.dev/docs/browser/) | The same agent in a browser tab, with no backend: your own key or a local WebGPU model |
+| [`@dudko.dev/agent-web-ui`](https://agent.dudko.dev/docs/ui/) | Its chat with no framework: the state, a controller, labels in 33 languages, Markdown |
+| [`@dudko.dev/agent-web-react`](https://agent.dudko.dev/docs/react/) | React: the `useAgent` hook and a ready chat panel |
+| [`@dudko.dev/agent-web-element`](https://agent.dudko.dev/docs/element/) | `<dd-agent-chat>`: the whole chat as a web component, for a page on any stack |
+| [`@dudko.dev/agent-web-vue`](https://agent.dudko.dev/docs/vue/) | Vue 3: the `useAgent()` composable |
+| [`@dudko.dev/agent-web-angular`](https://agent.dudko.dev/docs/angular/) | Angular: `injectAgent()`, the chat state as signals |
+| [`@dudko.dev/agent-web-svelte`](https://agent.dudko.dev/docs/svelte/) | Svelte 4 and 5: `createAgent()`, the chat state as a store |
+| [`@dudko.dev/agent-store-indexeddb`](https://agent.dudko.dev/docs/store-indexeddb/) | The agent's storage in a browser: chats, runs, files and settings in one IndexedDB database |
+| [`@dudko.dev/agent-protocol`](https://agent.dudko.dev/docs/protocol/) | The HTTP + SSE API of an agent backend and the storage contract, with conformance runners |
+| **[`@dudko.dev/agent-audio-native`](https://agent.dudko.dev/docs/audio-native/)** (this package) | Microphone, loudspeaker and echo cancellation for a Node or Electron host: a native module |
+<!-- /family -->
 
 ## Supported systems
 

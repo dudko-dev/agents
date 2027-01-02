@@ -14,6 +14,7 @@ and the synthesizer writes the answer.
 | You are building | Start with | It gives you |
 | --- | --- | --- |
 | A server, a job or a CLI in Node | [`@dudko.dev/agent`](/docs/node/) | stdio and HTTP MCP servers, OAuth 2.1, a REPL CLI, persistence and resume, OpenTelemetry, a safe fetch, [session memory](/docs/node/capabilities/#session-memory), a [SQLite store](/docs/node/capabilities/#storing-chats-and-files-the-sqlite-store), [chat and file search](/docs/node/capabilities/#searching-files-and-past-chats) |
+| Sound in a Node or Electron program that has no audio API of its own | [`@dudko.dev/agent-audio-native`](/docs/audio-native/) | the microphone as 16 kHz mono frames, PCM playback, echo cancellation and noise suppression, as a native module |
 | An agent inside a web page, with no backend | [`@dudko.dev/agent-web`](/docs/browser/) | bring-your-own-key cloud models or local WebGPU models, an encrypted key vault, HTTP MCP, a virtual file system |
 | A React app | [`@dudko.dev/agent-web-react`](/docs/react/) | the `useAgent` hook, a provider and a drop-in chat over the browser agent |
 | A Vue 3 app | [`@dudko.dev/agent-web-vue`](/docs/vue/) | the `useAgent()` composable: the chat as Vue state, tied to your component |
@@ -40,7 +41,7 @@ Not a library, but the same agent where you work:
 
 The Node and the browser agent are siblings, not layers: neither depends on the other. They keep
 the same config field names, event names and semantics, so what you learn in one applies to the
-other. The other packages are layers over the browser agent and have no agent logic of their own:
+other. The chat packages are layers over the browser agent and have no agent logic of their own:
 `agent-web-ui` holds what the chat shows, worked out with no framework, and the React, Vue,
 Angular and Svelte packages and the web component are built on it.
 
@@ -60,6 +61,7 @@ npm install @dudko.dev/agent-web-angular @dudko.dev/agent-web     # Angular
 npm install @dudko.dev/agent-web-svelte @dudko.dev/agent-web      # Svelte
 npm install @dudko.dev/agent-web-element @dudko.dev/agent-web     # a web component
 npm install @dudko.dev/agent-store-indexeddb                      # storage in the browser
+npm install @dudko.dev/agent-audio-native                         # microphone and speaker in Node
 ```
 
 ```bash
@@ -99,6 +101,6 @@ Model providers are optional peer dependencies: install only the ones you use, f
 
 The agent and chat packages on npm are at 1.x and follow semantic versioning: a breaking change to
 a public API comes with a new major version. `@dudko.dev/agent-store-indexeddb`,
-`@dudko.dev/agent-protocol`, the Dart packages and the Rust crate are at 0.x: their public API may
-still change. All of them are MIT licensed and developed in one repository,
-[`dudko-dev/agents`](https://github.com/dudko-dev/agents).
+`@dudko.dev/agent-protocol`, `@dudko.dev/agent-audio-native`, the Dart packages and the Rust crate
+are at 0.x: their public API may still change. All of them are MIT licensed and developed in one
+repository, [`dudko-dev/agents`](https://github.com/dudko-dev/agents).

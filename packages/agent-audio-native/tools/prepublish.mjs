@@ -4,6 +4,7 @@
 //   node tools/prepublish.mjs            copy prebuilds/<target>/* into npm/<target>/, and write
 //                                        optionalDependencies into package.json
 //   node tools/prepublish.mjs --check    say what is there and what is missing; change nothing
+//   node tools/prepublish.mjs --verify   fail unless the step above was done (`prepublishOnly`)
 //
 // The optional dependencies are not kept in package.json: an install of the repository would ask
 // the registry for packages that are made from it.
@@ -15,6 +16,16 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const check = process.argv.includes('--check')
 const main = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))
 const targets = readdirSync(path.join(root, 'npm')).sort()
+
+if (process.argv.includes('--verify')) {
+  const named = main.optionalDependencies ?? {}
+  const absent = targets.filter((target) => named[`${main.name}-${target}`] !== main.version)
+  if (absent.length)
+    throw new Error(
+      `package.json does not name the binaries of ${absent.join(', ')}: run tools/prepublish.mjs first.`,
+    )
+  process.exit(0)
+}
 
 const ready = []
 const missing = []
