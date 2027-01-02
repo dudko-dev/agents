@@ -200,7 +200,7 @@ export const google: ProviderDef = {
   // `batchEmbedContents` (its preflight answers the page's origin with `content-type,
   // x-goog-api-key`, checked with curl 2026-11-29). 768 dimensions: both models are trained so a
   // shorter vector keeps the meaning (Matryoshka; 768 is one of the sizes Google recommends) - a
-  // quarter of 3,072 on the device. Prices from the Gemini API's pricing, read 2026-11-29.
+  // quarter of 3,072 on the device.
   embeddings: {
     is: (m) => m.embedding === true && /^gemini-embedding-/.test(m.id),
     // A released model before a preview; then the cheaper (001) before the newer.
@@ -213,8 +213,6 @@ export const google: ProviderDef = {
       id === 'gemini-embedding-001'
         ? { google: { taskType: purpose === 'query' ? 'RETRIEVAL_QUERY' : 'RETRIEVAL_DOCUMENT' } }
         : undefined,
-    price: (id) =>
-      id === 'gemini-embedding-001' ? 0.15 : /^gemini-embedding-2/.test(id) ? 0.2 : undefined,
     build: async (modelId, credential) => {
       const { createGoogleGenerativeAI } = await import('@ai-sdk/google')
       return createGoogleGenerativeAI({

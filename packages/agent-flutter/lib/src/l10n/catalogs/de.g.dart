@@ -778,6 +778,8 @@ const Map<String, Object> catalogDe = {
   'voice.lead':
       'Der Assistent hört zu, antwortet laut und hört wieder zu. Das Gesagte bleibt als Text im Chat; der Ton wird nicht gespeichert.',
   'voice.ways': 'Art des Gesprächs',
+  'voice.duplexBilling':
+      'Jede verbundene Minute wird berechnet, auch Stille: deutlich teurer als ein gewöhnliches Live-Gespräch.',
   'voice.endsBoth': 'Es endet von selbst {silence} oder {time}.',
   'voice.endsOne': 'Es endet von selbst {when}.',
   'voice.afterSilence': {

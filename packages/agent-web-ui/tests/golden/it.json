@@ -1223,6 +1223,7 @@
  "voice.title": "Conversazione vocale",
  "voice.lead": "L’assistente ascolta, risponde ad alta voce e torna ad ascoltare. Quello che si dice resta nella chat come testo; l’audio non viene salvato.",
  "voice.ways": "Come parlare",
+ "voice.duplexBilling": "Si paga ogni minuto di connessione, anche il silenzio: costa molto più di una normale conversazione dal vivo.",
  "voice.endsBoth([\"Ab «1» x\",\"x\"])": "Si chiude da sola Ab «1» x o x.",
  "voice.endsOne([\"Ab «1» x\"])": "Si chiude da sola Ab «1» x.",
  "voice.afterSilence([0])": "dopo ⟦it: 0⟧ minuti di silenzio",

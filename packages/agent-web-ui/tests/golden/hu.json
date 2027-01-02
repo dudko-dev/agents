@@ -1223,6 +1223,7 @@
  "voice.title": "Hangbeszélgetés",
  "voice.lead": "Az asszisztens hallgat, hangosan válaszol, majd újra hallgat. Az elhangzottak szövegként a csevegésben maradnak; a hang nem kerül mentésre.",
  "voice.ways": "A beszélgetés módja",
+ "voice.duplexBilling": "A kapcsolat minden percét számlázzák, a csendet is: jóval drágább, mint egy szokásos élő beszélgetés.",
  "voice.endsBoth([\"Ab «1» x\",\"x\"])": "Magától véget ér Ab «1» x vagy x.",
  "voice.endsOne([\"Ab «1» x\"])": "Magától véget ér Ab «1» x.",
  "voice.afterSilence([0])": "⟦hu: 0⟧ perc csend után",

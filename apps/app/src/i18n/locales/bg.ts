@@ -424,14 +424,12 @@ const bg: Catalog = {
   'search.costGoogle':
     'Всяко търсене е кратко извикване на Gemini с Google Search. Безплатният план на Google позволява около 20 търсения на ден за модел и ключ; някои модели и по-новите акаунти нямат безплатни търсения.',
   'search.costAnthropic':
-    'Anthropic таксува 10 USD за 1000 търсения. Администратор на акаунта може да изключи търсенето в мрежата.',
-  'search.costOpenai':
-    'OpenAI таксува 10 USD за 1000 търсения с разсъждаващ модел и 25 USD без такъв.',
+    'Anthropic таксува всяко търсене. Администратор на акаунта може да изключи търсенето в мрежата.',
+  'search.costOpenai': 'OpenAI таксува всяко търсене.',
   'search.costOpenrouter':
-    'OpenRouter таксува всяко търсене от кредитите ви (около 0,007 USD с търсенето Exa), също и с безплатен модел.',
-  'search.costKimi': 'Moonshot AI таксува 0,005 USD за търсене.',
-  'search.costQwen':
-    'Model Studio таксува всяко търсене: 10 USD за 1000 в Сингапур, около 0,57 USD за 1000 в Пекин.',
+    'OpenRouter таксува всяко търсене от кредитите ви, също и с безплатен модел.',
+  'search.costKimi': 'Moonshot AI таксува всяко търсене.',
+  'search.costQwen': 'Model Studio таксува всяко търсене.',
   'search.tokens':
     'Токените на модела за търсене са отгоре; те се отчитат в разхода на отговора, таксите за търсене - не.',
   'search.failed':
@@ -451,7 +449,7 @@ const bg: Catalog = {
   'voice.sttModel': 'Модел за реч към текст',
   'voice.sttSound':
     'Звукът отива към {provider} с вашия ключ, само когато използвате микрофона или прикачвате запис. Това, което чува микрофонът, не се пази на това устройство.',
-  'voice.sttCostOpenai': 'OpenAI таксува по минута аудио: около $0.0045 (gpt-transcribe).',
+  'voice.sttCostOpenai': 'OpenAI таксува по минута аудио.',
   'voice.sttCostGoogle':
     'Google таксува аудиото като входни токени на модела (около 25 в секунда); безплатният ключ има дневен лимит.',
   'voice.sttCostOpenrouter':
@@ -488,13 +486,10 @@ const bg: Catalog = {
     'Текстът на отговора минава през вашия Cloudflare AI Gateway всеки път, когато натиснете „Слушай“.',
   'voice.sttSoundGateway':
     'Звукът минава през вашия Cloudflare AI Gateway, само когато използвате микрофона или прикачвате запис. Това, което чува микрофонът, не се пази на това устройство.',
-  'voice.sttCostCloudflare':
-    'Workers AI таксува на минута аудио: около $0.0005 (whisper-large-v3-turbo).',
-  'voice.ttsCostCloudflare':
-    'Workers AI таксува прочетения текст: $0.015 (aura-1) или $0.030 (aura-2) за хиляда знака.',
+  'voice.sttCostCloudflare': 'Workers AI таксува на минута аудио.',
+  'voice.ttsCostCloudflare': 'Workers AI таксува прочетения текст.',
   'voice.ttsModel': 'Модел за текст към реч',
-  'voice.ttsCostOpenai':
-    'OpenAI таксува прочетения текст: около $0.015 на минута (gpt-4o-mini-tts), $15 за милион знака (tts-1).',
+  'voice.ttsCostOpenai': 'OpenAI таксува прочетения текст.',
   'voice.ttsCostGoogle':
     'Google таксува речта като изходни токени на модела; безплатният ключ има дневен лимит.',
   'voice.voice': 'Глас',
@@ -528,8 +523,7 @@ const bg: Catalog = {
   'talk.way': 'Как да говорите',
   'talk.wayLive': 'Поточен режим на Google AI',
   'talk.wayChain': 'Разпознаване и прочитане',
-  'talk.price': 'Около {price} на минута',
-  'talk.priceUnder': 'Под {price} на минута',
+  'talk.billed': 'Таксува се от доставчика',
   'talk.soundLive': 'Звукът се предава към Google AI с вашия ключ и Google отговаря на глас.',
   'talk.soundSent': 'Звукът се изпраща към {provider} с вашия ключ, за да бъде записан като текст.',
   'talk.soundServer':
@@ -1207,7 +1201,8 @@ const bg: Catalog = {
   'ks.semSwitch': 'Превключване и ново изпращане',
   'ks.semCost':
     'За изпращане на това, което индексът съдържа сега: около {tokens} токена, около {cost} по ценоразписа на доставчика.',
-  'ks.semCostUnknown': 'За изпращане на това, което индексът съдържа сега: около {tokens} токена.',
+  'ks.semCostUnknown':
+    'За изпращане на това, което индексът съдържа сега: около {tokens} токена, таксуват се от доставчика.',
   'ks.semProgress': 'Части от индекса с вектори: {embedded} от {chunks}.',
   'ks.semStarting': 'Започва, когато е отворен чат.',
   'ks.semBuilding': 'Създават се вектори, по няколко части…',

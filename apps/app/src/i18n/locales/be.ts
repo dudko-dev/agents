@@ -430,14 +430,12 @@ const be: Catalog = {
   'search.costGoogle':
     'Кожны пошук - гэта кароткі выклік Gemini з Google Search. Бясплатны тарыф Google дазваляе каля 20 пошукаў у дзень на мадэль і ключ; у некаторых мадэляў і новых акаўнтаў бясплатных пошукаў няма.',
   'search.costAnthropic':
-    'Anthropic бярэ 10 USD за 1000 пошукаў. Адміністратар акаўнта можа адключыць пошук у інтэрнэце.',
-  'search.costOpenai':
-    'OpenAI бярэ 10 USD за 1000 пошукаў з мадэллю, якая разважае, і 25 USD - без яе.',
+    'Anthropic бярэ плату за кожны пошук. Адміністратар акаўнта можа адключыць пошук у інтэрнэце.',
+  'search.costOpenai': 'OpenAI бярэ плату за кожны пошук.',
   'search.costOpenrouter':
-    'OpenRouter спісвае кожны пошук з вашых крэдытаў (каля 0,007 USD з пошукам Exa), нават з бясплатнай мадэллю.',
-  'search.costKimi': 'Moonshot AI бярэ 0,005 USD за пошук.',
-  'search.costQwen':
-    'Model Studio бярэ плату за кожны пошук: 10 USD за 1000 у Сінгапуры, каля 0,57 USD за 1000 у Пекіне.',
+    'OpenRouter спісвае кожны пошук з вашых крэдытаў, нават з бясплатнай мадэллю.',
+  'search.costKimi': 'Moonshot AI бярэ плату за кожны пошук.',
+  'search.costQwen': 'Model Studio бярэ плату за кожны пошук.',
   'search.tokens':
     'Токены пошукавай мадэлі ідуць зверху; яны ўлічваюцца ў выдатках адказу, плата за пошукі - не.',
   'search.failed': 'Пошук у інтэрнэце не адбыўся ({model}). {reason} Адказ працягнуўся без яго.',
@@ -456,7 +454,7 @@ const be: Catalog = {
   'voice.sttModel': 'Мадэль маўлення ў тэкст',
   'voice.sttSound':
     'Гук ідзе ў {provider} з вашым ключом, толькі калі вы карыстаецеся мікрафонам або далучаеце запіс. Тое, што чуе мікрафон, на прыладзе не захоўваецца.',
-  'voice.sttCostOpenai': 'OpenAI бярэ плату за хвіліну аўдыя: каля $0.0045 (gpt-transcribe).',
+  'voice.sttCostOpenai': 'OpenAI бярэ плату за хвіліну аўдыё.',
   'voice.sttCostGoogle':
     'Google лічыць аўдыя як уваходныя токены мадэлі (каля 25 у секунду); у бясплатнага ключа ёсць дзённы ліміт.',
   'voice.sttCostOpenrouter':
@@ -493,13 +491,10 @@ const be: Catalog = {
     'Тэкст адказу ідзе праз ваш Cloudflare AI Gateway кожны раз, калі вы націскаеце «Слухаць».',
   'voice.sttSoundGateway':
     'Гук ідзе праз ваш Cloudflare AI Gateway, толькі калі вы карыстаецеся мікрафонам або далучаеце запіс. Тое, што чуе мікрафон, на прыладзе не захоўваецца.',
-  'voice.sttCostCloudflare':
-    'Workers AI бярэ плату за хвіліну аўдыё: каля $0.0005 (whisper-large-v3-turbo).',
-  'voice.ttsCostCloudflare':
-    'Workers AI бярэ плату за прачытаны тэкст: $0.015 (aura-1) або $0.030 (aura-2) за тысячу сімвалаў.',
+  'voice.sttCostCloudflare': 'Workers AI бярэ плату за хвіліну аўдыё.',
+  'voice.ttsCostCloudflare': 'Workers AI бярэ плату за прачытаны тэкст.',
   'voice.ttsModel': 'Мадэль тэксту ў маўленне',
-  'voice.ttsCostOpenai':
-    'OpenAI бярэ плату за прачытаны тэкст: каля $0.015 за хвіліну (gpt-4o-mini-tts), $15 за мільён знакаў (tts-1).',
+  'voice.ttsCostOpenai': 'OpenAI бярэ плату за прачытаны тэкст.',
   'voice.ttsCostGoogle':
     'Google лічыць маўленне як выхадныя токены мадэлі; у бясплатнага ключа ёсць дзённы ліміт.',
   'voice.voice': 'Голас',
@@ -532,8 +527,7 @@ const be: Catalog = {
   'talk.way': 'Як размаўляць',
   'talk.wayLive': 'Струменевы рэжым Google AI',
   'talk.wayChain': 'Распазнаванне і агучванне',
-  'talk.price': 'Каля {price} за хвіліну',
-  'talk.priceUnder': 'Менш за {price} за хвіліну',
+  'talk.billed': 'Плату бярэ пастаўшчык',
   'talk.soundLive': 'Гук перадаецца ў Google AI з вашым ключом, і Google адказвае ўголас.',
   'talk.soundSent': 'Гук адпраўляецца ў {provider} з вашым ключом, каб запісаць яго тэкстам.',
   'talk.soundServer': 'Гук адпраўляецца на ваш сервер, {provider}, каб запісаць яго тэкстам.',
@@ -1199,7 +1193,8 @@ const be: Catalog = {
   'ks.semSwitch': 'Перайсці і адправіць зноў',
   'ks.semCost':
     'Каб адправіць тое, што ёсць у індэксе цяпер: каля {tokens} токенаў, каля {cost} па прайсе правайдара.',
-  'ks.semCostUnknown': 'Каб адправіць тое, што ёсць у індэксе цяпер: каля {tokens} токенаў.',
+  'ks.semCostUnknown':
+    'Каб адправіць тое, што ёсць у індэксе цяпер: каля {tokens} токенаў, плату бярэ пастаўшчык.',
   'ks.semProgress': 'Часткі індэкса з вектарамі: {embedded} з {chunks}.',
   'ks.semStarting': 'Пачнецца, калі адкрыты чат.',
   'ks.semBuilding': 'Робяцца вектары, па некалькі частак…',

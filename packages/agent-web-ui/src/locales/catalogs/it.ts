@@ -792,6 +792,8 @@ export const catalog: AgentLabelCatalog = {
   'voice.lead':
     'L’assistente ascolta, risponde ad alta voce e torna ad ascoltare. Quello che si dice resta nella chat come testo; l’audio non viene salvato.',
   'voice.ways': 'Come parlare',
+  'voice.duplexBilling':
+    'Si paga ogni minuto di connessione, anche il silenzio: costa molto più di una normale conversazione dal vivo.',
   'voice.endsBoth': 'Si chiude da sola {silence} o {time}.',
   'voice.endsOne': 'Si chiude da sola {when}.',
   'voice.afterSilence': {

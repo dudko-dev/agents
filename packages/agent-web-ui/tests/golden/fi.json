@@ -1223,6 +1223,7 @@
  "voice.title": "Puhekeskustelu",
  "voice.lead": "Avustaja kuuntelee, vastaa ääneen ja kuuntelee taas. Puhe jää keskusteluun tekstinä; ääntä ei tallenneta.",
  "voice.ways": "Puhetapa",
+ "voice.duplexBilling": "Jokainen yhteysminuutti laskutetaan, myös hiljaisuus: se maksaa paljon enemmän kuin tavallinen live-keskustelu.",
  "voice.endsBoth([\"Ab «1» x\",\"x\"])": "Se päättyy itsestään Ab «1» x tai x.",
  "voice.endsOne([\"Ab «1» x\"])": "Se päättyy itsestään Ab «1» x.",
  "voice.afterSilence([0])": "⟦fi: 0⟧ minuutin hiljaisuuden jälkeen",

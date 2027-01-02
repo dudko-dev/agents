@@ -758,6 +758,8 @@ export const catalog: AgentLabelCatalog = {
   'voice.lead':
     'Az asszisztens hallgat, hangosan válaszol, majd újra hallgat. Az elhangzottak szövegként a csevegésben maradnak; a hang nem kerül mentésre.',
   'voice.ways': 'A beszélgetés módja',
+  'voice.duplexBilling':
+    'A kapcsolat minden percét számlázzák, a csendet is: jóval drágább, mint egy szokásos élő beszélgetés.',
   'voice.endsBoth': 'Magától véget ér {silence} vagy {time}.',
   'voice.endsOne': 'Magától véget ér {when}.',
   'voice.afterSilence': {

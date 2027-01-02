@@ -424,14 +424,12 @@ const hu: Catalog = {
   'search.costGoogle':
     'Minden keresés egy rövid Gemini-hívás a Google Search-csel. A Google ingyenes szintje modellenként és kulcsonként napi körülbelül 20 keresést enged; egyes modelleknél és az újabb fiókoknál nincs ingyenes keresés.',
   'search.costAnthropic':
-    'Az Anthropic 1000 keresésért 10 USD-t számláz. A fiók rendszergazdája kikapcsolhatja a webes keresést.',
-  'search.costOpenai':
-    'Az OpenAI 1000 keresésért 10 USD-t számláz érvelő modellel, 25 USD-t anélkül.',
+    'Az Anthropic minden keresést kiszámláz. A fiók rendszergazdája kikapcsolhatja a webes keresést.',
+  'search.costOpenai': 'Az OpenAI minden keresést kiszámláz.',
   'search.costOpenrouter':
-    'Az OpenRouter minden keresést a kreditjeiből von le (az Exa-kereséssel kb. 0,007 USD), ingyenes modellel is.',
-  'search.costKimi': 'A Moonshot AI keresésenként 0,005 USD-t számláz.',
-  'search.costQwen':
-    'A Model Studio minden keresést kiszámláz: Szingapúrban 1000 keresésért 10 USD-t, Pekingben körülbelül 0,57 USD-t.',
+    'Az OpenRouter minden keresést a kreditjeiből von le, ingyenes modellel is.',
+  'search.costKimi': 'A Moonshot AI minden keresést kiszámláz.',
+  'search.costQwen': 'A Model Studio minden keresést kiszámláz.',
   'search.tokens':
     'A kereső modell tokenjei ezen felül jönnek; ezek beleszámítanak a válasz fogyasztásába, a keresési díjak nem.',
   'search.failed':
@@ -451,7 +449,7 @@ const hu: Catalog = {
   'voice.sttModel': 'Beszédfelismerő modell',
   'voice.sttSound':
     'A hang az Ön kulcsával a(z) {provider} felé megy, csak amikor a mikrofont használja, vagy felvételt csatol. Amit a mikrofon hall, nem marad meg ezen az eszközön.',
-  'voice.sttCostOpenai': 'Az OpenAI a hang perce szerint számláz: kb. $0.0045 (gpt-transcribe).',
+  'voice.sttCostOpenai': 'Az OpenAI a hang perce szerint számláz.',
   'voice.sttCostGoogle':
     'A Google a hangot a modell bemeneti tokenjeiként számlázza (kb. 25 másodpercenként); az ingyenes kulcsnak napi korlátja van.',
   'voice.sttCostOpenrouter':
@@ -488,13 +486,10 @@ const hu: Catalog = {
     'A válasz szövege az Ön Cloudflare AI Gatewayén megy át minden alkalommal, amikor a Meghallgatásra nyom.',
   'voice.sttSoundGateway':
     'A hang az Ön Cloudflare AI Gatewayén megy át, csak amikor a mikrofont használja, vagy felvételt csatol. Amit a mikrofon hall, nem marad meg ezen az eszközön.',
-  'voice.sttCostCloudflare':
-    'A Workers AI a hanganyag percei után számláz: körülbelül $0.0005 (whisper-large-v3-turbo).',
-  'voice.ttsCostCloudflare':
-    'A Workers AI a felolvasott szöveg után számláz: $0.015 (aura-1) vagy $0.030 (aura-2) ezer karakterenként.',
+  'voice.sttCostCloudflare': 'A Workers AI a hanganyag percei után számláz.',
+  'voice.ttsCostCloudflare': 'A Workers AI a felolvasott szöveg után számláz.',
   'voice.ttsModel': 'Felolvasó modell',
-  'voice.ttsCostOpenai':
-    'Az OpenAI a felolvasott szöveg után számláz: kb. $0.015 percenként (gpt-4o-mini-tts), $15 millió karakterenként (tts-1).',
+  'voice.ttsCostOpenai': 'Az OpenAI a felolvasott szöveg után számláz.',
   'voice.ttsCostGoogle':
     'A Google a beszédet a modell kimeneti tokenjeiként számlázza; az ingyenes kulcsnak napi korlátja van.',
   'voice.voice': 'Hang',
@@ -528,8 +523,7 @@ const hu: Catalog = {
   'talk.way': 'A beszéd módja',
   'talk.wayLive': 'Google AI élő közvetítés',
   'talk.wayChain': 'Felismerés és felolvasás',
-  'talk.price': 'Percenként körülbelül {price}',
-  'talk.priceUnder': 'Percenként kevesebb mint {price}',
+  'talk.billed': 'A szolgáltató számlázza',
   'talk.soundLive': 'A hang az Ön kulcsával a Google AI-hoz kerül, és a Google hangosan válaszol.',
   'talk.soundSent':
     'A hang az Ön kulcsával a(z) {provider} szolgáltatáshoz kerül, hogy szöveggé írja.',
@@ -1216,7 +1210,8 @@ const hu: Catalog = {
   'ks.semSwitch': 'Váltás és újraküldés',
   'ks.semCost':
     'Az index jelenlegi tartalmának elküldése: kb. {tokens} token, kb. {cost} a szolgáltató listaárán.',
-  'ks.semCostUnknown': 'Az index jelenlegi tartalmának elküldése: kb. {tokens} token.',
+  'ks.semCostUnknown':
+    'Az index jelenlegi tartalmának elküldése: kb. {tokens} token, a szolgáltató számlázza.',
   'ks.semProgress': 'Az index vektorral rendelkező részei: {embedded} / {chunks}.',
   'ks.semStarting': 'Akkor indul, amikor nyitva van egy csevegés.',
   'ks.semBuilding': 'Vektorok készülnek, egyszerre néhány rész…',

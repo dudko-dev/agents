@@ -422,13 +422,12 @@ const nb: Catalog = {
   'search.costGoogle':
     'Hvert søk er et kort Gemini-kall med Google Search. Googles gratisnivå tillater rundt 20 søk om dagen per modell og nøkkel; noen modeller, og nyere kontoer, har ingen gratis søk.',
   'search.costAnthropic':
-    'Anthropic tar 10 USD per 1 000 søk. En administrator for kontoen kan slå av nettsøk.',
-  'search.costOpenai': 'OpenAI tar 10 USD per 1 000 søk med en resonnerende modell, 25 USD uten.',
+    'Anthropic tar betalt for hvert søk. En administrator for kontoen kan slå av nettsøk.',
+  'search.costOpenai': 'OpenAI tar betalt for hvert søk.',
   'search.costOpenrouter':
-    'OpenRouter trekker hvert søk fra kredittene dine (rundt 0,007 USD med Exa-søk), også med en gratis modell.',
-  'search.costKimi': 'Moonshot AI tar 0,005 USD per søk.',
-  'search.costQwen':
-    'Model Studio tar betalt for hvert søk: 10 USD per 1 000 i Singapore, rundt 0,57 USD per 1 000 i Beijing.',
+    'OpenRouter trekker hvert søk fra kredittene dine, også med en gratis modell.',
+  'search.costKimi': 'Moonshot AI tar betalt for hvert søk.',
+  'search.costQwen': 'Model Studio tar betalt for hvert søk.',
   'search.tokens':
     'Søkemodellens tokens kommer i tillegg; de telles med i svarets forbruk, gebyrene per søk gjør ikke.',
   'search.failed': 'Nettsøket ble ikke kjørt ({model}). {reason} Svaret fortsatte uten det.',
@@ -446,7 +445,7 @@ const nb: Catalog = {
   'voice.sttModel': 'Tale-til-tekst-modell',
   'voice.sttSound':
     'Lyden går til {provider} med nøkkelen din, bare når du bruker mikrofonen eller legger ved et opptak. Det mikrofonen hører, lagres ikke på enheten.',
-  'voice.sttCostOpenai': 'OpenAI tar betalt per minutt lyd: omtrent $0.0045 (gpt-transcribe).',
+  'voice.sttCostOpenai': 'OpenAI tar betalt per minutt lyd.',
   'voice.sttCostGoogle':
     'Google tar betalt for lyden som inndata-tokens til modellen (omtrent 25 i sekundet); en gratisnøkkel har en daglig grense.',
   'voice.sttCostOpenrouter':
@@ -482,13 +481,10 @@ const nb: Catalog = {
     'Svarteksten går gjennom din Cloudflare AI Gateway hver gang du trykker Lytt.',
   'voice.sttSoundGateway':
     'Lyden går gjennom din Cloudflare AI Gateway, bare når du bruker mikrofonen eller legger ved et opptak. Det mikrofonen hører, lagres ikke på enheten.',
-  'voice.sttCostCloudflare':
-    'Workers AI tar betalt per minutt lyd: omtrent $0.0005 (whisper-large-v3-turbo).',
-  'voice.ttsCostCloudflare':
-    'Workers AI tar betalt etter teksten som leses: $0.015 (aura-1) eller $0.030 (aura-2) per tusen tegn.',
+  'voice.sttCostCloudflare': 'Workers AI tar betalt per minutt lyd.',
+  'voice.ttsCostCloudflare': 'Workers AI tar betalt etter teksten som leses.',
   'voice.ttsModel': 'Tekst-til-tale-modell',
-  'voice.ttsCostOpenai':
-    'OpenAI tar betalt for teksten som leses: omtrent $0.015 per minutt (gpt-4o-mini-tts), $15 per million tegn (tts-1).',
+  'voice.ttsCostOpenai': 'OpenAI tar betalt for teksten som leses.',
   'voice.ttsCostGoogle':
     'Google tar betalt for talen som utdata-tokens fra modellen; en gratisnøkkel har en daglig grense.',
   'voice.voice': 'Stemme',
@@ -522,8 +518,7 @@ const nb: Catalog = {
   'talk.way': 'Slik snakker du',
   'talk.wayLive': 'Google AI-strømming',
   'talk.wayChain': 'Gjenkjenning og opplesing',
-  'talk.price': 'Omtrent {price} per minutt',
-  'talk.priceUnder': 'Under {price} per minutt',
+  'talk.billed': 'Belastes av leverandøren',
   'talk.soundLive': 'Lyden strømmes til Google AI med din nøkkel, og Google svarer høyt.',
   'talk.soundSent': 'Lyden sendes til {provider} med din nøkkel for å bli skrevet ut som tekst.',
   'talk.soundServer': 'Lyden sendes til serveren din, {provider}, for å bli skrevet ut som tekst.',
@@ -1197,7 +1192,8 @@ const nb: Catalog = {
   'ks.semSwitch': 'Bytt og send på nytt',
   'ks.semCost':
     'Å sende for det indeksen har nå: omtrent {tokens} tokens, omtrent {cost} til leverandørens listepris.',
-  'ks.semCostUnknown': 'Å sende for det indeksen har nå: omtrent {tokens} tokens.',
+  'ks.semCostUnknown':
+    'Å sende for det indeksen har nå: omtrent {tokens} tokens, som leverandøren belaster.',
   'ks.semProgress': 'Deler av indeksen med vektorer: {embedded} av {chunks}.',
   'ks.semStarting': 'Starter når en chat er åpen.',
   'ks.semBuilding': 'Lager vektorer, noen deler om gangen…',

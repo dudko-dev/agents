@@ -414,14 +414,12 @@ const ht: Catalog = {
   'search.costGoogle':
     'Chak rechèch se yon ti apèl Gemini avèk Google Search. Nivo gratis Google la pèmèt anviwon 20 rechèch pa jou pou chak modèl ak kle; gen kèk modèl, ak kont ki pi nouvo, ki pa gen rechèch gratis.',
   'search.costAnthropic':
-    'Anthropic fè peye 10 USD pou 1 000 rechèch. Yon administratè kont lan ka fèmen rechèch sou entènèt.',
-  'search.costOpenai':
-    'OpenAI fè peye 10 USD pou 1 000 rechèch avèk yon modèl ki rezone, 25 USD san li.',
+    'Anthropic fè peye chak rechèch. Yon administratè kont lan ka fèmen rechèch sou entènèt.',
+  'search.costOpenai': 'OpenAI fè peye chak rechèch.',
   'search.costOpenrouter':
-    'OpenRouter retire chak rechèch nan kredi ou (anviwon 0,007 USD avèk rechèch Exa), menm avèk yon modèl gratis.',
-  'search.costKimi': 'Moonshot AI fè peye 0,005 USD pou chak rechèch.',
-  'search.costQwen':
-    'Model Studio fè peye chak rechèch: 10 USD pou 1 000 nan Singapou, anviwon 0,57 USD pou 1 000 nan Beijing.',
+    'OpenRouter retire chak rechèch nan kredi ou, menm avèk yon modèl gratis.',
+  'search.costKimi': 'Moonshot AI fè peye chak rechèch.',
+  'search.costQwen': 'Model Studio fè peye chak rechèch.',
   'search.tokens':
     'Token modèl rechèch la vin anplis; yo konte nan konsomasyon repons lan, frè pou chak rechèch yo pa konte.',
   'search.failed':
@@ -440,7 +438,7 @@ const ht: Catalog = {
   'voice.sttModel': 'Modèl vwa an tèks',
   'voice.sttSound':
     'Son an ale kay {provider} ak kle ou, sèlman lè ou sèvi ak mikwofòn nan oswa ou tache yon anrejistreman. Sa mikwofòn nan tande pa rete sou aparèy sa a.',
-  'voice.sttCostOpenai': 'OpenAI fè peye pa minit odyo: anviwon $0.0045 (gpt-transcribe).',
+  'voice.sttCostOpenai': 'OpenAI fè peye pa minit odyo.',
   'voice.sttCostGoogle':
     'Google fè peye odyo a kòm token antre modèl la (anviwon 25 pa segonn); yon kle gratis gen yon limit chak jou.',
   'voice.sttCostOpenrouter':
@@ -474,13 +472,10 @@ const ht: Catalog = {
     'Tèks repons lan pase nan Cloudflare AI Gateway ou chak fwa ou peze Koute.',
   'voice.sttSoundGateway':
     'Son an pase nan Cloudflare AI Gateway ou, sèlman lè ou sèvi ak mikwofòn nan oswa ou tache yon anrejistreman. Sa mikwofòn nan tande pa rete sou aparèy sa a.',
-  'voice.sttCostCloudflare':
-    'Workers AI fè w peye pa minit odyo: anviwon $0.0005 (whisper-large-v3-turbo).',
-  'voice.ttsCostCloudflare':
-    'Workers AI fè w peye dapre tèks li li: $0.015 (aura-1) oswa $0.030 (aura-2) pou chak mil karaktè.',
+  'voice.sttCostCloudflare': 'Workers AI fè w peye pa minit odyo.',
+  'voice.ttsCostCloudflare': 'Workers AI fè w peye dapre tèks li li.',
   'voice.ttsModel': 'Modèl tèks an vwa',
-  'voice.ttsCostOpenai':
-    'OpenAI fè peye pou tèks ki li a: anviwon $0.015 pa minit (gpt-4o-mini-tts), $15 pou chak milyon karaktè (tts-1).',
+  'voice.ttsCostOpenai': 'OpenAI fè peye pou tèks ki li a.',
   'voice.ttsCostGoogle':
     'Google fè peye vwa a kòm token sòti modèl la; yon kle gratis gen yon limit chak jou.',
   'voice.voice': 'Vwa',
@@ -512,8 +507,7 @@ const ht: Catalog = {
   'talk.way': 'Fason pou pale',
   'talk.wayLive': 'Difizyon Google AI',
   'talk.wayChain': 'Rekonesans ak lekti byen fò',
-  'talk.price': 'Anviwon {price} pa minit',
-  'talk.priceUnder': 'Mwens pase {price} pa minit',
+  'talk.billed': 'Se founisè a ki fè peye l',
   'talk.soundLive': 'Son an ale dirèkteman nan Google AI ak kle pa w, epi Google reponn byen fò.',
   'talk.soundSent': 'Son an voye bay {provider} ak kle pa w pou l ekri l an tèks.',
   'talk.soundServer': 'Son an voye sou sèvè pa w, {provider}, pou l ekri l an tèks.',
@@ -1166,7 +1160,8 @@ const ht: Catalog = {
   'ks.semSwitch': 'Chanje epi voye ankò',
   'ks.semCost':
     'Pou voye sa endèks la genyen kounye a: anviwon {tokens} token, anviwon {cost} selon pri founisè a.',
-  'ks.semCostUnknown': 'Pou voye sa endèks la genyen kounye a: anviwon {tokens} token.',
+  'ks.semCostUnknown':
+    'Pou voye sa endèks la genyen kounye a: anviwon {tokens} token, founisè a ap fè peye yo.',
   'ks.semProgress': 'Pati nan endèks la ki gen vektè: {embedded} sou {chunks}.',
   'ks.semStarting': 'L ap kòmanse lè yon chat louvri.',
   'ks.semBuilding': 'N ap fè vektè, kèk pati alafwa…',

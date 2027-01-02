@@ -434,14 +434,12 @@ const es: Catalog = {
   'search.costGoogle':
     'Cada búsqueda es una llamada corta a Gemini con Google Search. El nivel gratuito de Google permite unas 20 búsquedas al día por modelo y clave; algunos modelos, y las cuentas más nuevas, no tienen búsquedas gratuitas.',
   'search.costAnthropic':
-    'Anthropic cobra 10 USD por cada 1.000 búsquedas. Un administrador de la cuenta puede desactivar la búsqueda web.',
-  'search.costOpenai':
-    'OpenAI cobra 10 USD por cada 1.000 búsquedas con un modelo de razonamiento, 25 USD sin él.',
+    'Anthropic cobra cada búsqueda. Un administrador de la cuenta puede desactivar la búsqueda web.',
+  'search.costOpenai': 'OpenAI cobra cada búsqueda.',
   'search.costOpenrouter':
-    'OpenRouter cobra cada búsqueda de tus créditos (unos 0,007 USD con la búsqueda de Exa), también con un modelo gratuito.',
-  'search.costKimi': 'Moonshot AI cobra 0,005 USD por búsqueda.',
-  'search.costQwen':
-    'Model Studio cobra cada búsqueda: 10 USD por cada 1.000 en Singapur, unos 0,57 USD por cada 1.000 en Pekín.',
+    'OpenRouter cobra cada búsqueda de tus créditos, también con un modelo gratuito.',
+  'search.costKimi': 'Moonshot AI cobra cada búsqueda.',
+  'search.costQwen': 'Model Studio cobra cada búsqueda.',
   'search.tokens':
     'Los tokens del modelo de búsqueda se suman; cuentan en el consumo de la respuesta, las tarifas por búsqueda no.',
   'search.failed': 'La búsqueda web no se hizo ({model}). {reason} La respuesta siguió sin ella.',
@@ -460,7 +458,7 @@ const es: Catalog = {
   'voice.sttModel': 'Modelo de voz a texto',
   'voice.sttSound':
     'El sonido va a {provider} con su clave, solo cuando usa el micrófono o adjunta una grabación. Lo que oye el micrófono no se guarda en este dispositivo.',
-  'voice.sttCostOpenai': 'OpenAI cobra por minuto de audio: unos $0.0045 (gpt-transcribe).',
+  'voice.sttCostOpenai': 'OpenAI cobra por minuto de audio.',
   'voice.sttCostGoogle':
     'Google cobra el audio como tokens de entrada del modelo (unos 25 por segundo); una clave gratuita tiene un límite diario.',
   'voice.sttCostOpenrouter':
@@ -497,13 +495,10 @@ const es: Catalog = {
     'El texto de la respuesta pasa por tu Cloudflare AI Gateway cada vez que pulsas Escuchar.',
   'voice.sttSoundGateway':
     'El sonido pasa por tu Cloudflare AI Gateway, solo cuando usas el micrófono o adjuntas una grabación. Lo que oye el micrófono no se guarda en este dispositivo.',
-  'voice.sttCostCloudflare':
-    'Workers AI cobra por minuto de audio: unos $0.0005 (whisper-large-v3-turbo).',
-  'voice.ttsCostCloudflare':
-    'Workers AI cobra por el texto leído: $0.015 (aura-1) o $0.030 (aura-2) por cada mil caracteres.',
+  'voice.sttCostCloudflare': 'Workers AI cobra por minuto de audio.',
+  'voice.ttsCostCloudflare': 'Workers AI cobra por el texto leído.',
   'voice.ttsModel': 'Modelo de texto a voz',
-  'voice.ttsCostOpenai':
-    'OpenAI cobra por el texto leído: unos $0.015 por minuto (gpt-4o-mini-tts), $15 por millón de caracteres (tts-1).',
+  'voice.ttsCostOpenai': 'OpenAI cobra por el texto leído.',
   'voice.ttsCostGoogle':
     'Google cobra la voz como tokens de salida del modelo; una clave gratuita tiene un límite diario.',
   'voice.voice': 'Voz',
@@ -537,8 +532,7 @@ const es: Catalog = {
   'talk.way': 'Cómo hablar',
   'talk.wayLive': 'Transmisión de Google AI',
   'talk.wayChain': 'Reconocimiento y lectura en voz alta',
-  'talk.price': 'Unos {price} por minuto',
-  'talk.priceUnder': 'Menos de {price} por minuto',
+  'talk.billed': 'Lo cobra el proveedor',
   'talk.soundLive':
     'El sonido se transmite a Google AI con su clave, y Google responde en voz alta.',
   'talk.soundSent': 'El sonido se envía a {provider} con su clave para escribirlo como texto.',
@@ -1220,7 +1214,8 @@ const es: Catalog = {
   'ks.semSwitch': 'Cambiar y volver a enviar',
   'ks.semCost':
     'Para enviar lo que tiene ahora el índice: unos {tokens} tokens, unos {cost} al precio de lista del proveedor.',
-  'ks.semCostUnknown': 'Para enviar lo que tiene ahora el índice: unos {tokens} tokens.',
+  'ks.semCostUnknown':
+    'Para enviar lo que tiene ahora el índice: unos {tokens} tokens, que cobra el proveedor.',
   'ks.semProgress': 'Partes del índice con vectores: {embedded} de {chunks}.',
   'ks.semStarting': 'Empieza cuando hay un chat abierto.',
   'ks.semBuilding': 'Haciendo vectores, unas pocas partes cada vez…',

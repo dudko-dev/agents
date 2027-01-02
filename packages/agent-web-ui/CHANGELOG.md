@@ -9,8 +9,15 @@
 - `createVoiceTurns({ bargeInBlocked })`: the host says where nobody can be heard over a reading; that reading is as with `'off'`, and `bargeInUnavailable` is `'speaker'`
 - `bargeIn: 'auto'` is marked experimental: on real devices a voice often does not stop a reading with it
 - **A chat's own language.** `setChatLanguage(language, sessionId?)`, `getChatLanguage(sessionId?)`, the snapshot's `chatLanguage`, the `appLanguage` option of the controller and `chatLanguageOf(state)`: recognition and the voices of that chat take it from the next utterance on, and each message keeps the one it was produced in (`ChatMessage.lang`), which reading it aloud takes. `lang` of the chained, Gemini Live, Gemini duplex and OpenAI Realtime transports may be a function; `VoiceSession.languageChanged()` tells a live model
+- Labels: `voice.duplexBilling`, what a screen says where Google's duplex way (`gemini-duplex`) is
+  offered: every connected minute is billed, silence too, and it costs much more than the ordinary
+  live way. In words, with no amount.
 
 ### :boom: Changes
+- **`GEMINI_DUPLEX_PRICE` is removed** from `@dudko.dev/agent-web-ui/voice-session`: the library
+  compiles in no price, which goes stale unnoticed. A host that imports it drops the import; one that
+  shows an amount shows its own (`voiceWays({ pricePerMinute })` stays and passes it through), and
+  `onUsage` still says how many seconds of audio a conversation used.
 - The built-in detector posts no frame while it is paused (its worklet had posted silence). A page that serves its own copy of the worklet (`workletUrl`) needs the text of the new `VOICE_DETECTOR_WORKLET`
 
 # 1.19.0 / 2027-01-01

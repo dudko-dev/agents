@@ -1,5 +1,5 @@
 // What of a conversation by voice is the app's to decide, with no sound and no widgets
-// (apps/app's voice-chat/logic.ts): the ways that can work, who gets the sound, what it costs,
+// (apps/app's voice-chat/logic.ts): the ways that can work, who gets the sound, who bills it,
 // whether autopilot applies, and the language it is spoken in.
 
 import 'dart:convert';
@@ -17,21 +17,6 @@ typedef Reading = ({String engine, String? provider, bool own});
 /// What the recognition-and-read-aloud way runs on: the speech to text and the read aloud chosen
 /// in Settings → Voice, whether or not the chat's own microphone and Listen buttons are on.
 typedef ChainRoute = ({Hearing? stt, Reading? tts});
-
-/// A minute's price, about (USD); [under]: only that it is less.
-typedef MinutePrice = ({String price, bool under});
-
-/// What a minute costs at cloud providers, about (their public prices).
-const voicePriceLive = r'$0.012';
-const voicePriceChain = r'$0.02–0.03';
-const voicePriceReading = r'$0.015–0.03';
-
-/// Speech to text alone. None where the price is that of whichever model was chosen.
-const _hearingPrices = <String, MinutePrice>{
-  'openai': (price: r'$0.0045', under: false),
-  'cloudflare-gateway': (price: r'$0.0005', under: false),
-  'google': (price: r'$0.01', under: true),
-};
 
 /// The values the two limits are chosen from, in minutes.
 const voiceSilenceChoices = [1, 2, 3, 5, 10];
@@ -73,18 +58,16 @@ List<String> notAgreed(List<String> to, List<String> agreed, String Function(Str
     if (!agreed.contains(keyOf(provider))) provider,
 ];
 
-/// The price a way is shown with, of what it really uses: none where neither side is a provider
-/// that bills (the device's voices, a model on this device, your own server).
-MinutePrice? priceOf(String way, ChainRoute chain) {
-  if (way == voiceWayLive) return (price: voicePriceLive, under: false);
+/// Whether a way is billed by a provider, of what it really uses: not where neither side is one
+/// that bills (the device's voices, a model on this device, your own server). The app says that
+/// much and no amount: the price is between the person and the provider.
+bool isBilled(String way, ChainRoute chain) {
+  if (way == voiceWayLive) return true;
   final stt = chain.stt;
   final tts = chain.tts;
-  final hearing = stt != null && !stt.own ? stt.provider : null;
+  final hearing = stt != null && !stt.own && stt.provider != null;
   final reading = tts != null && tts.engine == 'provider' && !tts.own;
-  if (hearing != null) {
-    return reading ? (price: voicePriceChain, under: false) : _hearingPrices[hearing];
-  }
-  return reading ? (price: voicePriceReading, under: false) : null;
+  return hearing || reading;
 }
 
 /// The chat modes a conversation may run actions in by itself; a stricter one is kept.

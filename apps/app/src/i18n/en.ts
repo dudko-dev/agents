@@ -440,14 +440,11 @@ export const en = {
   'search.costGoogle':
     'Each search is a short Gemini call with Google Search. Google’s free tier allows about 20 searches a day per model and key; some models, and newer accounts, have no free searches.',
   'search.costAnthropic':
-    'Anthropic bills $10 per 1,000 searches. An administrator of the account can switch web search off.',
-  'search.costOpenai':
-    'OpenAI bills $10 per 1,000 searches with a reasoning model, $25 without one.',
-  'search.costOpenrouter':
-    'OpenRouter bills each search to your credits (about $0.007 with its Exa search), also with a free model.',
-  'search.costKimi': 'Moonshot AI bills $0.005 per search.',
-  'search.costQwen':
-    'Model Studio bills each search: $10 per 1,000 in Singapore, about $0.57 per 1,000 in Beijing.',
+    'Anthropic bills each search. An administrator of the account can switch web search off.',
+  'search.costOpenai': 'OpenAI bills each search.',
+  'search.costOpenrouter': 'OpenRouter bills each search to your credits, also with a free model.',
+  'search.costKimi': 'Moonshot AI bills each search.',
+  'search.costQwen': 'Model Studio bills each search.',
   'search.tokens':
     'The search model’s tokens come on top; they are counted in the answer’s usage, the per-search fees are not.',
   'search.failed': 'Web search did not run ({model}). {reason} The answer went on without it.',
@@ -466,7 +463,7 @@ export const en = {
   'voice.sttModel': 'Speech-to-text model',
   'voice.sttSound':
     'Sound goes to {provider} with your key, only when you use the microphone or attach a recording. What the microphone hears is not kept on this device.',
-  'voice.sttCostOpenai': 'OpenAI bills by the minute of audio: about $0.0045 (gpt-transcribe).',
+  'voice.sttCostOpenai': 'OpenAI bills by the minute of audio.',
   'voice.sttCostGoogle':
     'Google bills the audio as input tokens of the model (about 25 a second); a free-tier key has a daily limit.',
   'voice.sttCostOpenrouter':
@@ -503,13 +500,10 @@ export const en = {
     'The answer’s text goes through your Cloudflare AI Gateway each time you press Listen.',
   'voice.sttSoundGateway':
     'Sound goes through your Cloudflare AI Gateway, only when you use the microphone or attach a recording. What the microphone hears is not kept on this device.',
-  'voice.sttCostCloudflare':
-    'Workers AI bills by the minute of audio: about $0.0005 (whisper-large-v3-turbo).',
-  'voice.ttsCostCloudflare':
-    'Workers AI bills by the text read: $0.015 (aura-1) or $0.030 (aura-2) per thousand characters.',
+  'voice.sttCostCloudflare': 'Workers AI bills by the minute of audio.',
+  'voice.ttsCostCloudflare': 'Workers AI bills by the text read.',
   'voice.ttsModel': 'Text-to-speech model',
-  'voice.ttsCostOpenai':
-    'OpenAI bills by the text read: about $0.015 a minute (gpt-4o-mini-tts), $15 per million characters (tts-1).',
+  'voice.ttsCostOpenai': 'OpenAI bills by the text read.',
   'voice.ttsCostGoogle':
     'Google bills the speech as output tokens of the model; a free-tier key has a daily limit.',
   'voice.voice': 'Voice',
@@ -543,8 +537,7 @@ export const en = {
   'talk.way': 'How to talk',
   'talk.wayLive': 'Google AI streaming',
   'talk.wayChain': 'Recognition and read aloud',
-  'talk.price': 'About {price} a minute',
-  'talk.priceUnder': 'Under {price} a minute',
+  'talk.billed': 'Billed by the provider',
   'talk.soundLive': 'Sound is streamed to Google AI with your key, and Google answers aloud.',
   'talk.soundSent': 'Sound is sent to {provider} with your key to be written down.',
   'talk.soundServer': 'Sound is sent to your server, {provider}, to be written down.',
@@ -1212,7 +1205,8 @@ export const en = {
   'ks.semSwitch': 'Switch and send again',
   'ks.semCost':
     'To send for what the index holds now: about {tokens} tokens, about {cost} at the provider’s list price.',
-  'ks.semCostUnknown': 'To send for what the index holds now: about {tokens} tokens.',
+  'ks.semCostUnknown':
+    'To send for what the index holds now: about {tokens} tokens, billed by the provider.',
   'ks.semProgress': 'Parts of the index with vectors: {embedded} of {chunks}.',
   'ks.semStarting': 'Starts when a chat is open.',
   'ks.semBuilding': 'Making vectors, a few parts at a time…',

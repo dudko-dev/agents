@@ -779,6 +779,8 @@ const Map<String, Object> catalogHr = {
   'voice.lead':
       'Asistent sluša, odgovara naglas i ponovno sluša. Izgovoreno ostaje u razgovoru kao tekst, zvuk se ne sprema.',
   'voice.ways': 'Kako razgovarati',
+  'voice.duplexBilling':
+      'Naplaćuje se svaka minuta veze, i tišina: košta mnogo više od običnog razgovora uživo.',
   'voice.endsBoth': 'Završit će sam {silence} ili {time}.',
   'voice.endsOne': 'Završit će sam {when}.',
   'voice.afterSilence': {

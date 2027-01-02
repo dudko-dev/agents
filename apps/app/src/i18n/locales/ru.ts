@@ -430,14 +430,12 @@ const ru: Catalog = {
   'search.costGoogle':
     'Каждый поиск - это короткий вызов Gemini с Google Search. Бесплатный тариф Google позволяет около 20 поисков в день на модель и ключ; у некоторых моделей и у новых аккаунтов бесплатных поисков нет.',
   'search.costAnthropic':
-    'Anthropic берёт 10 USD за 1000 поисков. Администратор аккаунта может отключить поиск в интернете.',
-  'search.costOpenai':
-    'OpenAI берёт 10 USD за 1000 поисков с рассуждающей моделью и 25 USD без неё.',
+    'Anthropic берёт плату за каждый поиск. Администратор аккаунта может отключить поиск в интернете.',
+  'search.costOpenai': 'OpenAI берёт плату за каждый поиск.',
   'search.costOpenrouter':
-    'OpenRouter списывает каждый поиск с ваших кредитов (около 0,007 USD с поиском Exa), даже с бесплатной моделью.',
-  'search.costKimi': 'Moonshot AI берёт 0,005 USD за поиск.',
-  'search.costQwen':
-    'Model Studio берёт плату за каждый поиск: 10 USD за 1000 в Сингапуре, около 0,57 USD за 1000 в Пекине.',
+    'OpenRouter списывает каждый поиск с ваших кредитов, даже с бесплатной моделью.',
+  'search.costKimi': 'Moonshot AI берёт плату за каждый поиск.',
+  'search.costQwen': 'Model Studio берёт плату за каждый поиск.',
   'search.tokens':
     'Токены поисковой модели идут сверху; они учитываются в расходе ответа, плата за поиски - нет.',
   'search.failed': 'Поиск в интернете не выполнен ({model}). {reason} Ответ продолжился без него.',
@@ -456,7 +454,7 @@ const ru: Catalog = {
   'voice.sttModel': 'Модель речи в текст',
   'voice.sttSound':
     'Звук уходит в {provider} с вашим ключом, только когда вы пользуетесь микрофоном или прикрепляете запись. То, что слышит микрофон, на устройстве не хранится.',
-  'voice.sttCostOpenai': 'OpenAI берёт плату за минуту аудио: около $0.0045 (gpt-transcribe).',
+  'voice.sttCostOpenai': 'OpenAI берёт плату за минуту аудио.',
   'voice.sttCostGoogle':
     'Google считает аудио входными токенами модели (около 25 в секунду); у бесплатного ключа есть дневной лимит.',
   'voice.sttCostOpenrouter':
@@ -493,13 +491,10 @@ const ru: Catalog = {
     'Текст ответа идёт через ваш Cloudflare AI Gateway каждый раз, когда вы нажимаете «Слушать».',
   'voice.sttSoundGateway':
     'Звук идёт через ваш Cloudflare AI Gateway, только когда вы пользуетесь микрофоном или прикрепляете запись. То, что слышит микрофон, на устройстве не хранится.',
-  'voice.sttCostCloudflare':
-    'Workers AI берёт плату за минуту аудио: около $0.0005 (whisper-large-v3-turbo).',
-  'voice.ttsCostCloudflare':
-    'Workers AI берёт плату за прочитанный текст: $0.015 (aura-1) или $0.030 (aura-2) за тысячу символов.',
+  'voice.sttCostCloudflare': 'Workers AI берёт плату за минуту аудио.',
+  'voice.ttsCostCloudflare': 'Workers AI берёт плату за прочитанный текст.',
   'voice.ttsModel': 'Модель текста в речь',
-  'voice.ttsCostOpenai':
-    'OpenAI берёт плату за прочитанный текст: около $0.015 за минуту (gpt-4o-mini-tts), $15 за миллион символов (tts-1).',
+  'voice.ttsCostOpenai': 'OpenAI берёт плату за прочитанный текст.',
   'voice.ttsCostGoogle':
     'Google считает речь выходными токенами модели; у бесплатного ключа есть дневной лимит.',
   'voice.voice': 'Голос',
@@ -533,8 +528,7 @@ const ru: Catalog = {
   'talk.way': 'Как говорить',
   'talk.wayLive': 'Потоковый режим Google AI',
   'talk.wayChain': 'Распознавание и озвучка',
-  'talk.price': 'Около {price} за минуту',
-  'talk.priceUnder': 'Меньше {price} за минуту',
+  'talk.billed': 'Плату берёт провайдер',
   'talk.soundLive': 'Звук передаётся в Google AI с вашим ключом, и Google отвечает вслух.',
   'talk.soundSent': 'Звук отправляется в {provider} с вашим ключом, чтобы записать его текстом.',
   'talk.soundServer': 'Звук отправляется на ваш сервер, {provider}, чтобы записать его текстом.',
@@ -1202,7 +1196,8 @@ const ru: Catalog = {
   'ks.semSwitch': 'Перейти и отправить заново',
   'ks.semCost':
     'Чтобы отправить то, что сейчас в индексе: около {tokens} токенов, около {cost} по прайсу провайдера.',
-  'ks.semCostUnknown': 'Чтобы отправить то, что сейчас в индексе: около {tokens} токенов.',
+  'ks.semCostUnknown':
+    'Чтобы отправить то, что сейчас в индексе: около {tokens} токенов, плату берёт провайдер.',
   'ks.semProgress': 'Частей индекса с векторами: {embedded} из {chunks}.',
   'ks.semStarting': 'Начнётся, когда открыт чат.',
   'ks.semBuilding': 'Создаются векторы, по нескольку частей…',

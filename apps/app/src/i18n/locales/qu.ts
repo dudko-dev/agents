@@ -431,14 +431,12 @@ const qu: Catalog = {
   'search.costGoogle':
     'Sapa maskayqa Gemini-man Google Search-wan huk pisi waqyaymi. Google-pa mana qullqiyuq nivelninqa sapa p’unchaw 20 hina maskayta sapa modelopaq llavepaqwan saqin; wakin modelokuna, musuq cuentakunapas, mana qullqiyuq maskayniyuqchu.',
   'search.costAnthropic':
-    'Anthropic 1 000 maskaymanta 10 USD-ta cobran. Cuentapa kamachiqnin llika maskayta wañuchiyta atin.',
-  'search.costOpenai':
-    'OpenAI 1 000 maskaymanta 10 USD-ta cobran yuyaymanaq modelowan, 25 USD mana chaywan.',
+    'Anthropic sapa maskayta cobran. Cuentapa kamachiqnin llika maskayta wañuchiyta atin.',
+  'search.costOpenai': 'OpenAI sapa maskayta cobran.',
   'search.costOpenrouter':
-    'OpenRouter sapa maskayta creditoykikunamanta cobran (Exa maskaywan 0,007 USD hina), mana qullqiyuq modelowanpas.',
-  'search.costKimi': 'Moonshot AI sapa maskaymanta 0,005 USD-ta cobran.',
-  'search.costQwen':
-    'Model Studio sapa maskayta cobran: Singapurpi 1 000 maskaymanta 10 USD, Pekinpi 1 000 maskaymanta 0,57 USD hina.',
+    'OpenRouter sapa maskayta creditoykikunamanta cobran, mana qullqiyuq modelowanpas.',
+  'search.costKimi': 'Moonshot AI sapa maskayta cobran.',
+  'search.costQwen': 'Model Studio sapa maskayta cobran.',
   'search.tokens':
     'Maskaq modelopa tokenninkunaqa yapakunmi; kutichiypa gastonpi yupakun, sapa maskaypa cobrayninkunataq manam.',
   'search.failed':
@@ -458,7 +456,7 @@ const qu: Catalog = {
   'voice.sttModel': 'Rimay qillqaman modelo',
   'voice.sttSound':
     'Kunkaqa {provider}-man llavekiwan rin, micrófonota llamk’achiptiyki utaq grabacionta k’askachiptiyki chayllam. Micrófono uyarisqanqa kay dispositivopi mana waqaychakunchu.',
-  'voice.sttCostOpenai': 'OpenAI sapa minuto audiomanta cobran: yaqa $0.0045 (gpt-transcribe).',
+  'voice.sttCostOpenai': 'OpenAI sapa minuto audiomanta cobran.',
   'voice.sttCostGoogle':
     'Google audiota modelopa yaykuq tokenninkunahina cobran (yaqa 25 sapa segundo); mana qullqiyuq llaveqa sapa p’unchaw limiteyuq.',
   'voice.sttCostOpenrouter':
@@ -495,13 +493,10 @@ const qu: Catalog = {
     'Kutichiypa qillqanqa Cloudflare AI Gatewayniykinta rin, Uyariyta ñit’iptiyki sapa kuti.',
   'voice.sttSoundGateway':
     'Kunkaqa Cloudflare AI Gatewayniykinta rin, micrófonota llamk’achiptiyki utaq grabacionta k’askachiptiyki chayllam. Micrófono uyarisqanqa kay dispositivopi mana waqaychakunchu.',
-  'voice.sttCostCloudflare':
-    'Workers AI nisqaqa audiopa sapa minutonmanta cobran: yaqa $0.0005 (whisper-large-v3-turbo).',
-  'voice.ttsCostCloudflare':
-    'Workers AI nisqaqa ñawinchasqa qillqamanta cobran: $0.015 (aura-1) utaq $0.030 (aura-2) sapa waranqa sananchamanta.',
+  'voice.sttCostCloudflare': 'Workers AI nisqaqa audiopa sapa minutonmanta cobran.',
+  'voice.ttsCostCloudflare': 'Workers AI nisqaqa ñawinchasqa qillqamanta cobran.',
   'voice.ttsModel': 'Qillqa rimayman modelo',
-  'voice.ttsCostOpenai':
-    'OpenAI ñawinchasqa qillqamanta cobran: yaqa $0.015 sapa minuto (gpt-4o-mini-tts), $15 sapa hunu sanampa (tts-1).',
+  'voice.ttsCostOpenai': 'OpenAI ñawinchasqa qillqamanta cobran.',
   'voice.ttsCostGoogle':
     'Google rimayta modelopa lluqsiq tokenninkunahina cobran; mana qullqiyuq llaveqa sapa p’unchaw limiteyuq.',
   'voice.voice': 'Kunka',
@@ -535,8 +530,7 @@ const qu: Catalog = {
   'talk.way': 'Imayna rimanaykipaq',
   'talk.wayLive': 'Google AI kachaq',
   'talk.wayChain': 'Rimayta riqsiy hinaspa hatunta ñawinchay',
-  'talk.price': 'Sapa minutopaq yaqa {price}',
-  'talk.priceUnder': 'Sapa minutopaq {price}manta pisi',
+  'talk.billed': 'Quqmi cobran',
   'talk.soundLive': 'Kunkaqa llaveykiwan Google AI-man rin, Google-taq hatunta kutichin.',
   'talk.soundSent': 'Kunkaqa llaveykiwan {provider}-man apachikun qillqaman tikrachinapaq.',
   'talk.soundServer': 'Kunkaqa servidorniykiman, {provider}, apachikun qillqaman tikrachinapaq.',
@@ -1219,7 +1213,7 @@ const qu: Catalog = {
   'ks.semSwitch': 'Tikray hinaspa wakmanta kachay',
   'ks.semCost':
     'Índice kunan kaqninta kachanapaq: yaqa {tokens} token, yaqa {cost} proveedorpa chaninman hina.',
-  'ks.semCostUnknown': 'Índice kunan kaqninta kachanapaq: yaqa {tokens} token.',
+  'ks.semCostUnknown': 'Índice kunan kaqninta kachanapaq: yaqa {tokens} token, quqmi cobran.',
   'ks.semProgress': 'Vectoryuq índice partekuna: {embedded} {chunks}manta.',
   'ks.semStarting': 'Huk chat kichasqa kaptin qallarin.',
   'ks.semBuilding': 'Vectorkuna rurakuchkan, as asllamanta…',

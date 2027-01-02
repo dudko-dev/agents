@@ -1223,6 +1223,7 @@
  "voice.title": "Rozmowa głosowa",
  "voice.lead": "Asystent słucha, odpowiada na głos i znów słucha. Wypowiedzi zostają na czacie jako tekst, dźwięk nie jest zapisywany.",
  "voice.ways": "Jak rozmawiać",
+ "voice.duplexBilling": "Płatna jest każda minuta połączenia, także cisza: to dużo drożej niż zwykła rozmowa na żywo.",
  "voice.endsBoth([\"Ab «1» x\",\"x\"])": "Zakończy się sama Ab «1» x albo x.",
  "voice.endsOne([\"Ab «1» x\"])": "Zakończy się sama Ab «1» x.",
  "voice.afterSilence([0])": "po ⟦pl: 0⟧ minutach ciszy",

@@ -436,14 +436,12 @@ const fr: Catalog = {
   'search.costGoogle':
     'Chaque recherche est un court appel à Gemini avec Google Search. L’offre gratuite de Google permet environ 20 recherches par jour, par modèle et par clé ; certains modèles, et les comptes plus récents, n’ont aucune recherche gratuite.',
   'search.costAnthropic':
-    'Anthropic facture 10 USD les 1 000 recherches. Un administrateur du compte peut désactiver la recherche web.',
-  'search.costOpenai':
-    'OpenAI facture 10 USD les 1 000 recherches avec un modèle de raisonnement, 25 USD sans.',
+    'Anthropic facture chaque recherche. Un administrateur du compte peut désactiver la recherche web.',
+  'search.costOpenai': 'OpenAI facture chaque recherche.',
   'search.costOpenrouter':
-    'OpenRouter débite chaque recherche de vos crédits (environ 0,007 USD avec la recherche Exa), même avec un modèle gratuit.',
-  'search.costKimi': 'Moonshot AI facture 0,005 USD par recherche.',
-  'search.costQwen':
-    'Model Studio facture chaque recherche : 10 USD les 1 000 à Singapour, environ 0,57 USD les 1 000 à Pékin.',
+    'OpenRouter débite chaque recherche de vos crédits, même avec un modèle gratuit.',
+  'search.costKimi': 'Moonshot AI facture chaque recherche.',
+  'search.costQwen': 'Model Studio facture chaque recherche.',
   'search.tokens':
     'Les jetons du modèle de recherche s’y ajoutent ; ils comptent dans la consommation de la réponse, les frais par recherche non.',
   'search.failed':
@@ -463,7 +461,7 @@ const fr: Catalog = {
   'voice.sttModel': 'Modèle parole en texte',
   'voice.sttSound':
     'Le son part chez {provider} avec votre clé, seulement quand vous utilisez le micro ou joignez un enregistrement. Ce que le micro entend n’est pas gardé sur cet appareil.',
-  'voice.sttCostOpenai': 'OpenAI facture à la minute d’audio : environ $0.0045 (gpt-transcribe).',
+  'voice.sttCostOpenai': 'OpenAI facture à la minute d’audio.',
   'voice.sttCostGoogle':
     'Google facture l’audio en jetons d’entrée du modèle (environ 25 par seconde) ; une clé gratuite a une limite quotidienne.',
   'voice.sttCostOpenrouter':
@@ -500,13 +498,10 @@ const fr: Catalog = {
     'Le texte de la réponse passe par votre Cloudflare AI Gateway chaque fois que vous appuyez sur Écouter.',
   'voice.sttSoundGateway':
     'Le son passe par votre Cloudflare AI Gateway, seulement quand vous utilisez le micro ou joignez un enregistrement. Ce que le micro entend n’est pas conservé sur cet appareil.',
-  'voice.sttCostCloudflare':
-    'Workers AI facture à la minute d’audio : environ $0.0005 (whisper-large-v3-turbo).',
-  'voice.ttsCostCloudflare':
-    'Workers AI facture au texte lu : $0.015 (aura-1) ou $0.030 (aura-2) pour mille caractères.',
+  'voice.sttCostCloudflare': 'Workers AI facture à la minute d’audio.',
+  'voice.ttsCostCloudflare': 'Workers AI facture au texte lu.',
   'voice.ttsModel': 'Modèle texte en parole',
-  'voice.ttsCostOpenai':
-    'OpenAI facture le texte lu : environ $0.015 la minute (gpt-4o-mini-tts), $15 par million de caractères (tts-1).',
+  'voice.ttsCostOpenai': 'OpenAI facture le texte lu.',
   'voice.ttsCostGoogle':
     'Google facture la parole en jetons de sortie du modèle ; une clé gratuite a une limite quotidienne.',
   'voice.voice': 'Voix',
@@ -540,8 +535,7 @@ const fr: Catalog = {
   'talk.way': 'Comment parler',
   'talk.wayLive': 'Diffusion Google AI',
   'talk.wayChain': 'Reconnaissance et lecture à voix haute',
-  'talk.price': 'Environ {price} par minute',
-  'talk.priceUnder': 'Moins de {price} par minute',
+  'talk.billed': 'Facturé par le fournisseur',
   'talk.soundLive':
     'Le son est diffusé vers Google AI avec votre clé, et Google répond à voix haute.',
   'talk.soundSent': 'Le son est envoyé à {provider} avec votre clé pour être transcrit.',
@@ -1236,7 +1230,7 @@ const fr: Catalog = {
   'ks.semCost':
     'À envoyer pour ce que l’index contient maintenant : environ {tokens} tokens, environ {cost} au prix public du fournisseur.',
   'ks.semCostUnknown':
-    'À envoyer pour ce que l’index contient maintenant : environ {tokens} tokens.',
+    'À envoyer pour ce que l’index contient maintenant : environ {tokens} tokens, facturés par le fournisseur.',
   'ks.semProgress': 'Parties de l’index avec vecteurs : {embedded} sur {chunks}.',
   'ks.semStarting': 'Démarre quand une discussion est ouverte.',
   'ks.semBuilding': 'Création des vecteurs, quelques parties à la fois…',

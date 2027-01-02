@@ -421,14 +421,12 @@ const sq: Catalog = {
   'search.costGoogle':
     'Çdo kërkim është një thirrje e shkurtër te Gemini me Google Search. Niveli falas i Google lejon rreth 20 kërkime në ditë për model dhe çelës; disa modele, dhe llogaritë më të reja, nuk kanë kërkime falas.',
   'search.costAnthropic':
-    'Anthropic faturon 10 USD për 1.000 kërkime. Një administrator i llogarisë mund ta çaktivizojë kërkimin në ueb.',
-  'search.costOpenai':
-    'OpenAI faturon 10 USD për 1.000 kërkime me një model arsyetimi, 25 USD pa të.',
+    'Anthropic faturon çdo kërkim. Një administrator i llogarisë mund ta çaktivizojë kërkimin në ueb.',
+  'search.costOpenai': 'OpenAI faturon çdo kërkim.',
   'search.costOpenrouter':
-    'OpenRouter e zbret çdo kërkim nga kreditet tuaja (rreth 0,007 USD me kërkimin Exa), edhe me një model falas.',
-  'search.costKimi': 'Moonshot AI faturon 0,005 USD për kërkim.',
-  'search.costQwen':
-    'Model Studio faturon çdo kërkim: 10 USD për 1.000 në Singapor, rreth 0,57 USD për 1.000 në Pekin.',
+    'OpenRouter e zbret çdo kërkim nga kreditet tuaja, edhe me një model falas.',
+  'search.costKimi': 'Moonshot AI faturon çdo kërkim.',
+  'search.costQwen': 'Model Studio faturon çdo kërkim.',
   'search.tokens':
     'Tokenët e modelit të kërkimit shtohen; ata llogariten në konsumin e përgjigjes, tarifat për kërkim jo.',
   'search.failed': 'Kërkimi në ueb nuk u krye ({model}). {reason} Përgjigjja vazhdoi pa të.',
@@ -447,7 +445,7 @@ const sq: Catalog = {
   'voice.sttModel': 'Modeli zë në tekst',
   'voice.sttSound':
     'Zëri shkon te {provider} me çelësin tuaj, vetëm kur përdorni mikrofonin ose bashkëngjitni një regjistrim. Ajo që dëgjon mikrofoni nuk ruhet në këtë pajisje.',
-  'voice.sttCostOpenai': 'OpenAI faturon sipas minutës së audios: rreth $0.0045 (gpt-transcribe).',
+  'voice.sttCostOpenai': 'OpenAI faturon sipas minutës së audios.',
   'voice.sttCostGoogle':
     'Google e faturon audion si tokena hyrjeje të modelit (rreth 25 në sekondë); një çelës falas ka kufi ditor.',
   'voice.sttCostOpenrouter':
@@ -484,13 +482,10 @@ const sq: Catalog = {
     'Teksti i përgjigjes kalon nga Cloudflare AI Gateway juaj sa herë që shtypni Dëgjo.',
   'voice.sttSoundGateway':
     'Zëri kalon nga Cloudflare AI Gateway juaj, vetëm kur përdorni mikrofonin ose bashkëngjitni një regjistrim. Ajo që dëgjon mikrofoni nuk ruhet në këtë pajisje.',
-  'voice.sttCostCloudflare':
-    'Workers AI faturon për minutë audio: rreth $0.0005 (whisper-large-v3-turbo).',
-  'voice.ttsCostCloudflare':
-    'Workers AI faturon sipas tekstit të lexuar: $0.015 (aura-1) ose $0.030 (aura-2) për një mijë shenja.',
+  'voice.sttCostCloudflare': 'Workers AI faturon për minutë audio.',
+  'voice.ttsCostCloudflare': 'Workers AI faturon sipas tekstit të lexuar.',
   'voice.ttsModel': 'Modeli tekst në zë',
-  'voice.ttsCostOpenai':
-    'OpenAI faturon tekstin e lexuar: rreth $0.015 në minutë (gpt-4o-mini-tts), $15 për milion karaktere (tts-1).',
+  'voice.ttsCostOpenai': 'OpenAI faturon tekstin e lexuar.',
   'voice.ttsCostGoogle':
     'Google e faturon zërin si tokena dalje të modelit; një çelës falas ka kufi ditor.',
   'voice.voice': 'Zëri',
@@ -524,8 +519,7 @@ const sq: Catalog = {
   'talk.way': 'Si të flisni',
   'talk.wayLive': 'Transmetim i Google AI',
   'talk.wayChain': 'Njohje dhe lexim me zë',
-  'talk.price': 'Rreth {price} në minutë',
-  'talk.priceUnder': 'Më pak se {price} në minutë',
+  'talk.billed': 'Faturohet nga ofruesi',
   'talk.soundLive': 'Zëri transmetohet te Google AI me çelësin tuaj dhe Google përgjigjet me zë.',
   'talk.soundSent': 'Zëri dërgohet te {provider} me çelësin tuaj që të shkruhet si tekst.',
   'talk.soundServer': 'Zëri dërgohet te serveri juaj, {provider}, që të shkruhet si tekst.',
@@ -1195,7 +1189,8 @@ const sq: Catalog = {
   'ks.semSwitch': 'Kalo dhe dërgo përsëri',
   'ks.semCost':
     'Për të dërguar atë që ka tani indeksi: rreth {tokens} tokenë, rreth {cost} me çmimin e listës së ofruesit.',
-  'ks.semCostUnknown': 'Për të dërguar atë që ka tani indeksi: rreth {tokens} tokenë.',
+  'ks.semCostUnknown':
+    'Për të dërguar atë që ka tani indeksi: rreth {tokens} tokenë, të faturuara nga ofruesi.',
   'ks.semProgress': 'Pjesë të indeksit me vektorë: {embedded} nga {chunks}.',
   'ks.semStarting': 'Fillon kur një bisedë është e hapur.',
   'ks.semBuilding': 'Po bëhen vektorët, disa pjesë njëherësh…',

@@ -831,6 +831,8 @@ const Map<String, Object> catalogPl = {
   'voice.lead':
       'Asystent słucha, odpowiada na głos i znów słucha. Wypowiedzi zostają na czacie jako tekst, dźwięk nie jest zapisywany.',
   'voice.ways': 'Jak rozmawiać',
+  'voice.duplexBilling':
+      'Płatna jest każda minuta połączenia, także cisza: to dużo drożej niż zwykła rozmowa na żywo.',
   'voice.endsBoth': 'Zakończy się sama {silence} albo {time}.',
   'voice.endsOne': 'Zakończy się sama {when}.',
   'voice.afterSilence': {

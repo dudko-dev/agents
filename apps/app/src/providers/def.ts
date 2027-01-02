@@ -133,7 +133,8 @@ export interface ProviderDef {
 
 /**
  * A provider's embedding models: which of its listing, the default, how many texts one request
- * may carry, the size of the vectors asked for, the price - and the model.
+ * may carry, the size of the vectors asked for - and the model. No price: the app compiles none
+ * in, and shows one only where the listing says it (`ModelInfo.price`).
  */
 export interface ProviderEmbeddings {
   /** Whether a listed model makes embeddings (from its docs, dated in the module). */
@@ -159,11 +160,6 @@ export interface ProviderEmbeddings {
     modelId: string,
     purpose: 'document' | 'query',
   ) => Record<string, Record<string, string | number>> | undefined
-  /**
-   * US dollars per million input tokens, from the provider's price page (dated in the module) or
-   * its listing (`model`, where the listing has the price: OpenRouter's).
-   */
-  price: (modelId: string, model?: ModelInfo) => number | undefined
   /** The AI SDK embedding model of an id (a lazy chunk), its calls through `providerFetch`. */
   build: (modelId: string, credential: Credential) => Promise<EmbeddingModel>
 }

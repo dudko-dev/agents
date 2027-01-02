@@ -1223,6 +1223,7 @@
  "voice.title": "Voice conversation",
  "voice.lead": "The assistant listens, answers aloud and listens again. What is said stays in the chat as text; the sound is not kept.",
  "voice.ways": "How to talk",
+ "voice.duplexBilling": "Billed for every connected minute, silence too: much more than an ordinary live conversation costs.",
  "voice.endsBoth([\"Ab «1» x\",\"x\"])": "It ends by itself Ab «1» x or x.",
  "voice.endsOne([\"Ab «1» x\"])": "It ends by itself Ab «1» x.",
  "voice.afterSilence([0])": "after ⟦en: 0⟧ minutes of silence",

@@ -16,14 +16,8 @@ import {
   VOICE_TURNS_BARGE_IN,
   type VoiceTurnsBargeInSetting,
 } from '../../state/settings.ts'
-import { priceOf, wayOf, waysFor, type ChainRoute, type VoiceWay } from '../../voice-chat/logic.ts'
-import {
-  priceText,
-  readSentence,
-  soundSentence,
-  turnEngines,
-  wayTitle,
-} from '../../voice-chat/words.ts'
+import { isBilled, wayOf, waysFor, type ChainRoute, type VoiceWay } from '../../voice-chat/logic.ts'
+import { readSentence, soundSentence, turnEngines, wayTitle } from '../../voice-chat/words.ts'
 import { Switch } from './Switch.tsx'
 
 /** What the block shows and changes; only a host that offers conversations gives it. */
@@ -137,9 +131,8 @@ export const ConversationBlock = ({ talk }: { talk: TalkSettings }) => {
     chain.stt && chain.tts && (chain.tts.engine !== 'device' || speechSynthesisSupported())
       ? turnEngines(t, chain)
       : undefined
-  const price = way ? priceOf(way, chain) : undefined
-  // The card says what turn by turn costs, else where the sound goes.
-  const turnPrice = turns ? priceOf('chain', chain) : undefined
+  // The card says that turn by turn is billed, else where the sound goes.
+  const turnsBilled = turns !== undefined && isBilled('chain', chain)
   const mode = (
     id: 'conversation' | 'turns',
     title: string,
@@ -197,7 +190,7 @@ export const ConversationBlock = ({ talk }: { talk: TalkSettings }) => {
           {mode(
             'conversation',
             t('talk.title'),
-            way ? [wayTitle(t, way), price ? priceText(t, price) : ''] : [],
+            way ? [wayTitle(t, way), isBilled(way, chain) ? t('talk.billed') : ''] : [],
             '[data-testid="talk"] .talk__switch',
           )}
           {mode(
@@ -206,7 +199,7 @@ export const ConversationBlock = ({ talk }: { talk: TalkSettings }) => {
             turns
               ? [
                   words.turns.engines(turns.recognition, turns.voice),
-                  turnPrice ? priceText(t, turnPrice) : soundSentence(t, 'chain', chain),
+                  turnsBilled ? t('talk.billed') : soundSentence(t, 'chain', chain),
                 ]
               : [words.turns.needsRecognition],
             '#set-voice',
@@ -235,26 +228,25 @@ export const ConversationBlock = ({ talk }: { talk: TalkSettings }) => {
                 <fieldset className="field choice" data-testid="talk-way">
                   <legend>{t('talk.way')}</legend>
                   <div className="choice__options talk__ways">
-                    {ways.map((w) => {
-                      const price = priceOf(w, chain)
-                      return (
-                        <label key={w} className="choice__option" data-way={w}>
-                          <input
-                            type="radio"
-                            name="talk-way"
-                            checked={w === way}
-                            onChange={() => onChange({ voiceChatWay: w })}
-                          />
-                          <span className="talk__way">
-                            <span className="talk__waytitle">{wayTitle(t, w)}</span>
-                            {price && <span className="talk__price">{priceText(t, price)}</span>}
-                            <span className="muted small">
-                              {soundSentence(t, w, chain)} {readSentence(t, w, chain)}
-                            </span>
+                    {ways.map((w) => (
+                      <label key={w} className="choice__option" data-way={w}>
+                        <input
+                          type="radio"
+                          name="talk-way"
+                          checked={w === way}
+                          onChange={() => onChange({ voiceChatWay: w })}
+                        />
+                        <span className="talk__way">
+                          <span className="talk__waytitle">{wayTitle(t, w)}</span>
+                          {isBilled(w, chain) && (
+                            <span className="talk__billed">{t('talk.billed')}</span>
+                          )}
+                          <span className="muted small">
+                            {soundSentence(t, w, chain)} {readSentence(t, w, chain)}
                           </span>
-                        </label>
-                      )
-                    })}
+                        </span>
+                      </label>
+                    ))}
                   </div>
                 </fieldset>
                 <label className="field">

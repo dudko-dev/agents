@@ -1051,19 +1051,20 @@ listens while it speaks: it says "mm-hm" while the person talks, answers without
 silence, and goes on through a cough. It is reached through Google's Live Interactions API, not
 the Live API of the transport above.
 
-> **It costs $0.09 for every connected minute** (Google's price in December 2026), about $5.40 an
-> hour, **and silence is billed too**: the price is of the time, not of the words. The model's
-> thinking is paid for by the token besides. While a question for approval is open, and while the
-> app reads a text out with `say`, a second connection, to `gemini-live-1`, is open and paid for as
-> well. Google advises against it for a microphone that is always on. It is never a default: offer
-> it to people who choose it, show them the price (`GEMINI_DUPLEX_PRICE`) and what was used
-> (`onUsage`), and set `silenceTimeoutMs` and `maxDurationMs` of the session.
+> **Every connected minute is billed, silence too**: the price is of the time, not of the words, and
+> it is much higher than that of the ordinary live way. The model's thinking is paid for by the
+> token besides. While a question for approval is open, and while the app reads a text out with
+> `say`, a second connection, to `gemini-live-1`, is open and paid for as well. Google advises
+> against it for a microphone that is always on. It is never a default: offer it to people who
+> choose it, tell them so (`labels.voice.duplexBilling`, which the React start dialog shows for the
+> way `gemini-duplex`), show them what was used (`onUsage`), and set `silenceTimeoutMs` and
+> `maxDurationMs` of the session. The library has no amount of its own: Google's pricing page has
+> the current one.
 
 ```ts
 import {
   createGeminiDuplexTransport,
   createVoiceSession,
-  GEMINI_DUPLEX_PRICE,
 } from '@dudko.dev/agent-web-ui/voice-session'
 
 const voice = createVoiceSession({
@@ -1071,8 +1072,7 @@ const voice = createVoiceSession({
     credentials: async () => ({ apiKey }),
     lang: 'en-US',
     instructions: 'You are a helpful assistant. Be brief.',
-    onUsage: ({ audioSeconds }) =>
-      showCost((audioSeconds / 60) * GEMINI_DUPLEX_PRICE.audioUsdPerMinute),
+    onUsage: ({ audioSeconds }) => showMinutesUsed(audioSeconds / 60),
   }),
   silenceTimeoutMs: 60_000,
   maxDurationMs: 15 * 60_000,
@@ -1650,8 +1650,8 @@ the text of this version.
 `voiceWays({ googleKey, openaiKey, speechToText, textToSpeech, duplex, pricePerMinute })` returns
 the ways that can work with what a host has, and the `default`: Gemini Live with a Google key, else
 OpenAI Realtime with an OpenAI key, else the chain. `duplex: true` adds the Gemini duplex model as
-the last way; it is never the default. `pricePerMinute` is passed through for your screen: show
-`GEMINI_DUPLEX_PRICE` with that one.
+the last way; it is never the default. `pricePerMinute` is your own number, if you show one: it is
+passed through for your screen, and the library has none of its own.
 
 ## The pipeline definition format
 

@@ -5,6 +5,9 @@
 - `useVoiceTurns({ bargeIn: 'auto' })`: the start dialog and the face say that the person's voice stops a reading and that the request is said after (`turns.leadAutoBargeIn`, `turns.hintReadingStop`), that it is not listening yet just after a reading (`turns.settling`, `turns.hintSettling`), and when the mode gave that up for the session (`turns.hintReadingFallback`)
 - The face says when the person's voice cannot stop a reading here (`turns.hintReadingNoVoice`)
 - `useAgent().setChatLanguage`; Listen and "Finish reading" speak a message in the language it was written in (`ChatMessage.lang`)
+- `<VoiceStartDialog>` says under a way with the id `gemini-duplex` that every connected minute is
+  billed, silence too, and that it costs much more than an ordinary live conversation
+  (`voice.duplexBilling`), above the host's own note.
 
 # 1.17.0 / 2027-01-01
 

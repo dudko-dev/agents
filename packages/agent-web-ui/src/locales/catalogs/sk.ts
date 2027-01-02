@@ -818,6 +818,8 @@ export const catalog: AgentLabelCatalog = {
   'voice.lead':
     'Asistent počúva, odpovedá nahlas a znova počúva. Čo zaznie, zostane v chate ako text; zvuk sa neukladá.',
   'voice.ways': 'Ako hovoriť',
+  'voice.duplexBilling':
+    'Účtuje sa každá minúta spojenia, aj ticho: stojí to oveľa viac než bežný živý rozhovor.',
   'voice.endsBoth': 'Skončí sa sám {silence} alebo {time}.',
   'voice.endsOne': 'Skončí sa sám {when}.',
   'voice.afterSilence': {

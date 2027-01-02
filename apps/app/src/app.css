@@ -1876,7 +1876,7 @@ button.inuse__head {
   flex-wrap: wrap;
   column-gap: 20px;
 }
-/* A way of talking (Settings → Voice): its name, price and where the sound goes, one under
+/* A way of talking (Settings → Voice): its name, who bills it and where the sound goes, one under
    another. */
 .talk__ways {
   flex-direction: column;
@@ -1890,7 +1890,7 @@ button.inuse__head {
   flex-direction: column;
   min-width: 0;
 }
-.talk__price {
+.talk__billed {
   font-size: 0.875em;
 }
 /* What each voice mode runs on: its button's icon, the words, and the way to change it. */

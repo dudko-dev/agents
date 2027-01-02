@@ -173,6 +173,8 @@ export const ES_LABELS: AgentLabels = {
     notSent: (words) => `Sin enviar: ${words}`,
     lead: 'El asistente escucha, responde en voz alta y vuelve a escuchar. Lo que se dice queda en el chat como texto; el sonido no se guarda.',
     ways: 'Forma de hablar',
+    duplexBilling:
+      'Se cobra cada minuto de conexión, también el silencio: cuesta mucho más que una conversación en directo normal.',
     endsBoth: (silence, time) => `Termina sola ${silence} o ${time}.`,
     endsOne: (when) => `Termina sola ${when}.`,
     afterSilence: (n) => form(n, 'tras 1 minuto de silencio', `tras ${n} minutos de silencio`),
@@ -1058,6 +1060,8 @@ export const DE_LABELS: AgentLabels = {
     notSent: (words) => `Nicht gesendet: ${words}`,
     lead: 'Der Assistent hört zu, antwortet laut und hört wieder zu. Das Gesagte bleibt als Text im Chat; der Ton wird nicht gespeichert.',
     ways: 'Art des Gesprächs',
+    duplexBilling:
+      'Jede verbundene Minute wird berechnet, auch Stille: deutlich teurer als ein gewöhnliches Live-Gespräch.',
     endsBoth: (silence, time) => `Es endet von selbst ${silence} oder ${time}.`,
     endsOne: (when) => `Es endet von selbst ${when}.`,
     afterSilence: (n) => form(n, 'nach 1 Minute Stille', `nach ${n} Minuten Stille`),

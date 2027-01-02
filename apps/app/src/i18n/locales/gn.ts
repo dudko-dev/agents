@@ -421,14 +421,12 @@ const gn: Catalog = {
   'search.costGoogle':
     'Peteĩteĩ ñeheka ha’e peteĩ ñehenói mbykymi Gemini-pe Google Search ndive. Google tarifa rei omoneĩ 20 ñeheka rupi ára ha modelo ha clave rupi; oĩ modelo ha cuenta pyahu ndorekóiva ñeheka rei.',
   'search.costAnthropic':
-    'Anthropic ohepyme’ẽuka 10 USD 1.000 ñeheka rehe. Cuenta sãmbyhyhára ikatu omboguete ñeheka ñandutípe.',
-  'search.costOpenai':
-    'OpenAI ohepyme’ẽuka 10 USD 1.000 ñeheka rehe peteĩ modelo oñepy’amongetáva ndive, 25 USD hese’ỹre.',
+    'Anthropic ohepyme’ẽuka peteĩteĩ ñeheka. Cuenta sãmbyhyhára ikatu omboguete ñeheka ñandutípe.',
+  'search.costOpenai': 'OpenAI ohepyme’ẽuka peteĩteĩ ñeheka.',
   'search.costOpenrouter':
-    'OpenRouter ohepyme’ẽuka peteĩteĩ ñeheka nde crédito-gui (haimete 0,007 USD Exa ñeheka ndive), modelo rei ndive avei.',
-  'search.costKimi': 'Moonshot AI ohepyme’ẽuka 0,005 USD peteĩ ñeheka rehe.',
-  'search.costQwen':
-    'Model Studio ohepyme’ẽuka peteĩteĩ ñeheka: 10 USD 1.000 rehe Singapur-pe, haimete 0,57 USD 1.000 rehe Beijing-pe.',
+    'OpenRouter ohepyme’ẽuka peteĩteĩ ñeheka nde crédito-gui, modelo rei ndive avei.',
+  'search.costKimi': 'Moonshot AI ohepyme’ẽuka peteĩteĩ ñeheka.',
+  'search.costQwen': 'Model Studio ohepyme’ẽuka peteĩteĩ ñeheka.',
   'search.tokens':
     'Modelo ñeheka token oñembojoapy; ojepapa mbohovái jeporúpe, ñeheka repykuéra katu nahániri.',
   'search.failed': 'Ñeheka ñandutípe ndojejapói ({model}). {reason} Mbohovái oho tenonde hese’ỹre.',
@@ -446,7 +444,7 @@ const gn: Catalog = {
   'voice.sttModel': "Ñe'ẽ jehai modelo",
   'voice.sttSound':
     "Ñe'ẽ oho {provider}-pe ne clave reheve, emoporu jave micrófono térã embojoaju jave peteĩ grabación añoite. Umi mba'e micrófono ohendúva ndopytái ko dispositivo-pe.",
-  'voice.sttCostOpenai': "OpenAI ohepyme'ẽka audio minuto rehe: $0.0045 rupi (gpt-transcribe).",
+  'voice.sttCostOpenai': "OpenAI ohepyme'ẽka audio minuto rehe.",
   'voice.sttCostGoogle':
     "Google ohepyme'ẽka audio modelo token jeikeháicha (25 rupi peteĩ segundo-pe); clave gratuita oguereko límite ára ha ára.",
   'voice.sttCostOpenrouter':
@@ -481,13 +479,10 @@ const gn: Catalog = {
     'Mbohovái jehai ohasa nde Cloudflare AI Gateway rupi opa jey rejopy jave Ehendu.',
   'voice.sttSoundGateway':
     "Ñe'ẽ ohasa nde Cloudflare AI Gateway rupi, reipuru jave micrófono térã embojoaju jave peteĩ grabación añoite. Umi mba'e micrófono ohendúva ndopytái ko mba'e'okápe.",
-  'voice.sttCostCloudflare':
-    'Workers AI ombohepyme’ẽ audio aravo’i rehe: amo $0.0005 (whisper-large-v3-turbo).',
-  'voice.ttsCostCloudflare':
-    'Workers AI ombohepyme’ẽ moñe’ẽrã oñemoñe’ẽva rehe: $0.015 (aura-1) térã $0.030 (aura-2) su’ái mil rehe.',
+  'voice.sttCostCloudflare': 'Workers AI ombohepyme’ẽ audio aravo’i rehe.',
+  'voice.ttsCostCloudflare': 'Workers AI ombohepyme’ẽ moñe’ẽrã oñemoñe’ẽva rehe.',
   'voice.ttsModel': "Jehai ñe'ẽme modelo",
-  'voice.ttsCostOpenai':
-    "OpenAI ohepyme'ẽka jehai oñemoñe'ẽva rehe: $0.015 rupi minuto-pe (gpt-4o-mini-tts), $15 peteĩ millón letra rehe (tts-1).",
+  'voice.ttsCostOpenai': "OpenAI ohepyme'ẽka jehai oñemoñe'ẽva rehe.",
   'voice.ttsCostGoogle':
     "Google ohepyme'ẽka ñe'ẽ modelo token osẽháicha; clave gratuita oguereko límite ára ha ára.",
   'voice.voice': "Ñe'ẽ",
@@ -521,8 +516,7 @@ const gn: Catalog = {
   'talk.way': 'Mba’éichapa eñe’ẽta',
   'talk.wayLive': 'Google AI transmisión',
   'talk.wayChain': 'Ñe’ẽ jehechakuaa ha moñe’ẽ hatã',
-  'talk.price': 'Haimete {price} peteĩ aravo’ípe',
-  'talk.priceUnder': 'Michĩve {price}-gui peteĩ aravo’ípe',
+  'talk.billed': 'Me’ẽhára ohepyme’ẽuka',
   'talk.soundLive': 'Ñe’ẽpu oho Google AI-pe nde clave reheve, ha Google ombohovái hatã.',
   'talk.soundSent': 'Ñe’ẽpu oñemondo {provider}-pe nde clave reheve ojehai hag̃ua.',
   'talk.soundServer': 'Ñe’ẽpu oñemondo nde servidor-pe, {provider}, ojehai hag̃ua.',
@@ -1192,7 +1186,8 @@ const gn: Catalog = {
   'ks.semSwitch': 'Emoambue ha emondo jey',
   'ks.semCost':
     'Oñemondo hag̃ua índice oguerekóva ko’ág̃a: {tokens} token rupi, {cost} rupi proveedor repy he’iháicha.',
-  'ks.semCostUnknown': 'Oñemondo hag̃ua índice oguerekóva ko’ág̃a: {tokens} token rupi.',
+  'ks.semCostUnknown':
+    'Oñemondo hag̃ua índice oguerekóva ko’ág̃a: {tokens} token rupi, me’ẽhára ohepyme’ẽukáva.',
   'ks.semProgress': 'Índice pehẽ oguerekóva vector: {embedded} {chunks}-gui.',
   'ks.semStarting': 'Oñepyrũ peteĩ chat ojeabrívo.',
   'ks.semBuilding': 'Ojejapo vector, mbovy mbovy…',

@@ -430,14 +430,12 @@ const cs: Catalog = {
   'search.costGoogle':
     'Každé hledání je krátké volání Gemini s Google Search. Bezplatná úroveň Googlu dovoluje asi 20 hledání denně na model a klíč; některé modely a novější účty žádná bezplatná hledání nemají.',
   'search.costAnthropic':
-    'Anthropic účtuje 10 USD za 1 000 hledání. Správce účtu může vyhledávání na webu vypnout.',
-  'search.costOpenai':
-    'OpenAI účtuje 10 USD za 1 000 hledání s uvažujícím modelem, 25 USD bez něj.',
+    'Anthropic účtuje každé hledání. Správce účtu může vyhledávání na webu vypnout.',
+  'search.costOpenai': 'OpenAI účtuje každé hledání.',
   'search.costOpenrouter':
-    'OpenRouter strhává každé hledání z vašich kreditů (asi 0,007 USD s vyhledáváním Exa), i s bezplatným modelem.',
-  'search.costKimi': 'Moonshot AI účtuje 0,005 USD za hledání.',
-  'search.costQwen':
-    'Model Studio účtuje každé hledání: 10 USD za 1 000 v Singapuru, asi 0,57 USD za 1 000 v Pekingu.',
+    'OpenRouter strhává každé hledání z vašich kreditů, i s bezplatným modelem.',
+  'search.costKimi': 'Moonshot AI účtuje každé hledání.',
+  'search.costQwen': 'Model Studio účtuje každé hledání.',
   'search.tokens':
     'Tokeny vyhledávacího modelu jsou navíc; počítají se do spotřeby odpovědi, poplatky za hledání ne.',
   'search.failed':
@@ -456,7 +454,7 @@ const cs: Catalog = {
   'voice.sttModel': 'Model řeči na text',
   'voice.sttSound':
     'Zvuk jde do {provider} s vaším klíčem, jen když použijete mikrofon nebo přiložíte nahrávku. Co slyší mikrofon, se v tomto zařízení neuchovává.',
-  'voice.sttCostOpenai': 'OpenAI účtuje za minutu zvuku: asi $0.0045 (gpt-transcribe).',
+  'voice.sttCostOpenai': 'OpenAI účtuje za minutu zvuku.',
   'voice.sttCostGoogle':
     'Google účtuje zvuk jako vstupní tokeny modelu (asi 25 za sekundu); bezplatný klíč má denní limit.',
   'voice.sttCostOpenrouter':
@@ -492,13 +490,10 @@ const cs: Catalog = {
     'Text odpovědi jde přes váš Cloudflare AI Gateway pokaždé, když stisknete Poslechnout.',
   'voice.sttSoundGateway':
     'Zvuk jde přes váš Cloudflare AI Gateway, jen když použijete mikrofon nebo přiložíte nahrávku. Co slyší mikrofon, se v tomto zařízení neuchovává.',
-  'voice.sttCostCloudflare':
-    'Workers AI účtuje za minutu zvuku: asi $0.0005 (whisper-large-v3-turbo).',
-  'voice.ttsCostCloudflare':
-    'Workers AI účtuje za přečtený text: $0.015 (aura-1) nebo $0.030 (aura-2) za tisíc znaků.',
+  'voice.sttCostCloudflare': 'Workers AI účtuje za minutu zvuku.',
+  'voice.ttsCostCloudflare': 'Workers AI účtuje za přečtený text.',
   'voice.ttsModel': 'Model textu na řeč',
-  'voice.ttsCostOpenai':
-    'OpenAI účtuje přečtený text: asi $0.015 za minutu (gpt-4o-mini-tts), $15 za milion znaků (tts-1).',
+  'voice.ttsCostOpenai': 'OpenAI účtuje přečtený text.',
   'voice.ttsCostGoogle':
     'Google účtuje řeč jako výstupní tokeny modelu; bezplatný klíč má denní limit.',
   'voice.voice': 'Hlas',
@@ -531,8 +526,7 @@ const cs: Catalog = {
   'talk.way': 'Jak mluvit',
   'talk.wayLive': 'Streamování Google AI',
   'talk.wayChain': 'Rozpoznávání a čtení nahlas',
-  'talk.price': 'Asi {price} za minutu',
-  'talk.priceUnder': 'Méně než {price} za minutu',
+  'talk.billed': 'Účtuje poskytovatel',
   'talk.soundLive': 'Zvuk se streamuje do Google AI s vaším klíčem a Google odpovídá nahlas.',
   'talk.soundSent': 'Zvuk se posílá do {provider} s vaším klíčem, aby se přepsal na text.',
   'talk.soundServer': 'Zvuk se posílá na váš server, {provider}, aby se přepsal na text.',
@@ -1192,7 +1186,8 @@ const cs: Catalog = {
   'ks.semSwitch': 'Přejít a odeslat znovu',
   'ks.semCost':
     'K odeslání za to, co index nyní obsahuje: asi {tokens} tokenů, asi {cost} podle ceníku poskytovatele.',
-  'ks.semCostUnknown': 'K odeslání za to, co index nyní obsahuje: asi {tokens} tokenů.',
+  'ks.semCostUnknown':
+    'K odeslání za to, co index nyní obsahuje: asi {tokens} tokenů, účtuje je poskytovatel.',
   'ks.semProgress': 'Části indexu s vektory: {embedded} z {chunks}.',
   'ks.semStarting': 'Začne, když je otevřený chat.',
   'ks.semBuilding': 'Vytvářejí se vektory, po několika částech…',

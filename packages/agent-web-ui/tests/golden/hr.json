@@ -1223,6 +1223,7 @@
  "voice.title": "Glasovni razgovor",
  "voice.lead": "Asistent sluša, odgovara naglas i ponovno sluša. Izgovoreno ostaje u razgovoru kao tekst, zvuk se ne sprema.",
  "voice.ways": "Kako razgovarati",
+ "voice.duplexBilling": "Naplaćuje se svaka minuta veze, i tišina: košta mnogo više od običnog razgovora uživo.",
  "voice.endsBoth([\"Ab «1» x\",\"x\"])": "Završit će sam Ab «1» x ili x.",
  "voice.endsOne([\"Ab «1» x\"])": "Završit će sam Ab «1» x.",
  "voice.afterSilence([0])": "nakon ⟦hr: 0⟧ minuta tišine",

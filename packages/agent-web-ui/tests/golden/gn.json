@@ -1223,6 +1223,7 @@
  "voice.title": "Ñe’ẽ rupive ñomongeta",
  "voice.lead": "Pytyvõhára ohendu, ombohovái hatã ha ohendu jey. Oje’éva opyta chat-pe moñe’ẽrã ramo; ñe’ẽ ryapu noñeñongatúi.",
  "voice.ways": "Mba’éichapa reñe’ẽta",
+ "voice.duplexBilling": "Opa aravo’i oñembojoajúva ohepyme’ẽuka, kirirĩ avei: hepyve eterei peteĩ ñemongeta en vivo jepiveguágui.",
  "voice.endsBoth([\"Ab «1» x\",\"x\"])": "Opa ijeheguiete Ab «1» x térã x.",
  "voice.endsOne([\"Ab «1» x\"])": "Opa ijeheguiete Ab «1» x.",
  "voice.afterSilence([0])": "⟦gn: 0⟧ aravo’i kirirĩ rire",

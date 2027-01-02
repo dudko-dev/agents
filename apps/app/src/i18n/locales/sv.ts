@@ -424,14 +424,12 @@ const sv: Catalog = {
   'search.costGoogle':
     'Varje sökning är ett kort Gemini-anrop med Google Search. Googles gratisnivå tillåter ungefär 20 sökningar om dagen per modell och nyckel; vissa modeller, och nyare konton, har inga gratis sökningar.',
   'search.costAnthropic':
-    'Anthropic tar 10 USD per 1 000 sökningar. En administratör för kontot kan stänga av webbsökning.',
-  'search.costOpenai':
-    'OpenAI tar 10 USD per 1 000 sökningar med en resonerande modell, 25 USD utan.',
+    'Anthropic tar betalt för varje sökning. En administratör för kontot kan stänga av webbsökning.',
+  'search.costOpenai': 'OpenAI tar betalt för varje sökning.',
   'search.costOpenrouter':
-    'OpenRouter drar varje sökning från dina krediter (ungefär 0,007 USD med Exa-sökning), även med en gratis modell.',
-  'search.costKimi': 'Moonshot AI tar 0,005 USD per sökning.',
-  'search.costQwen':
-    'Model Studio tar betalt för varje sökning: 10 USD per 1 000 i Singapore, ungefär 0,57 USD per 1 000 i Peking.',
+    'OpenRouter drar varje sökning från dina krediter, även med en gratis modell.',
+  'search.costKimi': 'Moonshot AI tar betalt för varje sökning.',
+  'search.costQwen': 'Model Studio tar betalt för varje sökning.',
   'search.tokens':
     'Sökmodellens tokens tillkommer; de räknas in i svarets förbrukning, avgifterna per sökning gör det inte.',
   'search.failed': 'Webbsökningen kördes inte ({model}). {reason} Svaret fortsatte utan den.',
@@ -450,7 +448,7 @@ const sv: Catalog = {
   'voice.sttModel': 'Tal-till-text-modell',
   'voice.sttSound':
     'Ljudet går till {provider} med din nyckel, bara när du använder mikrofonen eller bifogar en inspelning. Det som mikrofonen hör sparas inte på enheten.',
-  'voice.sttCostOpenai': 'OpenAI debiterar per minut ljud: cirka $0.0045 (gpt-transcribe).',
+  'voice.sttCostOpenai': 'OpenAI debiterar per minut ljud.',
   'voice.sttCostGoogle':
     'Google debiterar ljudet som indatatokens för modellen (cirka 25 per sekund); en gratisnyckel har en daglig gräns.',
   'voice.sttCostOpenrouter':
@@ -487,13 +485,10 @@ const sv: Catalog = {
     'Svarets text går genom din Cloudflare AI Gateway varje gång du trycker på Lyssna.',
   'voice.sttSoundGateway':
     'Ljudet går genom din Cloudflare AI Gateway, bara när du använder mikrofonen eller bifogar en inspelning. Det som mikrofonen hör sparas inte på enheten.',
-  'voice.sttCostCloudflare':
-    'Workers AI debiterar per minut ljud: cirka $0.0005 (whisper-large-v3-turbo).',
-  'voice.ttsCostCloudflare':
-    'Workers AI debiterar efter den upplästa texten: $0.015 (aura-1) eller $0.030 (aura-2) per tusen tecken.',
+  'voice.sttCostCloudflare': 'Workers AI debiterar per minut ljud.',
+  'voice.ttsCostCloudflare': 'Workers AI debiterar efter den upplästa texten.',
   'voice.ttsModel': 'Text-till-tal-modell',
-  'voice.ttsCostOpenai':
-    'OpenAI debiterar den upplästa texten: cirka $0.015 per minut (gpt-4o-mini-tts), $15 per miljon tecken (tts-1).',
+  'voice.ttsCostOpenai': 'OpenAI debiterar den upplästa texten.',
   'voice.ttsCostGoogle':
     'Google debiterar talet som utdatatokens för modellen; en gratisnyckel har en daglig gräns.',
   'voice.voice': 'Röst',
@@ -526,8 +521,7 @@ const sv: Catalog = {
   'talk.way': 'Så pratar du',
   'talk.wayLive': 'Google AI-strömning',
   'talk.wayChain': 'Igenkänning och uppläsning',
-  'talk.price': 'Cirka {price} per minut',
-  'talk.priceUnder': 'Under {price} per minut',
+  'talk.billed': 'Debiteras av leverantören',
   'talk.soundLive': 'Ljudet strömmas till Google AI med din nyckel, och Google svarar högt.',
   'talk.soundSent': 'Ljudet skickas till {provider} med din nyckel för att skrivas ut som text.',
   'talk.soundServer': 'Ljudet skickas till din server, {provider}, för att skrivas ut som text.',
@@ -1199,7 +1193,8 @@ const sv: Catalog = {
   'ks.semSwitch': 'Byt och skicka igen',
   'ks.semCost':
     'Att skicka för det indexet har nu: ungefär {tokens} tokens, ungefär {cost} till leverantörens listpris.',
-  'ks.semCostUnknown': 'Att skicka för det indexet har nu: ungefär {tokens} tokens.',
+  'ks.semCostUnknown':
+    'Att skicka för det indexet har nu: ungefär {tokens} tokens, som leverantören debiterar.',
   'ks.semProgress': 'Delar av indexet med vektorer: {embedded} av {chunks}.',
   'ks.semStarting': 'Börjar när en chatt är öppen.',
   'ks.semBuilding': 'Gör vektorer, några delar i taget…',

@@ -150,7 +150,7 @@ has:
 - **Web search** (shown once a connected provider can search): "Search the web", off until you
   turn it on, as the app's; which connected provider searches (the chat's own when it can) and
   with which of its models (the app's pick from its listing, or yours); what a search sends to
-  whom and what it costs. The core's `web_search` through that provider's own search, with its
+  whom and who bills it. The core's `web_search` through that provider's own search, with its
   own key read from the vault - bound to that provider and its endpoint - at each call
   (`lib/app/search.dart`): Google's grounding (the core's own provider), Anthropic, OpenAI and
   Kimi / Qwen (their Responses API, the region's endpoint), OpenRouter (its `web` plugin). Each
@@ -182,11 +182,11 @@ has:
     with its own key - Google (`gemini-embedding-*`, 768 numbers), OpenAI (`text-embedding-3-*`
     at 768, or `ada-002`), OpenRouter (a paid multilingual model by default, any of its embedding
     models by choice), Qwen (`text-embedding-v3` / `v4`) or your Cloudflare AI Gateway
-    (`bge-m3` first, else `text-embedding-3-small`, else one you choose; no price is known for
-    it) - and a search ranked by words and by
-    meaning together (reciprocal rank fusion); a hit found only by meaning is marked
-    `"match": "meaning"` for the model. Settings says who would receive the text and what the
-    index would cost before it is on, and turning it on first asks you to allow that provider
+    (`bge-m3` first, else `text-embedding-3-small`, else one you choose) - and a search ranked by
+    words and by meaning together (reciprocal rank fusion); a hit found only by meaning is marked
+    `"match": "meaning"` for the model. Settings says who would receive the text and how many
+    tokens the index takes (with their price only where OpenRouter's listing gives one) before it
+    is on, and turning it on first asks you to allow that provider
     (Settings → App and data → Your data): nothing is sent before, and the embedder asks again
     before every request. The provider and model saved then are the only ones used: if either is
     gone it turns itself off and says why, never picking another. The work runs in the

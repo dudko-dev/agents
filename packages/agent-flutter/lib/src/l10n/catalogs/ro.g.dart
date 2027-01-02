@@ -798,6 +798,8 @@ const Map<String, Object> catalogRo = {
   'voice.lead':
       'Asistentul ascultă, răspunde cu voce tare și ascultă din nou. Ce se spune rămâne în chat ca text; sunetul nu se păstrează.',
   'voice.ways': 'Modul de a vorbi',
+  'voice.duplexBilling':
+      'Se taxează fiecare minut de conexiune, și liniștea: costă mult mai mult decât o conversație live obișnuită.',
   'voice.endsBoth': 'Se încheie singură {silence} sau {time}.',
   'voice.endsOne': 'Se încheie singură {when}.',
   'voice.afterSilence': {

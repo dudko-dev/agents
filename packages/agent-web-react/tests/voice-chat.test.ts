@@ -458,3 +458,15 @@ test('the dialog: the ways with the host’s words, the limits, the warning only
   assert.doesNotMatch(dialog({ ways: ways.slice(0, 1) }), /type="radio"/)
   assert.ok(dialog({ limits: { maxMinutes: 30 } }).includes(L.endsOne(L.afterTime(30))))
 })
+
+test('the duplex way says in words that every minute is billed, whatever the host shows', () => {
+  const plain = dialog({ ways: [{ id: 'gemini-live', title: 'Gemini Live' }] })
+  assert.ok(!plain.includes(L.duplexBilling))
+  const duplex = { id: 'gemini-duplex', title: 'Gemini duplex', note: 'It listens as it speaks.' }
+  for (const way of [duplex, { ...duplex, price: '≈ $0.09 / min' }]) {
+    const html = dialog({ ways: [way, { id: 'gemini-live', title: 'Gemini Live' }] })
+    assert.equal(html.split(L.duplexBilling).length, 2, 'once, under the duplex way alone')
+    assert.ok(html.indexOf(L.duplexBilling) < html.indexOf(duplex.note))
+  }
+  assert.doesNotMatch(L.duplexBilling, /[0-9$€]/)
+})
