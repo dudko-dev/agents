@@ -405,6 +405,7 @@ const Map<String, Object> catalogRu = {
   'changeDone': 'Готово',
   'changeSince': 'С тех пор изменено снова',
   'changeNextMessage': 'Действует со следующего сообщения',
+  'changeBusy': 'Пока занято, попробуйте ещё раз через мгновение',
   'siteLead': 'Ассистент хочет прочитать сайт',
   'siteOnce': 'Один раз',
   'siteAlways': 'Всегда',

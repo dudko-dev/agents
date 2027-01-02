@@ -400,6 +400,7 @@ const Map<String, Object> catalogSk = {
   'changeDone': 'Hotovo',
   'changeSince': 'Odvtedy znova zmenené',
   'changeNextMessage': 'Platí od vašej ďalšej správy',
+  'changeBusy': 'Stále zaneprázdnené, skúste to o chvíľu znova',
   'siteLead': 'Asistent chce prečítať web',
   'siteOnce': 'Raz',
   'siteAlways': 'Vždy',

@@ -358,6 +358,7 @@ const Map<String, Object> catalogBg = {
   'changeDone': 'Готово',
   'changeSince': 'Оттогава е променено отново',
   'changeNextMessage': 'Важи от следващото ви съобщение',
+  'changeBusy': 'Все още е заето, опитайте отново след малко',
   'siteLead': 'Асистентът иска да прочете сайт',
   'siteOnce': 'Веднъж',
   'siteAlways': 'Винаги',

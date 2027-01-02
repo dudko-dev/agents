@@ -388,6 +388,7 @@ const Map<String, Object> catalogPt = {
   'changeDone': 'Concluído',
   'changeSince': 'Alterada novamente desde então',
   'changeNextMessage': 'Aplica-se a partir da sua próxima mensagem',
+  'changeBusy': 'Ainda ocupado, tente novamente daqui a pouco',
   'siteLead': 'O assistente quer ler um site',
   'siteOnce': 'Uma vez',
   'siteAlways': 'Sempre',

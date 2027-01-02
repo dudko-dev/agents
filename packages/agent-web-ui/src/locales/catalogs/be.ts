@@ -393,6 +393,7 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Гатова',
   changeSince: 'З таго часу зноў зменена',
   changeNextMessage: 'Прымяняецца з вашага наступнага паведамлення',
+  changeBusy: 'Яшчэ занята, паспрабуйце крыху пазней',
   siteLead: 'Асістэнт хоча прачытаць сайт',
   siteOnce: 'Адзін раз',
   siteAlways: 'Заўсёды',

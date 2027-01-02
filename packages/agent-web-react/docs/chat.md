@@ -2534,8 +2534,9 @@ const agent = useAgent({ ...config, tools: { ...tools, ...appSettings.tools } })
 ```
 
 Labels: `approvalLeadSetting`, `approvalLeadAction`, `changeNow`, `changeNext`, `changeAddress`,
-`valueOn`, `valueOff`, `changeMade`, `changeDone`, `changeSince`, `changeNextMessage` and the
-`hostSettings…` set, in all 33 languages. What a host must never declare, and the threat model:
+`valueOn`, `valueOff`, `changeMade`, `changeDone`, `changeSince`, `changeNextMessage`, `changeBusy`
+(an "Undo" refused because the change is still being made) and the `hostSettings…` set, in all 33
+languages. What a host must never declare, and the threat model:
 [the core's security notes](https://agent.dudko.dev/docs/browser/security/).
 
 ## An agent on a server (the swarm's gateway)
@@ -3293,7 +3294,7 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
 - **Memory cards:** `memorySaved`, `memoryUpdated`, `memoryForgotten`, `memoryUndo`, `memoryUndone`.
 - **A change of the app:** `approvalLeadSetting`, `approvalLeadAction`, `changeNow`, `changeNext`,
   `changeAddress`, `valueOn`, `valueOff` (the consent card); `changeMade`, `changeDone`,
-  `changeSince`, `changeNextMessage` (the line under the answer); `hostSettingsTitle`,
+  `changeSince`, `changeNextMessage`, `changeBusy` (the line under the answer); `hostSettingsTitle`,
   `hostSettingsBuiltIn`, `hostSettingsLead`, `hostSettingsSwitch`, `hostSettingsNote`,
   `hostSettingsAsk`, `hostSettingsReads`, `hostSettingsLook`, `hostSettingsLookText`,
   `hostSettingsSet`, `hostSettingsSetText`, `hostSettingsPermission` *(fn: name)* (the settings card).

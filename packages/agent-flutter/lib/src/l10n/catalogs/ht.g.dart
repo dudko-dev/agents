@@ -344,6 +344,7 @@ const Map<String, Object> catalogHt = {
   'changeDone': 'Fini',
   'changeSince': 'Li chanje ankò depi lè sa a',
   'changeNextMessage': 'Aplike apati pwochen mesaj ou',
+  'changeBusy': 'Li toujou okipe, eseye ankò nan yon ti moman',
   'siteLead': 'Asistan an vle li yon sit',
   'siteOnce': 'Yon fwa',
   'siteAlways': 'Toujou',

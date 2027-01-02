@@ -366,6 +366,7 @@ const Map<String, Object> catalogDe = {
   'changeDone': 'Erledigt',
   'changeSince': 'Seitdem erneut geändert',
   'changeNextMessage': 'Gilt ab Ihrer nächsten Nachricht',
+  'changeBusy': 'Noch beschäftigt, bitte gleich noch einmal versuchen',
   'siteLead': 'Der Assistent möchte eine Website lesen',
   'siteOnce': 'Einmal',
   'siteAlways': 'Immer',

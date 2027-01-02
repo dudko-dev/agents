@@ -346,6 +346,7 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Tamamlandı',
   changeSince: 'O zamandan beri yeniden değiştirildi',
   changeNextMessage: 'Sonraki mesajınızdan itibaren geçerli',
+  changeBusy: 'Hâlâ meşgul, birazdan yeniden deneyin',
   siteLead: 'Asistan bir siteyi okumak istiyor',
   siteOnce: 'Bir kez',
   siteAlways: 'Her zaman',

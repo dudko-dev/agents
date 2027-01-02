@@ -359,6 +359,7 @@ const Map<String, Object> catalogSq = {
   'changeDone': 'U krye',
   'changeSince': 'Ndryshuar sërish që atëherë',
   'changeNextMessage': 'Vlen nga mesazhi juaj i ardhshëm',
+  'changeBusy': 'Ende i zënë, provoni sërish pas pak',
   'siteLead': 'Asistenti dëshiron të lexojë një sajt',
   'siteOnce': 'Një herë',
   'siteAlways': 'Gjithmonë',

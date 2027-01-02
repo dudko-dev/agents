@@ -343,6 +343,7 @@ const read = {
   changeDone: 'Done',
   changeSince: 'Changed again since',
   changeNextMessage: 'Applies from your next message',
+  changeBusy: 'Still busy, try again in a moment',
   siteLead: 'The assistant wants to read a site',
   siteOnce: 'Once',
   siteAlways: 'Always',

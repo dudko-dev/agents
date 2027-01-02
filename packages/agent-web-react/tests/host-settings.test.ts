@@ -1,8 +1,9 @@
 // A change of the app (`createHostSettings` of the core): the consent card, the line under the
 // answer and the "App settings" card - text only, never markup, and never an "Always allow".
+import { renderHook } from './helpers/render-hook.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createElement } from 'react'
+import { createElement, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
   agentStateReducer,
@@ -151,4 +152,65 @@ test('the line under an answer: what changed, as text', () => {
   // How it stands is read from the host after the first draw: no button before that.
   assert.match(html, /data-state="loading"/)
   assert.ok(!html.includes('<button'))
+})
+
+/** The card's own "Undo" in what it drew. */
+const undoButton = (node: unknown): ReactElement<{ onClick: () => void }> | undefined => {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = undoButton(child)
+      if (found) return found
+    }
+    return undefined
+  }
+  const element = node as ReactElement<{ children?: unknown; onClick: () => void }> | undefined
+  if (!element?.props) return undefined
+  return element.type === 'button' ? element : undoButton(element.props.children)
+}
+
+test('a change line: an Undo that is still busy says so, and may be pressed again', async () => {
+  let refused: Error | undefined = Object.assign(new Error('still at work'), {
+    name: 'UndoStillBusyError',
+  })
+  let asked = 0
+  let state: 'applied' | 'undone' = 'applied'
+  const hostSettings = {
+    changeState: () => state,
+    undo: async () => {
+      asked += 1
+      if (refused) throw refused
+      state = 'undone'
+    },
+  } as unknown as HostSettingsHandle
+  const change = {
+    id: 'c1',
+    kind: 'setting' as const,
+    label: 'Web search',
+    from: { value: false },
+    to: { value: true },
+    undoable: true,
+  }
+  const drawn = renderHook(HostChangeNote, { change, hostSettings })
+  const html = () => renderToStaticMarkup(drawn.result.current as ReactElement)
+  const press = async () => {
+    const button = undoButton(drawn.result.current)
+    assert.ok(button, html())
+    button.props.onClick()
+  }
+  await drawn.settle(() => !!undoButton(drawn.result.current), 'the button')
+  assert.ok(!html().includes('Still busy'), html())
+  await press()
+  await drawn.settle(() => html().includes('Still busy, try again in a moment'), 'the busy words')
+  assert.match(html(), /role="status"[^>]*>Still busy/)
+  assert.match(html(), />Undo</)
+  // Any other failure says nothing of being busy, and the next try takes the words away.
+  refused = new Error('the disk is full')
+  await press()
+  await drawn.settle(() => asked === 2 && !html().includes('disabled'), 'the second try')
+  assert.ok(!html().includes('Still busy'), html())
+  refused = undefined
+  await press()
+  await drawn.settle(() => html().includes('Undone'), 'the undone line')
+  assert.ok(!html().includes('Still busy'), html())
+  await drawn.unmount()
 })

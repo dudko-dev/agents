@@ -373,6 +373,7 @@ const Map<String, Object> catalogSrLatn = {
   'changeDone': 'Gotovo',
   'changeSince': 'Od tada ponovo promenjeno',
   'changeNextMessage': 'Važi od vaše sledeće poruke',
+  'changeBusy': 'Još uvek je zauzeto, pokušajte ponovo za koji trenutak',
   'siteLead': 'Asistent želi da pročita sajt',
   'siteOnce': 'Jednom',
   'siteAlways': 'Uvek',

@@ -4,6 +4,7 @@
 // light and dark, without an overflow, with the web's targets and labels, and still where the
 // system asks for reduced motion.
 
+import 'package:dudko_agent/dudko_agent.dart' show NamedError;
 import 'package:dudko_agent/host_settings.dart';
 import 'package:dudko_agent/src/host_settings/web_address.dart' as core show whatwgHref;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
@@ -170,6 +171,35 @@ Future<void> _pump(
 List<String> _words(WidgetTester tester) => [
   for (final t in tester.widgetList<Text>(find.byType(Text))) t.data ?? t.textSpan!.toPlainText(),
 ];
+
+/// As the core refuses an "Undo" of a change still being made: by its name, which is all the card
+/// goes by (a published core may be without the class).
+class _StillBusy extends NamedError {
+  @override
+  String get name => 'UndoStillBusyError';
+  @override
+  String get message => 'still busy';
+}
+
+/// A host whose "Undo" throws `refusal` while there is one.
+class _Refusing implements HostSettings {
+  _Refusing(this.inner);
+  final HostSettings inner;
+  Object? refusal;
+
+  @override
+  HostChange? changeOf(String toolName, Object? output) => inner.changeOf(toolName, output);
+
+  @override
+  Future<HostChangeState> changeState(HostChange change) => inner.changeState(change);
+
+  @override
+  Future<HostUndoResult> undo(HostChange change) async =>
+      refusal == null ? inner.undo(change) : throw refusal!;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 /// The card as a host would keep it: the switch and the names that are off.
 class _Card extends StatefulWidget {
@@ -476,6 +506,37 @@ void main() {
     expect(app.model, 'large', reason: 'only the one');
     expect(undo, findsOneWidget);
     expect(_words(tester).where((w) => w == 'Undone').length, 2);
+  });
+
+  testWidgets('an "Undo" that is still busy says so, and may be pressed again', (tester) async {
+    final app = _App()..appearance = 'dark';
+    final host = _Refusing(app.host)..refusal = _StillBusy();
+    final c = FakeController()
+      ..events(_answer([_setting('appearance', 'Appearance', 'light', 'dark')]));
+    await _pump(tester, AgentChat(controller: c, hostSettings: host));
+    await tester.pumpAndSettle();
+    const busy = 'Still busy, try again in a moment';
+    final undo = find.byKey(const ValueKey('host-change-undo'));
+    expect(_words(tester), isNot(contains(busy)));
+    await tester.tap(undo);
+    await tester.pumpAndSettle();
+    expect(_words(tester), contains(busy));
+    expect(app.appearance, 'dark');
+    // Any other refusal says nothing of being busy.
+    host.refusal = StateError('no');
+    await tester.tap(undo);
+    await tester.pumpAndSettle();
+    expect(_words(tester), isNot(contains(busy)));
+    host.refusal = _StillBusy();
+    await tester.tap(undo);
+    await tester.pumpAndSettle();
+    expect(_words(tester), contains(busy));
+    host.refusal = null;
+    await tester.tap(undo);
+    await tester.pumpAndSettle();
+    expect(app.appearance, 'light');
+    expect(_words(tester), contains('Undone'));
+    expect(_words(tester), isNot(contains(busy)));
   });
 
   testWidgets('changed again since: no "Undo"; a value changed under the button is kept', (

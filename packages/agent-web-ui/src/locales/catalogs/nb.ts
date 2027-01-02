@@ -341,6 +341,7 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Utført',
   changeSince: 'Endret igjen siden',
   changeNextMessage: 'Gjelder fra neste melding',
+  changeBusy: 'Fortsatt opptatt, prøv igjen om et øyeblikk',
   siteLead: 'Assistenten vil lese et nettsted',
   siteOnce: 'Én gang',
   siteAlways: 'Alltid',

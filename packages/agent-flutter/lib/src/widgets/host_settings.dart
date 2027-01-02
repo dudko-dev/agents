@@ -6,6 +6,7 @@
 
 import 'dart:async';
 
+import 'package:dudko_agent/dudko_agent.dart' show NamedError;
 import 'package:dudko_agent/host_settings.dart';
 import 'package:flutter/widgets.dart';
 
@@ -217,6 +218,9 @@ class HostChangeNote extends StatefulWidget {
 class _HostChangeNoteState extends State<HostChangeNote> {
   HostChangeState? _state;
   var _busy = false;
+
+  /// The change whose last "Undo" was refused: it was still being written.
+  String? _stillBusy;
   var _reads = 0;
 
   @override
@@ -255,9 +259,16 @@ class _HostChangeNoteState extends State<HostChangeNote> {
 
   Future<void> _undo() async {
     if (_busy) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _stillBusy = null;
+    });
+    final change = widget.change;
     try {
-      await widget.hostSettings.undo(widget.change);
+      await widget.hostSettings.undo(change);
+    } on NamedError catch (e) {
+      // By its name: a published core may be without the class.
+      if (e.name == 'UndoStillBusyError') _stillBusy = change.id;
     } catch (_) {
       // The host's refusal: the line says how it stands, read again below.
     }
@@ -316,6 +327,10 @@ class _HostChangeNoteState extends State<HostChangeNote> {
             maintainState: true,
             child: Text(l.t('changeNextMessage'), style: label),
           ),
+        ],
+        if (_stillBusy == change.id && state == HostChangeState.applied) ...[
+          const SizedBox(height: 1),
+          Semantics(liveRegion: true, child: Text(l.t('changeBusy'), style: label)),
         ],
       ],
     );

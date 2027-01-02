@@ -352,6 +352,7 @@ const Map<String, Object> catalogSv = {
   'changeDone': 'Klart',
   'changeSince': 'Ändrad igen sedan dess',
   'changeNextMessage': 'Gäller från ditt nästa meddelande',
+  'changeBusy': 'Fortfarande upptaget, försök igen om en stund',
   'siteLead': 'Assistenten vill läsa en webbplats',
   'siteOnce': 'En gång',
   'siteAlways': 'Alltid',

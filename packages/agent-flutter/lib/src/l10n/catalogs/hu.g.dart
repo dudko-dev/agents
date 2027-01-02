@@ -358,6 +358,7 @@ const Map<String, Object> catalogHu = {
   'changeDone': 'Kész',
   'changeSince': 'Azóta újra módosult',
   'changeNextMessage': 'A következő üzenetétől érvényes',
+  'changeBusy': 'Még foglalt, próbálja újra egy pillanat múlva',
   'siteLead': 'Az asszisztens el szeretne olvasni egy webhelyet',
   'siteOnce': 'Egyszer',
   'siteAlways': 'Mindig',

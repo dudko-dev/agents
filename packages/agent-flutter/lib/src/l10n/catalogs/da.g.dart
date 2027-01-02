@@ -347,6 +347,7 @@ const Map<String, Object> catalogDa = {
   'changeDone': 'Udført',
   'changeSince': 'Ændret igen siden',
   'changeNextMessage': 'Gælder fra din næste besked',
+  'changeBusy': 'Stadig optaget, prøv igen om et øjeblik',
   'siteLead': 'Assistenten vil læse et websted',
   'siteOnce': 'Én gang',
   'siteAlways': 'Altid',

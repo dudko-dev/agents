@@ -31,6 +31,8 @@
   `ChainedTransport.standBy`.
 - Labels: `turns.leadAutoBargeIn`, `turns.hintReadingStop`, `turns.settling`, `turns.hintSettling`
   and `turns.hintReadingFallback` are new.
+- The line under an answer for a change says "Still busy, try again in a moment" when its "Undo" is
+  refused with `UndoStillBusyError`.
 
 ## 0.10.1
 

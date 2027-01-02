@@ -398,6 +398,7 @@ export const catalog: AgentLabelCatalog = {
   changeDone: 'Gotowe',
   changeSince: 'Od tego czasu zmienione ponownie',
   changeNextMessage: 'Obowiązuje od następnej wiadomości',
+  changeBusy: 'Nadal zajęte, spróbuj ponownie za chwilę',
   siteLead: 'Asystent chce przeczytać stronę',
   siteOnce: 'Raz',
   siteAlways: 'Zawsze',
