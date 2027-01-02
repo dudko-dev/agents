@@ -21,7 +21,7 @@ The binary for your system comes as an optional dependency
 | --- | --- | --- | --- |
 | macOS | Apple silicon, Intel | Core Audio | The system's microphone permission for the host program |
 | Windows | x64, Arm | WASAPI | "Let desktop apps access your microphone" on |
-| Linux (glibc) | x64, Arm | ALSA (PipeWire and PulseAudio through their ALSA device) | `libasound.so.2` (`libasound2`) |
+| Linux (glibc 2.28 and later) | x64, Arm | ALSA (PipeWire and PulseAudio through their ALSA device) | `libasound.so.2` (`libasound2`) |
 
 Node 18 or newer (Node-API 8), any Electron with it. Elsewhere `loadAudio()` throws an
 `AudioLoadError` and your program goes on without sound.

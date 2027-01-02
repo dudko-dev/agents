@@ -115,6 +115,11 @@ export const SPEAKING_MAX = 3
 
 /** A page that has not said for this long that it is alive loses the microphone (ms). */
 export const VOICE_SILENT_PAGE_MS = 5000
+/**
+ * ... and then this long more (ms): when it was the extension host that stood still, the page's
+ * words wait in its queue, and the timer that ran out is run before they are read.
+ */
+export const VOICE_SILENT_GRACE_MS = 250
 /** Closed questions one view may have open at once, and ask in any minute. */
 export const DECIDING_MAX = 3
 export const DECIDING_PER_MINUTE = 60
@@ -202,7 +207,10 @@ export const createViewChannel = (o: ViewChannelOptions) => {
   /** The page says it is alive; one that stops (hung, crashed, torn down) loses the microphone. */
   const expectPage = (): void => {
     clearTimeout(silentPage)
-    silentPage = setTimeout(closeAudio, VOICE_SILENT_PAGE_MS)
+    silentPage = setTimeout(() => {
+      silentPage = setTimeout(closeAudio, VOICE_SILENT_GRACE_MS)
+      silentPage.unref?.()
+    }, VOICE_SILENT_PAGE_MS)
     silentPage.unref?.()
   }
   const openAudio = (id: string): void => {

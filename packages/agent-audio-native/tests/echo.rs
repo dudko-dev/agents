@@ -212,6 +212,20 @@ fn voice_kept(out: &[i16], voice: &[i16], echo: &[f64]) -> f64 {
     best
 }
 
+/// How much quieter `out` is than the voice alone, over the same steps (dB). A gate that turns
+/// everything down while the echo sounds keeps the waveform, and only this shows it.
+fn voice_lost_db(out: &[i16], voice: &[i16], echo: &[f64]) -> f64 {
+    let (mut of_voice, mut of_out) = (0.0, 0.0);
+    for at in (0..out.len().saturating_sub(FRAME)).step_by(FRAME) {
+        let steps = at..at + FRAME;
+        if power_i16(&voice[steps.clone()]) > AUDIBLE && power(&echo[steps.clone()]) > AUDIBLE {
+            of_voice += power_i16(&voice[steps.clone()]);
+            of_out += power_i16(&out[steps]);
+        }
+    }
+    db(of_voice) - db(of_out)
+}
+
 /// Above this (mean square) a step is heard: -50 dB.
 const AUDIBLE: f64 = 1e-5;
 /// The least of the voice that must be left.
@@ -253,7 +267,10 @@ fn somebody_speaking_over_the_echo_is_still_heard() {
         let t = double_talk(delay);
         let (out, _) = run(&t.far, &t.mic, ProcessorOptions::default());
         let kept = voice_kept(&out[t.from..], &t.voice[t.from..], &t.echo[t.from..]);
-        println!("{delay:>4} ms  the voice over the echo: correlation {kept:.2} with itself");
+        let lost = voice_lost_db(&out[t.from..], &t.voice[t.from..], &t.echo[t.from..]);
+        println!(
+            "{delay:>4} ms  the voice over the echo: correlation {kept:.2} with itself, {lost:.1} dB quieter"
+        );
         assert!(kept >= KEPT, "{delay} ms: only {kept:.2} of the voice");
     }
 }

@@ -375,11 +375,12 @@ voice nor an echo stops the reading, the stop button does.
 
 **The permission.** The first time, your system may ask whether Visual Studio Code may use the
 microphone (macOS: System Settings → Privacy & Security → Microphone; Windows: Settings → Privacy &
-security → Microphone, "Let desktop apps access your microphone"). Refused, the voice mode says so
-and nothing is recorded.
+security → Microphone, "Let desktop apps access your microphone"). Refused, nothing is recorded: the
+voice mode says so where the system reports it, and otherwise hears only silence - when nothing you
+say is taken, look there first.
 
 **Where it works.** VS Code on the desktop, in a build of the extension that carries the audio
-module for your system. The module can be built for macOS (Apple silicon and Intel), Windows (x64 and
+module for your system. The module is made for macOS (Apple silicon and Intel), Windows (x64 and
 Arm) and Linux (x64 and Arm, with ALSA - `libasound2` - which desktop systems have); whether the
 build you installed has yours, **Agent: Audio Self-Test** tells. Without it the chat works as ever -
 text, and Listen - and shows no voice buttons. A module that is there and cannot be loaded (Linux

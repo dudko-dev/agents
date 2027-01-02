@@ -848,7 +848,8 @@ test('guard: the host refuses the microphone itself, and takes it back', async (
 })
 
 test('guard: the microphone is let go when the view is hidden or its page stops answering', async (t) => {
-  const { VOICE_SILENT_PAGE_MS, bindView } = await import('../src/view-channel.ts')
+  const { VOICE_SILENT_GRACE_MS, VOICE_SILENT_PAGE_MS, bindView } =
+    await import('../src/view-channel.ts')
   const c = await channelOf()
   let hide = () => {}
   let gone = () => {}
@@ -879,14 +880,21 @@ test('guard: the microphone is let go when the view is hidden or its page stops 
     say({ type: 'voice-alive', session: 'v2' })
   }
   assert.equal(c.fake.engines[1]!.stopped, false, 'alive')
+  // The extension host stood still: the time is up, and the page's word is read only after that.
+  t.mock.timers.tick(VOICE_SILENT_PAGE_MS)
+  say({ type: 'voice-alive', session: 'v2' })
+  t.mock.timers.tick(VOICE_SILENT_GRACE_MS)
+  assert.equal(c.fake.engines[1]!.stopped, false, 'a word that waited')
   // Another session's word keeps nothing open.
-  t.mock.timers.tick(VOICE_SILENT_PAGE_MS - 100)
+  t.mock.timers.tick(VOICE_SILENT_PAGE_MS - VOICE_SILENT_GRACE_MS - 100)
   say({ type: 'voice-alive', session: 'v1' })
   t.mock.timers.tick(100)
+  t.mock.timers.tick(VOICE_SILENT_GRACE_MS)
   assert.equal(c.fake.engines[1]!.stopped, true, 'silent')
   // A page that never says a word after it asked.
   say({ type: 'voice-open', session: 'v2b' })
   t.mock.timers.tick(VOICE_SILENT_PAGE_MS)
+  t.mock.timers.tick(VOICE_SILENT_GRACE_MS)
   assert.equal(c.fake.engines[2]!.stopped, true, 'never a word')
   t.mock.timers.reset()
 

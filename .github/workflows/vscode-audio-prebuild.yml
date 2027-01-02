@@ -84,8 +84,11 @@ jobs:
         # Without the Node-API surface: a test program has no Node to give it those symbols.
         run: cargo test --locked --no-default-features --features device -- --nocapture
 
+      # On Linux in an image with an old C library, so that the binary loads on older systems too.
       - name: Build (${{ matrix.native }})
-        run: node tools/prebuild.mjs --target "${{ matrix.native }}"
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then bash tools/prebuild-linux.sh "${{ matrix.native }}"
+          else node tools/prebuild.mjs --target "${{ matrix.native }}"; fi
       - name: Node loads it
         run: |
           set -euo pipefail

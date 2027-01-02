@@ -21,6 +21,7 @@ What the README does not say: how it is built, checked and published.
 pnpm nx run-many -t typecheck format:check build test -p @dudko.dev/agent-audio-native   # no Rust needed
 pnpm nx run-many -t rust:format-check rust:check rust:test rust:licenses -p @dudko.dev/agent-audio-native
 node tools/prebuild.mjs [--target <rust triple>]   # prebuilds/<platform>-<arch>/audio.node + notices
+bash tools/prebuild-linux.sh <rust triple>         # the Linux binary to ship (docker): glibc 2.28
 ```
 
 `rust:test` runs without the `node` feature: a test program has no Node to give it the Node-API
@@ -44,7 +45,9 @@ outcome is an event) nor `stop()` (half a second at most).
 The package is not in `.github/scripts/release-plan.mjs` and no workflow publishes it. What a first
 publication needs:
 
-0. `"private": true` in `package.json` becomes `false` - in the release pull request, not before.
+0. A Linux binary built by `tools/prebuild.mjs` on a new system asks for that system's glibc; the
+   ones to ship come from `tools/prebuild-linux.sh`, which refuses anything above glibc 2.28 (what
+   VS Code itself needs). `"private": true` in `package.json` becomes `false` - in the release pull request, not before.
    The repository holds every public package to a docs page on the site, a row in every README's
    family table, the docs overview, the landing page and the root README
    (`.github/scripts/readme-family.test.mjs` names each missing piece), and the site

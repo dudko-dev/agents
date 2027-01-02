@@ -31,6 +31,7 @@
   },
   "scripts": {
     "build": "tsup",
+    "prepack": "tsup",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write \"lib/**/*.ts\" \"tests-js/**/*.ts\" \"tools/*.mjs\" tsup.config.ts",
     "format:check": "prettier --check \"lib/**/*.ts\" \"tests-js/**/*.ts\" \"tools/*.mjs\" tsup.config.ts",
@@ -97,6 +98,12 @@
   },
   "nx": {
     "targets": {
+      "typecheck": {
+        "dependsOn": [
+          "build",
+          "^build"
+        ]
+      },
       "test": {
         "dependsOn": [
           "build"

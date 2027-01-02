@@ -1,5 +1,9 @@
 // Builds the addon for this machine (or for `--target <rust triple>`) and puts it where the VS Code
-// extension's build looks: `prebuilds/<node platform>-<node arch>/audio.node`.
+// extension's build looks: `prebuilds/<node platform>-<node arch>/audio.node`. `--built`: it is
+// compiled already (tools/prebuild-linux.sh), take it from the target folder.
+//
+// The binary must load on every system the extension says it runs on, so what it asks of the
+// system is checked: no glibc above GLIBC_MAX on Linux, no Visual C++ runtime on Windows.
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -20,17 +24,35 @@ const TRIPLES = {
 if (triple && !TRIPLES[triple]) throw new Error(`Unknown target ${triple}`)
 const [platform, arch] = triple ? TRIPLES[triple] : [process.platform, process.arch]
 
-execFileSync('cargo', ['build', '--release', '--locked', ...(triple ? ['--target', triple] : [])], {
-  cwd: root,
-  stdio: 'inherit',
-})
+const built = process.argv.includes('--built')
+if (!built)
+  execFileSync(
+    'cargo',
+    ['build', '--release', '--locked', ...(triple ? ['--target', triple] : [])],
+    { cwd: root, stdio: 'inherit' },
+  )
 const file =
   platform === 'win32'
     ? 'dudko_agent_audio.dll'
     : platform === 'darwin'
       ? 'libdudko_agent_audio.dylib'
       : 'libdudko_agent_audio.so'
-const from = path.join(root, 'target', ...(triple ? [triple] : []), 'release', file)
+const target = path.resolve(root, process.env.CARGO_TARGET_DIR ?? 'target')
+const from = path.join(target, ...(triple ? [triple] : []), 'release', file)
+const bytes = readFileSync(from).toString('latin1')
+if (platform === 'linux') {
+  // The system VS Code itself asks for.
+  const GLIBC_MAX = [2, 28]
+  const above = [...new Set(bytes.match(/GLIBC_\d+\.\d+/g) ?? [])].filter((name) => {
+    const [major, minor] = name.slice('GLIBC_'.length).split('.').map(Number)
+    return major > GLIBC_MAX[0] || (major === GLIBC_MAX[0] && minor > GLIBC_MAX[1])
+  })
+  const message = `needs ${above.join(', ')}: it would not load on a system with glibc ${GLIBC_MAX.join('.')}`
+  if (above.length && built) throw new Error(`${from} ${message}`)
+  if (above.length) console.warn(`For this machine only: ${message} (see tools/prebuild-linux.sh)`)
+}
+if (platform === 'win32' && /vcruntime\d+\.dll/i.test(bytes))
+  throw new Error(`${from} needs the Visual C++ runtime, which not every Windows has`)
 const dir = path.join(root, 'prebuilds', `${platform}-${arch}`)
 mkdirSync(dir, { recursive: true })
 copyFileSync(from, path.join(dir, 'audio.node'))
