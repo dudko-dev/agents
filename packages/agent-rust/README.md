@@ -1497,14 +1497,14 @@ says nothing while a later one is still `busy`, `failed` or `denied`: its versio
 judged again), `busy` (still being changed - by a call of the task, by another write or by the way
 back itself -, or written by the task after the plan was read: ask again), `denied`, `unavailable`,
 `failed` (another `undo` calls the way back again, so have yours look at what is there before it
-acts), `lost` (no earlier version kept: the thing is left as it is, and an older version of it is
-not put in its place), `irreversible`, and `before` (changes an earlier undo put back, not touched
+acts), `lost` (the version from before the task is not kept: the thing is left as it is, and an
+older version of it is not put in its place), `irreversible`, and `before` (changes an earlier undo put back, not touched
 again). `ask_again` says that something of a `partly` thing was `busy`: another undo in a moment may
 do more. A call whose result comes later (`defer_result`, or a helper it started that waits for an
 answer) is settled when the answer is in. An undo before that lists what the call itself recorded as
 `busy` (what a helper of it had already finished is on record under the helper's own calls, and goes
 back at once); the task is closed then, so no answer can reach the call, and the next undo puts
-those changes back as it finds them - one with no earlier version kept is `lost`. `render_task_undo`
+those changes back as it finds them - one whose earlier version is gone is `lost`. `render_task_undo`
 says it in English. `desk.undone(id)` is set once an undo has put something back: how many changes
 went back and how many did not.
 
