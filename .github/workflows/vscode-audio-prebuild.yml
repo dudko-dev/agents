@@ -12,6 +12,8 @@
 name: VS Code audio prebuild
 
 on:
+  push:
+    branches: [ci/vscode-audio-prebuild]
   workflow_dispatch:
     inputs:
       macos:
@@ -42,7 +44,7 @@ jobs:
       matrix:
         # macOS only when asked for: without it no macOS runner is taken at all.
         include: >-
-          ${{ fromJSON(inputs.macos && '[
+          ${{ fromJSON((github.event_name == 'push' || inputs.macos) && '[
           {"name":"linux-x64","os":"ubuntu-latest","native":"x86_64-unknown-linux-gnu"},
           {"name":"linux-arm64","os":"ubuntu-24.04-arm","native":"aarch64-unknown-linux-gnu"},
           {"name":"windows","os":"windows-latest","native":"x86_64-pc-windows-msvc","cross":"aarch64-pc-windows-msvc"},
