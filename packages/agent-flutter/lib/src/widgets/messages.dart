@@ -969,7 +969,7 @@ class _AssistantMessageState extends State<_AssistantMessage> {
     final reader = widget.reader;
     if (reader == null || from == null) return;
     final rest = m.content.substring(math.min(from, m.content.length));
-    reader.start(m.id, _spoken(ChatMessageView({...m.json, 'content': rest}), l));
+    reader.start(m.id, _spoken(ChatMessageView({...m.json, 'content': rest}), l), written: m.lang);
     widget.onHeard?.call(m.id, null);
   }
 
@@ -1272,6 +1272,7 @@ class _AssistantMessageState extends State<_AssistantMessage> {
             key: ValueKey('read-aloud-${m.id}'),
             id: m.id,
             text: () => _spoken(m, l),
+            language: m.lang,
             reader: widget.reader!,
             onFinish:
                 m.heardUpTo != null && widget.onHeard != null && (turns?.showFinishReading ?? true)
@@ -1332,9 +1333,13 @@ class ReadAloudControl extends StatelessWidget {
     required this.id,
     required this.text,
     required this.reader,
+    this.language,
     this.onFinish,
   });
   final String id;
+
+  /// The language the text was produced in (`ChatMessageView.lang`), ahead of the interface's.
+  final String? language;
 
   /// Read at the tap, not at every build.
   final String Function() text;
@@ -1365,7 +1370,11 @@ class ReadAloudControl extends StatelessWidget {
               if (onFinish case final finish?)
                 button(AwrIcons.play, l.t('turns.finishReading'), finish),
             if (!mine)
-              button(AwrIcons.speaker, l.t('readAloud'), () => reader.start(id, text()))
+              button(
+                AwrIcons.speaker,
+                l.t('readAloud'),
+                () => reader.start(id, text(), written: language),
+              )
             else ...[
               if (reader.state == ReadAloudState.loading)
                 Semantics(

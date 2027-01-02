@@ -33,7 +33,9 @@ export const deviceSpeakerOf = (
     onOtherLanguage: () => void
   },
 ) => {
-  const language = (text: string) => languageOfText(text, [locale])?.toLowerCase().split(/[-_]/)[0]
+  // `written`: the language the text was written in (a message's own), where the reader has it.
+  const language = (text: string, written?: string) =>
+    languageOfText(text, [written, locale])?.toLowerCase().split(/[-_]/)[0]
   return reading.engine === 'clone'
     ? // The person's voice on this device reads English; any other language the device's.
       byCloneLanguage(

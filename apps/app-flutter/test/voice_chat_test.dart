@@ -10,6 +10,7 @@
 // are switched off (the background tasks: `voice_tasks_app_test.dart`).
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -33,6 +34,8 @@ import 'package:dudko_agent_flutter/voice_screen.dart';
 import 'package:dudko_agent_flutter/voice_session.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:sembast/sembast_memory.dart' hide Finder;
 
 import 'demo_app_test.dart';
@@ -76,6 +79,9 @@ class FakeLiveAudio implements GeminiLiveAudio {
       _frame(loud);
     }
   }
+
+  /// Samples as they come, whatever they are.
+  void push(Int16List pcm) => _hear!(pcm);
 
   void _frame(bool loud) => _hear!(
     Int16List.fromList([for (var i = 0; i < 800; i++) !loud ? 0 : (i.isEven ? 9000 : -9000)]),
@@ -143,6 +149,7 @@ Future<Harness> _pump(
   bool google = true,
   WebBuild? webBuild,
   void Function()? Function(bool Function() losing)? askBeforeLeaving,
+  http.Client? modelClient,
 }) async {
   FakeLiveAudio.made.clear();
   final h = await harness(tester, googleKey: google);
@@ -163,6 +170,7 @@ Future<Harness> _pump(
     liveAudio: FakeLiveAudio.new,
     webBuild: webBuild,
     askBeforeLeaving: askBeforeLeaving,
+    modelClient: modelClient,
     speechEngine: FakeSpeechEngine(),
     audioPlayer: SilentPlayer.new,
     capture: FakeCapture.new,
@@ -357,7 +365,7 @@ Conversation _conversation(
     toolTitle: (_) => null,
     taskAgent: () => throw StateError('no task here'),
     onTaskEvent: (_, _) {},
-    transport: (way, agentSpeaks, onProblem) => chainTransport(
+    transport: (way, agentSpeaks, onProblem, speaker) => chainTransport(
       transcribe: (_, {required lang, required signal}) async => transcript,
       speak: (text, {lang, required onState}) {
         said.add(text);
@@ -848,6 +856,47 @@ void main() {
     });
     expect(said, contains('OpenAI'));
     expect(said, isNot('sent'));
+  });
+
+  testWidgets('a phrase goes to the provider with the chat’s language', (tester) async {
+    final sent = <Map<String, Object?>>[];
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/interactions')) {
+        sent.add(jsonDecode(request.body) as Map<String, Object?>);
+      }
+      return http.Response.bytes(
+        utf8.encode(
+          jsonEncode({
+            'steps': [
+              {
+                'content': [
+                  {'text': 'а завтра'},
+                ],
+              },
+            ],
+          }),
+        ),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    await _pump(tester, modelClient: client);
+    await _chooseChain(tester);
+    await _start(tester);
+    await _agree(tester);
+    final app = tester.state<DemoAppState>(find.byType(DemoApp));
+    final heard = await tester.runAsync(
+      () => app.talkHeard(
+        RecordedAudio(bytes: Uint8List(32), mediaType: 'audio/wav', durationMs: 1),
+        lang: 'ru-RU',
+      ),
+    );
+    expect(heard, 'а завтра');
+    expect(sent.single['generation_config'], {
+      'transcription_config': {
+        'language_codes': ['ru-RU'],
+      },
+    });
   });
 
   test('GUARD: what Settings keeps of a conversation is bounded', () {

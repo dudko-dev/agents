@@ -1,3 +1,4 @@
+import { spokenLang, type SpokenLang } from './speak.js'
 import type { VoiceSource } from './approvals.js'
 import {
   createGeminiLiveAudio,
@@ -52,8 +53,11 @@ export interface GeminiLiveTransportOptions extends GeminiLiveAudioOptions {
    * open it. A token must be a new one or have uses left.
    */
   credentials: () => Promise<GeminiLiveCredential>
-  /** The conversation's language, BCP-47 with a region ("ru-RU"). Without it the voice is American. */
-  lang: string
+  /**
+   * The conversation's language, BCP-47 with a region ("ru-RU"). Without it the voice is American.
+   * A function is asked at each connection (`languageChanged` makes a new one).
+   */
+  lang: SpokenLang
   /** Default `gemini-live-1`. */
   model?: string
   /** One of Google's prebuilt voices ("Kore"); default: the model's. */
@@ -266,13 +270,15 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
   /** The model says nothing until it has the result. */
   const blocks = (name: string) => !thinks && functions.get(name)?.behavior === 'BLOCKING'
 
+  const langNow = () => spokenLang(options.lang) ?? 'en-US'
+
   /** What the conversation and a reading of a text have in common. */
-  const voiceSetup = () => ({
+  const voiceSetup = (lang: string = langNow()) => ({
     model: `models/${options.model ?? GEMINI_LIVE_MODEL}`,
     generationConfig: {
       responseModalities: ['AUDIO'],
       speechConfig: {
-        languageCode: options.lang,
+        languageCode: lang,
         ...(options.voice && {
           voiceConfig: { prebuiltVoiceConfig: { voiceName: options.voice } },
         }),
@@ -280,9 +286,12 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
     },
     outputAudioTranscription: {},
   })
+  /** The language the connection was last set up with. */
+  let configured: string | undefined
   const setupOf = (handle: string | undefined) => {
     const { startSensitivity, endSensitivity, silenceMs } = options.turnDetection ?? {}
-    const { generationConfig, ...setup } = voiceSetup()
+    configured = langNow()
+    const { generationConfig, ...setup } = voiceSetup(configured)
     return {
       ...setup,
       generationConfig: {
@@ -308,7 +317,7 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
           },
         ],
       }),
-      inputAudioTranscription: { languageCodes: [options.lang] },
+      inputAudioTranscription: { languageCodes: [configured] },
       realtimeInputConfig: {
         automaticActivityDetection: {
           prefixPaddingMs: prefixMs,
@@ -946,6 +955,8 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
     let liveSince = 0
     /** The connection ends soon: leave it in the next quiet moment. */
     let leaving = false
+    /** The language changed: leave it once quiet and no call of the model waits. */
+    let relanguage = false
     let stopLeaving: (() => void) | undefined
     /** What waits for a connection, and notes for the model that wait for its silence. */
     let outbox: object[] = []
@@ -1011,6 +1022,8 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
     }
 
     const connect = () => {
+      // Set up with the language of now.
+      relanguage = false
       const mine = connectGeminiLive(deps, setupOf(handle), {
         ready() {
           const resumed = opened
@@ -1069,13 +1082,15 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
     }
     /** Change over to a new connection. */
     const leave = () => {
-      if (closed || !live || !leaving || !handle) return
+      if (closed || !live || !(leaving || relanguage) || !handle) return
       connection?.close()
       failures = 0
       lost(undefined, true)
     }
     const leaveIfQuiet = () => {
-      if (leaving && !utterance && !current && turns.length === 0) leave()
+      if (utterance || current || turns.length) return
+      // A resumed session may not know a call that is not answered yet.
+      if (leaving || (relanguage && !called.size)) leave()
     }
 
     const receive = (message: LiveServerMessage) => {
@@ -1147,7 +1162,7 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
         const controller = new AbortController()
         void (async () => {
           const blob = await options.synthesize!(text, {
-            lang: options.lang,
+            lang: langNow(),
             signal: controller.signal,
           })
           if (!audio.decode) throw new Error('This audio cannot decode what synthesize gives')
@@ -1332,6 +1347,13 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
         }
         pump()
       },
+      languageChanged() {
+        if (closed) return
+        // A connection is told its language once: as at `goAway`, another is made once nobody
+        // speaks, and the conversation goes on from the handle.
+        relanguage = langNow() !== configured
+        leaveIfQuiet()
+      },
       interrupt() {
         // Only more words were waited for: this is the answer that is not wanted.
         if (utterance?.ended && utterance.text.trim() && !held) finishUtterance()
@@ -1387,6 +1409,7 @@ export const createGeminiLiveTransport = (options: GeminiLiveTransportOptions): 
     ask: (text, context) => running().ask(text, context),
     hold: (on) => session?.hold(on),
     interrupt: () => session?.interrupt(),
+    languageChanged: () => session?.languageChanged(),
     sendFunctionResult: (id, output) => session?.sendFunctionResult(id, output),
   }
 }

@@ -189,6 +189,9 @@ export const createAgent = (
     sendRemote: (text) => live()?.sendRemote(text) ?? false,
     stopSubagent: (id) => live()?.stopSubagent(id) ?? false,
     forgetSkill: async (name) => (await live()?.forgetSkill(name)) ?? false,
+    // The chat in view's own language: there is none before there is a controller.
+    getChatLanguage: (sessionId) => live()?.getChatLanguage(sessionId) ?? 'app',
+    setChatLanguage: (language, sessionId) => live()?.setChatLanguage(language, sessionId) ?? false,
     sendUndelivered: () => live()?.sendUndelivered(),
     discardUndelivered: () => later((made) => made.discardUndelivered()),
     reset: () => later((made) => made.reset()),

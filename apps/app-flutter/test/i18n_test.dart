@@ -394,6 +394,7 @@ void main() {
         'The one model that answers',
         'The look of the app',
         "The app's language",
+        'The language THIS CHAT speaks',
         'Who makes pictures',
         'When the user asks for a picture',
         'Web search. It can cost money',

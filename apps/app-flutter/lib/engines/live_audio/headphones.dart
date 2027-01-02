@@ -1,5 +1,5 @@
-// What MainActivity.kt tells. Android: whether headphones of any kind are there. `record` lists microphones only, and most
-// headphones have none.
+// What MainActivity.kt (Android) and AppDelegate.swift (iOS) tell: whether headphones of any kind
+// are there. `record` lists microphones only, and most headphones have none.
 
 import 'package:flutter/services.dart';
 

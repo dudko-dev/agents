@@ -558,9 +558,6 @@ const ro: Catalog = {
   'talk.bargeInOff': 'Dezactivat',
   'talk.bargeInOffHint':
     'Microfonul este închis cât timp se citește un răspuns. Butonul de oprire încheie citirea.',
-  'talk.bargeInAuto': 'Inteligent',
-  'talk.bargeInAutoHint':
-    'Continuați să vorbiți una-două secunde ca să opriți citirea și vorbiți când aplicația ascultă din nou: ce spuneți peste citire nu se trimite. Un singur cuvânt scurt poate să nu ajungă, iar o voce abia mai puternică decât difuzorul poate să nu o oprească deloc. Cu unele voci, precum cele ale dispozitivului, nu poate deosebi vocea dumneavoastră de citire: atunci microfonul rămâne închis. Când sunetul citirii se întoarce cu mare întârziere, ca la multe difuzoare Bluetooth, vocea nu o oprește: folosiți butonul de oprire.',
   'talk.bargeInAlways': 'Mereu',
   'talk.bargeInAlwaysHint': 'Cu căști. Pe difuzor, asistentul se aude pe sine.',
   'talk.tasks': 'Mai multe lucruri deodată',
@@ -1435,6 +1432,7 @@ const ro: Catalog = {
   'od.deleteAskDecisions':
     'Ștergi {model} ({size}) de pe acest dispozitiv? Deciziile pe acest dispozitiv se opresc până îl descarci din nou.',
   'self.chatModel': 'Modelul conversației',
+  'self.chatLanguage': 'Limba conversației',
   'self.roleModel': 'Model: {role}',
   'self.skill': 'Abilitate: {name}',
   'self.connectMcp': 'Conectarea unui server MCP',

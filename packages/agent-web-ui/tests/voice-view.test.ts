@@ -149,6 +149,8 @@ test('the state line and the hint say what is going on, and why it failed', () =
   assert.equal(line(failed(new Error('x'))), L.errorUnknown)
   assert.equal(line({ microphone: 'off', problem: 'network' }), L.errorNetwork)
   assert.equal(hint({ status: 'speaking' }), L.hintSpeaking)
+  assert.equal(hint({ status: 'speaking', voiceInterrupts: true }), L.hintSpeaking)
+  assert.equal(hint({ status: 'speaking', voiceInterrupts: false }), L.hintSpeakingNoVoice)
   assert.equal(hint({ working: true }), '')
   assert.equal(hint({ muted: true }), '')
 })

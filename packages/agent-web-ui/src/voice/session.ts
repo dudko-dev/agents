@@ -144,6 +144,8 @@ export interface VoiceSession {
   stop: () => void
   /** Stop the answer under way; the session goes on. */
   interrupt: () => void
+  /** `VoiceTransport.languageChanged`, while it goes. */
+  languageChanged: () => void
   /** Say a text of the host's ("The report is ready") in the next pause. */
   say: (text: string) => Promise<SpokenText>
   /** `VoiceTransport.announce`; `null` with a transport that has none. */
@@ -483,6 +485,9 @@ export const createVoiceSession = (options: VoiceSessionOptions): VoiceSession =
     },
     interrupt() {
       if (running()) transport.interrupt()
+    },
+    languageChanged() {
+      if (running()) transport.languageChanged?.()
     },
     announce(note) {
       if (!running()) return undefined

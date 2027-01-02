@@ -222,10 +222,8 @@ test('a phrase is sent as a message after the countdown, the answer is read, the
   // Off unless chosen: over a loudspeaker the assistant can hear itself.
   const byVoice = page.getByRole('group', { name: 'Interrupt the reading by voice' })
   await expect(byVoice.getByRole('radio', { name: 'Off' })).toBeChecked()
-  await byVoice.getByRole('radio', { name: 'Smart' }).check()
-  await expect(byVoice).toContainText(
-    'Keep talking for a second or two to stop the reading, then speak',
-  )
+  // Two choices: off, and always.
+  await expect(byVoice.getByRole('radio')).toHaveCount(2)
   await byVoice.getByRole('radio', { name: 'Always' }).check()
   await expect(byVoice).toContainText('With headphones')
   await page.getByRole('button', { name: 'Back to the chat' }).click()

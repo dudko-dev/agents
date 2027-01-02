@@ -42,6 +42,7 @@ class EventAction extends AgentAction {
     this.byVoice = false,
     this.remote = false,
     this.goal,
+    this.lang,
   });
   final Json event;
   final int? maxEvents;
@@ -60,6 +61,9 @@ class EventAction extends AgentAction {
 
   /// With `session.busy`: the goal that waits.
   final String? goal;
+
+  /// With `run.start`: the chat's language, kept on the turn's messages.
+  final String? lang;
 }
 
 /// Another tab's run of this conversation (`running`, `runId`, `ended`), or null: none in view.
@@ -83,10 +87,18 @@ class LoadAction extends AgentAction {
 
 /// Words said and answered that no run made (a live voice model): two finished messages.
 class ExchangeAction extends AgentAction {
-  const ExchangeAction({this.user = '', this.assistant = '', required this.at});
+  const ExchangeAction({this.user = '', this.assistant = '', required this.at, this.lang});
   final String user;
   final String assistant;
   final int at;
+  final String? lang;
+}
+
+/// The chat's language was changed (null: nothing said of it). The answer being written takes it;
+/// what is written keeps its own.
+class ChatLanguageAction extends AgentAction {
+  const ChatLanguageAction(this.lang);
+  final String? lang;
 }
 
 /// The voice was cut on this answer: show [spoken], keep the whole in `written`.
@@ -124,8 +136,9 @@ class RemoteAnswerAction extends AgentAction {
 
 /// The user sent a goal: its turn is shown at once until the run's `run.start` replaces it.
 class SubmittedAction extends AgentAction {
-  const SubmittedAction(this.goal, {this.attachments, this.runId, this.byVoice = false});
+  const SubmittedAction(this.goal, {this.attachments, this.runId, this.byVoice = false, this.lang});
   final String goal;
+  final String? lang;
 
   /// The id the run will have (`RunOptions.runId`), when the caller names it.
   final String? runId;
@@ -142,7 +155,15 @@ class HeardAction extends AgentAction {
 }
 
 class _Ctx {
-  const _Ctx({this.at, this.attachments, this.byVoice = false, this.remote = false, this.goal});
+  const _Ctx({
+    this.at,
+    this.attachments,
+    this.byVoice = false,
+    this.remote = false,
+    this.goal,
+    this.lang,
+  });
+  final String? lang;
   final int? at;
   final List<Json>? attachments;
   final bool byVoice;
@@ -194,6 +215,18 @@ Json addUsage(Json a, Json b) {
     if (n != 0) sum[key] = n;
   }
   return sum;
+}
+
+/// The language of the chat in view (BCP-47), as its messages keep it; null: it has none of its
+/// own, the app's is spoken.
+String? chatLanguageOf(Json state) {
+  final messages = objs(state, 'messages');
+  for (var i = messages.length - 1; i >= 0; i--) {
+    final lang = messages[i]['nextLang'] ?? messages[i]['lang'];
+    if (lang is String && lang.isNotEmpty) return lang;
+  }
+  final language = state['language'];
+  return language is String && language.isNotEmpty ? language : null;
 }
 
 /// A fresh, empty state (`createInitialAgentState`).
@@ -1208,6 +1241,7 @@ Json _applyEvent(Json state, Json event, _Ctx ctx) {
         ...of,
         if (hasAttachments) 'attachments': ctx.attachments,
         if (ctx.byVoice) 'byVoice': true,
+        'lang': ?ctx.lang,
       };
       final Json assistant = {
         'id': assistantId,
@@ -1217,6 +1251,7 @@ Json _applyEvent(Json state, Json event, _Ctx ctx) {
         if (ctx.remote) 'remote': true,
         ...began,
         ...of,
+        'lang': ?ctx.lang,
       };
       return spread(base, {
         if (ctx.remote && isTruthy(state['remote'])) 'remote': state['remote'],
@@ -1233,9 +1268,11 @@ Json _applyEvent(Json state, Json event, _Ctx ctx) {
                       if (!hasAttachments && m['attachments'] != null)
                         'attachments': m['attachments'],
                       if (m['byVoice'] == true) 'byVoice': true,
+                      // Said in the language of when it was sent.
+                      if (m['lang'] != null) 'lang': m['lang'],
                     }
                   else if (m['id'] == assistantId)
-                    assistant
+                    {...assistant, if (m['lang'] != null) 'lang': m['lang']}
                   else
                     m,
               ]
@@ -1963,7 +2000,13 @@ Json agentStateReducer(Json state, AgentAction action) {
       });
     case NotebookAction(:final lessons):
       return spread(state, {'learned': lessons});
-    case SubmittedAction(:final goal, :final attachments, :final runId, :final byVoice):
+    case SubmittedAction(
+      :final goal,
+      :final attachments,
+      :final runId,
+      :final byVoice,
+      :final lang,
+    ):
       if (isTruthy(state['submitted'])) return state;
       final seq = _seq(state);
       final userId = 'msg-$seq';
@@ -1980,8 +2023,16 @@ Json agentStateReducer(Json state, AgentAction action) {
             'runId': ?runId,
             if (attachments != null && attachments.isNotEmpty) 'attachments': attachments,
             if (byVoice) 'byVoice': true,
+            'lang': ?lang,
           },
-          {'id': assistantId, 'role': 'assistant', 'content': '', 'pending': true, 'runId': ?runId},
+          {
+            'id': assistantId,
+            'role': 'assistant',
+            'content': '',
+            'pending': true,
+            'runId': ?runId,
+            'lang': ?lang,
+          },
         ],
         'seq': seq + 2,
       });
@@ -2018,6 +2069,7 @@ Json agentStateReducer(Json state, AgentAction action) {
             byVoice: action.byVoice,
             remote: action.remote,
             goal: isTruthy(action.goal) ? action.goal : null,
+            lang: action.lang,
           ),
         ),
         said: event['type'] == 'message.queued',
@@ -2073,7 +2125,25 @@ Json agentStateReducer(Json state, AgentAction action) {
         'seq': maxSeq,
         'learned': state['learned'],
       });
-    case ExchangeAction(:final user, :final assistant, :final at):
+    case ChatLanguageAction(:final lang):
+      final messages = _l(state, 'messages');
+      final bare = without(state, const ['language']);
+      if (messages.isEmpty) return lang == null ? bare : spread(bare, {'language': lang});
+      final last = messages.last;
+      final Json changed;
+      // The answer still being written is produced in the new one.
+      if (last['role'] == 'assistant' && isTruthy(last['pending'])) {
+        final rest = without(last, const ['lang', 'nextLang']);
+        changed = lang == null ? rest : spread(rest, {'lang': lang});
+      } else {
+        // What is written stays in its own: the language after it is kept beside.
+        final rest = without(last, const ['nextLang']);
+        changed = lang != null && lang != last['lang'] ? spread(rest, {'nextLang': lang}) : rest;
+      }
+      return spread(bare, {
+        'messages': [...messages.sublist(0, messages.length - 1), changed],
+      });
+    case ExchangeAction(:final user, :final assistant, :final at, :final lang):
       var seq = _seq(state);
       final added = [
         for (final (role, content) in [('user', user), ('assistant', assistant)])
@@ -2084,6 +2154,7 @@ Json agentStateReducer(Json state, AgentAction action) {
               'content': content,
               'pending': false,
               'startedAt': at,
+              'lang': ?lang,
             },
       ];
       if (added.isEmpty) return state;

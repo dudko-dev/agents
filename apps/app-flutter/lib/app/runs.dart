@@ -16,6 +16,9 @@ class AppRun {
   /// memory session of its own. Null for a chat's own run.
   String? chat;
 
+  /// The chat a run of the controller's goes in.
+  String? session;
+
   /// Its own run id and its helpers': what is opened under one of them ends with this run.
   final ids = <String>{};
 

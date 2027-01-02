@@ -6,6 +6,7 @@ import {
   fitReferenceInWorker,
   type BrowserAgentConfig,
   type AgentToolSet,
+  type AgentEvent,
   type MediaImageModel,
   type MediaTranscriptionModel,
   type Skill,
@@ -27,6 +28,8 @@ import {
 } from '../models/watch.ts'
 import { servedTranscriptionModel } from './voice.ts'
 import { deviceImageModel, deviceTranscriptionModel } from '../device-models/adapters.ts'
+import type { Locale } from '../i18n/detect.ts'
+import { speechLang } from '../voice-chat/logic.ts'
 import {
   DEVICE_DECISION_MODEL,
   DEVICE_MODELS,
@@ -246,6 +249,8 @@ export const useAppAgent = (options: {
   /** When the person asks for a picture: ask, always generate, always draw (Settings: Images). */
   pictures: PictureChoice
   locale: string
+  /** Every event of a run, with the run's chat, besides what the app's own runs keep. */
+  onRunEvent?: (event: AgentEvent, run: AgentRunInfo) => void
   languageName: string
   /**
    * The person's server a voice of their own is made on (`ownVoiceServer`): with one,
@@ -1082,7 +1087,12 @@ export const useAppAgent = (options: {
     ...controllerThinking(options.thinking ?? 'auto'),
     // A chat left goes on answering; how many at once is the host's (`features.chatsAtOnce`).
     backgroundRuns: { maxRuns: host.features.chatsAtOnce },
-    onRunEvent: owned.observe,
+    onRunEvent: (event, run) => {
+      owned.observe(event, run)
+      options.onRunEvent?.(event, run)
+    },
+    // What a chat speaks until it is given a language of its own (`chat_language`).
+    appLanguage: () => speechLang(context.current.locale as Locale, navigator.languages, 'chain'),
     onRunEnd,
     // Only what the person picked: the mode of a chat shown again is that chat's, not a choice.
     onApprovalModeChosen: options.onApprovalMode,

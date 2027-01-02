@@ -72,6 +72,27 @@ abstract interface class TranscriptionModel {
   Future<Transcription> transcribe(Uint8List audio, AbortSignal signal);
 }
 
+/// A transcription model that can be told what it is about to hear.
+abstract interface class HintedTranscriptionModel implements TranscriptionModel {
+  /// [transcribe], told the [language] spoken (BCP-47) and, where the model's API takes one,
+  /// [prompt]: what was said before it, as context. What a model takes none of is not sent.
+  Future<Transcription> transcribeHinted(
+    Uint8List audio,
+    AbortSignal signal, {
+    String? language,
+    String? prompt,
+  });
+}
+
+final _languageTag = RegExp(r'^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$');
+
+/// The ISO 639-1 code of a BCP-47 tag (`nb` is `no` to Whisper); null for a longer one.
+String? isoLanguageOf(String? language) {
+  if (language == null || !_languageTag.hasMatch(language)) return null;
+  final code = language.split('-').first;
+  return code == 'nb' ? 'no' : (code.length == 2 ? code : null);
+}
+
 /// The most a media answer may be (a picture in base64 inside JSON, an audio file).
 const mediaMaxResponseBytes = 48 * 1024 * 1024;
 
@@ -311,7 +332,7 @@ class OpenAISpeechModel implements SpeechModel {
 }
 
 /// OpenAI's `/audio/transcriptions` (and an OpenAI-compatible server's).
-class OpenAITranscriptionModel implements TranscriptionModel {
+class OpenAITranscriptionModel implements HintedTranscriptionModel {
   OpenAITranscriptionModel({
     required this.modelId,
     required String baseURL,
@@ -334,10 +355,27 @@ class OpenAITranscriptionModel implements TranscriptionModel {
   final _Http _http;
 
   @override
-  Future<Transcription> transcribe(Uint8List audio, AbortSignal signal) async {
+  Future<Transcription> transcribe(Uint8List audio, AbortSignal signal) =>
+      transcribeHinted(audio, signal);
+
+  /// `language` (`languages[]` of `gpt-transcribe`), and a `prompt` of a `gpt-` model: `whisper-1`
+  /// carries on from a prompt where the sound says nothing.
+  @override
+  Future<Transcription> transcribeHinted(
+    Uint8List audio,
+    AbortSignal signal, {
+    String? language,
+    String? prompt,
+  }) async {
+    final code = isoLanguageOf(language);
     final answer = await _http.postMultipart(
       '/audio/transcriptions',
-      {'model': modelId, 'response_format': modelId == 'whisper-1' ? 'verbose_json' : 'json'},
+      {
+        'model': modelId,
+        'response_format': modelId == 'whisper-1' ? 'verbose_json' : 'json',
+        modelId.startsWith('gpt-transcribe') ? 'languages[]' : 'language': ?code,
+        if (prompt != null && prompt.isNotEmpty && modelId.startsWith('gpt-')) 'prompt': prompt,
+      },
       () => [http.MultipartFile.fromBytes('file', audio, filename: 'audio.${_ext(audio, 'mp3')}')],
       signal,
     );
@@ -610,7 +648,7 @@ class GoogleSpeechModel implements SpeechModel {
 }
 
 /// Gemini's transcription (the Interactions API with an audio input).
-class GoogleTranscriptionModel implements TranscriptionModel {
+class GoogleTranscriptionModel implements HintedTranscriptionModel {
   GoogleTranscriptionModel({
     required this.modelId,
     String? baseURL,
@@ -625,7 +663,17 @@ class GoogleTranscriptionModel implements TranscriptionModel {
   final _Http _http;
 
   @override
-  Future<Transcription> transcribe(Uint8List audio, AbortSignal signal) async {
+  Future<Transcription> transcribe(Uint8List audio, AbortSignal signal) =>
+      transcribeHinted(audio, signal);
+
+  /// `language_codes`; the API takes no context.
+  @override
+  Future<Transcription> transcribeHinted(
+    Uint8List audio,
+    AbortSignal signal, {
+    String? language,
+    String? prompt,
+  }) async {
     final answer = await _http.postJson('/interactions', {
       'model': modelId,
       'input': [
@@ -635,6 +683,12 @@ class GoogleTranscriptionModel implements TranscriptionModel {
           'mime_type': sniffMediaType(audio) ?? 'audio/mpeg',
         },
       ],
+      if (language != null && _languageTag.hasMatch(language))
+        'generation_config': {
+          'transcription_config': {
+            'language_codes': [language],
+          },
+        },
     }, signal);
     final steps = answer is Map ? answer['steps'] : null;
     final text = StringBuffer();

@@ -554,9 +554,6 @@ const qu: Catalog = {
   'talk.bargeInOff': 'Wañuchisqa',
   'talk.bargeInOffHint':
     'Kutichiy ñawinchakuchkaptin micrófono wisq’asqa. “Sayachiy” ñit’ina ñawinchayta tukuchin.',
-  'talk.bargeInAuto': 'Yachaysapa',
-  'talk.bargeInAutoHint':
-    'Ñawinchayta sayachinaykipaq huk iskay segundo rimayraq, app uyarichkaptintaq rimay: ñawinchay hawanpi nisqayki manan apachikunchu. Huk pisi simillaqa manachá aypanmanchu, parlantemanta aslla sinchi kunkataq manachá sayachinmanpaschu. Wakin kunkakunawan, kay aparatoq kunkanhina, mana atinchu kunkaykita ñawinchaymanta riqsiyta: chaypacha micrófono wisq’asqa qhipan. Ñawinchaypa qapariynin ancha qhipaman kutimuptin, achka Bluetooth parlantekunapi hina, kunkaykiqa mana sayachinchu: sayachina botonta llamk’achiy.',
   'talk.bargeInAlways': 'Sapa kuti',
   'talk.bargeInAlwaysHint': 'Audífonowan. Parlantepiqa yanapaq kikinta uyarin.',
   'talk.tasks': 'Achka ruwaykuna kuska',
@@ -1441,6 +1438,7 @@ const qu: Catalog = {
   'od.deleteAskDecisions':
     '{model} ({size}) kay aparatomanta qulluchinkichu? Kay aparatopi akllaykuna sayanqa yapamanta uraqachinaykikama.',
   'self.chatModel': 'Rimanakuy modelo',
+  'self.chatLanguage': 'Rimanakuy simi',
   'self.roleModel': 'Modelo: {role}',
   'self.skill': 'Atiy: {name}',
   'self.connectMcp': 'Huk MCP servidorta tinkiy',

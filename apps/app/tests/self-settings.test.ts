@@ -149,9 +149,16 @@ const app = (
     openProvider: (id) => show(`provider ${id}`),
     openMcpForm: (form) => show(`form ${form.url}`),
   })
+  let spoken = 'app'
   const declaration = selfDeclaration(t, controls, {
     skills: ['task-planning', 'Not An Id', 'x'.repeat(70)],
     deviceVoices: () => ({ auto: 'Anna', list: [{ value: 'urn:anna', label: 'Anna' }] }),
+    chatLanguage: {
+      read: () => spoken,
+      write: (language) => void (spoken = language),
+      app: () => 'de-CH',
+      locale: 'en',
+    },
   })
   const setting = (id: string): HostSetting => {
     const found = declaration.settings!.find((s) => s.id === id)
@@ -184,6 +191,30 @@ const choicesOf = async (s: HostSetting) => {
 }
 const run = (a: HostAction, input: HostActionInput) => a.run(input)
 
+describe('the chat’s language', () => {
+  test('a BCP-47 tag from the list, of this chat; where it has none, the app’s', async () => {
+    const { setting, stored } = app()
+    const s = setting('chat_language')
+    // The app speaks its own: that is what the chat is set to, and it is among the choices.
+    assert.equal(read(s), 'de-CH')
+    const choices = await choicesOf(s)
+    for (const value of ['de-CH', 'en-US', 'es-ES', 'ru-RU', 'uk-UA', 'en-GB'])
+      assert.ok(
+        choices.some((c) => c.value === value),
+        value,
+      )
+    assert.equal(new Set(choices.map((c) => c.value)).size, choices.length)
+    assert.equal(choices.find((c) => c.value === 'es-ES')!.label, 'European Spanish')
+    const before = stored()
+    write(s, 'es-ES')
+    assert.equal(read(s), 'es-ES')
+    assert.deepEqual(stored(), before, 'nothing of the app’s settings changes')
+    // When to use it is said to the model.
+    assert.match(s.description!, /only when the person asks/)
+    assert.match(s.description!, /THIS CHAT/)
+  })
+})
+
 describe('what is declared', () => {
   test('exactly these settings and actions', () => {
     const { declaration } = app()
@@ -192,6 +223,7 @@ describe('what is declared', () => {
       [
         'appearance',
         'language',
+        'chat_language',
         'chat_model',
         'model_smart',
         'model_medium',

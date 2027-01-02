@@ -1,3 +1,4 @@
+import { spokenLang, type SpokenLang } from './speak.js'
 import type { VoiceSource } from './approvals.js'
 import { CHARACTER, createClipPlayer, newClip, OUT, wordsUpTo, type Clip } from './clip-player.js'
 import { cutNote } from './cut-note.js'
@@ -69,8 +70,11 @@ export interface OpenAIRealtimeTransportOptions extends RealtimeAudioOptions {
    * connection is made anew) and kept no longer than the connection.
    */
   credentials: () => Promise<OpenAIRealtimeCredential>
-  /** The conversation's language, BCP-47 ("ru-RU"): what the transcription listens for. */
-  lang: string
+  /**
+   * The conversation's language, BCP-47 ("ru-RU"): what the transcription listens for. A function
+   * is asked at each connection, and again at `languageChanged`.
+   */
+  lang: SpokenLang
   /** Default `gpt-realtime-2.1`. */
   model?: string
   /** One of OpenAI's voices (default `marin`). */
@@ -239,9 +243,17 @@ export const createOpenAIRealtimeTransport = (
   const datedBackMs = Math.max(0, PREFIX_MS - (prefixMs ?? 0))
   const blocks = (name: string) => functions.get(name)?.behavior === 'BLOCKING'
 
+  const langNow = () => spokenLang(options.lang) ?? 'en-US'
+  const transcription = () => {
+    const language = langNow().split('-')[0].toLowerCase()
+    return {
+      model: transcriber,
+      ...(transcriber.startsWith('gpt-transcribe') ? { languages: [language] } : { language }),
+    }
+  }
+
   const sessionOf = () => {
     const format = { type: 'audio/pcm', rate: REALTIME_OUTPUT_RATE }
-    const language = options.lang.split('-')[0].toLowerCase()
     return {
       type: 'realtime',
       output_modalities: ['audio'],
@@ -250,12 +262,7 @@ export const createOpenAIRealtimeTransport = (
       audio: {
         input: {
           format,
-          transcription: {
-            model: transcriber,
-            ...(transcriber.startsWith('gpt-transcribe')
-              ? { languages: [language] }
-              : { language }),
-          },
+          transcription: transcription(),
           ...(options.noiseReduction && { noise_reduction: { type: options.noiseReduction } }),
           turn_detection: {
             ...(detection.type === 'semantic_vad'
@@ -343,7 +350,7 @@ export const createOpenAIRealtimeTransport = (
       player,
       audio,
       closed: () => closed,
-      lang: options.lang,
+      lang: langNow(),
       synthesize: options.synthesize,
       read: (text, question, output) =>
         readAloud(
@@ -1177,6 +1184,13 @@ export const createOpenAIRealtimeTransport = (
         pump()
         if (!on) goOn()
       },
+      languageChanged() {
+        if (closed) return
+        send({
+          type: 'session.update',
+          session: { type: 'realtime', audio: { input: { transcription: transcription() } } },
+        })
+      },
       interrupt() {
         // They have finished, and only their words are waited for: that answer is not wanted.
         if (!held) for (const u of utterances) if (u.ended) u.unwanted = true
@@ -1235,6 +1249,7 @@ export const createOpenAIRealtimeTransport = (
     ask: (text, context) => running().ask(text, context),
     hold: (on) => session?.hold(on),
     interrupt: () => session?.interrupt(),
+    languageChanged: () => session?.languageChanged(),
     sendFunctionResult: (id, output) => session?.sendFunctionResult(id, output),
   }
 }

@@ -207,6 +207,25 @@ chat its own options over the controller's; `showPageContext: false` hides the c
 (`AgentComposer(pageContext: ComposerPageContext(...), showPageContext:)` for a composer of your
 own). Not ported: the location (`geolocation`).
 
+### The chat's language
+
+A chat can speak a language of its own, apart from the app's, with the same names and rules as the
+web UI. The snapshot's `chatLanguage` is a BCP-47 tag, or `'app'`.
+
+- `LocalAgentController(config, appLanguage: () => tag)` is the app's interface language. A chat
+  that has no language of its own takes it as its first turn begins, and keeps it when the app's
+  changes. Without it a chat has a language only once one is set.
+- `setChatLanguage(language, sessionId:)` sets one chat's language, from now on (`'app'`: back to
+  the app's). The answer being written takes it; what was written keeps its own.
+  `getChatLanguage(sessionId:)` reads one chat's, of a run not in view too.
+- Each message keeps the language it was produced in (`ChatMessageView.lang`), so it is saved,
+  restored and synced with the chat. A message without one is read aloud as the rest of the screen
+  is.
+- `VoiceChat` and `VoiceTurns` of that chat recognise and speak in it from the next phrase on. A
+  live model is connected anew in a quiet moment, and the talk goes on.
+- A transport of your own takes it from `langNow:` (asked at each use; null: its `lang`), and
+  implements `VoiceLanguageAware` if a connection has to be told of a change.
+
 ### Thinking
 
 The reasoning effort a person picks for the NEXT run - the web UI's controllers' `thinking`, the
@@ -633,7 +652,8 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
   the host (`SynthesizeSpeech`, aborted on Stop) while the one before plays through the host's
   `SpeechAudioPlayer`. **No speech or audio plugin here either** (the Flutter app's `lib/engines/`).
   `ReadAloudController` is the same logic without the chat (`useReadAloud`); `ReadAloudControl`
-  the buttons alone.
+  the buttons alone. A message that keeps the language it was produced in
+  (`ChatMessageView.lang`, below) is read in that one.
 
 ### Voice session
 
@@ -1187,7 +1207,8 @@ Options of the mode itself (`VoiceTurns`):
 | `autopilot` | `false` | the calls the agent asks about run without a question while it is on (`autopilotOff`) |
 | `approvals` | `VoiceTurnsApprovals.voice` | a spoken yes allows once, a spoken no declines; `card`: a press only |
 | `words` | English | `allowPhrases`, `denyPhrases`, `stopPhrases` of the person's language (`voiceWordsFromCatalog`) |
-| `bargeIn` | `VoiceTurnsBargeIn.off` | what your voice does to a reading. `off`: nothing, the microphone is closed until it ends or is stopped. `auto`: your voice stops it - and no more: you say your request once it listens - where it can be told from the reading's own echo, elsewhere as `off` (below). `confirmed`, for headphones: recognised words stop it, sound alone does not, and the words being read are taken for their echo and dropped. `instant`: speech of `bargeInMs` stops it at once |
+| `bargeInBlocked` | | asked as each reading begins: `true` where nobody can be heard over it here (a phone's loudspeaker): that reading is as with `off`, `bargeInUnavailable` is `speaker`, and the screen says so |
+| `bargeIn` | `VoiceTurnsBargeIn.off` | what your voice does to a reading. `off`: nothing, the microphone is closed until it ends or is stopped. `auto` (experimental): your voice stops it - and no more: you say your request once it listens - where it can be told from the reading's own echo, elsewhere as `off` (below). `confirmed`, for headphones: recognised words stop it, sound alone does not, and the words being read are taken for their echo and dropped. `instant`: speech of `bargeInMs` stops it at once |
 | `echoGate` | `VoiceTurnsEchoGateOptions()` | `auto`'s thresholds, and `strikes` (2), `duckVolume` (0.25; keep it at 0.5 or lower, or the microphone cannot be seen to follow it), `decodeReference` (`wavSamples`), `onDeviceChange` (in a browser its `devicechange`; elsewhere none) |
 | `echoTailMs` | 600 | how long after a reading its tail may still be heard: with `off` the microphone opens after it. Not used by `auto` while it can work |
 | `fadeOutMs` | 150 | how long a reading your words end takes to die away; 0 stops at once |
@@ -1204,7 +1225,9 @@ spoken word never allows "always", a skill, an app or a change of the app. With 
 VoiceTurnsBargeIn.confirmed` use headphones: over a loudspeaker the assistant hears itself, and a
 recogniser can turn its own voice into words that were never read.
 
-**Stopping a reading by voice over a loudspeaker: `VoiceTurnsBargeIn.auto`.** The microphone's
+**Stopping a reading by voice over a loudspeaker: `VoiceTurnsBargeIn.auto` (experimental).** On
+real devices a voice often does not stop a reading with it: offer it as an experiment, with the stop
+button beside it. The microphone's
 detector goes on while an answer is read, and what is played is compared with what is heard. An echo
 gate (`EchoGate`, no microphone and no clock of its own) follows both in four speech bands. It
 answers one question - is a person speaking over the reading - and all the answer can do is stop the
@@ -1218,26 +1241,31 @@ to be gone. That expectation is what it measures and waits for: an echo later th
   to say again what was not said.
 - **After a reading**, ended or stopped, the face says "Listening" once it records again
   (`VoiceTurnsSnapshot.settling` until then): after the time the echo may still take, and then at a
-  quiet moment. It is never less than `echoTailMs` (600 ms): `auto` may wait longer than `off`,
-  never shorter. By the echo it is nothing where this reading showed that nothing comes back of what
-  it read since its last pause of 0.7 s or more, the delay and a quarter of a second where this
-  reading showed the delay (an echo seen at it), and 2.8 s otherwise: a short reading says nothing,
-  nor does a short stretch after a pause, and a delay learned in an earlier reading does not shorten
-  the wait. The quiet is the endpointer's `silenceMs` (900 ms), or 2 s (`voiceTurnsAfreshMs`) where
-  your voice stopped the reading or something you said was not taken. Any sound like speech before
-  it records starts that quiet anew, the echo's own included: over a loudspeaker it records about a
+  quiet moment. It is never less than `echoTailMs` (600 ms) and what the microphone takes to open:
+  `auto` records no sooner than `off` would, and may record later. By the echo it is nothing where
+  this reading showed that nothing comes back of what it read since its last pause of 0.7 s or more,
+  the delay and a quarter of a second where what it read since that pause showed the delay (an echo
+  seen at it), and 2.8 s otherwise: a short reading says nothing, nor does a short stretch after a
+  pause, and a delay learned in an earlier reading, or seen before that pause, does not shorten the
+  wait. The quiet is the endpointer's `silenceMs` (900 ms), or 2 s (`voiceTurnsAfreshMs`) where your
+  voice stopped the reading or something you said was not taken. Any sound like speech before it
+  records starts that quiet anew, the echo's own included: over a loudspeaker it records about a
   second after the echo has died away. What is begun before it records is not taken, in whole or in
   part. It says that it did not make that out whenever your voice stopped the reading, and whenever
-  it heard a voice that was not the echo (louder than it, or later than an echo takes): say it again
-  once it says "Listening". A sound no louder than the echo that ends within that time cannot be
-  told from it, and is dropped without a word. A pause longer than the quiet in the middle of a
-  sentence still sends the rest of it by itself. Where no quiet comes for 10 s after the reading
-  (`voiceTurnsSettleMostMs`), it records all the same, as `off` does, and asks you to say it again
-  only where a voice was heard meanwhile; if you are still speaking then, the rest of your sentence
-  is taken. A short sound now and then (a knock, a ticking clock) does not count as a voice, nor
-  does sound with no tone of one, where the detector tells: a whisper in that time is dropped
-  without a word. A "yes" or "no" said to a request for approval before it records is not taken
-  either: say it again.
+  it heard a voice that was not the echo (louder than it, or later than the echo can still be
+  arriving, by what this reading showed and 2.8 s where it showed nothing): say it again once it
+  says "Listening". A sound no louder than the echo that ends within that time cannot be told from
+  it, and is dropped without a word. A pause longer than the quiet in the middle of a sentence still
+  sends the rest of it by itself. 10 s after the reading (`voiceTurnsSettleMostMs`) a sound with no
+  voice in it holds the recording off no longer, and it asks you to say it again only where a voice
+  was heard meanwhile. A voice still going on then is not taken: it asks you to say it again and
+  records from your next pause, so that a sentence is not sent from its middle; from 20 s after the
+  reading a pause of `silenceMs` is enough. While a sound with the tone of a voice goes on without
+  such a pause (a television, music), it does not record. A short sound now and then (a knock, a
+  ticking clock) does not count as a voice, nor does sound with no tone of one, where the detector
+  tells: a whisper in that time is dropped without a word, and one still going on at 10 s can be
+  taken from its middle. A "yes" or "no" said to a request for approval before it records is not
+  taken either: say it again.
 - **Before anything is a voice** the gate has to know either how late the reading comes back (up to
   600 ms) and how loud, or that nothing comes back at all, shown by a microphone that stayed quiet
   while half a second of the reading and the 2.5 s after it went by; digital silence, as a closed
@@ -1266,12 +1294,13 @@ records again about two seconds after you fall silent. Where the echo comes back
 does.
 
 What is lost after a reading that ran out: what begins before it records is not taken. In
-headphones, after a reading of a few seconds, that is the first 0.6 s (`echoTailMs`); over a
-loudspeaker the first 1 to 2 s; after a reading of under three seconds or so, or where only a short
-part was read after a pause near its end, the first 1 to 2.8 s. After your voice stopped one, what
-begins within 2 s of your last word: wait for "Listening". The shorter waits rest on what this
-reading showed: an output moved to a loudspeaker later than `echoTailMs` in the very last words,
-with no pause before them, can still have those words recorded, as with `off`.
+headphones, after a reading of a few seconds, that is the first 0.6 s (`echoTailMs`) and the time
+the microphone takes to open; over a loudspeaker the first 1 to 2 s; after a reading of under three
+seconds or so, or where only a short part was read after a pause near its end, the first 1 to 2.8 s.
+After your voice stopped one, what begins within 2 s of your last word: wait for "Listening". The
+shorter waits rest on what this reading showed: an output moved to a loudspeaker later than
+`echoTailMs` in the very last words, with no pause before them, can still have those words recorded,
+as with `off`.
 
 `auto` is exactly `off`, and the snapshot says why in `bargeInUnavailable`, where there is nothing
 to compare with or nothing to turn down:

@@ -25,6 +25,7 @@ import {
   type Credential,
   type ProviderId,
 } from '../providers/types.ts'
+import { transcriptionHints } from '../providers/transcription-hints.ts'
 import { isVoiceModelRefused } from '../providers/unavailable.ts'
 import { providerMarker, toUserError } from '../providers/user-error.ts'
 
@@ -170,23 +171,35 @@ export const isServerUnreached = (provider: ProviderId, err: unknown): boolean =
 const noKey = (t: Translate, what: MessageKey) =>
   new Error(t(what, { reason: t('err.unauthorized', { status: 401 }) }))
 
-/** Dictation: a recording to text, by the person's transcription model (the composer's mic). */
-export const transcribeWith = (choice: TranscriptionChoice, deps: VoiceDeps): TranscribeAudio => {
+/**
+ * A recording to text, by the person's transcription model. Dictation (the composer's mic) leaves
+ * the language to the model; a voice mode (`told`) tells it the chat's and, where the model takes
+ * one, what was heard before (`transcriptionHints`).
+ */
+export const transcribeWith = (
+  choice: TranscriptionChoice,
+  deps: VoiceDeps,
+  told?: { context: () => string | undefined },
+): TranscribeAudio => {
   const served = nextModel('transcription', choice, deps.models)
-  return async (audio, { signal }) => {
+  return async (audio, { signal, lang }) => {
     const def = PROVIDERS[choice.provider].transcription
     const credential = await deps.credential(choice.provider)
     if (!credential || !def) throw noKey(deps.t, 'voice.failed')
     try {
       const data = new Uint8Array(await audio.blob.arrayBuffer())
-      const { text } = await served(async (modelId) =>
-        transcribe({
+      const { text } = await served(async (modelId) => {
+        const providerOptions = told
+          ? transcriptionHints(choice.provider, modelId, lang, told.context())
+          : undefined
+        return transcribe({
           model: await def.build(modelId, credential),
           audio: data,
+          ...(providerOptions ? { providerOptions } : {}),
           abortSignal: signal,
           maxRetries: 0,
-        }),
-      )
+        })
+      })
       return text
     } catch (err) {
       if (signal.aborted) throw err
@@ -318,14 +331,14 @@ export const synthesizeOnDeviceWith =
         language?: string,
       ) => Promise<Float32Array>
       /** The text's language (ISO 639-1), for a model of several languages. */
-      language?: (text: string) => string | undefined
+      language?: (text: string, written?: string) => string | undefined
     },
   ): SynthesizeSpeech =>
-  async (text, { signal }) => {
+  async (text, { signal, lang }) => {
     try {
       const clip = await deps.clip(voice)
       if (!clip) throw new Error('no clip')
-      const language = deps.language?.(text)
+      const language = deps.language?.(text, lang)
       const parts: Float32Array[] = []
       for (const piece of piecesOf(text, SPEAK_MAX_CHARS)) {
         if (signal.aborted) throw signal.reason ?? new DOMException('Aborted', 'AbortError')
@@ -417,16 +430,16 @@ export const byCloneLanguage =
 export const synthesizeWithModel =
   (deps: {
     t: Translate
-    language: (text: string) => string | undefined
+    language: (text: string, written?: string) => string | undefined
     say: (
       text: string,
       language: string | undefined,
       signal: AbortSignal,
     ) => Promise<{ audio: Float32Array; rate: number }>
   }): SynthesizeSpeech =>
-  async (text, { signal }) => {
+  async (text, { signal, lang }) => {
     try {
-      const language = deps.language(text)
+      const language = deps.language(text, lang)
       const max = language === 'ko' || language === 'ja' ? 120 : SAY_MAX_CHARS
       const parts: Float32Array[] = []
       let rate = 0

@@ -740,6 +740,8 @@ const Map<String, Object> catalogNl = {
   'turns.hintReadingBargeIn': 'Praat om te onderbreken',
   'turns.hintReadingStop': 'Blijf praten om te stoppen, of druk op stop',
   'turns.hintReadingFallback': 'Hij hoorde zichzelf. Druk op stop om te onderbreken',
+  'turns.hintReadingNoVoice':
+      'Met je stem kun je dit hier niet stoppen. Druk op stop om te onderbreken',
   'turns.hintResumed': '‘Lees verder’ gehoord',
   'turns.problemTranscribe': 'Dat verstond ik niet. Zeg het nog eens',
   'turns.problemSpeech': 'Het antwoord kon niet worden voorgelezen',
@@ -796,6 +798,7 @@ const Map<String, Object> catalogNl = {
   'voice.hintListening': 'Praat zoals je gewend bent',
   'voice.hintThinking': 'Je kunt nog verder praten',
   'voice.hintSpeaking': 'Begin te praten om te onderbreken',
+  'voice.hintSpeakingNoVoice': 'Met je stem kun je dit hier niet stoppen',
   'voice.hintReconnecting': 'Zolang er geen verbinding is, wordt er niets gehoord',
   'voice.text': 'Tekst',
   'voice.backToVoice': 'Spraak',

@@ -14,6 +14,7 @@ import 'dart:convert';
 
 import 'package:dudko_agent_app/app/i18n.dart';
 import 'package:dudko_agent_app/demo_app.dart';
+import 'package:dudko_agent_app/engines/live_audio/headphones.dart';
 import 'package:dudko_agent_app/voice_chat/logic.dart';
 import 'package:dudko_agent_app/voice_chat/session.dart';
 import 'package:dudko_agent_app/voice_chat/turns.dart';
@@ -130,8 +131,12 @@ TurnMode _mode(AgentController chat, _Setup s) => TurnMode(
       s.asks.add('run');
       return s.allowRun;
     },
-    audio: (reading, onProblem) => (
-      input: turnsInput(audio: PausableFakeAudio.new, reading: (s.reading..add(reading)).last),
+    audio: (reading, onProblem, speaker) => (
+      input: turnsInput(
+        audio: PausableFakeAudio.new,
+        reading: (s.reading..add(reading)).last,
+        speaker: speaker,
+      ),
       transcribe: (_, {required lang, required signal}) async => _question,
       synthesize: null,
       createPlayer: null,
@@ -304,7 +309,7 @@ void main() {
 
   for (final bargeIn in ['off', 'auto', 'confirmed']) {
     test('what silences the microphone over a reading, barge-in $bargeIn: with "Always" only '
-        'on Android, whose microphone knows of headphones; with "Smart" never', () async {
+        'on a phone, whose app knows of headphones; with `auto` never', () async {
       final speech = Completer<void>();
       final setup = _Setup()..bargeIn = bargeIn;
       final (:mode, chat: _, setup: _) = await _unit(setup);
@@ -326,19 +331,66 @@ void main() {
       await mic.hear(700, loud: true);
       await mic.hear(1500, loud: false);
       await _until(() => _status(mode) == VoiceTurnsStatus.reading);
-      // What the microphone is told of the reading, by which it silences what it hears (on
-      // Android only without headphones).
+      // What the microphone is told of the reading, by which it silences what it hears (on a
+      // phone only without headphones).
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      for (final platform in [TargetPlatform.android, TargetPlatform.macOS]) {
+      for (final platform in [TargetPlatform.android, TargetPlatform.iOS, TargetPlatform.macOS]) {
         debugDefaultTargetPlatformOverride = platform;
         expect(
           setup.reading.last(),
-          bargeIn == 'off' || (bargeIn == 'confirmed' && platform == TargetPlatform.android),
+          bargeIn == 'off' || (bargeIn == 'confirmed' && platform != TargetPlatform.macOS),
           reason: platform.name,
         );
       }
       debugDefaultTargetPlatformOverride = null;
     });
+  }
+
+  // A phone's loudspeaker: what is read comes back into the microphone with nothing to take it
+  // out, so "Always" is off there, and the mode says so; headphones, and it hears the person.
+  for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    for (final worn in [false, true]) {
+      test(
+        '"Always" on ${platform.name} ${worn ? 'in headphones' : 'on its loudspeaker'}',
+        () async {
+          debugDefaultTargetPlatformOverride = platform;
+          addTearDown(() => debugDefaultTargetPlatformOverride = null);
+          final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+          addTearDown(() => messenger.setMockMethodCallHandler(headphonesChannel, null));
+          messenger.setMockMethodCallHandler(
+            headphonesChannel,
+            (call) async => call.method == 'headphones' ? worn : null,
+          );
+          final speech = Completer<void>();
+          final setup = _Setup()..bargeIn = 'confirmed';
+          final (:mode, chat: _, setup: _) = await _unit(setup);
+          mode.screen.options = VoiceTurnsScreenOptions(
+            create: mode.screen.options.create,
+            bargeIn: mode.screen.options.bargeIn,
+            consentKey: mode.screen.options.consentKey,
+            confirm: false,
+          );
+          _Said.hold = speech;
+          addTearDown(() {
+            _Said.hold = null;
+            if (!speech.isCompleted) speech.complete();
+          });
+          mode.screen.toggle();
+          await _until(() => _status(mode) == VoiceTurnsStatus.listening);
+          final mic = FakeLiveAudio.listening.single;
+          await mic.hear(500, loud: false);
+          await mic.hear(700, loud: true);
+          await mic.hear(1500, loud: false);
+          await _until(() => _status(mode) == VoiceTurnsStatus.reading);
+          final snapshot = mode.screen.state.value;
+          expect(snapshot.bargeInUnavailable, worn ? null : VoiceTurnsBargeInUnavailable.speaker);
+          expect(snapshot.bargeIn, worn ? VoiceTurnsBargeIn.confirmed : null);
+          // Let go over the reading, and taken again only where the person is heard.
+          final held = mic as PausableFakeAudio;
+          expect(held.paused - held.resumed, worn ? 0 : 1, reason: 'let go over the reading');
+        },
+      );
+    }
   }
 
   test('no recognition: no engine, the button says what is missing; no voice: no button', () async {
@@ -600,16 +652,16 @@ void main() {
     expect(tester.getTopLeft(_key('mode-turns')).dy, greaterThan(before));
     // What is changed here reaches the mode.
     await tap(tester, _key('talk-autopilot'));
-    // "Interrupt the reading by voice": three choices, the closed microphone by default.
+    // "Interrupt the reading by voice": two choices, the closed microphone by default.
     expect(find.text(tr('talk.bargeInOffHint')), findsOneWidget);
     await tap(tester, _key('talk-bargein'));
     await settle(tester);
-    await tap(tester, find.text(tr('talk.bargeInAuto')).last);
+    await tap(tester, find.text(tr('talk.bargeInAlways')).last);
     await settle(tester);
-    expect(find.text(tr('talk.bargeInAutoHint')), findsOneWidget);
+    expect(find.text(tr('talk.bargeInAlwaysHint')), findsOneWidget);
     await tap(tester, _key('screen-close'));
     expect(app.turns!.screen.options.warnAutopilot, isFalse);
-    expect(app.turns!.screen.options.bargeIn, VoiceTurnsBargeIn.auto);
+    expect(app.turns!.screen.options.bargeIn, VoiceTurnsBargeIn.confirmed);
   });
 
   testWidgets('no speech to text: the button says so, and leads to the setting', (tester) async {

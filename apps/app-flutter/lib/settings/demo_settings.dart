@@ -570,13 +570,15 @@ const searchProviderIds = ['google', 'anthropic', 'openai', 'openrouter', 'kimi'
 
 final _toolName = RegExp(r'^[a-z][a-z0-9_.-]{0,63}$', caseSensitive: false);
 
-/// The app's `VOICE_TURNS_BARGE_IN`: the microphone closed over a reading, "Smart" and "Always".
-const voiceTurnsBargeInChoices = ['off', 'auto', 'confirmed'];
+/// The app's `VOICE_TURNS_BARGE_IN`: the microphone closed over a reading, and "Always".
+const voiceTurnsBargeInChoices = ['off', 'confirmed'];
 
 /// A stored or restored choice: [mode], or where it says nothing, the switch from before there were
 /// three choices ([was]: on is "Always"). Null where neither says anything.
 String? voiceTurnsBargeInOf(Object? mode, Object? was) => switch ((mode, was)) {
   (final String choice, _) when voiceTurnsBargeInChoices.contains(choice) => choice,
+  // (`auto`, which the library still takes, is not offered here: off.)
+  ('auto', _) => 'off',
   (_, true) => 'confirmed',
   (_, false) => 'off',
   _ => null,

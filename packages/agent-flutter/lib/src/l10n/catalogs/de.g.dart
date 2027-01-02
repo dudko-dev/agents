@@ -750,6 +750,8 @@ const Map<String, Object> catalogDe = {
   'turns.hintReadingBargeIn': 'Sprechen Sie, um zu unterbrechen',
   'turns.hintReadingStop': 'Weitersprechen zum Stoppen, oder Stopp drücken',
   'turns.hintReadingFallback': 'Er hat sich selbst gehört. Zum Unterbrechen Stopp drücken',
+  'turns.hintReadingNoVoice':
+      'Per Stimme lässt er sich hier nicht stoppen. Zum Unterbrechen Stopp drücken',
   'turns.hintResumed': '„Lies weiter“ gehört',
   'turns.problemTranscribe': 'Das habe ich nicht verstanden. Noch einmal bitte',
   'turns.problemSpeech': 'Die Antwort konnte nicht vorgelesen werden',
@@ -809,6 +811,7 @@ const Map<String, Object> catalogDe = {
   'voice.hintListening': 'Sprechen Sie wie gewohnt',
   'voice.hintThinking': 'Sie können weiterreden',
   'voice.hintSpeaking': 'Zum Unterbrechen einfach losreden',
+  'voice.hintSpeakingNoVoice': 'Per Stimme lässt er sich hier nicht stoppen',
   'voice.hintReconnecting': 'Bis die Verbindung wieder steht, ist nichts zu hören',
   'voice.text': 'Text',
   'voice.backToVoice': 'Sprache',

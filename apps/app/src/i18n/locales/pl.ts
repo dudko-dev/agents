@@ -557,9 +557,6 @@ const pl: Catalog = {
   'talk.bargeInOff': 'Wyłączone',
   'talk.bargeInOffHint':
     'Gdy odpowiedź jest czytana, mikrofon jest wyłączony. Przycisk stop kończy czytanie.',
-  'talk.bargeInAuto': 'Inteligentne',
-  'talk.bargeInAutoHint':
-    'Mów przez sekundę lub dwie, aby przerwać czytanie, i mów, gdy aplikacja zacznie słuchać: to, co powiesz w trakcie czytania, nie jest wysyłane. Jedno krótkie słowo może nie wystarczyć, a głos ledwie głośniejszy od głośnika może go w ogóle nie przerwać. Przy niektórych głosach, na przykład głosach tego urządzenia, nie potrafi odróżnić twojego głosu od czytania: wtedy mikrofon pozostaje wyłączony. Gdy dźwięk czytania wraca z dużym opóźnieniem, jak w wielu głośnikach Bluetooth, głos go nie przerwie: użyj przycisku zatrzymania.',
   'talk.bargeInAlways': 'Zawsze',
   'talk.bargeInAlwaysHint': 'W słuchawkach. Przez głośnik asystent słyszy sam siebie.',
   'talk.tasks': 'Kilka rzeczy naraz',
@@ -1434,6 +1431,7 @@ const pl: Catalog = {
   'od.deleteAskDecisions':
     'Usunąć {model} ({size}) z tego urządzenia? Decyzje na tym urządzeniu ustaną, dopóki nie pobierzesz go ponownie.',
   'self.chatModel': 'Model czatu',
+  'self.chatLanguage': 'Język czatu',
   'self.roleModel': 'Model: {role}',
   'self.skill': 'Umiejętność: {name}',
   'self.connectMcp': 'Podłącz serwer MCP',

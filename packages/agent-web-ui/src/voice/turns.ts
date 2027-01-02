@@ -41,7 +41,7 @@ import { resumeOffset } from './read-position.js'
 import type { TranscribeAudio } from './recognizer.js'
 import { approvalReplyQuestion } from './reply-question.js'
 import { VOICE_FADE_OUT_MS } from './fade.js'
-import { speakableText } from './speak.js'
+import { langOfChat, speakableText, type SpokenLang } from './speak.js'
 import type { SpeechQueueOptions } from './speech-queue.js'
 import type { VoiceTransportHandlers } from './transport.js'
 
@@ -59,8 +59,10 @@ export const VOICE_TURNS_ECHO_TAIL_MS = 600
  */
 export const VOICE_TURNS_AFRESH_MS = 2000
 /**
- * With `bargeIn: 'auto'`: this long after a reading without the quiet it waits for, it records all
- * the same, and what they said meanwhile is not taken.
+ * With `bargeIn: 'auto'`: this long after a reading, a sound with no voice in it holds the
+ * recording off no longer. A voice does: what somebody is saying then is not taken, they are asked
+ * to say it again, and it records from their next pause - one of `VOICE_TURNS_AFRESH_MS`, and after
+ * twice this long one that ends a phrase.
  */
 export const VOICE_TURNS_SETTLE_MOST_MS = 10_000
 /** With `bargeIn: 'auto'`: this much of what they said was not taken, and they are asked again. */
@@ -170,7 +172,7 @@ export interface VoiceTurnsSnapshot {
    * (`'volume'`: iOS), or there are no samples of it or of the microphone to compare
    * (`'reference'`).
    */
-  readonly bargeInUnavailable?: 'volume' | 'reference'
+  readonly bargeInUnavailable?: 'volume' | 'reference' | 'speaker'
   /** The last answer's reading stopped before its end (`ChatMessage.heardUpTo`). */
   readonly unfinished?: boolean
   /** The agent waits for the person, and only a card can answer. */
@@ -207,8 +209,8 @@ export interface VoiceTurnsOptions
   /** The microphone (`createBrowserVoiceDetector` and its `record`); `partials` for live words. */
   input: VoiceInput
   transcribe: TranscribeAudio
-  /** The person's language (BCP-47). */
-  lang?: string
+  /** The person's language (BCP-47); a function is asked at each use (a chat's may change). */
+  lang?: SpokenLang
   endpointer?: EndpointerOptions
   openingGuardMs?: number
   /**
@@ -229,6 +231,14 @@ export interface VoiceTurnsOptions
   bargeIn?: VoiceTurnsBargeIn
   /** With `bargeIn: 'auto'`: the echo gate's options. */
   echoGate?: VoiceTurnsEchoGateOptions
+  /**
+   * The host's word that the person cannot be heard over a reading here: its microphone is
+   * silenced then, or hears the loudspeaker with nothing to take it out. Asked as each reading
+   * begins: where it says so, that reading is as with `'off'`, and the snapshot has
+   * `bargeInUnavailable: 'speaker'`. A host that finds it out while a reading goes on says so by
+   * `reviewBargeIn()`.
+   */
+  bargeInBlocked?: () => boolean
   /**
    * How long after a reading its tail (the loudspeaker's, the room's) may still be heard (default
    * `VOICE_TURNS_ECHO_TAIL_MS`, 600). With `bargeIn: 'off'` the microphone opens after it; with
@@ -283,6 +293,12 @@ export interface VoiceTurns {
   stopReading(): void
   /** From here on the calls the agent asks about wait for the person. */
   autopilotOff(): void
+  /**
+   * Ask `bargeInBlocked` again while a reading goes on: the host has found that nobody can be heard
+   * over it after all. The snapshot says so at once, and what began over the reading is not taken.
+   * The microphone is the host's to silence.
+   */
+  reviewBargeIn(): void
   /** Read an answer aloud, from its start. */
   read(messageId: string): void
   /** Read on from where the reading stopped (`ChatMessage.heardUpTo`). */
@@ -426,6 +442,10 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
   let gate: EchoGate | undefined
   /** The detector tells the speech bands. */
   let banded = false
+  /** The host says nobody can be heard over this reading (`bargeInBlocked`). */
+  let blocked = false
+  /** Utterances begun over a reading that the host then called unheard (`reviewBargeIn`). */
+  const unheardOver = new Set<string>()
   /** A reading's samples could not be had. */
   let unreadable = false
   /** `'auto'` was given up for this session. */
@@ -441,15 +461,31 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
   /** What the gate heard over a reading that is more than echo and room explain. */
   let spokenOver = unheard()
   /**
-   * With `'auto'`, after a reading, while it does not record yet: when the reading `ended`, the
-   * `last` moment something like speech was heard, and what of the person's voice is not taken.
+   * With `'auto'`, after a reading, while it does not record yet: when the reading `ended` and how
+   * long after that what is heard may still be it (`echoed`), the `last` moment something like
+   * speech was heard and the last one with the tone of a voice (`toned`), and what of the person's
+   * voice is not taken.
    */
-  let settle: (Spoken & { ended: number; last: number; stop: () => void }) | undefined
+  let settle:
+    | (Spoken & {
+        ended: number
+        echoed: number
+        last: number
+        toned: number
+        stop: () => void
+      })
+    | undefined
   /** The microphone is closed, or not open again yet: what its detector gives is not the room. */
   let deaf = false
   /** Counts `mute` and `unmute`: an opening that was overtaken opens nothing. */
   let ears = 0
   let opened: Promise<unknown> = Promise.resolve()
+  /** The microphone is closed and not asked for since: the next `unmute` opens it again. */
+  let shut = false
+  /** Counts `mute`. */
+  let mutes = 0
+  /** How long it last took to open again: what `'off'` waits after a reading's tail, besides. */
+  let reopenMs: number | undefined
   let stopDevices: (() => void) | undefined
   let countdown: { secondsLeft: number; clear: () => void } | undefined
   /** The countdown ran out while an intent was still being decided. */
@@ -502,21 +538,32 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
    * it can be turned down to tell its echo from a voice.
    */
   const gated = () =>
-    bargeIn === 'auto' && !fellBack && !!decode && banded && !unreadable && !!transport?.duckable
+    bargeIn === 'auto' &&
+    !blocked &&
+    !fellBack &&
+    !!decode &&
+    banded &&
+    !unreadable &&
+    !!transport?.duckable
   /** What the person's voice does to a reading now. */
   const mode = (): VoiceTurnsBargeIn => {
+    if (blocked) return 'off'
     if (bargeIn !== 'auto') return bargeIn
     return gated() ? 'auto' : 'off'
   }
-  /** Why `'auto'` is not to be had here. */
+  /** Why the person's voice is not to stop a reading here, though that was asked for. */
   const unavailable = () =>
-    bargeIn !== 'auto'
+    bargeIn === 'off'
       ? undefined
-      : !decode || unreadable || unbanded
-        ? ('reference' as const)
-        : transport?.duckable === false
-          ? ('volume' as const)
-          : undefined
+      : blocked
+        ? ('speaker' as const)
+        : bargeIn !== 'auto'
+          ? undefined
+          : !decode || unreadable || unbanded
+            ? ('reference' as const)
+            : transport?.duckable === false
+              ? ('volume' as const)
+              : undefined
   const wordsNow = () =>
     [...segments.map((s) => s.text), partial].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()
 
@@ -580,6 +627,8 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
     stopOpening()
     deaf = true
     ears++
+    shut = true
+    mutes++
     // (An opening asked for before this opens nothing, and is not waited for.)
     opened = Promise.resolve()
     void transport?.mute(true)
@@ -610,6 +659,10 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
     }
     const mine = session
     const turn = ++ears
+    const reopens = shut
+    const since = mutes
+    const from = now()
+    shut = false
     try {
       const asked = transport?.mute(false)
       // One asked for while another opens it: what the microphone gives is the room once both have.
@@ -621,6 +674,7 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
         () => {},
       )
       await asked
+      if (reopens && since === mutes && mine === session) reopenMs = now() - from
     } catch (err) {
       opened = Promise.resolve()
       if (mine === session) end('error', err)
@@ -705,12 +759,37 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
 
   /** What they said and was not recorded is not taken: they are asked to say it again. Nothing is
    * asked where no voice of theirs was heard. */
-  const recordAgain = () => {
-    const { spoke, tone } = settle!
-    clearSettle()
-    transport?.standBy(false)
+  const askAgain = ({ spoke, tone }: Spoken) => {
     const listens = status === 'listening' || status === 'countdown' || status === 'asking'
     if (listens && spoke >= SPOKE_MS && tone >= ECHO_GATE_VOICED_MS) problem = 'transcribe'
+  }
+
+  const recordAgain = () => {
+    const said = settle!
+    clearSettle()
+    transport?.standBy(false)
+    askAgain(said)
+    publish()
+  }
+
+  /** The quiet it waits for, at `at`, before it records again after a reading. */
+  const quietFor = (s: NonNullable<typeof settle>, at: number) =>
+    Math.max(
+      options.endpointer?.silenceMs ?? TURN_ENDPOINTER.silenceMs!,
+      // Something of theirs was not taken: the long quiet, until it has been waited for too long.
+      s.spoke >= SPOKE_MS && at < s.ended + 2 * VOICE_TURNS_SETTLE_MOST_MS
+        ? VOICE_TURNS_AFRESH_MS
+        : 0,
+    )
+
+  /**
+   * `VOICE_TURNS_SETTLE_MOST_MS` after a reading: it records all the same, but never from the
+   * middle of what somebody is saying. That is not taken, and it records from their next pause.
+   */
+  const settledLong = () => {
+    const s = settle!
+    if (now() - s.toned >= quietFor(s, now())) return recordAgain()
+    askAgain(s)
     publish()
   }
 
@@ -724,10 +803,11 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
     const mine = {
       ...(now() - spokenOver.at < VOICE_TURNS_AFRESH_MS ? spokenOver : unheard()),
       ended: now() + fadeMs,
+      // By what this reading showed of its echo: a microphone closed after it forgets that.
+      echoed: gate!.echoedMs,
       last: spokenOver.at,
-      // No quiet for this long: it records all the same, as `off` does after its tail. It must not
-      // say that it listens for longer than this while it does not.
-      stop: timer(recordAgain, fadeMs + VOICE_TURNS_SETTLE_MOST_MS),
+      toned: -Infinity,
+      stop: timer(settledLong, fadeMs + VOICE_TURNS_SETTLE_MOST_MS),
     }
     settle = mine
   }
@@ -765,18 +845,22 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
       if (clean >= ECHO_GATE_STRIKE_READINGS) strikes = clean = 0
     }
     struck = false
+    blocked = options.bargeInBlocked?.() ?? false
     const closedOver = mode() === 'off'
     // `'auto'`: nothing said while it sounds is ever taken, whether the microphone is open or not.
     if (gated()) standBy()
     else transport.standBy(false)
-    if (closedOver) mute()
+    // `'auto'` records after it no sooner than `'off'` would, which closes the microphone here and
+    // opens it after: how long that takes is to be known, so the first time it does the same.
+    if (closedOver || (gated() && reopenMs === undefined)) mute()
     to('reading')
     if (!closedOver) {
       await unmute()
       if (reading !== mine) return
     }
     chat.markHeard?.(messageId, undefined)
-    marked = over.say(text).then((result) => {
+    const written = message.lang ? { lang: message.lang } : undefined
+    marked = over.say(text, written).then((result) => {
       // Where it stopped is kept, whatever stopped it.
       if (!result.completed)
         chat.markHeard?.(messageId, resumeOffset(message.content, from + result.spoken.length), id)
@@ -847,25 +931,25 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
 
   /**
    * After a reading: the microphone records again at a quiet moment once its echo can no longer
-   * come, and no sooner than `echoTailMs`, as with `off`. Anything like speech before that starts
-   * the quiet anew, whether it is the echo or not: what began then is not taken. Where something
-   * they said was not taken, or their voice stopped the reading, the quiet is longer and they are
-   * asked to say it again: a sentence with a pause in it is not taken from the pause on. Where no
-   * quiet comes for `VOICE_TURNS_SETTLE_MOST_MS`, it records all the same.
+   * come, and no sooner than `'off'` would: `echoTailMs`, and what the microphone takes to open.
+   * Anything like speech before that starts the quiet anew, whether it is the echo or not: what
+   * began then is not taken. Where something they said was not taken, or their voice stopped the
+   * reading, the quiet is longer and they are asked to say it again: a sentence with a pause in it
+   * is not taken from the pause on. After `VOICE_TURNS_SETTLE_MOST_MS` only a voice holds it off
+   * (`settledLong`).
    */
   const settling = (frame: VoiceFrame, at: number, verdict: EchoGateVerdict | undefined) => {
     const s = settle!
-    if (!frame.speech) {
-      const quietMs = Math.max(
-        options.endpointer?.silenceMs ?? TURN_ENDPOINTER.silenceMs!,
-        s.spoke >= SPOKE_MS ? VOICE_TURNS_AFRESH_MS : 0,
-      )
-      if (at < s.ended + Math.max(echoTailMs, gate!.tailMs) || at - s.last < quietMs) return
-      return recordAgain()
+    const long = at >= s.ended + VOICE_TURNS_SETTLE_MOST_MS
+    if (frame.speech) {
+      s.last = at
+      if (frame.voiced !== false) s.toned = at
+      // What the reading's echo cannot be was said by them, and is not taken.
+      if (verdict === 'voice' || gate!.louder || at >= s.ended + s.echoed) heardOf(s, frame, at)
+      if (!long) return
     }
-    s.last = at
-    // What the reading's echo cannot be was said by them, and is not taken.
-    if (verdict === 'voice' || gate!.louder || at >= s.ended + gate!.echoedMs) heardOf(s, frame, at)
+    if (at < s.ended + Math.max(echoTailMs + (reopenMs ?? 0), gate!.tailMs)) return
+    if (at - (long ? s.toned : s.last) >= quietFor(s, at)) recordAgain()
   }
 
   /** A reading's audio as the gate takes it: had before it sounds, or `'auto'` is given up. */
@@ -1105,7 +1189,7 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
   const handlers: VoiceTransportHandlers = {
     onUtteranceStart({ id, source, agoMs }) {
       talking.add(id)
-      const tail = bargeIn === 'confirmed' && now() - agoMs < soundEnded + echoTailMs
+      const tail = mode() === 'confirmed' && now() - agoMs < soundEnded + echoTailMs
       if (reading || tail) overReading.set(id, readingText)
       problem = undefined
       approvals?.utteranceStarted({ id, source, at: now() - agoMs })
@@ -1127,7 +1211,8 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
       const over = overReading.get(id)
       overReading.delete(id)
       // Its own voice through the loudspeaker is nobody's message.
-      const own = over !== undefined && isOwn(raw, over, context?.over)
+      const dropped = unheardOver.delete(id)
+      const own = dropped || (over !== undefined && isOwn(raw, over, context?.over))
       const text = own ? '' : raw.trim()
       // A yes or a no belongs to the request; nothing said meanwhile becomes a message.
       if (status === 'asking') {
@@ -1135,7 +1220,7 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
         return publish()
       }
       approvals?.utteranceEnded(id, '')
-      const interrupting = status === 'reading' && over !== undefined && bargeIn === 'confirmed'
+      const interrupting = status === 'reading' && over !== undefined && mode() === 'confirmed'
       if (text && status !== 'paused') heard(text, interrupting)
       else if (status === 'listening' && segments.length) startCountdown()
       else {
@@ -1251,6 +1336,12 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
       meters.add(listener)
       return () => void meters.delete(listener)
     },
+    reviewBargeIn() {
+      if (!on() || blocked || !options.bargeInBlocked?.()) return
+      blocked = true
+      for (const id of overReading.keys()) unheardOver.add(id)
+      closeOverReading()
+    },
     async start() {
       if (disposed) throw new Error('The voice mode is disposed')
       if (on()) return
@@ -1270,7 +1361,10 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
         : undefined
       deaf = false
       opened = Promise.resolve()
-      banded = unbanded = unreadable = fellBack = false
+      shut = false
+      reopenMs = undefined
+      banded = unbanded = unreadable = fellBack = blocked = false
+      unheardOver.clear()
       strikes = clean = 0
       struck = probing = false
       spokenOver = unheard()
@@ -1321,7 +1415,7 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
         },
         transcribe: options.transcribe,
         respond: async function* () {},
-        lang: options.lang,
+        lang: langOfChat(options.lang, () => chat.getSnapshot().chatLanguage),
         endpointer: { ...TURN_ENDPOINTER, ...options.endpointer },
         openingGuardMs: options.openingGuardMs,
         bargeInMs: options.bargeInMs,

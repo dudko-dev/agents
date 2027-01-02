@@ -429,6 +429,10 @@ class ChatMessageView extends JsonView {
   /// The person's words of this message were recognized from their voice (voice turn by turn).
   bool get byVoice => b('byVoice');
 
+  /// The chat's language (BCP-47) when this message was produced: reading it aloud takes it. Null
+  /// where the chat had none.
+  String? get lang => s('lang');
+
   /// Reading this answer aloud was stopped here, an offset into [content]: "Finish reading".
   int? get heardUpTo => iOrNull('heardUpTo');
 

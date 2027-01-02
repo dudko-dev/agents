@@ -51,6 +51,8 @@ export type AgentAction =
       attachments?: ChatAttachment[]
       /** With the run's own `run.start`: its words were recognized from the person's voice. */
       byVoice?: boolean
+      /** With `run.start`: the chat's language, kept on the turn's messages. */
+      lang?: string
       /** The event is another tab's run of this conversation (`watchSession`), relayed here. */
       remote?: boolean
       /** With `session.busy`: the goal that waits (shown as queued until the run starts). */
@@ -69,7 +71,12 @@ export type AgentAction =
   /** Replace the transcript with a saved conversation (chat history). */
   | { type: 'load'; messages: ChatMessage[]; totalUsage?: IUsage }
   /** Words said and answered that no run made (a live voice model): two finished messages. */
-  | { type: 'exchange'; user?: string; assistant?: string; at: number }
+  | { type: 'exchange'; user?: string; assistant?: string; at: number; lang?: string }
+  /**
+   * The chat's language was changed (`undefined`: nothing said of it). The answer being written
+   * takes it; what is written keeps its own.
+   */
+  | { type: 'chat-language'; lang: string | undefined }
   /** The voice was cut on this answer: show `spoken`, keep the whole in `written`. */
   | { type: 'spoken'; id: string; spoken: string }
   /**
@@ -103,6 +110,7 @@ export type AgentAction =
       runId?: string
       attachments?: ChatAttachment[]
       byVoice?: boolean
+      lang?: string
     }
   /**
    * Reading this answer aloud was stopped at `offset` of its text (`undefined`: it is not, any
@@ -114,6 +122,7 @@ interface EventContext {
   at?: number
   attachments?: ChatAttachment[]
   byVoice?: boolean
+  lang?: string
   remote?: boolean
   /** With `session.busy`: what the user sent, waiting with the run. */
   goal?: string
@@ -180,6 +189,20 @@ export const lessonsOf = (skills: Skill[]): LessonView[] =>
       chars: s.content.length,
       sources: [...(s.origin?.sources ?? []), ...(s.origin?.fetched ?? [])],
     }))
+
+/**
+ * The language of the chat in view (BCP-47), as its messages keep it; `undefined`: it has none of
+ * its own, the app's is spoken.
+ */
+export const chatLanguageOf = (
+  state: Pick<AgentUiState, 'messages' | 'language'>,
+): string | undefined => {
+  for (let i = state.messages.length - 1; i >= 0; i--) {
+    const lang = state.messages[i].nextLang ?? state.messages[i].lang
+    if (lang) return lang
+  }
+  return state.language
+}
 
 /** A fresh, empty view. */
 export const createInitialAgentState = (): AgentUiState => ({
@@ -1275,6 +1298,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
         ...of,
         ...(ctx.attachments?.length ? { attachments: ctx.attachments } : {}),
         ...(ctx.byVoice ? { byVoice: true as const } : {}),
+        ...(ctx.lang ? { lang: ctx.lang } : {}),
       }
       const assistant: ChatMessage = {
         id: assistantId,
@@ -1284,6 +1308,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
         ...(ctx.remote ? { remote: true as const } : {}),
         ...began,
         ...of,
+        ...(ctx.lang ? { lang: ctx.lang } : {}),
       }
       return {
         ...base,
@@ -1301,9 +1326,11 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
                     ...user,
                     ...(!user.attachments && m.attachments ? { attachments: m.attachments } : {}),
                     ...(m.byVoice ? { byVoice: true as const } : {}),
+                    // Said in the language of when it was sent.
+                    ...(m.lang ? { lang: m.lang } : {}),
                   }
                 : m.id === assistantId
-                  ? assistant
+                  ? { ...assistant, ...(m.lang ? { lang: m.lang } : {}) }
                   : m,
             )
           : [...transcript, user, assistant],
@@ -2045,8 +2072,16 @@ export const agentStateReducer = (state: AgentUiState, action: AgentAction): Age
             ...of,
             ...(action.attachments?.length ? { attachments: action.attachments } : {}),
             ...(action.byVoice ? { byVoice: true as const } : {}),
+            ...(action.lang ? { lang: action.lang } : {}),
           },
-          { id: assistantId, role: 'assistant', content: '', pending: true, ...of },
+          {
+            id: assistantId,
+            role: 'assistant',
+            content: '',
+            pending: true,
+            ...of,
+            ...(action.lang ? { lang: action.lang } : {}),
+          },
         ],
         seq: state.seq + 2,
       }
@@ -2084,6 +2119,7 @@ export const agentStateReducer = (state: AgentUiState, action: AgentAction): Age
           at: action.at,
           attachments: action.attachments,
           ...(action.byVoice ? { byVoice: true } : {}),
+          ...(action.lang ? { lang: action.lang } : {}),
           ...(action.remote ? { remote: true } : {}),
           ...(action.goal ? { goal: action.goal } : {}),
         }),
@@ -2139,10 +2175,41 @@ export const agentStateReducer = (state: AgentUiState, action: AgentAction): Age
         learned: state.learned,
       }
     }
+    case 'chat-language': {
+      const last = state.messages.at(-1)
+      const { language: _had, ...bare } = state
+      void _had
+      if (!last) return action.lang ? { ...bare, language: action.lang } : bare
+      // The answer still being written is produced in the new one.
+      if (last.role === 'assistant' && last.pending) {
+        const { lang: _was, nextLang: _next, ...rest } = last
+        void _was
+        void _next
+        const changed = action.lang ? { ...rest, lang: action.lang } : rest
+        return { ...bare, messages: [...state.messages.slice(0, -1), changed] }
+      }
+      // What is written stays in its own: the language after it is kept beside.
+      const { nextLang: _next, ...rest } = last
+      void _next
+      const changed =
+        action.lang && action.lang !== last.lang ? { ...rest, nextLang: action.lang } : rest
+      return { ...bare, messages: [...state.messages.slice(0, -1), changed] }
+    }
     case 'exchange': {
       let seq = state.seq
       const said = (role: ChatMessage['role'], content: string): ChatMessage[] =>
-        content ? [{ id: `msg-${seq++}`, role, content, pending: false, startedAt: action.at }] : []
+        content
+          ? [
+              {
+                id: `msg-${seq++}`,
+                role,
+                content,
+                pending: false,
+                startedAt: action.at,
+                ...(action.lang ? { lang: action.lang } : {}),
+              },
+            ]
+          : []
       const added = [
         ...said('user', action.user ?? ''),
         ...said('assistant', action.assistant ?? ''),

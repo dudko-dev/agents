@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A Cloudflare AI Gateway's speech asked for `wav` gives linear PCM in a WAV file
+  (`encoding: linear16`, `container: wav`).
+- **A transcription told what it is about to hear.** `HintedTranscriptionModel.transcribeHinted(
+  audio, signal, language:, prompt:)`, implemented for OpenAI (`language`, `languages[]` of
+  `gpt-transcribe`, a `prompt` for the `gpt-` models), Google (`language_codes`) and a Cloudflare AI
+  Gateway's Whisper (`language`); `isoLanguageOf(tag)`. `transcribe` sends what it sent.
 - **Undo what a background task did**, as in the browser core: `createTaskBoard(agent:, undo:
   true)` (or `TaskUndoOptions`; off by default) keeps, in memory only, what it takes to put a task's
   changes back - workspace files and what `run_js` writes there, the lessons of `save_skill` /

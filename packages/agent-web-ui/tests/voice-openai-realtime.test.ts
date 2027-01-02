@@ -2283,3 +2283,19 @@ test('stopped by interrupt the model is told too; said to its end, it is told no
     t.session.dispose()
   }
 })
+
+test('the chat’s language changes: the transcription is told, on the same connection', async () => {
+  let lang = 'ru-RU'
+  const t = setup({ lang: () => lang })
+  await t.start()
+  const before = t.socket().of('session.update').length
+  lang = 'en-US'
+  t.session.languageChanged()
+  const updates = t.socket().of('session.update')
+  assert.equal(updates.length, before + 1)
+  assert.deepEqual(updates.at(-1)!.session, {
+    type: 'realtime',
+    audio: { input: { transcription: { model: 'gpt-transcribe', languages: ['en'] } } },
+  })
+  assert.equal(t.live.sockets.length, 1)
+})

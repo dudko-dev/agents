@@ -9,6 +9,7 @@ import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
+import 'package:dudko_agent_app/storage/app_storage.dart';
 import 'package:dudko_agent_app/storage/records.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -330,6 +331,48 @@ void main() {
         (app.settings.preset, app.settings.theme, app.settings.skin),
         ('default', 'dark', 'glass'),
       );
+    });
+
+    testWidgets('the chat’s language: this chat’s alone, the app keeps its own', (tester) async {
+      final h = await _with(tester, {'approvalMode': 'autopilot'});
+      final rec = ScriptedCalls()..change('chat_language', 'es-ES');
+      final app = await pumpApp(tester, h, alter: scripted(rec));
+      final c = chatOf(tester).controller;
+      final was = app.settings.lang;
+      final asked = await ask(tester, c);
+      final said = words(tester, find.byKey(ValueKey('change-${asked.id}')));
+      expect(said, contains('es-ES'));
+      expect(c.getChatLanguage(), isNot('es-ES'), reason: 'nothing before the answer');
+      await answer(tester, c, 'approve', asked.id);
+      expect(c.value.chatLanguage, 'es-ES');
+      expect(app.settings.lang, was);
+      expect('${rec.results['set_app_setting']}', contains('es-ES'));
+      // Another chat has the app's language, not this one's.
+      c.loadChat('another', messages: const []);
+      expect(c.value.chatLanguage, isNot('es-ES'));
+      await settle(tester);
+    });
+
+    testWidgets('asked of one chat, answered while another is read: that chat changes', (
+      tester,
+    ) async {
+      final h = await _with(tester, {'approvalMode': 'autopilot'});
+      final rec = ScriptedCalls()..change('chat_language', 'es-ES');
+      await pumpApp(tester, h, alter: scripted(rec));
+      final c = chatOf(tester).controller;
+      final first = c.value.sessionId;
+      final asked = await ask(tester, c);
+      c.loadChat('another', messages: const []);
+      await settle(tester);
+      expect(c.value.sessionId, 'another');
+      c.approve(asked.id);
+      await until(tester, () => rec.results.containsKey('set_app_setting'), 'the change');
+      await settle(tester);
+      // The chat left keeps it in what is saved of it; the chat read has the app's.
+      final saved = await tester.runAsync(() => SembastStorage(h.db).chats.get(first));
+      // The answer under way is written in the new language, and keeps it.
+      expect(saved!.messages.last['lang'], 'es-ES');
+      expect(c.value.chatLanguage, isNot('es-ES'));
     });
 
     testWidgets('Deny writes nothing', (tester) async {

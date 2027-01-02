@@ -57,6 +57,8 @@ String _hint(VoiceTurnsSnapshot snapshot, AgentLabels l) {
           ? 'turns.hintResumed'
           : snapshot.bargeInFallback
           ? 'turns.hintReadingFallback'
+          : snapshot.bargeInUnavailable != null
+          ? 'turns.hintReadingNoVoice'
           // `auto` only stops the reading: what they say then is not taken.
           : snapshot.bargeIn == VoiceTurnsBargeIn.auto
           ? 'turns.hintReadingStop'

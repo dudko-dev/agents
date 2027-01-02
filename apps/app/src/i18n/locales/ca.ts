@@ -557,9 +557,6 @@ const ca: Catalog = {
   'talk.bargeInOff': 'Desactivada',
   'talk.bargeInOffHint':
     'El micròfon està tancat mentre es llegeix una resposta. El botó d’aturar acaba la lectura.',
-  'talk.bargeInAuto': 'Intel·ligent',
-  'talk.bargeInAutoHint':
-    'Continueu parlant un o dos segons per aturar la lectura i parleu quan l’aplicació torni a escoltar: el que digueu per damunt de la lectura no s’envia. Una sola paraula curta pot no bastar, i una veu a penes més forta que l’altaveu pot no aturar-la gens. Amb algunes veus, com les del dispositiu, no pot distingir la vostra veu de la lectura: llavors el micròfon es manté tancat. Quan el so de la lectura torna amb molt de retard, com amb molts altaveus Bluetooth, la veu no l’atura: feu servir el botó d’aturar.',
   'talk.bargeInAlways': 'Sempre',
   'talk.bargeInAlwaysHint': 'Amb auriculars. Per l’altaveu, l’assistent se sent a si mateix.',
   'talk.tasks': 'Diverses coses alhora',
@@ -1442,6 +1439,7 @@ const ca: Catalog = {
   'od.deleteAskDecisions':
     'Vols suprimir {model} ({size}) d’aquest dispositiu? Les decisions en aquest dispositiu s’aturen fins que el tornis a baixar.',
   'self.chatModel': 'Model del xat',
+  'self.chatLanguage': 'Idioma del xat',
   'self.roleModel': 'Model: {role}',
   'self.skill': 'Habilitat: {name}',
   'self.connectMcp': 'Connectar un servidor MCP',

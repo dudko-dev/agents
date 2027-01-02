@@ -1,3 +1,4 @@
+import AVFoundation
 import AuthenticationServices
 import Flutter
 import UIKit
@@ -5,6 +6,7 @@ import UIKit
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var signInSheet: McpSignInSheet?
+  private var audioRoute: AudioRoute?
 
   override func application(
     _ application: UIApplication,
@@ -16,6 +18,28 @@ import UIKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     signInSheet = McpSignInSheet(messenger: engineBridge.applicationRegistrar.messenger())
+    audioRoute = AudioRoute(messenger: engineBridge.applicationRegistrar.messenger())
+  }
+}
+
+/// What lib/engines/live_audio/headphones.dart asks (Android: MainActivity.kt): whether the sound
+/// goes to something worn, which the microphone does not hear.
+final class AudioRoute {
+  private let channel: FlutterMethodChannel
+
+  init(messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "dev.dudko.agent/audio", binaryMessenger: messenger)
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "headphones" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      let worn: Set<AVAudioSession.Port> = [
+        .headphones, .bluetoothA2DP, .bluetoothHFP, .bluetoothLE, .usbAudio,
+      ]
+      let outputs = AVAudioSession.sharedInstance().currentRoute.outputs
+      result(outputs.contains { worn.contains($0.portType) })
+    }
   }
 }
 

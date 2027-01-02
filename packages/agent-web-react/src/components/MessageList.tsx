@@ -723,6 +723,7 @@ const MessageColumn = memo(
         {listen && (
           <ReadAloudControl
             id={m.id}
+            lang={m.lang}
             text={() => listen.textOf(m, L)}
             mine={mine}
             state={readingState}
@@ -935,7 +936,8 @@ export const MessageList = ({
   const finish = useHandler((m: ChatMessage) => {
     if (turns?.on) return turns.finish(m.id)
     if (!readAloud || m.heardUpTo === undefined) return
-    reader.start(m.id, speakableText(m.content.slice(m.heardUpTo), { code: L.readAloudCode }))
+    const rest = speakableText(m.content.slice(m.heardUpTo), { code: L.readAloudCode })
+    reader.start(m.id, rest, m.lang)
     onHeard?.(m.id, undefined)
   })
   if (messages.length === 0) {
@@ -1076,6 +1078,7 @@ const TranscriptContext = ({
 /** An answer's Listen button, and Pause / Resume / Stop while it is the one read. */
 const ReadAloudControl = ({
   id,
+  lang,
   text,
   mine,
   state,
@@ -1086,6 +1089,8 @@ const ReadAloudControl = ({
   noPause,
 }: {
   id: string
+  /** The language the answer was written in, where the chat kept it. */
+  lang?: string
   /** Read at the click, not at every render. */
   text: () => string
   /** This message is the one being read; `state`: where that is. */
@@ -1109,7 +1114,7 @@ const ReadAloudControl = ({
         <button
           type="button"
           className="awr-linkbtn awr-readaloud__btn"
-          onClick={() => reader.start(id, text())}
+          onClick={() => reader.start(id, text(), lang)}
           aria-label={L.readAloud}
         >
           <SpeakerIcon size={14} /> {L.readAloud}

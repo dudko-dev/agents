@@ -140,6 +140,7 @@ class ChainedTransport extends VoiceTransport {
     this.fadeOutMs = voiceFadeOutMs,
     this.stopOn = VoiceStopOn.sound,
     this.lang,
+    this.langNow,
     this.endpointer = const EndpointerOptions(),
     this.openingGuardMs = voiceOpeningGuardMs,
     this.now = voiceNow,
@@ -167,6 +168,11 @@ class ChainedTransport extends VoiceTransport {
   final VoiceStopOn stopOn;
 
   final String? lang;
+
+  /// The language of now where it may change while the conversation goes (a chat's own): asked at
+  /// each use; null from it: [lang].
+  final String? Function()? langNow;
+  String? get _lang => langNow?.call() ?? lang;
 
   /// When an utterance ends.
   final EndpointerOptions endpointer;
@@ -214,7 +220,7 @@ class ChainedTransport extends VoiceTransport {
       _running.respond(text, source);
 
   @override
-  Future<SpokenText> say(String text) => _running.say(text);
+  Future<SpokenText> say(String text, {String? lang}) => _running.say(text, lang);
 
   @override
   Future<SpokenText> ask(
@@ -428,8 +434,12 @@ class _Listening {
     nextTurn();
   }
 
-  SpeechItem enqueue(String text) =>
-      queue.enqueue(text, speech: speakableText(text), lang: languageOfText(text, [o.lang]));
+  /// [written]: the language the text was produced in, where it differs from now's.
+  SpeechItem enqueue(String text, [String? written]) => queue.enqueue(
+    text,
+    speech: speakableText(text),
+    lang: languageOfText(text, [written, o._lang]),
+  );
 
   SpokenText spokenOf(List<SpeechItem> items) => SpokenText(
     completed: items.isNotEmpty && items.every((i) => i.status == SpeechItemStatus.spoken),
@@ -448,10 +458,10 @@ class _Listening {
     nextTurn();
   }
 
-  Future<SpokenText> say(String text) async {
+  Future<SpokenText> say(String text, [String? written]) async {
     final segmenter = SentenceSegmenter();
     final items = [
-      for (final s in [...segmenter.push(text), ...segmenter.flush()]) enqueue(s),
+      for (final s in [...segmenter.push(text), ...segmenter.flush()]) enqueue(s, written),
     ];
     await Future.wait([for (final item in items) item.done]);
     return spokenOf(items);
@@ -461,7 +471,7 @@ class _Listening {
     // The text as it is, not `speakableText`: a question must not lose a word of its action.
     final item = queue.enqueue(
       text,
-      lang: languageOfText(text, [o.lang]),
+      lang: languageOfText(text, [o._lang]),
       urgent: true,
       interruptible: false,
       onStart: onStart,
@@ -602,7 +612,7 @@ class _Channel {
       if (recorded != null && !l.closed && recorded.bytes.isNotEmpty) {
         text = (await l.o.transcribe(
           recorded,
-          lang: l.o.lang ?? '',
+          lang: l.o._lang ?? '',
           signal: l.closing.signal,
         )).trim();
       }

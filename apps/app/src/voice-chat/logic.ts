@@ -172,6 +172,18 @@ export const speechLang = (locale: Locale, languages: readonly string[], way: Vo
   )
 }
 
+/** The languages a chat can be given (`chat_language`): the app's speech regions and Google's. */
+export const CHAT_LANGUAGES: readonly string[] = [
+  ...new Set([...Object.values(REGIONS), ...LIVE_LANGUAGES]),
+].sort()
+
+/** What a live model is sent for a chat's language: one of Google's list, American else. */
+export const liveLang = (lang: string): string => {
+  if (LIVE_LANGUAGES.has(lang)) return lang
+  const base = lang.split('-')[0]
+  return [...LIVE_LANGUAGES].find((l) => l.split('-')[0] === base) ?? 'en-US'
+}
+
 /** Whether what was said may be answered only with a network: the sound goes to a cloud. */
 export const needsNetwork = (way: VoiceWay, stt: SttChoice | undefined): boolean =>
   soundTo(way, stt).some((provider) => !isServerProvider(provider))

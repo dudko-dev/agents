@@ -57,7 +57,7 @@ import {
   createOpenAIRealtimeTransport,
   type OpenAIRealtimeTransportOptions,
 } from './openai-realtime-transport.js'
-import { speakableText } from './speak.js'
+import { speakableText, langOfChat } from './speak.js'
 import { createTaskTalk, type TaskTalk } from './task-talk.js'
 import {
   createVoiceTasks,
@@ -355,6 +355,8 @@ interface Carried {
 
 /** What one conversation holds. */
 interface Talk {
+  /** The chat's language the transport was last told of. */
+  language: string
   sessionId: string
   /** The chat's transcript when last looked at. */
   messages: readonly ChatMessage[]
@@ -1881,6 +1883,10 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     if (s.sessionId !== t.sessionId || (s.messages !== t.messages && s.messages.length === 0))
       return end(t, 'left')
     t.messages = s.messages
+    if (s.chatLanguage !== t.language) {
+      t.language = s.chatLanguage
+      session.languageChanged()
+    }
     t.left = s.isRunning ? undefined : (t.left ?? s.messages)
     session.setWorking(
       s.isRunning ||
@@ -2117,14 +2123,18 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
     close: () => audio.close(),
   })
 
+  /** The language the chat in view has of its own, as the conversation hears it. */
+  const chatLanguage = () => chat.getSnapshot().chatLanguage
+
   const transportOf = (of?: VoiceTasks): VoiceTransport => {
     if (options.transport.kind === 'chain') {
-      const { kind: _, inputs, ...chain } = options.transport
+      const { kind: _, inputs, lang, ...chain } = options.transport
       const many = [inputs].flat() as VoiceInput[]
       return createChainedTransport({
         now: options.now,
         setTimer: options.setTimer,
         ...chain,
+        lang: langOfChat(lang, chatLanguage),
         inputs: many.map(metered),
         respond,
       })
@@ -2136,6 +2146,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       now: options.now,
       setTimer: options.setTimer,
       ...live,
+      lang: langOfChat(live.lang, chatLanguage),
       createAudio: () => meteredAudio(createAudio ? createAudio() : deviceAudio(live)),
       // Read at every connection: the name of the moment.
       get instructions() {
@@ -2178,7 +2189,8 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       },
       close: () => made.close(),
       respond: (utterance) => made.respond(utterance),
-      say: (text) => made.say(text),
+      say: (text, said) => made.say(text, said),
+      languageChanged: () => made.languageChanged?.(),
       // The realtime transport's alone: with another the app's own words are said.
       ...(made.announce
         ? {
@@ -2309,6 +2321,7 @@ export const createVoiceChat = (options: VoiceChatOptions): VoiceChat => {
       const t: Talk = {
         sessionId: s.sessionId,
         messages: s.messages,
+        language: s.chatLanguage,
         startedAt: now(),
         replace: () => end(t, 'replaced'),
         release: release ?? (() => {}),

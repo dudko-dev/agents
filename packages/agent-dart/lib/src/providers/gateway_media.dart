@@ -183,6 +183,8 @@ class GatewaySpeechModel implements SpeechModel {
     final answer = await _native.post({
       'text': request.text,
       if (voice.isNotEmpty) 'speaker': voice,
+      // Samples for a host that plays them itself; else the model's own choice (MP3).
+      if (request.outputFormat == 'wav') ...{'encoding': 'linear16', 'container': 'wav'},
     }, signal);
     // Audio is the body itself: nothing, or JSON, is no audio.
     if (answer.bytes.isEmpty || _jsonOf(answer.bytes) != null) {
@@ -193,7 +195,7 @@ class GatewaySpeechModel implements SpeechModel {
 }
 
 /// Whisper on Workers AI: the recording inside JSON.
-class GatewayTranscriptionModel implements TranscriptionModel {
+class GatewayTranscriptionModel implements HintedTranscriptionModel {
   GatewayTranscriptionModel({
     required this.modelId,
     required String root,
@@ -209,17 +211,30 @@ class GatewayTranscriptionModel implements TranscriptionModel {
   String get provider => '$gatewayProvider.transcription';
 
   @override
-  Future<Transcription> transcribe(Uint8List audio, AbortSignal signal) async {
-    final answer = await _native.post({'audio': base64Encode(audio)}, signal);
+  Future<Transcription> transcribe(Uint8List audio, AbortSignal signal) =>
+      transcribeHinted(audio, signal);
+
+  /// `language` beside the audio. No context: Whisper continues one where the sound says nothing.
+  @override
+  Future<Transcription> transcribeHinted(
+    Uint8List audio,
+    AbortSignal signal, {
+    String? language,
+    String? prompt,
+  }) async {
+    final answer = await _native.post({
+      'audio': base64Encode(audio),
+      'language': ?isoLanguageOf(language),
+    }, signal);
     final result = _native.result(answer);
     final text = result?['text'];
     if (text is! String) throw _native.refused(answer.status, answer.bytes, answer.secrets);
     final info = asObject(result!['transcription_info']);
-    final language = info?['language'];
+    final detected = info?['language'];
     final duration = info?['duration'];
     return Transcription(
       text: text.trim(),
-      language: language is String ? language : null,
+      language: detected is String ? detected : null,
       durationInSeconds: duration is num ? duration : null,
     );
   }

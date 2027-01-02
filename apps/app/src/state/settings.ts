@@ -422,20 +422,20 @@ export interface AppSettings {
   voiceChatTaskTokens: number
   /**
    * Voice turn by turn: what the person's voice does to the reading of an answer, the library's
-   * `bargeIn`. `'off'` (the microphone is closed while it is read), `'auto'` ("Smart": the voice
-   * stops it where it can be told from the reading) or `'confirmed'` ("Always", for headphones).
+   * `bargeIn`. `'off'` (the microphone is closed while it is read) or `'confirmed'` ("Always",
+   * for headphones); the library's other values are not offered here, and read as `'off'`.
    * Added without a version: absent = what `voiceTurnsBargeIn` says.
    */
   voiceTurnsBargeInMode: VoiceTurnsBargeInSetting
   /**
-   * Whether `voiceTurnsBargeInMode` is "Always": the switch that releases before there were three
-   * choices know, and all they can read. Written beside it, here and in a backup, so one of them
-   * keeps "Always" and takes "Smart" for off. Never read where the choice is there.
+   * Whether `voiceTurnsBargeInMode` is "Always": the same choice as a switch, for a release that
+   * reads this field only. Written beside it, here and in a backup. Never read where the choice
+   * is there.
    */
   voiceTurnsBargeIn: boolean
 }
 
-export const VOICE_TURNS_BARGE_IN = ['off', 'auto', 'confirmed'] as const
+export const VOICE_TURNS_BARGE_IN = ['off', 'confirmed'] as const
 export type VoiceTurnsBargeInSetting = (typeof VOICE_TURNS_BARGE_IN)[number]
 
 /**
@@ -445,7 +445,8 @@ export type VoiceTurnsBargeInSetting = (typeof VOICE_TURNS_BARGE_IN)[number]
 export const voiceTurnsBargeInOf = (mode: unknown, was: unknown): VoiceTurnsBargeInSetting =>
   VOICE_TURNS_BARGE_IN.includes(mode as VoiceTurnsBargeInSetting)
     ? (mode as VoiceTurnsBargeInSetting)
-    : was === true
+    : // (`'auto'`, which the library still takes, is not offered here: off.)
+      was === true && mode !== 'auto'
       ? 'confirmed'
       : 'off'
 

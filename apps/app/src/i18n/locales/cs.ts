@@ -549,9 +549,6 @@ const cs: Catalog = {
   'talk.bargeIn': 'Přerušovat čtení hlasem',
   'talk.bargeInOff': 'Vypnuto',
   'talk.bargeInOffHint': 'Při čtení odpovědi je mikrofon vypnutý. Čtení ukončí tlačítko stop.',
-  'talk.bargeInAuto': 'Chytře',
-  'talk.bargeInAutoHint':
-    'Mluvte vteřinu či dvě a čtení se zastaví, a mluvte, až aplikace začne poslouchat: co řeknete přes čtení, se neodesílá. Jedno krátké slovo stačit nemusí a hlas jen o málo silnější než reproduktor ho nemusí zastavit vůbec. U některých hlasů, například hlasů tohoto zařízení, nedokáže váš hlas od čtení odlišit: mikrofon pak zůstane vypnutý. Když se zvuk čtení vrací s velkým zpožděním, jako u mnoha reproduktorů Bluetooth, hlasem ho nezastavíte: použijte tlačítko zastavení.',
   'talk.bargeInAlways': 'Vždy',
   'talk.bargeInAlwaysHint': 'Se sluchátky. Z reproduktoru asistent slyší sám sebe.',
   'talk.tasks': 'Více věcí najednou',
@@ -1410,6 +1407,7 @@ const cs: Catalog = {
   'od.deleteAskDecisions':
     'Smazat {model} ({size}) z tohoto zařízení? Rozhodování na tomto zařízení skončí, dokud jej znovu nestáhnete.',
   'self.chatModel': 'Model chatu',
+  'self.chatLanguage': 'Jazyk chatu',
   'self.roleModel': 'Model: {role}',
   'self.skill': 'Dovednost: {name}',
   'self.connectMcp': 'Připojit server MCP',

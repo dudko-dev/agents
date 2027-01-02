@@ -543,9 +543,6 @@ const nb: Catalog = {
   'talk.bargeInOff': 'Av',
   'talk.bargeInOffHint':
     'Mikrofonen er lukket mens et svar leses opp. Stoppknappen avslutter opplesningen.',
-  'talk.bargeInAuto': 'Smart',
-  'talk.bargeInAutoHint':
-    'Snakk i et sekund eller to for å stoppe opplesningen, og snakk når appen lytter: det du sier oppå opplesningen, sendes ikke. Ett kort ord er kanskje ikke nok, og en stemme som bare er litt høyere enn høyttaleren, stopper den kanskje ikke i det hele tatt. Med noen stemmer, som enhetens egne, kan den ikke skille stemmen din fra opplesningen: da forblir mikrofonen lukket. Når lyden av opplesningen kommer svært forsinket tilbake, som med mange Bluetooth-høyttalere, stopper ikke stemmen din den: bruk stoppknappen.',
   'talk.bargeInAlways': 'Alltid',
   'talk.bargeInAlwaysHint': 'Med hodetelefoner. Fra en høyttaler hører assistenten seg selv.',
   'talk.tasks': 'Flere ting på én gang',
@@ -1417,6 +1414,7 @@ const nb: Catalog = {
   'od.deleteAskDecisions':
     'Slette {model} ({size}) fra denne enheten? Beslutninger på denne enheten stopper til du laster den ned igjen.',
   'self.chatModel': 'Chatmodell',
+  'self.chatLanguage': 'Chatspråk',
   'self.roleModel': 'Modell: {role}',
   'self.skill': 'Ferdighet: {name}',
   'self.connectMcp': 'Koble til en MCP-server',

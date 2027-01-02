@@ -25,6 +25,21 @@ GeminiLiveAudio platformLiveAudio() => DeviceLiveAudio(
 /// The person can speak over the agent: false where nothing cancels its echo.
 bool liveAudioBargeIn(GeminiLiveAudio audio) => audio is! DeviceLiveAudio || audio.bargeIn;
 
+/// The sound of the sound check: the conversation's microphone, with its voice processing asked
+/// for or not.
+GeminiLiveAudio platformSoundCheckAudio({required bool processing}) => DeviceLiveAudio(
+  microphone: RecordMicrophone(processing: processing),
+  player: LeadPlayer(platformPcmPlayer()),
+);
+
+/// The loudspeaker a conversation's readings go through on a phone (`DemoDeps.talkOutput`): the
+/// live conversation's, which the system's echo cancellation takes out of the microphone. Null
+/// elsewhere.
+PcmPlayer Function()? platformTalkOutput() => switch (defaultTargetPlatform) {
+  TargetPlatform.android || TargetPlatform.iOS => platformPcmPlayer,
+  _ => null,
+};
+
 PcmPlayer platformPcmPlayer() => switch (defaultTargetPlatform) {
   TargetPlatform.android => aaudioPlayer(),
   TargetPlatform.iOS || TargetPlatform.macOS => AudioQueuePlayer(),

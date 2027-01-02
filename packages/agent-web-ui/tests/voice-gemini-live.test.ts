@@ -2049,3 +2049,51 @@ test('an answer heard to its end is told nothing of', async () => {
   assert.deepEqual(toldUnheard(t.socket().messages), [])
   t.session.dispose()
 })
+
+test('the chat’s language changes: told to a new connection in a quiet moment', async () => {
+  let lang = 'ru-RU'
+  const t = setup({ lang: () => lang })
+  await t.start()
+  assert.deepEqual(t.socket().setup.inputAudioTranscription, { languageCodes: ['ru-RU'] })
+  await t.ask('?')
+  t.socket().speak('Ответ.', 500)
+  lang = 'en-US'
+  t.session.languageChanged()
+  assert.equal(t.live.sockets.length, 1, 'not in the middle of an answer')
+  t.socket().done()
+  await t.clock.advance(500)
+  const second = t.live.sockets[1]
+  assert.deepEqual(second.setup.inputAudioTranscription, { languageCodes: ['en-US'] })
+  assert.equal(second.setup.generationConfig.speechConfig.languageCode, 'en-US')
+  assert.deepEqual(second.setup.sessionResumption, { handle: 'handle-1' }, 'the same talk')
+  // Nothing of the language changed: the connection is left as it is.
+  t.session.languageChanged()
+  await t.clock.advance(1000)
+  assert.equal(t.live.sockets.length, 2)
+  assert.equal(t.of('error').length, 0)
+})
+
+test('a language changed by a call of the model waits for that call to be answered', async () => {
+  let lang = 'ru-RU'
+  const t = setup({
+    lang: () => lang,
+    thinkingLevel: 'low',
+    functions: [{ name: 'switch' }],
+  })
+  await t.start()
+  await t.ask('?')
+  t.socket().call('s', 'switch')
+  t.socket().done()
+  await t.clock.advance(600)
+  lang = 'en-US'
+  t.session.languageChanged()
+  await t.clock.advance(600)
+  assert.equal(t.live.sockets.length, 1, 'the resumed session would not know the call')
+  t.session.sendFunctionResult('s', { ok: true })
+  assert.equal(t.live.sockets.length, 1, 'the result is still to be spoken of')
+  t.socket().speak('Done.', 300)
+  t.socket().done()
+  await t.clock.advance(600)
+  assert.equal(t.live.sockets.length, 2)
+  assert.deepEqual(t.live.sockets[1].setup.inputAudioTranscription, { languageCodes: ['en-US'] })
+})

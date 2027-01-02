@@ -109,7 +109,6 @@ const ModeIcon = ({ turns }: { turns?: boolean }) => (
 /** The words of each choice of "Interrupt the reading by voice". */
 const BARGE_IN_WORDS = {
   off: { name: 'talk.bargeInOff', hint: 'talk.bargeInOffHint' },
-  auto: { name: 'talk.bargeInAuto', hint: 'talk.bargeInAutoHint' },
   confirmed: { name: 'talk.bargeInAlways', hint: 'talk.bargeInAlwaysHint' },
 } as const
 

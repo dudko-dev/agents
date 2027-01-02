@@ -59,11 +59,15 @@ import 'app/version_line.dart';
 import 'app/voice.dart';
 import 'app/voice_ui.dart';
 import 'engines/live_audio/live_audio.dart';
+import 'engines/live_audio/pcm_player.dart' show PcmPlayer;
 import 'voice_chat/consent_dialog.dart';
 import 'voice_chat/conversation.dart';
 import 'voice_chat/logic.dart';
 import 'voice_chat/session.dart';
+import 'voice_chat/sound_check.dart';
 import 'voice_chat/settings_block.dart';
+import 'voice_chat/speaker_check.dart';
+import 'voice_chat/speaker_player.dart';
 import 'voice_chat/turns.dart';
 import 'voice_chat/words.dart';
 import 'app/words.dart';
@@ -165,6 +169,8 @@ class DemoDeps {
     this.audioPlayer,
     this.liveAudio,
     this.talkPlayer,
+    this.talkOutput,
+    this.checkAudio,
     this.voiceWords,
     this.options = const {},
     this.linked = const {},
@@ -272,6 +278,14 @@ class DemoDeps {
   /// Plays a provider's voice in a conversation, beside the open microphone (null:
   /// [audioPlayer]).
   final SpeechAudioPlayer Function()? talkPlayer;
+
+  /// The loudspeaker for samples a phone's conversation reads through where it can, so that the
+  /// system's echo cancellation takes the reading out of the microphone (`platformTalkOutput`).
+  /// Null: [talkPlayer] reads, and nothing said over a reading is taken on a loudspeaker.
+  final PcmPlayer Function()? talkOutput;
+
+  /// The microphone of the sound check (Settings → Voice, shown with [talkOutput]); null: none.
+  final GeminiLiveAudio Function({required bool processing})? checkAudio;
 
   /// The words about the device's voices on this platform (null: the browser's).
   final DeviceVoiceWords? voiceWords;
@@ -3106,6 +3120,8 @@ class DemoAppState extends State<DemoApp> {
         pageContextOptions: _pageContext,
         // A chat goes on answering while another is read.
         backgroundRuns: const BackgroundRuns(),
+        // What a chat with no language of its own speaks, and its messages keep.
+        appLanguage: () => _spokenLang(voiceWayChain),
       );
       _built = stage == null ? '' : key;
       _activeId = stage == null ? null : model.id;
@@ -5524,8 +5540,13 @@ class DemoAppState extends State<DemoApp> {
   @visibleForTesting
   Future<String?> talkKey() => _liveKey();
   @visibleForTesting
-  Future<String> talkHeard(RecordedAudio audio) =>
-      _transcribeTalk(audio, lang: 'en-US', signal: AbortController().signal, onProblem: (_) {});
+  Future<String> talkHeard(RecordedAudio audio, {String lang = 'en-US'}) => _transcribeTalk(
+    audio,
+    lang: lang,
+    context: () => null,
+    signal: AbortController().signal,
+    onProblem: (_) {},
+  );
   @visibleForTesting
   SynthesizeSpeech? talkVoice() => _talkSynthesize((_) {});
 
@@ -5541,10 +5562,23 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
+  /// The players of a conversation's readings: where there is a loudspeaker for samples, through
+  /// it, with the reading's echo checked by [speaker].
+  SpeechAudioPlayer Function()? _readingPlayer(SpeakerCheck speaker) {
+    final talk = _talkPlayer;
+    final output = _deps.talkOutput;
+    // A device's own voice gives no samples: it is not one the echo can be taken out of.
+    final engine = _talkReading?.engine;
+    speaker.capable = talk != null && output != null && engine != null && engine != 'device';
+    if (talk == null || output == null) return talk;
+    return () => SpeakerPlayer(check: speaker, output: output, fallback: talk);
+  }
+
   VoiceChatTransport _talkTransport(
     String way,
     bool Function() agentSpeaks,
     void Function(String? words) onProblem,
+    SpeakerCheck speaker,
   ) {
     final lang = _spokenLang(way);
     final audio = _deps.liveAudio ?? platformLiveAudio;
@@ -5552,20 +5586,28 @@ class DemoAppState extends State<DemoApp> {
       return liveTransport(
         apiKey: _liveKey,
         lang: lang,
+        // The chat's own language where it has one, as Google's list has it.
+        langNow: () {
+          final own = _controller?.value.chatLanguage ?? 'app';
+          return own == 'app' ? null : liveLang(own);
+        },
         providerName: _nameOf('google'),
         audio: audio,
       );
     }
-    final synthesize = _talkReading?.engine == 'provider' ? _talkSynthesize(onProblem) : null;
+    final player = _readingPlayer(speaker);
+    final synthesize = _talkReading?.engine == 'provider'
+        ? _talkSynthesize(onProblem, wav: _deps.talkOutput != null)
+        : null;
     return chainTransport(
-      transcribe: (recording, {required lang, required signal}) =>
-          _transcribeTalk(recording, lang: lang, signal: signal, onProblem: onProblem),
+      transcribe: _talkTranscribe(onProblem),
       synthesize: synthesize,
-      createPlayer: synthesize == null ? null : _talkPlayer,
-      speak: synthesize == null ? _talkSpeaker() : null,
+      createPlayer: synthesize == null ? null : player,
+      speak: synthesize == null ? _talkSpeaker(player, speaker) : null,
       lang: lang,
       agentSpeaks: agentSpeaks,
       audio: audio,
+      speaker: speaker,
     );
   }
 
@@ -5575,19 +5617,26 @@ class DemoAppState extends State<DemoApp> {
   ], way);
 
   /// What voice turn by turn hears and speaks with: the chain's.
-  TurnsAudio _turnsAudio(bool Function() reading, void Function(String? words) onProblem) {
-    // "Smart" interruption compares the microphone with the reading's samples, which only WAV
-    // gives here.
+  TurnsAudio _turnsAudio(
+    bool Function() reading,
+    void Function(String? words) onProblem,
+    SpeakerCheck speaker,
+  ) {
+    final player = _readingPlayer(speaker);
+    // The loudspeaker for samples takes WAV.
     final synthesize = _talkReading?.engine == 'provider'
-        ? _talkSynthesize(onProblem, wav: _settings.voiceTurnsBargeInMode == 'auto')
+        ? _talkSynthesize(onProblem, wav: _deps.talkOutput != null)
         : null;
     return (
-      input: turnsInput(audio: _deps.liveAudio ?? platformLiveAudio, reading: reading),
-      transcribe: (recording, {required lang, required signal}) =>
-          _transcribeTalk(recording, lang: lang, signal: signal, onProblem: onProblem),
+      input: turnsInput(
+        audio: _deps.liveAudio ?? platformLiveAudio,
+        reading: reading,
+        speaker: speaker,
+      ),
+      transcribe: _talkTranscribe(onProblem),
       synthesize: synthesize,
-      createPlayer: synthesize == null ? null : _talkPlayer,
-      speak: synthesize == null ? _talkSpeaker() : null,
+      createPlayer: synthesize == null ? null : player,
+      speak: synthesize == null ? _talkSpeaker(player, speaker) : null,
       lang: _spokenLang(voiceWayChain),
     );
   }
@@ -5602,18 +5651,35 @@ class DemoAppState extends State<DemoApp> {
     return _keys.keyFor(ref, providerType: spec.providerType, baseURL: spec.baseURL);
   }
 
+  /// The chain's speech to text for one conversation, told what it heard before.
+  TranscribeAudio _talkTranscribe(void Function(String? words) onProblem) => withContext(
+    (context) =>
+        (recording, {required lang, required signal}) => _transcribeTalk(
+          recording,
+          lang: lang,
+          context: context,
+          signal: signal,
+          onProblem: onProblem,
+        ),
+  );
+
   /// The chain's speech to text: on this device, or a provider's - which gets no sound the person
-  /// did not allow it.
+  /// did not allow it. [lang]: the chat's language, the model is told of.
   Future<String> _transcribeTalk(
     RecordedAudio audio, {
     required String lang,
+    required String? Function() context,
     required AbortSignal signal,
     required void Function(String? words) onProblem,
   }) async {
     try {
       final String text;
       if (_deviceStt case final device?) {
-        text = await device.transcribe(audio.bytes, locale: _settings.lang, signal: signal);
+        text = await device.transcribe(
+          audio.bytes,
+          locale: lang.isEmpty ? _settings.lang : lang,
+          signal: signal,
+        );
       } else {
         final stt = _sttChoice;
         final model = stt == null ? null : _transcriptionOf(stt.provider, stt.modelId);
@@ -5621,7 +5687,11 @@ class DemoAppState extends State<DemoApp> {
         if (!_settings.voiceChatConsent.contains(_soundKey(stt.provider))) {
           throw Exception(dictationNotAllowed(_nameOf(stt.provider)));
         }
-        text = await transcribeWith(model)(audio, lang: lang, signal: signal);
+        text = await transcribeWith(model, told: true, context: context)(
+          audio,
+          lang: lang,
+          signal: signal,
+        );
       }
       onProblem(null);
       return text;
@@ -5632,7 +5702,7 @@ class DemoAppState extends State<DemoApp> {
   }
 
   /// A provider's voice for the chain; null when it cannot be built (the device's voices read).
-  /// [wav]: as WAV where the provider is asked for a format (OpenAI's; Google answers WAV).
+  /// [wav]: as WAV where the provider is asked for a format (Google answers WAV unasked).
   SynthesizeSpeech? _talkSynthesize(void Function(String? words) onProblem, {bool wav = false}) {
     final tts = _ttsChoice;
     final spec = tts == null ? null : _specOn(tts.provider, tts.modelId);
@@ -5645,7 +5715,13 @@ class DemoAppState extends State<DemoApp> {
       client: _imageClient,
       build: isGatewayProvider(tts.provider) ? _gatewaySpeech : null,
       models: _voiceModels,
-      format: wav && tts.provider == 'openai' ? 'wav' : null,
+      format:
+          wav &&
+              (tts.provider == 'openai' ||
+                  isServerProvider(tts.provider) ||
+                  isGatewayProvider(tts.provider))
+          ? 'wav'
+          : null,
     );
     return (text, {lang, required signal}) async {
       // The answer's text goes to the provider only once the person allowed it (before the
@@ -5662,15 +5738,42 @@ class DemoAppState extends State<DemoApp> {
     };
   }
 
-  /// The device's voices, or the voice model on this device, for the chain.
-  SpeakText _talkSpeaker() {
+  /// The sound check, where a conversation has a loudspeaker for samples: on a phone.
+  VoidCallback? _soundCheck() {
+    final microphone = _deps.checkAudio;
+    final output = _deps.talkOutput;
+    if (microphone == null || output == null) return null;
+    return () {
+      // The check has the microphone to itself.
+      _talk?.stop();
+      _turns?.stop();
+      final over = _navigator.currentContext;
+      if (over == null) return;
+      unawaited(
+        showSoundCheck(
+          over,
+          SoundCheckDevices(microphone: microphone, output: output, ordinary: _talkPlayer),
+        ),
+      );
+    };
+  }
+
+  /// The device's voices, or the voice model on this device, for the chain: the model's played by
+  /// a player of [player]. [speaker] is told when the device's voice is the one heard.
+  SpeakText _talkSpeaker(SpeechAudioPlayer Function()? player, SpeakerCheck speaker) {
     final engine = _deps.speechEngine;
-    SpeakText device() => createDeviceSpeaker(
-      engine!,
-      voice: _settings.deviceVoice.isEmpty ? null : _settings.deviceVoice,
-    );
+    SpeakText device() {
+      final say = createDeviceSpeaker(
+        engine!,
+        voice: _settings.deviceVoice.isEmpty ? null : _settings.deviceVoice,
+      );
+      return (text, {lang, required onState}) {
+        speaker.elsewhere();
+        return say(text, lang: lang, onState: onState);
+      };
+    }
+
     final reader = _readModel;
-    final player = _talkPlayer;
     if (reader == null || player == null) return device();
     final own = createAudioSpeaker(
       synthesize: reader.synthesize(
@@ -6173,6 +6276,7 @@ class DemoAppState extends State<DemoApp> {
                   unawaited(Scrollable.ensureVisible(section));
                 }
               },
+              onSoundCheck: _soundCheck(),
             ),
         ];
       case 'tools':
@@ -6708,6 +6812,22 @@ class _SelfControls implements SelfControls {
   DemoSettings get settings => app._settings;
   @override
   void update(Map<String, Object?> patch) => app._update(patch);
+
+  /// The chat a change is for: the one whose run is asking, else the one in view.
+  String? get _asking {
+    final run = app._runs.current;
+    return run?.chat ?? run?.session ?? app._controller?.value.sessionId;
+  }
+
+  @override
+  String get chatLanguage => app._controller?.getChatLanguage(sessionId: _asking) ?? 'app';
+  @override
+  set chatLanguage(String value) {
+    app._controller?.setChatLanguage(value, sessionId: _asking);
+  }
+
+  @override
+  String get appSpeechLanguage => app._spokenLang(voiceWayChain);
 
   @override
   List<String> get connected => app._chatLists?.connected ?? const [];

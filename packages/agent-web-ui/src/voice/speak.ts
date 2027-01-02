@@ -327,6 +327,27 @@ export const scriptOfText = (text: string): SpeechScript | undefined => {
   return best
 }
 
+/** A language told once, or asked at each use (a chat's, which may change while a mode goes on). */
+export type SpokenLang = string | (() => string | undefined)
+
+export const spokenLang = (lang: SpokenLang | undefined): string | undefined =>
+  typeof lang === 'function' ? lang() : lang
+
+/**
+ * What a voice mode of a chat speaks: the chat's own language where it has one (`chatLanguage`,
+ * else `'app'`), else the mode's `lang`. A host's function is its own rule, and is asked as it is.
+ */
+export const langOfChat = (
+  lang: SpokenLang | undefined,
+  chatLanguage: () => string | undefined,
+): SpokenLang =>
+  typeof lang === 'function'
+    ? lang
+    : () => {
+        const own = chatLanguage()
+        return own && own !== 'app' ? own : lang
+      }
+
 /**
  * The language to read a text in: the first of `preferred` (the UI's language, then the
  * browser's, `navigator.languages`) written in the text's script - so a Russian answer in an

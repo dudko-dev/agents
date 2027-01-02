@@ -216,6 +216,7 @@ class RemoteAgentController extends AgentController {
       'pendingQuestions': _pendingQuestionsOf(s),
       'approvalMode': 'ask-writes',
       'sessionId': _sessionId ?? '',
+      'chatLanguage': chatLanguageOf(s) ?? 'app',
       'restoring': _restoring,
     };
   }
@@ -864,6 +865,14 @@ class RemoteAgentController extends AgentController {
   /// The server's policy decides.
   @override
   void setApprovalMode(String mode) {}
+
+  /// On the view alone, as [markHeard]: the server's agent is not told of it.
+  @override
+  bool setChatLanguage(String language, {String? sessionId}) {
+    if (disposed || !AgentController.isChatLanguage(language)) return false;
+    apply(ChatLanguageAction(language == 'app' ? null : language));
+    return true;
+  }
 
   /// On the view alone: the server's agent is not told how far was heard.
   @override

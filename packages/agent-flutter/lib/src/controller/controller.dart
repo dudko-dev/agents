@@ -135,6 +135,9 @@ class AgentSnapshot extends AgentUiState {
   String get approvalMode => '${json['approvalMode'] ?? 'autopilot'}';
   String get sessionId => '${json['sessionId'] ?? ''}';
 
+  /// The language the chat in view speaks (BCP-47), or `'app'`: it has none of its own.
+  String get chatLanguage => '${json['chatLanguage'] ?? 'app'}';
+
   /// The thinking the NEXT run asks for (`setThinking`; `'auto'`: nothing - the agent's config
   /// decides). A run already going keeps what it started with.
   ThinkingChoice get thinking => '${json['thinking'] ?? 'auto'}';
@@ -462,6 +465,22 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
   /// being written, or when [spoken] is not a proper beginning of it. [sessionId]: the chat the
   /// message is of (default: the one shown).
   void showSpoken(String messageId, String spoken, {String? sessionId}) {}
+
+  /// The language a chat speaks (BCP-47, or `'app'`: back to the app's), from now on: what
+  /// recognition and reading aloud are to use. That chat's alone - the app's and other chats'
+  /// stay. The answer being written takes it, what was written keeps its own. [sessionId]: the
+  /// chat (default: the one shown). False: not a language tag, or disposed.
+  bool setChatLanguage(String language, {String? sessionId}) => false;
+
+  /// The language a chat speaks (`'app'`: none of its own), of one not in view too while a run of
+  /// it is held. [AgentSnapshot.chatLanguage] is the shown one's.
+  String getChatLanguage({String? sessionId}) => value.chatLanguage;
+
+  /// A BCP-47 tag, or `'app'`.
+  @protected
+  static bool isChatLanguage(String language) =>
+      language == 'app' || _languageTag.hasMatch(language);
+  static final _languageTag = RegExp(r'^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$');
 
   /// Reading this answer aloud was stopped at [offset] of its text, or (null) no longer is: the
   /// message shows it (`ChatMessageView.heardUpTo`), and the run after it is told how far the

@@ -205,7 +205,9 @@ export const gatewayTranscriptionModel = (native: NativeModel): MediaTranscripti
     modelId,
     doGenerate: async (options: Parameters<TranscriptionV4['doGenerate']>[0]) => {
       const audio = typeof options.audio === 'string' ? options.audio : toBase64(options.audio)
-      const { status, bytes } = await post(native, { audio }, options.abortSignal)
+      const language = options.providerOptions?.['cloudflare-gateway']?.language
+      const body = { audio, ...(typeof language === 'string' ? { language } : {}) }
+      const { status, bytes } = await post(native, body, options.abortSignal)
       const result = resultOf(native, status, bytes)
       if (typeof result?.text !== 'string') throw failed(native, status, bytes)
       const info = asObject(result.transcription_info)

@@ -275,6 +275,7 @@ const actionsOf = (random: (n: number) => number) => {
           spoken: answer?.content.slice(0, 1) ?? '',
         },
         { type: 'heard', id: answer?.id ?? 'none', offset: flag() ? 1 : undefined },
+        { type: 'chat-language', lang: flag() ? pick('en-US', 'ru-RU') : undefined },
       )
     }
     return action as AgentAction

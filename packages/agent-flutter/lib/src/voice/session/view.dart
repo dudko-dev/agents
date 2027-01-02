@@ -136,6 +136,7 @@ class VoiceViewState {
     this.problem,
     this.assistantName,
     this.overheard,
+    this.voiceInterrupts = true,
   });
 
   final VoiceSessionStatus status;
@@ -184,6 +185,9 @@ class VoiceViewState {
   /// Words it heard and judged not said to it, until they are sent or dropped.
   final ({String id, String text})? overheard;
 
+  /// False: the person's voice cannot stop what is said here.
+  final bool voiceInterrupts;
+
   VoiceViewState copyWith({
     VoiceViewApproval? approval,
     VoiceViewProblem? problem,
@@ -208,6 +212,7 @@ class VoiceViewState {
     problem: problem ?? this.problem,
     assistantName: assistantName,
     overheard: overheard,
+    voiceInterrupts: voiceInterrupts,
   );
 
   @override
@@ -230,7 +235,8 @@ class VoiceViewState {
       other.muted == muted &&
       other.problem == problem &&
       other.assistantName == assistantName &&
-      other.overheard == overheard;
+      other.overheard == overheard &&
+      other.voiceInterrupts == voiceInterrupts;
 
   @override
   int get hashCode => Object.hash(
@@ -252,6 +258,7 @@ class VoiceViewState {
     problem,
     assistantName,
     overheard,
+    voiceInterrupts,
   );
 }
 
@@ -268,6 +275,7 @@ VoiceViewState voiceViewStateOf(
   VoiceViewProblem? problem,
   String? assistantName,
   ({String id, String text})? overheard,
+  bool voiceInterrupts = true,
 }) => VoiceViewState(
   status: snapshot.status,
   working: snapshot.working,
@@ -290,6 +298,7 @@ VoiceViewState voiceViewStateOf(
   problem: problem,
   assistantName: assistantName,
   overheard: overheard,
+  voiceInterrupts: voiceInterrupts,
 );
 
 /// The one thing a view says the conversation is doing.
@@ -405,7 +414,9 @@ String voiceHintText(VoiceViewState state, AgentLabels l) => switch (voicePhaseO
   VoicePhase.opening => l.t('voice.hintOpening'),
   VoicePhase.listening => state.muted ? '' : l.t('voice.hintListening'),
   VoicePhase.thinking => l.t('voice.hintThinking'),
-  VoicePhase.speaking => l.t('voice.hintSpeaking'),
+  VoicePhase.speaking => l.t(
+    state.voiceInterrupts ? 'voice.hintSpeaking' : 'voice.hintSpeakingNoVoice',
+  ),
   VoicePhase.reconnecting => l.t('voice.hintReconnecting'),
   VoicePhase.error => switch (_problemOf(state)) {
     VoiceViewProblem.notAllowed => l.t('micDenied'),

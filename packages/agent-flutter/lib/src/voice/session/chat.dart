@@ -65,6 +65,7 @@ class VoiceChatChain extends VoiceChatTransport {
     this.bargeInVoicedMs = bargeInAfterVoicedMs,
     this.fadeOutMs = voiceFadeOutMs,
     this.lang,
+    this.langNow,
     this.endpointer = const EndpointerOptions(),
     this.openingGuardMs = voiceOpeningGuardMs,
   });
@@ -77,6 +78,10 @@ class VoiceChatChain extends VoiceChatTransport {
   final num bargeInVoicedMs;
   final num fadeOutMs;
   final String? lang;
+
+  /// The language of now, asked at each use; null from it: [lang]. Default: the chat's own
+  /// (`AgentController.setChatLanguage`) where it has one.
+  final String? Function()? langNow;
   final EndpointerOptions endpointer;
   final num openingGuardMs;
 }
@@ -87,6 +92,7 @@ class VoiceChatGeminiLive extends VoiceChatTransport {
   const VoiceChatGeminiLive({
     required this.credentials,
     required this.lang,
+    this.langNow,
     required this.createAudio,
     this.model = geminiLiveModel,
     this.voice,
@@ -101,6 +107,9 @@ class VoiceChatGeminiLive extends VoiceChatTransport {
   });
   final Future<GeminiLiveCredential> Function() credentials;
   final String lang;
+
+  /// As [VoiceChatChain.langNow]: a change is told to a new connection, the talk goes on.
+  final String? Function()? langNow;
   final GeminiLiveAudio Function() createAudio;
   final String model;
   final String? voice;
@@ -383,9 +392,13 @@ class _Talk {
     required this.release,
     required this.decides,
     required this.earlier,
+    required this.language,
     this.tasks,
   });
   final String sessionId;
+
+  /// The chat's language (`AgentSnapshot.chatLanguage`) when last looked at.
+  String language;
 
   /// The chat's transcript (its very list) when last looked at.
   Object? messages;
@@ -578,7 +591,7 @@ enum _Judged { acted, kept, dropped }
 enum _For { addressed, answer }
 
 /// The live transport is told its functions when it is made: made anew when these change.
-class _RenewedTransport extends VoiceTransport implements VoiceAnnouncer {
+class _RenewedTransport extends VoiceTransport implements VoiceAnnouncer, VoiceLanguageAware {
   _RenewedTransport(this.make, this.tasksOf);
   final VoiceTransport Function(VoiceTasks? of) make;
   final VoiceTasks? Function() tasksOf;
@@ -600,6 +613,11 @@ class _RenewedTransport extends VoiceTransport implements VoiceAnnouncer {
   @override
   Future<SpokenText> say(String text) => _made.say(text);
   // Made for a live model only, which all announce.
+  @override
+  void languageChanged() {
+    if (_made case final VoiceLanguageAware of) of.languageChanged();
+  }
+
   @override
   String? announce(String note) => (_made as VoiceAnnouncer).announce(note);
   @override
@@ -623,6 +641,7 @@ class _LiveTransport extends GeminiLiveTransport {
   _LiveTransport({
     required super.credentials,
     required super.lang,
+    required super.langNow,
     required super.createAudio,
     required super.model,
     required super.voice,
@@ -924,6 +943,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
       release: release ?? () {},
       decides: release != null,
       earlier: {for (final a in s.pendingApprovals) a.id},
+      language: s.chatLanguage,
       tasks: several,
     );
     t.replace = () => _end(t, VoiceChatCloseReason.replaced);
@@ -2458,6 +2478,10 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     final cleared = !identical(messages, t.messages) && s.messages.isEmpty;
     if (s.sessionId != t.sessionId || cleared) return _end(t, VoiceChatCloseReason.left);
     t.messages = messages;
+    if (s.chatLanguage != t.language) {
+      t.language = s.chatLanguage;
+      _session.languageChanged();
+    }
     t.left = s.isRunning ? null : (t.left ?? s.messages);
     _session.setWorking(
       s.isRunning ||
@@ -2723,6 +2747,12 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
     return of;
   }
 
+  /// The language the chat in view has of its own, as the conversation hears it.
+  String? _chatLanguage() {
+    final own = chat.value.chatLanguage;
+    return own == 'app' ? null : own;
+  }
+
   // ── the transport ──
 
   VoiceTransport _transportOf(VoiceChatTransport transport, [VoiceTasks? of]) =>
@@ -2746,6 +2776,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
           bargeInVoicedMs: o.bargeInVoicedMs,
           fadeOutMs: o.fadeOutMs,
           lang: o.lang,
+          langNow: o.langNow ?? _chatLanguage,
           endpointer: o.endpointer,
           openingGuardMs: o.openingGuardMs,
           now: now,
@@ -2753,6 +2784,7 @@ class VoiceChat implements ValueListenable<VoiceChatSnapshot> {
         final VoiceChatGeminiLive o => _LiveTransport(
           credentials: o.credentials,
           lang: o.lang,
+          langNow: o.langNow ?? _chatLanguage,
           createAudio: () => _MeteredAudio.of(o.createAudio(), _hearLevel),
           model: o.model,
           voice: o.voice,

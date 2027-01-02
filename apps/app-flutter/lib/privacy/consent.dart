@@ -177,7 +177,11 @@ class ConsentedAgentController extends LocalAgentController {
     super.createAgentWith,
     super.pageContextOptions,
     super.backgroundRuns,
-  }) : super(onEvent: runs?.observe);
+    super.appLanguage,
+  }) : super(
+         onEvent: runs?.observe,
+         onRunEvent: runs == null ? null : (_, info) => runs.current?.session ??= info.sessionId,
+       );
 
   final ConsentGate gate;
 

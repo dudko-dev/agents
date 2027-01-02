@@ -765,6 +765,8 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintReadingBargeIn': 'Parlez pour interrompre',
   'turns.hintReadingStop': 'Continuez à parler pour m’arrêter, ou appuyez sur arrêter',
   'turns.hintReadingFallback': 'Il s’est entendu lui-même. Appuyez sur arrêt pour interrompre',
+  'turns.hintReadingNoVoice':
+    'La voix ne peut pas l’arrêter ici. Appuyez sur arrêt pour interrompre',
   'turns.hintResumed': 'J’ai entendu « finis de lire »',
   'turns.problemTranscribe': 'Je n’ai pas compris. Répétez',
   'turns.problemSpeech': 'La réponse n’a pas pu être lue',
@@ -829,6 +831,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.hintListening': 'Parlez comme d’habitude',
   'voice.hintThinking': 'Vous pouvez continuer à parler',
   'voice.hintSpeaking': 'Commencez à parler pour interrompre',
+  'voice.hintSpeakingNoVoice': 'La voix ne peut pas l’arrêter ici',
   'voice.hintReconnecting': 'Rien n’est entendu tant que la connexion n’est pas revenue',
   'voice.text': 'Texte',
   'voice.backToVoice': 'Voix',

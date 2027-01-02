@@ -1,3 +1,8 @@
+# Unreleased
+
+### :tada: Enhancements
+- `createAgent` has `setChatLanguage` and `getChatLanguage`: a chat's own language, as `@dudko.dev/agent-web-ui` keeps it (on its next version)
+
 # 1.10.2 / 2027-01-01
 
 ### :bug: Fixes

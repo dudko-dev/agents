@@ -543,9 +543,6 @@ const sq: Catalog = {
   'talk.bargeInOff': 'Joaktive',
   'talk.bargeInOffHint':
     'Mikrofoni është i mbyllur ndërsa lexohet një përgjigje. Butoni i ndalimit e përfundon leximin.',
-  'talk.bargeInAuto': 'E zgjuar',
-  'talk.bargeInAutoHint':
-    'Vazhdoni të flisni një a dy sekonda për ta ndalur leximin dhe flisni kur aplikacioni të dëgjojë përsëri: ajo që thoni sipër leximit nuk dërgohet. Një fjalë e vetme e shkurtër mund të mos mjaftojë, dhe një zë pak më i fortë se altoparlanti mund të mos e ndalë fare. Me disa zëra, si ata të pajisjes, nuk mund ta dallojë zërin tuaj nga leximi: atëherë mikrofoni mbetet i mbyllur. Kur tingulli i leximit kthehet me shumë vonesë, si me shumë altoparlantë Bluetooth, zëri nuk e ndal: përdorni butonin e ndalimit.',
   'talk.bargeInAlways': 'Gjithmonë',
   'talk.bargeInAlwaysHint': 'Me kufje. Nga altoparlanti asistenti dëgjon veten.',
   'talk.tasks': 'Disa gjëra njëherësh',
@@ -1418,6 +1415,7 @@ const sq: Catalog = {
   'od.deleteAskDecisions':
     'Të fshihet {model} ({size}) nga kjo pajisje? Vendimet në këtë pajisje ndalen derisa ta shkarkoni përsëri.',
   'self.chatModel': 'Modeli i bisedës',
+  'self.chatLanguage': 'Gjuha e bisedës',
   'self.roleModel': 'Modeli: {role}',
   'self.skill': 'Aftësia: {name}',
   'self.connectMcp': 'Lidh një server MCP',

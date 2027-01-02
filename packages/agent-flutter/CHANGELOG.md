@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `VoiceTurns.reviewBargeIn()`: a host whose answer to `bargeInBlocked` changed while a reading goes
+  on says so: the reading is closed over from there, and what was heard over it is not taken.
+- `VoiceViewState.voiceInterrupts` (`voiceViewStateOf(voiceInterrupts:)`): false where the person's
+  voice cannot stop the reading of a conversation; the face says so (`voice.hintSpeakingNoVoice`)
+  instead of inviting them to speak.
+- `VoiceTurns(bargeInBlocked:)`: the host says where nobody can be heard over a reading; that
+  reading is as with `off`, `bargeInUnavailable` is `speaker`, and the face says that a voice cannot
+  stop it there (also where `auto` cannot work). `VoiceTurnsBargeIn.auto` is marked experimental.
 - The label catalogs carry `voice.duplexBilling`, the web packages' words about Google's duplex way
   (this package offers no duplex way, and shows it nowhere).
 - **Voice turn by turn: stop a reading by speaking over it, on a loudspeaker too.** With
@@ -12,19 +20,20 @@
   and never sooner than with `off`: the request is said once it listens
   (`VoiceTurnsSnapshot.settling` until then). Where your voice stopped the reading, or it heard
   before that a voice that was not the echo, it asks to say it again (so does a "yes" said to a
-  request for approval before it listens); where no quiet comes, it records all the same 10 s after
-  the reading (`voiceTurnsSettleMostMs`). A knock or a ticking clock now and then is not taken for a
-  voice. Stopping a reading takes a second or two of continuous speech; a single short word may not,
-  and a voice barely louder than the loudspeaker may not at all - the stop button does. Where the
-  reading's samples cannot be had (the device's own voices, audio that is not WAV without a
-  `decodeReference`), the detector gives no speech bands, the player does not say where it is, or
-  its volume cannot be set, it behaves exactly like `off`, which stays the default, and
-  `bargeInUnavailable` says why. After your voice stopped a reading, or where something you said was
-  not taken, it records again only after 2 s of quiet (`voiceTurnsAfreshMs`). Where the microphone
-  `strikes` (2) times follows a turned-down reading - it was the reading itself - the mode behaves
-  as `off` until it is switched off (`bargeInFallback`); stopping a reading and saying nothing never
-  counts. Where the echo comes back later than about 0.7 s, as over many Bluetooth speakers, a voice
-  does not stop a reading: the stop button does.
+  request for approval before it listens); 10 s after the reading (`voiceTurnsSettleMostMs`) a sound
+  with no voice in it holds the recording off no longer; a voice still going on then is not taken -
+  it asks to say it again and records from the next pause. A knock or a ticking clock now and then
+  is not taken for a voice. Stopping a reading takes a second or two of continuous speech; a single
+  short word may not, and a voice barely louder than the loudspeaker may not at all - the stop
+  button does. Where the reading's samples cannot be had (the device's own voices, audio that is not
+  WAV without a `decodeReference`), the detector gives no speech bands, the player does not say
+  where it is, or its volume cannot be set, it behaves exactly like `off`, which stays the default,
+  and `bargeInUnavailable` says why. After your voice stopped a reading, or where something you said
+  was not taken, it records again only after 2 s of quiet (`voiceTurnsAfreshMs`). Where the
+  microphone `strikes` (2) times follows a turned-down reading - it was the reading itself - the
+  mode behaves as `off` until it is switched off (`bargeInFallback`); stopping a reading and saying
+  nothing never counts. Where the echo comes back later than about 0.7 s, as over many Bluetooth
+  speakers, a voice does not stop a reading: the stop button does.
 - New: `VoiceTurns(echoGate:)` (`VoiceTurnsEchoGateOptions`, with `onDeviceChange`: tells it that
   the sound goes another way; by default only a browser does), `EchoGate` and `EchoGateOptions`,
   `BandMeter`, `VoiceFrame.bands` (filled by `EnergyVoiceDetector`), `wavSamples` and
@@ -33,6 +42,13 @@
   `ChainedTransport.standBy`.
 - Labels: `turns.leadAutoBargeIn`, `turns.hintReadingStop`, `turns.settling`, `turns.hintSettling`
   and `turns.hintReadingFallback` are new.
+- **A chat's own language.** `setChatLanguage(language, sessionId:)`, `getChatLanguage`, the
+  snapshot's `chatLanguage`, `LocalAgentController(appLanguage:)` and `chatLanguageOf(state)`:
+  recognition and the voices of that chat take it from the next phrase on (a live model is connected
+  anew in a quiet moment), and each message keeps the one it was produced in
+  (`ChatMessageView.lang`), which reading it aloud takes. `langNow:` on the chained and Gemini Live
+  transports, `VoiceTurns`, `VoiceChatChain` and `VoiceChatGeminiLive`; `VoiceLanguageAware` and
+  `VoiceSession.languageChanged()`.
 
 ## 0.10.1
 

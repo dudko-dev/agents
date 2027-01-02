@@ -165,7 +165,9 @@ void main() {
       ({'voiceTurnsBargeIn': false}, 'off'),
       ({'voiceTurnsBargeIn': 'auto'}, 'off'),
       ({'voiceTurnsBargeIn': 1}, 'off'),
-      ({'voiceTurnsBargeInMode': 'auto', 'voiceTurnsBargeIn': false}, 'auto'),
+      // `auto`, the library's, is not offered: off.
+      ({'voiceTurnsBargeInMode': 'auto', 'voiceTurnsBargeIn': false}, 'off'),
+      ({'voiceTurnsBargeInMode': 'auto', 'voiceTurnsBargeIn': true}, 'off'),
       ({'voiceTurnsBargeInMode': 'confirmed'}, 'confirmed'),
       ({'voiceTurnsBargeInMode': 'off', 'voiceTurnsBargeIn': true}, 'off'),
       ({'voiceTurnsBargeInMode': 'instant', 'voiceTurnsBargeIn': true}, 'confirmed'),
@@ -181,10 +183,10 @@ void main() {
   });
 
   test('barge-in chosen over a stored choice is the later one, by either name', () {
-    final smart = DemoSettings().update({'voiceTurnsBargeInMode': 'auto'});
-    expect((smart.voiceTurnsBargeInMode, smart.voiceTurnsBargeIn), ('auto', false));
-    expect(smart.update({'voiceTurnsBargeIn': true}).voiceTurnsBargeInMode, 'confirmed');
-    final always = smart.update({'voiceTurnsBargeInMode': 'confirmed'});
+    final closed = DemoSettings().update({'voiceTurnsBargeInMode': 'auto'});
+    expect((closed.voiceTurnsBargeInMode, closed.voiceTurnsBargeIn), ('off', false));
+    expect(closed.update({'voiceTurnsBargeIn': true}).voiceTurnsBargeInMode, 'confirmed');
+    final always = closed.update({'voiceTurnsBargeInMode': 'confirmed'});
     expect((always.voiceTurnsBargeInMode, always.voiceTurnsBargeIn), ('confirmed', true));
     // Something else changed: the choice stays.
     expect(always.update({'maxIterations': 9}).voiceTurnsBargeInMode, 'confirmed');

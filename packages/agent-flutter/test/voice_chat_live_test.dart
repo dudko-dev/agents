@@ -360,6 +360,22 @@ void main() {
     ]);
   });
 
+  test('the chat’s language set during the conversation: the live model hears it', () async {
+    final c = await TestChat.open();
+    final h = await _Live.open(c);
+    Object? listens(FakeSocket s) => s.setup['inputAudioTranscription'];
+    expect(listens(h.socket), {
+      'languageCodes': ['en-US'],
+    }, reason: 'the host’s');
+    c.chat.setChatLanguage('ru-RU');
+    await h.clock.advance(600);
+    await until(() => h.live.sockets.length == 2, 'a connection in the new language');
+    expect(listens(h.live.sockets[1]), {
+      'languageCodes': ['ru-RU'],
+    });
+    expect(h.live.sockets[1].setup['sessionResumption'], {'handle': 'handle-1'});
+  });
+
   test('“on it” said before the call leaves the words to the call, not to a record', () async {
     final c = await TestChat.open();
     final h = await _Live.open(c);

@@ -533,9 +533,6 @@ const tr: Catalog = {
   'talk.bargeIn': 'Okumayı sesle kesme',
   'talk.bargeInOff': 'Kapalı',
   'talk.bargeInOffHint': 'Bir yanıt okunurken mikrofon kapalıdır. Durdur düğmesi okumayı bitirir.',
-  'talk.bargeInAuto': 'Akıllı',
-  'talk.bargeInAutoHint':
-    'Okumayı durdurmak için bir iki saniye konuşmayı sürdürün ve uygulama dinlemeye başlayınca konuşun: okumanın üstüne söyledikleriniz gönderilmez. Tek bir kısa sözcük yetmeyebilir; hoparlörden yalnızca biraz daha yüksek bir ses ise okumayı hiç durdurmayabilir. Cihazın kendi sesleri gibi bazı seslerde sesinizi okumadan ayırt edemez: o zaman mikrofon kapalı kalır. Okumanın sesi çok geç geri geliyorsa, örneğin birçok Bluetooth hoparlörde, sesiniz okumayı durdurmaz: durdurma düğmesini kullanın.',
   'talk.bargeInAlways': 'Her zaman',
   'talk.bargeInAlwaysHint': 'Kulaklıkla. Hoparlörde asistan kendi sesini duyar.',
   'talk.tasks': 'Aynı anda birkaç iş',
@@ -1410,6 +1407,7 @@ const tr: Catalog = {
   'od.deleteAskDecisions':
     '{model} ({size}) bu cihazdan silinsin mi? Bu cihazdaki kararlar, onu yeniden indirene kadar durur.',
   'self.chatModel': 'Sohbet modeli',
+  'self.chatLanguage': 'Sohbet dili',
   'self.roleModel': 'Model: {role}',
   'self.skill': 'Beceri: {name}',
   'self.connectMcp': 'Bir MCP sunucusu bağla',

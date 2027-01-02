@@ -14,12 +14,19 @@ import 'package:web/web.dart' as web;
 import 'capture_worklet.dart';
 import 'mic_errors.dart';
 import 'pausable.dart';
+import 'pcm_player.dart';
 
 /// The sound of one voice session (`GeminiLiveTransport.createAudio`).
 GeminiLiveAudio platformLiveAudio() => WebLiveAudio();
 
 /// The person can speak over the agent: the browser cancels its echo.
 bool liveAudioBargeIn(GeminiLiveAudio audio) => true;
+
+/// No sound check in a browser: it cancels what it plays.
+GeminiLiveAudio platformSoundCheckAudio({required bool processing}) => platformLiveAudio();
+
+/// The browser cancels the echo of whatever it plays: readings need no loudspeaker of their own.
+PcmPlayer Function()? platformTalkOutput() => null;
 
 /// A context that does not run for this long hears and says nothing: the session must end.
 const _stuck = Duration(seconds: 5);

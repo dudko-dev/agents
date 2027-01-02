@@ -127,6 +127,16 @@ String speechLang(String locale, List<String> deviceLocales, String way) {
       (_liveLanguages.contains(home) ? home : 'en-US');
 }
 
+/// The languages a chat can be given (`chat_language`): the app's speech regions and Google's.
+final chatLanguages = {..._regions.values, ..._liveLanguages}.toList()..sort();
+
+/// What a live model is sent for a chat's language: one of Google's list, American else.
+String liveLang(String lang) {
+  if (_liveLanguages.contains(lang)) return lang;
+  final base = lang.split('-').first;
+  return _liveLanguages.where((l) => l.split('-').first == base).firstOrNull ?? 'en-US';
+}
+
 /// Whether the sound goes to a cloud, so that a conversation needs a connection.
 bool needsNetwork(String way, Hearing? stt) =>
     way == voiceWayLive || (stt != null && stt.provider != null && !stt.own);

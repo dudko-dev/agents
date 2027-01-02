@@ -41,6 +41,7 @@ const fakeChat = () => {
     pendingApprovals: [] as Record<string, any>[],
     pendingQuestions: [] as Record<string, any>[],
     approvalMode: 'autopilot' as string,
+    chatLanguage: 'app' as string,
   }
   const runs: { text: string; options: Record<string, any> }[] = []
   const approved: string[] = []
@@ -153,6 +154,8 @@ const fakeInput = () => {
     whilePaused: 'nothing' as WhilePaused,
     /** `resume` waits for this: the microphone is still being opened. */
     opening: undefined as Promise<void> | undefined,
+    /** Every `resume` takes as long as this one says. */
+    reopen: undefined as (() => Promise<void>) | undefined,
     pauses: 0,
   }
   let ringing = 0
@@ -186,6 +189,7 @@ const fakeInput = () => {
         resume: async () => {
           const mine = state.pauses
           await state.opening
+          await state.reopen?.()
           // Let go again while it was being opened: it stays let go.
           if (mine === state.pauses) state.paused = false
         },
@@ -280,6 +284,63 @@ const toReading = async (h: Awaited<ReturnType<typeof setup>>, request = 'Sum up
   await h.feed(false, 200)
   assert.equal(h.status(), 'reading')
 }
+
+describe('the chat’s language', () => {
+  test('a clip is recognised and the answer read with the chat’s own, from the next one', async () => {
+    const asked: string[] = []
+    const read: string[] = []
+    const h = await setup({
+      lang: 'en-US',
+      transcribe: async (recorded, { lang }) => {
+        asked.push(lang)
+        return recorded.blob.text()
+      },
+      synthesize: async (text, { lang }) => {
+        read.push(lang ?? '')
+        return new Blob([text])
+      },
+    })
+    await toReading(h, 'а завтра')
+    await h.listenOut()
+    h.state.chatLanguage = 'ru-RU'
+    await h.clock.advance(1000)
+    await h.feed(false, 200)
+    await toReading(h, 'а завтра')
+    assert.deepEqual(asked, ['en-US', 'ru-RU'])
+    assert.ok(read.length >= 2, String(read))
+    // The answer is in English (its letters say so): an English voice either way.
+    assert.equal(read[0], 'en-US')
+  })
+
+  test('an earlier answer is read in the language it was written in, not the chat’s new one', async () => {
+    const read: string[] = []
+    const h = await setup({
+      lang: 'en-US',
+      synthesize: async (text, { lang }) => {
+        read.push(lang ?? '')
+        return new Blob([text])
+      },
+    })
+    await toReading(h)
+    await h.listenOut()
+    const answer = h.last()
+    answer.lang = 'es-ES'
+    h.state.chatLanguage = 'de-DE'
+    await h.clock.advance(1000)
+    read.length = 0
+    h.turns.read(answer.id)
+    await settled()
+    assert.equal(read[0], 'es-ES')
+    await h.listenOut()
+    // A message without one is read as the chat speaks now.
+    delete h.last().lang
+    await h.clock.advance(1000)
+    read.length = 0
+    h.turns.read(answer.id)
+    await settled()
+    assert.equal(read[0], 'de-DE')
+  })
+})
 
 describe('a microphone that does not answer', () => {
   for (const bargeIn of ['confirmed', 'instant'] as const)
@@ -1080,6 +1141,8 @@ const GARBLED = 'nor sol da mos dis mun'
 interface Room {
   /** The echo's delay, ms (120). */
   delay?: number
+  /** Another loudspeaker was taken into use at this step: nothing played before it comes of it. */
+  since?: number
   /** It comes back only after so much of the reading was heard: a loudspeaker taken into use. */
   from?: number
   /** The echo's words are in what is recorded, as a recognizer would write them down. */
@@ -1162,7 +1225,8 @@ const smart = async (
     if (playing) sounded += 20
     out.push(now && { bands: now, volume })
     // (Read at every step: where the sound goes may change.)
-    return sounded > (around.from ?? 0) ? out.at(-1 - (around.delay ?? 120) / 20) : undefined
+    const back = out.length - 1 - Math.floor((around.delay ?? 120) / 20)
+    return sounded > (around.from ?? 0) && back >= (around.since ?? 0) ? out[back] : undefined
   }
   let gain = 1
   let heardFrames = 0
@@ -1247,7 +1311,22 @@ const smart = async (
     volumes.length = 0
     transcribed.length = 0
   }
-  return { ...h, hear, blip, stopIt, records, ask, sent, missing, toAnswer, transcribed, volumes }
+  /** The steps gone by (`Room.since`). */
+  const steps = () => out.length
+  return {
+    ...h,
+    hear,
+    blip,
+    stopIt,
+    records,
+    ask,
+    sent,
+    missing,
+    steps,
+    toAnswer,
+    transcribed,
+    volumes,
+  }
 }
 
 for (const paused of ['nothing', 'silence'] as const)
@@ -2135,6 +2214,30 @@ for (const paused of ['nothing', 'silence'] as const)
       assert.ok(h.mic.open() > 0, 'headphones are found as before')
     })
 
+    test('a second ask for the microphone does not make its frames heard before the first has it', async () => {
+      const h = await smart({}, true, READING, { from: Infinity })
+      await h.toAnswer()
+      await h.hear(4500)
+      await end(h)
+      await h.records()
+      h.turns.pause()
+      let open = () => {}
+      h.mic.state.opening = new Promise<void>((resolve) => (open = resolve))
+      h.turns.resume()
+      await settled()
+      // Asked for again while it is still being opened: this one answers at once.
+      h.turns.read(h.last().id)
+      await settled()
+      await h.hear(100)
+      open()
+      await settled()
+      h.mic.state.opening = undefined
+      await h.hear(4500)
+      await end(h)
+      await h.hear(VOICE_TURNS_ECHO_TAIL_MS + 100)
+      assert.ok(h.mic.open() > 0, 'headphones are found as before')
+    })
+
     test('a delay of an earlier loudspeaker does not shorten the wait of a short reading', async () => {
       for (const later of [1200, 1500, 2000]) {
         const room: Room = {}
@@ -2235,20 +2338,21 @@ for (const paused of ['nothing', 'silence'] as const)
           },
         ],
         [
-          'headphones, a short reading, an answer right after it',
+          'headphones, a short reading, an answer that goes on past any echo',
           { from: Infinity },
           async (h) => {
             await h.hear(800)
             await end(h)
             await h.hear(300)
-            await h.hear(700, true)
+            await h.hear(ECHO_GATE_LONGEST_DELAY_MS + 700, true)
           },
         ],
         [
           'headphones, the stop button, and they speak',
           { from: Infinity },
           async (h) => {
-            await h.hear(1500)
+            // (Long enough to have shown that nothing comes back.)
+            await h.hear(4500)
             h.turns.stopReading()
             await h.hear(300)
             await h.hear(700, true)
@@ -2275,6 +2379,20 @@ for (const paused of ['nothing', 'silence'] as const)
         assert.deepEqual(h.sent(), [], what)
         assert.deepEqual(h.transcribed, [], what)
       }
+    })
+
+    test('what may still be a short reading’s echo is neither taken nor asked for again', async () => {
+      const h = await smart({}, true, READING, { from: Infinity })
+      await h.toAnswer()
+      await h.hear(800)
+      await end(h)
+      await h.hear(300)
+      await h.hear(700, true)
+      await h.records()
+      assert.equal(h.turns.getSnapshot().problem, undefined, 'it could be a loudspeaker’s')
+      await h.clock.advance(5000)
+      assert.deepEqual(h.transcribed, [])
+      assert.deepEqual(h.sent(), [])
     })
 
     test('with nobody speaking they are never asked to say it again', async () => {
@@ -2314,23 +2432,65 @@ for (const paused of ['nothing', 'silence'] as const)
       }
     })
 
-    test('a sound that does not stop after a reading: recorded at the bound, and asked again', async () => {
+    test('still speaking when the bound passes: recorded from their next pause, and asked again', async () => {
+      const h = await smart()
+      await h.toAnswer()
+      await h.hear(4500)
+      h.mic.say('do not')
+      await h.hear(600, true)
+      await end(h)
+      await h.hear(VOICE_TURNS_SETTLE_MOST_MS - 500, true)
+      assert.equal(h.turns.getSnapshot().settling, true)
+      assert.equal(h.turns.getSnapshot().problem, undefined)
+      await h.hear(1000, true)
+      // The bound has passed, in the middle of what they say.
+      assert.equal(h.turns.getSnapshot().settling, true, 'not recording yet')
+      assert.equal(h.mic.open(), 0)
+      assert.equal(h.turns.getSnapshot().problem, 'transcribe', 'what was said is not kept')
+      await h.hear(4000, true)
+      h.mic.say('delete them all')
+      await h.hear(1500, true)
+      assert.equal(h.mic.open(), 0, 'and not while they go on')
+      await h.records()
+      assert.equal(h.turns.getSnapshot().problem, 'transcribe', 'the hint stays')
+      await h.clock.advance(5000)
+      assert.deepEqual(h.transcribed, [])
+      assert.deepEqual(h.sent(), [])
+      await h.ask('do not delete them all')
+      assert.deepEqual(h.sent(), ['do not delete them all'])
+    })
+
+    test('a pause within what they say that straddles the bound does not let its rest in', async () => {
+      // The pause begins before the bound, or after it.
+      for (const talked of [VOICE_TURNS_SETTLE_MOST_MS - 1200, VOICE_TURNS_SETTLE_MOST_MS + 600]) {
+        const h = await smart()
+        await h.toAnswer()
+        await h.hear(4500)
+        await end(h)
+        h.mic.say('do not')
+        await h.hear(talked, true)
+        await h.hear(VOICE_TURNS_AFRESH_MS - 600)
+        h.mic.say('delete them all')
+        await h.hear(900, true)
+        await h.records()
+        await h.clock.advance(5000)
+        assert.deepEqual(h.transcribed, [], `${talked} ms`)
+        assert.deepEqual(h.sent(), [], `${talked} ms`)
+        assert.equal(h.turns.getSnapshot().problem, 'transcribe', `${talked} ms`)
+      }
+    })
+
+    test('a sound with no voice in it, after what they said, holds nothing up past the bound', async () => {
       const h = await smart()
       await h.toAnswer()
       await h.hear(4500)
       await end(h)
       await h.hear(VOICE_TURNS_SETTLE_MOST_MS - 500, true)
-      assert.equal(h.turns.getSnapshot().settling, true)
-      assert.equal(h.turns.getSnapshot().problem, undefined)
-      assert.equal(h.mic.open(), 0)
-      await h.hear(600, true)
+      await h.hear(1000, true)
+      assert.equal(h.mic.open(), 0, 'a voice is under way')
+      await h.hear(VOICE_TURNS_AFRESH_MS + 100, true, false)
       assert.equal(h.turns.getSnapshot().settling, undefined)
-      assert.ok(h.mic.open() > 0, 'recording: “Listening” is true')
-      assert.equal(
-        h.turns.getSnapshot().problem,
-        'transcribe',
-        'what was said meanwhile is not kept',
-      )
+      assert.ok(h.mic.open() > 0)
     })
 
     for (const delay of [150, 900, 1200])
@@ -2375,6 +2535,91 @@ for (const paused of ['nothing', 'silence'] as const)
       assert.ok(h.mic.open() > 0, 'nothing comes back, and `off` would have been recording')
     })
 
+    /** How long after the reading's end it records, from the moment the sound is over. */
+    const recordsAfter = async (h: Smart) => {
+      let t = 0
+      for (; h.mic.open() === 0 && t < 10_000; t += 20) await h.hear(20)
+      return t
+    }
+
+    test('it never records sooner after a reading than `off`, however slow the microphone is', async () => {
+      // Headphones: the gate itself has nothing to wait for.
+      for (const slow of [0, 100, 400]) {
+        const after: number[] = []
+        for (const bargeIn of ['off', 'auto'] as const) {
+          const h = await smart({ bargeIn }, true, READING, { from: Infinity })
+          h.mic.state.reopen = () => new Promise((resolve) => h.clock.setTimer(resolve, slow))
+          await h.toAnswer()
+          await h.hear(4500)
+          await end(h)
+          after.push(await recordsAfter(h))
+        }
+        const [off, auto] = after as [number, number]
+        assert.ok(auto >= off, `${slow} ms to open: off after ${off} ms, auto after ${auto} ms`)
+        // (A microphone that gives silence while paused has `off` roll a recording before it is
+        // open again.)
+        if (paused === 'nothing')
+          assert.ok(auto <= off + 100, `${slow} ms to open: auto is ${auto - off} ms later`)
+      }
+    })
+
+    test('an answer read aloud before the microphone was ever closed is no sooner either', async () => {
+      const after: number[] = []
+      for (const bargeIn of ['off', 'auto'] as const) {
+        const h = await smart({ bargeIn }, true, READING, { from: Infinity })
+        h.mic.state.reopen = () => new Promise((resolve) => h.clock.setTimer(resolve, 300))
+        h.state.messages = [{ id: 'a1', role: 'assistant', content: ANSWER, pending: false }]
+        h.turns.read('a1')
+        await h.hear(5000)
+        assert.equal(h.status(), 'reading')
+        await end(h)
+        after.push(await recordsAfter(h))
+      }
+      const [off, auto] = after as [number, number]
+      assert.ok(auto >= off, `off after ${off} ms, auto after ${auto} ms`)
+    })
+
+    // ── a late loudspeaker ──
+
+    for (const delay of [1200, 1500, 1800])
+      test(`after a pause of the reading the delay is not trusted: a loudspeaker ${delay} ms late`, async () => {
+        // Six seconds, a pause, and a few last words.
+        const last = silence(7.9)
+        last.set(speech(6, 11, -18), 0)
+        last.set(speech(0.6, 12, -18), Math.round(7.3 * RATE))
+        const around: Room = { delay: 150 }
+        const h = await smart({}, true, last, around)
+        await h.toAnswer()
+        for (let i = 0; i < 2; i++) {
+          await h.hear(8000)
+          await h.audio.end()
+        }
+        await h.hear(6600)
+        // In the pause the sound goes to another loudspeaker, and no change is reported.
+        around.delay = delay
+        around.since = h.steps()
+        await h.hear(1300)
+        assert.equal(h.status(), 'reading')
+        await end(h)
+        await h.hear(6000)
+        await h.clock.advance(5000)
+        assert.deepEqual(h.transcribed, [])
+        assert.deepEqual(h.sent(), [])
+        assert.equal(h.turns.getSnapshot().settling, undefined)
+      })
+
+    test('a very short answer’s own late echo is not taken for the person', async () => {
+      for (const delay of [500, 700, 900, 1200, 1500, 2000, 2400])
+        for (const listen of [600, 900, 1300]) {
+          const h = await smart({}, true, READING, { delay })
+          await h.toAnswer()
+          await h.hear(listen - 200)
+          await end(h)
+          await h.records()
+          assert.equal(h.turns.getSnapshot().problem, undefined, `${delay} ms, ${listen} ms read`)
+        }
+    })
+
     /** A reading heard out, over a loudspeaker. */
     const readOut = async (h: Smart) => {
       await h.toAnswer()
@@ -2396,17 +2641,21 @@ for (const paused of ['nothing', 'silence'] as const)
       assert.deepEqual(h.sent(), ['and what about December'])
     })
 
-    test('where the quiet never comes, it records at the bound, as with `off`', async () => {
+    test('where the long quiet never comes, a phrase’s pause will do at twice the bound', async () => {
       const h = await smart()
       await readOut(h)
       // A sound with a tone, often enough that no long quiet comes.
-      for (let t = 0; t < VOICE_TURNS_SETTLE_MOST_MS - 1500; t += 1500) {
-        await h.hear(260, true)
-        await h.hear(1240)
+      const blips = async (ms: number) => {
+        for (let t = 0; t < ms; t += 1500) {
+          await h.hear(260, true)
+          await h.hear(1240)
+        }
       }
+      await blips(2 * VOICE_TURNS_SETTLE_MOST_MS - 1500)
       assert.equal(h.turns.getSnapshot().settling, true)
       assert.equal(h.mic.open(), 0)
-      await h.hear(1600)
+      // Past twice the bound, with the same sounds going on: a pause that would end a phrase will do.
+      for (let t = 0; h.mic.open() === 0 && t < 3000; t += 20) await h.hear(20, t % 1500 < 260)
       assert.equal(h.turns.getSnapshot().settling, undefined)
       assert.ok(h.mic.open() > 0, 'recording: “Listening” is true')
       assert.equal(h.turns.getSnapshot().problem, 'transcribe', 'it was a voice, and is not kept')
@@ -2549,3 +2798,77 @@ for (const paused of ['nothing', 'silence'] as const)
       await h.records()
     })
   })
+
+describe('where a voice cannot be heard over a reading', () => {
+  for (const bargeIn of ['confirmed', 'instant', 'auto'] as const)
+    test(`${bargeIn}: the host says so - the microphone is closed over the reading, and it is said`, async () => {
+      let blocked = true
+      const h = await setup({ bargeIn, bargeInBlocked: () => blocked })
+      await toReading(h)
+      assert.equal(h.mic.state.paused, true, 'closed over it')
+      assert.equal(h.turns.getSnapshot().bargeInUnavailable, 'speaker')
+      assert.equal(h.turns.getSnapshot().bargeIn, undefined)
+      // What is heard all the same (a microphone that went on) stops nothing and is not sent.
+      h.mic.state.paused = false
+      await h.say('stop, send this')
+      assert.equal(h.status(), 'reading')
+      await h.clock.advance(3000)
+      assert.equal(h.runs.length, 1, 'nothing of it was sent')
+      h.mic.state.paused = true
+      // Asked as each reading begins: headphones on, and the next one hears the person again.
+      await h.listenOut()
+      await h.clock.advance(1000)
+      await h.feed(false, 200)
+      blocked = false
+      h.turns.read(h.last().id)
+      await settled()
+      assert.equal(h.status(), 'reading')
+      assert.notEqual(h.turns.getSnapshot().bargeInUnavailable, 'speaker')
+      if (bargeIn !== 'auto') assert.equal(h.turns.getSnapshot().bargeIn, bargeIn)
+    })
+
+  for (const bargeIn of ['confirmed', 'instant'] as const)
+    test(`${bargeIn}: blocked in the middle of a reading - the microphone is closed at once, and what was heard over it is not taken`, async () => {
+      let blocked = false
+      let held = () => {}
+      const h = await setup({
+        bargeIn,
+        bargeInBlocked: () => blocked,
+        transcribe: async (recorded) => {
+          const text = await recorded.blob.text()
+          if (text === 'send this') await new Promise<void>((done) => (held = done))
+          return text === '~' ? '' : text
+        },
+      })
+      await toReading(h)
+      h.turns.reviewBargeIn()
+      assert.equal(h.turns.getSnapshot().bargeIn, bargeIn, 'nothing said against it')
+      // Words still being written down when the host finds out.
+      await h.say('send this')
+      blocked = true
+      h.turns.reviewBargeIn()
+      // `instant` has stopped the reading by then; `confirmed` goes on, closed over from here.
+      assert.equal(h.mic.state.paused, bargeIn === 'confirmed')
+      assert.equal(h.turns.getSnapshot().bargeInUnavailable, 'speaker')
+      assert.equal(h.turns.getSnapshot().bargeIn, undefined)
+      held()
+      await settled()
+      await h.clock.advance(3000)
+      assert.equal(h.runs.length, 1, 'nothing of it was sent')
+      if (bargeIn === 'confirmed') assert.equal(h.status(), 'reading')
+    })
+
+  test('off: the host’s word changes nothing, and nothing is said', async () => {
+    const h = await setup({ bargeInBlocked: () => true })
+    await toReading(h)
+    assert.equal(h.turns.getSnapshot().bargeInUnavailable, undefined)
+  })
+
+  test('auto: an echo louder than the reference itself is learned, and a louder voice stops it', async () => {
+    const h = await smart({}, true, READING, { echoGain: 30, personGain: 100 })
+    await h.toAnswer()
+    await h.hear(2000)
+    assert.equal(h.status(), 'reading', 'its own echo, three times the reference, stops nothing')
+    await h.stopIt()
+  })
+})

@@ -46,6 +46,7 @@ const hintOf = (snapshot: VoiceTurnsSnapshot, L: AgentLabels): string => {
     case 'reading':
       if (snapshot.reading?.byVoice && snapshot.reading.from) return L.turns.hintResumed
       if (snapshot.bargeInFallback) return L.turns.hintReadingFallback
+      if (snapshot.bargeInUnavailable) return L.turns.hintReadingNoVoice
       if (snapshot.bargeIn === 'auto') return L.turns.hintReadingStop
       return snapshot.bargeIn ? L.turns.hintReadingBargeIn : L.turns.hintReading
     default:
