@@ -88,7 +88,8 @@ pub enum UndoOutcome {
 /// The way back of one change: compare what is there now with what the change left, and put the
 /// version before back - only when they are the same. An `Err` is a step that failed: a later
 /// undo tries it again.
-pub type UndoFn = Arc<dyn Fn() -> BoxFuture<'static, Result<UndoOutcome>> + Send + Sync>;
+pub type UndoFn =
+    Arc<dyn Fn(CancellationToken) -> BoxFuture<'static, Result<UndoOutcome>> + Send + Sync>;
 
 /// How a recorded change came out. `Unknown`: it may have taken effect - told as that, never
 /// undone.
@@ -167,14 +168,17 @@ impl std::fmt::Debug for UndoableChange {
 }
 
 impl UndoableChange {
-    /// A change with its way back.
+    /// A change with its way back. The token it is given is cancelled when the undo stops
+    /// waiting for it ([`TaskUndoOptions::wait_ms`]): one still waiting for something of its
+    /// own then does nothing, and one at work goes on - the next undo asks after it and starts
+    /// no second one.
     pub fn new<F, Fut>(kind: TaskUndoKind, name: impl Into<String>, size: usize, undo: F) -> Self
     where
-        F: Fn() -> Fut + Send + Sync + 'static,
+        F: Fn(CancellationToken) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Result<UndoOutcome>> + Send + 'static,
     {
         UndoableChange {
-            undo: Some(Arc::new(move || undo().boxed())),
+            undo: Some(Arc::new(move |gave_up| undo(gave_up).boxed())),
             size,
             ..Self::lost(kind, name)
         }
@@ -408,7 +412,9 @@ pub struct TaskUndoOptions {
     pub max_changes: Option<usize>,
     /// How long a saved version is held (ms, default 24 hours).
     pub max_age_ms: Option<u64>,
-    /// How long an undo waits for a run or a call that is still going (ms, default 10 000).
+    /// How long an undo waits for what is still going - a run or a call of the task, another
+    /// write of a thing, its own way back - before it says so (ms, default 10 000). The runs and
+    /// calls are waited for together, and then each way back for that long at most.
     pub wait_ms: Option<u64>,
 }
 
@@ -650,10 +656,41 @@ struct Change {
     /// What was recorded, with its way back, for a later change of the thing to go on from.
     source: UndoableChange,
     undo: UndoFn,
+    /// The way back that was started and has not been heard of.
+    running: Option<Running>,
     /// Its number among the changes of the task, from 1.
     n: u64,
     /// The same among the changes of all tasks of the desk.
     order: u64,
+}
+
+/// A way back at work, on a task of its own: it goes on when no undo waits for it any longer,
+/// and none is started twice.
+#[derive(Clone)]
+struct Running {
+    /// `None` while it goes on; `Some(None)` once it failed.
+    came: watch::Receiver<Option<Option<UndoOutcome>>>,
+    /// Cancelled once an undo stops waiting for it.
+    gave_up: CancellationToken,
+}
+
+impl Running {
+    fn start(undo: UndoFn) -> Running {
+        let (told, came) = watch::channel(None);
+        let gave_up = CancellationToken::new();
+        let stop = gave_up.clone();
+        tokio::spawn(async move {
+            let back = AssertUnwindSafe(async { undo(stop).await })
+                .catch_unwind()
+                .await;
+            told.send_replace(Some(back.ok().and_then(Result::ok)));
+        });
+        Running { came, gave_up }
+    }
+
+    fn failed(&self) -> bool {
+        matches!(*self.came.borrow(), Some(None))
+    }
 }
 
 /// When a version was recorded, on both clocks: the monotonic one may not count the time a host
@@ -1081,7 +1118,7 @@ impl Journal {
         self.settled().await;
         // What a call still going may yet write, or wrote after the plan was read, is not put
         // back, nor are its earlier versions.
-        let (busy, refused, order) = {
+        let (mut busy, refused, order) = {
             let mut st = self.state.lock().unwrap();
             let going = |call: &Option<u64>| call.is_some_and(|id| st.open.contains(&id));
             // A call that waits for its result may yet change, from outside, what it recorded.
@@ -1112,13 +1149,14 @@ impl Journal {
         let mut failed = vec![];
         let mut denied = vec![];
         for n in order {
-            let (thing, made, undo) = {
+            let (thing, made, mut running) = {
                 let mut st = self.state.lock().unwrap();
                 // Let go of meanwhile (expired, forgotten), with every other version of its
                 // thing: left as it is.
-                let Some(c) = st.changes.iter().find(|c| c.n == n) else {
+                let Some(at) = st.changes.iter().position(|c| c.n == n) else {
                     continue;
                 };
+                let c = &st.changes[at];
                 // Nor what has a change with no version that may still have been made.
                 if busy.iter().any(|thing| thing.id == c.thing.id) || st.waiting(&c.thing.id) {
                     continue;
@@ -1127,25 +1165,42 @@ impl Journal {
                     denied.push(c.thing.clone());
                     continue;
                 }
-                let found = (c.thing.clone(), c.order, c.undo.clone());
+                let (thing, made) = (c.thing.clone(), c.order);
+                // One that an earlier undo stopped waiting for is asked after, not started
+                // again - unless it has failed since.
+                let running = match &c.running {
+                    Some(running) if !running.failed() => running.clone(),
+                    _ => Running::start(c.undo.clone()),
+                };
+                st.changes[at].running = Some(running.clone());
                 st.putting = Some(n);
-                found
+                (thing, made, running)
             };
-            let how = AssertUnwindSafe(async { undo().await })
-                .catch_unwind()
-                .await;
+            let wait = self.budget.limits.wait;
+            let came = tokio::time::timeout(wait, running.came.wait_for(Option::is_some))
+                .await
+                .map(|came| came.ok().and_then(|came| *came).flatten());
+            let Ok(how) = came else {
+                running.gave_up.cancel();
+                self.state.lock().unwrap().putting = None;
+                // Not put back yet, and so neither are the earlier versions of the thing.
+                busy.push(thing);
+                continue;
+            };
             // What looks as before only because of a later task is not final: the version
             // stays, and a later undo judges it again.
-            let held =
-                matches!(how, Ok(Ok(UndoOutcome::Already))) && self.changed_later(made, &thing);
+            let held = how == Some(UndoOutcome::Already) && self.changed_later(made, &thing);
             let mut st = self.state.lock().unwrap();
             st.putting = None;
+            if let Some(c) = st.changes.iter_mut().find(|c| c.n == n) {
+                c.running = None;
+            }
             let (list, back) = match how {
-                Ok(Ok(UndoOutcome::Undone)) => (&mut undone, Some(true)),
-                Ok(Ok(UndoOutcome::Already)) if !held => (&mut already, Some(false)),
-                Ok(Ok(UndoOutcome::Already | UndoOutcome::Changed)) => (&mut changed, None),
-                Ok(Ok(UndoOutcome::Unavailable)) => (&mut unavailable, None),
-                Ok(Err(_)) | Err(_) => (&mut failed, None),
+                Some(UndoOutcome::Undone) => (&mut undone, Some(true)),
+                Some(UndoOutcome::Already) if !held => (&mut already, Some(false)),
+                Some(UndoOutcome::Already | UndoOutcome::Changed) => (&mut changed, None),
+                Some(UndoOutcome::Unavailable) => (&mut unavailable, None),
+                None => (&mut failed, None),
             };
             list.push(thing);
             let Some(put_back) = back else { continue };
@@ -1307,6 +1362,7 @@ impl CallUndo {
                     at: replaced.as_ref().map_or_else(Recorded::now, |c| c.at),
                     source,
                     undo,
+                    running: None,
                     n,
                     order: journal.budget.order.fetch_add(1, Ordering::SeqCst),
                 };
@@ -1771,9 +1827,10 @@ impl UndoDesk {
     }
 
     /// Put back what the task changed, the last change first; a run of it that still goes is
-    /// stopped first and waited for (at most `wait_ms`). Only its own changes: what the person or
-    /// another task changed since is left as it is and reported. A second undo does nothing
-    /// twice, and one asked while it goes on gets the same answer. Nobody is asked here: ask the
+    /// stopped first and waited for (at most `wait_ms`). A thing whose way back does not end
+    /// within `wait_ms` is `busy`, and the rest is put back. Only its own changes: what the
+    /// person or another task changed since is left as it is and reported. A second undo does
+    /// nothing twice, and one asked while it goes on gets the same answer. Nobody is asked here: ask the
     /// person first, and give the plan you showed them ([`UndoDesk::undoable`]) - what was
     /// written since is then left, and said so. `denies` as in `undoable`: left alone and
     /// reported. `None`: no such task.
@@ -1987,7 +2044,7 @@ mod tests {
     /// A way back that counts how often it was taken.
     fn back(name: &str, size: usize, taken: &Arc<AtomicU32>) -> UndoableChange {
         let taken = taken.clone();
-        UndoableChange::new(TaskUndoKind::File, name, size, move || {
+        UndoableChange::new(TaskUndoKind::File, name, size, move |_gave_up| {
             taken.fetch_add(1, Ordering::SeqCst);
             async { Ok(UndoOutcome::Undone) }
         })
@@ -2040,7 +2097,7 @@ mod tests {
         // What a join reads of the versions between lives in the way to join.
         let held = [Arc::new(()), Arc::new(())];
         let joining = |held: Arc<()>| {
-            let nothing = || async { Ok(UndoOutcome::Undone) };
+            let nothing = |_| async { Ok(UndoOutcome::Undone) };
             UndoableChange::new(TaskUndoKind::File, "/a", 1, nothing).joining((), move |_| {
                 let held = held.clone();
                 Some(
@@ -2066,7 +2123,7 @@ mod tests {
         let journal = desk.open("t");
         let version = Arc::new(());
         let held = version.clone();
-        let change = UndoableChange::new(TaskUndoKind::File, "/a", 1, move || {
+        let change = UndoableChange::new(TaskUndoKind::File, "/a", 1, move |_gave_up| {
             let _held = &held;
             async { Ok(UndoOutcome::Undone) }
         });
@@ -2087,7 +2144,7 @@ mod tests {
         let journal = desk.open("t");
         let version = Arc::new(());
         let held = version.clone();
-        let change = UndoableChange::new(TaskUndoKind::File, "/a", 1, move || {
+        let change = UndoableChange::new(TaskUndoKind::File, "/a", 1, move |_gave_up| {
             let _held = &held;
             async { Ok(UndoOutcome::Undone) }
         });
@@ -2435,7 +2492,7 @@ mod tests {
         let (wait, count) = (gate.clone(), taken.clone());
         call(
             &journal,
-            UndoableChange::new(TaskUndoKind::File, "/a", 1, move || {
+            UndoableChange::new(TaskUndoKind::File, "/a", 1, move |_gave_up| {
                 count.fetch_add(1, Ordering::SeqCst);
                 let wait = wait.clone();
                 async move {
@@ -2473,7 +2530,7 @@ mod tests {
         asked: &Arc<AtomicU32>,
     ) -> UndoableChange {
         let asked = asked.clone();
-        UndoableChange::new(kind, name, 1, move || {
+        UndoableChange::new(kind, name, 1, move |_gave_up| {
             asked.fetch_add(1, Ordering::SeqCst);
             async move { Ok(outcome) }
         })
@@ -2523,7 +2580,7 @@ mod tests {
         let set = |to: &'static str| {
             let before = std::mem::replace(&mut *value.lock().unwrap(), to);
             let value = value.clone();
-            UndoableChange::new(TaskUndoKind::Setting, "theme", 1, move || {
+            UndoableChange::new(TaskUndoKind::Setting, "theme", 1, move |_gave_up| {
                 let value = value.clone();
                 async move {
                     let mut now = value.lock().unwrap();
@@ -2552,6 +2609,127 @@ mod tests {
         assert_eq!(*value.lock().unwrap(), "dark");
     }
 
+    /// A way back that waits to be let go and then answers, or fails. Counts how often it was
+    /// started and keeps the token of the last one.
+    #[derive(Clone, Default)]
+    struct Slow {
+        started: Arc<AtomicU32>,
+        release: Arc<Notify>,
+        fails: Arc<AtomicBool>,
+        panics: Arc<AtomicBool>,
+        token: Arc<Mutex<Option<CancellationToken>>>,
+    }
+
+    impl Slow {
+        fn change(&self, name: &str) -> UndoableChange {
+            let slow = self.clone();
+            UndoableChange::new(TaskUndoKind::File, name, 1, move |gave_up| {
+                let slow = slow.clone();
+                async move {
+                    slow.started.fetch_add(1, Ordering::SeqCst);
+                    *slow.token.lock().unwrap() = Some(gave_up);
+                    slow.release.notified().await;
+                    if slow.panics.swap(false, Ordering::SeqCst) {
+                        panic!("a way back that panics late");
+                    }
+                    match slow.fails.swap(false, Ordering::SeqCst) {
+                        true => Err(Error::msg("the app is gone")),
+                        false => Ok(UndoOutcome::Undone),
+                    }
+                }
+            })
+        }
+
+        fn started(&self) -> u32 {
+            self.started.load(Ordering::SeqCst)
+        }
+    }
+
+    fn waits(ms: u64) -> UndoDesk {
+        desk(TaskUndoOptions {
+            wait_ms: Some(ms),
+            ..Default::default()
+        })
+    }
+
+    async fn asked(desk: &UndoDesk) -> TaskUndoReport {
+        tokio::time::timeout(Duration::from_secs(10), desk.undo("t", None, None))
+            .await
+            .expect("the undo returns")
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn guard_a_way_back_that_does_not_return_is_busy_and_not_started_twice() {
+        let desk = waits(30);
+        let journal = desk.open("t");
+        let (taken, slow) = (Arc::new(AtomicU32::new(0)), Slow::default());
+        call(&journal, back("/a", 1, &taken)).unwrap();
+        call(&journal, back("/slow", 1, &taken)).unwrap();
+        call(&journal, slow.change("/slow")).unwrap();
+        call(&journal, back("/b", 1, &taken)).unwrap();
+        let first = asked(&desk).await;
+        assert_eq!(names(&first.busy), ["/slow"]);
+        assert_eq!(names(&first.undone), ["/b", "/a"]);
+        // The earlier change of the thing waits for the later one.
+        assert_eq!(taken.load(Ordering::SeqCst), 2);
+        assert!(slow.token.lock().unwrap().as_ref().unwrap().is_cancelled());
+        assert!(render_task_undo(&first).contains("not put back yet: 1 thing"));
+        let second = asked(&desk).await;
+        assert_eq!(names(&second.busy), ["/slow"]);
+        assert_eq!(slow.started(), 1);
+        // It ends with nobody waiting: the next undo says what came of it, and goes on.
+        slow.release.notify_one();
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        let third = asked(&desk).await;
+        assert_eq!(names(&third.undone), ["/slow"]);
+        assert!(third.busy.is_empty(), "{third:?}");
+        assert_eq!(slow.started(), 1);
+        assert_eq!(taken.load(Ordering::SeqCst), 3);
+        assert_eq!(held(&desk), 0);
+    }
+
+    #[tokio::test]
+    async fn guard_a_way_back_that_failed_late_is_started_anew() {
+        for panics in [false, true] {
+            let desk = waits(30);
+            let journal = desk.open("t");
+            let slow = Slow::default();
+            call(&journal, slow.change("/slow")).unwrap();
+            assert_eq!(names(&asked(&desk).await.busy), ["/slow"]);
+            let how = if panics { &slow.panics } else { &slow.fails };
+            how.store(true, Ordering::SeqCst);
+            slow.release.notify_one();
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            slow.release.notify_one();
+            assert_eq!(names(&asked(&desk).await.undone), ["/slow"], "{panics}");
+            assert_eq!(slow.started(), 2);
+        }
+    }
+
+    /// A way back already waited for again says what came of it, a failure too.
+    #[tokio::test]
+    async fn guard_a_way_back_that_fails_while_waited_for_again_is_told_as_failed() {
+        let desk = waits(500);
+        let journal = desk.open("t");
+        let slow = Slow::default();
+        call(&journal, slow.change("/slow")).unwrap();
+        assert_eq!(names(&asked(&desk).await.busy), ["/slow"]);
+        slow.fails.store(true, Ordering::SeqCst);
+        let release = slow.release.clone();
+        let later = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            release.notify_one();
+        });
+        assert_eq!(names(&asked(&desk).await.failed), ["/slow"]);
+        later.await.unwrap();
+        assert_eq!(slow.started(), 1);
+        // And the one after starts it anew.
+        slow.release.notify_one();
+        assert_eq!(names(&asked(&desk).await.undone), ["/slow"]);
+        assert_eq!(slow.started(), 2);
+    }
+
     #[tokio::test]
     async fn guard_a_way_back_that_fails_holds_up_nothing() {
         let desk = desk(TaskUndoOptions::default());
@@ -2560,14 +2738,14 @@ mod tests {
         call(&journal, back("/ok", 1, &taken)).unwrap();
         call(
             &journal,
-            UndoableChange::new(TaskUndoKind::File, "/errs", 1, || async {
+            UndoableChange::new(TaskUndoKind::File, "/errs", 1, |_gave_up| async {
                 Err(Error::msg("no"))
             }),
         )
         .unwrap();
         call(
             &journal,
-            UndoableChange::new(TaskUndoKind::File, "/panics", 1, || async {
+            UndoableChange::new(TaskUndoKind::File, "/panics", 1, |_gave_up| async {
                 if true {
                     panic!("a way back that panics");
                 }
@@ -2931,8 +3109,9 @@ mod tests {
         let taken = Arc::new(AtomicU32::new(0));
         let journal = desk.open("t");
         call(&journal, back("/a", 1, &taken).with_inverse("danger")).unwrap();
-        let change =
-            UndoableChange::new(TaskUndoKind::File, "/a", 1, move || async move { later() });
+        let change = UndoableChange::new(TaskUndoKind::File, "/a", 1, move |_gave_up| async move {
+            later()
+        });
         call(&journal, change).unwrap();
         let denies: UndoDenies = Arc::new(|tool| tool == "danger");
         desk.undo("t", None, Some(&denies)).await.unwrap()
@@ -3127,8 +3306,9 @@ mod tests {
             });
             let journal = desk.open("t");
             for (kind, key, size) in [(first, "1", 50), (second, "2", 1)] {
-                let mut change =
-                    UndoableChange::new(kind, "add", size, || async { Ok(UndoOutcome::Undone) });
+                let mut change = UndoableChange::new(kind, "add", size, |_gave_up| async {
+                    Ok(UndoOutcome::Undone)
+                });
                 change = change.with_key(key);
                 if workspaces {
                     change = change.with_workspace(UndoWorkspace::default());

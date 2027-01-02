@@ -5,7 +5,7 @@
 
 use crate::error::{Error, Result};
 use crate::events::AgentEvent;
-use crate::files::vfs::{Turn, Workspace};
+use crate::files::vfs::{Turn, Workspace, unless_stopped};
 use crate::skills::{SKILL_NAME, Skill, SkillBook, SkillOrigin, define_skill};
 use crate::tools::tool::{ToolCallContext, ToolSet, define_tool};
 use crate::undo::{
@@ -516,12 +516,13 @@ impl Notebook {
         } else {
             FORGET_SKILL_TOOL
         };
-        let change = UndoableChange::new(TaskUndoKind::Lesson, name, size, move || {
+        let change = UndoableChange::new(TaskUndoKind::Lesson, name, size, move |gave_up| {
             let (book, store) = (book.clone(), store.clone());
             let (of, before, after) = (of.clone(), before.clone(), after.clone());
             let _watching = watching.clone();
             async move {
-                let _turn = Workspace::turn(lessons_of(&store), of.clone(), true).await;
+                let turn = Workspace::turn(lessons_of(&store), of.clone(), true);
+                let _turn = unless_stopped(&gave_up, turn).await?;
                 restore_lesson(&book, &*store, &of, before, after).await
             }
         });

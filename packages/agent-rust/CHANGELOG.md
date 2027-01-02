@@ -10,7 +10,8 @@
   that cannot be undone. A consent request says `undoable: true` for a call that can be undone.
   A change that was not made is not undone and one that may not have been made is never acted on;
   writes of one file with nothing between them go back as one; what your rules refuse
-  (`UndoDenies`) is kept back with the earlier changes of its thing. Kept in memory only; without
+  (`UndoDenies`) is kept back with the earlier changes of its thing. An undo waits at most
+  `wait_ms` for any one thing and puts the rest back. Kept in memory only; without
   a journal nothing is kept and what a model is sent is unchanged (README, "Undoing what a task
   did").
 - `SkillStore::removes_only_what_it_saved` (default `false`, `true` for `MemorySkillStore`): a new

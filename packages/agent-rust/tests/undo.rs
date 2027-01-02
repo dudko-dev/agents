@@ -1596,7 +1596,7 @@ async fn guard_a_tool_of_the_hosts_records_what_it_changes() {
                         TaskUndoKind::Action,
                         title.clone(),
                         title.len(),
-                        move || {
+                        move |_gave_up| {
                             let (cards, title) = (cards.clone(), title.clone());
                             async move {
                                 cards.lock().unwrap().retain(|c| *c != title);
@@ -2651,7 +2651,7 @@ fn two_changes(first: bool) -> AgentTool {
         move |_, ctx| async move {
             let undo = tool_undo_of(&ctx).expect("a journal");
             if first {
-                let back = || async { Ok(UndoOutcome::Undone) };
+                let back = |_| async { Ok(UndoOutcome::Undone) };
                 let change = UndoableChange::new(TaskUndoKind::Setting, "one", 1, back);
                 undo.record(change)?.settle(UndoMade::Made);
             }
@@ -3000,7 +3000,7 @@ fn set_title_later(title: &Arc<Mutex<&'static str>>) -> AgentTool {
                     TaskUndoKind::Other,
                     "title",
                     1,
-                    move || {
+                    move |_gave_up| {
                         let of = of.clone();
                         async move {
                             *of.lock().unwrap() = before;
@@ -3671,4 +3671,154 @@ async fn guard_a_program_write_whose_way_back_the_rules_refuse_is_not_called_und
     let plan = desk.undoable("t", Some(&refusing("fs_delete"))).unwrap();
     assert_eq!(names(&plan.denied), ["/new.txt"]);
     assert_eq!(names(&plan.items), ["/old.txt"]);
+}
+
+fn waiting_little() -> Arc<UndoDesk> {
+    let options = TaskUndoOptions {
+        wait_ms: Some(200),
+        ..Default::default()
+    };
+    Arc::new(create_undo_desk(options).unwrap())
+}
+
+/// An undo that stopped waiting for a file's turn reports it busy, puts the rest back and writes
+/// nothing later.
+#[tokio::test]
+async fn guard_a_way_back_that_left_its_turn_is_busy_and_never_made_later() {
+    let (vfs, store) = workspace();
+    put(&vfs, "/a.txt", "old").await;
+    put(&vfs, "/b.txt", "old").await;
+    let desk = waiting_little();
+    let calls = vec![write("/a.txt", "new"), write("/b.txt", "new")];
+    task(&desk, "t", &vfs, calls).await;
+    // Somebody's write of one of the files does not end.
+    let (_server, mut config) = scripted(vec![write("/b.txt", "theirs")], Arc::default()).await;
+    mount(&mut config, &vfs);
+    store.hold.store(true, Ordering::SeqCst);
+    let going = tokio::spawn(run(config, None));
+    store.held.notified().await;
+    let within = Duration::from_secs(10);
+    let report = tokio::time::timeout(within, undo(&desk, "t"))
+        .await
+        .expect("the undo returns");
+    assert_eq!(names(&report.busy), ["/b.txt"], "{report:?}");
+    assert_eq!(names(&report.undone), ["/a.txt"]);
+    // That write is given up with nothing made, and the turn is free.
+    going.abort();
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(text_of(&vfs, "/b.txt").await.as_deref(), Some("new"));
+    assert_eq!(names(&undo(&desk, "t").await.undone), ["/b.txt"]);
+    assert_eq!(text_of(&vfs, "/b.txt").await.as_deref(), Some("old"));
+}
+
+#[tokio::test]
+async fn guard_a_lesson_still_being_written_is_busy_and_never_put_back_later() {
+    let store = Arc::new(Held::default());
+    let desk = waiting_little();
+    rewrite(store.clone(), "one", FIRST, Some(desk.open("t"))).await;
+    rewrite(store.clone(), "two", FIRST, Some(desk.open("t"))).await;
+    store.hold.store(true, Ordering::SeqCst);
+    let going = tokio::spawn(rewrite(store.clone(), "one", SECOND, None));
+    store.held.notified().await;
+    let within = Duration::from_secs(10);
+    let report = tokio::time::timeout(within, undo(&desk, "t"))
+        .await
+        .expect("the undo returns");
+    assert_eq!(names(&report.busy), ["one"], "{report:?}");
+    assert_eq!(names(&report.undone), ["two"]);
+    going.abort();
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(steps_of(&store, "one").await, FIRST);
+    assert_eq!(names(&undo(&desk, "t").await.undone), ["one"]);
+    assert!(store.list().await.unwrap().is_empty());
+}
+
+/// A run that was stopped while its change waited for an undo never makes it.
+#[tokio::test]
+async fn guard_a_change_waiting_for_an_undo_is_not_made_once_its_run_is_stopped() {
+    let calls = vec![
+        write("/a.txt", "theirs"),
+        delete("/a.txt"),
+        #[cfg(feature = "sandbox")]
+        (
+            "run_js",
+            json!({"code": "await fs.writeFile('/a.txt', 'theirs'); 1"}),
+        ),
+    ];
+    for call in calls {
+        let (vfs, store) = workspace();
+        put(&vfs, "/a.txt", "old").await;
+        let desk = desk();
+        task(&desk, "t", &vfs, vec![write("/a.txt", "new")]).await;
+        let (server, mut config) = scripted(vec![call.clone()], Arc::default()).await;
+        mount(&mut config, &vfs);
+        #[cfg(feature = "sandbox")]
+        {
+            config.sandbox = Some(Default::default());
+        }
+        store.hold.store(true, Ordering::SeqCst);
+        let undoing = {
+            let desk = desk.clone();
+            tokio::spawn(async move { undo(&desk, "t").await })
+        };
+        store.held.notified().await;
+        stop_while_it_waits(server, config).await;
+        store.go.notify_one();
+        assert_eq!(names(&undoing.await.unwrap().undone), ["/a.txt"]);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(
+            text_of(&vfs, "/a.txt").await.as_deref(),
+            Some("old"),
+            "{call:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn guard_a_lesson_change_waiting_for_an_undo_is_not_made_once_its_run_is_stopped() {
+    let mut save = lesson("one");
+    save["instructions"] = json!("what somebody wrote meanwhile");
+    for call in [
+        ("save_skill", save),
+        ("forget_skill", json!({"name": "one"})),
+    ] {
+        let store = Arc::new(Held::default());
+        rewrite(store.clone(), "one", FIRST, None).await;
+        let desk = Arc::new(desk());
+        rewrite(store.clone(), "one", SECOND, Some(desk.open("t"))).await;
+        let (server, mut config) = scripted(vec![call.clone()], Arc::default()).await;
+        config.learning = Some(learned(store.clone()));
+        store.hold.store(true, Ordering::SeqCst);
+        let undoing = {
+            let desk = desk.clone();
+            tokio::spawn(async move { undo(&desk, "t").await })
+        };
+        store.held.notified().await;
+        stop_while_it_waits(server, config).await;
+        store.go.notify_one();
+        assert_eq!(names(&undoing.await.unwrap().undone), ["one"]);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(steps_of(&store, "one").await, FIRST, "{call:?}");
+    }
+}
+
+/// A run without a journal, stopped once its one change has had the time to start waiting.
+async fn stop_while_it_waits(server: common::Server, config: AgentConfig) {
+    let stop = CancellationToken::new();
+    let options = RunOptions {
+        cancel: Some(stop.clone()),
+        ..Default::default()
+    };
+    let running = tokio::spawn(run_with(config, options));
+    while server.requests().is_empty() {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(!running.is_finished(), "the change did not wait");
+    stop.cancel();
+    let (result, _) = tokio::time::timeout(Duration::from_secs(10), running)
+        .await
+        .expect("a stop ends the wait")
+        .unwrap();
+    assert!(result.stopped);
 }

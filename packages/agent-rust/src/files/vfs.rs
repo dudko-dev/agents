@@ -11,7 +11,9 @@ use base64::engine::general_purpose::STANDARD as B64;
 use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::future::Future;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError, Weak};
+use tokio_util::sync::CancellationToken;
 
 /// A file of the workspace (`VirtualFile`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -312,6 +314,19 @@ impl Workspace {
             Held::Shared(lock.read_owned().await)
         });
         Some(turn)
+    }
+}
+
+/// `turn`, left when `stop` is cancelled while it is waited for: what it was for is then not
+/// made.
+pub(crate) async fn unless_stopped<T>(
+    stop: &CancellationToken,
+    turn: impl Future<Output = T>,
+) -> Result<T> {
+    tokio::select! {
+        biased;
+        () = stop.cancelled() => Err(Error::aborted()),
+        turn = turn => Ok(turn),
     }
 }
 

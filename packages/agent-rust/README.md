@@ -1363,7 +1363,8 @@ one, is two files, and two `VirtualFileSystem`s given the same store (one `Arc`)
 the same workspace. While a journal holds a way back in a workspace, changes of one of its files
 made by the file tools, by `run_js` and by an undo take turns, a run's without a journal too (one
 already going when the first such change began took none). Your own `VirtualFileSystem::write` and
-`delete` take none: one made while an undo puts the file back can be written over. With no journal
+`delete` take none: one made while an undo puts the file back can be written over. A change
+that was waiting its turn behind an undo is not made once its run is stopped. With no journal
 there a write does nothing but write, and a slow store holds up no other workspace. **Share one store for one set of files.** Two store objects are two workspaces even over
 the same files (a store made for every run, say): a write made through one while an undo puts the
 file back through the other can be written over, and what an undo put back through one is unknown
@@ -1376,9 +1377,10 @@ other.
 lesson goes back by `remove` and a forgotten one by `save`, and what your `remove` takes with it
 cannot be known here: such a change is undoable only when the store says
 `removes_only_what_it_saved` (`MemorySkillStore` does). While a journal holds a way back of a
-store's lessons, changes of one lesson of it and its undo take turns, so an agent's save is not
-written over by an undo that did not see it; what you write into the store yourself waits for
-nothing.
+store's lessons, changes of one lesson of it and its undo take turns, so an undo does not write
+over a save made through `save_skill` or `forget_skill` that it did not see. What you write into
+the store yourself takes no turn: made while an undo writes a lesson back, it can be
+overwritten.
 
 **Your own tool.** Say before a call whether it can be undone, and record each change before you
 make it. The way back compares what is there with what the change left, and puts the earlier
@@ -1411,7 +1413,7 @@ fn rename_card(cards: Cards) -> AgentTool {
                     (cards.clone(), id.clone(), before.clone(), title.clone());
                 let name = format!("card {id}");
                 let size = before.encode_utf16().count();
-                undo.record(UndoableChange::new(TaskUndoKind::Other, name, size, move || {
+                undo.record(UndoableChange::new(TaskUndoKind::Other, name, size, move |_gave_up| {
                     let (cards, id, before, title) =
                         (cards.clone(), id.clone(), before.clone(), title.clone());
                     async move {
@@ -1446,7 +1448,9 @@ told as one that may have taken effect). The first word counts; with none, a cha
 the call ends well and unknown when it fails. A way back that does the work of another tool names
 it (`with_inverse`: a thing that was created is removed again by your delete tool), `with_key`
 tells apart two things of one name, and `joining` lets consecutive changes of one thing be kept
-as one version.
+as one version. The way back is given a `CancellationToken`, cancelled when the undo stops
+waiting for it: one that is still waiting for something of its own (a lock, a queue) should then
+do nothing; one already at work goes on.
 
 **Said before the call.** Where a person is asked about a call, `ToolApprovalRequest.undoable` (and
 the `tool.approval-requested` event) is `true` when it can be undone, and `false` (left out of the
@@ -1473,14 +1477,19 @@ cannot be. The plan cannot tell whether two that may be one are, so it lists suc
 in `partly`: where they are one, only the later change goes back.
 
 **An undo** stops the task's runs first and waits for them (`wait_ms`), then puts back its own
-changes, the last first. The task is closed: it changes nothing more, and a run given its journal
+changes, the last first. It waits at most `wait_ms` for any one of them too: one that has to wait
+for another write of the thing, or whose way back does not end, is `busy`, the earlier changes of
+that thing stay with it, and the rest goes back. A way back still waiting its turn then is not
+made later. One already at work goes on, and the next `undo` says what came of it without starting
+it a second time (one that has failed meanwhile is started anew). The task is closed: it changes nothing more, and a run given its journal
 afterwards is cancelled. The report is built from what was found and done, by no model: `undone`,
 `already` (as before), `partly` (some of a thing's changes went back and others did not: it is
 neither as before the task nor as the task left it), `changed` (not as the task left it - changed
 since by the person or another task, or the task's write failed: left as it is. What looks as
 before only because a later task changed it, or a file that may be it, is `changed` too, and is
-judged again once that task is undone), `busy` (a call of the task is still changing it, or wrote to it after the plan was
-read: left alone, ask again), `denied`, `unavailable`, `failed` (another `undo` calls the way back
+judged again once that task is undone), `busy` (still being changed - by a call of the task, by
+another write or by the way back itself -, or written by the task after the plan was read: ask
+again), `denied`, `unavailable`, `failed` (another `undo` calls the way back
 again, so have yours look at what is there before it acts), `lost` (no earlier version kept: the
 thing is left as it is, and an older version of it is not put in its place), `irreversible`, and
 `before` (changes an earlier undo put back, not touched again). `ask_again` says that something of

@@ -6,7 +6,9 @@
 //! last.
 
 use crate::error::Result;
-use crate::files::vfs::{VirtualFile, VirtualFileInfo, VirtualFileSystem, normalize_path};
+use crate::files::vfs::{
+    VirtualFile, VirtualFileInfo, VirtualFileSystem, normalize_path, unless_stopped,
+};
 use crate::undo::{
     FileToolNames, TaskUndoKind, ToolUndo, UndoMade, UndoOutcome, UndoRoom, UndoableChange,
 };
@@ -14,6 +16,7 @@ use crate::util::len16;
 use serde_json::Value;
 use std::future::Future;
 use std::sync::{Arc, Mutex};
+use tokio_util::sync::CancellationToken;
 
 fn same_file(a: &VirtualFile, b: &VirtualFile) -> bool {
     a.content == b.content && a.encoding == b.encoding && a.mime_type == b.mime_type
@@ -94,11 +97,11 @@ fn way_back(
         let (vfs, path, change) = (vfs.clone(), path.to_string(), change.clone());
         // While this way back is held, every change of the workspace's files takes its turn.
         let watching = vfs.watch();
-        move || {
+        move |gave_up: CancellationToken| {
             let _watching = watching.clone();
             let (vfs, path, change) = (vfs.clone(), path.clone(), change.clone());
             async move {
-                let _turn = vfs.turn(&path, true).await;
+                let _turn = unless_stopped(&gave_up, vfs.turn(&path, true)).await?;
                 let at = *change.written_at.lock().unwrap();
                 let before = change.before.as_deref();
                 back(&vfs, &path, before, change.body.as_deref(), at).await
