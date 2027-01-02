@@ -702,9 +702,16 @@ impl Running {
         Running { came, gave_up }
     }
 
-    /// Over with nothing put back or judged: not one to ask after.
+    /// Over with nothing put back or judged: not one to ask after. Nor is one that went with
+    /// the runtime it ran on, so that no word of it is to come.
     fn over(&self) -> bool {
-        matches!(*self.came.borrow(), Some(Came::Failed | Came::Left))
+        // Asked first: once nobody is left to tell, what is there is all there will be.
+        let gone = self.came.has_changed().is_err();
+        match *self.came.borrow() {
+            Some(Came::Back(_)) => false,
+            Some(Came::Failed | Came::Left) => true,
+            None => gone,
+        }
     }
 }
 
@@ -1869,8 +1876,9 @@ impl UndoDesk {
                 run.cancel();
             }
             match &st.going {
-                Some(answer) => answer.clone(),
-                None => {
+                // Not one whose runtime went with it: it tells nothing any more.
+                Some(answer) if answer.has_changed().is_ok() => answer.clone(),
+                _ => {
                     let (told, answer) = watch::channel(None);
                     st.going = Some(answer.clone());
                     let (journal, denies) = (journal.clone(), denies.cloned());
@@ -2761,6 +2769,41 @@ mod tests {
         assert_eq!(names(&second.failed), ["/b"]);
         assert_eq!(names(&asked(&desk).await.undone), ["/a"]);
         assert_eq!(started.load(Ordering::SeqCst), 2);
+    }
+
+    fn runtime() -> tokio::runtime::Runtime {
+        let mut builder = tokio::runtime::Builder::new_current_thread();
+        builder.enable_all().build().unwrap()
+    }
+
+    /// A way back, and an undo, that went with the runtime they ran on will say nothing: the
+    /// next undo starts anew.
+    #[test]
+    fn guard_what_went_with_its_runtime_is_started_anew() {
+        // A way back left at work; and an undo dropped while it waits for one.
+        for undo_too in [false, true] {
+            let desk = Arc::new(waits(if undo_too { 5_000 } else { 30 }));
+            let journal = desk.open("t");
+            let slow = Slow::default();
+            call(&journal, slow.change("/slow")).unwrap();
+            let first = runtime();
+            first.block_on(async {
+                if !undo_too {
+                    assert_eq!(names(&asked(&desk).await.busy), ["/slow"]);
+                    return;
+                }
+                let going = desk.clone();
+                tokio::spawn(async move { going.undo("t", None, None).await });
+                while slow.started() == 0 {
+                    tokio::task::yield_now().await;
+                }
+            });
+            drop(first);
+            slow.release.notify_one();
+            let report = runtime().block_on(asked(&desk));
+            assert_eq!(names(&report.undone), ["/slow"], "{undo_too}: {report:?}");
+            assert_eq!(slow.started(), 2, "{undo_too}");
+        }
     }
 
     /// A way back already waited for again says what came of it, a failure too.

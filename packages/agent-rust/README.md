@@ -1506,15 +1506,22 @@ reach the call, and the next undo puts those changes back as it finds them - one
 version kept is `lost`. `render_task_undo` says it in English. `desk.undone(id)` is set once an undo
 has put something back: how many changes went back and how many did not.
 
+**A way back that never returns** (a store call of its own that hangs, say) keeps the turn of its
+file or lesson: the undo reports it `busy`, but later changes of it by the file tools, `run_js`,
+`save_skill` and `forget_skill` wait as long as that takes, or until their run is stopped.
+`forget_undo` and `drop_task` do not free it.
+
 **Limits.** In memory only: after a restart nothing can be undone. 8 000 000 characters of saved
 versions a task, 24 000 000 in all, 200 changes a task, 24 hours (`TaskUndoOptions`; a computer's
-sleep counts, and what expired during one is let go of before anything next looks at it, though
-its text may stay in memory until then). `drop_task` lets go of a task you no longer have, and
-dropping the desk lets go of all, what a journal or a run you still hold had kept too - once an
-undo that is going has ended. **Drop the tasks you no longer offer to undo:** nothing else lets go
-of a finished one. Its versions take the room all tasks share until they expire, and while that
-room is full a new change is not undoable; its journal, with the names and calls it saw, stays
-until `drop_task`, however many there are.
+sleep counts, and what expired during one is let go of before anything next looks at it, though its
+text may stay in memory until then). A version that expires, or that `forget_undo` lets go of, after
+an undo stopped waiting for its way back is listed as `lost` by the next undo, although it may still
+be put back. `drop_task` lets go of a task you no longer have, and dropping the desk lets go of all,
+what a journal or a run you still hold had kept too - once an undo that is going has ended. **Drop
+the tasks you no longer offer to undo:** nothing else lets go of a finished one. Its versions take
+the room all tasks share until they expire, and while that room is full a new change is not
+undoable; its journal, with the names and calls it saw, stays until `drop_task`, however many there
+are.
 
 The journal is the host's: `undo` asks nobody, so
 ask the person first - `items` and `partly` are what it would touch - and give it the plan you
