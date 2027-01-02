@@ -393,7 +393,7 @@ class EchoGate {
   /// The delay, in frames.
   int? _lag;
 
-  /// The delay an echo was seen at in this reading, in frames.
+  /// The delay an echo was seen at in this reading, since its last pause, in frames.
   int? _seen;
   num _frameMs = echoGateFrameMs;
 
@@ -452,19 +452,27 @@ class EchoGate {
 
   /// How long after the reference is gone its echo may still come, in ms: 0 where it was proven
   /// in this reading, of what sounded since its last pause, that nothing comes back; by the delay
-  /// once this reading has confirmed it (an echo seen at it while the reference sounded); as long
-  /// as the latest loudspeaker takes otherwise.
+  /// once what sounded since that pause has confirmed it (an echo seen at it); as long as the
+  /// latest loudspeaker takes otherwise.
   num get tailMs {
-    if (!_known && _proven != null && !_stale) return 0;
+    if (_nothingBack) return 0;
     return _lateBy(
       _known && _confirmed ? _lag! * _frameMs : math.max(options.maxLagMs, options.longestDelayMs),
     );
   }
 
-  /// How long after the reference is gone an echo that has been seen still comes, in ms: by the
-  /// delay seen in this reading, else the one known, or with neither by what a room and a
-  /// loudspeaker add alone.
-  num get echoedMs => _lateBy((_seen ?? _lag ?? 0) * _frameMs);
+  /// How long after the reference is gone what is heard may still be it, in ms: by the delay seen
+  /// in this reading since its last pause; where it was proven that nothing comes back, by what a
+  /// room and a loudspeaker add alone; as long as the latest loudspeaker takes otherwise.
+  num get echoedMs {
+    final seen = _seen;
+    if (seen != null) return _lateBy(seen * _frameMs);
+    // A delay known from before says nothing of this reading: it may be later by now.
+    return _lateBy(_nothingBack ? 0 : math.max(options.maxLagMs, options.longestDelayMs));
+  }
+
+  /// It is proven, of what is read now, that nothing comes back.
+  bool get _nothingBack => !_known && _proven != null && !_stale;
 
   /// What a room and a loudspeaker add after a delay of [late] ms.
   num _lateBy(num late) => late + _count(options.jitterMs) * _frameMs + _decayMs;
@@ -742,9 +750,11 @@ class EchoGate {
     if (playing <= o.silentDb) {
       _hush++;
     } else {
+      // The sound may go another way from here: what was shown before says nothing of that.
       if (_hush >= _count(echoGatePauseMs)) {
         _stale = true;
         _lately = 1;
+        _seen = null;
       }
       _hush = 0;
     }
@@ -836,10 +846,10 @@ class EchoGate {
     }
 
     // ── is an echo seen in this reading, and how late? ──
-    // By this reading's frames alone: where the sound goes may have changed since the delay was
-    // learned, and a reading too short to show it says nothing.
+    // By this reading's frames alone, since its last pause: where the sound goes may have changed
+    // since the delay was learned, and a reading too short to show it says nothing.
     if (played && _frames % _lagEvery == 0 && _unvoiced >= o.lagWindowMs && !_confirmed) {
-      final length = math.min(_fresh.toInt(), _count(o.lagWindowMs));
+      final length = math.min(math.min<num>(_fresh, _lately).toInt(), _count(o.lagWindowMs));
       if (length >= _count(_searchSoundMs)) {
         var best = 0;
         var most = -1.0;

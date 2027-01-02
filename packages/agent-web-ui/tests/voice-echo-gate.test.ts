@@ -567,6 +567,43 @@ describe('the echo gate', () => {
     }
   })
 
+  test('a delay seen before a pause of the reference does not shorten the wait after it', () => {
+    for (const seed of SEEDS) {
+      // A loudspeaker 150 ms late; a pause; a few last words, by then to who knows where.
+      const gate = createEchoGate()
+      let at = 0
+      const read = (ref: Float64Array, echo = true) => {
+        const back = echo ? echoOf(ref, () => 150, -10) : silence(ref.length / RATE)
+        fed(gate, ref, mix(back, room(seed, ref.length / RATE)), { t0: at })
+        at += (ref.length / RATE) * 1000
+      }
+      read(reading(seed, 8))
+      assert.ok(gate.tailMs < 600, `seed ${seed}, shown: ${gate.tailMs}`)
+      read(silence(1.3))
+      assert.ok(gate.tailMs < 600, `seed ${seed}: nothing was read since`)
+      // (Nothing of these is back yet.)
+      read(speech(0.3, seed + 50, -18), false)
+      assert.ok(gate.tailMs >= 2500, `seed ${seed}, after the pause: ${gate.tailMs}`)
+      assert.ok(gate.echoedMs >= 2500, `seed ${seed}, after the pause: ${gate.echoedMs}`)
+      read(speech(4, seed + 60, -18))
+      assert.ok(gate.tailMs < 600, `seed ${seed}: shown again by what was read since`)
+      assert.ok(gate.echoedMs < 600, `seed ${seed}: ${gate.echoedMs}`)
+    }
+  })
+
+  test('with nothing seen of the echo in this reading, it may still come as late as any does', () => {
+    const gate = createEchoGate()
+    assert.ok(gate.echoedMs >= 2500, `nothing known: ${gate.echoedMs}`)
+    // A reading too short to show anything.
+    const short = reading(1, 0.8)
+    fed(gate, short, room(1, 0.8))
+    assert.ok(gate.echoedMs >= 2500, `a short reading: ${gate.echoedMs}`)
+    // Shown that nothing comes back: nothing is on its way but what a room adds.
+    gate.newReading()
+    fed(gate, reading(2, 8), room(2, 8), { t0: 10_000 })
+    assert.ok(gate.echoedMs <= 300, `nothing comes back: ${gate.echoedMs}`)
+  })
+
   test('what cannot be told of the reference ends what was known: the wait is long again', () => {
     const gate = createEchoGate()
     fed(gate, reading(1, 8), room(1, 8))
@@ -620,7 +657,7 @@ describe('the echo gate', () => {
     gate.newReading()
     assert.equal(gate.lagMs, 120, 'kept')
     assert.ok(gate.tailMs >= 2500, `not shown in this one: ${gate.tailMs}`)
-    assert.ok(gate.echoedMs >= 320 && gate.echoedMs < 600, `of the last one: ${gate.echoedMs}`)
+    assert.ok(gate.echoedMs >= 2500, `not shown in this one: ${gate.echoedMs}`)
     // Half a second of it is too little to show anything by.
     const short = reading(1, 0.5)
     fed(
@@ -682,7 +719,7 @@ describe('the echo gate', () => {
     assert.equal(gate.sure, false)
     assert.equal(gate.lagMs, undefined)
     assert.ok(gate.tailMs >= 2500)
-    assert.ok(gate.echoedMs <= 300, `${gate.echoedMs}`)
+    assert.ok(gate.echoedMs >= 2500, `${gate.echoedMs}`)
   })
 
   test('another way for the sound lets go of the room, and of what was heard', () => {

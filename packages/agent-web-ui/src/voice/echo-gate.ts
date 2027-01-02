@@ -202,14 +202,14 @@ export interface EchoGate {
   /**
    * How long after the reference is gone its echo may still come, in ms: 0 where it was proven in
    * this reading, of what sounded since its last pause, that nothing comes back; by the delay once
-   * this reading has confirmed it (an echo seen at it while the reference sounded); as long as the
-   * latest loudspeaker takes otherwise.
+   * what sounded since that pause has confirmed it (an echo seen at it); as long as the latest
+   * loudspeaker takes otherwise.
    */
   readonly tailMs: number
   /**
-   * How long after the reference is gone an echo that has been seen still comes, in ms: by the
-   * delay seen in this reading, else the one known, or with neither by what a room and a
-   * loudspeaker add alone.
+   * How long after the reference is gone what is heard may still be it, in ms: by the delay seen
+   * in this reading since its last pause; where it was proven that nothing comes back, by what a
+   * room and a loudspeaker add alone; as long as the latest loudspeaker takes otherwise.
    */
   readonly echoedMs: number
   /** Another reading begins: that there is no echo is to be proven anew, and the delay seen. */
@@ -371,7 +371,7 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
   let later = 0
   /** The delay, in frames. */
   let lag: number | undefined
-  /** The delay an echo was seen at in this reading, in frames. */
+  /** The delay an echo was seen at in this reading, since its last pause, in frames. */
   let seen: number | undefined
   let frameMs = ECHO_GATE_FRAME_MS
   /** The echo in each band over the reference, dB. */
@@ -482,9 +482,12 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
   /** What a room and a loudspeaker add after a delay of `late` ms. */
   const lateBy = (late: number) => late + count(jitterMs) * frameMs + DECAY_MS
 
+  /** It is proven, of what is read now, that nothing comes back. */
+  const nothingBack = () => !known() && bound !== undefined && !stale
+
   /** How long after the reference is gone its echo may still come. */
   const tailMs = () => {
-    if (!known() && bound !== undefined && !stale) return 0
+    if (nothingBack()) return 0
     return lateBy(known() && confirmed() ? lag! * frameMs : longestDelayMs)
   }
 
@@ -633,9 +636,11 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
       const playing = dbOf(total(ref))
       if (playing <= silentDb) hush++
       else {
+        // The sound may go another way from here: what was shown before says nothing of that.
         if (hush >= count(ECHO_GATE_PAUSE_MS)) {
           stale = true
           lately = 1
+          seen = undefined
         }
         hush = 0
       }
@@ -721,10 +726,10 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
       }
 
       // ── is an echo seen in this reading, and how late? ──
-      // By this reading's frames alone: where the sound goes may have changed since the delay was
-      // learned, and a reading too short to show it says nothing.
+      // By this reading's frames alone, since its last pause: where the sound goes may have changed
+      // since the delay was learned, and a reading too short to show it says nothing.
       if (played && frames % LAG_EVERY === 0 && unvoiced >= lagWindowMs && !confirmed()) {
-        const length = Math.min(fresh, count(lagWindowMs))
+        const length = Math.min(fresh, lately, count(lagWindowMs))
         if (length >= count(SEARCH_SOUND_MS)) {
           let best = 0
           let most = -1
@@ -891,7 +896,9 @@ export const createEchoGate = (options: EchoGateOptions = {}): EchoGate => {
       return tailMs()
     },
     get echoedMs() {
-      return lateBy((seen ?? lag ?? 0) * frameMs)
+      if (seen !== undefined) return lateBy(seen * frameMs)
+      // A delay known from before says nothing of this reading: it may be later by now.
+      return lateBy(nothingBack() ? 0 : longestDelayMs)
     },
     newReading() {
       fresh = hush = 0

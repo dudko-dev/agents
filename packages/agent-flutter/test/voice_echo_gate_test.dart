@@ -464,7 +464,7 @@ void main() {
       gate.newReading();
       expect(gate.lagMs, 120, reason: 'kept');
       expect(gate.tailMs, greaterThanOrEqualTo(2500), reason: 'not shown in this one');
-      expect(gate.echoedMs, allOf(greaterThanOrEqualTo(320), lessThan(600)));
+      expect(gate.echoedMs, greaterThanOrEqualTo(2500), reason: 'not shown in this one');
       // Half a second of it is too little to show anything by.
       final short = speech(0.5, 1, -18);
       _fed(gate, short, mix([echoOf(short, (_) => 120, -10), noise(0.5, 1001, -62)]), t0: 20000);
@@ -507,7 +507,7 @@ void main() {
       expect(gate.sure, isFalse);
       expect(gate.lagMs, isNull);
       expect(gate.tailMs, greaterThanOrEqualTo(2500));
-      expect(gate.echoedMs, lessThanOrEqualTo(300));
+      expect(gate.echoedMs, greaterThanOrEqualTo(2500));
     });
 
     test('another way for the sound lets go of the room, and of what was heard', () {
@@ -633,6 +633,48 @@ void main() {
         expect(gate.tailMs, 0, reason: 'seed $seed: shown again by what was read since');
       }
     });
+
+    test('a delay seen before a pause of the reference does not shorten the wait after it', () {
+      for (final seed in _seeds) {
+        // A loudspeaker 150 ms late; a pause; a few last words, by then to who knows where.
+        final gate = EchoGate();
+        var at = 0;
+        void read(Float64List ref, {bool echo = true}) {
+          final seconds = ref.length / echoRate;
+          final back = echo ? echoOf(ref, (_) => 150, -10) : silence(seconds);
+          _fed(gate, ref, mix([back, _room(seed, seconds)]), t0: at);
+          at += (seconds * 1000).round();
+        }
+
+        read(_reading(seed, 8));
+        expect(gate.tailMs, lessThan(600), reason: 'seed $seed, shown');
+        read(silence(1.3));
+        expect(gate.tailMs, lessThan(600), reason: 'seed $seed: nothing was read since');
+        // (Nothing of these is back yet.)
+        read(speech(0.3, seed + 50, -18), echo: false);
+        expect(gate.tailMs, greaterThanOrEqualTo(2500), reason: 'seed $seed, after the pause');
+        expect(gate.echoedMs, greaterThanOrEqualTo(2500), reason: 'seed $seed, after the pause');
+        read(speech(4, seed + 60, -18));
+        expect(gate.tailMs, lessThan(600), reason: 'seed $seed: shown again');
+        expect(gate.echoedMs, lessThan(600), reason: 'seed $seed');
+      }
+    });
+
+    test(
+      'with nothing seen of the echo in this reading, it may still come as late as any does',
+      () {
+        final gate = EchoGate();
+        expect(gate.echoedMs, greaterThanOrEqualTo(2500), reason: 'nothing known');
+        // A reading too short to show anything.
+        final short = _reading(1, 0.8);
+        _fed(gate, short, _room(1, 0.8));
+        expect(gate.echoedMs, greaterThanOrEqualTo(2500), reason: 'a short reading');
+        // Shown that nothing comes back: nothing is on its way but what a room adds.
+        gate.newReading();
+        _fed(gate, _reading(2, 8), _room(2, 8), t0: 10000);
+        expect(gate.echoedMs, lessThanOrEqualTo(300), reason: 'nothing comes back');
+      },
+    );
 
     test('what cannot be told of the reference ends what was known: the wait is long again', () {
       final gate = EchoGate();

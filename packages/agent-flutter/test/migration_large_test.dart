@@ -16,12 +16,13 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show Json, PortVfs
 import 'package:dudko_agent_flutter/src/store/port_util.dart' show readAllPages;
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers/compiled.dart';
 import 'helpers/sqlite_backend.dart';
 
 const _mib = 1024 * 1024;
 
 Future<Json> _run(String script, List<String> args) async {
-  final r = await Process.run('dart', ['run', script, ...args]);
+  final r = await Process.run(dartExecutable, [...await compiledRun(script), ...args]);
   if (r.exitCode != 0) throw StateError('$script ended with ${r.exitCode}: ${r.stderr}');
   final lines = (r.stdout as String).trim().split('\n');
   return jsonDecode(lines.last) as Json;
@@ -69,9 +70,8 @@ Future<_Moved> _move(_Old old, {Directory? into, int? dieAt, bool measured = fal
   final dir = into ?? _temp('new');
   final result = File('${dir.path}.result.json');
   if (result.existsSync()) result.deleteSync();
-  final r = await Process.run('dart', [
-    'run',
-    'test/support/large_child.dart',
+  final r = await Process.run(dartExecutable, [
+    ...await compiledRun('test/support/large_child.dart'),
     old.path,
     dir.path,
     result.path,
@@ -107,6 +107,7 @@ class _Cached<T> {
 
 void main() {
   tearDownAll(() {
+    deleteCompiled();
     for (final d in _dirs) {
       if (d.existsSync()) d.deleteSync(recursive: true);
       final r = File('${d.path}.result.json');
