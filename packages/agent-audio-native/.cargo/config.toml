@@ -1,0 +1,4 @@
+# The Visual C++ runtime goes into the Windows binary: not every Windows has it installed, and
+# without it the addon does not load.
+[target.'cfg(target_env = "msvc")']
+rustflags = ["-C", "target-feature=+crt-static"]

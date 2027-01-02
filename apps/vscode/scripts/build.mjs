@@ -6,7 +6,8 @@
 // runtime's own `.mjs` and `.wasm` copied next to it - loaded from the extension's folder, never a
 // CDN; no native binary). With `--tests`, also `dist-test/` (the integration suite, run inside VS Code).
 import { build } from 'esbuild'
-import { copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { copyFile, cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -58,6 +59,18 @@ await build({
   legalComments: 'none',
 })
 await copyFile(at('media/webview.css'), at('dist/webview/webview.css'))
+// The voice detector's worklet as a file of the extension: the webview's policy runs no `blob:`
+// script, which is how the library loads it by default.
+const { VOICE_DETECTOR_WORKLET } = await import('@dudko.dev/agent-web-ui/voice-session')
+await writeFile(at('dist/webview/voice-detector.js'), VOICE_DETECTOR_WORKLET)
+// The native audio module (`packages/agent-audio-native`), where one was built for this machine
+// or put there by the prebuild workflow: `dist/native/<platform>-<arch>/audio.node`. Without one
+// the extension works as before and the voice buttons say why.
+{
+  const native = at('../../packages/agent-audio-native/prebuilds')
+  await rm(at('dist/native'), { recursive: true, force: true })
+  if (existsSync(native)) await cp(native, at('dist/native'), { recursive: true })
+}
 
 // The model on this device: one worker thread (`src/index/device/embed-worker.ts`).
 const worker = await build({

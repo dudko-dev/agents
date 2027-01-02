@@ -109,7 +109,12 @@ export interface SpeechDeps {
 }
 
 export interface Speech {
-  speak: (text: string, signal: AbortSignal) => Promise<{ audio: Uint8Array; mediaType: string }>
+  /** `as`: the provider that reads in a conversation by voice (the host's choice, never the page's). */
+  speak: (
+    text: string,
+    signal: AbortSignal,
+    as?: SpeechProvider,
+  ) => Promise<{ audio: Uint8Array; mediaType: string }>
 }
 
 export const createSpeech = (deps: SpeechDeps): Speech => {
@@ -146,8 +151,8 @@ export const createSpeech = (deps: SpeechDeps): Speech => {
   }
 
   return {
-    speak: async (text, signal) => {
-      const provider = deps.engine()
+    speak: async (text, signal, as) => {
+      const provider = as ?? deps.engine()
       if (!isSpeechProvider(provider)) {
         throw new SpeechError('No provider voice is picked (dudkoAgent.readAloud.engine).')
       }

@@ -1,5 +1,21 @@
 # Changelog
 
+# Unreleased
+
+- **Voice.** Voice turn by turn (the waveform button) and a voice conversation (the headphones
+  button) in the chat, as in the web app: what you say is written down by OpenAI or Google with
+  your key (`dudkoAgent.voice.recognition`), the answers are read aloud, and every change is still
+  asked on its card. The microphone and the loudspeaker are the extension's own audio module - a
+  native library on your computer, with echo cancellation, that opens no connection and writes no
+  file; the microphone is open only while a voice mode is on and the chat is shown. Only in a build
+  that carries the module for your system (macOS, Windows, Linux on the desktop) and not in a remote
+  window: elsewhere there are no voice buttons. A conversation acts on what is said to the assistant;
+  your voice never answers an approval card. `dudkoAgent.voice.bargeIn` (`off` by default) says what
+  your voice does while an answer is read.
+- **Agent: Audio Self-Test** records five seconds while it plays a tone and a voice-like sound, and
+  saves what the microphone heard, what was played and what the chat would get, with the measured
+  levels, into a folder you pick. Nothing is sent.
+
 ## 1.6.0 / 2027-01-01
 
 - **Listen under an answer.** Each finished answer can be read aloud, with Pause, Resume and Stop:

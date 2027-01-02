@@ -108,8 +108,10 @@ code --install-extension dist/agent.vsix
 **Publishing** is the owner's, by hand: bump `version` here (a release PR of its own), merge, run
 the **Publish VS Code extension** workflow (`.github/workflows/publish-vscode.yml`) from `main`. It
 publishes through the Marketplace's Trusted Publishing (`vsce publish --oidc`: no token stored; the
-publisher's policy names that workflow and the `release` environment) and attaches the `.vsix` to a
-`vscode-v<version>` GitHub release. Never `vsce publish` from a machine.
+publisher's policy names that workflow and the `release` environment) and attaches the `.vsix` files
+to a `vscode-v<version>` GitHub release. It publishes one package per system with its audio module
+and one without, built by `vscode-audio-prebuild.yml` in the same run; when one of them is missing,
+nothing is published. Never `vsce publish` from a machine.
 
 **The screenshots** in the README (`docs/screenshots/`) are rendered by `node scripts/screenshots.mjs`
 after `pnpm nx build vscode`: a real VS Code (the version pinned in the script, downloaded once into
@@ -383,8 +385,58 @@ error text never reaches the page; the page names no provider, model or voice; a
 making at most - a cancel or a closed view aborts them, and a slot is free only when its call has
 settled; both ends check the messages (`speech` only as base64 of an `audio/*` type); the settings are user
 settings, restricted in an untrusted workspace; the policy plays `blob:` audio and still connects
-nowhere (`e2e/setup.spec.ts` plays it under that policy). There is no microphone anywhere in the
-extension: a webview gets none (VS Code's frames do not delegate it), and no recorder is shipped.
+nowhere (`e2e/setup.spec.ts` plays it under that policy). The microphone is the voice modes' (below): a
+webview gets none (VS Code's frames do not delegate it).
+
+Voice (`voice.test.ts`, `e2e/voice.spec.ts`) - the native audio module
+(`packages/agent-audio-native`, `dist/native/<platform>-<arch>/audio.node`) is loaded at the first
+use, never at activation nor when the view is ready, and never in a remote window; whether the build
+carries it is told by the file alone (`carriesNativeAudio`): without it, or with recognition `off`,
+the page gets `available: false` with no reason and shows no voice button; a load that fails is a
+reason in words (no path, no system text) and the extension works without it; the microphone opens
+only on the page's `voice-open`, and the HOST refuses it itself (`voice.refused`) without the module,
+with recognition `off` and in an untrusted workspace; every opening is a session with an id in every
+message both ways, and what is about another one is not taken on either side
+(`webview/voice-link.ts`, `voice-link.test.ts`); it is let go on `voice-close`, when another session
+opens, when the view is hidden or disposed (`bindView`), when its page loads again, when the page has
+not said `voice-alive` for `VOICE_SILENT_PAGE_MS`, when a setting or the trust takes it back, and when
+the system has not answered for `OPEN_LIMIT_MS`; a start that fails is told to the page whether the
+module throws or tells it before `start` returns; nothing reaches the page after the end; with
+barge-in `off` a conversation hears no speech while a reading sounds (`webview/reading-gate.ts`); the
+closed question "was this said to the assistant" (`decide.ts`) is asked only while the microphone is
+open, bounded, its answer one of the page's option ids or nothing; the sound one view
+may queue is bounded; an utterance is bounded in bytes and in number per minute (counted before it
+goes), goes to the provider's own address or the ONE address the user settings name for it, never
+through a redirect, and the provider's own error text never reaches the page; the page names no
+provider: in voice mode the host picks who hears and who reads (`voiceProvidersOf`), and a `speak`
+marked `voice` without one is refused; the settings are user settings, restricted in an untrusted
+workspace, barge-in `off` by default; both ends check the messages (base64, rates, sizes). Each
+with a mutation check.
+
+## The native audio module
+
+`@dudko.dev/agent-audio-native` (`packages/agent-audio-native`, a library of its own with its own README and MAINTAINERS.md; the extension takes it as a `workspace:*` dev dependency and bundles its loader - `src/native-audio.ts` is the glue to the webview): capture and playback through cpal, echo cancellation
+and noise suppression through sonora (a Rust port of WebRTC's audio processing) with the module's
+own playback as the reference, and a delay aligner in front of it (`src/dsp/align.rs`) for devices
+whose echo comes later than the canceller's own window. Its checks are nx targets
+`rust:check` / `rust:format-check` / `rust:test` / `rust:licenses` (no machine that runs
+`pnpm check` needs Rust). `tests/echo.rs` is the offline measurement: a known signal and its
+delayed echo, asserting the attenuation at 50, 150, 400, 800 and 1200 ms.
+
+`node tools/prebuild.mjs [--target <rust triple>]` there builds it into
+`prebuilds/<platform>-<arch>/audio.node` (git-ignored); the extension's `scripts/build.mjs` copies
+`prebuilds/` into `dist/native/`, and `.vscodeignore` ships it. A build with no prebuild makes a
+working extension without voice. The workflow `vscode-audio-prebuild.yml` (by hand, and called by
+`publish-vscode.yml`) builds the
+module on macOS, Windows and Linux runners, runs its tests there, and uploads the binaries and a
+test `.vsix` per platform as artifacts; it publishes nothing.
+
+On Linux the module links the system's `libasound.so.2` at run time (ALSA, LGPL, not shipped).
+
+Never tried from here: a real microphone or loudspeaker (the build machines have none), Bluetooth,
+and the macOS permission prompt. **Agent: Audio Self-Test** is the check on a real machine: run it
+on loudspeakers and on a headset, once silent and once talking over the sound, and read its
+`README.txt`.
 
 Custom addresses (`settings.test.ts`, `setup.test.ts`) - a user-level base URL is used only with
 the provider it was set for; the providers and models are in `restrictedConfigurations`.

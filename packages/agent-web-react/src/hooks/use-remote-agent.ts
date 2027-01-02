@@ -95,5 +95,5 @@ export const useRemoteAgent = (options: UseRemoteAgentOptions): UseAgentReturn =
     levels.current = options.thinkingLevels
     actions.setThinkingLevels(options.thinkingLevels ?? [])
   })
-  return { ...snapshot, ...actions, agent: controller?.agent }
+  return { ...snapshot, ...actions, agent: controller?.agent, agentController: controller }
 }

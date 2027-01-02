@@ -1,0 +1,39 @@
+{
+  "name": "@dudko.dev/agent-audio-native-win32-arm64",
+  "version": "0.1.0",
+  "description": "The win32-arm64 binary of @dudko.dev/agent-audio-native. Install that package, not this one.",
+  "os": [
+    "win32"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "main": "audio.node",
+  "files": [
+    "audio.node",
+    "THIRD_PARTY_NOTICES.txt",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Siarhei Dudko",
+    "email": "siarhei@dudko.dev",
+    "url": "https://dudko.dev"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dudko-dev/agents.git",
+    "directory": "packages/agent-audio-native/npm/win32-arm64"
+  },
+  "homepage": "https://agent.dudko.dev",
+  "bugs": {
+    "url": "https://github.com/dudko-dev/agents/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

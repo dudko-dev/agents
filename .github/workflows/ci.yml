@@ -1067,6 +1067,48 @@ jobs:
       - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
         uses: ./.github/actions/stop-run
 
+  # The VS Code extension's native audio module (packages/agent-audio-native, a crate of its own):
+  # format, licences, clippy with warnings as errors, and its tests - no sound device: the echo
+  # cancellation measured offline, the engine's thread with devices that are stood in for. Linux
+  # only; the other systems and the binaries are vscode-audio-prebuild.yml's (by hand).
+  audio-native:
+    name: Native audio module
+    needs: [changes, gate-js, gate-dart, gate-rust]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      contains(fromJSON(needs.changes.outputs.jobs || '[]'), 'audio-native')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write # the last step only
+    timeout-minutes: 15
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - name: Install ALSA's headers and the pinned toolchain
+        working-directory: packages/agent-audio-native
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libasound2-dev
+          rustup toolchain install || rustup show
+          cargo --version && cargo clippy --version && cargo fmt --version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm nx run-many -t rust:format-check rust:licenses rust:check rust:test -p @dudko.dev/agent-audio-native --parallel=1
+      # At the light level a failed job stops the run; a full run shows every failure.
+      - if: failure() && (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'batch/') && !contains(github.event.pull_request.labels.*.name, 'full-ci') && github.event.pull_request.head.repo.full_name == github.repository)
+        uses: ./.github/actions/stop-run
+
   # The Flutter package (packages/agent-flutter: `dudko_agent_flutter`, on the Dart core): analyze,
   # format, its unit and widget tests - with agent-protocol's client traces replayed frame by
   # frame and the gateway's conformance flows played through its remote controller against the
@@ -1339,6 +1381,7 @@ jobs:
       - dart-store-web
       - store-web
       - rust
+      - audio-native
       - flutter
       - swarm
       - swarm-aws

@@ -14,6 +14,7 @@ import {
   statusBarEntryShown,
   whereHintText,
 } from './entry-point.ts'
+import { existsSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import * as vscode from 'vscode'
@@ -49,7 +50,15 @@ import {
 import { listModels } from './models.ts'
 import { createSetup } from './setup.ts'
 import { createSpeech } from './speech.ts'
-import { readAloudEngineOf } from './setup-names.ts'
+import { createTranscriber } from './transcribe.ts'
+import { carriesNativeAudio, createVoiceAudio, loadNativeAudio } from './native-audio.ts'
+import { runAudioSelfTest } from './audio-self-test.ts'
+import {
+  readAloudEngineOf,
+  voiceBargeInOf,
+  voiceProvidersOf,
+  voiceRecognitionOf,
+} from './setup-names.ts'
 import { createChatHistory } from './chat-history.ts'
 import {
   CHAT_DB,
@@ -59,7 +68,7 @@ import {
   viewChats,
 } from './chat-store.ts'
 import { createVscodeMcp } from './vscode-mcp.ts'
-import type { ViewCommand } from './protocol.ts'
+import type { ClosedQuestion, ViewCommand } from './protocol.ts'
 import { ChatViewProvider, VIEW_ID } from './view.ts'
 import {
   createReviewer,
@@ -342,6 +351,121 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
       listModels(provider, key, baseURL !== undefined ? { baseURL } : {}),
   })
 
+  // Voice in the chat: the microphone and the loudspeaker are a native module of this build,
+  // loaded at the first use (never at activation); who hears and who reads is the settings'.
+  const nativePlace = {
+    dir: path.join(context.extensionPath, 'dist', 'native'),
+    platform: process.platform,
+    arch: process.arch,
+    // On a remote machine (SSH, a container, a codespace) the extension runs far from the
+    // person's microphone.
+    remote:
+      vscode.env.remoteName !== undefined &&
+      context.extension.extensionKind === vscode.ExtensionKind.Workspace,
+  }
+  const nativeAudio = () =>
+    loadNativeAudio({ ...nativePlace, require: (file) => require(file) as unknown })
+  // Without the module there is no voice here: no button, and the settings change nothing.
+  const voiceOffered = carriesNativeAudio({ ...nativePlace, exists: existsSync })
+  const voiceRefused = (): string | undefined => {
+    if (!voiceOffered) return 'Voice is not part of this build for this system.'
+    if (voiceRecognitionOf(config().get('voice.recognition')) === 'off') {
+      return 'Voice is switched off in the settings.'
+    }
+    if (!vscode.workspace.isTrusted) return 'Voice needs a trusted workspace.'
+    return undefined
+  }
+  const voiceAudio = createVoiceAudio({ load: nativeAudio })
+  const voiceProviders = async () =>
+    voiceProvidersOf({
+      recognition: voiceRecognitionOf(config().get('voice.recognition')),
+      readAloud: readAloudEngineOf(config().get('readAloud.engine')),
+      keys: { openai: await keys.has('openai'), google: await keys.has('google') },
+    })
+  const transcriber = createTranscriber({
+    provider: async () => (await voiceProviders()).stt,
+    key: (provider) => keys.get(provider),
+    baseUrlOf: setup.keyAddressOf,
+    list: (provider, key, baseURL) =>
+      listModels(provider, key, baseURL !== undefined ? { baseURL } : {}),
+  })
+  const voice = {
+    audio: voiceAudio,
+    transcriber,
+    speechProvider: async () => (await voiceProviders()).tts,
+    refused: voiceRefused,
+    decide: (question: ClosedQuestion, signal: AbortSignal) => runner.decide(question, signal),
+    info: async () => {
+      const bargeIn = voiceBargeInOf(config().get('voice.bargeIn'))
+      // Nothing to offer: no button. (The module is not loaded for this: the first use does.)
+      if (!voiceOffered || voiceRecognitionOf(config().get('voice.recognition')) === 'off') {
+        return { available: false, bargeIn }
+      }
+      const reason = voiceRefused() ?? voiceAudio.problem()
+      if (reason) return { available: false, reason, bargeIn }
+      const { stt, tts } = await voiceProviders()
+      if (!stt || !tts) {
+        return {
+          available: false,
+          reason:
+            'Voice needs an OpenAI or a Google key: it writes down what you say and reads the answers. Add one in the ⚙.',
+          bargeIn,
+        }
+      }
+      return {
+        available: true,
+        recognition: PROVIDER_LABELS[stt],
+        speech: PROVIDER_LABELS[tts],
+        bargeIn,
+      }
+    },
+  }
+  const audioSelfTest = async () => {
+    const loaded = nativeAudio()
+    if ('reason' in loaded) {
+      void vscode.window.showWarningMessage(loaded.reason)
+      return
+    }
+    if (voiceAudio.active()) {
+      void vscode.window.showWarningMessage('End the voice mode in the chat first.')
+      return
+    }
+    const go = await vscode.window.showInformationMessage(
+      'The audio self-test plays a tone and a voice-like sound for 5 seconds while the microphone records, then saves four files into a folder you pick. Nothing is sent anywhere.',
+      { modal: true },
+      'Pick a folder and start',
+    )
+    if (!go) return
+    const [folder] =
+      (await vscode.window.showOpenDialog({
+        canSelectFiles: false,
+        canSelectFolders: true,
+        canSelectMany: false,
+        openLabel: 'Save the recordings here',
+      })) ?? []
+    if (!folder) return
+    try {
+      const result = await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: 'Audio self-test: recording…' },
+        () => runAudioSelfTest({ addon: loaded.addon }),
+      )
+      for (const file of result.files) {
+        await vscode.workspace.fs.writeFile(vscode.Uri.joinPath(folder, file.name), file.bytes)
+      }
+      const open = await vscode.window.showInformationMessage(
+        `Audio self-test: the played sound is ${result.attenuationDb.toFixed(1)} dB quieter after echo cancellation. Four files were saved; README.txt says what to listen for.`,
+        'Open README.txt',
+      )
+      if (open) {
+        await vscode.window.showTextDocument(vscode.Uri.joinPath(folder, 'README.txt'))
+      }
+    } catch (err) {
+      void vscode.window.showErrorMessage(
+        `Audio self-test: ${err instanceof Error ? err.message : 'it failed'}`,
+      )
+    }
+  }
+
   const mcp = createVscodeMcp(context, () => {
     runner.invalidate()
     view?.refreshSetup()
@@ -461,6 +585,7 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     {
       chats: viewChats(chats, gateway),
       speech,
+      voice,
       mcp: {
         state: async () => ({ type: 'mcp', ...(await mcp.items(await runner.mcpTools())) }),
         enable: async (name, enabled) => {
@@ -565,6 +690,8 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
       if (n === 0) void vscode.window.showInformationMessage('Agent: no command is running.')
     }),
     vscode.commands.registerCommand('dudkoAgent.clearReviewComments', () => reviewComments.clear()),
+    vscode.commands.registerCommand('dudkoAgent.audioSelfTest', audioSelfTest),
+    { dispose: () => voiceAudio.dispose() },
     vscode.commands.registerCommand('dudkoAgent.setApiKey', setApiKey),
     vscode.commands.registerCommand('dudkoAgent.clearApiKey', clearApiKey),
     vscode.commands.registerCommand('dudkoAgent.openSettings', openSettings),
@@ -577,7 +704,10 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
       }
     }),
     // Trust given: the next turn is built with the project's conventions and the writing tools.
-    vscode.workspace.onDidGrantWorkspaceTrust(() => runner.invalidate()),
+    vscode.workspace.onDidGrantWorkspaceTrust(() => {
+      runner.invalidate()
+      view?.refreshSetup()
+    }),
     vscode.workspace.onDidChangeWorkspaceFolders(() => runner.invalidate()),
     reviewer,
     commands,

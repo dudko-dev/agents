@@ -58,6 +58,8 @@
       "supported": "limited",
       "description": "In Restricted Mode the agent only reads: it writes no file, runs no command or git, and reads none of the project's own instructions, skills or settings. The workspace's own settings never change the providers, their models or addresses, the files never sent to a model, the approval mode, the shell, the commands that run unasked what of the editor is shared, or whether and where the code index sends the code.",
       "restrictedConfigurations": [
+        "dudkoAgent.voice.recognition",
+        "dudkoAgent.voice.bargeIn",
         "dudkoAgent.model.provider",
         "dudkoAgent.model.id",
         "dudkoAgent.model.baseUrl",
@@ -172,6 +174,11 @@
       {
         "command": "dudkoAgent.clearCodeIndex",
         "title": "Clear Code Index",
+        "category": "Agent"
+      },
+      {
+        "command": "dudkoAgent.audioSelfTest",
+        "title": "Audio Self-Test",
         "category": "Agent"
       },
       {
@@ -387,8 +394,52 @@
         }
       },
       {
-        "title": "Sharing with each message",
+        "title": "Voice",
         "order": 4,
+        "properties": {
+          "dudkoAgent.voice.recognition": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "openai",
+              "google",
+              "off"
+            ],
+            "enumDescriptions": [
+              "OpenAI or Google, whichever has a key saved in the chat (OpenAI first)",
+              "OpenAI writes down what you say: your recorded speech goes to OpenAI, billed to your key",
+              "Google writes down what you say: your recorded speech goes to Google, billed to your key",
+              "No voice buttons in the chat"
+            ],
+            "default": "auto",
+            "scope": "application",
+            "markdownDescription": "Who writes down what you say in the chat's voice modes (none in a build without the extension's audio module for your system). The microphone opens only when you start a voice mode; each thing you say is sent to this provider as a recording. The answers are read by the **Read aloud** provider when one is picked there, else by this one. User setting only.",
+            "order": 1
+          },
+          "dudkoAgent.voice.bargeIn": {
+            "type": "string",
+            "enum": [
+              "off",
+              "auto",
+              "confirmed",
+              "instant"
+            ],
+            "enumDescriptions": [
+              "Nothing said over a reading is taken or stops it, in both voice modes; the microphone stays open until the mode ends. A button stops the reading",
+              "Turn by turn as off (this extension's loudspeaker has no volume the chat can turn down); in a conversation speech stops the reading",
+              "For headphones: recognised words stop the reading; in a conversation speech stops it",
+              "Any speech stops the reading at once"
+            ],
+            "default": "off",
+            "scope": "application",
+            "markdownDescription": "What your voice does while an answer is read in a voice mode. No effect in a build without the extension's audio module for your system. User setting only.",
+            "order": 2
+          }
+        }
+      },
+      {
+        "title": "Sharing with each message",
+        "order": 5,
         "properties": {
           "dudkoAgent.context.activeFile": {
             "type": "boolean",
@@ -436,7 +487,7 @@
       },
       {
         "title": "Project instructions (trusted workspaces)",
-        "order": 5,
+        "order": 6,
         "properties": {
           "dudkoAgent.conventions.claudeMd": {
             "type": "boolean",
@@ -496,7 +547,7 @@
       },
       {
         "title": "Tools: MCP servers, your skills, web search, helpers",
-        "order": 6,
+        "order": 7,
         "properties": {
           "dudkoAgent.mcp.servers": {
             "type": "object",
@@ -586,7 +637,7 @@
       },
       {
         "title": "Files",
-        "order": 7,
+        "order": 8,
         "properties": {
           "dudkoAgent.files.deny": {
             "type": "array",
@@ -615,7 +666,7 @@
       },
       {
         "title": "Code index (search by meaning)",
-        "order": 8,
+        "order": 9,
         "properties": {
           "dudkoAgent.codeIndex.enabled": {
             "type": "boolean",
@@ -671,7 +722,7 @@
       },
       {
         "title": "Advanced: a model per role",
-        "order": 9,
+        "order": 10,
         "properties": {
           "dudkoAgent.planner.provider": {
             "type": "string",
@@ -865,6 +916,7 @@
     "@ai-sdk/openai-compatible": "^3.0.112",
     "@ai-sdk/xai": "^5.0.70",
     "@dudko.dev/agent": "workspace:*",
+    "@dudko.dev/agent-audio-native": "workspace:*",
     "@dudko.dev/agent-web": "workspace:*",
     "@dudko.dev/agent-web-element": "workspace:*",
     "@dudko.dev/agent-web-ui": "workspace:*",
