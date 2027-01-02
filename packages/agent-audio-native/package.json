@@ -1,0 +1,114 @@
+{
+  "name": "@dudko.dev/agent-audio-native",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Microphone capture, PCM playback and echo cancellation for Node and Electron hosts, as a native Node-API addon: 16 kHz mono frames from the default microphone, playback through the default loudspeaker as the canceller's reference, noise suppression, the device list and device-change events. No network, no files.",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup",
+    "prepack": "tsup",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write \"lib/**/*.ts\" \"tests-js/**/*.ts\" \"tools/*.mjs\" tsup.config.ts",
+    "format:check": "prettier --check \"lib/**/*.ts\" \"tests-js/**/*.ts\" \"tools/*.mjs\" tsup.config.ts",
+    "test": "node --test --experimental-strip-types --disable-warning=ExperimentalWarning tests-js/*.test.ts"
+  },
+  "keywords": [
+    "audio",
+    "microphone",
+    "capture",
+    "playback",
+    "pcm",
+    "echo-cancellation",
+    "aec",
+    "noise-suppression",
+    "webrtc",
+    "napi",
+    "node-addon",
+    "electron",
+    "vscode",
+    "voice",
+    "typescript"
+  ],
+  "author": {
+    "name": "Siarhei Dudko",
+    "email": "siarhei@dudko.dev",
+    "url": "https://dudko.dev"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dudko-dev/agents.git",
+    "directory": "packages/agent-audio-native"
+  },
+  "homepage": "https://agent.dudko.dev",
+  "bugs": {
+    "url": "https://github.com/dudko-dev/agents/issues"
+  },
+  "funding": [
+    {
+      "type": "individual",
+      "url": "https://dudko.dev/donate"
+    },
+    {
+      "type": "buymeacoffee",
+      "url": "https://www.buymeacoffee.com/dudko.dev"
+    },
+    {
+      "type": "paypal",
+      "url": "https://paypal.me/dudkodev"
+    },
+    {
+      "type": "patreon",
+      "url": "https://patreon.com/dudko_dev"
+    }
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "@types/node": "^22.9.0",
+    "prettier": "^3.10.3",
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3"
+  },
+  "nx": {
+    "targets": {
+      "typecheck": {
+        "dependsOn": [
+          "build",
+          "^build"
+        ]
+      },
+      "test": {
+        "dependsOn": [
+          "build"
+        ]
+      }
+    }
+  }
+}

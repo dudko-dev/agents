@@ -11,6 +11,7 @@ import { testRunView } from '../test-run.ts'
 import { createSetupUi } from './setup-ui.ts'
 import { createChatsUi } from './chats-ui.ts'
 import { createReadAloud } from './read-aloud.ts'
+import { createVoice } from './voice.ts'
 import { isThinkingSetting, thinkingLevelsFor, thinkingSettingOf } from '../thinking.ts'
 import { applyVscodeTheme } from './theme.ts'
 
@@ -35,6 +36,8 @@ interface ChatElement extends HTMLElement {
   options?: unknown
   thinking?: string
   thinkingLevels?: string[]
+  voice?: unknown
+  textOnly?: boolean
 }
 
 const vscode = acquireVsCodeApi()
@@ -129,6 +132,10 @@ const composerOf = () => {
   shownQuick = JSON.stringify(quick ?? null)
   return {
     commands: [reviewCommand],
+    // The chat takes text: no files, no dictation of the browser's (a webview has no microphone).
+    // Said here because voice turn by turn needs a message box that is not `textOnly`.
+    attachments: false,
+    speech: false,
     // `/new` is "New chat": the host keeps the chat left. Offered during a turn, as the button is.
     onNewChat: startNewChat,
     newChatDisabled: false,
@@ -180,6 +187,27 @@ const followReadAloud = (): void => {
   if (chat && readAloud.speaker() !== shownSpeak) chat.options = optionsOf()
 }
 
+/**
+ * The element's `voice`, and a message box that can show the waveform button (the element's
+ * backend mode is `textOnly` unless told otherwise, and a text-only box has no voice mode).
+ */
+const applyVoice = (el: ChatElement): void => {
+  const property = voice.property()
+  el.voice = property
+  el.textOnly = property === undefined
+}
+
+/** Voice turn by turn and the conversation, on the host's microphone and loudspeaker. */
+const voice = createVoice({
+  post: (message) => vscode.postMessage(message),
+  lang: () => chatLang,
+  workletUrl: new URL('./voice-detector.js', import.meta.url).href,
+  onChange: () => {
+    if (chat) applyVoice(chat)
+  },
+  onSettings: () => setup.gear.click(),
+})
+
 /** One `<dd-agent-chat>` on the gateway through the bridge, on the session given. */
 const makeChat = (sessionId: string | undefined): ChatElement => {
   const el = document.createElement('dd-agent-chat') as ChatElement
@@ -197,6 +225,7 @@ const makeChat = (sessionId: string | undefined): ChatElement => {
   // The Thinking chip under the message box (the element's own, off unless asked for): the
   // levels before the level (a level not offered is ignored), both before `backend`.
   el.options = optionsOf()
+  applyVoice(el)
   const t = thinkingOf()
   el.thinkingLevels = t.levels
   el.thinking = t.level
@@ -285,8 +314,17 @@ window.addEventListener('message', (event: MessageEvent<unknown>) => {
     startNewChat()
   } else if (message.type === 'chats') {
     chats.receive(message)
+  } else if (
+    message.type === 'voice' ||
+    message.type === 'voice-state' ||
+    message.type === 'voice-frame' ||
+    message.type === 'voice-position' ||
+    message.type === 'voice-decided' ||
+    message.type === 'transcript'
+  ) {
+    voice.receive(message)
   } else if (message.type === 'speech') {
-    readAloud.receive(message)
+    if (!voice.receive(message)) readAloud.receive(message)
   } else if (message.type === 'open-chat') {
     if (chat) chat.session = message.sessionId
     chats.setCurrent(message.sessionId)

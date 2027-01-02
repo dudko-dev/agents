@@ -13,12 +13,14 @@ import {
   MODEL_ROLES,
   PROVIDERS,
   SPEAK_MAX_CHARS,
+  VOICE_BARGE_IN,
   isProvider,
   prefValueOf,
   type ModelRole,
   type ProviderId,
   type RoleModel,
   type SetupState,
+  type VoiceBargeIn,
 } from './setup-names.ts'
 
 /** The gateway's base URL as the webview sees it: `.invalid` never resolves (RFC 2606). */
@@ -78,8 +80,28 @@ export type WebviewMessage =
    * Read a piece of an answer with the provider's voice (`speech.ts`: the settings decide which),
    * and stop making it.
    */
-  | { type: 'speak'; id: string; text: string }
+  | { type: 'speak'; id: string; text: string; voice?: true }
   | { type: 'speak-cancel'; id: string }
+  /**
+   * Voice in the chat (`native-audio.ts`): open the microphone and the loudspeaker for this view,
+   * and let them go. `voice: true` on a `speak` asks for the voice mode's own provider. Each
+   * opening is a `session` with an id of its own, in every message about it both ways; what is
+   * about another session is not taken.
+   */
+  | { type: 'voice-open'; session: string }
+  | { type: 'voice-close'; session: string }
+  /** The page still has the session; without it for a few seconds the microphone is let go. */
+  | { type: 'voice-alive'; session: string }
+  /** A piece of clip `clip` to play: 16-bit little-endian mono at `rate`, base64. */
+  | { type: 'voice-play'; session: string; clip: number; rate: number; pcm: string }
+  /** Stop what sounds, at once or dying away over `fadeMs`. */
+  | { type: 'voice-silence'; session: string; fadeMs?: number }
+  /** Write down one utterance (a WAV, base64), and give it up. */
+  | { type: 'transcribe'; id: string; audio: string; lang?: string }
+  | { type: 'transcribe-cancel'; id: string }
+  /** A closed question about what a conversation heard: was it said to the assistant? */
+  | ({ type: 'voice-decide'; id: string } & ClosedQuestion)
+  | { type: 'voice-decide-cancel'; id: string }
   /** An MCP server switched on / off (its `enabled`), or signed in (OAuth). */
   | { type: 'mcp-enable'; name: string; enabled: boolean }
   | { type: 'mcp-sign-in'; name: string }
@@ -120,6 +142,42 @@ const MCP_NAME = /^[A-Za-z0-9_-]{1,40}$/
 
 /** Characters of the audio of one piece read aloud (base64: some 6 minutes of uncompressed sound). */
 export const SPEECH_AUDIO_MAX_CHARS = 24 * 1024 * 1024
+
+/** Characters of one `voice-play` piece (base64: some 4 s of 24 kHz sound). */
+export const VOICE_PLAY_MAX_CHARS = 256 * 1024
+/** Characters of one `voice-frame` (base64 of a 20 ms frame). */
+export const VOICE_FRAME_MAX_CHARS = 1024
+/** Characters of one utterance to write down (base64 of `transcribe.ts`'s 8 MB). */
+export const TRANSCRIBE_AUDIO_MAX_CHARS = 11_200_000
+/** Characters of what was heard in one utterance. */
+export const TRANSCRIPT_MAX_CHARS = 20_000
+
+/** A question with a few answers, asked of a quick model (`decide.ts`). */
+export interface ClosedQuestion {
+  question: string
+  options: { id: string; description?: string }[]
+  /** What it is asked about: data. */
+  context: string
+}
+export const DECIDE_QUESTION_MAX_CHARS = 4000
+export const DECIDE_CONTEXT_MAX_CHARS = 30_000
+export const DECIDE_OPTIONS_MAX = 8
+const CHOICE = /^[a-z][a-z-]{0,30}$/
+
+/**
+ * Whether voice can run in this window, and with what (`extension.ts` decides). Not available with
+ * a `reason`: a button that says it. Without one there is nothing the person could do in the chat
+ * (this build has no audio module for the system, voice is switched off): no voice button at all.
+ */
+export interface VoiceInfo {
+  available: boolean
+  /** Why not, in words. */
+  reason?: string
+  /** Who writes down what is said, and who reads (providers' names). */
+  recognition?: string
+  speech?: string
+  bargeIn: VoiceBargeIn
+}
 
 /** Characters of a key the webview may send (as `keys.ts`'s `KEY_MAX_CHARS`). */
 export const SETUP_KEY_CHARS = 4096
@@ -172,6 +230,32 @@ export type HostMessage =
   | { type: 'mcp'; servers: McpItem[]; skipped: string[] }
   /** The audio of a `speak` (base64), or `error`: why there is none, in words. */
   | { type: 'speech'; id: string; audio?: string; mediaType?: string; error?: string }
+  /** Voice in this window: whether it can run, and with whom. */
+  | ({ type: 'voice' } & VoiceInfo)
+  /** The microphone and the loudspeaker of this view: opened, lost, let go. */
+  | {
+      type: 'voice-state'
+      session: string
+      state: 'started' | 'device-changed' | 'stopped' | 'failed'
+      kind?: string
+      error?: string
+      input?: string
+      output?: string
+    }
+  /** 20 ms of the microphone (16 kHz mono, 16-bit little-endian, base64), echo taken out. */
+  | { type: 'voice-frame'; session: string; pcm: string }
+  /** How far clip `clip` is (ms played of it, ms still waiting). */
+  | {
+      type: 'voice-position'
+      session: string
+      clip: number
+      playedMs: number
+      queuedMs: number
+    }
+  /** What a `transcribe` heard, or `error`: why nothing, in words. */
+  | { type: 'transcript'; id: string; text?: string; error?: string }
+  /** The option of a `voice-decide` chosen; none: it could not be told. */
+  | { type: 'voice-decided'; id: string; choice?: string }
   /** What a setup action did (`error`: in words, for the card). */
   | { type: 'setup-result'; action: SetupAction; ok: boolean; error?: string }
   | { type: 'response'; id: string; status: number; headers: HeaderList }
@@ -180,11 +264,20 @@ export type HostMessage =
   | { type: 'fail'; id: string; message: string }
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/
+const isId = (v: unknown): v is string => typeof v === 'string' && ID.test(v)
 const SESSION = /^[A-Za-z0-9_-]{1,128}$/
 // A path under the gateway's base: `/sessions`, then segments of URL-safe characters, an
 // optional query. No `..`, no `//`, no scheme, no backslash.
 const PATH = /^\/sessions(?:\/[A-Za-z0-9_%.:-]+)*(?:\?[A-Za-z0-9_%.:=&-]*)?$/
 const HEADER_NAME = /^[A-Za-z0-9-]{1,64}$/
+
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
+const base64Of = (v: unknown, max: number): string | undefined =>
+  typeof v === 'string' && v.length > 0 && v.length <= max && BASE64.test(v) ? v : undefined
+const intOf = (v: unknown, min: number, max: number): number | undefined =>
+  typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : undefined
+const msOf = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 86_400_000 ? v : undefined
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -196,6 +289,10 @@ const isRole = (v: unknown): v is ModelRole =>
   typeof v === 'string' && (MODEL_ROLES as readonly string[]).includes(v)
 const textOf = (v: unknown, max: number): string | undefined =>
   typeof v === 'string' && v.length <= max && !/[\r\n\0]/.test(v) ? v : undefined
+
+/** The same, of more than one line. */
+const proseOf = (v: unknown, max: number): string | undefined =>
+  typeof v === 'string' && v.length <= max && !v.includes('\0') ? v : undefined
 
 const roleModelOf = (v: unknown): RoleModel | undefined | null => {
   if (v === undefined) return undefined
@@ -356,8 +453,69 @@ export const webviewMessageOf = (raw: unknown): WebviewMessage | undefined => {
         raw.text.length > 0 &&
         raw.text.length <= SPEAK_MAX_CHARS &&
         !raw.text.includes('\0')
-        ? { type: 'speak', id: raw.id, text: raw.text }
+        ? {
+            type: 'speak',
+            id: raw.id,
+            text: raw.text,
+            ...(raw.voice === true ? { voice: true } : {}),
+          }
         : undefined
+    case 'voice-open':
+    case 'voice-close':
+    case 'voice-alive':
+      return isId(raw.session) ? { type: raw.type, session: raw.session } : undefined
+    case 'voice-play': {
+      if (!isId(raw.session)) return undefined
+      const clip = intOf(raw.clip, 0, 1_000_000_000)
+      const rate = intOf(raw.rate, 8000, 48_000)
+      const pcm = base64Of(raw.pcm, VOICE_PLAY_MAX_CHARS)
+      return clip === undefined || rate === undefined || pcm === undefined
+        ? undefined
+        : { type: 'voice-play', session: raw.session, clip, rate, pcm }
+    }
+    case 'voice-silence': {
+      if (!isId(raw.session)) return undefined
+      const { session } = raw
+      if (raw.fadeMs === undefined) return { type: 'voice-silence', session }
+      const fadeMs = intOf(raw.fadeMs, 0, 2000)
+      return fadeMs === undefined ? undefined : { type: 'voice-silence', session, fadeMs }
+    }
+    case 'transcribe': {
+      if (typeof raw.id !== 'string' || !ID.test(raw.id)) return undefined
+      const audio = base64Of(raw.audio, TRANSCRIBE_AUDIO_MAX_CHARS)
+      if (audio === undefined) return undefined
+      if (raw.lang === undefined) return { type: 'transcribe', id: raw.id, audio }
+      return typeof raw.lang === 'string' &&
+        /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$/.test(raw.lang)
+        ? { type: 'transcribe', id: raw.id, audio, lang: raw.lang }
+        : undefined
+    }
+    case 'transcribe-cancel':
+      return typeof raw.id === 'string' && ID.test(raw.id)
+        ? { type: 'transcribe-cancel', id: raw.id }
+        : undefined
+    case 'voice-decide': {
+      const question = proseOf(raw.question, DECIDE_QUESTION_MAX_CHARS)
+      const context = proseOf(raw.context, DECIDE_CONTEXT_MAX_CHARS)
+      if (!isId(raw.id) || !question || context === undefined) return undefined
+      if (!Array.isArray(raw.options)) return undefined
+      if (raw.options.length < 2 || raw.options.length > DECIDE_OPTIONS_MAX) return undefined
+      const options: ClosedQuestion['options'] = []
+      for (const option of raw.options as unknown[]) {
+        const { id, description } = (option ?? {}) as { id?: unknown; description?: unknown }
+        if (typeof id !== 'string' || !CHOICE.test(id)) return undefined
+        if (options.some((o) => o.id === id)) return undefined
+        if (description === undefined) options.push({ id })
+        else {
+          const text = proseOf(description, 500)
+          if (text === undefined) return undefined
+          options.push({ id, description: text })
+        }
+      }
+      return { type: 'voice-decide', id: raw.id, question, options, context }
+    }
+    case 'voice-decide-cancel':
+      return isId(raw.id) ? { type: 'voice-decide-cancel', id: raw.id } : undefined
     case 'speak-cancel':
       return typeof raw.id === 'string' && ID.test(raw.id)
         ? { type: 'speak-cancel', id: raw.id }
@@ -490,6 +648,75 @@ export const hostMessageOf = (raw: unknown): HostMessage | undefined => {
         typeof mediaType === 'string' &&
         /^audio\/[a-z0-9.+-]{1,40}$/.test(mediaType)
         ? { type: 'speech', id: raw.id, audio, mediaType }
+        : undefined
+    }
+    case 'voice': {
+      if (typeof raw.available !== 'boolean') return undefined
+      if (!(VOICE_BARGE_IN as readonly unknown[]).includes(raw.bargeIn)) return undefined
+      const out: HostMessage = {
+        type: 'voice',
+        available: raw.available,
+        bargeIn: raw.bargeIn as VoiceBargeIn,
+      }
+      for (const k of ['reason', 'recognition', 'speech'] as const) {
+        if (raw[k] === undefined) continue
+        const text = textOf(raw[k], 500)
+        if (text === undefined) return undefined
+        out[k] = text
+      }
+      return out
+    }
+    case 'voice-state': {
+      const { state } = raw
+      if (
+        state !== 'started' &&
+        state !== 'device-changed' &&
+        state !== 'stopped' &&
+        state !== 'failed'
+      )
+        return undefined
+      if (!isId(raw.session)) return undefined
+      const out: HostMessage = { type: 'voice-state', session: raw.session, state }
+      for (const k of ['kind', 'error', 'input', 'output'] as const) {
+        if (raw[k] === undefined) continue
+        const text = textOf(raw[k], 500)
+        if (text === undefined) return undefined
+        out[k] = text
+      }
+      return out
+    }
+    case 'voice-frame': {
+      const pcm = base64Of(raw.pcm, VOICE_FRAME_MAX_CHARS)
+      return pcm === undefined || !isId(raw.session)
+        ? undefined
+        : { type: 'voice-frame', session: raw.session, pcm }
+    }
+    case 'voice-position': {
+      const clip = intOf(raw.clip, 0, 1_000_000_000)
+      const playedMs = msOf(raw.playedMs)
+      const queuedMs = msOf(raw.queuedMs)
+      return !isId(raw.session) ||
+        clip === undefined ||
+        playedMs === undefined ||
+        queuedMs === undefined
+        ? undefined
+        : { type: 'voice-position', session: raw.session, clip, playedMs, queuedMs }
+    }
+    case 'voice-decided':
+      if (!isId(raw.id)) return undefined
+      if (raw.choice === undefined) return { type: 'voice-decided', id: raw.id }
+      return typeof raw.choice === 'string' && CHOICE.test(raw.choice)
+        ? { type: 'voice-decided', id: raw.id, choice: raw.choice }
+        : undefined
+    case 'transcript': {
+      if (typeof raw.id !== 'string' || !ID.test(raw.id)) return undefined
+      if (typeof raw.error === 'string') {
+        return { type: 'transcript', id: raw.id, error: raw.error.slice(0, 500) }
+      }
+      return typeof raw.text === 'string' &&
+        raw.text.length <= TRANSCRIPT_MAX_CHARS &&
+        !raw.text.includes('\0')
+        ? { type: 'transcript', id: raw.id, text: raw.text }
         : undefined
     }
     case 'review':

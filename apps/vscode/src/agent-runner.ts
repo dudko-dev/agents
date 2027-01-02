@@ -17,6 +17,8 @@ import {
   type AgentModel,
   type IAgent,
   type IAgentConfig,
+  type IDecisionConfig,
+  type IDecisionModel,
   type IDynamicSubagentsConfig,
   type ISkill,
   type IMcpServerConfig,
@@ -25,6 +27,8 @@ import {
   type ToolApprovalAnswer,
 } from '@dudko.dev/agent'
 import { buildDecisionModel, decisionConfigOf, readDecisionSetting } from './decision.ts'
+import { decideClosed } from './decide.ts'
+import type { ClosedQuestion } from './protocol.ts'
 import { createWebSearchEngine } from './web-search.ts'
 import type { ComposedPermissions, InstructionSwitches } from './conventions.ts'
 import { allowedContext } from './editor-context.ts'
@@ -240,6 +244,8 @@ export interface AgentRunner {
   stopBackground: () => number
   /** The MCP servers' tools of the agent now (by server; empty before the first turn). */
   mcpTools: () => Promise<Record<string, number>>
+  /** A closed question about what a voice conversation heard, outside any turn (`decide.ts`). */
+  decide: (question: ClosedQuestion, signal: AbortSignal) => Promise<string | undefined>
   dispose: () => Promise<void>
 }
 
@@ -655,7 +661,10 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
   }
 
   /** The decision model of `dudkoAgent.decisionModel`, with its provider's key (off when empty). */
-  const decisionOf = async (): Promise<Pick<IAgentConfig, 'decisionModel' | 'decision'>> => {
+  const decisionOf = async (): Promise<{
+    decisionModel?: IDecisionModel
+    decision?: IDecisionConfig
+  }> => {
     const read = options.decision?.()
     const setting = readDecisionSetting(read?.model)
     if (!setting) return {}
@@ -790,6 +799,15 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
       }
     },
     stopBackground: () => jobs.stopAll(),
+    decide: (question, signal) =>
+      decideClosed(
+        {
+          model: async () => (await models()).models.executor,
+          decision: decisionOf,
+        },
+        question,
+        signal,
+      ),
     mcpTools: async () => {
       const out: Record<string, number> = {}
       const a = await current.chat?.catch(() => undefined)

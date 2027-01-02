@@ -7,8 +7,13 @@ name: Publish VS Code extension
 # none of them without changing the policy.
 #
 # By hand only, from main: bump `version` in apps/vscode/package.json (its own release PR), merge,
-# then run this workflow. A version already on the Marketplace is skipped, not an error. The .vsix
-# is attached to a GitHub release tagged `vscode-v<version>`.
+# then run this workflow. A version already on the Marketplace is skipped, not an error, so a run
+# that stopped half-way can be run again. The .vsix files are attached to a GitHub release tagged
+# `vscode-v<version>`.
+#
+# One package per system with its native audio module, and one without it for every other system:
+# `vsix` (vscode-audio-prebuild.yml, no secret and no write permission) builds and tests the module
+# on each system and packs them; `publish` only publishes what it packed, all of it or nothing.
 on:
   workflow_dispatch:
 
@@ -20,8 +25,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  vsix:
+    name: Packages
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/vscode-audio-prebuild.yml
+    permissions:
+      contents: read
+
   publish:
     name: Publish to the Marketplace
+    needs: vsix
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     environment: release
@@ -41,20 +54,25 @@ jobs:
           # No cache: what is published must not install from a cache a pull request wrote.
       - run: pnpm install --frozen-lockfile
 
-      # The packages it bundles first, then the extension and its .vsix.
-      - run: pnpm nx build vscode
-      - name: Package
+      - uses: actions/download-artifact@v8
+        with:
+          name: vscode-test-vsix
+          path: apps/vscode/dist/vsix
+      - name: Every package is there
         id: pack
         working-directory: apps/vscode
         run: |
           set -euo pipefail
-          pnpm package
+          ls -l dist/vsix
+          for target in '' -darwin-arm64 -darwin-x64 -win32-x64 -win32-arm64 -linux-x64 -linux-arm64; do
+            test -s "dist/vsix/agent$target.vsix"
+          done
           VERSION=$(node -p "require('./package.json').version")
           echo "version=$VERSION" >>"$GITHUB_OUTPUT"
 
       - name: Publish (Trusted Publishing)
         working-directory: apps/vscode
-        run: pnpm exec vsce publish --oidc --packagePath dist/agent.vsix --skip-duplicate
+        run: pnpm exec vsce publish --oidc --packagePath dist/vsix/*.vsix --skip-duplicate
 
       - name: Tag and GitHub release
         env:
@@ -69,6 +87,6 @@ jobs:
           fi
           git tag "$TAG"
           git push origin "$TAG"
-          gh release create "$TAG" apps/vscode/dist/agent.vsix \
+          gh release create "$TAG" apps/vscode/dist/vsix/*.vsix \
             --title "Agent by dudko.dev for VS Code $VERSION" \
             --notes "Published to the Visual Studio Marketplace: https://marketplace.visualstudio.com/items?itemName=dudko-dev.dudko-agent"

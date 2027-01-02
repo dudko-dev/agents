@@ -1,7 +1,17 @@
 // The chat view's page and its channel to the host, without `vscode`: `view.ts` wires them to a
 // `WebviewView`; the browser test (`e2e/webview.spec.ts`) to a Playwright page - the same code.
 import { createHostBridge, type FetchHandler } from './bridge.ts'
-import { webviewMessageOf, type HostMessage, type ViewCommand } from './protocol.ts'
+import {
+  TRANSCRIPT_MAX_CHARS,
+  webviewMessageOf,
+  type HostMessage,
+  type ViewCommand,
+  type ClosedQuestion,
+  type VoiceInfo,
+} from './protocol.ts'
+import type { VoiceAudio, VoiceAudioSession } from './native-audio.ts'
+import type { SpeechProvider } from './setup-names.ts'
+import type { Transcriber } from './transcribe.ts'
 import { pickDefaultModel } from './models.ts'
 import type { Setup } from './setup.ts'
 import type { Speech } from './speech.ts'
@@ -74,6 +84,24 @@ export interface ViewChannelOptions {
   }
   /** Read aloud with the provider's voice (`speech.ts`). */
   speech?: Speech
+  /**
+   * Voice in the chat: the microphone and the loudspeaker (`native-audio.ts`), who writes down
+   * what is said (`transcribe.ts`), and what the page is told about it. `providers` is asked at
+   * each call - the page never names one.
+   */
+  voice?: {
+    audio: VoiceAudio
+    transcriber: Transcriber
+    info: () => Promise<VoiceInfo>
+    speechProvider: () => Promise<SpeechProvider | undefined>
+    /**
+     * Why the microphone must not be opened now, whatever the page asks (switched off, a workspace
+     * that is not trusted); `undefined`: it may.
+     */
+    refused: () => string | undefined
+    /** A quick model's answer to a closed question: an option's id, or nothing (`decide.ts`). */
+    decide: (question: ClosedQuestion, signal: AbortSignal) => Promise<string | undefined>
+  }
   /** The MCP servers (the panel's section). */
   mcp?: {
     state: () => Promise<HostMessage & { type: 'mcp' }>
@@ -84,6 +112,47 @@ export interface ViewChannelOptions {
 
 /** Pieces of audio one view may have in the making (a reading makes one ahead of the one played). */
 export const SPEAKING_MAX = 3
+
+/** A page that has not said for this long that it is alive loses the microphone (ms). */
+export const VOICE_SILENT_PAGE_MS = 5000
+/**
+ * ... and then this long more (ms): when it was the extension host that stood still, the page's
+ * words wait in its queue, and the timer that ran out is run before they are read.
+ */
+export const VOICE_SILENT_GRACE_MS = 250
+/** Closed questions one view may have open at once, and ask in any minute. */
+export const DECIDING_MAX = 3
+export const DECIDING_PER_MINUTE = 60
+
+/** Utterances one view may have being written down at once. */
+export const TRANSCRIBING_MAX = 3
+
+/** What `view.ts` gives of a `vscode.WebviewView` (no `vscode` here). */
+export interface ViewLike {
+  readonly visible: boolean
+  onDidChangeVisibility: (run: () => void) => { dispose: () => void }
+  onDidDispose: (run: () => void) => unknown
+  webview: { onDidReceiveMessage: (run: (raw: unknown) => void) => { dispose: () => void } }
+}
+
+/** The channel on its view: what the page says, and the view hidden or gone. */
+export const bindView = (
+  view: ViewLike,
+  channel: ReturnType<typeof createViewChannel>,
+  onGone: () => void,
+): void => {
+  const subs = [
+    view.webview.onDidReceiveMessage((raw) => channel.receive(raw)),
+    view.onDidChangeVisibility(() => {
+      if (!view.visible) channel.hidden()
+    }),
+  ]
+  view.onDidDispose(() => {
+    for (const sub of subs) sub.dispose()
+    channel.dispose()
+    onGone()
+  })
+}
 
 /** An error in words for the card (never a stack). */
 const said = (err: unknown): string =>
@@ -98,7 +167,7 @@ export const createViewChannel = (o: ViewChannelOptions) => {
   const setup = o.setup
   /** The pieces being made into audio, by id. */
   const speaking = new Map<string, AbortController>()
-  const speak = (id: string, text: string): void => {
+  const speak = (id: string, text: string, inVoice = false): void => {
     const speech = o.speech
     if (!speech || speaking.has(id)) return
     if (speaking.size >= SPEAKING_MAX) {
@@ -107,8 +176,12 @@ export const createViewChannel = (o: ViewChannelOptions) => {
     }
     const controller = new AbortController()
     speaking.set(id, controller)
-    void speech
-      .speak(text, controller.signal)
+    void (async () => {
+      if (!inVoice) return speech.speak(text, controller.signal)
+      const as = await o.voice?.speechProvider()
+      if (!as) throw new Error('No provider is set up to read in voice mode.')
+      return speech.speak(text, controller.signal, as)
+    })()
       .then(
         ({ audio, mediaType }) => {
           if (controller.signal.aborted) return
@@ -121,6 +194,133 @@ export const createViewChannel = (o: ViewChannelOptions) => {
       .finally(() => {
         if (speaking.get(id) === controller) speaking.delete(id)
       })
+  }
+  /** This view's microphone and loudspeaker, while its voice mode is on. */
+  let audio: { id: string; session?: VoiceAudioSession; over?: true } | undefined
+  let silentPage: ReturnType<typeof setTimeout> | undefined
+  const closeAudio = (): void => {
+    const going = audio
+    audio = undefined
+    clearTimeout(silentPage)
+    going?.session?.close()
+  }
+  /** The page says it is alive; one that stops (hung, crashed, torn down) loses the microphone. */
+  const expectPage = (): void => {
+    clearTimeout(silentPage)
+    silentPage = setTimeout(() => {
+      silentPage = setTimeout(closeAudio, VOICE_SILENT_GRACE_MS)
+      silentPage.unref?.()
+    }, VOICE_SILENT_PAGE_MS)
+    silentPage.unref?.()
+  }
+  const openAudio = (id: string): void => {
+    closeAudio()
+    const voice = o.voice
+    if (!voice) return
+    const refused = voice.refused()
+    if (refused !== undefined) {
+      o.post({
+        type: 'voice-state',
+        session: id,
+        state: 'failed',
+        kind: 'unavailable',
+        error: refused,
+      })
+      return
+    }
+    // The outcome may be told before `open` returns.
+    const going: NonNullable<typeof audio> = { id }
+    audio = going
+    const session = voice.audio.open({
+      frame: (pcm) =>
+        o.post({
+          type: 'voice-frame',
+          session: id,
+          pcm: Buffer.from(pcm).toString('base64'),
+        }),
+      state: (state) => {
+        if (state.state === 'stopped' || state.state === 'failed') {
+          going.over = true
+          if (audio === going) {
+            audio = undefined
+            clearTimeout(silentPage)
+          }
+        }
+        o.post({ type: 'voice-state', session: id, ...state })
+        // The module could not be loaded, as the first use showed: the page is told so.
+        if (state.state === 'failed' && state.kind === 'unavailable') postVoice()
+      },
+      position: (clip, playedMs, queuedMs) =>
+        o.post({ type: 'voice-position', session: id, clip, playedMs, queuedMs }),
+    })
+    if (going.over) return
+    going.session = session
+    expectPage()
+  }
+  /** The closed questions being answered, by id, and when those of the last minute were asked. */
+  const deciding = new Map<string, AbortController>()
+  let decided: number[] = []
+  const decide = (id: string, question: ClosedQuestion): void => {
+    const voice = o.voice
+    if (!voice || deciding.has(id)) return
+    const now = Date.now()
+    decided = decided.filter((at) => now - at < 60_000)
+    // Only for what this view's open microphone heard.
+    if (!audio || deciding.size >= DECIDING_MAX || decided.length >= DECIDING_PER_MINUTE) {
+      o.post({ type: 'voice-decided', id })
+      return
+    }
+    decided.push(now)
+    const controller = new AbortController()
+    deciding.set(id, controller)
+    void voice
+      .decide(question, controller.signal)
+      .catch(() => undefined)
+      .then((choice) => {
+        deciding.delete(id)
+        if (controller.signal.aborted) return
+        const known = question.options.some((option) => option.id === choice)
+        o.post({ type: 'voice-decided', id, ...(known && choice ? { choice } : {}) })
+      })
+  }
+  /** The utterances being written down, by id. */
+  const hearing = new Map<string, AbortController>()
+  const transcribe = (id: string, audioBase64: string, lang?: string): void => {
+    const voice = o.voice
+    if (!voice || hearing.has(id)) return
+    if (hearing.size >= TRANSCRIBING_MAX) {
+      o.post({ type: 'transcript', id, error: 'Too much is being written down at once.' })
+      return
+    }
+    const controller = new AbortController()
+    hearing.set(id, controller)
+    void voice.transcriber
+      .transcribe(Buffer.from(audioBase64, 'base64'), {
+        ...(lang ? { lang } : {}),
+        signal: controller.signal,
+      })
+      .then(
+        (text) => {
+          if (controller.signal.aborted) return
+          o.post({
+            type: 'transcript',
+            id,
+            text: text.replace(/\0/g, '').slice(0, TRANSCRIPT_MAX_CHARS),
+          })
+        },
+        (err: unknown) => {
+          if (!controller.signal.aborted) o.post({ type: 'transcript', id, error: said(err) })
+        },
+      )
+      .finally(() => {
+        if (hearing.get(id) === controller) hearing.delete(id)
+      })
+  }
+  const postVoice = (): void => {
+    void o.voice?.info().then(
+      (info) => o.post({ type: 'voice', ...info }),
+      () => {},
+    )
   }
   /** The setup as it is now, to the view. */
   const postSetup = async () => {
@@ -187,6 +387,8 @@ export const createViewChannel = (o: ViewChannelOptions) => {
     /** The settings or the keys changed elsewhere: the view shows them. */
     refreshSetup: () => {
       void postSetup()
+      if (audio && o.voice?.refused() !== undefined) closeAudio()
+      postVoice()
       if (o.mcp) void o.mcp.state().then(o.post, () => {})
     },
     /** A turn ended: the list of chats shows it. */
@@ -202,8 +404,11 @@ export const createViewChannel = (o: ViewChannelOptions) => {
           o.post({ type: 'init', lang: o.lang(), ...(sessionId ? { sessionId } : {}) })
           if (o.context) o.post({ type: 'context', context: o.context() })
           void postSetup()
+          postVoice()
           postChats()
           if (o.mcp) void o.mcp.state().then(o.post, () => {})
+          // A page that loaded again has no voice mode going.
+          closeAudio()
           ready = true
           if (reviewPending) {
             reviewPending = false
@@ -250,7 +455,36 @@ export const createViewChannel = (o: ViewChannelOptions) => {
           )
           return
         case 'speak':
-          speak(message.id, message.text)
+          speak(message.id, message.text, message.voice === true)
+          return
+        case 'voice-open':
+          openAudio(message.session)
+          return
+        // What is about another session than the one going is not taken.
+        case 'voice-alive':
+          if (audio?.id === message.session) expectPage()
+          return
+        case 'voice-close':
+          if (audio?.id === message.session) closeAudio()
+          return
+        case 'voice-play':
+          if (audio?.id === message.session)
+            audio.session?.play(message.clip, Buffer.from(message.pcm, 'base64'), message.rate)
+          return
+        case 'voice-silence':
+          if (audio?.id === message.session) audio.session?.silence(message.fadeMs)
+          return
+        case 'voice-decide':
+          decide(message.id, message)
+          return
+        case 'voice-decide-cancel':
+          deciding.get(message.id)?.abort()
+          return
+        case 'transcribe':
+          transcribe(message.id, message.audio, message.lang)
+          return
+        case 'transcribe-cancel':
+          hearing.get(message.id)?.abort()
           return
         case 'speak-cancel':
           // The slot is freed when the call settles, not here: a page that cancels at once would
@@ -267,9 +501,16 @@ export const createViewChannel = (o: ViewChannelOptions) => {
           bridge.receive(message)
       }
     },
+    /** Nobody sees the view: its page is torn down with its timers, and no voice mode goes on. */
+    hidden: closeAudio,
     dispose: (): void => {
       for (const controller of speaking.values()) controller.abort()
       speaking.clear()
+      for (const controller of hearing.values()) controller.abort()
+      hearing.clear()
+      for (const controller of deciding.values()) controller.abort()
+      // The view is gone: the microphone with it.
+      closeAudio()
       bridge.dispose()
     },
   }

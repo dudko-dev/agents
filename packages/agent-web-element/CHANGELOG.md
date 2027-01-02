@@ -1,3 +1,8 @@
+# Unreleased
+
+### :tada: Enhancements
+- `<dd-agent-chat>` takes a `voice` property: `{ turns, conversation }` - voice turn by turn and a conversation by voice, the React package's `useVoiceTurns` / `useVoiceChat` on the chat's own controller, each with a `create` of the page's that makes the mode (`createVoiceTurns` / `createVoiceChat` of `@dudko.dev/agent-web-ui/voice-session`) on the page's microphone, speech to text and voice. Works with `backend` too. Its code is a chunk loaded when the property is first set: a page without it loads none of it. In the browser build React moved into a chunk the entry and that chunk share.
+
 # 1.15.2 / 2027-01-01
 
 ### :bug: Fixes

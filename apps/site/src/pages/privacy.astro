@@ -518,8 +518,16 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         system marks as a network voice is the system vendor's service), and the extension sends
         nothing for it; if you pick OpenAI's or Google's voice instead (the "read aloud" setting),
         the text of the answer you listen to goes to that provider's text-to-speech, with your key
-        (at the base URL your own user settings name for that provider, if any), and the audio it returns is played and not stored. The extension has no voice input: it
-        never uses the microphone. A decision model (the "decision model" setting) is off by default: on, the agent's
+        (at the base URL your own user settings name for that provider, if any), and the audio it returns is played and not stored. The extension's voice modes (turn by turn, and a
+        conversation by voice) start only when you start one: the microphone is then opened by the
+        extension's own audio module on your computer, which opens no connection and writes no
+        file, and stays open until the mode ends or the chat is hidden. Each thing you say is sent, as one recording, to
+        the speech-to-text of the provider you chose (OpenAI or Google), with your key, and each
+        answer as text to that provider's or your read-aloud provider's text-to-speech; in a
+        conversation the written words, with the last few messages of the chat, also go to your
+        chat's model (or your decision model), which judges whether they were said to the assistant; nothing is
+        sent while you are silent and no recording is stored. "Agent: Audio Self-Test" records
+        five seconds into files in a folder you pick and sends nothing. A decision model (the "decision model" setting) is off by default: on, the agent's
         closed questions - with your request, the plan and the results so far - go to the provider
         you named (Google's or OpenAI's Decisions API, with that provider's key) or to the server
         whose address you gave. MCP servers are yours: each is asked about before it starts or is

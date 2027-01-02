@@ -40,6 +40,7 @@ import {
 } from '@dudko.dev/agent-web-react/markdown'
 import type { RemoteAgentHeaders } from '@dudko.dev/agent-web-react'
 import { ElementChat, type ElementAgentOptions, type HostContent } from './chat.js'
+import type { ElementVoice } from './voice-layer.js'
 import { AGENT_EVENTS, EVENT_INIT, type ChatChangeDetail } from './events.js'
 import {
   chatPropsOf,
@@ -108,6 +109,7 @@ export {
   topLevelRules,
 } from './styles.js'
 export type { ElementAgentOptions, ElementRemote, HostContent } from './chat.js'
+export type { ElementVoice, ElementVoiceConversation, ElementVoiceTurns } from './voice-layer.js'
 
 /** The tag `@dudko.dev/agent-web-element` defines. */
 export const AGENT_CHAT_TAG = 'dd-agent-chat'
@@ -215,6 +217,7 @@ export class AgentChatElement extends Base {
   #composer: unknown
   #options: unknown
   #renderToolCard: RenderToolCard | undefined
+  #voice: ElementVoice | undefined
   #backend: string | undefined
   #backendHeaders: RemoteAgentHeaders | undefined
   #backendCredentials: RequestCredentials | undefined
@@ -472,6 +475,22 @@ export class AgentChatElement extends Base {
   }
   set renderToolCard(value: RenderToolCard | undefined) {
     this.#renderToolCard = typeof value === 'function' ? value : undefined
+    this.#update()
+  }
+
+  /**
+   * Voice in the chat: `{ turns, conversation }` - voice turn by turn (the waveform button of the
+   * message box) and / or a conversation by voice, each on an engine YOUR page makes inside the
+   * person's tap (`createVoiceTurns` / `createVoiceChat` of
+   * `@dudko.dev/agent-web-ui/voice-session`, with your microphone, transcription and voice; the
+   * chat to drive is handed to `create`). Unset: no voice, and none of its code is loaded. Local
+   * and `backend` alike. A property only.
+   */
+  get voice(): ElementVoice | undefined {
+    return this.#voice
+  }
+  set voice(value: ElementVoice | undefined) {
+    this.#voice = value && typeof value === 'object' ? value : undefined
     this.#update()
   }
 
@@ -1185,6 +1204,7 @@ export class AgentChatElement extends Base {
         emptyState: this.#emptyState,
         slots: new Map(this.#slots),
         renderToolCard: this.#renderToolCard,
+        ...(this.#voice ? { voice: this.#voice } : {}),
         emit: (name, detail) =>
           this.dispatchEvent(new CustomEvent(name, { ...EVENT_INIT, detail })),
         onController: (controller) => {

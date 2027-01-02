@@ -8,6 +8,10 @@ import {
   CONTEXT_VALUE_CHARS,
   SETUP_KEY_CHARS,
   SPEECH_AUDIO_MAX_CHARS,
+  TRANSCRIBE_AUDIO_MAX_CHARS,
+  VOICE_PLAY_MAX_CHARS,
+  DECIDE_CONTEXT_MAX_CHARS,
+  DECIDE_QUESTION_MAX_CHARS,
   bridgePathOf,
   hostMessageOf,
   webviewMessageOf,
@@ -393,5 +397,208 @@ test('guard: speak messages are checked both ways', () => {
     },
   ]) {
     assert.equal(hostMessageOf(bad), undefined, bad.mediaType)
+  }
+})
+
+// Voice: the microphone's frames, the sound to play, what was said and what it was heard as.
+const DECIDE = {
+  type: 'voice-decide',
+  id: 'd1',
+  question: 'Were the words said to the assistant?\nOne person is the ordinary case.',
+  options: [{ id: 'addressed', description: 'Said to it.' }, { id: 'not' }],
+  context: 'The new words (JSON): "hello"',
+}
+test('guard: voice messages from the webview are checked', () => {
+  const pcm = Buffer.alloc(640).toString('base64')
+  assert.deepEqual(webviewMessageOf({ type: 'voice-open', session: 'v1', extra: 1 }), {
+    type: 'voice-open',
+    session: 'v1',
+  })
+  assert.deepEqual(webviewMessageOf({ type: 'voice-close', session: 'v1' }), {
+    type: 'voice-close',
+    session: 'v1',
+  })
+  assert.deepEqual(
+    webviewMessageOf({ type: 'voice-play', session: 'v1', clip: 3, rate: 24_000, pcm }),
+    {
+      type: 'voice-play',
+      session: 'v1',
+      clip: 3,
+      rate: 24_000,
+      pcm,
+    },
+  )
+  assert.deepEqual(webviewMessageOf({ type: 'voice-silence', session: 'v1' }), {
+    type: 'voice-silence',
+    session: 'v1',
+  })
+  assert.deepEqual(webviewMessageOf({ type: 'voice-silence', session: 'v1', fadeMs: 80 }), {
+    type: 'voice-silence',
+    session: 'v1',
+    fadeMs: 80,
+  })
+  assert.deepEqual(webviewMessageOf({ type: 'transcribe', id: 'h1', audio: pcm, lang: 'pt-BR' }), {
+    type: 'transcribe',
+    id: 'h1',
+    audio: pcm,
+    lang: 'pt-BR',
+  })
+  assert.deepEqual(webviewMessageOf({ type: 'transcribe-cancel', id: 'h1' }), {
+    type: 'transcribe-cancel',
+    id: 'h1',
+  })
+  assert.deepEqual(webviewMessageOf({ type: 'speak', id: 's1', text: 'hi', voice: true }), {
+    type: 'speak',
+    id: 's1',
+    text: 'hi',
+    voice: true,
+  })
+  assert.deepEqual(webviewMessageOf({ type: 'voice-alive', session: 'v1', model: 'x' }), {
+    type: 'voice-alive',
+    session: 'v1',
+  })
+  assert.deepEqual(webviewMessageOf({ ...DECIDE, model: 'x' }), DECIDE)
+  assert.deepEqual(webviewMessageOf({ type: 'voice-decide-cancel', id: 'd1' }), {
+    type: 'voice-decide-cancel',
+    id: 'd1',
+  })
+  // Anything but `true` is not the voice mode's.
+  assert.deepEqual(webviewMessageOf({ type: 'speak', id: 's1', text: 'hi', voice: 'openai' }), {
+    type: 'speak',
+    id: 's1',
+    text: 'hi',
+  })
+  for (const bad of [
+    { type: 'voice-play', session: 'v1', clip: -1, rate: 24_000, pcm },
+    { type: 'voice-play', session: 'v1', clip: 1.5, rate: 24_000, pcm },
+    { type: 'voice-play', session: 'v1', clip: 1, rate: 7999, pcm },
+    { type: 'voice-play', session: 'v1', clip: 1, rate: 96_000, pcm },
+    { type: 'voice-play', session: 'v1', clip: 1, rate: 24_000, pcm: '' },
+    { type: 'voice-play', session: 'v1', clip: 1, rate: 24_000, pcm: 'not base64!' },
+    {
+      type: 'voice-play',
+      session: 'v1',
+      clip: 1,
+      rate: 24_000,
+      pcm: 'A'.repeat(VOICE_PLAY_MAX_CHARS + 4),
+    },
+    { type: 'voice-play', session: 'v1', clip: 1, rate: 24_000, pcm: 5 },
+    { type: 'voice-silence', session: 'v1', fadeMs: -1 },
+    { type: 'voice-silence', session: 'v1', fadeMs: 2001 },
+    { type: 'voice-silence', session: 'v1', fadeMs: '80' },
+    { type: 'voice-open' },
+    { type: 'voice-open', session: '../x' },
+    { type: 'voice-close' },
+    { type: 'voice-alive' },
+    { type: 'voice-alive', session: 7 },
+    { type: 'voice-play', clip: 1, rate: 24_000, pcm },
+    { type: 'voice-silence', fadeMs: 80 },
+    { type: 'voice-decide-cancel', id: '' },
+    { ...DECIDE, id: 'bad id' },
+    { ...DECIDE, question: '' },
+    { ...DECIDE, question: 'q'.repeat(DECIDE_QUESTION_MAX_CHARS + 1) },
+    { ...DECIDE, context: 'c'.repeat(DECIDE_CONTEXT_MAX_CHARS + 1) },
+    { ...DECIDE, context: 'a\0b' },
+    { ...DECIDE, options: 'addressed' },
+    { ...DECIDE, options: [{ id: 'addressed' }] },
+    { ...DECIDE, options: [{ id: 'addressed' }, { id: 'addressed' }] },
+    { ...DECIDE, options: [{ id: 'addressed' }, { id: 'No, run it' }] },
+    { ...DECIDE, options: [{ id: 'addressed' }, null] },
+    { ...DECIDE, options: [{ id: 'not' }, { id: 'yes', description: 'd'.repeat(501) }] },
+    { ...DECIDE, options: [...'abcdefghi'].map((id) => ({ id })) },
+    { type: 'transcribe', id: '../x', audio: pcm },
+    { type: 'transcribe', id: 'h1', audio: 'A'.repeat(TRANSCRIBE_AUDIO_MAX_CHARS + 4) },
+    { type: 'transcribe', id: 'h1', audio: pcm, lang: 'en; drop' },
+    { type: 'transcribe', id: 'h1' },
+    { type: 'transcribe-cancel', id: '' },
+  ]) {
+    assert.equal(webviewMessageOf(bad), undefined, JSON.stringify(bad).slice(0, 80))
+  }
+})
+
+test('guard: voice messages from the host are checked', () => {
+  const pcm = Buffer.alloc(640).toString('base64')
+  assert.deepEqual(
+    hostMessageOf({
+      type: 'voice',
+      available: true,
+      recognition: 'OpenAI',
+      speech: 'Google',
+      bargeIn: 'off',
+      key: 'sk-x',
+    }),
+    { type: 'voice', available: true, recognition: 'OpenAI', speech: 'Google', bargeIn: 'off' },
+  )
+  assert.deepEqual(
+    hostMessageOf({ type: 'voice', available: false, reason: 'No.', bargeIn: 'auto' }),
+    { type: 'voice', available: false, reason: 'No.', bargeIn: 'auto' },
+  )
+  assert.deepEqual(hostMessageOf({ type: 'voice-frame', session: 'v1', pcm }), {
+    type: 'voice-frame',
+    session: 'v1',
+    pcm,
+  })
+  assert.deepEqual(
+    hostMessageOf({ type: 'voice-position', session: 'v1', clip: 2, playedMs: 10.5, queuedMs: 0 }),
+    {
+      type: 'voice-position',
+      session: 'v1',
+      clip: 2,
+      playedMs: 10.5,
+      queuedMs: 0,
+    },
+  )
+  assert.deepEqual(
+    hostMessageOf({ type: 'voice-state', session: 'v1', state: 'started', input: 'Mic' }),
+    {
+      type: 'voice-state',
+      session: 'v1',
+      state: 'started',
+      input: 'Mic',
+    },
+  )
+  assert.deepEqual(
+    hostMessageOf({
+      type: 'voice-state',
+      session: 'v1',
+      state: 'failed',
+      kind: 'busy',
+      error: 'Held.',
+    }),
+    { type: 'voice-state', session: 'v1', state: 'failed', kind: 'busy', error: 'Held.' },
+  )
+  assert.deepEqual(hostMessageOf({ type: 'transcript', id: 'h1', text: '' }), {
+    type: 'transcript',
+    id: 'h1',
+    text: '',
+  })
+  assert.deepEqual(hostMessageOf({ type: 'transcript', id: 'h1', error: 'No.' }), {
+    type: 'transcript',
+    id: 'h1',
+    error: 'No.',
+  })
+  for (const choice of [undefined, 'addressed']) {
+    const decided = { type: 'voice-decided', id: 'd1', ...(choice ? { choice } : {}) }
+    assert.deepEqual(hostMessageOf(decided), decided)
+  }
+  for (const bad of [
+    { type: 'voice', available: 'yes', bargeIn: 'off' },
+    { type: 'voice', available: true, bargeIn: 'always' },
+    { type: 'voice', available: true, bargeIn: 'off', reason: 5 },
+    { type: 'voice-frame', session: 'v1', pcm: 'A'.repeat(2000) },
+    { type: 'voice-frame', session: 'v1', pcm: '<b>' },
+    { type: 'voice-position', session: 'v1', clip: 1, playedMs: -1, queuedMs: 0 },
+    { type: 'voice-position', session: 'v1', clip: 1, playedMs: Number.NaN, queuedMs: 0 },
+    { type: 'voice-state', session: 'v1', state: 'open' },
+    { type: 'voice-state', state: 'started' },
+    { type: 'voice-frame', pcm },
+    { type: 'voice-position', clip: 1, playedMs: 1, queuedMs: 0 },
+    { type: 'voice-decided', choice: 'not' },
+    { type: 'voice-decided', id: 'd1', choice: '<b>' },
+    { type: 'transcript', id: 'h1' },
+    { type: 'transcript', id: 'h1', text: 'a\0b' },
+    { type: 'transcript', id: 'bad id', text: 'x' },
+  ]) {
+    assert.equal(hostMessageOf(bad), undefined, JSON.stringify(bad).slice(0, 80))
   }
 })

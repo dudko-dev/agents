@@ -40,6 +40,8 @@ import { fileURLToPath } from 'node:url'
 export const GATES = ['gate-js', 'gate-dart', 'gate-rust']
 
 export const RUST = 'packages/agent-rust/'
+/** The native audio module of the VS Code extension: a crate of its own, with a job of its own. */
+export const AUDIO = 'packages/agent-audio-native/'
 
 export const NOT_WEB = [
   RUST,
@@ -77,6 +79,7 @@ export const FULL = {
   web: WEB_JOBS,
   // What the move of the old data depends on, in the other two engines.
   move: ['e2e-move-engines'],
+  audio: ['audio-native'],
 }
 
 const SHARED = ['pnpm-lock.yaml', 'pnpm-workspace.yaml']
@@ -236,6 +239,7 @@ export const LIGHT = {
   ],
   'dart-store-web': ['packages/agent-store-indexeddb-dart/'],
   rust: [RUST, 'packages/agent-protocol/'],
+  'audio-native': [AUDIO],
 }
 
 // The plugin in packages/agent-flutter-tts is the app's: its tests run with the app's part.
@@ -259,12 +263,13 @@ const isDoc = (file) => file.endsWith('.md')
 export const scopeOf = (files) => {
   const code = files.filter((file) => !isDoc(file))
   // An empty list says nothing about the change: everything runs.
-  if (files.length === 0) return { code: true, others: true, web: true, move: true }
+  if (files.length === 0) return { code: true, others: true, web: true, move: true, audio: true }
   return {
     code: code.length > 0,
     others: code.some((file) => !file.startsWith(RUST)),
     web: code.some((file) => !NOT_WEB.some((dir) => file.startsWith(dir))),
     move: files.some((file) => MOVE.test(file)),
+    audio: code.some((file) => file.startsWith(AUDIO)),
   }
 }
 

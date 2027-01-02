@@ -32,7 +32,7 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const SCRIPT = fileURLToPath(new URL('ci-scope.mjs', import.meta.url))
 const all = { code: true, others: true, web: true }
 const scope = (files) => {
-  const { move: _, ...rest } = scopeOf(files)
+  const { move: _, audio: __, ...rest } = scopeOf(files)
   return rest
 }
 
@@ -64,7 +64,7 @@ test('guard: one file from anywhere else runs everything', () => {
     '.github/scripts/ci-scope.mjs',
   ])
     assert.deepEqual(scope(['packages/agent-rust/src/lib.rs', file]), all, file)
-  assert.deepEqual(scopeOf([]), { ...all, move: true })
+  assert.deepEqual(scopeOf([]), { ...all, move: true, audio: true })
 })
 
 test('guard: no web package or app depends on a folder that skips the browser suites', () => {
@@ -161,6 +161,7 @@ test('light: the gate, and the suites of what was touched', () => {
     ],
     ['packages/agent-store-sqlite-dart/lib/store.dart', ['gate-js', 'gate-dart', 'dart-store']],
     ['packages/agent-rust/src/lib.rs', ['gate-js', 'gate-rust', 'rust']],
+    ['packages/agent-audio-native/src/device.rs', ['gate-js', 'audio-native']],
     ['packages/agent/src/agent.ts', ['gate-js']],
     ['packages/agent/tests/helpers/model.ts', ['gate-js', 'live-model']],
     ['apps/vscode/src/extension.ts', ['gate-js', 'e2e-vscode']],
@@ -251,6 +252,33 @@ test('full: by the changed files in the queue and on a batch, everything on main
   assert.deepEqual(push.node, ['22', '24', '26'])
   // The live model is started by name after a run by hand (autoupdate.yml, claude.yml).
   assert.ok(!byHand.jobs.includes('live-model'))
+})
+
+test('the native audio module: its own job, when it changes and never in a draft', () => {
+  const file = 'packages/agent-audio-native/src/device.rs'
+  for (const plan of [light(file), batch(file), full(file)])
+    assert.ok(plan.jobs.includes('audio-native'), plan.level)
+  const draft = planOf({ event: 'pull_request', headRef: 'fix/a', draft: true, files: [file] })
+  assert.ok(!draft.jobs.includes('audio-native'))
+  // Not for another crate, the lockfile or the extension that uses it; not for its Markdown.
+  for (const other of [
+    'packages/agent-rust/src/lib.rs',
+    'apps/vscode/src/extension.ts',
+    'pnpm-lock.yaml',
+    '.github/workflows/ci.yml',
+    'packages/agent-audio-native/README.md',
+  ])
+    for (const plan of [light(other), full(other)])
+      assert.ok(!plan.jobs.includes('audio-native'), `${plan.level}: ${other}`)
+  // The job runs what the crate's project names, on Linux.
+  const ci = workflow('ci.yml')
+  const from = ci.indexOf('\n  audio-native:\n')
+  const job = ci.slice(from, ci.indexOf('\n  flutter:\n', from))
+  assert.match(job, /runs-on: ubuntu-latest/)
+  assert.match(
+    job,
+    /rust:format-check rust:licenses rust:check rust:test -p @dudko\.dev\/agent-audio-native/,
+  )
 })
 
 test('guard: the full level never runs less than the light one', () => {
