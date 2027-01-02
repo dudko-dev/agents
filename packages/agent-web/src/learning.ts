@@ -1,5 +1,13 @@
 import { z } from 'zod'
-import type { VirtualFileSystem } from './files/vfs.js'
+import {
+  createTurns,
+  type ToolUndo,
+  type UndoableChange,
+  type UndoMade,
+  type UndoRoom,
+  withUndo,
+} from './agent/task-undo-shared.js'
+import { workspaceOf, type VirtualFileSystem } from './files/vfs.js'
 import { findSecret } from './secrets/scan.js'
 import { postStorageChangeFrom } from './sync/notices.js'
 import { currentTab, type Tab } from './sync/tab.js'
@@ -12,7 +20,7 @@ import {
 } from './skills.js'
 import { defineTool } from './tools/define.js'
 import type { AgentToolSet } from './tools/types.js'
-import { toolRunContextOf } from './tools/wrap.js'
+import { toolRunContextOf, toolUndoOf } from './tools/wrap.js'
 
 // The agent keeps a notebook that outlives a task. The browser sibling of `learning.ts` in
 // @dudko.dev/agent - same names, same guards.
@@ -57,6 +65,12 @@ export interface SkillStore {
    * (`agent.reloadLearnedSkills()`). Absent: the store is this tab's alone.
    */
   readonly dbName?: string
+  /**
+   * `remove` takes away only what `save` wrote, and `save` brings a removed lesson back whole. Only
+   * then can the undo of a task take back a lesson that was new in it, or one it forgot (the built-in
+   * stores need not say it). A store whose `remove` takes a whole folder must not.
+   */
+  readonly removesOnlyWhatItSaved?: boolean
 }
 
 export interface LearningConfig {
@@ -120,6 +134,38 @@ const ORIGIN_FILE = '.origin.json'
  * see and edit lessons in the files panel like any file. A sidecar `.origin.json` says where each
  * came from. Default dir `/skills`.
  */
+/**
+ * A store of files, as undo needs it: a person can put into a lesson's file more than the fields of a
+ * skill show, and none of that may be lost.
+ */
+interface ExactLessons {
+  /** Which folder of which workspace it writes in. */
+  place: () => string
+  /** SKILL.md word for word; undefined: none. */
+  look: (name: string) => Promise<string | undefined>
+}
+
+/**
+ * A lesson's changes and undos take turns (`createTurns`), so an undo writes over no save it did not
+ * see: by its name in the folder a shipped file store writes in, else in the store object. Lessons
+ * of two places never wait for each other.
+ */
+const inLessonTurn = createTurns()
+const plainStores = new WeakMap<SkillStore, number>()
+let plainCount = 0
+const placeOf = (store: SkillStore): string => {
+  const folder = exactStores.get(store)?.place()
+  if (folder !== undefined) return folder
+  let own = plainStores.get(store)
+  if (own === undefined) plainStores.set(store, (own = ++plainCount))
+  return String(own)
+}
+
+const exactStores = new WeakMap<SkillStore, ExactLessons>()
+
+const markdownOf = (skill: Skill): string =>
+  `---\nname: ${skill.name}\ndescription: ${JSON.stringify(skill.description)}\n---\n\n${skill.content.trim()}\n`
+
 export class VfsSkillStore implements SkillStore {
   private readonly vfs: VirtualFileSystem
   private readonly dir: string
@@ -129,6 +175,10 @@ export class VfsSkillStore implements SkillStore {
     this.vfs = vfs
     this.dir = dir.replace(/(?<!\/)\/+$/, '') || '/skills'
     this.tab = currentTab()
+    exactStores.set(this, {
+      place: () => JSON.stringify([workspaceOf(this.vfs).id, this.dir]),
+      look: async (name) => (await this.vfs.read(`${this.dir}/${name}/SKILL.md`))?.content,
+    })
   }
 
   /** The file system's database (undefined in memory): where its `skills` notices go out. */
@@ -167,7 +217,7 @@ export class VfsSkillStore implements SkillStore {
   async save(skill: Skill): Promise<void> {
     if (!SKILL_NAME_RE.test(skill.name)) throw new Error(`invalid skill name "${skill.name}"`)
     const folder = `${this.dir}/${skill.name}`
-    const markdown = `---\nname: ${skill.name}\ndescription: ${JSON.stringify(skill.description)}\n---\n\n${skill.content.trim()}\n`
+    const markdown = markdownOf(skill)
     await this.vfs.write(`${folder}/SKILL.md`, markdown, { mimeType: 'text/markdown' })
     if (skill.origin) {
       await this.vfs.write(`${folder}/${ORIGIN_FILE}`, JSON.stringify(skill.origin, null, 2), {
@@ -222,7 +272,7 @@ export const createLearning = async (
   skills: Skill[],
   warn: (message: string) => void,
 ): Promise<Learning> => {
-  const store = cfg.store ?? new MemorySkillStore()
+  const store: SkillStore = cfg.store ?? new MemorySkillStore()
   const maxSkills = Math.max(1, cfg.maxSkills ?? DEFAULT_MAX_LEARNED_SKILLS)
   const maxChars = Math.max(MIN_INSTRUCTIONS_CHARS, cfg.maxSkillChars ?? DEFAULT_MAX_SKILL_CHARS)
 
@@ -243,6 +293,134 @@ export const createLearning = async (
       skills.push(skill)
     } catch (err) {
       warn(`[learning] a stored lesson was skipped: ${(err as Error).message}`)
+    }
+  }
+
+  /** Is the stored lesson that one? A store that keeps no origin is judged by what it does keep. */
+  const same = (stored: Skill | undefined, b: Skill | undefined): boolean => {
+    if (!stored || !b) return stored === b
+    const a = lessonOf(stored)
+    return (
+      a.description === b.description &&
+      a.content.trim() === b.content.trim() &&
+      // Of a folder store SKILL.md is looked at itself; the other files stay where they are.
+      (exactStores.has(store) || JSON.stringify(a.files ?? []) === JSON.stringify(b.files ?? [])) &&
+      (!stored.origin ||
+        (a.origin?.at === b.origin?.at &&
+          a.origin?.revision === b.origin?.revision &&
+          a.origin?.runId === b.origin?.runId))
+    )
+  }
+  const inTurn = <T>(
+    name: string,
+    fn: () => Promise<T>,
+    journaled: boolean,
+    signal?: AbortSignal,
+  ): Promise<T> => inLessonTurn(`${placeOf(store)}\n${name}`, fn, journaled, signal)
+  const storedAs = async (name: string): Promise<Skill | undefined> =>
+    (await store.list()).find((s) => s.name === name)
+  /** Is this what the task's change left? A store may keep a lesson's files through a save, or not. */
+  const left = (
+    now: Skill | undefined,
+    before: Skill | undefined,
+    after: Skill | undefined,
+  ): boolean =>
+    same(now, after) || (!!after && !!before?.files && same(now, { ...after, files: before.files }))
+
+  /**
+   * Whether what is there can be put back word for word: not when a person added their own lines to
+   * the lesson's file. Of a store that shows only a skill's fields, those are all there is.
+   */
+  const restorable = async (
+    name: string,
+    before: Skill | undefined,
+    forgetting: boolean,
+  ): Promise<boolean> => {
+    const exact = exactStores.get(store)
+    if (!exact) {
+      // A new lesson goes back by `remove`, a forgotten one by `save`: what another's `remove`
+      // takes with it cannot be known.
+      return (
+        (!!before && !forgetting) ||
+        store.removesOnlyWhatItSaved === true ||
+        store.constructor === MemorySkillStore
+      )
+    }
+    try {
+      return (await exact.look(name)) === (before ? markdownOf(before) : undefined)
+    } catch {
+      return false
+    }
+  }
+
+  /** The way back of a lesson about to be written (`after`) or forgotten. */
+  const wayBack = (before: Skill | undefined, after: Skill | undefined): UndoableChange => {
+    const { name, content } = (after ?? before) as Skill
+    return {
+      kind: 'lesson',
+      name,
+      size: content.length + (after && before ? before.content.length : 0),
+      // A new lesson is forgotten again; another is saved as it was.
+      inverse: before ? SAVE_SKILL_TOOL : FORGET_SKILL_TOOL,
+      undo: (gaveUp) =>
+        inTurn(
+          name,
+          async () => {
+            const now = await storedAs(name)
+            if (!left(now, before, after)) return same(now, before) ? 'already' : 'changed'
+            const exact = exactStores.get(store)
+            if (exact && (await exact.look(name)) !== (after ? markdownOf(after) : undefined)) {
+              return 'changed'
+            }
+            if (before) await store.save(before)
+            else await store.remove(name)
+            // Looked up after the write: the list may have changed while the store worked.
+            const at = skills.findIndex((s) => s.name === name && s.origin?.kind === 'learned')
+            if (at >= 0) skills.splice(at, 1, ...(before ? [before] : []))
+            else if (before) skills.push(before)
+            return 'undone'
+          },
+          true,
+          gaveUp,
+        ),
+    }
+  }
+
+  /**
+   * Tell the undo journal of a lesson about to be written (`after`) or forgotten. The version before
+   * is read from the store now: another tab or agent may have written it since this one last read.
+   * Returns what to call once the store has answered: it did the change, it says it did not, or it
+   * failed.
+   */
+  const tellUndo = async (
+    undo: ToolUndo | undefined,
+    name: string,
+    after: Skill | undefined,
+  ): Promise<(how: 'done' | 'not-done' | 'failed') => Promise<void>> => {
+    const nothing = async (): Promise<void> => {}
+    if (!undo) return nothing
+    let before: Skill | undefined
+    let exactly = false
+    try {
+      const stored = await storedAs(name)
+      before = stored && lessonOf(stored)
+      if (!before && !after) return nothing
+      exactly = await restorable(name, before, !after)
+    } catch {
+      // No version to go back to.
+    }
+    const record = undo.record(exactly ? wayBack(before, after) : { kind: 'lesson', name })
+    return async (how) => {
+      if (how !== 'failed') return record.settle(how === 'done' ? 'made' : 'not-made')
+      if (!exactly) return record.settle('unknown')
+      // By what the store holds now: what it held, the change, else not known.
+      // A removal that failed is never taken as made: a lesson that is gone is not brought back.
+      const came = await storedAs(name).then(
+        (now): UndoMade =>
+          same(now, before) ? 'not-made' : after && left(now, before, after) ? 'made' : 'unknown',
+        (): UndoMade => 'unknown',
+      )
+      record.settle(came)
     }
   }
 
@@ -334,10 +512,23 @@ export const createLearning = async (
         ...(fetched.length ? { fetched } : {}),
       },
     })
-    await store.save(skill)
-    const at = skills.findIndex((s) => s.name === name)
-    if (at >= 0) skills[at] = skill
-    else skills.push(skill)
+    const undo = toolUndoOf(options)
+    // What was there before is read, and the lesson written, in its turn.
+    const write = async (): Promise<void> => {
+      const came = await tellUndo(undo, name, skill)
+      try {
+        await store.save(skill)
+      } catch (err) {
+        await came('failed')
+        throw err
+      }
+      await came('done')
+      const at = skills.findIndex((s) => s.name === name)
+      if (at >= 0) skills[at] = skill
+      else skills.push(skill)
+    }
+    const signal = (options as { abortSignal?: AbortSignal } | undefined)?.abortSignal
+    await inTurn(name, write, !!undo, signal)
     run?.emit({
       type: 'skill.learned',
       name,
@@ -349,11 +540,28 @@ export const createLearning = async (
     return { saved: true, name, update: Boolean(existing) }
   }
 
-  const forget: Learning['forget'] = async (rawName, emit) => {
+  const forget = async (
+    rawName: string,
+    emit?: (event: { type: 'skill.forgotten'; name: string }) => void,
+    undo?: ToolUndo,
+    signal?: AbortSignal,
+  ): Promise<boolean> => {
     const at = skills.findIndex((s) => s.name === rawName && s.origin?.kind === 'learned')
     if (at < 0) return false
-    await store.remove(rawName)
-    skills.splice(at, 1)
+    const remove = async (): Promise<void> => {
+      const came = await tellUndo(undo, rawName, undefined)
+      try {
+        // `false`: it was not there to remove - whoever removed it, that is not this change.
+        await came((await store.remove(rawName)) === false ? 'not-done' : 'done')
+      } catch (err) {
+        await came('failed')
+        throw err
+      }
+      // Looked up again: the list may have changed while the store worked.
+      const now = skills.findIndex((s) => s.name === rawName && s.origin?.kind === 'learned')
+      if (now >= 0) skills.splice(now, 1)
+    }
+    await inTurn(rawName, remove, !!undo, signal)
     emit?.({ type: 'skill.forgotten', name: rawName })
     return true
   }
@@ -393,7 +601,9 @@ export const createLearning = async (
       inputSchema: z.object({ name: z.string().describe('The name of your own skill') }),
       promptHint: '{ name: string }',
       execute: async ({ name }: { name: string }, options: unknown) => {
-        if (!(await forget(name, toolRunContextOf(options)?.emit))) {
+        const { abortSignal } = (options ?? {}) as { abortSignal?: AbortSignal }
+        const emit = toolRunContextOf(options)?.emit
+        if (!(await forget(name, emit, toolUndoOf(options), abortSignal))) {
           throw new Error(
             `there is no lesson of yours named "${name}" (yours: ${
               learned()
@@ -407,5 +617,26 @@ export const createLearning = async (
     }),
   }
 
-  return { tools, learned, forget, reload }
+  /** Could a change of the lesson of that name be undone as things are? */
+  const takesUndo = async (name: string, forgetting: boolean, room: UndoRoom): Promise<boolean> => {
+    let before: Skill | undefined
+    try {
+      const stored = await storedAs(name)
+      before = stored && lessonOf(stored)
+    } catch {
+      return false
+    }
+    if (!(await restorable(name, before, forgetting))) return false
+    const inverse = before ? SAVE_SKILL_TOOL : FORGET_SKILL_TOOL
+    // A lesson is capped (`maxSkillChars`): room for two of them is room for the change.
+    return room.fits(2 * maxChars, { kind: 'lesson', name, inverse })
+  }
+  withUndo(tools[SAVE_SKILL_TOOL], (input, room) =>
+    takesUndo(normalizeSkillName((input as Partial<SaveSkillInput>).name ?? '') ?? '', false, room),
+  )
+  withUndo(tools[FORGET_SKILL_TOOL], (input, room) =>
+    takesUndo(String((input as { name?: unknown }).name ?? ''), true, room),
+  )
+
+  return { tools, learned, forget: (name, emit) => forget(name, emit), reload }
 }

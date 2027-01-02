@@ -22,6 +22,7 @@ import {
 } from './journal.ts'
 import { siteConsentOf, type SiteConsent, type SiteVerdict } from './site-consent.ts'
 import { personTurn, readForeign } from './person-turn.ts'
+import { type ToolUndo, type ToolUndoCall, undoCheckOf } from './task-undo-shared.ts'
 import { beginWrite, recordWrite, replayOutput, replayedWrite, toolCallKey } from './tiers.ts'
 import type { ISiteCallOptions } from './web-fetch.ts'
 
@@ -34,6 +35,10 @@ export interface IToolWrapDeps {
   // The input as a request shows it (inputSanitizer; idempotent): for a parked item.
   sanitize?: (name: string, input: unknown) => Promise<unknown>
 }
+
+/** Where a tool marked with `withUndo` records its changes; undefined when nothing is kept. */
+export const toolUndoOf = (options: unknown): ToolUndo | undefined =>
+  (options as { taskUndo?: ToolUndo } | undefined)?.taskUndo
 
 const WRAPPED = Symbol.for('@dudko.dev/agent:wrapped-tool')
 
@@ -126,17 +131,24 @@ export const wrapTool = (
   const readsOf = (input: unknown): boolean => perCall?.(input).readOnly ?? readOnly
   const inner = tool.execute as
     ((input: unknown, options: ToolExecutionOptions<unknown>) => unknown) | undefined
-  // The budget, then the consent: resolves to the options the call runs with.
+  const undoCheck = undoCheckOf(tool)
+  // The budget, then the consent, and then the call's place in the undo journal of the run's task:
+  // resolves to the options the call runs with, and to where it records what it changes.
   const before = async (
     input: unknown,
     options: ToolExecutionOptions<unknown>,
     asked?: { ask: boolean; summary?: string; shown?: string },
     approvedByPerson?: (earlier?: { card: string | undefined }) => void,
-  ): Promise<ToolExecutionOptions<unknown>> => {
+  ): Promise<{ asRun: ToolExecutionOptions<unknown>; kept: ToolUndoCall | undefined }> => {
     const release = builtIn ? () => {} : reserveToolCall(deps.maxToolCalls)
     try {
       const own = perCall?.(input)
       const reads = own?.readOnly ?? readOnly
+      // A helper's and a node's run has no control of its own: its calls belong to the task that
+      // started it, through the scope it was made in.
+      const store = runContext.getStore()
+      const journal =
+        reads || builtIn ? undefined : (store?.control ?? store?.state?.spawn?.control)?.undo
       const askSite = (consent: SiteConsent, asked: unknown) =>
         deps.approval.askSite(name, consent, asked, {
           readOnly: reads,
@@ -144,8 +156,9 @@ export const wrapTool = (
           ...(options?.toolCallId ? { toolCallId: options.toolCallId } : {}),
         })
       const site = sites ? await askSite(sites, input) : undefined
+      let undoable: true | undefined
       if (!site?.covered) {
-        await deps.approval.gate(name, input, {
+        ;({ undoable } = await deps.approval.gate(name, input, {
           readOnly: reads,
           builtIn,
           ...(own?.grant !== undefined ? { grant: own.grant } : {}),
@@ -158,23 +171,38 @@ export const wrapTool = (
           ...(asked?.ask ? { everyTime: true } : {}),
           ...(approvedByPerson ? { approvedByPerson } : {}),
           ...(asked?.shown !== undefined ? { card: asked.shown } : {}),
-        })
+          // A way back that takes a tool the rules refuse is none.
+          ...(journal && undoCheck
+            ? {
+                canUndo: () =>
+                  undoCheck(input, {
+                    fits: (size, of) => journal.fits(size, of, deps.approval.denies),
+                  }),
+              }
+            : {}),
+        }))
       }
-      if (!sites) {
-        return options
+      let asRun = options
+      if (sites) {
+        const forSite: ISiteCallOptions = {
+          ...(site?.verdict ? { egressSite: site.verdict } : {}),
+          // A redirect to another site off the list: the same question, about that one.
+          egressAsk: async (hop): Promise<SiteVerdict | undefined> =>
+            (await askSite(hop, input)).verdict,
+        }
+        asRun = { ...options, ...forSite }
       }
-      const forSite: ISiteCallOptions = {
-        ...(site?.verdict ? { egressSite: site.verdict } : {}),
-        // A redirect to another site off the list: the same question, about that one.
-        egressAsk: async (hop): Promise<SiteVerdict | undefined> =>
-          (await askSite(hop, input)).verdict,
-      }
-      return { ...options, ...forSite }
+      return { asRun, kept: journal?.begin(name, undoCheck !== undefined, undoable) }
     } catch (err) {
       release()
       throw err
     }
   }
+  // The call's options, with where it records its changes (`toolUndoOf`).
+  const withKept = (
+    options: ToolExecutionOptions<unknown>,
+    kept: ToolUndoCall | undefined,
+  ): ToolExecutionOptions<unknown> => (kept ? { ...options, taskUndo: kept } : options) as never
   // The writes of the step in flight (undefined outside a step, and then nothing below does
   // anything). A read-only or built-in tool is never held back or recorded.
   const writes = (input: unknown) =>
@@ -241,17 +269,21 @@ export const wrapTool = (
                 if (earlier) {
                   return replayOutput(earlier.output)
                 }
-                const asRun = await before(input, options)
+                const { asRun, kept } = await before(input, options)
                 const settle = beginWrite(step, name, input)
                 let last: unknown
                 let over = false
                 try {
-                  for await (const value of inner(input, asRun) as AsyncIterable<unknown>) {
+                  for await (const value of inner(
+                    input,
+                    withKept(asRun, kept),
+                  ) as AsyncIterable<unknown>) {
                     last = value
                     values.push(value)
                   }
                   over = true
                 } finally {
+                  kept?.end(over && !isDeferredResult(last) ? 'done' : 'failed')
                   settle(
                     over && !isDeferredResult(last) ? { output: last } : undefined,
                     !over && options?.abortSignal?.aborted,
@@ -273,12 +305,15 @@ export const wrapTool = (
             yield replayOutput(earlier.output)
             return
           }
-          const asRun = await before(input, options)
+          const { asRun, kept } = await before(input, options)
           const settle = beginWrite(step, name, input)
           let last: unknown
           let over = false
           try {
-            for await (const value of inner(input, asRun) as AsyncIterable<unknown>) {
+            for await (const value of inner(
+              input,
+              withKept(asRun, kept),
+            ) as AsyncIterable<unknown>) {
               if (isDeferredResult(value)) {
                 throw new DeferRefusedError(name)
               }
@@ -287,6 +322,7 @@ export const wrapTool = (
             }
             over = true
           } finally {
+            kept?.end(over ? 'done' : 'failed')
             settle(over ? { output: last } : undefined, !over && options?.abortSignal?.aborted)
           }
         }
@@ -305,7 +341,7 @@ export const wrapTool = (
             }
             let byPerson = false
             let shown = asked?.shown
-            const asRun = await before(
+            const { asRun, kept } = await before(
               input,
               options,
               asked,
@@ -322,17 +358,20 @@ export const wrapTool = (
             const settle = beginWrite(step, name, input)
             let output: unknown
             try {
+              const mine = withKept(asRun, kept)
               // Told to a tool with a preflight only: it may hold the person to their yes.
               output = await inner(
                 input,
                 byPerson && shown !== undefined
-                  ? ({ ...asRun, approvedByPerson: shown } as typeof asRun)
-                  : asRun,
+                  ? ({ ...mine, approvedByPerson: shown } as typeof mine)
+                  : mine,
               )
             } catch (err) {
+              kept?.end('failed')
               settle(undefined, options?.abortSignal?.aborted)
               throw err
             }
+            kept?.end(isDeferredResult(output) ? 'failed' : 'done')
             settle(isDeferredResult(output) ? undefined : { output })
             return output
           }

@@ -1,6 +1,7 @@
 import { copyPageContext, type PageContext } from '../page-context-shared.js'
 import type { AgentEvent } from '../events.js'
 import type { SharedRunBudget } from '../limits.js'
+import type { TaskUndoJournal } from './task-undo-shared.js'
 
 /**
  * Steering a run that is already going.
@@ -103,6 +104,8 @@ export interface RunControlPort {
   peek(): readonly QueuedMessage[]
   /** The budget the run shares with others (a task board's), checked with its own limits. */
   budget?: SharedRunBudget
+  /** The journal of the task the run is (a task board's with `undo`): its helpers write to it too. */
+  undo?: TaskUndoJournal
   /** A subagent started under this run; returns what unregisters it. */
   registerSubagent(info: SubagentInfo, stop: () => void): () => void
   /** `send`, for a message another tab sent (the session relay): marked as such on its events. */

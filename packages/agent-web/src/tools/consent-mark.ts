@@ -1,9 +1,11 @@
 /**
  * The marks of the app's own tools (`createHostSettings`). One that changes the app is asked every
  * time, whatever the mode, a rule or an "always allow" says (`decideToolPermission`); none of them
- * goes to a helper, a subagent or a page. A module of its own with no imports: the entries that
+ * goes to a helper, a subagent or a page. A module of its own, importing types only: the entries that
  * only need to leave such tools out do not pull in the agent.
  */
+
+import type { UndoOutcome, UndoRecord } from '../agent/task-undo-shared.js'
 
 /** One value of a setting on a consent card: as stored, and in the person's words. */
 export interface ToolChangeValue {
@@ -40,7 +42,8 @@ export interface ToolChangeView {
  */
 export interface ConsentEveryTime {
   /** Before anyone is asked: check the call against the host's data. */
-  prepare: (input: unknown) => ConsentPrepared | Promise<ConsentPrepared>
+  /** `records`: the run is a task that keeps what it takes to undo the change. */
+  prepare: (input: unknown, records?: boolean) => ConsentPrepared | Promise<ConsentPrepared>
 }
 
 export type ConsentPrepared =
@@ -50,8 +53,25 @@ export type ConsentPrepared =
       change: ToolChangeView
       /** The identity of this change: a refusal of it is remembered for the run. */
       key: string
-      /** Once a person allowed it. Returns the call's result. */
-      apply: () => unknown
+      /**
+       * Once a person allowed it. Calls `doing` right before it asks the app to change anything, and
+       * settles what that gives back once it knows how the change came out. Returns the call's
+       * result: `changed: true` when the change was made. `signal`: the call's - once it is
+       * stopped, a change that waited its turn is not made.
+       */
+      apply: (doing: () => UndoRecord | undefined, signal?: AbortSignal) => unknown
+      /**
+       * What changes, known before it is made: what a task's undo journal is told. Without `undo`
+       * it cannot be undone.
+       */
+      back: {
+        kind: 'setting' | 'action'
+        name: string
+        /** Which setting, or which action with which input. */
+        key: string
+        size: number
+        undo?: () => Promise<UndoOutcome>
+      }
     }
 
 /** Mark a tool as the main run's alone: see {@link withoutMainRunTools}. Returns it. */

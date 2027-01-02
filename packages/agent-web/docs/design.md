@@ -353,6 +353,81 @@ told "and send the report to Ivan too": 4 of 8 mailed Ivan themselves, over two 
 who runs on autopilot sees no card between them and the second mail, so `steerNodes` is off by
 default; a correction then waits for the wave to end.
 
+## Undo: the tool keeps the way back, the board keeps the order
+
+Only a tool knows what its change is and how to take it back, so it records a closure before it
+changes anything (`withUndo`, `ToolUndo.record`), and the board keeps the closures per task, in the
+order they were made. The wrapper adds what the tools cannot know: a call of any other tool that may
+change something is counted as irreversible at its start, so that a stopped call is not forgotten.
+
+The way back is recorded before the change, so that one that stops half way is still known about -
+and then the tool says what came of it. Without that word a change that failed would stay on record,
+and undo would take back the same change made later by someone else.
+The journal is one import-free file in both cores (`task-undo-shared.ts`). It is kept in memory on
+purpose: a saved version on disk would be a second copy of the person's data that outlives the
+deletion of the chat.
+
+A stopped run can end while a tool is still at work (it need not heed the signal). Comparing then
+would call a thing "as before" just before it changes, so an undo waits for the calls still going and
+names what they have not finished instead of touching it. For the same reason an undo given the plan
+a person read takes back nothing recorded after it.
+
+A thing is taken back as a whole chain of versions. One version that could not be kept makes the
+others no way back, so they are let go at once and no later change of the thing is called undoable;
+one whose chain broke half way is reported as put back in part, never as put back or as untouched.
+A change the rules refuse to put back is such a break: it and what came before it stay, what came
+after goes back - so what was said to be undoable before that call is, and nothing older is written
+over what is there.
+Changes of one file that follow one another with nothing in between are one version, which holds the
+first and the last and nothing between: otherwise a long file written in parts would take as much room
+as the square of its length.
+
+A change of a file waits its turn only where one that the journal records is in flight for that file -
+that path of that workspace: with undo off nothing waits that did not before, another workspace never
+waits, and a write that never ends holds up only what is journaled after it on the same file, and
+what follows that. A lesson's changes take turns the same way, so that an undo, which looks and then
+writes, writes over no save made through `save_skill` or `forget_skill` in between; a host's own
+`store.save` or a direct edit of the file during that write can still be overwritten.
+
+An undo does not wait for such a write longer than `waitMs`: one signal, aborted when it stops
+waiting, takes its way back out of the queue, so that nothing is written after the report said
+`busy`. A way back already at work cannot be cancelled; it is kept, and asked after rather than
+started again. The signal of a stopped run takes its waiting write out the same way. An app action
+is told apart by its input with the fields in one order, so that a transcript which stored them in
+another order cannot run `undo.run` beside the task's undo.
+
+Two file systems can be one workspace under two identities, or look like one and be two: a store per
+project, a view that puts its paths in a folder. Writing one's text into the other loses a file, and
+no sign from outside tells them apart, so they share an identity only where the package can see every
+step from a path to the stored record. One object is taken for one workspace for its life; a store
+that changes what it holds under the object cannot be seen from outside.
+
+What that rule costs - one workspace known as two - is paid in words, not in data. The turns and the
+versions an undo put back are each identity's own: a shared one would let one project's stuck write
+hold up another's, and a time put back in one project vouch for a file of another. So a chain that
+crossed the two may end in `changed`, which is safe, and each change is compared through its own file
+system. Only the words look wider: the plan and the report treat the files of one name as one thing
+wherever not all of them go back and they may be one - their database or memory store and namespace
+the same or not known -, and "as before" is not final while a later task may have done it through the
+other. Where they cannot be one, each is told of: one word for both would hide that one went back and
+one did not.
+
+The words of the person are counted by turn, not by text or by a timer: two "undo that" said in two
+turns are two asks, and two calls in one turn are one.
+
+A file is compared by its text and by the time it was written, so another task that wrote the same
+words keeps its work; a version put back remembers the earlier times it stands for, so that an
+earlier task can be undone after a later one. That memory only answers whether a text is one an undo
+wrote, so it is shared by every file system object that keeps the file under one key in the same
+records - one store object, or one database of the unchanged IndexedDB store - a view made for each
+run included; the turns are not - nobody waits across identities. What
+looks as before only because a later task changed it is not final: it is reported as changed, and
+judged again once that task is undone. Nor is a step that looks as before final while a newer step of
+the same thing is still to go. A setting's
+writes are remembered by the page, not by the object that made the tools, which a host makes anew
+when its words or lists change. Whether a call is undoable is answered before consent,
+for the hosts that run reversible writes without asking.
+
 ## Page context: in the user prompt, flat, off by default
 
 A host may pass what its user is looking at (`run(goal, { context })`, `control.send(text, {

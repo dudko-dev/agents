@@ -1578,6 +1578,58 @@ A task's answer is given in full up to `maxResultChars`, and the error of a fail
 characters: they are what the person asked for, and may hold private data. Whoever runs the fast
 model sees them.
 
+## Undoing a task
+
+`createTaskBoard({ undo })` and the dispatcher's `task_undo` change things, on the word of a person
+that reaches a model which may also have heard other people, and read text of a third party. What
+holds:
+
+- **Only the person's words of this turn** start it: the host gives them (`said`, with which turn
+  it is), and a closed question about them alone is judged. A task's answer, a page or a file can
+  make the model call `task_undo`, and the call is refused. A yes about words the person has gone
+  beyond while it was judged is dropped. The host's part matters: `said` must
+  return nothing for words that are not the person's. The titles the judge is shown were written by the model: it is
+  told that nothing in them is a word of the person.
+- **One turn, one task**: the words of one turn take back no second task, unless they ask for
+  several. A model can still pick the wrong task for them.
+- **Only the task's own changes**, in reverse order. A file is its workspace and its path: a version of
+  one file system is never written into another - two are taken for one workspace only where that is
+  certain (the package's own way to one store object, or to one database). One object must stay one
+  workspace for its life: a store of the host's that switches projects under it cannot be told apart,
+  and an undo would write one's text into the other. A thing changed since - by the person, or by
+  another task, even with the same text - is left as it is and reported. So is a thing a call is
+  still changing, one written after the card was read, and one with a version that could not be kept.
+  A thing put back only in part is said to be. Of an app action only the latest run is taken back, and
+  one whose effect was there before the task is not offered at all. A person's own save in the very instant a file is put
+  back can be lost: the file system has no compare-and-swap.
+- **A change that failed is not the task's.** What a write, a deletion or an app action did not do is
+  not put back; where that is not known, it is reported and nothing is touched - so the same thing
+  done afterwards by the person stays theirs. A card's own Undo counts as taking a write back only
+  when it wrote.
+- **It is a change like another**: the chat's mode and rules apply, with a card where they ask -
+  including the rules for the tool whose kind of change putting back makes (a file the task created
+  is deleted only where `fs_delete` may be). What a rule refuses stays, and so do the earlier changes
+  of the same thing - going further back would go through it; later ones go back, and the card and
+  the report say that the thing goes back only in part. A setting or an
+  action of the app always asks. A host that calls `board.undo` itself passes its rules to it
+  (`denies`), and hands the dispatcher its rules (`undo.rules`): an undo does not read the agent's
+  `toolApproval.rules`.
+- **Once an undo began the task can change nothing more**, and a second undo does nothing twice.
+- **Saved versions stay on the device, in memory**: in no event, log, checkpoint, model request or
+  report, limited in size, number and time, and gone with `forgetUndo` - call it when a chat is
+  deleted, and without an id when the board is discarded, to let them go at once (a board that
+  nothing holds takes them with it).
+- **Said before, not after**: a call is announced as undoable only when the earlier version fits and
+  can be restored - not for a thing an earlier version of which was let go, nor where the rules refuse
+  what putting it back takes, nor for a new or forgotten lesson in a store of the host's own that
+  does not say `removesOnlyWhatItSaved`; if it no longer can when the call runs, the call does
+  nothing.
+- **A tool's own word is trusted**: a host tool marked `withUndo` that does not record a change
+  hides it from the report. MCP tools cannot carry the mark.
+
+What it does not do: it takes back nothing that left the device (a mail, a request to a server
+without an `undo`), and after a reload there is nothing to take back with.
+
 ## Host settings: the agent changes its own app
 
 `@dudko.dev/agent-web/host-settings` (`createHostSettings`) lets a model change the app it runs
