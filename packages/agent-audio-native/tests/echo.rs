@@ -1,0 +1,212 @@
+//! The echo canceller on a known signal: speech-like sound on the loudspeaker, the same sound
+//! coming back through the microphone late, quieter and through a small room - and nobody
+//! speaking. What is left of it after the canceller is the number this file is for.
+//!
+//! `cargo test --no-default-features --test echo -- --nocapture` prints the table.
+
+use dudko_agent_audio::dsp::{EchoProcessor, FRAME, ProcessorOptions};
+
+const RATE: f64 = 16_000.0;
+
+/// A small deterministic generator (no crate for it).
+struct Noise(u64);
+impl Noise {
+    fn next(&mut self) -> f64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0
+    }
+}
+
+/// Something like a voice: a pitch that wanders, its harmonics through moving formants, in
+/// syllables with pauses between phrases, and some breath.
+fn voice(seconds: f64, seed: u64) -> Vec<f64> {
+    let mut noise = Noise(seed);
+    let n = (seconds * RATE) as usize;
+    let mut out = Vec::with_capacity(n);
+    let (mut phase, mut pitch, mut env) = (0.0f64, 120.0 + (seed % 60) as f64, 0.0f64);
+    let mut syllable_left = 0usize;
+    let mut target = 0.0;
+    let mut formant = 700.0;
+    for i in 0..n {
+        if syllable_left == 0 {
+            // A syllable of 120-300 ms, one in five a pause.
+            syllable_left = ((0.12 + 0.18 * (noise.next() * 0.5 + 0.5)) * RATE) as usize;
+            target = if noise.next() > 0.6 {
+                0.0
+            } else {
+                0.4 + 0.6 * (noise.next() * 0.5 + 0.5)
+            };
+            formant = 400.0 + 1800.0 * (noise.next() * 0.5 + 0.5);
+            pitch *= 1.0 + 0.08 * noise.next();
+            pitch = pitch.clamp(90.0, 260.0);
+        }
+        syllable_left -= 1;
+        env += (target - env) * 0.002;
+        phase += pitch / RATE;
+        let mut sample = 0.0;
+        for h in 1..=24 {
+            let hz = pitch * h as f64;
+            if hz > 7000.0 {
+                break;
+            }
+            // A formant's bell and the voice's own slope.
+            let bell = (-((hz - formant) / 500.0).powi(2)).exp()
+                + 0.5 * (-((hz - 2600.0) / 700.0).powi(2)).exp();
+            sample += (std::f64::consts::TAU * phase * h as f64).sin() * (0.15 + bell) / h as f64;
+        }
+        sample += 0.05 * noise.next();
+        out.push(sample * env * 0.35);
+        let _ = i;
+    }
+    out
+}
+
+/// The room between loudspeaker and microphone: the direct sound and a few reflections.
+fn room(signal: &[f64], delay_ms: usize, gain: f64) -> Vec<f64> {
+    let delay = delay_ms * 16;
+    let taps = [
+        (0usize, 1.0),
+        (37, 0.45),
+        (91, -0.3),
+        (173, 0.2),
+        (420, 0.12),
+        (811, -0.07),
+    ];
+    let mut out = vec![0.0; signal.len()];
+    for (offset, weight) in taps {
+        let shift = delay + offset;
+        for i in shift..signal.len() {
+            out[i] += signal[i - shift] * weight * gain;
+        }
+    }
+    out
+}
+
+fn to_i16(x: f64) -> i16 {
+    (x * 32767.0).clamp(-32768.0, 32767.0) as i16
+}
+
+fn db(power: f64) -> f64 {
+    10.0 * (power + 1e-12).log10()
+}
+
+struct Outcome {
+    /// How much quieter the echo is after the canceller than before it, over the last third (dB).
+    attenuation_db: f64,
+    found_ms: Option<usize>,
+}
+
+/// Run `far` through the loudspeaker and `mic` (its echo, with or without somebody speaking)
+/// through the canceller; the attenuation is measured on `echo` alone where `near` is silent.
+fn run(far: &[f64], mic: &[f64], options: ProcessorOptions) -> (Vec<i16>, Option<usize>) {
+    let mut processor = EchoProcessor::new(options);
+    let mut out = Vec::with_capacity(mic.len());
+    for (reference, capture) in far
+        .as_chunks::<FRAME>()
+        .0
+        .iter()
+        .zip(mic.as_chunks::<FRAME>().0)
+    {
+        let reference: [i16; FRAME] = std::array::from_fn(|i| to_i16(reference[i]));
+        let capture: [i16; FRAME] = std::array::from_fn(|i| to_i16(capture[i]));
+        let mut frame = [0i16; FRAME];
+        processor.process(&reference, &capture, &mut frame);
+        out.extend_from_slice(&frame);
+    }
+    (out, processor.delay_ms())
+}
+
+fn power_i16(x: &[i16]) -> f64 {
+    x.iter()
+        .map(|s| (f64::from(*s) / 32768.0).powi(2))
+        .sum::<f64>()
+        / x.len() as f64
+}
+
+fn power(x: &[f64]) -> f64 {
+    x.iter().map(|s| s * s).sum::<f64>() / x.len() as f64
+}
+
+fn echo_only(delay_ms: usize, options: ProcessorOptions) -> Outcome {
+    let far = voice(30.0, 7);
+    let echo = room(&far, delay_ms, 0.5);
+    let (out, found_ms) = run(&far, &echo, options);
+    let from = out.len() * 2 / 3;
+    Outcome {
+        attenuation_db: db(power(&echo[from..out.len()])) - db(power_i16(&out[from..])),
+        found_ms,
+    }
+}
+
+const ALONE: ProcessorOptions = ProcessorOptions {
+    echo_cancellation: true,
+    noise_suppression: true,
+    align: false,
+};
+
+#[test]
+fn the_echo_is_taken_out_at_every_delay_a_loudspeaker_has() {
+    println!("delay  canceller alone  with the reference aligned  delay found");
+    for delay in [50, 150, 400, 800, 1200] {
+        let alone = echo_only(delay, ALONE);
+        let aligned = echo_only(delay, ProcessorOptions::default());
+        println!(
+            "{delay:>4} ms  {:>8.1} dB      {:>8.1} dB                {:?}",
+            alone.attenuation_db, aligned.attenuation_db, aligned.found_ms
+        );
+        // What the addon promises, at every delay up to a slow Bluetooth loudspeaker's.
+        assert!(
+            aligned.attenuation_db >= 25.0,
+            "{delay} ms: only {:.1} dB",
+            aligned.attenuation_db
+        );
+        if delay >= 250 {
+            let found = aligned.found_ms.expect("a long delay is found");
+            assert!(found.abs_diff(delay) <= 40, "{delay} ms found as {found}");
+        }
+    }
+}
+
+#[test]
+fn the_canceller_alone_loses_a_late_echo_which_is_why_the_reference_is_aligned() {
+    // The limit as a number: without the alignment an echo 800 ms late passes almost whole.
+    let alone = echo_only(800, ALONE);
+    assert!(
+        alone.attenuation_db < 10.0,
+        "alone it took out {:.1} dB",
+        alone.attenuation_db
+    );
+}
+
+#[test]
+fn somebody_speaking_over_the_echo_is_still_heard() {
+    for delay in [150, 800] {
+        let far = voice(30.0, 7);
+        let near = voice(30.0, 99);
+        let echo = room(&far, delay, 0.5);
+        // They speak in the last third only: the canceller has settled by then.
+        let from = far.len() * 2 / 3;
+        let mic: Vec<f64> = echo
+            .iter()
+            .enumerate()
+            .map(|(i, e)| e + if i >= from { near[i] * 0.8 } else { 0.0 })
+            .collect();
+        let (out, _) = run(&far, &mic, ProcessorOptions::default());
+        let kept = db(power_i16(&out[from..])) - db(power(&near[from..]) * 0.64);
+        println!("{delay} ms: the voice over the echo comes through at {kept:.1} dB of itself");
+        assert!(kept > -8.0, "{delay} ms: the near voice lost {kept:.1} dB");
+    }
+}
+
+#[test]
+fn with_nothing_playing_a_voice_passes_as_it_is() {
+    let near = voice(10.0, 5);
+    let silence = vec![0.0; near.len()];
+    let (out, found) = run(&silence, &near, ProcessorOptions::default());
+    let from = out.len() / 2;
+    let kept = db(power_i16(&out[from..])) - db(power(&near[from..out.len()]));
+    assert!(kept.abs() < 3.0, "changed by {kept:.1} dB");
+    assert_eq!(found, None);
+}
