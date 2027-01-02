@@ -1,12 +1,8 @@
-# 0.2.1 / 2027-01-02
-
-### :tada: Enhancements
-- Updated dependencies: ajv
-
 # Unreleased
 
 ### :tada: Enhancements
 - `tool.approval-requested` describes `undoable`: the call can be undone, as its run is a task of a board that keeps undo. Absent: take it as one that cannot be
+- Updated dependencies: ajv
 
 # 0.2.0 / 2026-12-31
 
