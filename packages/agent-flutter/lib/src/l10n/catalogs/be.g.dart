@@ -795,6 +795,7 @@ const Map<String, Object> catalogBe = {
   'turns.hintReadingBargeIn': 'Перапыніце голасам — змоўкну',
   'turns.hintReadingStop': 'Гаворыце, каб спыніць, або націсніце «стоп»',
   'turns.hintReadingFallback': 'Ён пачуў сам сябе. Націсніце «стоп», каб перапыніць',
+  'turns.hintReadingNoVoice': 'Тут голасам яго не спыніць. Націсніце «стоп», каб перапыніць',
   'turns.hintResumed': 'Пачуў «дачытай»',
   'turns.problemTranscribe': 'Не разабраў. Паўтарыце',
   'turns.problemSpeech': 'Не ўдалося прачытаць адказ уголас',

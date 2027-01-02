@@ -713,6 +713,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintReadingBargeIn': 'Snakk for å avbryte',
   'turns.hintReadingStop': 'Snakk videre for å stoppe, eller trykk stopp',
   'turns.hintReadingFallback': 'Den hørte seg selv. Trykk på stopp for å avbryte',
+  'turns.hintReadingNoVoice': 'Stemmen din kan ikke stoppe det her. Trykk stopp for å avbryte',
   'turns.hintResumed': 'Hørte «les ferdig»',
   'turns.problemTranscribe': 'Det fikk jeg ikke med meg. Si det igjen',
   'turns.problemSpeech': 'Svaret kunne ikke leses opp',

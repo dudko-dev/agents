@@ -166,7 +166,7 @@ class VoiceTurnsEchoGateOptions extends EchoGateOptions {
   final void Function() Function(void Function() changed) onDeviceChange;
 }
 
-/// Why [VoiceTurnsBargeIn.auto] is not to be had here.
+/// Why the person's voice is not to stop a reading here, though that was asked for.
 enum VoiceTurnsBargeInUnavailable {
   /// The reading's volume cannot be turned down (Safari on iOS, or a player with none): the echo
   /// of a reading could not be told from a voice.
@@ -175,6 +175,10 @@ enum VoiceTurnsBargeInUnavailable {
   /// There is no reference: no samples of the reading, a player that does not tell where it is
   /// ([TimedSound]), or a detector without speech bands.
   reference,
+
+  /// The host says the person cannot be heard over a reading here ([VoiceTurns.bargeInBlocked]).
+  /// This one holds for [VoiceTurnsBargeIn.confirmed] and [VoiceTurnsBargeIn.instant] too.
+  speaker,
 }
 
 /// The reference in the bands [ms] into a reading, at the volume it is played.
@@ -266,7 +270,7 @@ class VoiceTurnsSnapshot {
   /// reading's echo is waited out, and a moment of quiet.
   final bool settling;
 
-  /// [VoiceTurnsBargeIn.auto] was asked for and behaves as [VoiceTurnsBargeIn.off] here.
+  /// A barge-in was asked for and behaves as [VoiceTurnsBargeIn.off] here.
   final VoiceTurnsBargeInUnavailable? bargeInUnavailable;
 
   /// The last answer's reading stopped before its end (`ChatMessageView.heardUpTo`).
@@ -488,6 +492,7 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     this.bargeInMs = bargeInAfterMs,
     this.bargeInVoicedMs = bargeInAfterVoicedMs,
     this.bargeIn = VoiceTurnsBargeIn.off,
+    this.bargeInBlocked,
     this.echoGate = const VoiceTurnsEchoGateOptions(),
     this.echoTailMs = voiceTurnsEchoTailMs,
     this.fadeOutMs = voiceFadeOutMs,
@@ -517,6 +522,12 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
   final num bargeInMs;
   final num bargeInVoicedMs;
   final VoiceTurnsBargeIn bargeIn;
+
+  /// The host's word that the person cannot be heard over a reading here: its microphone is
+  /// silenced then, or hears the loudspeaker with nothing to take it out. Asked as each reading
+  /// begins: where it says so, that reading is as with [VoiceTurnsBargeIn.off], and the snapshot
+  /// has [VoiceTurnsBargeInUnavailable.speaker].
+  final bool Function()? bargeInBlocked;
   final VoiceTurnsEchoGateOptions echoGate;
   final num echoTailMs;
   final num fadeOutMs;
@@ -539,6 +550,9 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
 
   /// The detector tells the speech bands.
   var _banded = false;
+
+  /// The host says nobody can be heard over this reading ([bargeInBlocked]).
+  var _blocked = false;
 
   /// A reading's samples could not be had.
   var _unreadable = false;
@@ -641,6 +655,7 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
   /// it can be turned down to tell its echo from a voice.
   bool get _gated =>
       bargeIn == VoiceTurnsBargeIn.auto &&
+      !_blocked &&
       !_fellBack &&
       _decodes &&
       _banded &&
@@ -650,12 +665,15 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
 
   /// What the person's voice does to a reading now.
   VoiceTurnsBargeIn get _mode {
+    if (_blocked) return VoiceTurnsBargeIn.off;
     if (bargeIn != VoiceTurnsBargeIn.auto) return bargeIn;
     return _gated ? VoiceTurnsBargeIn.auto : VoiceTurnsBargeIn.off;
   }
 
-  /// Why `auto` is not to be had here.
+  /// Why the person's voice is not to stop a reading here, though that was asked for.
   VoiceTurnsBargeInUnavailable? get _unavailable {
+    if (bargeIn == VoiceTurnsBargeIn.off) return null;
+    if (_blocked) return VoiceTurnsBargeInUnavailable.speaker;
     if (bargeIn != VoiceTurnsBargeIn.auto) return null;
     if (!_decodes || _unreadable || _unbanded || _transport?.timed == false) {
       return VoiceTurnsBargeInUnavailable.reference;
@@ -978,6 +996,7 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
       if (_clean >= echoGateStrikeReadings) _strikes = _clean = 0;
     }
     _struck = false;
+    _blocked = bargeInBlocked?.call() ?? false;
     final closedOver = _mode == VoiceTurnsBargeIn.off;
     // `auto`: nothing said while it sounds is ever taken, whether the microphone is open or not.
     if (_gated) {
@@ -1474,7 +1493,7 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     _opened = Future.value();
     _shut = false;
     _reopenMs = null;
-    _banded = _unbanded = _unreadable = _fellBack = false;
+    _banded = _unbanded = _unreadable = _fellBack = _blocked = false;
     _strikes = _clean = 0;
     _struck = _probing = false;
     _over = _Spoken();
@@ -1693,7 +1712,7 @@ class _Handlers extends VoiceTransportHandlers {
   void onUtteranceStart({required String id, required VoiceSource source, required num agoMs}) {
     t._talking.add(id);
     final tail =
-        t.bargeIn == VoiceTurnsBargeIn.confirmed && t.now() - agoMs < t._soundEnded + t.echoTailMs;
+        t._mode == VoiceTurnsBargeIn.confirmed && t.now() - agoMs < t._soundEnded + t.echoTailMs;
     if (t._reading != null || tail) t._overReading[id] = t._readingText;
     t._problem = null;
     t._approvals?.utteranceStarted(id: id, source: source, at: t.now() - agoMs);
@@ -1731,7 +1750,7 @@ class _Handlers extends VoiceTransportHandlers {
     final interrupting =
         t._status == VoiceTurnsStatus.reading &&
         began != null &&
-        t.bargeIn == VoiceTurnsBargeIn.confirmed;
+        t._mode == VoiceTurnsBargeIn.confirmed;
     if (text.isNotEmpty && t._status != VoiceTurnsStatus.paused) {
       t._heard(text, interrupting);
     } else if (t._status == VoiceTurnsStatus.listening && t._segments.isNotEmpty) {

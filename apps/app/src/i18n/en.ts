@@ -568,9 +568,6 @@ export const en = {
   'talk.bargeInOff': 'Off',
   'talk.bargeInOffHint':
     'The microphone is closed while an answer is read. The stop button ends the reading.',
-  'talk.bargeInAuto': 'Smart',
-  'talk.bargeInAutoHint':
-    'Keep talking for a second or two to stop the reading, then speak once it listens: what you say over the reading is not sent. A single short word may not stop it, and a voice barely louder than the speaker may not stop it at all. With some voices, such as this device’s own, your voice cannot be told from the reading, and the microphone stays closed. Where the reading comes back very late, as over many Bluetooth speakers, your voice does not stop it: use the stop button.',
   'talk.bargeInAlways': 'Always',
   'talk.bargeInAlwaysHint': 'With headphones. On a loudspeaker the assistant hears itself.',
   'talk.tasks': 'Several things at once',

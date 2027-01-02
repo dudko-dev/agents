@@ -565,9 +565,6 @@ const de: Catalog = {
   'talk.bargeInOff': 'Aus',
   'talk.bargeInOffHint':
     'Während eine Antwort vorgelesen wird, ist das Mikrofon aus. Die Stopp-Taste beendet das Vorlesen.',
-  'talk.bargeInAuto': 'Intelligent',
-  'talk.bargeInAutoHint':
-    'Sprechen Sie ein bis zwei Sekunden weiter, um das Vorlesen zu beenden, und sprechen Sie, sobald zugehört wird: Was Sie über das Vorlesen sprechen, wird nicht gesendet. Ein einzelnes kurzes Wort reicht womöglich nicht, und eine Stimme, die kaum lauter als der Lautsprecher ist, beendet es vielleicht gar nicht. Bei manchen Stimmen, etwa denen des Geräts, kann die App Ihre Stimme nicht vom Vorlesen unterscheiden: Dann bleibt das Mikrofon aus. Kommt der Ton des Vorlesens stark verzögert zurück, wie bei vielen Bluetooth-Lautsprechern, beendet Ihre Stimme es nicht: Nutzen Sie die Stopptaste.',
   'talk.bargeInAlways': 'Immer',
   'talk.bargeInAlwaysHint': 'Mit Kopfhörern. Über den Lautsprecher hört der Assistent sich selbst.',
   'talk.tasks': 'Mehreres gleichzeitig',

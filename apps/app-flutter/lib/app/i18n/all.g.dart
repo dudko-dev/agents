@@ -739,8 +739,6 @@ const appWordKeys = <String>[
   'talk.bargeIn',
   'talk.bargeInAlways',
   'talk.bargeInAlwaysHint',
-  'talk.bargeInAuto',
-  'talk.bargeInAutoHint',
   'talk.bargeInOff',
   'talk.bargeInOffHint',
   'talk.change',

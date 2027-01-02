@@ -699,6 +699,7 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
       hintReadingBargeIn: t('turns.hintReadingBargeIn'),
       hintReadingStop: t('turns.hintReadingStop'),
       hintReadingFallback: t('turns.hintReadingFallback'),
+      hintReadingNoVoice: t('turns.hintReadingNoVoice'),
       hintResumed: t('turns.hintResumed'),
       problemTranscribe: t('turns.problemTranscribe'),
       problemSpeech: t('turns.problemSpeech'),

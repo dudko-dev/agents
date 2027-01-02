@@ -564,9 +564,6 @@ const pt: Catalog = {
   'talk.bargeInOff': 'Desligado',
   'talk.bargeInOffHint':
     'O microfone está fechado enquanto uma resposta é lida. O botão parar termina a leitura.',
-  'talk.bargeInAuto': 'Inteligente',
-  'talk.bargeInAutoHint':
-    'Continue a falar um ou dois segundos para parar a leitura e fale quando a aplicação voltar a ouvir: o que disser por cima da leitura não é enviado. Uma única palavra curta pode não bastar, e uma voz pouco mais alta do que o altifalante pode nem sequer a parar. Com algumas vozes, como as do aparelho, não consegue distinguir a sua voz da leitura: o microfone mantém-se então fechado. Quando o som da leitura regressa com muito atraso, como em muitas colunas Bluetooth, a voz não a para: use o botão de parar.',
   'talk.bargeInAlways': 'Sempre',
   'talk.bargeInAlwaysHint':
     'Com auscultadores. Num altifalante, o assistente ouve-se a si próprio.',

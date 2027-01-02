@@ -745,6 +745,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintReadingBargeIn': 'Sayachinaykipaq rimay',
   'turns.hintReadingStop': 'Sayachinaykipaq rimallay, utaq “sayachiy” ñit’iy',
   'turns.hintReadingFallback': 'Kikinta uyarikurqan. Sayachinaykipaq “sayachiy” ñit’iy',
+  'turns.hintReadingNoVoice': 'Kaypiqa kunkaykiwan manam sayachiy atikunchu. Sayachiyta ñit’iy',
   'turns.hintResumed': '“Ñawinchayta tukuy” nisqata uyarirqani',
   'turns.problemTranscribe': 'Mana hap’irqanichu. Kutichispa niy',
   'turns.problemSpeech': 'Kutichiyta mana ñawinchayta atikurqanchu',

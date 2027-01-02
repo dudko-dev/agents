@@ -1440,6 +1440,7 @@
  "turns.hintReadingBargeIn": "Pale pou koupe",
  "turns.hintReadingStop": "Kontinye pale pou kanpe li, oswa peze kanpe",
  "turns.hintReadingFallback": "Li tande pwòp tèt li. Peze kanpe pou koupe",
+ "turns.hintReadingNoVoice": "Vwa w pa ka kanpe l isit la. Peze kanpe pou koupe l",
  "turns.hintResumed": "Mwen tande “fini li”",
  "turns.problemTranscribe": "Mwen pa konprann. Repete l",
  "turns.problemSpeech": "Yo pa t ka li repons lan",

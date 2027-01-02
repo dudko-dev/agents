@@ -562,9 +562,6 @@ const it: Catalog = {
   'talk.bargeInOff': 'Disattivata',
   'talk.bargeInOffHint':
     'Il microfono è chiuso mentre viene letta una risposta. Il pulsante di stop termina la lettura.',
-  'talk.bargeInAuto': 'Intelligente',
-  'talk.bargeInAutoHint':
-    'Continui a parlare per un secondo o due per fermare la lettura e parli quando l’app torna ad ascoltare: quello che dice sopra la lettura non viene inviato. Una sola parola breve può non bastare, e una voce appena più forte dell’altoparlante può non fermarla affatto. Con alcune voci, come quelle del dispositivo, non può distinguere la sua voce dalla lettura: il microfono allora resta chiuso. Quando l’audio della lettura torna con molto ritardo, come con molti altoparlanti Bluetooth, la voce non la ferma: usi il pulsante di arresto.',
   'talk.bargeInAlways': 'Sempre',
   'talk.bargeInAlwaysHint': 'Con le cuffie. Dall’altoparlante l’assistente sente se stesso.',
   'talk.tasks': 'Più cose insieme',

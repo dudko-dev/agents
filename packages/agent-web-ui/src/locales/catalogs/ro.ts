@@ -759,6 +759,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintReadingBargeIn': 'Vorbiți ca să întrerupeți',
   'turns.hintReadingStop': 'Continuați să vorbiți ca să mă opresc sau apăsați stop',
   'turns.hintReadingFallback': 'S-a auzit pe sine. Apăsați oprire ca să întrerupeți',
+  'turns.hintReadingNoVoice': 'Aici vocea nu îl poate opri. Apăsați oprire ca să întrerupeți',
   'turns.hintResumed': 'Am auzit „citește până la capăt”',
   'turns.problemTranscribe': 'Nu am înțeles. Repetați',
   'turns.problemSpeech': 'Răspunsul nu a putut fi citit',

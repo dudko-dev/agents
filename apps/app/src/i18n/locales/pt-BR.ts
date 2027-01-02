@@ -564,9 +564,6 @@ const ptBR: Catalog = {
   'talk.bargeInOff': 'Desligado',
   'talk.bargeInOffHint':
     'O microfone fica fechado enquanto uma resposta é lida. O botão parar encerra a leitura.',
-  'talk.bargeInAuto': 'Inteligente',
-  'talk.bargeInAutoHint':
-    'Continue falando por um ou dois segundos para parar a leitura e fale quando o app voltar a ouvir: o que você disser por cima da leitura não é enviado. Uma única palavra curta pode não bastar, e uma voz pouco mais alta que o alto-falante pode não pará-la de jeito nenhum. Com algumas vozes, como as do aparelho, não consegue distinguir sua voz da leitura: então o microfone continua fechado. Quando o som da leitura volta com muito atraso, como em muitas caixas de som Bluetooth, sua voz não a para: use o botão de parar.',
   'talk.bargeInAlways': 'Sempre',
   'talk.bargeInAlwaysHint': 'Com fones de ouvido. No alto-falante, o assistente ouve a si mesmo.',
   'talk.tasks': 'Várias coisas ao mesmo tempo',

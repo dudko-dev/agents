@@ -727,6 +727,7 @@ const Map<String, Object> catalogSv = {
   'turns.hintReadingBargeIn': 'Prata för att avbryta',
   'turns.hintReadingStop': 'Prata vidare för att stoppa, eller tryck på stopp',
   'turns.hintReadingFallback': 'Den hörde sig själv. Tryck på stopp för att avbryta',
+  'turns.hintReadingNoVoice': 'Rösten kan inte stoppa det här. Tryck på stopp för att avbryta',
   'turns.hintResumed': 'Hörde ”läs klart”',
   'turns.problemTranscribe': 'Jag uppfattade inte det. Säg igen',
   'turns.problemSpeech': 'Svaret kunde inte läsas upp',

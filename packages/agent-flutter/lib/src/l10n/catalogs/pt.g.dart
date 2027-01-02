@@ -785,6 +785,7 @@ const Map<String, Object> catalogPt = {
   'turns.hintReadingBargeIn': 'Fale para interromper',
   'turns.hintReadingStop': 'Continue a falar para eu parar ou prima parar',
   'turns.hintReadingFallback': 'Ouviu-se a si próprio. Prima parar para interromper',
+  'turns.hintReadingNoVoice': 'Aqui a voz não o pára. Prima parar para interromper',
   'turns.hintResumed': 'Ouvi «acaba de ler»',
   'turns.problemTranscribe': 'Não percebi. Repita',
   'turns.problemSpeech': 'Não foi possível ler a resposta',

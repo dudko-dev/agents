@@ -2740,3 +2740,46 @@ for (const paused of ['nothing', 'silence'] as const)
       await h.records()
     })
   })
+
+describe('where a voice cannot be heard over a reading', () => {
+  for (const bargeIn of ['confirmed', 'instant', 'auto'] as const)
+    test(`${bargeIn}: the host says so - the microphone is closed over the reading, and it is said`, async () => {
+      let blocked = true
+      const h = await setup({ bargeIn, bargeInBlocked: () => blocked })
+      await toReading(h)
+      assert.equal(h.mic.state.paused, true, 'closed over it')
+      assert.equal(h.turns.getSnapshot().bargeInUnavailable, 'speaker')
+      assert.equal(h.turns.getSnapshot().bargeIn, undefined)
+      // What is heard all the same (a microphone that went on) stops nothing and is not sent.
+      h.mic.state.paused = false
+      await h.say('stop, send this')
+      assert.equal(h.status(), 'reading')
+      await h.clock.advance(3000)
+      assert.equal(h.runs.length, 1, 'nothing of it was sent')
+      h.mic.state.paused = true
+      // Asked as each reading begins: headphones on, and the next one hears the person again.
+      await h.listenOut()
+      await h.clock.advance(1000)
+      await h.feed(false, 200)
+      blocked = false
+      h.turns.read(h.last().id)
+      await settled()
+      assert.equal(h.status(), 'reading')
+      assert.notEqual(h.turns.getSnapshot().bargeInUnavailable, 'speaker')
+      if (bargeIn !== 'auto') assert.equal(h.turns.getSnapshot().bargeIn, bargeIn)
+    })
+
+  test('off: the host’s word changes nothing, and nothing is said', async () => {
+    const h = await setup({ bargeInBlocked: () => true })
+    await toReading(h)
+    assert.equal(h.turns.getSnapshot().bargeInUnavailable, undefined)
+  })
+
+  test('auto: an echo louder than the reference itself is learned, and a louder voice stops it', async () => {
+    const h = await smart({}, true, READING, { echoGain: 30, personGain: 100 })
+    await h.toAnswer()
+    await h.hear(2000)
+    assert.equal(h.status(), 'reading', 'its own echo, three times the reference, stops nothing')
+    await h.stopIt()
+  })
+})

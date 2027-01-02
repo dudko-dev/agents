@@ -172,7 +172,7 @@ export interface VoiceTurnsSnapshot {
    * (`'volume'`: iOS), or there are no samples of it or of the microphone to compare
    * (`'reference'`).
    */
-  readonly bargeInUnavailable?: 'volume' | 'reference'
+  readonly bargeInUnavailable?: 'volume' | 'reference' | 'speaker'
   /** The last answer's reading stopped before its end (`ChatMessage.heardUpTo`). */
   readonly unfinished?: boolean
   /** The agent waits for the person, and only a card can answer. */
@@ -231,6 +231,13 @@ export interface VoiceTurnsOptions
   bargeIn?: VoiceTurnsBargeIn
   /** With `bargeIn: 'auto'`: the echo gate's options. */
   echoGate?: VoiceTurnsEchoGateOptions
+  /**
+   * The host's word that the person cannot be heard over a reading here: its microphone is
+   * silenced then, or hears the loudspeaker with nothing to take it out. Asked as each reading
+   * begins: where it says so, that reading is as with `'off'`, and the snapshot has
+   * `bargeInUnavailable: 'speaker'`.
+   */
+  bargeInBlocked?: () => boolean
   /**
    * How long after a reading its tail (the loudspeaker's, the room's) may still be heard (default
    * `VOICE_TURNS_ECHO_TAIL_MS`, 600). With `bargeIn: 'off'` the microphone opens after it; with
@@ -428,6 +435,8 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
   let gate: EchoGate | undefined
   /** The detector tells the speech bands. */
   let banded = false
+  /** The host says nobody can be heard over this reading (`bargeInBlocked`). */
+  let blocked = false
   /** A reading's samples could not be had. */
   let unreadable = false
   /** `'auto'` was given up for this session. */
@@ -520,21 +529,32 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
    * it can be turned down to tell its echo from a voice.
    */
   const gated = () =>
-    bargeIn === 'auto' && !fellBack && !!decode && banded && !unreadable && !!transport?.duckable
+    bargeIn === 'auto' &&
+    !blocked &&
+    !fellBack &&
+    !!decode &&
+    banded &&
+    !unreadable &&
+    !!transport?.duckable
   /** What the person's voice does to a reading now. */
   const mode = (): VoiceTurnsBargeIn => {
+    if (blocked) return 'off'
     if (bargeIn !== 'auto') return bargeIn
     return gated() ? 'auto' : 'off'
   }
-  /** Why `'auto'` is not to be had here. */
+  /** Why the person's voice is not to stop a reading here, though that was asked for. */
   const unavailable = () =>
-    bargeIn !== 'auto'
+    bargeIn === 'off'
       ? undefined
-      : !decode || unreadable || unbanded
-        ? ('reference' as const)
-        : transport?.duckable === false
-          ? ('volume' as const)
-          : undefined
+      : blocked
+        ? ('speaker' as const)
+        : bargeIn !== 'auto'
+          ? undefined
+          : !decode || unreadable || unbanded
+            ? ('reference' as const)
+            : transport?.duckable === false
+              ? ('volume' as const)
+              : undefined
   const wordsNow = () =>
     [...segments.map((s) => s.text), partial].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()
 
@@ -816,6 +836,7 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
       if (clean >= ECHO_GATE_STRIKE_READINGS) strikes = clean = 0
     }
     struck = false
+    blocked = options.bargeInBlocked?.() ?? false
     const closedOver = mode() === 'off'
     // `'auto'`: nothing said while it sounds is ever taken, whether the microphone is open or not.
     if (gated()) standBy()
@@ -1158,7 +1179,7 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
   const handlers: VoiceTransportHandlers = {
     onUtteranceStart({ id, source, agoMs }) {
       talking.add(id)
-      const tail = bargeIn === 'confirmed' && now() - agoMs < soundEnded + echoTailMs
+      const tail = mode() === 'confirmed' && now() - agoMs < soundEnded + echoTailMs
       if (reading || tail) overReading.set(id, readingText)
       problem = undefined
       approvals?.utteranceStarted({ id, source, at: now() - agoMs })
@@ -1188,7 +1209,7 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
         return publish()
       }
       approvals?.utteranceEnded(id, '')
-      const interrupting = status === 'reading' && over !== undefined && bargeIn === 'confirmed'
+      const interrupting = status === 'reading' && over !== undefined && mode() === 'confirmed'
       if (text && status !== 'paused') heard(text, interrupting)
       else if (status === 'listening' && segments.length) startCountdown()
       else {
@@ -1325,7 +1346,7 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
       opened = Promise.resolve()
       shut = false
       reopenMs = undefined
-      banded = unbanded = unreadable = fellBack = false
+      banded = unbanded = unreadable = fellBack = blocked = false
       strikes = clean = 0
       struck = probing = false
       spokenOver = unheard()

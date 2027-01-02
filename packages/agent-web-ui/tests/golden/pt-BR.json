@@ -1440,6 +1440,7 @@
  "turns.hintReadingBargeIn": "Fale para interromper",
  "turns.hintReadingStop": "Continue falando para eu parar ou toque em parar",
  "turns.hintReadingFallback": "Ele ouviu a si mesmo. Toque em parar para interromper",
+ "turns.hintReadingNoVoice": "Aqui a voz não faz parar. Toque em parar para interromper",
  "turns.hintResumed": "Ouvi “termine de ler”",
  "turns.problemTranscribe": "Não entendi. Repita",
  "turns.problemSpeech": "Não foi possível ler a resposta",

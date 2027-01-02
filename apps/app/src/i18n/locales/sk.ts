@@ -558,9 +558,6 @@ const sk: Catalog = {
   'talk.bargeInOff': 'Vypnuté',
   'talk.bargeInOffHint':
     'Počas čítania odpovede je mikrofón vypnutý. Čítanie ukončí tlačidlo stop.',
-  'talk.bargeInAuto': 'Inteligentne',
-  'talk.bargeInAutoHint':
-    'Hovorte sekundu či dve a čítanie sa zastaví, a hovorte, keď aplikácia začne počúvať: čo poviete cez čítanie, sa neodosiela. Jedno krátke slovo stačiť nemusí a hlas len o málo silnejší než reproduktor ho nemusí zastaviť vôbec. Pri niektorých hlasoch, napríklad hlasoch tohto zariadenia, nedokáže váš hlas od čítania odlíšiť: mikrofón potom zostane vypnutý. Keď sa zvuk čítania vracia s veľkým oneskorením, ako pri mnohých reproduktoroch Bluetooth, hlasom ho nezastavíte: použite tlačidlo zastavenia.',
   'talk.bargeInAlways': 'Vždy',
   'talk.bargeInAlwaysHint': 'So slúchadlami. Z reproduktora asistent počuje sám seba.',
   'talk.tasks': 'Viac vecí naraz',

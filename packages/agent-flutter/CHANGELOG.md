@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `VoiceTurns(bargeInBlocked:)`: the host says where nobody can be heard over a reading; that
+  reading is as with `off`, `bargeInUnavailable` is `speaker`, and the face says that a voice cannot
+  stop it there (also where `auto` cannot work). `VoiceTurnsBargeIn.auto` is marked experimental.
 - **Voice turn by turn: stop a reading by speaking over it, on a loudspeaker too.** With
   `VoiceTurnsBargeIn.auto` the microphone's detector goes on while an answer is read and an echo
   gate compares what it hears with what is played: a voice over the reading turns it down and, where

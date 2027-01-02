@@ -718,6 +718,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintReadingBargeIn': 'Eñe’ẽ ombyty hag̃ua',
   'turns.hintReadingStop': 'Eñe’ẽ meme emombyta hag̃ua, térã ejopy pyta',
   'turns.hintReadingFallback': 'Ohendu ijehegui. Ejopy “pyta” ombyty hag̃ua',
+  'turns.hintReadingNoVoice': 'Ápe ne ñe’ẽ ndaikatúi ombopyta. Ejopy “pyta” ombyty hag̃ua',
   'turns.hintResumed': 'Ahendu “emoñe’ẽmba”',
   'turns.problemTranscribe': 'Nantendéi. Ere jey',
   'turns.problemSpeech': 'Ndaikatúi oñemoñe’ẽ ñembohovái',

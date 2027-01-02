@@ -737,6 +737,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintReadingBargeIn': 'Проговорите за прекид',
   'turns.hintReadingStop': 'Наставите да говорите да станем или притисните стоп',
   'turns.hintReadingFallback': 'Чуо је сам себе. Притисните заустави за прекид',
+  'turns.hintReadingNoVoice': 'Овде га гласом не можете зауставити. Притисните стоп за прекид',
   'turns.hintResumed': 'Чуо сам „прочитај до краја“',
   'turns.problemTranscribe': 'Нисам разумео. Поновите',
   'turns.problemSpeech': 'Одговор није могао да се прочита',

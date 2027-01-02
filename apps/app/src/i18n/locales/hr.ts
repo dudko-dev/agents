@@ -557,9 +557,6 @@ const hr: Catalog = {
   'talk.bargeInOff': 'Isključeno',
   'talk.bargeInOffHint':
     'Mikrofon je isključen dok se čita odgovor. Gumb za zaustavljanje završava čitanje.',
-  'talk.bargeInAuto': 'Pametno',
-  'talk.bargeInAutoHint':
-    'Nastavite govoriti sekundu-dvije da zaustavite čitanje pa govorite kad aplikacija počne slušati: ono što kažete preko čitanja ne šalje se. Jedna kratka riječ možda neće biti dovoljna, a glas tek malo glasniji od zvučnika možda ga uopće neće zaustaviti. S nekim glasovima, primjerice glasovima ovog uređaja, ne može razlikovati vaš glas od čitanja: tada mikrofon ostaje isključen. Kad se zvuk čitanja vraća sa znatnim kašnjenjem, kao kod mnogih Bluetooth zvučnika, glas ga ne zaustavlja: upotrijebite gumb za zaustavljanje.',
   'talk.bargeInAlways': 'Uvijek',
   'talk.bargeInAlwaysHint': 'Sa slušalicama. Na zvučniku asistent čuje sam sebe.',
   'talk.tasks': 'Više stvari odjednom',

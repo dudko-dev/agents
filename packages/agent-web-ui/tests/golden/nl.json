@@ -1440,6 +1440,7 @@
  "turns.hintReadingBargeIn": "Praat om te onderbreken",
  "turns.hintReadingStop": "Blijf praten om te stoppen, of druk op stop",
  "turns.hintReadingFallback": "Hij hoorde zichzelf. Druk op stop om te onderbreken",
+ "turns.hintReadingNoVoice": "Met je stem kun je dit hier niet stoppen. Druk op stop om te onderbreken",
  "turns.hintResumed": "‘Lees verder’ gehoord",
  "turns.problemTranscribe": "Dat verstond ik niet. Zeg het nog eens",
  "turns.problemSpeech": "Het antwoord kon niet worden voorgelezen",

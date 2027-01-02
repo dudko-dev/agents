@@ -747,6 +747,8 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintReadingBargeIn': 'Sprechen Sie, um zu unterbrechen',
   'turns.hintReadingStop': 'Weitersprechen zum Stoppen, oder Stopp drücken',
   'turns.hintReadingFallback': 'Er hat sich selbst gehört. Zum Unterbrechen Stopp drücken',
+  'turns.hintReadingNoVoice':
+    'Per Stimme lässt er sich hier nicht stoppen. Zum Unterbrechen Stopp drücken',
   'turns.hintResumed': '„Lies weiter“ gehört',
   'turns.problemTranscribe': 'Das habe ich nicht verstanden. Noch einmal bitte',
   'turns.problemSpeech': 'Die Antwort konnte nicht vorgelesen werden',

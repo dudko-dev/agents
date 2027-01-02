@@ -21,6 +21,7 @@ import 'package:flutter/widgets.dart';
 import '../app/controls.dart';
 import 'conversation.dart';
 import 'logic.dart';
+import 'microphone.dart';
 import 'words.dart';
 
 /// What the mode hears and speaks with: the chain's.
@@ -32,6 +33,9 @@ typedef TurnsAudio = ({
   SpeakText? speak,
   String lang,
 });
+
+bool _onPhone() =>
+    defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
 
 /// What the app gives the mode; read at each use.
 class TurnsHost {
@@ -202,14 +206,14 @@ class TurnMode extends ChangeNotifier implements AgentChatTurns {
     final sound = soundTo(voiceWayChain, host.route().chain.stt);
     VoiceTurns? made;
     // Whether what the microphone hears over a reading is zeroed. With "Always" it must hear:
-    // not so on Android, where the microphone knows whether headphones are there, and without
-    // them the loudspeaker's voice is zeroed whatever was chosen. "Smart" compares what it hears
-    // with the reading, so it needs it as it is; the engine itself closes the microphone where
-    // there is nothing to compare with.
+    // not so on a phone, where the app knows whether headphones are there, and without them the
+    // loudspeaker's voice is zeroed whatever was chosen. `auto` compares what it hears with the
+    // reading, so it needs it as it is; the engine itself closes the microphone where there is
+    // nothing to compare with.
     bool zeroed() => switch (choice.bargeIn) {
       VoiceTurnsBargeIn.off => true,
       VoiceTurnsBargeIn.auto => false,
-      _ => defaultTargetPlatform == TargetPlatform.android,
+      _ => _onPhone(),
     };
     final audio = host.audio(() => zeroed() && made?.value.status == VoiceTurnsStatus.reading, (
       words,
@@ -217,6 +221,7 @@ class TurnMode extends ChangeNotifier implements AgentChatTurns {
       if (!_disposed) problem.value = words;
     });
     final mic = _Agreed(audio.input, () => _agree(sound), () => made?.stop());
+    final heard = audio.input.detector;
     final turns = made = VoiceTurns(
       chat: chat,
       input: VoiceInput(detector: mic, record: mic.record),
@@ -228,6 +233,13 @@ class TurnMode extends ChangeNotifier implements AgentChatTurns {
       autopilot: autopilot,
       approvals: talk.strict ? VoiceTurnsApprovals.card : VoiceTurnsApprovals.voice,
       bargeIn: choice.bargeIn,
+      // A phone's loudspeaker: the system's echo cancellation does not take the reading out of
+      // what the microphone hears, so nothing said over it is taken, and the screen says so.
+      bargeInBlocked: () =>
+          _onPhone() &&
+          choice.bargeIn != VoiceTurnsBargeIn.auto &&
+          heard is ChainMicrophone &&
+          !heard.echoStaysOut,
       words: voiceWords(),
       silenceTimeoutMs: talk.silenceMinutes * 60000,
       maxDurationMs: talk.maxMinutes * 60000,

@@ -717,6 +717,7 @@ const Map<String, Object> catalogDa = {
   'turns.hintReadingBargeIn': 'Tal for at afbryde',
   'turns.hintReadingStop': 'Tal videre for at stoppe, eller tryk på stop',
   'turns.hintReadingFallback': 'Den hørte sig selv. Tryk på stop for at afbryde',
+  'turns.hintReadingNoVoice': 'Din stemme kan ikke stoppe det her. Tryk på stop for at afbryde',
   'turns.hintResumed': 'Hørte “læs færdig”',
   'turns.problemTranscribe': 'Det fik jeg ikke fat i. Sig det igen',
   'turns.problemSpeech': 'Svaret kunne ikke læses op',

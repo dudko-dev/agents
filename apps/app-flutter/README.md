@@ -1350,24 +1350,13 @@ your messages go to, and a "no" switches the mode off.
 
 By default the microphone is closed while the answer is read, so that a loudspeaker is not taken
 for you: the stop button ends the reading, and it listens. **Interrupt the reading by voice**
-(Settings → Voice) has three choices:
+(Settings → Voice) has two choices:
 
 - **Off** (the default): the microphone is closed over a reading.
-- **Smart**: keep talking to stop the reading, then speak. What you say over the reading only stops
-  it and is not sent: say your request once it shows "Listening" (about two seconds after you fall
-  silent, a few seconds after a very short reading; after a reading over a loudspeaker a second or
-  two after the sound ends). It takes a second or two of continuous speech - a single short word may
-  not do, and a voice barely louder than the loudspeaker takes three seconds or more, or does not
-  stop it at all - and in headphones the first few seconds of each reading do not hear you. Where
-  the reading comes back very late, as over many Bluetooth speakers, your voice does not stop it:
-  use the stop button. If the app twice finds that what made it turn a reading down was the reading
-  itself, the microphone is closed over readings until you switch the mode off, and the screen says
-  so. It needs a voice whose samples the app can read: OpenAI's (asked for as WAV) or Google's, and
-  a volume it can turn down. With this device's own voice, a gateway's or a server's MP3, and in a
-  browser on iOS, it is exactly as Off. It has not been tried on real loudspeakers yet.
 - **Always**, for headphones: your words stop the reading, and the words being read are taken for
-  their echo and dropped. On Android without headphones the microphone hears nothing over the
-  reading, so there a button stops it.
+  their echo and dropped. On a phone (Android, iOS) without headphones nothing said over a reading
+  is taken: the microphone is closed over it, the screen says that a voice cannot stop it there, and
+  the button does.
 
 The web build keeps the screen awake where the browser can; the others do not keep it on.
 

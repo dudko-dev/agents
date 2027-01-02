@@ -435,7 +435,7 @@ export interface AppSettings {
   voiceTurnsBargeIn: boolean
 }
 
-export const VOICE_TURNS_BARGE_IN = ['off', 'auto', 'confirmed'] as const
+export const VOICE_TURNS_BARGE_IN = ['off', 'confirmed'] as const
 export type VoiceTurnsBargeInSetting = (typeof VOICE_TURNS_BARGE_IN)[number]
 
 /**
@@ -445,7 +445,8 @@ export type VoiceTurnsBargeInSetting = (typeof VOICE_TURNS_BARGE_IN)[number]
 export const voiceTurnsBargeInOf = (mode: unknown, was: unknown): VoiceTurnsBargeInSetting =>
   VOICE_TURNS_BARGE_IN.includes(mode as VoiceTurnsBargeInSetting)
     ? (mode as VoiceTurnsBargeInSetting)
-    : was === true
+    : // (`'auto'`, which the library still takes, is not offered here: off.)
+      was === true && mode !== 'auto'
       ? 'confirmed'
       : 'off'
 

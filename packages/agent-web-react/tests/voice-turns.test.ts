@@ -306,6 +306,9 @@ test('bargeIn: auto - the start dialog says where the voice interrupts, and the 
   assert.ok(listening.includes(L.voice.listening))
   assert.ok(listening.includes(L.turns.hintListening))
   assert.ok(hint({ bargeInFallback: true }).includes(L.turns.hintReadingFallback))
+  // A voice that was to stop it and cannot: said, with `stop` left.
+  for (const bargeInUnavailable of ['reference', 'volume', 'speaker'] as const)
+    assert.ok(hint({ bargeInUnavailable }).includes(L.turns.hintReadingNoVoice))
   assert.ok(hint({}).includes(L.turns.hintReading))
 })
 

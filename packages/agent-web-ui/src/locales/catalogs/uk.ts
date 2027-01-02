@@ -791,6 +791,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintReadingBargeIn': 'Перебийте голосом — замовкну',
   'turns.hintReadingStop': 'Говоріть далі — замовкну, або натисніть «стоп»',
   'turns.hintReadingFallback': 'Він почув сам себе. Натисніть «стоп», щоб перервати',
+  'turns.hintReadingNoVoice': 'Голосом його тут не зупинити. Натисніть «стоп», щоб перервати',
   'turns.hintResumed': 'Почув «дочитай»',
   'turns.problemTranscribe': 'Не розібрав. Повторіть',
   'turns.problemSpeech': 'Не вдалося прочитати відповідь уголос',

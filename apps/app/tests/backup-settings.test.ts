@@ -564,10 +564,10 @@ describe('a setting a backup says nothing of stays as it is on the device', () =
       delete rest.voiceTurnsBargeInMode
       return rest
     })
-    // Over a device that chose "Smart": what the file says wins, and the two stay one.
+    // Over a device that chose the closed microphone: what the file says wins, and the two stay one.
     const settings = await restoredOverEvery(archive, {
       ...EVERY_SETTING,
-      voiceTurnsBargeInMode: 'auto',
+      voiceTurnsBargeInMode: 'off',
       voiceTurnsBargeIn: false,
     })
     assert.equal(settings.voiceTurnsBargeInMode, 'confirmed')

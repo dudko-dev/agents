@@ -719,6 +719,7 @@ const Map<String, Object> catalogTr = {
   'turns.hintReadingBargeIn': 'Kesmek için konuşun',
   'turns.hintReadingStop': 'Durdurmak için konuşmayı sürdürün ya da durdur’a basın',
   'turns.hintReadingFallback': 'Kendi sesini duydu. Kesmek için durdur’a basın',
+  'turns.hintReadingNoVoice': 'Burada sesinizle durdurulamaz. Kesmek için durdura basın',
   'turns.hintResumed': '“Okumayı bitir” duyuldu',
   'turns.problemTranscribe': 'Anlayamadım. Tekrar söyleyin',
   'turns.problemSpeech': 'Yanıt sesli okunamadı',

@@ -1440,6 +1440,7 @@
  "turns.hintReadingBargeIn": "Progovorite za prekid",
  "turns.hintReadingStop": "Nastavite govoriti da stanem ili pritisnite stop",
  "turns.hintReadingFallback": "Čuo je sam sebe. Pritisnite zaustavi za prekid",
+ "turns.hintReadingNoVoice": "Ovdje ga glasom ne možete zaustaviti. Pritisnite stop za prekid",
  "turns.hintResumed": "Čuo sam „pročitaj do kraja“",
  "turns.problemTranscribe": "Nisam razumio. Ponovite",
  "turns.problemSpeech": "Odgovor nije bilo moguće pročitati",

@@ -1451,15 +1451,20 @@ reading" goes on from there, and the next run is told how far the person heard.
 
 `bargeIn` lets the person's voice stop a reading:
 
-- `'auto'`, for a loudspeaker or headphones: where the person's voice can be told from the
-  reading's own echo, speaking over a reading stops it, and no more - nothing said over it is
-  written down or sent; the request is said once it listens. Elsewhere it behaves as `'off'`
-  ([below](#telling-the-person-from-the-reading)).
+- `'auto'` (experimental), for a loudspeaker or headphones: where the person's voice can be told
+  from the reading's own echo, speaking over a reading stops it, and no more - nothing said over it
+  is written down or sent; the request is said once it listens. Elsewhere it behaves as `'off'`
+  ([below](#telling-the-person-from-the-reading)). On real devices a voice often does not stop a
+  reading with it: offer it as an experiment, with the stop button beside it.
 - `'confirmed'`, for headphones: the microphone stays open, sound alone stops nothing, recognized
   words stop the reading, and words of the sentences being read are taken for its echo and dropped
   (at least half of them found there, in any form; "stop" only where that word is being read). An
   echo that the recognizer turns into other words cannot be told from the person's.
-- `'instant'`: the voice stops as soon as the person speaks for `bargeInMs`.
+- `'instant'`, for headphones: the voice stops as soon as the person speaks for `bargeInMs`.
+
+Where the microphone hears the loudspeaker with nothing to take it out, as on a phone without
+headphones, a host says so with `bargeInBlocked`: the next reading is as with `'off'`, the snapshot
+has `bargeInUnavailable: 'speaker'`, and the screen says that a voice cannot stop it here.
 
 ```ts
 import { createBrowserVoiceDetector, createVoiceTurns } from '@dudko.dev/agent-web-ui/voice-session'
@@ -1478,7 +1483,8 @@ button.onclick = () => turns.start() // from the tap
 | Option | Default | What |
 | --- | --- | --- |
 | `countdownMs` | 2000 | between the end of a phrase and sending it (`cancel`, `sendNow`) |
-| `bargeIn` | `'off'` | what the person's voice does to a reading: nothing, `'auto'`, `'confirmed'`, `'instant'` |
+| `bargeIn` | `'off'` | what the person's voice does to a reading: nothing, `'auto'` (experimental), `'confirmed'`, `'instant'` |
+| `bargeInBlocked` | | asked as each reading begins: `true` where nobody can be heard over it here |
 | `echoGate` | | with `'auto'`: `strikes` (2), `duckVolume` (0.25; keep it at 0.5 or lower, or the microphone cannot be seen to follow it), `decodeReference` (Web Audio), `onDeviceChange` (the browser's `devicechange`) and the gate's thresholds (below) |
 | `echoTailMs` | 600 | how long a reading's tail may be heard after it (`VOICE_TURNS_ECHO_TAIL_MS`); not used by `'auto'` while it can work |
 | `fadeOutMs` | 150 | a reading stopped by the person's voice [dies away](#spoken-over) over this long |

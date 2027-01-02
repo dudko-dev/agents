@@ -262,13 +262,11 @@ class _ConversationBlockState extends State<ConversationBlock> {
                 semanticLabel: tr('talk.bargeIn'),
                 options: [
                   SelectOption('off', tr('talk.bargeInOff')),
-                  SelectOption('auto', tr('talk.bargeInAuto')),
                   SelectOption('confirmed', tr('talk.bargeInAlways')),
                 ],
                 onChanged: (choice) => onChange({'voiceTurnsBargeInMode': choice}),
               ),
               Text(switch (talk.turnsBargeIn) {
-                'auto' => tr('talk.bargeInAutoHint'),
                 'confirmed' => tr('talk.bargeInAlwaysHint'),
                 _ => tr('talk.bargeInOffHint'),
               }, style: small),

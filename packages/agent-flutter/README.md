@@ -1187,7 +1187,8 @@ Options of the mode itself (`VoiceTurns`):
 | `autopilot` | `false` | the calls the agent asks about run without a question while it is on (`autopilotOff`) |
 | `approvals` | `VoiceTurnsApprovals.voice` | a spoken yes allows once, a spoken no declines; `card`: a press only |
 | `words` | English | `allowPhrases`, `denyPhrases`, `stopPhrases` of the person's language (`voiceWordsFromCatalog`) |
-| `bargeIn` | `VoiceTurnsBargeIn.off` | what your voice does to a reading. `off`: nothing, the microphone is closed until it ends or is stopped. `auto`: your voice stops it - and no more: you say your request once it listens - where it can be told from the reading's own echo, elsewhere as `off` (below). `confirmed`, for headphones: recognised words stop it, sound alone does not, and the words being read are taken for their echo and dropped. `instant`: speech of `bargeInMs` stops it at once |
+| `bargeInBlocked` | | asked as each reading begins: `true` where nobody can be heard over it here (a phone's loudspeaker): that reading is as with `off`, `bargeInUnavailable` is `speaker`, and the screen says so |
+| `bargeIn` | `VoiceTurnsBargeIn.off` | what your voice does to a reading. `off`: nothing, the microphone is closed until it ends or is stopped. `auto` (experimental): your voice stops it - and no more: you say your request once it listens - where it can be told from the reading's own echo, elsewhere as `off` (below). `confirmed`, for headphones: recognised words stop it, sound alone does not, and the words being read are taken for their echo and dropped. `instant`: speech of `bargeInMs` stops it at once |
 | `echoGate` | `VoiceTurnsEchoGateOptions()` | `auto`'s thresholds, and `strikes` (2), `duckVolume` (0.25; keep it at 0.5 or lower, or the microphone cannot be seen to follow it), `decodeReference` (`wavSamples`), `onDeviceChange` (in a browser its `devicechange`; elsewhere none) |
 | `echoTailMs` | 600 | how long after a reading its tail may still be heard: with `off` the microphone opens after it. Not used by `auto` while it can work |
 | `fadeOutMs` | 150 | how long a reading your words end takes to die away; 0 stops at once |
@@ -1204,7 +1205,9 @@ spoken word never allows "always", a skill, an app or a change of the app. With 
 VoiceTurnsBargeIn.confirmed` use headphones: over a loudspeaker the assistant hears itself, and a
 recogniser can turn its own voice into words that were never read.
 
-**Stopping a reading by voice over a loudspeaker: `VoiceTurnsBargeIn.auto`.** The microphone's
+**Stopping a reading by voice over a loudspeaker: `VoiceTurnsBargeIn.auto` (experimental).** On
+real devices a voice often does not stop a reading with it: offer it as an experiment, with the stop
+button beside it. The microphone's
 detector goes on while an answer is read, and what is played is compared with what is heard. An echo
 gate (`EchoGate`, no microphone and no clock of its own) follows both in four speech bands. It
 answers one question - is a person speaking over the reading - and all the answer can do is stop the

@@ -725,6 +725,7 @@ const Map<String, Object> catalogFi = {
   'turns.hintReadingBargeIn': 'Keskeytä puhumalla',
   'turns.hintReadingStop': 'Jatka puhumista keskeyttääksesi tai paina pysäytystä',
   'turns.hintReadingFallback': 'Se kuuli itsensä. Keskeytä pysäytyspainikkeella',
+  'turns.hintReadingNoVoice': 'Äänellä sitä ei voi tässä pysäyttää. Keskeytä painamalla pysäytä',
   'turns.hintResumed': 'Kuulin ”lue loppuun”',
   'turns.problemTranscribe': 'En saanut selvää. Sano uudelleen',
   'turns.problemSpeech': 'Vastausta ei voitu lukea ääneen',

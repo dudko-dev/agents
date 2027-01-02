@@ -779,6 +779,7 @@ const Map<String, Object> catalogIt = {
   'turns.hintReadingBargeIn': 'Parlate per interrompere',
   'turns.hintReadingStop': 'Continuate a parlare per fermarmi o premete stop',
   'turns.hintReadingFallback': 'Ha sentito sé stesso. Premete stop per interrompere',
+  'turns.hintReadingNoVoice': 'Qui la voce non può fermarlo. Premete stop per interrompere',
   'turns.hintResumed': 'Ho sentito «finisci di leggere»',
   'turns.problemTranscribe': 'Non ho capito. Ripetete',
   'turns.problemSpeech': 'Non è stato possibile leggere la risposta',

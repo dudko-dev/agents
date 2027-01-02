@@ -734,6 +734,7 @@ const Map<String, Object> catalogBg = {
   'turns.hintReadingBargeIn': 'Заговорете, за да прекъснете',
   'turns.hintReadingStop': 'Говорете, за да спра, или натиснете „стоп“',
   'turns.hintReadingFallback': 'Чу самия себе си. Натиснете „стоп“, за да прекъснете',
+  'turns.hintReadingNoVoice': 'Тук с глас не може да се спре. Натиснете „стоп“, за да прекъснете',
   'turns.hintResumed': 'Чух „дочети“',
   'turns.problemTranscribe': 'Не разбрах. Кажете го отново',
   'turns.problemSpeech': 'Отговорът не можа да бъде прочетен',

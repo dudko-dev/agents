@@ -536,9 +536,6 @@ const ht: Catalog = {
   'talk.bargeIn': 'Koupe lekti a ak vwa',
   'talk.bargeInOff': 'Etenn',
   'talk.bargeInOffHint': 'Mikwo a fèmen pandan y ap li yon repons. Bouton kanpe a fini lekti a.',
-  'talk.bargeInAuto': 'Entèlijan',
-  'talk.bargeInAutoHint':
-    'Kontinye pale yon segonn oswa de pou kanpe lekti a, epi pale lè aplikasyon an ap koute: sa ou di pandan lekti a pa voye. Yon sèl ti mo kapab pa sifi, epi yon vwa ki apèn pi fò pase opalè a kapab pa kanpe li ditou. Avèk kèk vwa, tankou vwa aparèy la, li pa ka distenge vwa ou ak lekti a: lè sa a mikwo a rete fèmen. Lè son lekti a retounen ak anpil reta, tankou sou anpil opalè Bluetooth, vwa ou pa kanpe li: sèvi ak bouton pou kanpe a.',
   'talk.bargeInAlways': 'Toujou',
   'talk.bargeInAlwaysHint': 'Ak kas ekoutè. Sou oparlè, asistan an tande tèt li.',
   'talk.tasks': 'Plizyè bagay an menm tan',

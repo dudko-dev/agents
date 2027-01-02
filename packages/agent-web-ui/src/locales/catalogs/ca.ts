@@ -757,6 +757,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintReadingBargeIn': 'Parleu per interrompre',
   'turns.hintReadingStop': 'Continueu parlant per aturar-me, o premeu aturar',
   'turns.hintReadingFallback': 'S’ha sentit a si mateix. Premeu aturar per interrompre',
+  'turns.hintReadingNoVoice': 'Aquí la veu no l’atura. Premeu atura per interrompre',
   'turns.hintResumed': 'He sentit «acaba de llegir»',
   'turns.problemTranscribe': 'No ho he entès. Repetiu-ho',
   'turns.problemSpeech': 'No s’ha pogut llegir la resposta',

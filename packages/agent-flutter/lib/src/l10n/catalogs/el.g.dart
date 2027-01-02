@@ -743,6 +743,7 @@ const Map<String, Object> catalogEl = {
   'turns.hintReadingBargeIn': 'Μιλήστε για να διακόψετε',
   'turns.hintReadingStop': 'Συνεχίστε να μιλάτε για να σταματήσω ή πατήστε διακοπή',
   'turns.hintReadingFallback': 'Άκουσε τον εαυτό του. Πατήστε διακοπή για να σταματήσετε',
+  'turns.hintReadingNoVoice': 'Εδώ η φωνή σας δεν το σταματά. Πατήστε διακοπή για να σταματήσετε',
   'turns.hintResumed': 'Άκουσα «διάβασε το υπόλοιπο»',
   'turns.problemTranscribe': 'Δεν το κατάλαβα. Πείτε το ξανά',
   'turns.problemSpeech': 'Η απάντηση δεν μπόρεσε να διαβαστεί',

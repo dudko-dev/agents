@@ -797,6 +797,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintReadingBargeIn': 'Odezwij się, aby przerwać',
   'turns.hintReadingStop': 'Mów dalej, by przerwać, albo naciśnij stop',
   'turns.hintReadingFallback': 'Usłyszał sam siebie. Naciśnij stop, aby przerwać',
+  'turns.hintReadingNoVoice': 'Głosem nie można tu tego przerwać. Naciśnij stop, aby przerwać',
   'turns.hintResumed': 'Usłyszałem „doczytaj”',
   'turns.problemTranscribe': 'Nie zrozumiałem. Powtórz',
   'turns.problemSpeech': 'Nie udało się przeczytać odpowiedzi',

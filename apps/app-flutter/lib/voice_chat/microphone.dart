@@ -27,11 +27,13 @@ import '../engines/live_audio/pausable.dart';
 const voiceEchoTailMs = 400;
 
 /// Whether what the loudspeaker says stays out of the microphone here: the browser cancels it;
-/// on Android, headphones keep it apart.
+/// on a phone, headphones keep it apart.
 Future<bool> platformEchoStaysOut() async {
   if (kIsWeb) return true;
-  if (defaultTargetPlatform != TargetPlatform.android) return false;
-  return headphonesConnected();
+  return switch (defaultTargetPlatform) {
+    TargetPlatform.android || TargetPlatform.iOS => headphonesConnected(),
+    _ => false,
+  };
 }
 
 class ChainMicrophone implements PausableVoiceDetector {
@@ -51,6 +53,14 @@ class ChainMicrophone implements PausableVoiceDetector {
   final int Function() _now;
 
   _Open? _open;
+
+  /// Whether what the loudspeaker says was found to stay out of this microphone, when it was last
+  /// asked (at each opening); false until it is known.
+  bool get echoStaysOut => _open?.apart ?? false;
+
+  void _route(_Open open) => unawaited(
+    _echoStaysOut().then((out) => open.apart = out, onError: (Object _) => open.apart = false),
+  );
 
   @override
   Future<void> start(
@@ -74,14 +84,14 @@ class ChainMicrophone implements PausableVoiceDetector {
     final turn = ++open.turn;
     bool current() => !open.closed && open.turn == turn;
     // Until it is known that the agent's voice stays out, it is taken as coming in.
-    var apart = false;
+    open.apart = false;
     var spokeAt = -voiceEchoTailMs;
     // Inside the tap: nothing is awaited before the microphone is asked for.
     final opening = open.audio.open(
       onAudio: (heard) {
         if (!current() || open.paused) return;
         var pcm = heard;
-        if (!apart) {
+        if (!open.apart) {
           final now = _now();
           if (_agentSpeaks()) spokeAt = now;
           if (now - spokeAt < voiceEchoTailMs) pcm = Int16List(heard.length);
@@ -95,7 +105,7 @@ class ChainMicrophone implements PausableVoiceDetector {
         if (current() && !open.paused) open.onError(error);
       },
     );
-    unawaited(_echoStaysOut().then((out) => apart = out, onError: (Object _) => false));
+    _route(open);
     return opening;
   }
 
@@ -116,7 +126,11 @@ class ChainMicrophone implements PausableVoiceDetector {
     final open = _open;
     if (open == null || !open.paused) return;
     open.paused = false;
-    if (open.audio case final PausableLiveAudio audio) return audio.resumeMicrophone();
+    if (open.audio case final PausableLiveAudio audio) {
+      // Headphones may have come or gone while it was paused.
+      _route(open);
+      return audio.resumeMicrophone();
+    }
     // A closed one does not open again: another, as `start` makes it.
     open.audio = _make();
     try {
@@ -162,6 +176,9 @@ class _Open {
   var closed = false;
   var paused = false;
   var turn = 0;
+
+  /// What the loudspeaker says stays out of it ([ChainMicrophone.echoStaysOut]).
+  var apart = false;
 }
 
 /// One recording: what the open microphone hears between `start` and `stop`.

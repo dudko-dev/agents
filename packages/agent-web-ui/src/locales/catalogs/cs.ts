@@ -788,6 +788,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintReadingBargeIn': 'Přerušíte mě hlasem',
   'turns.hintReadingStop': 'Mluvte dál a přestanu, nebo stiskněte stop',
   'turns.hintReadingFallback': 'Slyšel sám sebe. Přerušíte mě tlačítkem stop',
+  'turns.hintReadingNoVoice': 'Hlasem to tady zastavit nejde. Přerušíte to tlačítkem stop',
   'turns.hintResumed': 'Slyšel jsem „dočti“',
   'turns.problemTranscribe': 'Nerozuměl jsem. Zopakujte to',
   'turns.problemSpeech': 'Odpověď se nepodařilo přečíst',

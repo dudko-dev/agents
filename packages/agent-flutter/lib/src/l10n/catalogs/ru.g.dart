@@ -803,6 +803,7 @@ const Map<String, Object> catalogRu = {
   'turns.hintReadingBargeIn': 'Перебейте голосом — замолчу',
   'turns.hintReadingStop': 'Говорите дальше — замолчу, или нажмите «стоп»',
   'turns.hintReadingFallback': 'Он услышал сам себя. Нажмите «стоп», чтобы прервать',
+  'turns.hintReadingNoVoice': 'Голосом его здесь не остановить. Нажмите «стоп», чтобы прервать',
   'turns.hintResumed': 'Услышал «дочитай»',
   'turns.problemTranscribe': 'Не разобрал. Повторите',
   'turns.problemSpeech': 'Не получилось прочитать ответ вслух',

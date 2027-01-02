@@ -276,6 +276,7 @@ export const ES_LABELS: AgentLabels = {
     hintReadingBargeIn: 'Hable para interrumpir',
     hintReadingStop: 'Siga hablando para pararme o pulse parar',
     hintReadingFallback: 'Se ha oído a sí mismo. Pulse parar para interrumpir',
+    hintReadingNoVoice: 'Aquí la voz no lo detiene. Pulse parar para interrumpir',
     hintResumed: 'He oído «termina de leer»',
     problemTranscribe: 'No lo he entendido. Repítalo',
     problemSpeech: 'No se pudo leer la respuesta',
@@ -1160,6 +1161,8 @@ export const DE_LABELS: AgentLabels = {
     hintReadingBargeIn: 'Sprechen Sie, um zu unterbrechen',
     hintReadingStop: 'Weitersprechen zum Stoppen, oder Stopp drücken',
     hintReadingFallback: 'Er hat sich selbst gehört. Zum Unterbrechen Stopp drücken',
+    hintReadingNoVoice:
+      'Per Stimme lässt er sich hier nicht stoppen. Zum Unterbrechen Stopp drücken',
     hintResumed: '„Lies weiter“ gehört',
     problemTranscribe: 'Das habe ich nicht verstanden. Noch einmal bitte',
     problemSpeech: 'Die Antwort konnte nicht vorgelesen werden',

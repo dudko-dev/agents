@@ -736,6 +736,8 @@ const Map<String, Object> catalogHu = {
   'turns.hintReadingBargeIn': 'Szóljon közbe a megszakításhoz',
   'turns.hintReadingStop': 'Beszéljen tovább a leállításhoz, vagy nyomjon stopot',
   'turns.hintReadingFallback': 'Saját magát hallotta. A megszakításhoz nyomja meg a leállítást',
+  'turns.hintReadingNoVoice':
+      'Itt hanggal nem állítható le. A megszakításhoz nyomja meg a leállítást',
   'turns.hintResumed': 'Hallottam: „olvasd végig”',
   'turns.problemTranscribe': 'Nem értettem. Mondja újra',
   'turns.problemSpeech': 'A választ nem sikerült felolvasni',

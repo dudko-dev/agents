@@ -749,6 +749,7 @@ const Map<String, Object> catalogSrLatn = {
   'turns.hintReadingBargeIn': 'Progovorite za prekid',
   'turns.hintReadingStop': 'Nastavite da govorite da stanem ili pritisnite stop',
   'turns.hintReadingFallback': 'Čuo je sam sebe. Pritisnite zaustavi za prekid',
+  'turns.hintReadingNoVoice': 'Ovde ga glasom ne možete zaustaviti. Pritisnite stop za prekid',
   'turns.hintResumed': 'Čuo sam „pročitaj do kraja“',
   'turns.problemTranscribe': 'Nisam razumeo. Ponovite',
   'turns.problemSpeech': 'Odgovor nije mogao da se pročita',

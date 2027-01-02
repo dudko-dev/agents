@@ -927,6 +927,8 @@ export interface TurnsLabels {
   hintReadingStop: string
   /** An answer is read aloud after `bargeIn: 'auto'` gave up: the microphone is closed. */
   hintReadingFallback: string
+  /** A voice was to stop a reading, and cannot here. */
+  hintReadingNoVoice: string
   /** The reading goes on because the person asked for it by voice. */
   hintResumed: string
   /** What was said could not be transcribed. */
@@ -1993,6 +1995,7 @@ export const defaultLabels: AgentLabels = {
     hintReadingBargeIn: 'Speak to interrupt',
     hintReadingStop: 'Keep talking to stop it, or press stop',
     hintReadingFallback: 'It heard itself. Press stop to interrupt',
+    hintReadingNoVoice: 'Your voice cannot stop it here. Press stop to interrupt',
     hintResumed: 'Heard “finish reading”',
     problemTranscribe: 'I did not make that out. Say it again',
     problemSpeech: 'The answer could not be read aloud',

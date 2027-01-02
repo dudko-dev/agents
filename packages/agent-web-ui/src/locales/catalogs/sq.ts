@@ -726,6 +726,7 @@ export const catalog: AgentLabelCatalog = {
   'turns.hintReadingBargeIn': 'Flisni për ta ndërprerë',
   'turns.hintReadingStop': 'Vazhdoni të flisni që të ndalem, ose shtypni ndalo',
   'turns.hintReadingFallback': 'Dëgjoi veten. Shtypni ndal për ta ndërprerë',
+  'turns.hintReadingNoVoice': 'Këtu zëri juaj nuk e ndal dot. Shtypni ndalo për ta ndërprerë',
   'turns.hintResumed': 'Dëgjova „lexoje deri në fund“',
   'turns.problemTranscribe': 'Nuk e kuptova. Thojeni përsëri',
   'turns.problemSpeech': 'Përgjigjja nuk mund të lexohej',

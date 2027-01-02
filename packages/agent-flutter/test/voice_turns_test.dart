@@ -236,6 +236,7 @@ class _Setup {
     FutureOr<bool> Function(String words)? send,
     VoiceTurnsBargeIn bargeIn = VoiceTurnsBargeIn.off,
     num echoTailMs = voiceTurnsEchoTailMs,
+    bool Function()? bargeInBlocked,
   }) {
     turns = VoiceTurns(
       chat: chat,
@@ -259,6 +260,7 @@ class _Setup {
       maxDurationMs: maxDurationMs,
       send: send,
       bargeIn: bargeIn,
+      bargeInBlocked: bargeInBlocked,
       echoTailMs: echoTailMs,
       wakeLock: () async {
         taken++;
@@ -420,6 +422,7 @@ class _Smart {
     bool untimed = false,
     bool plainFirst = false,
     num echoTailMs = voiceTurnsEchoTailMs,
+    bool Function()? bargeInBlocked,
   }) : _echoed = bandFrames(reading ?? _readingSound, echoRate) {
     turns = VoiceTurns(
       chat: chat,
@@ -447,6 +450,7 @@ class _Smart {
       speak: speak,
       openingGuardMs: 0,
       bargeIn: VoiceTurnsBargeIn.auto,
+      bargeInBlocked: bargeInBlocked,
       echoGate: echoGate,
       echoTailMs: echoTailMs,
       wakeLock: () async => null,
@@ -666,8 +670,11 @@ Future<_Smart> _smart({
   bool untimed = false,
   bool plainFirst = false,
   num echoTailMs = voiceTurnsEchoTailMs,
+  double echoGain = 1,
+  bool Function()? bargeInBlocked,
 }) async {
   final h = _Smart(
+    bargeInBlocked: bargeInBlocked,
     echoGate: echoGate,
     bands: bands,
     speak: speak,
@@ -686,6 +693,7 @@ Future<_Smart> _smart({
     plainFirst: plainFirst,
     echoTailMs: echoTailMs,
   );
+  h.echoGain = echoGain;
   await h.start();
   await h.toAnswer(working);
   return h;
@@ -3085,6 +3093,69 @@ void main() {
       stop();
       h.mic.frame(const VoiceFrame(speech: false, ms: 50, level: 0.9));
       expect(heard, [0.5]);
+    });
+  });
+
+  group('where a voice cannot be heard over a reading', () {
+    for (final bargeIn in [
+      VoiceTurnsBargeIn.confirmed,
+      VoiceTurnsBargeIn.instant,
+      VoiceTurnsBargeIn.auto,
+    ]) {
+      test('${bargeIn.name}: the host says so - the microphone is closed over the reading, '
+          'and it is said', () async {
+        var blocked = true;
+        final h = _Setup(bargeIn: bargeIn, bargeInBlocked: () => blocked);
+        await h.start();
+        await h.toReading();
+        expect(h.mic.paused, isTrue, reason: 'closed over it');
+        expect(h.turns.value.bargeInUnavailable, VoiceTurnsBargeInUnavailable.speaker);
+        expect(h.turns.value.bargeIn, isNull);
+        // What is heard all the same (a microphone that went on) stops nothing and is not sent.
+        h.mic.paused = false;
+        await h.say('stop, send this');
+        expect(h.status, VoiceTurnsStatus.reading);
+        await h.clock.advance(3000);
+        expect(h.chat.runs, hasLength(1), reason: 'nothing of it was sent');
+        h.mic.paused = true;
+        // Asked as each reading begins: headphones on, and the next one hears the person again.
+        await h.listenOut();
+        expect(h.turns.value.settling, isFalse, reason: 'as with off: nothing is waited for');
+        await h.clock.advance(1000);
+        await h.feed(false, 200);
+        blocked = false;
+        h.turns.read(h.chat.last.id);
+        await settled();
+        expect(h.status, VoiceTurnsStatus.reading);
+        expect(h.turns.value.bargeInUnavailable, isNot(VoiceTurnsBargeInUnavailable.speaker));
+        if (bargeIn != VoiceTurnsBargeIn.auto) expect(h.turns.value.bargeIn, bargeIn);
+      });
+    }
+
+    test('auto with samples to compare: blocked, it is as with off - no gate, nothing waited '
+        'for', () async {
+      final h = await _smart(bargeInBlocked: () => true);
+      expect(h.turns.value.bargeInUnavailable, VoiceTurnsBargeInUnavailable.speaker);
+      await h.hear(2000);
+      expect(h.status, VoiceTurnsStatus.reading);
+      await h.sound.end();
+      await settled();
+      expect(h.turns.value.settling, isFalse);
+    });
+
+    test('off: the host’s word changes nothing, and nothing is said', () async {
+      final h = _Setup(bargeInBlocked: () => true);
+      await h.start();
+      await h.toReading();
+      expect(h.turns.value.bargeInUnavailable, isNull);
+    });
+
+    test('auto: an echo louder than the reference itself is learned, and a louder voice stops '
+        'it', () async {
+      final h = await _smart(echoGain: 30, personGain: 100);
+      await h.hear(2000);
+      expect(h.status, VoiceTurnsStatus.reading, reason: 'its own echo stops nothing');
+      await h.stopIt();
     });
   });
 }

@@ -782,6 +782,7 @@ const Map<String, Object> catalogEs419 = {
   'turns.hintReadingBargeIn': 'Hable para interrumpir',
   'turns.hintReadingStop': 'Siga hablando para pararme o pulse parar',
   'turns.hintReadingFallback': 'Se ha oído a sí mismo. Pulse parar para interrumpir',
+  'turns.hintReadingNoVoice': 'Aquí la voz no lo detiene. Pulse parar para interrumpir',
   'turns.hintResumed': 'He oído «termina de leer»',
   'turns.problemTranscribe': 'No lo he entendido. Repítalo',
   'turns.problemSpeech': 'No se pudo leer la respuesta',

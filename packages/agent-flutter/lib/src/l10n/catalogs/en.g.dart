@@ -571,6 +571,7 @@ const Map<String, Object> catalogEn = {
   'turns.hintReadingBargeIn': 'Speak to interrupt',
   'turns.hintReadingStop': 'Keep talking to stop it, or press stop',
   'turns.hintReadingFallback': 'It heard itself. Press stop to interrupt',
+  'turns.hintReadingNoVoice': 'Your voice cannot stop it here. Press stop to interrupt',
   'turns.hintResumed': 'Heard “finish reading”',
   'turns.problemTranscribe': 'I did not make that out. Say it again',
   'turns.problemSpeech': 'The answer could not be read aloud',
