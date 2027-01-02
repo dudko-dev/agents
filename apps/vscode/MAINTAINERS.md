@@ -383,8 +383,46 @@ error text never reaches the page; the page names no provider, model or voice; a
 making at most - a cancel or a closed view aborts them, and a slot is free only when its call has
 settled; both ends check the messages (`speech` only as base64 of an `audio/*` type); the settings are user
 settings, restricted in an untrusted workspace; the policy plays `blob:` audio and still connects
-nowhere (`e2e/setup.spec.ts` plays it under that policy). There is no microphone anywhere in the
-extension: a webview gets none (VS Code's frames do not delegate it), and no recorder is shipped.
+nowhere (`e2e/setup.spec.ts` plays it under that policy). The microphone is the voice modes' (below): a
+webview gets none (VS Code's frames do not delegate it).
+
+Voice (`voice.test.ts`, `e2e/voice.spec.ts`) - the native audio module
+(`packages/agent-audio-native`, `dist/native/<platform>-<arch>/audio.node`) is loaded at the first
+use, never at activation, and never in a remote window; a load that fails is a reason in words
+(no path, no system text) and the extension works without it; the microphone opens only on the
+page's `voice-open`, is let go on `voice-close`, when another session opens, when the view is
+disposed and when its page loads again; nothing reaches the page after the end; the sound one view
+may queue is bounded; an utterance is bounded in bytes and in number per minute (counted before it
+goes), goes to the provider's own address or the ONE address the user settings name for it, never
+through a redirect, and the provider's own error text never reaches the page; the page names no
+provider: in voice mode the host picks who hears and who reads (`voiceProvidersOf`), and a `speak`
+marked `voice` without one is refused; the settings are user settings, restricted in an untrusted
+workspace, barge-in `off` by default; both ends check the messages (base64, rates, sizes). Each
+with a mutation check.
+
+## The native audio module
+
+`packages/agent-audio-native` (Rust, napi): capture and playback through cpal, echo cancellation
+and noise suppression through sonora (a Rust port of WebRTC's audio processing) with the module's
+own playback as the reference, and a delay aligner in front of it (`src/dsp/align.rs`) for devices
+whose echo comes later than the canceller's own window. Its checks are nx targets
+`rust:check` / `rust:format-check` / `rust:test` / `rust:licenses` (no machine that runs
+`pnpm check` needs Rust). `tests/echo.rs` is the offline measurement: a known signal and its
+delayed echo, asserting the attenuation at 50, 150, 400, 800 and 1200 ms.
+
+`node tools/prebuild.mjs [--target <rust triple>]` there builds it into
+`prebuilds/<platform>-<arch>/audio.node` (git-ignored); the extension's `scripts/build.mjs` copies
+`prebuilds/` into `dist/native/`, and `.vscodeignore` ships it. A build with no prebuild makes a
+working extension without voice. The workflow `vscode-audio-prebuild.yml` (by hand) builds the
+module on macOS, Windows and Linux runners, runs its tests there, and uploads the binaries and a
+test `.vsix` per platform as artifacts; it publishes nothing.
+
+On Linux the module links the system's `libasound.so.2` at run time (ALSA, LGPL, not shipped).
+
+Never tried from here: a real microphone or loudspeaker (the build machines have none), Bluetooth,
+and the macOS permission prompt. **Agent: Audio Self-Test** is the check on a real machine: run it
+on loudspeakers and on a headset, once silent and once talking over the sound, and read its
+`README.txt`.
 
 Custom addresses (`settings.test.ts`, `setup.test.ts`) - a user-level base URL is used only with
 the provider it was set for; the providers and models are in `restrictedConfigurations`.

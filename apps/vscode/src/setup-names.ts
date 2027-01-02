@@ -220,3 +220,32 @@ export const missingText = (state: SetupState): string => {
   if (state.missing === 'model') return 'Pick a model to start.'
   return 'Pick a provider and paste your API key to start.'
 }
+
+/** `dudkoAgent.voice.recognition`: who writes down what the microphone hears. */
+export const VOICE_RECOGNITION = ['auto', 'openai', 'google', 'off'] as const
+export type VoiceRecognition = (typeof VOICE_RECOGNITION)[number]
+export const voiceRecognitionOf = (v: unknown): VoiceRecognition =>
+  (VOICE_RECOGNITION as readonly unknown[]).includes(v) ? (v as VoiceRecognition) : 'auto'
+
+/** `dudkoAgent.voice.bargeIn`: the library's `bargeIn` (voice turn by turn), `off` by default. */
+export const VOICE_BARGE_IN = ['off', 'auto', 'confirmed', 'instant'] as const
+export type VoiceBargeIn = (typeof VOICE_BARGE_IN)[number]
+export const voiceBargeInOf = (v: unknown): VoiceBargeIn =>
+  (VOICE_BARGE_IN as readonly unknown[]).includes(v) ? (v as VoiceBargeIn) : 'off'
+
+/**
+ * Who hears and who reads in voice mode. Hearing: the setting's provider, or with `auto` the first
+ * of them with a saved key. Reading: the Listen button's provider when it is one (this computer's
+ * voices cannot be the echo canceller's reference), else the one that hears. Either needs its key.
+ */
+export const voiceProvidersOf = (o: {
+  recognition: VoiceRecognition
+  readAloud: ReadAloudEngine
+  keys: Partial<Record<ProviderId, boolean>>
+}): { stt?: SpeechProvider; tts?: SpeechProvider } => {
+  if (o.recognition === 'off') return {}
+  const stt = o.recognition === 'auto' ? SPEECH_PROVIDERS.find((p) => o.keys[p]) : o.recognition
+  if (!stt || !o.keys[stt]) return {}
+  const own = isSpeechProvider(o.readAloud) && o.keys[o.readAloud] ? o.readAloud : undefined
+  return { stt, tts: own ?? stt }
+}

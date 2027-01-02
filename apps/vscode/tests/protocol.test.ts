@@ -8,6 +8,8 @@ import {
   CONTEXT_VALUE_CHARS,
   SETUP_KEY_CHARS,
   SPEECH_AUDIO_MAX_CHARS,
+  TRANSCRIBE_AUDIO_MAX_CHARS,
+  VOICE_PLAY_MAX_CHARS,
   bridgePathOf,
   hostMessageOf,
   webviewMessageOf,
@@ -393,5 +395,128 @@ test('guard: speak messages are checked both ways', () => {
     },
   ]) {
     assert.equal(hostMessageOf(bad), undefined, bad.mediaType)
+  }
+})
+
+// Voice: the microphone's frames, the sound to play, what was said and what it was heard as.
+test('guard: voice messages from the webview are checked', () => {
+  const pcm = Buffer.alloc(640).toString('base64')
+  assert.deepEqual(webviewMessageOf({ type: 'voice-open', extra: 1 }), { type: 'voice-open' })
+  assert.deepEqual(webviewMessageOf({ type: 'voice-close' }), { type: 'voice-close' })
+  assert.deepEqual(webviewMessageOf({ type: 'voice-play', clip: 3, rate: 24_000, pcm }), {
+    type: 'voice-play',
+    clip: 3,
+    rate: 24_000,
+    pcm,
+  })
+  assert.deepEqual(webviewMessageOf({ type: 'voice-silence' }), { type: 'voice-silence' })
+  assert.deepEqual(webviewMessageOf({ type: 'voice-silence', fadeMs: 80 }), {
+    type: 'voice-silence',
+    fadeMs: 80,
+  })
+  assert.deepEqual(webviewMessageOf({ type: 'transcribe', id: 'h1', audio: pcm, lang: 'pt-BR' }), {
+    type: 'transcribe',
+    id: 'h1',
+    audio: pcm,
+    lang: 'pt-BR',
+  })
+  assert.deepEqual(webviewMessageOf({ type: 'transcribe-cancel', id: 'h1' }), {
+    type: 'transcribe-cancel',
+    id: 'h1',
+  })
+  assert.deepEqual(webviewMessageOf({ type: 'speak', id: 's1', text: 'hi', voice: true }), {
+    type: 'speak',
+    id: 's1',
+    text: 'hi',
+    voice: true,
+  })
+  // Anything but `true` is not the voice mode's.
+  assert.deepEqual(webviewMessageOf({ type: 'speak', id: 's1', text: 'hi', voice: 'openai' }), {
+    type: 'speak',
+    id: 's1',
+    text: 'hi',
+  })
+  for (const bad of [
+    { type: 'voice-play', clip: -1, rate: 24_000, pcm },
+    { type: 'voice-play', clip: 1.5, rate: 24_000, pcm },
+    { type: 'voice-play', clip: 1, rate: 7999, pcm },
+    { type: 'voice-play', clip: 1, rate: 96_000, pcm },
+    { type: 'voice-play', clip: 1, rate: 24_000, pcm: '' },
+    { type: 'voice-play', clip: 1, rate: 24_000, pcm: 'not base64!' },
+    { type: 'voice-play', clip: 1, rate: 24_000, pcm: 'A'.repeat(VOICE_PLAY_MAX_CHARS + 4) },
+    { type: 'voice-play', clip: 1, rate: 24_000, pcm: 5 },
+    { type: 'voice-silence', fadeMs: -1 },
+    { type: 'voice-silence', fadeMs: 2001 },
+    { type: 'voice-silence', fadeMs: '80' },
+    { type: 'transcribe', id: '../x', audio: pcm },
+    { type: 'transcribe', id: 'h1', audio: 'A'.repeat(TRANSCRIBE_AUDIO_MAX_CHARS + 4) },
+    { type: 'transcribe', id: 'h1', audio: pcm, lang: 'en; drop' },
+    { type: 'transcribe', id: 'h1' },
+    { type: 'transcribe-cancel', id: '' },
+  ]) {
+    assert.equal(webviewMessageOf(bad), undefined, JSON.stringify(bad).slice(0, 80))
+  }
+})
+
+test('guard: voice messages from the host are checked', () => {
+  const pcm = Buffer.alloc(640).toString('base64')
+  assert.deepEqual(
+    hostMessageOf({
+      type: 'voice',
+      available: true,
+      recognition: 'OpenAI',
+      speech: 'Google',
+      bargeIn: 'off',
+      key: 'sk-x',
+    }),
+    { type: 'voice', available: true, recognition: 'OpenAI', speech: 'Google', bargeIn: 'off' },
+  )
+  assert.deepEqual(
+    hostMessageOf({ type: 'voice', available: false, reason: 'No.', bargeIn: 'auto' }),
+    { type: 'voice', available: false, reason: 'No.', bargeIn: 'auto' },
+  )
+  assert.deepEqual(hostMessageOf({ type: 'voice-frame', pcm }), { type: 'voice-frame', pcm })
+  assert.deepEqual(
+    hostMessageOf({ type: 'voice-position', clip: 2, playedMs: 10.5, queuedMs: 0 }),
+    {
+      type: 'voice-position',
+      clip: 2,
+      playedMs: 10.5,
+      queuedMs: 0,
+    },
+  )
+  assert.deepEqual(hostMessageOf({ type: 'voice-state', state: 'started', input: 'Mic' }), {
+    type: 'voice-state',
+    state: 'started',
+    input: 'Mic',
+  })
+  assert.deepEqual(
+    hostMessageOf({ type: 'voice-state', state: 'failed', kind: 'busy', error: 'Held.' }),
+    { type: 'voice-state', state: 'failed', kind: 'busy', error: 'Held.' },
+  )
+  assert.deepEqual(hostMessageOf({ type: 'transcript', id: 'h1', text: '' }), {
+    type: 'transcript',
+    id: 'h1',
+    text: '',
+  })
+  assert.deepEqual(hostMessageOf({ type: 'transcript', id: 'h1', error: 'No.' }), {
+    type: 'transcript',
+    id: 'h1',
+    error: 'No.',
+  })
+  for (const bad of [
+    { type: 'voice', available: 'yes', bargeIn: 'off' },
+    { type: 'voice', available: true, bargeIn: 'always' },
+    { type: 'voice', available: true, bargeIn: 'off', reason: 5 },
+    { type: 'voice-frame', pcm: 'A'.repeat(2000) },
+    { type: 'voice-frame', pcm: '<b>' },
+    { type: 'voice-position', clip: 1, playedMs: -1, queuedMs: 0 },
+    { type: 'voice-position', clip: 1, playedMs: Number.NaN, queuedMs: 0 },
+    { type: 'voice-state', state: 'open' },
+    { type: 'transcript', id: 'h1' },
+    { type: 'transcript', id: 'h1', text: 'a\0b' },
+    { type: 'transcript', id: 'bad id', text: 'x' },
+  ]) {
+    assert.equal(hostMessageOf(bad), undefined, JSON.stringify(bad).slice(0, 80))
   }
 })

@@ -13,12 +13,14 @@ import {
   MODEL_ROLES,
   PROVIDERS,
   SPEAK_MAX_CHARS,
+  VOICE_BARGE_IN,
   isProvider,
   prefValueOf,
   type ModelRole,
   type ProviderId,
   type RoleModel,
   type SetupState,
+  type VoiceBargeIn,
 } from './setup-names.ts'
 
 /** The gateway's base URL as the webview sees it: `.invalid` never resolves (RFC 2606). */
@@ -78,8 +80,21 @@ export type WebviewMessage =
    * Read a piece of an answer with the provider's voice (`speech.ts`: the settings decide which),
    * and stop making it.
    */
-  | { type: 'speak'; id: string; text: string }
+  | { type: 'speak'; id: string; text: string; voice?: true }
   | { type: 'speak-cancel'; id: string }
+  /**
+   * Voice in the chat (`native-audio.ts`): open the microphone and the loudspeaker for this view,
+   * and let them go. `voice: true` on a `speak` asks for the voice mode's own provider.
+   */
+  | { type: 'voice-open' }
+  | { type: 'voice-close' }
+  /** A piece of clip `clip` to play: 16-bit little-endian mono at `rate`, base64. */
+  | { type: 'voice-play'; clip: number; rate: number; pcm: string }
+  /** Stop what sounds, at once or dying away over `fadeMs`. */
+  | { type: 'voice-silence'; fadeMs?: number }
+  /** Write down one utterance (a WAV, base64), and give it up. */
+  | { type: 'transcribe'; id: string; audio: string; lang?: string }
+  | { type: 'transcribe-cancel'; id: string }
   /** An MCP server switched on / off (its `enabled`), or signed in (OAuth). */
   | { type: 'mcp-enable'; name: string; enabled: boolean }
   | { type: 'mcp-sign-in'; name: string }
@@ -120,6 +135,26 @@ const MCP_NAME = /^[A-Za-z0-9_-]{1,40}$/
 
 /** Characters of the audio of one piece read aloud (base64: some 6 minutes of uncompressed sound). */
 export const SPEECH_AUDIO_MAX_CHARS = 24 * 1024 * 1024
+
+/** Characters of one `voice-play` piece (base64: some 4 s of 24 kHz sound). */
+export const VOICE_PLAY_MAX_CHARS = 256 * 1024
+/** Characters of one `voice-frame` (base64 of a 20 ms frame). */
+export const VOICE_FRAME_MAX_CHARS = 1024
+/** Characters of one utterance to write down (base64 of `transcribe.ts`'s 8 MB). */
+export const TRANSCRIBE_AUDIO_MAX_CHARS = 11_200_000
+/** Characters of what was heard in one utterance. */
+export const TRANSCRIPT_MAX_CHARS = 20_000
+
+/** Whether voice can run in this window, and with what (`extension.ts` decides). */
+export interface VoiceInfo {
+  available: boolean
+  /** Why not, in words. */
+  reason?: string
+  /** Who writes down what is said, and who reads (providers' names). */
+  recognition?: string
+  speech?: string
+  bargeIn: VoiceBargeIn
+}
 
 /** Characters of a key the webview may send (as `keys.ts`'s `KEY_MAX_CHARS`). */
 export const SETUP_KEY_CHARS = 4096
@@ -172,6 +207,23 @@ export type HostMessage =
   | { type: 'mcp'; servers: McpItem[]; skipped: string[] }
   /** The audio of a `speak` (base64), or `error`: why there is none, in words. */
   | { type: 'speech'; id: string; audio?: string; mediaType?: string; error?: string }
+  /** Voice in this window: whether it can run, and with whom. */
+  | ({ type: 'voice' } & VoiceInfo)
+  /** The microphone and the loudspeaker of this view: opened, lost, let go. */
+  | {
+      type: 'voice-state'
+      state: 'started' | 'device-changed' | 'stopped' | 'failed'
+      kind?: string
+      error?: string
+      input?: string
+      output?: string
+    }
+  /** 20 ms of the microphone (16 kHz mono, 16-bit little-endian, base64), echo taken out. */
+  | { type: 'voice-frame'; pcm: string }
+  /** How far clip `clip` is (ms played of it, ms still waiting). */
+  | { type: 'voice-position'; clip: number; playedMs: number; queuedMs: number }
+  /** What a `transcribe` heard, or `error`: why nothing, in words. */
+  | { type: 'transcript'; id: string; text?: string; error?: string }
   /** What a setup action did (`error`: in words, for the card). */
   | { type: 'setup-result'; action: SetupAction; ok: boolean; error?: string }
   | { type: 'response'; id: string; status: number; headers: HeaderList }
@@ -185,6 +237,14 @@ const SESSION = /^[A-Za-z0-9_-]{1,128}$/
 // optional query. No `..`, no `//`, no scheme, no backslash.
 const PATH = /^\/sessions(?:\/[A-Za-z0-9_%.:-]+)*(?:\?[A-Za-z0-9_%.:=&-]*)?$/
 const HEADER_NAME = /^[A-Za-z0-9-]{1,64}$/
+
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
+const base64Of = (v: unknown, max: number): string | undefined =>
+  typeof v === 'string' && v.length > 0 && v.length <= max && BASE64.test(v) ? v : undefined
+const intOf = (v: unknown, min: number, max: number): number | undefined =>
+  typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : undefined
+const msOf = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 86_400_000 ? v : undefined
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -356,7 +416,43 @@ export const webviewMessageOf = (raw: unknown): WebviewMessage | undefined => {
         raw.text.length > 0 &&
         raw.text.length <= SPEAK_MAX_CHARS &&
         !raw.text.includes('\0')
-        ? { type: 'speak', id: raw.id, text: raw.text }
+        ? {
+            type: 'speak',
+            id: raw.id,
+            text: raw.text,
+            ...(raw.voice === true ? { voice: true } : {}),
+          }
+        : undefined
+    case 'voice-open':
+      return { type: 'voice-open' }
+    case 'voice-close':
+      return { type: 'voice-close' }
+    case 'voice-play': {
+      const clip = intOf(raw.clip, 0, 1_000_000_000)
+      const rate = intOf(raw.rate, 8000, 48_000)
+      const pcm = base64Of(raw.pcm, VOICE_PLAY_MAX_CHARS)
+      return clip === undefined || rate === undefined || pcm === undefined
+        ? undefined
+        : { type: 'voice-play', clip, rate, pcm }
+    }
+    case 'voice-silence': {
+      if (raw.fadeMs === undefined) return { type: 'voice-silence' }
+      const fadeMs = intOf(raw.fadeMs, 0, 2000)
+      return fadeMs === undefined ? undefined : { type: 'voice-silence', fadeMs }
+    }
+    case 'transcribe': {
+      if (typeof raw.id !== 'string' || !ID.test(raw.id)) return undefined
+      const audio = base64Of(raw.audio, TRANSCRIBE_AUDIO_MAX_CHARS)
+      if (audio === undefined) return undefined
+      if (raw.lang === undefined) return { type: 'transcribe', id: raw.id, audio }
+      return typeof raw.lang === 'string' &&
+        /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$/.test(raw.lang)
+        ? { type: 'transcribe', id: raw.id, audio, lang: raw.lang }
+        : undefined
+    }
+    case 'transcribe-cancel':
+      return typeof raw.id === 'string' && ID.test(raw.id)
+        ? { type: 'transcribe-cancel', id: raw.id }
         : undefined
     case 'speak-cancel':
       return typeof raw.id === 'string' && ID.test(raw.id)
@@ -490,6 +586,63 @@ export const hostMessageOf = (raw: unknown): HostMessage | undefined => {
         typeof mediaType === 'string' &&
         /^audio\/[a-z0-9.+-]{1,40}$/.test(mediaType)
         ? { type: 'speech', id: raw.id, audio, mediaType }
+        : undefined
+    }
+    case 'voice': {
+      if (typeof raw.available !== 'boolean') return undefined
+      if (!(VOICE_BARGE_IN as readonly unknown[]).includes(raw.bargeIn)) return undefined
+      const out: HostMessage = {
+        type: 'voice',
+        available: raw.available,
+        bargeIn: raw.bargeIn as VoiceBargeIn,
+      }
+      for (const k of ['reason', 'recognition', 'speech'] as const) {
+        if (raw[k] === undefined) continue
+        const text = textOf(raw[k], 500)
+        if (text === undefined) return undefined
+        out[k] = text
+      }
+      return out
+    }
+    case 'voice-state': {
+      const { state } = raw
+      if (
+        state !== 'started' &&
+        state !== 'device-changed' &&
+        state !== 'stopped' &&
+        state !== 'failed'
+      )
+        return undefined
+      const out: HostMessage = { type: 'voice-state', state }
+      for (const k of ['kind', 'error', 'input', 'output'] as const) {
+        if (raw[k] === undefined) continue
+        const text = textOf(raw[k], 500)
+        if (text === undefined) return undefined
+        out[k] = text
+      }
+      return out
+    }
+    case 'voice-frame': {
+      const pcm = base64Of(raw.pcm, VOICE_FRAME_MAX_CHARS)
+      return pcm === undefined ? undefined : { type: 'voice-frame', pcm }
+    }
+    case 'voice-position': {
+      const clip = intOf(raw.clip, 0, 1_000_000_000)
+      const playedMs = msOf(raw.playedMs)
+      const queuedMs = msOf(raw.queuedMs)
+      return clip === undefined || playedMs === undefined || queuedMs === undefined
+        ? undefined
+        : { type: 'voice-position', clip, playedMs, queuedMs }
+    }
+    case 'transcript': {
+      if (typeof raw.id !== 'string' || !ID.test(raw.id)) return undefined
+      if (typeof raw.error === 'string') {
+        return { type: 'transcript', id: raw.id, error: raw.error.slice(0, 500) }
+      }
+      return typeof raw.text === 'string' &&
+        raw.text.length <= TRANSCRIPT_MAX_CHARS &&
+        !raw.text.includes('\0')
+        ? { type: 'transcript', id: raw.id, text: raw.text }
         : undefined
     }
     case 'review':

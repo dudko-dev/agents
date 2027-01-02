@@ -30,7 +30,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     private readonly onCommand: (command: ViewCommand) => void,
     private readonly editorContext?: () => Record<string, string>,
     private readonly setup?: Setup,
-    private readonly extra: Pick<ViewChannelOptions, 'chats' | 'mcp' | 'speech'> = {},
+    private readonly extra: Pick<ViewChannelOptions, 'chats' | 'mcp' | 'speech' | 'voice'> = {},
   ) {}
 
   resolveWebviewView(view: vscode.WebviewView): void {

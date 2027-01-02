@@ -4,7 +4,7 @@
 // played here from a `blob:` URL. No button where there is nothing to read with: a computer
 // without a voice (VS Code on Linux usually has none), a provider without a key, `off`.
 //
-// There is no microphone here: VS Code gives a webview none, so no dictation and no voice mode.
+// The voice modes are `voice.ts`: their sound is the host's (a webview has no microphone).
 import {
   createAudioSpeaker,
   createBrowserSpeaker,

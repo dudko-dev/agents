@@ -1,0 +1,153 @@
+# The VS Code extension's native audio module (packages/agent-audio-native) built for each system,
+# and a test .vsix per system. BY HAND ONLY: it publishes nothing, uses no secret, and is not a
+# required check. The artifacts are for trying the extension on a real machine
+# (Extensions → … → Install from VSIX…, then "Agent: Audio Self-Test").
+#
+#   build     the module on a macOS, a Windows and two Linux runners (x64, arm64): its lints, its
+#             tests (the offline echo measurement among them) and the release binary, loaded once
+#             by Node on the runner. macOS builds both Apple silicon and Intel, Windows both x64
+#             and Arm - the second of each is a cross build, never run.
+#   package   on Linux: the extension built once, then one .vsix per system with that system's
+#             module only, and one without a module (what every other system gets).
+name: VS Code audio prebuild
+
+on:
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: Build on macOS (its runners are the scarce ones)
+        type: boolean
+        default: true
+
+concurrency:
+  group: 'vscode-audio-prebuild @ ${{ github.ref }}'
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Module (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x64
+            os: ubuntu-latest
+            native: x86_64-unknown-linux-gnu
+          - name: linux-arm64
+            os: ubuntu-24.04-arm
+            native: aarch64-unknown-linux-gnu
+          - name: windows
+            os: windows-latest
+            native: x86_64-pc-windows-msvc
+            cross: aarch64-pc-windows-msvc
+          - name: macos
+            os: macos-latest
+            native: aarch64-apple-darwin
+            cross: x86_64-apple-darwin
+    defaults:
+      run:
+        shell: bash
+        working-directory: packages/agent-audio-native
+    steps:
+      - name: Skipped
+        if: matrix.name == 'macos' && !inputs.macos
+        working-directory: .
+        run: echo "macOS was not asked for."
+      - uses: actions/checkout@v7
+        if: matrix.name != 'macos' || inputs.macos
+      - uses: actions/setup-node@v7
+        if: matrix.name != 'macos' || inputs.macos
+        with:
+          node-version: '24'
+      - name: ALSA's headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev
+      - name: Install the pinned toolchain
+        if: matrix.name != 'macos' || inputs.macos
+        run: |
+          set -euo pipefail
+          rustup toolchain install || rustup show
+          rustup target add "${{ matrix.native }}"
+          if [ -n "${{ matrix.cross }}" ]; then rustup target add "${{ matrix.cross }}"; fi
+          rustc --version && cargo --version
+
+      - name: Format, lints, licences
+        if: matrix.name != 'macos' || inputs.macos
+        run: |
+          set -euo pipefail
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          python3 tools/check_licenses.py
+      - name: Tests (the echo measurement among them)
+        if: matrix.name != 'macos' || inputs.macos
+        # Without the Node-API surface: a test program has no Node to give it those symbols.
+        run: cargo test --locked --no-default-features --features device -- --nocapture
+
+      - name: Build (${{ matrix.native }})
+        if: matrix.name != 'macos' || inputs.macos
+        run: node tools/prebuild.mjs --target "${{ matrix.native }}"
+      - name: Node loads it
+        if: matrix.name != 'macos' || inputs.macos
+        run: |
+          set -euo pipefail
+          node -e '
+            const path = require("node:path")
+            const dir = path.join("prebuilds", `${process.platform}-${process.arch}`)
+            const addon = require(path.resolve(dir, "audio.node"))
+            if (typeof addon.AudioEngine !== "function" || typeof addon.listDevices !== "function")
+              throw new Error("the module does not export its API")
+            // A runner has no sound card: a list (possibly empty) or an error in words, never a crash.
+            try { console.log("devices:", JSON.stringify(addon.listDevices())) }
+            catch (error) { console.log("no devices here:", String(error.message)) }
+            const engine = new addon.AudioEngine()
+            try { engine.start({ echoCancellation: true, noiseSuppression: true }, () => {}, () => {}); engine.stop(); console.log("opened and closed") }
+            catch (error) { console.log("start refused, as expected without devices:", String(error.message)) }
+          '
+      - name: Build (${{ matrix.cross }}, not run)
+        if: matrix.cross && (matrix.name != 'macos' || inputs.macos)
+        run: node tools/prebuild.mjs --target "${{ matrix.cross }}"
+
+      - name: Sizes
+        if: matrix.name != 'macos' || inputs.macos
+        run: ls -l prebuilds/*/
+      - uses: actions/upload-artifact@v7
+        if: matrix.name != 'macos' || inputs.macos
+        with:
+          name: audio-prebuild-${{ matrix.name }}
+          path: packages/agent-audio-native/prebuilds/
+          if-no-files-found: error
+          retention-days: 14
+
+  package:
+    name: Test .vsix per system
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: audio-prebuild-*
+          path: packages/agent-audio-native/prebuilds
+          merge-multiple: true
+      - run: ls -l packages/agent-audio-native/prebuilds/*/
+      - run: pnpm nx build vscode
+      - name: One .vsix per system, and one without a module
+        working-directory: apps/vscode
+        run: node scripts/package-platforms.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vscode-test-vsix
+          path: apps/vscode/dist/vsix/
+          if-no-files-found: error
+          retention-days: 14

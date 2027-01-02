@@ -3,6 +3,7 @@
 !dist/extension.cjs
 !dist/webview/**
 !dist/device/**
+!dist/native/**
 !media/agent.svg
 !media/agent-light.svg
 !media/icon.png
