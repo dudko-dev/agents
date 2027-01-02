@@ -1492,19 +1492,21 @@ no model: `undone`, `already` (as before), `partly` (some of a thing's changes w
 did not: it is neither as before the task nor as the task left it), `changed` (not as the task left
 it - changed since by the person or another task, or the task's write failed: left as it is. What
 looks as before only because a later task changed it, or a file that may be it, is `changed` too,
-and is judged again once that task is undone), `busy` (still being changed - by a call of the task,
-by another write or by the way back itself -, or written by the task after the plan was read: ask
-again), `denied`, `unavailable`, `failed` (another `undo` calls the way back again, so have yours
-look at what is there before it acts), `lost` (no earlier version kept: the thing is left as it is,
-and an older version of it is not put in its place), `irreversible`, and `before` (changes an
-earlier undo put back, not touched again). `ask_again` says that something of a `partly` thing was
-`busy`: another undo in a moment may do more. A call whose result comes later (`defer_result`, or a
-helper it started that waits for an answer) is settled when the answer is in. An undo before that
-lists what the call itself recorded as `busy` (what a helper of it had already finished is on record
-under the helper's own calls, and goes back at once); the task is closed then, so no answer can
-reach the call, and the next undo puts those changes back as it finds them - one with no earlier
-version kept is `lost`. `render_task_undo` says it in English. `desk.undone(id)` is set once an undo
-has put something back: how many changes went back and how many did not.
+and is judged again once that task is undone; and an earlier step of a thing that looks as before
+says nothing while a later one is still `busy`, `failed` or `denied`: its version is kept and it is
+judged again), `busy` (still being changed - by a call of the task, by another write or by the way
+back itself -, or written by the task after the plan was read: ask again), `denied`, `unavailable`,
+`failed` (another `undo` calls the way back again, so have yours look at what is there before it
+acts), `lost` (no earlier version kept: the thing is left as it is, and an older version of it is
+not put in its place), `irreversible`, and `before` (changes an earlier undo put back, not touched
+again). `ask_again` says that something of a `partly` thing was `busy`: another undo in a moment may
+do more. A call whose result comes later (`defer_result`, or a helper it started that waits for an
+answer) is settled when the answer is in. An undo before that lists what the call itself recorded as
+`busy` (what a helper of it had already finished is on record under the helper's own calls, and goes
+back at once); the task is closed then, so no answer can reach the call, and the next undo puts
+those changes back as it finds them - one with no earlier version kept is `lost`. `render_task_undo`
+says it in English. `desk.undone(id)` is set once an undo has put something back: how many changes
+went back and how many did not.
 
 **A way back that never returns** (a store call of its own that hangs, say) keeps the turn of its
 file or lesson: the undo reports it `busy`, but later changes of it by the file tools, `run_js`,

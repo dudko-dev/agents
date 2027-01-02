@@ -1222,6 +1222,14 @@ impl Journal {
             if let Some(c) = st.changes.iter_mut().find(|c| c.n == n) {
                 c.running = None;
             }
+            // Not final either while a newer step of what may be the same thing is still to go,
+            // which may change it: this one keeps its version and says nothing, the other does.
+            let to_go = [&busy, &failed, &denied]
+                .iter()
+                .any(|list| thing.among(list));
+            if how == Some(UndoOutcome::Already) && !held && to_go {
+                continue;
+            }
             let (list, back) = match how {
                 Some(UndoOutcome::Undone) => (&mut undone, Some(true)),
                 Some(UndoOutcome::Already) if !held => (&mut already, Some(false)),
@@ -2827,6 +2835,91 @@ mod tests {
         slow.release.notify_one();
         assert_eq!(names(&asked(&desk).await.undone), ["/slow"]);
         assert_eq!(slow.started(), 2);
+    }
+
+    /// One step of the thing named `n`, known by `key`: two keys are two identities that are
+    /// told as one.
+    fn known(change: UndoableChange, key: &str) -> UndoableChange {
+        let workspace = UndoWorkspace {
+            backend: None,
+            namespace: Some("p".into()),
+        };
+        change.with_key(key).with_workspace(workspace)
+    }
+
+    /// The older step: it puts `v0` back, and finds nothing to do while that is there.
+    fn older(there: &Arc<Mutex<&'static str>>) -> UndoableChange {
+        let there = there.clone();
+        UndoableChange::new(TaskUndoKind::File, "n", 1, move |_gave_up| {
+            let there = there.clone();
+            async move {
+                Ok(match std::mem::replace(&mut *there.lock().unwrap(), "v0") {
+                    "v0" => UndoOutcome::Already,
+                    _ => UndoOutcome::Undone,
+                })
+            }
+        })
+    }
+
+    #[tokio::test]
+    async fn guard_a_step_that_looks_as_before_is_not_final_while_a_newer_one_is_to_go() {
+        for (first_key, second_key) in [("n", "n"), ("one", "two")] {
+            for how in ["late", "failed", "refused"] {
+                let case = format!("{how}: {first_key}, {second_key}");
+                let desk = waits(30);
+                let journal = desk.open("t");
+                let there = Arc::new(Mutex::new("v0"));
+                let newer = Slow::default();
+                call(&journal, known(older(&there), first_key)).unwrap();
+                let change = known(newer.change("n"), second_key).with_inverse("deleting");
+                call(&journal, change).unwrap();
+                if how == "failed" {
+                    newer.fails.store(true, Ordering::SeqCst);
+                    newer.release.notify_one();
+                }
+                let denies: UndoDenies = Arc::new(|tool| tool == "deleting");
+                let denies = (how == "refused").then_some(&denies);
+                let first = desk.undo("t", None, denies).await.unwrap();
+                let left = match how {
+                    "late" => &first.busy,
+                    "failed" => &first.failed,
+                    _ => &first.denied,
+                };
+                assert_eq!(names(left), ["n"], "{case}: {first:?}");
+                assert_eq!(first.already, [], "{case}");
+                // The newer one goes through now, and leaves something to take back.
+                *there.lock().unwrap() = "v1";
+                newer.release.notify_one();
+                let second = asked(&desk).await;
+                assert!(!second.undone.is_empty(), "{case}: {second:?}");
+                assert_eq!(*there.lock().unwrap(), "v0", "{case}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn guard_a_step_that_looks_as_before_is_not_final_while_another_is_being_written() {
+        for (first_key, second_key) in [("n", "n"), ("one", "two")] {
+            let desk = waits(1);
+            let journal = desk.open("t");
+            let there = Arc::new(Mutex::new("v0"));
+            call(&journal, known(older(&there), first_key)).unwrap();
+            let going = journal
+                .begin("fs_write", Some("fs_write"), true, false, None)
+                .unwrap();
+            let newer = Slow::default();
+            let change = known(newer.change("n"), second_key);
+            going.handle().record(change).map(drop).unwrap();
+            let first = asked(&desk).await;
+            assert_eq!(names(&first.busy), ["n"], "{first_key}: {first:?}");
+            assert_eq!(first.already, [], "{first_key}");
+            going.end(true);
+            *there.lock().unwrap() = "v1";
+            newer.release.notify_one();
+            let second = asked(&desk).await;
+            assert!(!second.undone.is_empty(), "{first_key}: {second:?}");
+            assert_eq!(*there.lock().unwrap(), "v0", "{first_key}");
+        }
     }
 
     #[tokio::test]
