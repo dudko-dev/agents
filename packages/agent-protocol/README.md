@@ -38,8 +38,8 @@ or lean on an undocumented detail, it is listed under [Known gaps](#known-gaps).
 <!-- family -->
 ## The family
 
-One planning loop: two agents, the layers that put its chat on a page, and the storage and server
-contract behind them. Every package has its page at
+One planning loop: two agents, the layers that put its chat on a page, the storage and server
+contract behind them, and a native audio module for a desktop host. Every package has its page at
 [agent.dudko.dev/docs](https://agent.dudko.dev/docs/). The
 [live demo](https://agent.dudko.dev/demo/) and the [app](https://agent.dudko.dev/app/) are built
 on them.
@@ -56,6 +56,7 @@ on them.
 | [`@dudko.dev/agent-web-svelte`](https://agent.dudko.dev/docs/svelte/) | Svelte 4 and 5: `createAgent()`, the chat state as a store |
 | [`@dudko.dev/agent-store-indexeddb`](https://agent.dudko.dev/docs/store-indexeddb/) | The agent's storage in a browser: chats, runs, files and settings in one IndexedDB database |
 | **[`@dudko.dev/agent-protocol`](https://agent.dudko.dev/docs/protocol/)** (this package) | The HTTP + SSE API of an agent backend and the storage contract, with conformance runners |
+| [`@dudko.dev/agent-audio-native`](https://agent.dudko.dev/docs/audio-native/) | Microphone, loudspeaker and echo cancellation for a Node or Electron host: a native module |
 <!-- /family -->
 
 ## Install

@@ -1,6 +1,6 @@
 # Changelog
 
-# Unreleased
+## 1.7.0 / 2027-01-02
 
 - **Voice.** Voice turn by turn (the waveform button) and a voice conversation (the headphones
   button) in the chat, as in the web app: what you say is written down by OpenAI or Google with

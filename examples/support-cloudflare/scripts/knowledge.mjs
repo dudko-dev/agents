@@ -69,6 +69,11 @@ export const SOURCES = [
     '@dudko.dev/agent-protocol: the HTTP + SSE API of an agent backend, with conformance runners',
   ],
   [
+    'packages/agent-audio-native/README.md',
+    'agent-audio-native',
+    '@dudko.dev/agent-audio-native: microphone, playback and echo cancellation for Node and Electron',
+  ],
+  [
     'packages/agent-web-ui/README.md',
     'agent-web-ui',
     '@dudko.dev/agent-web-ui: framework-free UI logic, the remote controller',

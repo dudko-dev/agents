@@ -381,10 +381,11 @@ say is taken, look there first.
 
 **Where it works.** VS Code on the desktop, in a build of the extension that carries the audio
 module for your system. The module is made for macOS (Apple silicon and Intel), Windows (x64 and
-Arm) and Linux (x64 and Arm, with ALSA - `libasound2` - which desktop systems have); whether the
-build you installed has yours, **Agent: Audio Self-Test** tells. Without it the chat works as ever -
-text, and Listen - and shows no voice buttons. A module that is there and cannot be loaded (Linux
-without ALSA) says so when you first start a voice mode, and on the voice button from then on.
+Arm) and Linux (x64 and Arm, glibc 2.28 and later, with ALSA - `libasound2` - which desktop systems
+have), and the Marketplace's package for each of these carries it; **Agent: Audio Self-Test** tells
+whether the build you installed has yours. Without it the chat works as ever - text, and Listen -
+and shows no voice buttons. A module that is there and cannot be loaded (Linux without ALSA) says so
+when you first start a voice mode, and on the voice button from then on.
 **Not in a remote window**: with Remote - SSH, WSL, a dev container or a codespace the extension
 runs on the remote machine, which has no microphone of yours, and in VS Code in a browser there is
 no native module at all: no voice buttons there.

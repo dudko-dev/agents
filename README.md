@@ -13,9 +13,9 @@
 Monorepo of the `@dudko.dev` agent packages: one planning loop (plan → execute → replan → answer)
 as an agent for Node and the same agent running fully in the browser, plus the layers that put its
 chat on a page - React, Vue, Angular, Svelte and a web component for any page -, its storage in the
-browser and the HTTP + SSE contract of an agent backend, ports of the core to Dart (with a Flutter
-chat) and Rust, the apps and the site built on them, and reference deployments of the Node agent as
-a swarm.
+browser, the HTTP + SSE contract of an agent backend and a native audio module for a Node or
+Electron host, ports of the core to Dart (with a Flutter chat) and Rust, the apps and the site built
+on them, and reference deployments of the Node agent as a swarm.
 
 ## Packages (published to npm)
 
@@ -31,9 +31,11 @@ a swarm.
 | [`packages/agent-web-svelte`](packages/agent-web-svelte) | [`@dudko.dev/agent-web-svelte`](https://www.npmjs.com/package/@dudko.dev/agent-web-svelte)<br>[![npm](https://img.shields.io/npm/v/@dudko.dev/agent-web-svelte.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-svelte) [![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-web-svelte.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-svelte) | Svelte 4 and 5: `createAgent()`, the chat state as a store. [Docs](https://agent.dudko.dev/docs/svelte/) |
 | [`packages/agent-store-indexeddb`](packages/agent-store-indexeddb) | [`@dudko.dev/agent-store-indexeddb`](https://www.npmjs.com/package/@dudko.dev/agent-store-indexeddb)<br>[![npm](https://img.shields.io/npm/v/@dudko.dev/agent-store-indexeddb.svg)](https://www.npmjs.com/package/@dudko.dev/agent-store-indexeddb) [![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-store-indexeddb.svg)](https://www.npmjs.com/package/@dudko.dev/agent-store-indexeddb) | The storage contract on IndexedDB: chats and messages, runs, files, blobs, settings and the search index in one browser database, one transaction per call; a chat two tabs save is merged. [Docs](https://agent.dudko.dev/docs/store-indexeddb/) |
 | [`packages/agent-protocol`](packages/agent-protocol) | [`@dudko.dev/agent-protocol`](https://www.npmjs.com/package/@dudko.dev/agent-protocol)<br>[![npm](https://img.shields.io/npm/v/@dudko.dev/agent-protocol.svg)](https://www.npmjs.com/package/@dudko.dev/agent-protocol) [![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-protocol.svg)](https://www.npmjs.com/package/@dudko.dev/agent-protocol) | The agent backend's HTTP + SSE API, the cores' behaviour and the storage contract as a language-neutral, versioned contract: OpenAPI, event schemas, conformance scenarios and their runners (`npx @dudko.dev/agent-protocol`), traces, fixtures. [Docs](https://agent.dudko.dev/docs/protocol/) |
+| [`packages/agent-audio-native`](packages/agent-audio-native) | [`@dudko.dev/agent-audio-native`](https://www.npmjs.com/package/@dudko.dev/agent-audio-native)<br>[![npm](https://img.shields.io/npm/v/@dudko.dev/agent-audio-native.svg)](https://www.npmjs.com/package/@dudko.dev/agent-audio-native) [![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-audio-native.svg)](https://www.npmjs.com/package/@dudko.dev/agent-audio-native) | The microphone, the loudspeaker and echo cancellation between them for a Node or Electron host: a native Node-API addon in Rust, with a binary per system (macOS, Windows, Linux). [Docs](https://agent.dudko.dev/docs/audio-native/) |
 
 Each package keeps its own README, docs, CHANGELOG and version, and is published independently
-(npm Trusted Publishing, with provenance).
+(npm Trusted Publishing, with provenance; `@dudko.dev/agent-audio-native`, whose binaries are built
+per system, by hand).
 
 ## Packages for Dart and Flutter (published to pub.dev)
 
@@ -111,6 +113,8 @@ npm yet (npm Trusted Publishing, with provenance), tags it `<package-dir>-v<vers
 GitHub release. The Node agent is published only after a smoke test against a real model. A
 package that depends on another workspace package is held until that version is on npm, and until
 its source has not changed since its release tag (bump both and the next run publishes the rest).
+`@dudko.dev/agent-audio-native` is not one the workflow publishes: its
+[MAINTAINERS.md](packages/agent-audio-native/MAINTAINERS.md#publishing) has the steps.
 `node .github/scripts/release-plan.mjs --human` shows what the next run would publish.
 
 The Dart packages and the Rust crate are released the same way - bump the version and add a
