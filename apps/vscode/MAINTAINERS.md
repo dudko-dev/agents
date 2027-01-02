@@ -108,8 +108,10 @@ code --install-extension dist/agent.vsix
 **Publishing** is the owner's, by hand: bump `version` here (a release PR of its own), merge, run
 the **Publish VS Code extension** workflow (`.github/workflows/publish-vscode.yml`) from `main`. It
 publishes through the Marketplace's Trusted Publishing (`vsce publish --oidc`: no token stored; the
-publisher's policy names that workflow and the `release` environment) and attaches the `.vsix` to a
-`vscode-v<version>` GitHub release. Never `vsce publish` from a machine.
+publisher's policy names that workflow and the `release` environment) and attaches the `.vsix` files
+to a `vscode-v<version>` GitHub release. It publishes one package per system with its audio module
+and one without, built by `vscode-audio-prebuild.yml` in the same run; when one of them is missing,
+nothing is published. Never `vsce publish` from a machine.
 
 **The screenshots** in the README (`docs/screenshots/`) are rendered by `node scripts/screenshots.mjs`
 after `pnpm nx build vscode`: a real VS Code (the version pinned in the script, downloaded once into
@@ -424,7 +426,8 @@ delayed echo, asserting the attenuation at 50, 150, 400, 800 and 1200 ms.
 `node tools/prebuild.mjs [--target <rust triple>]` there builds it into
 `prebuilds/<platform>-<arch>/audio.node` (git-ignored); the extension's `scripts/build.mjs` copies
 `prebuilds/` into `dist/native/`, and `.vscodeignore` ships it. A build with no prebuild makes a
-working extension without voice. The workflow `vscode-audio-prebuild.yml` (by hand) builds the
+working extension without voice. The workflow `vscode-audio-prebuild.yml` (by hand, and called by
+`publish-vscode.yml`) builds the
 module on macOS, Windows and Linux runners, runs its tests there, and uploads the binaries and a
 test `.vsix` per platform as artifacts; it publishes nothing.
 

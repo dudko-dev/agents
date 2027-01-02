@@ -1,7 +1,7 @@
 # The VS Code extension's native audio module (packages/agent-audio-native) built for each system,
-# and a test .vsix per system. BY HAND ONLY: it publishes nothing, uses no secret, and is not a
-# required check. The artifacts are for trying the extension on a real machine
-# (Extensions → … → Install from VSIX…, then "Agent: Audio Self-Test").
+# and a .vsix per system. By hand, or called by publish-vscode.yml: it publishes nothing
+# itself, uses no secret, and is not a required check. By hand, the artifacts are for trying the
+# extension on a real machine (Extensions → … → Install from VSIX…, then "Agent: Audio Self-Test").
 #
 #   build     the module on a macOS, a Windows and two Linux runners (x64, arm64): its lints, its
 #             tests (the offline echo measurement among them) and the release binary, loaded once
@@ -18,10 +18,16 @@ on:
         description: Build on macOS (its runners are the scarce ones)
         type: boolean
         default: true
+  # publish-vscode.yml takes its packages from here.
+  workflow_call:
+    inputs:
+      macos:
+        type: boolean
+        default: true
 
 concurrency:
-  group: 'vscode-audio-prebuild @ ${{ github.ref }}'
-  cancel-in-progress: true
+  group: 'vscode-audio-prebuild @ ${{ github.ref }} ${{ github.workflow }}'
+  cancel-in-progress: ${{ github.workflow == 'VS Code audio prebuild' }}
 
 permissions:
   contents: read
