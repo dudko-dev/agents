@@ -92,15 +92,18 @@ _Workspace _settle(VirtualFileSystem vfs) {
 /// A number for the workspace of [vfs]: what is told apart by it is never taken for one another.
 int workspaceIdOf(VirtualFileSystem vfs) => _workspaceOf(vfs).id;
 
-/// A version that was put back has a new time: by that time and the path of the record (a view may
-/// read other records than its path says), the times it had before. It only answers whether a text
-/// is one an undo wrote, so it is shared by all that keep the file in one place ([_keptAt]). Held by
-/// the changes that go by it and by nothing else, so it goes with their journals.
+/// A version that was put back has a new time: by that time, the path of the record and what it
+/// holds ([_versionOf]), the times it had before. It only answers whether a text is exactly one an
+/// undo wrote, so it is shared by all that keep the file in one place ([_keptAt]), views that read
+/// other records than their paths say included. Held by the changes that go by it and by nothing
+/// else, so it goes with their journals.
 class _PutBack {
   final at = <String, Set<int>>{};
 }
 
-String _versionOf(VirtualFile file) => '${file.updatedAt}\n${file.path}';
+/// One version of a file: the record it is, what it holds and the time it was written ([at]).
+String _versionOf(VirtualFile file, [int? at]) =>
+    '${at ?? file.updatedAt}\n${file.path}\n${file.encoding}\n${_digest(file.content)}';
 
 final _putBack = <String, WeakReference<_PutBack>>{};
 final _letGo = Finalizer<String>((key) {
@@ -141,14 +144,15 @@ Future<VirtualFile?> _readOrNull(VirtualFileSystem vfs, String path) async {
 }
 
 Future<void> _restore(VirtualFileSystem vfs, String path, VirtualFile file, _PutBack memory) async {
-  await vfs.write(path, file.content, mimeType: file.mimeType, encoding: file.encoding);
-  final now = await _readOrNull(vfs, path);
-  if (now == null) return;
-  memory.at[_versionOf(now)] = {
-    ...?memory.at[_versionOf(now)],
-    ...?memory.at[_versionOf(file)],
-    file.updatedAt,
-  };
+  final wrote = await vfs.write(
+    path,
+    file.content,
+    mimeType: file.mimeType,
+    encoding: file.encoding,
+  );
+  // The time of this very write: read back, another's of the same words could be taken for it.
+  final now = _versionOf(file, wrote.updatedAt);
+  memory.at[now] = {...?memory.at[now], ...?memory.at[_versionOf(file)], file.updatedAt};
 }
 
 bool _sameFile(VirtualFile a, VirtualFile b) =>
@@ -337,8 +341,13 @@ Future<T> changeFile<T>(
     return out;
   }
   if (body != null) {
+    // A file that holds something else by now was overtaken: what the task wrote is not there.
     final now = await _readOrNull(vfs, path);
-    if (now != null && now.text == body) left.writtenAt = now.updatedAt;
+    // The time is the write's own where it says one: read back, another's of the same words could
+    // be taken for it.
+    if (now != null && now.text == body) {
+      left.writtenAt = out is VirtualFileInfo ? out.updatedAt : now.updatedAt;
+    }
   }
   record.settle(UndoMade.made);
   return out;
