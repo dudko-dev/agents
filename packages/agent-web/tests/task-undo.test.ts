@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
+import { Session } from 'node:inspector/promises'
 import { createRequire } from 'node:module'
 import test from 'node:test'
 import { setFlagsFromString } from 'node:v8'
@@ -2611,28 +2612,45 @@ test('guard: a write that never ends in one workspace holds up nothing in anothe
   assert.deepEqual(names((report as TaskUndoReport).undone), ['/a.md'])
 })
 
-test('guard: a version put back in one workspace says nothing of the same path in another', async (c) => {
-  const real = Date.now
-  let now = 1000
-  Date.now = () => now
-  c.after(() => void (Date.now = real))
-  const one = new VirtualFileSystem({ memory: true })
-  const two = new VirtualFileSystem({ memory: true })
-  const tools = { ...createFileTools(one), ...createFileTools(two, { prefix: 'docs_' }) }
-  const t = await setUp({ tools })
-  await one.write('/a.md', 'v0')
-  await two.write('/a.md', 'of the second')
-  // Written in the same millisecond as the first workspace's earlier version.
-  const inSecond = await t.run(['docs_write', { path: '/a.md', content: 'same' }])
-  now = 2000
-  const inFirst = await t.run(write('/a.md', 'v1'))
-  now = 3000
-  assert.deepEqual(names((await t.undone(inFirst)).undone), ['/a.md'])
-  // The person writes the same words, as the first workspace's version is put back.
-  await two.write('/a.md', 'same')
-  assert.deepEqual(names((await t.undone(inSecond)).changed), ['/a.md'])
-  assert.equal((await two.read('/a.md'))?.content, 'same')
-})
+const apartWorkspaces = (): [how: string, VirtualFileSystem, VirtualFileSystem][] => {
+  const store = new MemoryVfsStore()
+  const base = new VirtualFileSystem({ memory: true })
+  return [
+    [
+      'two memory stores',
+      new VirtualFileSystem({ memory: true }),
+      new VirtualFileSystem({ memory: true }),
+    ],
+    [
+      'two namespaces of one store',
+      new VirtualFileSystem({ store, namespace: 'one' }),
+      new VirtualFileSystem({ store, namespace: 'two' }),
+    ],
+    ['two folders seen through views', inFolder(base, '/a'), inFolder(base, '/b')],
+  ]
+}
+for (const [how, one, two] of apartWorkspaces()) {
+  test(`guard: ${how}: a version put back in one says nothing of the same path in the other`, async (c) => {
+    const real = Date.now
+    let now = 1000
+    Date.now = () => now
+    c.after(() => void (Date.now = real))
+    const tools = { ...createFileTools(one), ...createFileTools(two, { prefix: 'docs_' }) }
+    const t = await setUp({ tools })
+    await one.write('/a.md', 'v0')
+    await two.write('/a.md', 'of the second')
+    // Written in the same millisecond as the first workspace's earlier version.
+    const inSecond = await t.run(['docs_write', { path: '/a.md', content: 'same' }])
+    now = 2000
+    const inFirst = await t.run(write('/a.md', 'v1'))
+    now = 3000
+    assert.deepEqual(names((await t.undone(inFirst)).undone), ['/a.md'])
+    // The person writes the same words, as the first workspace's version is put back.
+    await two.write('/a.md', 'same')
+    assert.deepEqual(names((await t.undone(inSecond)).changed), ['/a.md'])
+    assert.equal((await two.read('/a.md'))?.content, 'same')
+  })
+}
 
 const strangers = (): [how: string, VirtualFileSystem, VirtualFileSystem][] => {
   const shared = new MemoryVfsStore()
@@ -2745,8 +2763,194 @@ test('guard: “as before” is not final while another view of the file system 
   assert.deepEqual([early.already, names(early.changed)], [[], ['/a.md']])
   assert.deepEqual(names((await t.undone(second)).undone), ['/a.md'])
   assert.equal((await base.read('/a.md'))?.content, 'v1')
-  // Still held: it was not given up as done.
+  // Still held, not given up as done: the other view’s undo made it the first task’s again.
   assert.deepEqual(names(t.tasks.undoable(first)?.items ?? []), ['/a.md'])
+  assert.deepEqual(names((await t.undone(first)).undone), ['/a.md'])
+  assert.equal((await base.read('/a.md'))?.content, 'v0')
+})
+
+/** A file system that reports its writes: one of its own for undo, over the store it is given. */
+class Reported extends VirtualFileSystem {
+  override write(...args: Parameters<VirtualFileSystem['write']>) {
+    return super.write(...args)
+  }
+}
+/** Two of them over the same records, as a host that wraps the file system for each run has. */
+const perRun = (): [how: string, VirtualFileSystem, VirtualFileSystem][] => {
+  const view = (base: VirtualFileSystem) => {
+    const own = Object.create(base) as VirtualFileSystem
+    own.write = (...args) => base.write(...args)
+    return own
+  }
+  const base = new VirtualFileSystem({ memory: true })
+  const store = new MemoryVfsStore()
+  const dbName = database()
+  const shared = database()
+  return [
+    ['views of one file system', view(base), view(base)],
+    ['subclasses over one store', new Reported({ store }), new Reported({ store })],
+    [
+      'two file systems over one database',
+      new VirtualFileSystem({ dbName }),
+      new VirtualFileSystem({ dbName }),
+    ],
+    [
+      'views of two file systems over one database',
+      view(new VirtualFileSystem({ dbName: shared })),
+      view(new VirtualFileSystem({ dbName: shared })),
+    ],
+  ]
+}
+for (const [how] of perRun()) {
+  const setUpBoth = async (waitMs?: number) => {
+    const [, one, two] = perRun().find(([name]) => name === how)!
+    const tools = { ...createFileTools(one), ...createFileTools(two, { prefix: 'docs_' }) }
+    const t = await setUp({ tools }, waitMs === undefined ? true : { waitMs })
+    await one.write('/a.md', 'v0')
+    await apartInTime()
+    return { one, two, t }
+  }
+  const docs = (content: string): Call => ['docs_write', { path: '/a.md', content }]
+
+  test(`undo: ${how}: tasks one on top of the other are each put back`, async () => {
+    const { one, t } = await setUpBoth()
+    const first = await t.run(write('/a.md', 'v1'))
+    await apartInTime()
+    const second = await t.run(docs('v2'))
+    await apartInTime()
+    assert.deepEqual(names((await t.undone(second)).undone), ['/a.md'])
+    await apartInTime()
+    assert.deepEqual(names((await t.undone(first)).undone), ['/a.md'])
+    assert.equal((await one.read('/a.md'))?.content, 'v0')
+  })
+
+  test(`undo: ${how}: one task through both leaves the file as it was before it`, async () => {
+    const { one, t } = await setUpBoth()
+    const id = await t.run(write('/a.md', 'v1'), docs('v0'))
+    await apartInTime()
+    await t.undone(id)
+    assert.equal((await one.read('/a.md'))?.content, 'v0')
+    assert.deepEqual(t.tasks.undoable(id)?.items ?? [], [])
+  })
+
+  // Under one identity the two writes are one version, and there is no newer one to be late.
+  if (how !== 'two file systems over one database') {
+    test(`guard: ${how}: a late way back of the newer write keeps the earlier version`, async (c) => {
+      const { one, two, t } = await setUpBoth(60)
+      const id = await t.run(write('/a.md', 'v1'), docs('v0'))
+      await apartInTime()
+      const held = slowDisk(two, 'v1')
+      c.after(held.release)
+      held.arm()
+      const first = await t.undone(id)
+      assert.deepEqual([names(first.busy), first.already], [['/a.md'], []])
+      held.release()
+      await after(100)
+      const second = await t.undone(id)
+      assert.deepEqual([...new Set(names(second.undone))], ['/a.md'])
+      assert.equal((await one.read('/a.md'))?.content, 'v0')
+    })
+  }
+}
+
+// ── a waiter that gives up, and the card’s Undo ─────────────────────────────
+
+test('guard: an undo that gives up leaves nobody waiting behind it', async (c) => {
+  // Two sets of file tools over one file system: the tools of one set write a path one at a time.
+  const vfs = new VirtualFileSystem({ memory: true })
+  const tools = { ...createFileTools(vfs), ...createFileTools(vfs, { prefix: 'docs_' }) }
+  const t = await setUp({ tools }, { waitMs: 500 })
+  const docs = (content: string): Call => ['docs_write', { path: '/a.md', content }]
+  await vfs.write('/a.md', 'v0')
+  const id = await t.run(write('/a.md', 'v1'))
+  // A write of a run without undo, which does not end.
+  const held = slowDisk(vfs, 'hung')
+  c.after(held.fail)
+  held.arm()
+  const hung = t.agent.run(goalOf(write('/a.md', 'hung')))
+  await held.entered
+  const undoing = t.undone(id)
+  await after(20)
+  // Another such write, made while the undo waits.
+  const during = t.agent.run(goalOf(docs('during')))
+  assert.deepEqual(names((await undoing).busy), ['/a.md'])
+  assert.notEqual(await Promise.race([during, after(5_000)]), 'waited')
+  const later = t.agent.run(goalOf(docs('later')))
+  assert.notEqual(await Promise.race([later, after(5_000)]), 'waited')
+  assert.equal((await vfs.read('/a.md'))?.content, 'later')
+  held.fail()
+  await hung
+})
+
+test('guard: the card’s Undo does not wait for ever for a task’s', async (c) => {
+  const list: string[] = []
+  const { settings, held, runs } = heldTags(list)
+  const t = await withTags(settings, 60)
+  const id = await t.run(addTag)
+  const card = settings.changeOf('run_app_action', outputs(t, 'run_app_action')[0])!
+  c.after(held.release)
+  held.arm()
+  assert.deepEqual(names((await t.undone(id)).busy), ['Add a tag'])
+  c.mock.timers.enable({ apis: ['setTimeout'] })
+  const second = settings.undo(card).then(
+    () => 'went',
+    (err: Error) => err.name,
+  )
+  // Waiting still, short of the bound.
+  c.mock.timers.tick(9_999)
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(await Promise.race([second, Promise.resolve('waiting')]), 'waiting')
+  c.mock.timers.tick(1)
+  assert.equal(await second, 'UndoStillBusyError')
+  c.mock.timers.reset()
+  assert.equal(runs.count, 1)
+  held.release()
+  await after(20)
+  // Asked again once the other one has ended.
+  assert.equal(await settings.undo(card), 'undone')
+  assert.deepEqual([list, runs.count], [[], 1])
+})
+
+test('guard: what the person did again while the card took it back is theirs', async (c) => {
+  const list: string[] = []
+  const held = holding()
+  const runs = { count: 0 }
+  const settings = createHostSettings({
+    actions: [
+      {
+        id: 'add_tag',
+        label: 'Add a tag',
+        input: { tag: { type: 'string' } },
+        run: ({ tag }) => {
+          list.push(String(tag))
+          return { status: 'done' as const }
+        },
+        undo: {
+          state: ({ tag }) => (list.includes(String(tag)) ? 'applied' : 'undone'),
+          run: async ({ tag }) => {
+            runs.count += 1
+            await held.pass(true)
+            list.splice(list.lastIndexOf(String(tag)), 1)
+            // The person adds it by hand before this returns.
+            if (runs.count === 1) list.push(String(tag))
+          },
+        },
+      },
+    ],
+  })
+  const t = await withTags(settings)
+  const id = await t.run(addTag)
+  const card = settings.changeOf('run_app_action', outputs(t, 'run_app_action')[0])!
+  c.after(held.release)
+  held.arm()
+  const first = settings.undo(card)
+  await held.entered
+  const second = t.undone(id)
+  await after(50)
+  held.release()
+  await first
+  assert.deepEqual(names((await second).changed), ['Add a tag'])
+  assert.deepEqual([list, runs.count], [['x'], 1])
 })
 
 test('guard: a thing that goes back only in part is asked about like any other', async () => {
@@ -3412,31 +3616,47 @@ test('guard: a file written again keeps no version between the first and the las
   )
 })
 
-test('guard: what is remembered of a version put back is let go with the journal', async (c) => {
-  const seam = globalThis as unknown as Record<symbol, ((memory: object) => void) | undefined>
-  const WATCH = Symbol.for('@dudko.dev/agent-web:put-back-test-watch')
-  const memories: WeakRef<object>[] = []
-  seam[WATCH] = (memory) => void memories.push(new WeakRef(memory))
-  c.after(() => void delete seam[WATCH])
-  const held = () => memories.filter((memory) => memory.deref()).length
+/** How many memories of versions put back are alive, of the files whose path has `part`. */
+const memoriesOf = async (part: string): Promise<number> => {
+  await collected()
+  const session = new Session()
+  session.connect()
+  try {
+    const proto = await session.post('Runtime.evaluate', { expression: 'Map.prototype' })
+    const { objects } = await session.post('Runtime.queryObjects', {
+      prototypeObjectId: proto.result.objectId!,
+    })
+    const { result } = await session.post('Runtime.callFunctionOn', {
+      objectId: objects.objectId,
+      functionDeclaration:
+        'function (part) { return this.filter((map) => typeof map.of === "string" && map.of.includes(part)).length }',
+      arguments: [{ value: part }],
+      returnByValue: true,
+    })
+    await session.post('Runtime.releaseObject', { objectId: objects.objectId! })
+    return result.value as number
+  } finally {
+    session.disconnect()
+  }
+}
+
+test('guard: what is remembered of a version put back is let go with the journal', async () => {
+  const path = '/let-go.md'
+  const held = () => memoriesOf('let-go')
   const t = await setUp()
-  await t.vfs.write('/a.md', 'v0')
-  const first = await t.run(write('/a.md', 'v1'))
+  await t.vfs.write(path, 'v0')
+  const first = await t.run(write(path, 'v1'))
   await apartInTime()
-  const second = await t.run(write('/a.md', 'v2'))
+  const second = await t.run(write(path, 'v2'))
   await apartInTime()
   await t.undone(second)
-  await collected()
   // The first task's change still goes by it.
-  assert.equal(held(), 1)
-  assert.deepEqual(names((await t.undone(first)).undone), ['/a.md'])
-  assert.equal(await t.text('/a.md'), 'v0')
-  await collected()
-  assert.equal(held(), 0)
-  await t.run(write('/a.md', 'v3'))
-  await collected()
-  assert.equal(held(), 1)
+  assert.equal(await held(), 1)
+  assert.deepEqual(names((await t.undone(first)).undone), [path])
+  assert.equal(await t.text(path), 'v0')
+  assert.equal(await held(), 0)
+  await t.run(write(path, 'v3'))
+  assert.equal(await held(), 1)
   t.tasks.forgetUndo()
-  await collected()
-  assert.equal(held(), 0)
+  assert.equal(await held(), 0)
 })

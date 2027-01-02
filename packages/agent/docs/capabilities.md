@@ -1864,10 +1864,12 @@ Saved versions are in
 memory only, limited in size, number and time, and gone with the task or with `forgetUndo`. The
 report names what was put back, what was put back only in part (`partly`), what was changed since
 and left (also what looks as before only because a later task changed it: it is judged again once
-that task is undone), what is still being changed (`busy`: an undo waits at most `waitMs`, 10 seconds,
+that task is undone; and an earlier step of a thing that looks as before says nothing while a later one
+is still busy, failed or refused), what is still being changed (`busy`: an undo waits at most `waitMs`, 10 seconds,
 at a time - for a call that does not heed the stop, for another write of the thing, for its own way
-back - then goes on with the rest. A way back still waiting its turn is not made later; one at work
-goes on, and the next undo says what came of it without starting it again), what the rules do not let it put back (`denied`: that change and
+back - then goes on with the rest, so one `board.undo` can take up to (1 + the number of things) x
+`waitMs` on a store that has stalled. A way back still waiting its turn is not made later, and nothing
+waits behind it; one at work goes on, and the next undo says what came of it without starting it again), what the rules do not let it put back (`denied`: that change and
 the earlier ones of the same thing stay, later ones still go back and the thing is `partly`), what failed
 and what cannot be undone (`renderTaskUndo` says it in words; `askAgain` on the report says that
 something of a `partly` thing was busy). Each thing is in one list: `partly`

@@ -321,6 +321,31 @@ export const workspaceOf = (vfs: VirtualFileSystem): WorkspaceOf => {
   return known
 }
 
+/** Is `store` the package's IndexedDB store, unchanged: one database by its name? */
+const isShipped = (store: VfsStore): store is IndexedDBVfsStore =>
+  Object.getPrototypeOf(store) === IndexedDBVfsStore.prototype &&
+  doesAs(store, IndexedDBVfsStore.prototype, ['get', 'put', 'delete', 'use'])
+
+/** Whose records a store reads: that database's, else those of the store object itself. */
+const recordsOf = (store: VfsStore): string =>
+  isShipped(store) ? `idb:${store.dbName}` : ownId(store)
+
+/**
+ * Where a file system keeps the file of `path`: the records of its store and the key there. Views,
+ * wrappers and subclasses over them share it, whatever their identity. Of one that does not say:
+ * undefined.
+ */
+export const keptAt = (vfs: VirtualFileSystem, path: string): string | undefined => {
+  try {
+    const store = vfs[STORE]
+    if (!store) return undefined
+    const key = (vfs as unknown as { key(path: string): string }).key(path)
+    return JSON.stringify([recordsOf(store), key])
+  } catch {
+    return undefined
+  }
+}
+
 interface WorkspaceOf {
   id: string
   at: UndoWorkspace
@@ -335,9 +360,6 @@ const identify = (vfs: VirtualFileSystem): WorkspaceOf => {
   const store = vfs[STORE]
   // What it puts before a path: the namespace it really uses.
   const namespace = (vfs as unknown as { key(path: string): string }).key('')
-  const shipped =
-    Object.getPrototypeOf(store) === IndexedDBVfsStore.prototype &&
-    doesAs(store, IndexedDBVfsStore.prototype, ['get', 'put', 'delete', 'use'])
   // One database by its name, and a memory store as it is by itself: of any other store it is not
   // known what is behind it.
   const inMemory =
@@ -346,7 +368,7 @@ const identify = (vfs: VirtualFileSystem): WorkspaceOf => {
   const backend =
     store instanceof IndexedDBVfsStore ? `idb:${store.dbName}` : inMemory ? ownId(store) : undefined
   return {
-    id: JSON.stringify([shipped ? `idb:${store.dbName}` : ownId(store), namespace]),
+    id: JSON.stringify([recordsOf(store), namespace]),
     at: backend === undefined ? { namespace } : { backend, namespace },
   }
 }

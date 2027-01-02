@@ -7,6 +7,7 @@ import {
   type UndoRoom,
 } from '../agent/task-undo-shared.js'
 import {
+  keptAt,
   normalizePath,
   textContentOf,
   workspaceOf,
@@ -62,33 +63,39 @@ export const inFileTurn = <T>(
 }
 
 /**
- * A version that was put back has a new time: by that time, the times it had before. Of one file of
- * one workspace, and held only by its changes: it goes with the last of them that a journal holds.
+ * A version that was put back has a new time. By that time and the path of the record (a view may
+ * read other records than its path says): the times it had before. It only answers whether a text is
+ * one an undo wrote, so it is shared by all that keep the file in one place (`keptAt`). Held only by
+ * their changes: it goes with the last of them that a journal holds.
  */
-type PutBack = Map<number, Set<number>>
+class PutBack extends Map<string, Set<number>> {
+  /** The place of the file it is of. */
+  readonly of: string
+  constructor(of: string) {
+    super()
+    this.of = of
+  }
+}
 const putBacks = new Map<string, WeakRef<PutBack>>()
 /** Made with the first of them: with undo off, nothing of it is there. */
 let letGo: FinalizationRegistry<string> | undefined
-/** A test's eye on what is remembered (`tests/task-undo.test.ts`): nothing else sets it. */
-const WATCH = Symbol.for('@dudko.dev/agent-web:put-back-test-watch')
 
 const putBackOf = (key: string): PutBack => {
   let memory = putBacks.get(key)?.deref()
   if (memory) return memory
-  memory = new Map()
+  memory = new PutBack(key)
   putBacks.set(key, new WeakRef(memory))
   letGo ??= new FinalizationRegistry((gone) => {
     if (!putBacks.get(gone)?.deref()) putBacks.delete(gone)
   })
   letGo.register(memory, key)
-  ;(globalThis as unknown as Record<symbol, ((memory: object) => void) | undefined>)[WATCH]?.(
-    memory,
-  )
   return memory
 }
 
+const versionOf = (file: VirtualFile): string => `${file.updatedAt}\n${file.path}`
+
 const wasWrittenAt = (file: VirtualFile, at: number, putBack: PutBack): boolean =>
-  file.updatedAt === at || !!putBack.get(file.updatedAt)?.has(at)
+  file.updatedAt === at || !!putBack.get(versionOf(file))?.has(at)
 
 const restore = async (
   vfs: VirtualFileSystem,
@@ -99,8 +106,8 @@ const restore = async (
   await vfs.write(path, file.content, { mimeType: file.mimeType, encoding: file.encoding })
   const now = await vfs.read(path).catch(() => undefined)
   if (!now) return
-  const was = [...(putBack.get(file.updatedAt) ?? []), file.updatedAt]
-  putBack.set(now.updatedAt, new Set([...(putBack.get(now.updatedAt) ?? []), ...was]))
+  const was = [...(putBack.get(versionOf(file)) ?? []), file.updatedAt]
+  putBack.set(versionOf(now), new Set([...(putBack.get(versionOf(now)) ?? []), ...was]))
 }
 
 const sameFile = (a: VirtualFile, b: VirtualFile): boolean =>
@@ -131,7 +138,7 @@ const wayBack = (
   joinable = true,
 ): UndoableChange => {
   const key = thingKey(vfs, path)
-  const putBack = putBackOf(key)
+  const putBack = putBackOf(keptAt(vfs, path) ?? key)
   const back = async (): Promise<UndoOutcome> => {
     const now = await vfs.read(path)
     if (!now) {

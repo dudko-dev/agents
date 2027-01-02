@@ -891,7 +891,9 @@ if (change) await appSettings.undo(change)
 
 `createHostSettings(declaration, { off: ['set_app_setting', 'connect_server'] })` leaves tools or
 actions out; `appSettings.entries` lists all of them for a settings card. The React chat draws the
-card, the note with "Undo" and the settings card for you. The threat model, and what a host must
+card, the note with "Undo" and the settings card for you. Where a task board keeps versions, `undo`
+of an action waits at most 10 seconds for another Undo of it, then rejects with `UndoStillBusyError`
+(exported by the same entry) with nothing taken back. The threat model, and what a host must
 never declare, is in [docs/security.md](docs/security.md#host-settings-the-agent-changes-its-own-app).
 
 ## Thinking, limits, consent, skills, subagents

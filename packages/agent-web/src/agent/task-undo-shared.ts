@@ -413,56 +413,79 @@ const inTime = <T>(work: Promise<T>, ms: number): Promise<T | typeof LATE> =>
   })
 
 /** Until it is this one's turn, or `signal` aborts. */
-const turnOrStop = (before: Promise<void>, signal: AbortSignal): Promise<void> =>
-  new Promise((resolve) => {
-    if (signal.aborted) return resolve()
-    const over = (): void => {
-      signal.removeEventListener('abort', over)
-      resolve()
-    }
-    signal.addEventListener('abort', over, { once: true })
-    void before.then(over)
-  })
+/** One change of a thing, in its place among the others of it. */
+interface Turn {
+  /** Kept for a task's undo: it waits for all before it, and every later one waits for it. */
+  journaled: boolean
+  /** Makes it. Set while it waits. */
+  go?: () => void
+}
 
 /**
- * Changes of one thing (`key`), one after the other - where one of them is kept for a task's undo
- * (`journaled`), the undo's own write included. With none in flight a change starts at once, as
- * without the feature. Things of different keys never wait for each other. `signal`: a stopped run's,
- * or an undo's that stopped waiting - a change waiting for another leaves at once when it aborts,
- * and is not made.
+ * Changes of one thing (`key`), one after the other where one of them is kept for a task's undo
+ * (`journaled`), the undo's own write included: a kept one waits for every change of the thing that
+ * began before it, and any other waits for the kept ones. With none kept in flight a change starts
+ * at once, as without the feature. Things of different keys never wait for each other. `signal`: a
+ * stopped run's, or an undo's that stopped waiting - a change waiting for another leaves at once
+ * when it aborts, is not made, and nobody waits behind it.
  */
 export const createTurns = () => {
-  const queues = new Map<string, { done: Promise<void>; journaled: boolean }>()
-  const nothing = (): void => {}
+  const queues = new Map<string, Turn[]>()
+  const leave = (key: string, turn: Turn): void => {
+    const queue = queues.get(key)
+    const at = queue ? queue.indexOf(turn) : -1
+    if (at < 0) return
+    queue!.splice(at, 1)
+    if (!queue!.length) return void queues.delete(key)
+    // Who may go now: those before the first kept one, and that one once it is the first of all.
+    const kept = queue!.findIndex((t) => t.journaled)
+    for (const next of queue!.slice(0, kept < 0 ? queue!.length : Math.max(kept, 1))) next.go?.()
+  }
   return <T>(
     key: string,
     fn: () => Promise<T>,
     journaled: boolean,
     signal?: AbortSignal,
   ): Promise<T> => {
-    const prev = queues.get(key)
-    const waits = journaled || !!prev?.journaled
-    const next =
-      !prev || !waits
-        ? fn()
-        : !signal
-          ? prev.done.then(fn)
-          : turnOrStop(prev.done, signal).then(() => {
-              if (!signal.aborted) return fn()
-              // One that left holds nobody up whom the one before it would not have.
-              turn.journaled = prev.journaled
-              throw signal.reason
-            })
-    const done = next.then(nothing, nothing)
-    const turn = {
-      done: prev ? Promise.all([prev.done, done]).then(nothing) : done,
-      journaled: waits,
+    const queue = queues.get(key) ?? []
+    const waits = journaled ? queue.length > 0 : queue.some((t) => t.journaled)
+    if (waits && signal?.aborted) return Promise.reject(signal.reason)
+    const turn: Turn = { journaled }
+    queue.push(turn)
+    queues.set(key, queue)
+    const over = (): void => leave(key, turn)
+    let made: Promise<T>
+    if (waits) {
+      made = new Promise<T>((resolve, reject) => {
+        const quit = (): void => {
+          turn.go = undefined
+          over()
+          reject(signal!.reason)
+        }
+        turn.go = () => {
+          turn.go = undefined
+          signal?.removeEventListener('abort', quit)
+          // Another that left on the same signal may have let it go before it heard of the stop.
+          if (signal?.aborted) return quit()
+          // Started here and now: nothing that comes after it gets in before it.
+          try {
+            fn().then(resolve, reject)
+          } catch (err) {
+            reject(err)
+          }
+        }
+        signal?.addEventListener('abort', quit, { once: true })
+      })
+    } else {
+      try {
+        made = fn()
+      } catch (err) {
+        over()
+        throw err
+      }
     }
-    queues.set(key, turn)
-    void turn.done.then(() => {
-      if (queues.get(key) === turn) queues.delete(key)
-    })
-    return next
+    void made.then(over, over)
+    return made
   }
 }
 
@@ -673,6 +696,10 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
         how = 'failed'
       }
       j.putting = undefined
+      // Not final either while another step of what may be the same thing is still to go, which may
+      // change it: this one keeps its version and says nothing, the other one does.
+      const toGo = [found.busy, found.failed, found.denied]
+      if (how === 'already' && toGo.some((things) => among(things, change))) continue
       found[how].push(change)
       if (how !== 'undone' && how !== 'already') continue
       if (how === 'undone') j.undone += 1

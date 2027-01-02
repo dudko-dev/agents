@@ -168,7 +168,9 @@ export interface HostSettings {
   changeState(change: HostChange): Promise<HostChangeState>
   /**
    * The person's own "Undo" under the answer, and what an undo of a whole task uses
-   * (`TaskBoard.undo`). Never a tool of the agent that made the change.
+   * (`TaskBoard.undo`). Never a tool of the agent that made the change. Rejects with
+   * `UndoStillBusyError`, having taken nothing back, where another Undo of the action keeps it
+   * waiting for 10 seconds.
    */
   undo(change: HostChange): Promise<'undone' | 'changed' | 'unavailable' | 'refused'>
 }
@@ -229,6 +231,17 @@ let journaled = false
  * time: a second Undo of it - the card's or a task's - waits, then reads how things are.
  */
 const takingBack = createTurns()
+
+/** How long the card's own Undo waits for another one of the action: the board's `waitMs` default. */
+const CARD_WAIT_MS = 10_000
+
+/** The card's Undo gave up waiting for another Undo of the action: nothing was taken back. */
+export class UndoStillBusyError extends Error {
+  override name = 'UndoStillBusyError'
+  constructor() {
+    super('Another change of it has not ended yet: ask again in a moment.')
+  }
+}
 
 /** What is done to one of them, one after the other: a slow write never lands over a later one. */
 const turns = createTurns()
@@ -523,13 +536,14 @@ export const createHostSettings = (
                 // Looks as before because of a later write: judged again once that one is gone.
                 if (change.kind === 'setting' && top !== undefined && top > mine.write!)
                   return 'changed'
-                if (latest) held.pop()
+                if (latest) drop(keyOfChange(change), mine.write)
                 return 'already'
               }
               // Done again since, perhaps with the same value: not this change's to take back.
               if (!latest) return 'changed'
-              const { how, wrote } = await takeBack(change, gaveUp)
-              if (wrote) held.pop()
+              // Asked again at the write: the card's Undo may have taken this one meanwhile.
+              const still = (): boolean => held[held.length - 1] === mine.write
+              const { how, wrote } = await takeBack(change, mine.write, gaveUp, still)
               if (how === 'undone' && !wrote) return 'already'
               return how === 'refused' ? 'unavailable' : how
             }
@@ -815,15 +829,32 @@ export const createHostSettings = (
 
   /** `wrote`: the app was asked to change something; 'undone' alone may mean it already was. */
   type TakenBack = { how: Awaited<ReturnType<HostSettings['undo']>>; wrote: boolean }
-  // An app's `undo.run` is not to be run twice at once; the value of a setting may be written twice.
-  const takeBack = (change: HostChange, signal?: AbortSignal): Promise<TakenBack> =>
-    journaled && change.kind === 'action'
-      ? takingBack(keyOfChange(change), () => takeBackNow(change), true, signal)
-      : takeBackNow(change)
-  const takeBackNow = async (change: HostChange): Promise<TakenBack> => {
+  /**
+   * Take `change` back and, where that wrote, the write `out` is no longer in force. `still`: asked
+   * after the wait for the turn and the read of how things are, before anything is written.
+   */
+  const takeBack = (
+    change: HostChange,
+    out: number | undefined,
+    signal?: AbortSignal,
+    still?: () => boolean,
+  ): Promise<TakenBack> => {
+    const take = async (): Promise<TakenBack> => {
+      const taken = await takeBackNow(change, still)
+      // Before the next one's turn: it reads what is in force.
+      if (taken.wrote) drop(keyOfChange(change), out)
+      return taken
+    }
+    // An app's `undo.run` is not to be run twice at once; a setting's value may be written twice.
+    return journaled && change.kind === 'action'
+      ? takingBack(keyOfChange(change), take, true, signal)
+      : take()
+  }
+  const takeBackNow = async (change: HostChange, still?: () => boolean): Promise<TakenBack> => {
     const not = (how: Awaited<ReturnType<HostSettings['undo']>>) => ({ how, wrote: false })
     const state = await changeState(change)
     if (state !== 'applied') return not(state)
+    if (still && !still()) return not('changed')
     if (change.kind === 'action') {
       const action = actionOf(change.id)
       if (!action?.undo) return not('unavailable')
@@ -838,15 +869,20 @@ export const createHostSettings = (
     return { how: 'undone', wrote: true }
   }
 
-  // Not in the queue of the writes: the person's Undo never waits for one that does not answer.
+  // Not in the queue of the writes: the person's Undo never waits for one that does not answer. It
+  // waits for another Undo of the action, no longer than `CARD_WAIT_MS`.
   const undo: HostSettings['undo'] = async (change) => {
     const key = keyOfChange(change)
     // It writes over the newest write that had returned: one still on its way is not this one's.
     const over = [...(inForce.get(key) ?? [])].reverse().find((write) => !onItsWay.has(write))
-    const { how, wrote } = await takeBack(change)
-    // What was written back is no longer in force for a task either; nothing written, nothing is.
-    if (wrote) drop(key, over)
-    return how
+    const own = new AbortController()
+    const bound = setTimeout(() => own.abort(new UndoStillBusyError()), CARD_WAIT_MS)
+    try {
+      // What was written back is no longer in force for a task either; nothing written, nothing is.
+      return (await takeBack(change, over, own.signal)).how
+    } finally {
+      clearTimeout(bound)
+    }
   }
 
   return {

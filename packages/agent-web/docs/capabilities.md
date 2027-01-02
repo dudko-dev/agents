@@ -3076,7 +3076,9 @@ run.
 `partly` (some of a thing's changes went back and others did not: it is neither as before the task
 nor, it may be, as the task left it), `changed` (not as the task left it - changed since by the person or another
 task, or the task's write failed: left as it is. Something that looks as before only because a later
-task changed it is `changed` too, and is judged again once that task is undone), `busy` (a call of the task is still changing it,
+task changed it is `changed` too, and is judged again once that task is undone; and an earlier step of a
+thing that looks as before says nothing while a later one is still `busy`, `failed` or `denied`: its
+version is kept and it is judged again), `busy` (a call of the task is still changing it,
 because its tool does not heed the stop, or wrote to it after the plan was read, or the undo waited
 `waitMs` and went on without it: ask again), `denied` (putting a change back takes a tool that the rules refuse: that change stays, and so
 do the earlier ones of the same thing; later ones still go back, and the thing is then `partly`),
@@ -3107,8 +3109,12 @@ object to one workspace for its life**: a store that follows whatever project is
 undo write one project's text into another's, and the library cannot see it.
 
 Known as two, a file changed through both is still put back or left by what it holds, but is listed
-once for each; changes through the two do not wait for each other; and a version one of them put back
-is not taken for the other's, which may then be `changed`. Where two files of one name go differently
+once for each, and changes through the two do not wait for each other. A version that was put back is
+known to both where they keep the file in one place - the same key in one store object, or in one
+database of the unchanged `IndexedDBVfsStore`, as the views or wrappers of a file system made for each
+run do - so tasks one on top of the other are undone through either. Two store objects of yours over one
+backend are two workspaces for undo: what one put back is not taken for the other's, which may then be
+`changed`. Where two files of one name go differently
 and may be one - their database or memory store and their namespace are the same, or not known - the
 report says `partly`, never that the path is as before. Two databases, two memory stores and two
 namespaces are told of apart.
@@ -3129,10 +3135,13 @@ versions a task, 24 000 000 in all, 200 changes a task, 24 hours; a finished tas
 
 **Nothing waits for ever.** An undo waits at most `waitMs` (10 seconds) at a time - for the task's
 calls still going, for another write of a thing, for a card's Undo, for its own way back - then says
-`busy` of that thing and goes on with the rest. A way back that was still waiting its turn is not made
-later; one already at work goes on, and the next undo says what came of it without starting it again.
-A `save_skill`, `forget_skill`, file write, deletion or setting change that had to take turns with an
-undo is not made if its run was stopped meanwhile.
+`busy` of that thing and goes on with the rest. One `board.undo` can so take up to (1 + the number of
+things) × `waitMs` on a store that has stalled. A way back that was still waiting its turn is not made
+later, and nothing waits behind it; one already at work goes on, and the next undo says what came of it
+without starting it again. The card's Undo (`settings.undo`) waits at most 10 seconds for another Undo
+of the same action and then rejects with `UndoStillBusyError` (from `@dudko.dev/agent-web/host-settings`),
+having taken nothing back: ask again. A `save_skill`, `forget_skill`, file write, deletion or setting
+change that had to take turns with an undo is not made if its run was stopped meanwhile.
 
 `board.undo` asks nobody: ask the person first, and give it the plan you showed
 (`board.undo(id, board.undoable(id))`), so that nothing written after that is taken back unseen. It

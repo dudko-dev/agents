@@ -417,8 +417,13 @@ turns are two asks, and two calls in one turn are one.
 
 A file is compared by its text and by the time it was written, so another task that wrote the same
 words keeps its work; a version put back remembers the earlier times it stands for, so that an
-earlier task can be undone after a later one. What looks as before only because a later task changed
-it is not final: it is reported as changed, and judged again once that task is undone. A setting's
+earlier task can be undone after a later one. That memory only answers whether a text is one an undo
+wrote, so it is shared by every file system object that keeps the file under one key in the same
+records - one store object, or one database of the unchanged IndexedDB store - a view made for each
+run included; the turns are not - nobody waits across identities. What
+looks as before only because a later task changed it is not final: it is reported as changed, and
+judged again once that task is undone. Nor is a step that looks as before final while a newer step of
+the same thing is still to go. A setting's
 writes are remembered by the page, not by the object that made the tools, which a host makes anew
 when its words or lists change. Whether a call is undoable is answered before consent,
 for the hosts that run reversible writes without asking.

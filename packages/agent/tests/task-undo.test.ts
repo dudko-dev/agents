@@ -171,6 +171,201 @@ test('guard: a change that left its turn is never made, and holds nobody up', as
   assert.deepEqual(ran, ['next'])
 })
 
+/** `promise`, or `'waited'` where it has not settled soon. */
+const soon = (promise: Promise<unknown>) =>
+  Promise.race([promise, new Promise((resolve) => setTimeout(resolve, 200, 'waited'))])
+
+test('guard: one that gave up its turn is waited behind by nobody', async () => {
+  const turns = createTurns()
+  const ran: string[] = []
+  const log = (what: string) => async () => void ran.push(what)
+  // A write of a run without undo, which does not end.
+  void turns('k', () => new Promise<void>(() => {}), false)
+  const stop = new AbortController()
+  const undo = turns('k', log('undo'), true, stop.signal)
+  // Made while the undo waits: behind it, and behind nothing else.
+  const during = turns('k', log('during'), false)
+  stop.abort(new Error('no longer waited for'))
+  await assert.rejects(undo, /no longer waited for/)
+  assert.notEqual(await soon(during), 'waited')
+  assert.notEqual(await soon(turns('k', log('after'), false)), 'waited')
+  assert.deepEqual(ran, ['during', 'after'])
+})
+
+test('guard: a stop that lets a later change go does not get it made when it is its own', async () => {
+  const turns = createTurns()
+  const ran: string[] = []
+  const log = (what: string) => async () => void ran.push(what)
+  void turns('k', () => new Promise<void>(() => {}), false)
+  const stop = new AbortController()
+  const first = turns('k', log('first'), true, stop.signal)
+  const second = turns('k', log('second'), false, stop.signal)
+  stop.abort(new Error('stopped'))
+  await assert.rejects(first, /stopped/)
+  await assert.rejects(second, /stopped/)
+  assert.deepEqual(ran, [])
+})
+
+test('turns: a kept change waits for all before it, and they start in the order they came', async () => {
+  const turns = createTurns()
+  const ran: string[] = []
+  const ends: (() => void)[] = []
+  const held = (what: string) => () =>
+    new Promise<void>((resolve) => {
+      ran.push(what)
+      ends.push(resolve)
+    })
+  const step = async (index: number) => {
+    ends[index]()
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+  const all = [
+    turns('k', held('a'), false),
+    turns('k', held('b'), false),
+    turns('k', held('kept'), true),
+    turns('k', held('c'), false),
+    turns('k', held('d'), false),
+  ]
+  assert.deepEqual(ran, ['a', 'b'])
+  await step(1)
+  assert.deepEqual(ran, ['a', 'b'])
+  await step(0)
+  assert.deepEqual(ran, ['a', 'b', 'kept'])
+  await step(2)
+  assert.deepEqual(ran, ['a', 'b', 'kept', 'c', 'd'])
+  ends[3]()
+  ends[4]()
+  await Promise.all(all)
+})
+
+// ── no earlier step while a newer one is still to go ────────────────────────
+
+/** Two steps of one file: by one identity, or by two that are told as one. */
+const TWO_STEPS: [how: string, older: string, newer: string][] = [
+  ['one identity', 'n', 'n'],
+  ['two identities told as one', 'one', 'two'],
+]
+const stepOf = (key: string, undo: UndoableChange['undo'], under?: string): UndoableChange => ({
+  kind: 'file',
+  name: 'n',
+  key,
+  workspace: {},
+  size: 1,
+  ...(under ? { under } : {}),
+  undo,
+})
+
+for (const [how, older, newer] of TWO_STEPS) {
+  test(`guard: ${how}: a step that looks as before is not final while a newer one is late`, async () => {
+    const desk = createUndoDesk({ waitMs: 30 })
+    const call = desk.open('t').begin('w', true)
+    // The newer one takes long; the older is what its outcome leaves.
+    let there = 'v0'
+    let end!: () => void
+    call.record(
+      stepOf(older, () => {
+        if (there === 'v0') return 'already'
+        there = 'v0'
+        return 'undone'
+      }),
+    )
+    call.record(
+      stepOf(newer, () => {
+        return new Promise<UndoOutcome>((resolve) => {
+          end = () => ((there = 'v1'), resolve('undone'))
+        })
+      }),
+    )
+    call.end('done')
+    const first = await desk.undo('t', label)
+    assert.deepEqual([names(first.busy), first.already, first.undone], [['n'], [], []])
+    end()
+    await new Promise((resolve) => setImmediate(resolve))
+    const second = await desk.undo('t', label)
+    assert.deepEqual([there, [...new Set(names(second.undone))]], ['v0', ['n']])
+  })
+
+  test(`guard: ${how}: a step that looks as before is not final while a newer one failed`, async () => {
+    const desk = createUndoDesk()
+    const call = desk.open('t').begin('w', true)
+    // The newer one does not go through the first time; the older is what its outcome leaves.
+    let newerRuns = 0
+    let there = 'v0'
+    call.record(
+      stepOf(older, () => {
+        if (there === 'v0') return 'already'
+        there = 'v0'
+        return 'undone'
+      }),
+    )
+    call.record(
+      stepOf(newer, () => {
+        newerRuns += 1
+        if (newerRuns === 1) throw new Error('the disk is full')
+        there = 'v1'
+        return 'undone'
+      }),
+    )
+    call.end('done')
+    const first = await desk.undo('t', label)
+    assert.deepEqual([names(first.failed), first.already, first.undone], [['n'], [], []])
+    const second = await desk.undo('t', label)
+    assert.deepEqual([there, [...new Set(names(second.undone))]], ['v0', ['n']])
+  })
+}
+
+test('guard: while a newer way back is late, no earlier step of the thing is made', async () => {
+  const desk = createUndoDesk({ waitMs: 30 })
+  const call = desk.open('t').begin('w', true)
+  let made = 0
+  let end!: (how: UndoOutcome) => void
+  call.record(stepOf('n', () => ((made += 1), 'undone')))
+  call.record(stepOf('n', () => new Promise<UndoOutcome>((resolve) => (end = resolve))))
+  call.end('done')
+  const first = await desk.undo('t', label)
+  assert.deepEqual([names(first.busy), first.undone, made], [['n'], [], 0])
+  end('undone')
+  await new Promise((resolve) => setImmediate(resolve))
+  await desk.undo('t', label)
+  assert.equal(made, 1)
+})
+
+test('guard: a step that looks as before is not final while a newer one is refused', async () => {
+  const desk = createUndoDesk()
+  const call = desk.open('t').begin('w', true)
+  let there = 'v0'
+  call.record(
+    stepOf('one', () => {
+      if (there === 'v0') return 'already'
+      there = 'v0'
+      return 'undone'
+    }),
+  )
+  call.record(stepOf('two', () => ((there = 'v1'), 'undone'), 'deleting'))
+  call.end('done')
+  const denies = (tool: string) => tool === 'deleting'
+  const first = await desk.undo('t', label, undefined, denies)
+  assert.deepEqual([names(first.denied), first.already], [['n'], []])
+  const second = await desk.undo('t', label)
+  assert.deepEqual([there, [...new Set(names(second.undone))]], ['v0', ['n']])
+})
+
+test('guard: a step that looks as before is not final while another is still being written', async () => {
+  const desk = createUndoDesk({ waitMs: 1 })
+  const journal = desk.open('t')
+  let judged = 0
+  const ended = journal.begin('w', true)
+  ended.record(stepOf('one', () => ((judged += 1), 'already')))
+  ended.end('done')
+  const going = journal.begin('w', true)
+  going.record(stepOf('two', () => 'undone'))
+  const first = await desk.undo('t', label)
+  assert.deepEqual([names(first.busy), first.already, judged], [['n'], [], 1])
+  going.end('done')
+  await desk.undo('t', label)
+  assert.equal(judged, 2)
+})
+
 test('guard: a thing put back only in part is said to be, never called untouched', async () => {
   const desk = createUndoDesk()
   const call = desk.open('t').begin('w', true)
