@@ -20,9 +20,10 @@
   public types field by field, `RunOptions` gains `undo`, `ToolApprovalRequest` gains `undoable`,
   `AgentEvent::ToolApprovalRequested` gains `undoable`, and `JournalApproval` gains `undoable`.
 - Task undo: a run with no journal is not held behind a task's change of a file or a lesson that is
-  only waiting for its turn: it goes first. The time an undo and a task go by is the one their write
-  answers with, and what an undo put back is known by what it holds too. A way back whose runtime
-  was dropped is `busy` for the undo that was waiting, and the next one starts it anew.
+  only waiting for its turn: it goes first. A task's change and a way back take their turns in the
+  order they ask, each as soon as the file or lesson is let go. What an undo put back is known by
+  what it holds too. A way back whose runtime was dropped is `busy` for the undo that was waiting,
+  and the next one starts it anew.
 
 ## 0.7.0
 

@@ -108,6 +108,8 @@ struct Flaky {
     go: Notify,
     /// Right after the next write, somebody else writes this text, a second later.
     then: Mutex<Option<String>>,
+    /// The text of every write that was held or made as asked, once it reached the files.
+    written: Mutex<Vec<String>>,
 }
 
 impl VfsStore for Flaky {
@@ -148,6 +150,7 @@ impl VfsStore for Flaky {
             return async move {
                 self.held.notify_one();
                 self.go.notified().await;
+                self.written.lock().unwrap().push(file.text());
                 self.inner.put(&key, file).await
             }
             .boxed();
@@ -163,6 +166,7 @@ impl VfsStore for Flaky {
             }
             .boxed();
         }
+        self.written.lock().unwrap().push(file.text());
         self.inner.put(key, file)
     }
     fn delete(&self, key: &str) -> BoxFuture<'_, dudko_agent::Result<()>> {
@@ -3960,30 +3964,87 @@ async fn guard_a_version_put_back_twice_is_still_every_version_it_was() {
     assert_eq!(text_of(&vfs, "/a.txt").await.unwrap(), "v0");
 }
 
-/// The time an undo goes by is the one of its own write: what somebody else writes right after,
-/// the same words even, is not taken for it.
-#[tokio::test]
-async fn guard_the_same_words_written_while_an_undo_puts_a_file_back_are_not_its_own() {
-    let (vfs, store) = workspace();
+/// A store that stamps a file with a time of its own, as one over a storage port does: what the
+/// file system answered a write with is not the time that is kept.
+#[derive(Default)]
+struct Stamping {
+    inner: MemoryVfsStore,
+    at: AtomicU64,
+    put_ms: u64,
+}
+
+impl VfsStore for Stamping {
+    fn get(&self, key: &str) -> BoxFuture<'_, dudko_agent::Result<Option<VirtualFile>>> {
+        self.inner.get(key)
+    }
+    fn put(&self, key: &str, mut file: VirtualFile) -> BoxFuture<'_, dudko_agent::Result<()>> {
+        let key = key.to_string();
+        async move {
+            if self.put_ms > 0 {
+                tokio::time::sleep(Duration::from_millis(self.put_ms)).await;
+            }
+            file.updated_at = 7 * (1 + self.at.fetch_add(1, Ordering::SeqCst));
+            self.inner.put(&key, file).await
+        }
+        .boxed()
+    }
+    fn delete(&self, key: &str) -> BoxFuture<'_, dudko_agent::Result<()>> {
+        self.inner.delete(key)
+    }
+    fn all(&self, prefix: &str) -> BoxFuture<'_, dudko_agent::Result<Vec<VirtualFile>>> {
+        self.inner.all(prefix)
+    }
+}
+
+/// A workspace over such a store, with `a.txt` there already.
+async fn stamped(put_ms: u64) -> Arc<VirtualFileSystem> {
+    let store = Arc::new(Stamping {
+        put_ms,
+        ..Default::default()
+    });
+    let vfs = Arc::new(VirtualFileSystem::new().with_store(store));
     put(&vfs, "/a.txt", "v0").await;
-    let desk = desk();
-    task(&desk, "one", &vfs, vec![write("/a.txt", "v1")]).await;
-    task(&desk, "two", &vfs, vec![write("/a.txt", "v2")]).await;
-    *store.then.lock().unwrap() = Some("v1".into());
-    assert_eq!(names(&undo(&desk, "two").await.undone), ["/a.txt"]);
-    assert_eq!(names(&undo(&desk, "one").await.changed), ["/a.txt"]);
-    assert_eq!(text_of(&vfs, "/a.txt").await.unwrap(), "v1");
+    vfs
 }
 
 #[tokio::test]
-async fn guard_the_same_words_written_right_after_a_task_wrote_them_are_not_its_own() {
-    let (vfs, store) = workspace();
-    put(&vfs, "/a.txt", "old").await;
-    let desk = desk();
-    *store.then.lock().unwrap() = Some("new".into());
-    task(&desk, "t", &vfs, vec![write("/a.txt", "new")]).await;
-    assert_eq!(names(&undo(&desk, "t").await.changed), ["/a.txt"]);
-    assert_eq!(text_of(&vfs, "/a.txt").await.unwrap(), "new");
+async fn guard_over_a_store_that_stamps_its_own_time_what_a_task_wrote_is_put_back() {
+    for put_ms in [0, 3] {
+        let (vfs, desk) = (stamped(put_ms).await, desk());
+        task(&desk, "t", &vfs, vec![write("/a.txt", "v1")]).await;
+        let report = undo(&desk, "t").await;
+        assert_eq!(names(&report.undone), ["/a.txt"], "{put_ms}: {report:?}");
+        assert_eq!(text_of(&vfs, "/a.txt").await.unwrap(), "v0");
+    }
+}
+
+#[tokio::test]
+async fn guard_over_a_store_that_stamps_its_own_time_writes_one_after_another_are_one_change() {
+    for put_ms in [0, 3] {
+        let (vfs, desk) = (stamped(put_ms).await, desk());
+        let add = json!({"path": "/a.txt", "content": "+", "append": true});
+        let calls = vec![write("/a.txt", "v1"), ("fs_write", add)];
+        task(&desk, "t", &vfs, calls).await;
+        let report = undo(&desk, "t").await;
+        assert_eq!(names(&report.undone), ["/a.txt"], "{put_ms}: {report:?}");
+        assert!(report.changed.is_empty(), "{put_ms}: {report:?}");
+        assert_eq!(text_of(&vfs, "/a.txt").await.unwrap(), "v0");
+    }
+}
+
+#[tokio::test]
+async fn guard_over_a_store_that_stamps_its_own_time_an_earlier_change_goes_back_after_a_later_one()
+{
+    for put_ms in [0, 3] {
+        let (vfs, desk) = (stamped(put_ms).await, desk());
+        task(&desk, "one", &vfs, vec![write("/a.txt", "v1")]).await;
+        task(&desk, "two", &vfs, vec![write("/a.txt", "v2")]).await;
+        assert_eq!(names(&undo(&desk, "two").await.undone), ["/a.txt"]);
+        assert_eq!(text_of(&vfs, "/a.txt").await.unwrap(), "v1");
+        let report = undo(&desk, "one").await;
+        assert_eq!(names(&report.undone), ["/a.txt"], "{put_ms}: {report:?}");
+        assert_eq!(text_of(&vfs, "/a.txt").await.unwrap(), "v0");
+    }
 }
 
 /// A clock that does not move: only what is read back tells a write that was overtaken.
@@ -4159,14 +4220,36 @@ mod hung_store {
     #[tokio::test]
     async fn a_run_without_undo_in_another_workspace_never_waits() {
         let (desk, vfs, store) = done(1_500).await;
+        let notes = Arc::new(Held::default());
+        // Boxed: so many runs in one future overflow the test's stack.
+        Box::pin(rewrite(notes.clone(), "one", FIRST, None)).await;
+        Box::pin(rewrite(notes.clone(), "one", SECOND, Some(desk.open("t")))).await;
         let hung = hang(&store, &vfs).await;
+        notes.hold.store(true, Ordering::SeqCst);
+        let saving = tokio::spawn(rewrite(
+            notes.clone(),
+            "one",
+            "a third way, and this save of it hangs",
+            None,
+        ));
+        ends(notes.held.notified(), "the hung save").await;
         let going = undo_meanwhile(&desk);
-        // A workspace whose changes are kept for an undo too.
+        // A workspace and a store of lessons whose changes are kept for an undo too.
         let (other, _) = workspace();
-        task(&desk, "o", &other, vec![write("/a.md", "kept")]).await;
-        ends(plain(other.clone(), "/a.md", "other"), "the other run").await;
+        Box::pin(task(&desk, "o", &other, vec![write("/a.md", "kept")])).await;
+        let own = Arc::new(Held::default());
+        Box::pin(rewrite(own.clone(), "one", FIRST, Some(desk.open("o")))).await;
+        ends(
+            Box::pin(plain(other.clone(), "/a.md", "other")),
+            "the other run",
+        )
+        .await;
         assert_eq!(text_of(&other, "/a.md").await.as_deref(), Some("other"));
+        let saved = Box::pin(rewrite(own.clone(), "one", SECOND, None));
+        ends(saved, "the other save").await;
+        assert_eq!(steps_of(&own, "one").await, SECOND);
         hung.abort();
+        saving.abort();
         ends(going, "the undo").await.unwrap();
     }
 
@@ -4208,6 +4291,39 @@ mod hung_store {
     }
 
     #[tokio::test]
+    async fn one_set_of_file_tools_a_run_without_undo_is_not_held_by_a_kept_write_that_is_only_waiting()
+     {
+        let (desk, vfs, store) = done(2_000).await;
+        // Other tools hold the turn of the file.
+        let hung = hang(&store, &vfs).await;
+        let set = create_file_tools(vfs.clone(), &FileToolsOptions::default());
+        let writing = async |content: &str| {
+            let (server, mut config) =
+                scripted(vec![write("/a.md", content)], Arc::default()).await;
+            config.tools.extend(set.clone());
+            (server, config)
+        };
+        // The one set both of these use: the task's write waits for its turn, the other goes.
+        let (model, config) = writing("kept").await;
+        let options = RunOptions {
+            undo: Some(desk.open("u")),
+            ..Default::default()
+        };
+        let mut queued = tokio::spawn(run_with(config, options));
+        while model.requests().is_empty() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert!(!awhile(&mut queued).await, "the task's write did not wait");
+        let (_other, config) = writing("third").await;
+        ends(run(config, None), "the run without undo").await;
+        assert_eq!(text_of(&vfs, "/a.md").await.as_deref(), Some("third"));
+        store.go.notify_one();
+        hung.await.unwrap();
+        ends(queued, "the task").await.unwrap();
+        assert_eq!(text_of(&vfs, "/a.md").await.as_deref(), Some("kept"));
+    }
+
+    #[tokio::test]
     async fn a_waiter_that_gives_up_leaves_the_queue() {
         let (desk, vfs, store) = done(200).await;
         let hung = hang(&store, &vfs).await;
@@ -4225,6 +4341,8 @@ mod hung_store {
     #[tokio::test]
     async fn a_stop_while_it_waits_and_nothing_is_written_later() {
         let (desk, vfs, store) = done(200).await;
+        let written = || std::mem::take(&mut *store.written.lock().unwrap());
+        written();
         store.hold.store(true, Ordering::SeqCst);
         let report = ends(undo(&desk, "t"), "the undo").await;
         assert_eq!(names(&report.busy), ["/a.md"], "{report:?}");
@@ -4243,6 +4361,7 @@ mod hung_store {
         ends(of_a_run, "the run").await.unwrap();
         store.go.notify_one();
         tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(written(), ["v0"]);
         assert_eq!(text_of(&vfs, "/a.md").await.as_deref(), Some("v0"));
         // An undo that stopped waiting for its turn writes nothing later either.
         task(&desk, "v", &vfs, vec![write("/a.md", "v2")]).await;
@@ -4252,6 +4371,7 @@ mod hung_store {
         hung.abort();
         let _ = hung.await;
         tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(written(), ["v2"]);
         assert_eq!(text_of(&vfs, "/a.md").await.as_deref(), Some("v2"));
     }
 
