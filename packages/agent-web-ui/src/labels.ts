@@ -977,6 +977,9 @@ export interface VoiceLabels {
   lead: string
   /** The name of the choice between ways to talk. */
   ways: string
+  /** Said of Google's duplex way (`gemini-duplex`) where it is offered, whatever price the host
+   * shows: every connected minute is billed, and it is dear. In words: the library has no amount. */
+  duplexBilling: string
   /** When it ends by itself: `silence` is `afterSilence`, `time` is `afterTime`. */
   endsBoth: (silence: string, time: string) => string
   endsOne: (when: string) => string
@@ -1889,6 +1892,8 @@ export const defaultLabels: AgentLabels = {
     notSent: (words) => `Not sent: ${words}`,
     lead: 'The assistant listens, answers aloud and listens again. What is said stays in the chat as text; the sound is not kept.',
     ways: 'How to talk',
+    duplexBilling:
+      'Billed for every connected minute, silence too: much more than an ordinary live conversation costs.',
     endsBoth: (silence, time) => `It ends by itself ${silence} or ${time}.`,
     endsOne: (when) => `It ends by itself ${when}.`,
     afterSilence: (minutes) =>

@@ -28,7 +28,7 @@ import {
   failureOf,
   needsNetwork,
   notAgreed,
-  priceOf,
+  isBilled,
   replyReaderOf,
   soundTo,
   speechLang,
@@ -110,25 +110,31 @@ describe('who gets the sound, and was it agreed to', () => {
     assert.equal(needsNetwork('chain', server), false)
   })
 
-  test('a price only where a side is billed', () => {
-    const price = (way: VoiceWay, chain: ChainRoute) => priceOf(way, chain)
-    assert.deepStrictEqual(price('gemini-live', onDevice), { price: '$0.012' })
-    assert.deepStrictEqual(price('chain', cloud), { price: '$0.02–0.03' })
-    assert.equal(price('chain', onDevice), undefined)
-    // What is really used is priced: the browser's voices reading are free.
-    assert.deepStrictEqual(price('chain', { stt: cloud.stt, tts: onDevice.tts }), {
-      price: '$0.0045',
-    })
-    assert.deepStrictEqual(price('chain', { stt: onDevice.stt, tts: cloud.tts }), {
-      price: '$0.015–0.03',
-    })
+  test('billed only where a side is billed', () => {
+    const billed = (way: VoiceWay, chain: ChainRoute) => isBilled(way, chain)
+    assert.equal(billed('gemini-live', onDevice), true)
+    assert.equal(billed('chain', cloud), true)
+    assert.equal(billed('chain', onDevice), false)
+    // What is really used counts: the browser's voices reading are free.
+    assert.equal(billed('chain', { stt: cloud.stt, tts: onDevice.tts }), true)
+    assert.equal(billed('chain', { stt: onDevice.stt, tts: cloud.tts }), true)
     const by = (provider: ProviderId) =>
-      price('chain', { stt: { ...cloud.stt!, provider } as SttChoice, tts: onDevice.tts })
-    assert.deepStrictEqual(by('google'), { price: '$0.01', under: true })
-    assert.deepStrictEqual(by('cloudflare-gateway'), { price: '$0.0005' })
-    // The price of an OpenRouter model is that model's own.
-    assert.equal(by('openrouter'), undefined)
-    assert.equal(price('chain', { stt: server, tts: onDevice.tts }), undefined)
+      billed('chain', { stt: { ...cloud.stt!, provider } as SttChoice, tts: onDevice.tts })
+    for (const provider of ['google', 'cloudflare-gateway', 'openrouter'] as const)
+      assert.equal(by(provider), true, provider)
+    // Your own server bills nobody.
+    assert.equal(billed('chain', { stt: server, tts: onDevice.tts }), false)
+  })
+
+  test('the catalog says no amount of money: a price built into the app goes stale', () => {
+    for (const [key, value] of Object.entries(en)) {
+      // One sum is no price: the revenue a model's licence allows commercial use under.
+      if (key !== 'device.commercialLimited')
+        assert.doesNotMatch(String(value), /\$\s?[0-9]|\bUSD\b|¢|€/, key)
+      // What bills a person holds no number at all. Google's two count tokens and free searches.
+      if (/^(talk\.billed|voice\.(stt|tts)Cost|search\.cost)/.test(key) && !/Google$/.test(key))
+        assert.doesNotMatch(String(value), /[0-9]/, key)
+    }
   })
 
   test('the sentences say where the sound goes and who reads', () => {

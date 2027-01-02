@@ -21,7 +21,8 @@ import 'package:dudko_agent_app/engines/live_audio/pausable.dart';
 import 'package:dudko_agent_app/engines/speech_out_native.dart' show talkAudioContext;
 import 'package:dudko_agent_app/privacy/consent.dart';
 import 'package:dudko_agent_app/voice_chat/conversation.dart';
-import 'package:dudko_agent_app/voice_chat/logic.dart' show Hearing, voiceWayChain;
+import 'package:dudko_agent_app/voice_chat/logic.dart'
+    show Hearing, Reading, isBilled, voiceWayChain, voiceWayLive;
 import 'package:dudko_agent_app/voice_chat/microphone.dart';
 import 'package:dudko_agent_app/voice_chat/session.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
@@ -370,6 +371,21 @@ Conversation _conversation(
 );
 
 void main() {
+  test('a way is said to be billed only where a side is billed (no amount is said)', () {
+    const Hearing device = (provider: null, own: false);
+    const Hearing cloud = (provider: 'openai', own: false);
+    const Hearing server = (provider: 'local:main', own: true);
+    const Reading voices = (engine: 'device', provider: null, own: false);
+    const Reading provider = (engine: 'provider', provider: 'google', own: false);
+    expect(isBilled(voiceWayLive, (stt: device, tts: voices)), isTrue);
+    expect(isBilled(voiceWayChain, (stt: cloud, tts: provider)), isTrue);
+    expect(isBilled(voiceWayChain, (stt: cloud, tts: voices)), isTrue);
+    expect(isBilled(voiceWayChain, (stt: device, tts: provider)), isTrue);
+    expect(isBilled(voiceWayChain, (stt: device, tts: voices)), isFalse);
+    expect(isBilled(voiceWayChain, (stt: server, tts: voices)), isFalse);
+    expect(isBilled(voiceWayChain, (stt: null, tts: null)), isFalse);
+  });
+
   test('turn by turn: the microphone is let go while the agent works, and taken again', () async {
     FakeLiveAudio.made.clear();
     final microphone = ChainMicrophone(audio: FakeLiveAudio.new, agentSpeaks: () => false);

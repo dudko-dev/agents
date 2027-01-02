@@ -817,6 +817,8 @@ export const catalog: AgentLabelCatalog = {
   'voice.lead':
     'Асистент слухає, відповідає вголос і знову слухає. Репліки залишаються в чаті текстом, звук не зберігається.',
   'voice.ways': 'Як розмовляти',
+  'voice.duplexBilling':
+    'Оплачується кожна хвилина з’єднання, і тиша теж: це значно дорожче за звичайну живу розмову.',
   'voice.endsBoth': 'Завершиться сама {silence} або {time}.',
   'voice.endsOne': 'Завершиться сама {when}.',
   'voice.afterSilence': {

@@ -743,6 +743,8 @@ const Map<String, Object> catalogDa = {
   'voice.lead':
       'Assistenten lytter, svarer højt og lytter igen. Det, der bliver sagt, bliver i chatten som tekst; lyden gemmes ikke.',
   'voice.ways': 'Måde at tale på',
+  'voice.duplexBilling':
+      'Hvert minut med forbindelse afregnes, også stilhed: det koster meget mere end en almindelig live-samtale.',
   'voice.endsBoth': 'Den slutter af sig selv {silence} eller {time}.',
   'voice.endsOne': 'Den slutter af sig selv {when}.',
   'voice.afterSilence': {

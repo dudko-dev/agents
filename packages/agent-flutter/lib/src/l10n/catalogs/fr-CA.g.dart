@@ -810,6 +810,8 @@ const Map<String, Object> catalogFrCA = {
   'voice.lead':
       'L’assistant écoute, répond à voix haute puis écoute de nouveau. Ce qui est dit reste dans la discussion sous forme de texte; le son n’est pas conservé.',
   'voice.ways': 'Manière de parler',
+  'voice.duplexBilling':
+      'Chaque minute de connexion est facturée, même le silence : bien plus cher qu’une conversation en direct ordinaire.',
   'voice.endsBoth': 'Elle se termine d’elle-même {silence} ou {time}.',
   'voice.endsOne': 'Elle se termine d’elle-même {when}.',
   'voice.afterSilence': {

@@ -772,6 +772,8 @@ const Map<String, Object> catalogQu = {
   'voice.lead':
       'Yanapaqqa uyarin, qaparispa kutichin, hinaspa yapamanta uyarin. Nisqakunaqa chatpi qillqa hinam qhipan; uyariyqa mana waqaychasqachu.',
   'voice.ways': 'Imayna rimay',
+  'voice.duplexBilling':
+      'Sapa tinkisqa minuto cobrakun, ch’inpas: sapa kuti kawsaq rimaymanta aswan achkatam chanin.',
   'voice.endsBoth': 'Kikinmanta tukukun {silence} utaq {time}.',
   'voice.endsOne': 'Kikinmanta tukukun {when}.',
   'voice.afterSilence': {

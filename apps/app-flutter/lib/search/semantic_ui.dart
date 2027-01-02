@@ -294,7 +294,7 @@ class _SemanticSearchState extends State<SemanticSearch> {
             ? progress.pendingTokens
             : progress.tokens;
         final estimate = provider != null && pick != null
-            ? embeddingEstimate(provider, pick.model.id, tokens, pick.model)
+            ? embeddingEstimate(tokens, pick.model)
             : null;
         final stateText = on ? _stateText[progress.state] : null;
         // No Semantics of its own: a labelled container would take in the switch's toggle and be

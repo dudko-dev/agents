@@ -267,9 +267,7 @@ test('an engine (Kimi, the Responses API): the search goes to Kimi with the Kimi
     /^Automatic: .*/,
   )
   await expect(page.getByTestId('search-sends')).toContainText('A search sends Kimi only the query')
-  await expect(page.getByTestId('search-cost')).toContainText(
-    'Moonshot AI bills $0.005 per search.',
-  )
+  await expect(page.getByTestId('search-cost')).toContainText('Moonshot AI bills each search.')
   await backToChat(page)
 
   await send(page, QUESTION)
