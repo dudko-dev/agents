@@ -199,7 +199,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "ai": "^7.1.20",
+    "ai": "^7.1.23",
     "idb": "^8.0.4",
     "zod": "^4.6.7"
   },
@@ -256,10 +256,10 @@
     }
   },
   "devDependencies": {
-    "@ai-sdk/anthropic": "^4.0.128",
+    "@ai-sdk/anthropic": "^4.0.129",
     "@ai-sdk/deepseek": "^3.0.105",
-    "@ai-sdk/google": "^4.0.149",
-    "@ai-sdk/openai": "^4.0.144",
+    "@ai-sdk/google": "^4.0.150",
+    "@ai-sdk/openai": "^4.0.145",
     "@ai-sdk/openai-compatible": "^3.0.112",
     "@ai-sdk/xai": "^5.0.70",
     "@browser-ai/core": "^3.0.4",

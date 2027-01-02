@@ -111,7 +111,7 @@
     "vue": ">=3.4"
   },
   "devDependencies": {
-    "@ai-sdk/google": "^4.0.149",
+    "@ai-sdk/google": "^4.0.150",
     "@dudko.dev/agent-web": "workspace:*",
     "@dudko.dev/agent-web-element": "workspace:*",
     "@playwright/test": "^1.66.1",
@@ -121,7 +121,7 @@
     "prettier": "^3.10.3",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
-    "vue": "^3.5.48"
+    "vue": "^3.5.49"
   },
   "nx": {
     "targets": {

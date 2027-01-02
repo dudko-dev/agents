@@ -9,11 +9,14 @@ import { Sha256 } from './sha256.ts'
  * - `runtimeFetch` is `env.fetch`, every request transformers.js makes for a model file (it reads
  *   the cache by itself first). It never reaches the network - it has no network to reach: it
  *   answers from the model cache ONLY the one probe the runtime makes (`Range: bytes=0-0` on a
- *   catalogue file - transformers.js 4.3.2 asks it of `tokenizer_config.json` at `main` whatever
- *   revision it is given), and 404 to anything else.
+ *   catalogue file - transformers.js asks it of `tokenizer_config.json`), and 404 to anything
+ *   else. 4.4.0 also keys that one file's cache entry anew (`?__transformersjs_cache_version=1`):
+ *   it finds the app's file as the older copy, asks for the whole file to replace it, gets the
+ *   404 and reads the kept one (a warning in the console). An answer there would be stored under
+ *   the new key and the app's own entry DELETED - so a whole file is never answered.
  * - `assetsOnlyFetch` takes the place of the worker's global `fetch` BEFORE the runtime is
  *   imported, so whatever it calls by itself - onnxruntime-web's WebAssembly, transformers.js's
- *   `fetch` bound at import (its Hugging Face hash lookup, its default `env.fetch`) - can reach
+ *   `fetch` bound at import (its default `env.fetch`) - can reach
  *   the app's own `/assets/` and nothing else. The download keeps the real one, apart
  *   (`device-models.worker.ts`).
  * - `ownWebgpuWasm`: the WebGPU build's WebAssembly - fetched through `assetsOnlyFetch` from the

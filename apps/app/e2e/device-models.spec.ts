@@ -340,6 +340,9 @@ test('Search by meaning on this device: nothing fetched before the yes; then dow
   expect(result).toContain('pipes.md')
   expect(result).toContain('meaning')
   expect(result).not.toContain('garden.md')
+  // The runtime ran the model and left the cache as the download made it: nothing added under a
+  // key of its own, nothing deleted (transformers.js 4.4.0 keys `tokenizer_config.json` anew).
+  expect((await cacheKeys(page))?.sort()).toEqual(urls)
   // Nothing went to a provider's embedding endpoint, nor anywhere but the app and Hugging Face -
   // and while the model ran, not even Hugging Face: the requests are the download's, no more.
   expect(gemini.embeddings).toHaveLength(0)
@@ -578,7 +581,7 @@ test('Whisper large v3 turbo: offered, its consent says the WebGPU runtime, down
     expect(gemini.transcriptions).toHaveLength(0)
     expect(elsewhere.seen).toEqual([])
     expect([...requests].sort()).toEqual(downloaded)
-    // The WebGPU worker and its WebAssembly - gzipped, the app's own; never the plain 25.6 MiB
+    // The WebGPU worker and its WebAssembly - gzipped, the app's own; never the plain 27.4 MiB
     // file, and the CPU worker's WebAssembly not at all for this model.
     expect(assets.some((a) => /\/device-models-gpu\.worker-[\w-]+\.js$/.test(a))).toBe(true)
     expect(assets.some((a) => /\/ort-wasm-simd-threaded\.asyncify\.wasm-[\w-]+\.gz$/.test(a))).toBe(
