@@ -54,6 +54,7 @@ class ToolApprovalRequest {
     this.change,
     this.site,
     this.siteWrite,
+    this.undoable,
   });
 
   /// Unique per request - echo it back from a UI.
@@ -101,6 +102,11 @@ class ToolApprovalRequest {
   /// the headers that hold a key (never their values). Approve with `remember: true` for
   /// "Always" - writes to this host, for the agent's life, and nothing else.
   final EgressSiteWrite? siteWrite;
+
+  /// True when the call can be undone: the run is a task of a board with undo
+  /// (`createTaskBoard(undo: true)`), the tool says so (`withUndo`) and there is room to keep what
+  /// that takes. A card may say so.
+  final bool? undoable;
 }
 
 /// What one call of a tool means for the gate, where that depends on the input (internal:
@@ -334,7 +340,8 @@ class ApprovalEvents {
 }
 
 /// Run the gate for one call. Completes when the call may proceed; throws [ToolDeniedError]
-/// otherwise.
+/// otherwise. [canUndo] is asked only when a person is: the request then says `undoable`, and
+/// [allowedUndoable] is told when that request was allowed.
 Future<void> gateToolCall(
   ApprovalState state, {
   required String toolName,
@@ -350,6 +357,8 @@ Future<void> gateToolCall(
   bool everyTime = false,
   ToolChangeView? change,
   CallConsent? call,
+  FutureOr<bool> Function()? canUndo,
+  void Function()? allowedUndoable,
   required ApprovalEvents events,
   AbortSignal? signal,
 }) async {
@@ -412,6 +421,15 @@ Future<void> gateToolCall(
   }
   // Unlike the summary, part of what is decided: without it the call is not put at all.
   final siteWrite = await call?.siteWrite?.call(signal);
+  var undoable = false;
+  // Not awaited at all where there is no journal: nothing of the gate's timing changes then.
+  if (canUndo != null) {
+    try {
+      undoable = await canUndo();
+    } catch (_) {
+      undoable = false;
+    }
+  }
   final req = ToolApprovalRequest(
     id: id,
     toolName: toolName,
@@ -426,6 +444,7 @@ Future<void> gateToolCall(
     app: app,
     change: change,
     siteWrite: siteWrite,
+    undoable: undoable ? true : null,
   );
   events.requested(req);
   final asked = AbortController();
@@ -454,6 +473,7 @@ Future<void> gateToolCall(
     automatic: false,
   );
   if (!decision.approved) throw ToolDeniedError(decision.reason);
+  if (undoable) allowedUndoable?.call();
 }
 
 /// Put a question no policy answers to `onRequest`, under the same `timeoutMs` and events as a tool

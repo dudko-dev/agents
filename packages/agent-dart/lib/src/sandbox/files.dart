@@ -6,7 +6,10 @@
 
 import 'dart:convert';
 
+import '../abort.dart';
+import '../agent/task_undo_shared.dart';
 import '../files/tools.dart';
+import '../files/undo.dart';
 import '../files/vfs.dart';
 import '../tools/tool.dart';
 import 'engine.dart';
@@ -18,17 +21,26 @@ class SandboxFiles {
   String? read;
   String? write;
   String? list;
+
+  /// The delete tool's name: never the guest's, what taking back a file it made is judged by.
+  String? remove;
 }
 
-/// The agent's consent gate, as a tool reaches it (`ToolRunContext.approve`).
+/// The agent's consent gate, as a tool reaches it (`ToolRunContext.approve`). One that answers
+/// true (`ToolRunContext.approveRecorded`) allowed a write as one that can be undone.
 typedef SandboxApprove = Future<void> Function(String toolName, Object? input, bool readOnly);
 
 /// Find the file tools among the mounted tools (the first file system that can be read wins).
 SandboxFiles? sandboxFilesOf(ToolSet tools) {
   SandboxFiles? files;
+  final removes = Map<VirtualFileSystem, String>.identity();
   for (final e in tools.entries) {
     final binding = fileToolBindingOf(e.value);
-    if (binding == null || binding.op == 'delete') continue;
+    if (binding == null) continue;
+    if (binding.op == 'delete') {
+      removes.putIfAbsent(binding.vfs, () => e.key);
+      continue;
+    }
     files ??= SandboxFiles(binding.vfs);
     if (!identical(files.vfs, binding.vfs)) continue;
     switch (binding.op) {
@@ -40,6 +52,7 @@ SandboxFiles? sandboxFilesOf(ToolSet tools) {
         files.list ??= e.key;
     }
   }
+  if (files != null) files.remove = removes[files.vfs];
   return files != null && (files.read != null || files.write != null || files.list != null)
       ? files
       : null;
@@ -85,11 +98,14 @@ Future<String> readWorkspaceText(
 }
 
 /// Serves the guest's `fs` calls on the agent's side of the boundary. [onWrite] is told about
-/// every file the guest wrote, after the write succeeded (the run's `file.written`).
+/// every file the guest wrote, after the write succeeded (the run's `file.written`); [undo] of
+/// every write before it is made (a task's undo journal).
 SandboxHostCall createFileHost(
   SandboxFiles files,
   SandboxApprove? approve, [
   void Function(VirtualFileInfo file)? onWrite,
+  ToolUndo? undo,
+  AbortSignal? signal,
 ]) => (op, args) async {
   Object? arg(int i) => i < args.length ? args[i] : null;
   switch (op) {
@@ -106,8 +122,22 @@ SandboxHostCall createFileHost(
           'fs.writeFile: ${content.length} characters; the sandbox writes at most $sandboxMaxFileChars',
         );
       }
-      await approve?.call(write, {'path': path, 'content': content}, false);
-      final info = await files.vfs.write(path, content);
+      final asked = approve?.call(write, {'path': path, 'content': content}, false);
+      final allowed = await (asked as Future<Object?>?);
+      final info = await inFileTurn(files.vfs, path, undo != null, () async {
+        return changeFile(
+          files.vfs,
+          path,
+          content,
+          undo,
+          () => files.vfs.write(path, content),
+          tools: (write: write, delete: files.remove ?? 'fs_delete'),
+          told: allowed == true ? true : null,
+          // An undo of it needs what the write tool needs, not the program's tool alone.
+          under: write,
+          stop: signal,
+        );
+      }, signal);
       onWrite?.call(info);
       return null;
     case 'readdir':

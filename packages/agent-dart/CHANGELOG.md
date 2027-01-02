@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+- **Undo what a background task did**, as in the browser core: `createTaskBoard(agent:, undo:
+  true)` (or `TaskUndoOptions`; off by default) keeps, in memory only, what it takes to put a task's
+  changes back - workspace files and what `run_js` writes there, the lessons of `save_skill` /
+  `forget_skill`, app settings and actions (`createHostSettings`) and a tool of your own marked
+  `withUndo`, which records with `toolUndoOf(options)` before it changes anything. `board.undoable(id)`
+  says what would be put back, `board.undo(id, plan)` stops the task and puts it back, the last
+  change first, leaving what the person or another task changed since, and answers with a
+  `TaskUndoReport` (`renderTaskUndo` says it in words); `board.forgetUndo(id)` lets the saved
+  versions go. `createTaskDispatcher(undo: TaskDispatcherUndo(...))` adds the tool `task_undo`,
+  which acts only on the person's own words of the turn, under the chat's approval mode and rules.
+  A consent request and its event say `undoable: true` when the call can be undone.
+  `TaskInfo.undone` is the count once something of a task was put back. A change that failed is not
+  put back (a tool says how one came out: `UndoRecord.settle`); several changes of one file with
+  nothing written in between are one way back; and an undo needs the permission of the tool its way
+  back amounts to - what the rules refuse is left and reported as `denied`, or `partly` where later
+  changes of the thing went back (`TaskUndoPlan.partly` says it before). A new or a forgotten lesson
+  of a `SkillStore` of your own is undoable only where the store says `RemovesOnlyWhatItSaved`. Two
+  `VirtualFileSystem` objects are one workspace only where that is certain (the class itself over
+  one store object and namespace; `UndoWorkspace` is what is known of one otherwise). An undo waits
+  `waitMs` at most for another change of the same thing, or for its own way back (which is given a
+  signal, `gaveUp`, and is not started twice), and then reports the thing `busy`
+  (`TaskUndoReport.askAgain` where part of it did go back); `HostSettings.undo` throws
+  `UndoStillBusyError` for an action another Undo is still taking back. A file or lesson write of
+  a run that keeps no versions is not held behind an undo still waiting for its turn. With the option off nothing changes: no journal, no tool, the same
+  prompts.
+
 ## 0.3.6
 
 - An answer to a spoken request is written for the ear: a run with `RunOptions.byVoice` is also told

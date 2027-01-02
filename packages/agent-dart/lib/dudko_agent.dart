@@ -40,12 +40,36 @@ export 'src/decision_logprobs.dart';
 export 'src/decision_provider.dart';
 export 'src/events.dart';
 export 'src/files/tools.dart';
-export 'src/files/vfs.dart';
+export 'src/files/vfs.dart' hide fileStoreOf;
 export 'src/images.dart';
 export 'src/json.dart' show asObject, toJsonValue, jsonStringify, asJson, jsonCopy;
 export 'src/learning.dart';
 export 'src/agent/task_progress.dart' hide TaskTracker, taskToolLabels;
 export 'src/agent/task_dispatcher.dart';
+export 'src/agent/task_undo_shared.dart'
+    show
+        TaskDispatcherUndo,
+        TaskUndoIrreversible,
+        TaskUndoItem,
+        TaskUndoOptions,
+        TaskUndoPlan,
+        TaskUndoReport,
+        TaskUndoRequest,
+        TaskUndone,
+        ToolUndo,
+        UndoCheck,
+        UndoMade,
+        UndoOutcome,
+        UndoRecord,
+        UndoRoom,
+        UndoStillBusyError,
+        UndoSubject,
+        UndoWorkspace,
+        UndoableChange,
+        renderTaskUndo,
+        taskUndoQuestion,
+        taskUndoWords,
+        withUndo;
 export 'src/agent/tasks.dart';
 export 'src/limits.dart' hide SharedRunBudget;
 export 'src/llm/context_editing.dart';
@@ -183,5 +207,6 @@ export 'src/tools/media_shared.dart';
 export 'src/tools/media_fit.dart';
 export 'src/providers/media_models.dart';
 export 'src/page_context.dart';
-export 'src/tools/wrap.dart' show ToolRunContext, toolRunContextOf, limitModelOutput, CallCounter;
+export 'src/tools/wrap.dart'
+    show ToolRunContext, toolRunContextOf, toolUndoOf, limitModelOutput, CallCounter;
 export 'src/wait_clock.dart';

@@ -105,6 +105,9 @@ class AgentTool {
   /// them, so that the tool can refuse them (`web_fetch` where it only reads). A copy keeps them.
   List<String> keptKeys = const [];
 
+  /// The tool's calls can be undone (`withUndo`: an `UndoCheck`). A copy keeps it.
+  Object? undoCheck;
+
   AgentTool copyWith({
     ToolExecute? execute,
     FutureOr<ToolResultOutput> Function(Object? output)? toModelOutput,
@@ -124,7 +127,8 @@ class AgentTool {
           consentEveryTime: consentEveryTime,
         )
         ..callConsent = callConsent
-        ..keptKeys = keptKeys;
+        ..keptKeys = keptKeys
+        ..undoCheck = undoCheck;
 }
 
 /// [input] as [t]'s `execute` gets it: without what its closed schema does not list, but for
