@@ -12,13 +12,16 @@
 use super::{SANDBOX_MODULE_EXTENSIONS, clip16, resolve_module_path};
 use crate::error::{Error, Result};
 use crate::events::AgentEvent;
+use crate::files::undo::{can_undo_file, change_file};
 use crate::files::vfs::{VirtualFileSystem, is_text_mime, normalize_path};
 use crate::files::{FileToolBinding, file_tool_binding_of};
 use crate::tools::tool::ToolSet;
 use crate::tools::wrap::ToolRun;
+use crate::undo::{FileToolNames, UndoCheck};
 use crate::util::len16;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as B64;
+use futures::FutureExt;
 use regex::Regex;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashSet, VecDeque};
@@ -184,8 +187,51 @@ pub async fn serve_file_call(
                     "fs.writeFile: {n} characters; the sandbox writes at most {SANDBOX_MAX_FILE_CHARS}"
                 )));
             }
-            approve(run, write, json!({"path": path, "content": content}), false).await?;
-            let info = files.vfs.write(&path, content.clone(), None, None).await?;
+            let input = json!({"path": path, "content": content});
+            // What the rules know the file tools by: what putting the write back takes.
+            let mounted = run
+                .and_then(|r| r.file_names(&files.vfs))
+                .unwrap_or_default();
+            let names = FileToolNames {
+                write: Some(write.clone()),
+                delete: mounted.delete.or_else(|| Some("fs_delete".into())),
+            };
+            // A write of the program's is recorded here, so its question may say it can be
+            // undone.
+            let told = match run {
+                Some(run) => {
+                    let (vfs, names) = (files.vfs.clone(), names.clone());
+                    let check: UndoCheck = Arc::new(move |input, room| {
+                        let (vfs, names) = (vfs.clone(), names.clone());
+                        async move { can_undo_file(&vfs, &input, &room, true, &names).await }
+                            .boxed()
+                    });
+                    let can_undo = run.can_undo(check, input.clone());
+                    run.approve_told(write, &input, false, can_undo).await?
+                }
+                None => false,
+            };
+            // An undo of this write needs what the write tool needs, not the program's tool
+            // alone.
+            let undo = run.and_then(|r| r.undo.as_ref()).map(|u| u.under(write));
+            let _turn = files.vfs.turn(&path, undo.is_some()).await;
+            // Only what is kept for an undo needs the text after the write.
+            let info = match &undo {
+                None => files.vfs.write(&path, content.clone(), None, None).await?,
+                Some(undo) => {
+                    let written = files.vfs.write(&path, content.clone(), None, None);
+                    change_file(
+                        &files.vfs,
+                        &path,
+                        Some(content),
+                        Some(undo),
+                        Some(told),
+                        &names,
+                        written,
+                    )
+                    .await?
+                }
+            };
             if let Some(run) = run {
                 run.emit(AgentEvent::FileWritten {
                     path: info.path,

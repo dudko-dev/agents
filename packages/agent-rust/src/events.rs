@@ -264,6 +264,10 @@ pub enum AgentEvent {
         /// the rest of the events.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         site_write: Option<Box<crate::tools::site_keys::EgressSiteWrite>>,
+        /// The call can be undone (`RunOptions::undo` and a tool marked with
+        /// [`crate::undo::with_undo`]).
+        #[serde(default, skip_serializing_if = "is_false")]
+        undoable: bool,
     },
     #[serde(rename = "tool.approval-resolved")]
     ToolApprovalResolved {

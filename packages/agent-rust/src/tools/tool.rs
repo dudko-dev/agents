@@ -100,6 +100,8 @@ pub struct AgentTool {
     /// Input keys `input_schema` does not offer but `execute` must see, so that a call that
     /// sends them is refused rather than made without them.
     pub(crate) keeps: &'static [&'static str],
+    /// [`crate::undo::with_undo`]: whether a call of the tool can be undone.
+    pub(crate) undo_check: Option<crate::undo::UndoCheck>,
 }
 
 impl std::fmt::Debug for AgentTool {
@@ -224,6 +226,7 @@ where
         call_consent: None,
         site_consent: None,
         keeps: &[],
+        undo_check: None,
     }
 }
 

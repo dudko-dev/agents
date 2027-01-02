@@ -5,8 +5,13 @@
 
 use crate::error::{Error, Result};
 use crate::events::AgentEvent;
+use crate::files::vfs::{Turn, Workspace};
 use crate::skills::{SKILL_NAME, Skill, SkillBook, SkillOrigin, define_skill};
 use crate::tools::tool::{ToolCallContext, ToolSet, define_tool};
+use crate::undo::{
+    TaskUndoKind, ToolUndo, UndoMade, UndoOutcome, UndoRecord, UndoRoom, UndoableChange,
+    tool_undo_of, with_undo,
+};
 use crate::util::{len16, now_ms, take16};
 use regex::Regex;
 use serde_json::{Value, json};
@@ -27,6 +32,13 @@ pub trait SkillStore: Send + Sync {
     async fn save(&self, skill: Skill) -> Result<()>;
     /// `true` when there was such a lesson.
     async fn remove(&self, name: &str) -> Result<bool>;
+    /// `remove` takes away only what `save` wrote, and `save` brings a removed lesson back
+    /// whole. Only then can an undo take back a lesson that was new in the task, or one it
+    /// forgot; [`MemorySkillStore`] is such a store. One whose `remove` takes a whole folder is
+    /// not.
+    fn removes_only_what_it_saved(&self) -> bool {
+        false
+    }
 }
 
 /// Lessons kept in memory: they live as long as the store.
@@ -50,6 +62,9 @@ impl SkillStore for MemorySkillStore {
     }
     async fn remove(&self, name: &str) -> Result<bool> {
         Ok(self.0.lock().unwrap().remove(name).is_some())
+    }
+    fn removes_only_what_it_saved(&self) -> bool {
+        true
     }
 }
 
@@ -149,6 +164,128 @@ fn text_of(input: &Value, key: &str) -> String {
     }
 }
 
+/// A stored lesson as the notebook holds it: one without a record of its origin is a lesson, and
+/// a lesson is text only - files a store carries are not taken.
+fn lesson_of(stored: Skill) -> Result<Skill> {
+    define_skill(Skill {
+        origin: Some(stored.origin.clone().unwrap_or(SkillOrigin {
+            kind: "learned".into(),
+            at: 0,
+            revision: 1,
+            run_id: None,
+            sources: None,
+            fetched: None,
+        })),
+        files: vec![],
+        ..stored
+    })
+}
+
+/// Is the stored lesson that one: the same words, files and writing? A store that keeps no
+/// record of the writing is judged by what it does keep.
+fn same_lesson(stored: Option<&Skill>, b: Option<&Skill>) -> bool {
+    let written = |s: &Skill| {
+        s.origin
+            .as_ref()
+            .map(|o| (o.at, o.revision, o.run_id.clone()))
+    };
+    match (stored, b) {
+        (None, None) => true,
+        (Some(a), Some(b)) => {
+            a.description == b.description
+                && a.content.trim() == b.content.trim()
+                && a.files == b.files
+                && (a.origin.is_none() || written(a) == written(b))
+        }
+        _ => false,
+    }
+}
+
+/// Is `now` what the task's change left (`after`)? A store may keep a lesson's files through a
+/// save, or not.
+fn left_by_task(now: Option<&Skill>, before: Option<&Skill>, after: Option<&Skill>) -> bool {
+    if same_lesson(now, after) {
+        return true;
+    }
+    match (before, after) {
+        (Some(before), Some(after)) if !before.files.is_empty() => {
+            let kept = Skill {
+                files: before.files.clone(),
+                ..after.clone()
+            };
+            same_lesson(now, Some(&kept))
+        }
+        _ => false,
+    }
+}
+
+async fn stored_as(store: &dyn SkillStore, name: &str) -> Result<Option<Skill>> {
+    Ok(store.list().await?.into_iter().find(|s| s.name == name))
+}
+
+/// Put the lesson `name` back as it was before a task wrote (`after`) or forgot it, if the store
+/// still holds what the task left. `before` is the record as the store had it, so that nothing of
+/// it is lost.
+async fn restore_lesson(
+    book: &SkillBook,
+    store: &dyn SkillStore,
+    name: &str,
+    before: Option<Skill>,
+    after: Option<Skill>,
+) -> Result<UndoOutcome> {
+    let now = stored_as(store, name).await?;
+    if !left_by_task(now.as_ref(), before.as_ref(), after.as_ref()) {
+        return Ok(if same_lesson(now.as_ref(), before.as_ref()) {
+            UndoOutcome::Already
+        } else {
+            UndoOutcome::Changed
+        });
+    }
+    // As the notebook holds it.
+    let held = before.clone().map(lesson_of).transpose()?;
+    match before {
+        Some(before) => store.save(before).await?,
+        None => {
+            store.remove(name).await?;
+        }
+    }
+    let mut skills = book.skills.lock().unwrap();
+    match skills.iter().position(|s| s.name == name) {
+        // A skill the host configured under that name stays as the host configured it.
+        Some(at) if !skills[at].learned() => {}
+        Some(at) => match held {
+            Some(held) => skills[at] = held,
+            None => {
+                skills.remove(at);
+            }
+        },
+        None => skills.extend(held),
+    }
+    Ok(UndoOutcome::Undone)
+}
+
+/// Which lessons a turn is about: those of one store object. A lesson's name is never a path, so
+/// they wait for no file.
+fn lessons_of(store: &Arc<dyn SkillStore>) -> (usize, String) {
+    (Arc::as_ptr(store).cast::<()>() as usize, "lessons".into())
+}
+
+/// A change of a lesson on the task's journal, waiting for what the store says of it.
+struct Told {
+    record: UndoRecord,
+    name: String,
+    /// The versions, where the one before could be read.
+    versions: Option<(Option<Skill>, Option<Skill>)>,
+}
+
+/// What the store answered the write of a lesson.
+enum StoreSaid {
+    Done,
+    /// There was nothing to remove: whoever removed it, that is not this change.
+    NotDone,
+    Failed,
+}
+
 /// The notebook of one agent.
 pub struct Notebook {
     book: Arc<SkillBook>,
@@ -171,20 +308,7 @@ impl Notebook {
             .clone()
             .unwrap_or_else(|| Arc::new(MemorySkillStore::new()));
         for stored in store.list().await? {
-            let lesson = Skill {
-                origin: Some(stored.origin.clone().unwrap_or(SkillOrigin {
-                    kind: "learned".into(),
-                    at: 0,
-                    revision: 1,
-                    run_id: None,
-                    sources: None,
-                    fetched: None,
-                })),
-                // A lesson is text only: files a store carries are not taken.
-                files: vec![],
-                ..stored
-            };
-            match define_skill(lesson) {
+            match lesson_of(stored) {
                 Ok(skill) => {
                     let mut skills = book.skills.lock().unwrap();
                     if skills.iter().any(|s| s.name == skill.name) {
@@ -305,7 +429,15 @@ impl Notebook {
             }),
             files: vec![],
         })?;
-        self.store.save(skill.clone()).await?;
+        let undo = tool_undo_of(&ctx);
+        // What was there before is read, and the lesson written, in its turn.
+        let turn = self.turn(&name, undo.is_some()).await;
+        let told = self.tell_undo(undo, &name, Some(&skill)).await?;
+        if let Err(error) = self.store.save(skill.clone()).await {
+            self.came(told, StoreSaid::Failed).await;
+            return Err(error);
+        }
+        self.came(told, StoreSaid::Done).await;
         {
             let mut skills = self.book.skills.lock().unwrap();
             match skills.iter().position(|s| s.name == name) {
@@ -313,6 +445,7 @@ impl Notebook {
                 None => skills.push(skill),
             }
         }
+        drop(turn);
         if let Some(run) = &ctx.run {
             // The event names the lesson; its text is never in it.
             run.emit(AgentEvent::SkillLearned {
@@ -326,9 +459,139 @@ impl Notebook {
         Ok(json!({"saved": true, "name": name, "update": update}))
     }
 
+    /// Changes of one lesson and undos of it wait for each other where one of them is kept for
+    /// an undo (`kept`), so that an undo, which looks and then writes, writes over no save in
+    /// between. A change that is not kept, of a store no journal watches, takes nothing.
+    async fn turn(&self, name: &str, kept: bool) -> Option<Turn> {
+        Workspace::turn(lessons_of(&self.store), name.to_string(), kept).await
+    }
+
+    /// Tell the task's undo journal of a lesson about to be written (`after`) or forgotten. The
+    /// version before is read from the store now: another agent may have written it since this
+    /// one last read. What the store then says goes to [`Notebook::came`].
+    async fn tell_undo(
+        &self,
+        undo: Option<ToolUndo>,
+        name: &str,
+        after: Option<&Skill>,
+    ) -> Result<Option<Told>> {
+        let Some(undo) = undo else {
+            return Ok(None);
+        };
+        // A version the notebook cannot read is none to go back to, and neither is one the store
+        // could not put back whole.
+        let stored = stored_as(&*self.store, name)
+            .await
+            .and_then(|stored| stored.clone().map(lesson_of).transpose().map(|_| stored));
+        let whole = |before: &Option<Skill>| self.restorable(before.as_ref(), after.is_none());
+        if let Ok(None) = stored
+            && after.is_none()
+        {
+            return Ok(None);
+        }
+        let Some(before) = stored.ok().filter(whole) else {
+            let record = undo.record(UndoableChange::lost(TaskUndoKind::Lesson, name))?;
+            return Ok(Some(Told {
+                record,
+                name: name.to_string(),
+                versions: None,
+            }));
+        };
+        let Some(written) = after.or(before.as_ref()) else {
+            return Ok(None);
+        };
+        let size = len16(&written.content)
+            + match (after, &before) {
+                (Some(_), Some(before)) => len16(&before.content),
+                _ => 0,
+            };
+        let versions = (before, after.cloned());
+        let (book, store) = (self.book.clone(), self.store.clone());
+        let (of, (before, after)) = (name.to_string(), versions.clone());
+        // While this way back is held, every change of the store's lessons takes its turn.
+        let watching = Workspace::watch(lessons_of(&self.store));
+        // A new lesson is forgotten again; another is saved as it was.
+        let inverse = if before.is_some() {
+            SAVE_SKILL_TOOL
+        } else {
+            FORGET_SKILL_TOOL
+        };
+        let change = UndoableChange::new(TaskUndoKind::Lesson, name, size, move |gave_up| {
+            let (book, store) = (book.clone(), store.clone());
+            let (of, before, after) = (of.clone(), before.clone(), after.clone());
+            let _watching = watching.clone();
+            async move {
+                let _turn =
+                    Workspace::turn_when_free(lessons_of(&store), of.clone(), &gave_up).await?;
+                restore_lesson(&book, &*store, &of, before, after).await
+            }
+        });
+        let record = undo.record(change.with_inverse(inverse))?;
+        Ok(Some(Told {
+            record,
+            name: name.to_string(),
+            versions: Some(versions),
+        }))
+    }
+
+    /// Tell the journal what came of the change. Of a write that failed, by what the store holds
+    /// now: what it held, the change, else not known. A removal that failed is never taken as
+    /// made: a lesson that is gone is not brought back.
+    async fn came(&self, told: Option<Told>, said: StoreSaid) {
+        let Some(told) = told else { return };
+        let how = match (said, &told.versions) {
+            (StoreSaid::Done, _) => UndoMade::Made,
+            (StoreSaid::NotDone, _) => UndoMade::NotMade,
+            (StoreSaid::Failed, None) => UndoMade::Unknown,
+            (StoreSaid::Failed, Some((before, after))) => {
+                match stored_as(&*self.store, &told.name).await {
+                    Ok(now) if same_lesson(now.as_ref(), before.as_ref()) => UndoMade::NotMade,
+                    Ok(now)
+                        if after.is_some()
+                            && left_by_task(now.as_ref(), before.as_ref(), after.as_ref()) =>
+                    {
+                        UndoMade::Made
+                    }
+                    _ => UndoMade::Unknown,
+                }
+            }
+        };
+        told.record.settle(how);
+    }
+
+    /// Can the store put the lesson back as it was (`before`)? A new one goes back by `remove`,
+    /// a forgotten one by `save`: what another's `remove` takes with it cannot be known.
+    fn restorable(&self, before: Option<&Skill>, forgetting: bool) -> bool {
+        (before.is_some() && !forgetting) || self.store.removes_only_what_it_saved()
+    }
+
+    /// Could a change of the lesson `name` be undone as things are?
+    async fn takes_undo(&self, name: &str, forgetting: bool, room: &UndoRoom) -> bool {
+        let Ok(before) = stored_as(&*self.store, name).await else {
+            return false;
+        };
+        if before.clone().map(lesson_of).transpose().is_err()
+            || !self.restorable(before.as_ref(), forgetting)
+        {
+            return false;
+        }
+        let inverse = if before.is_some() {
+            SAVE_SKILL_TOOL
+        } else {
+            FORGET_SKILL_TOOL
+        };
+        // A lesson is capped (`max_skill_chars`): room for two of them is room for the change.
+        let probe = UndoableChange::lost(TaskUndoKind::Lesson, name).with_inverse(inverse);
+        room.fits_of(2 * self.max_chars, &probe)
+    }
+
     /// Drop a lesson the agent wrote; `false` when there is none of that name. A skill of the
     /// host is never dropped.
     pub async fn forget(&self, name: &str) -> Result<bool> {
+        self.forget_told(name, None).await
+    }
+
+    async fn forget_told(&self, name: &str, undo: Option<ToolUndo>) -> Result<bool> {
         if !self
             .book
             .list()
@@ -337,7 +600,16 @@ impl Notebook {
         {
             return Ok(false);
         }
-        self.store.remove(name).await?;
+        let _turn = self.turn(name, undo.is_some()).await;
+        let told = self.tell_undo(undo, name, None).await?;
+        match self.store.remove(name).await {
+            Ok(true) => self.came(told, StoreSaid::Done).await,
+            Ok(false) => self.came(told, StoreSaid::NotDone).await,
+            Err(error) => {
+                self.came(told, StoreSaid::Failed).await;
+                return Err(error);
+            }
+        }
         self.book
             .skills
             .lock()
@@ -348,11 +620,21 @@ impl Notebook {
 
     /// `save_skill` and `forget_skill`: tools like any other, gated and counted.
     pub(crate) fn tools(self: &Arc<Self>) -> ToolSet {
+        // Whether the change of the lesson a call names could be undone.
+        let undoable = |tool, named: fn(&Value) -> String, forgetting: bool| {
+            let me = self.clone();
+            with_undo(tool, move |input, room| {
+                let me = me.clone();
+                async move { me.takes_undo(&named(&input), forgetting, &room).await }
+            })
+        };
+        let saved: fn(&Value) -> String =
+            |input| normalize_skill_name(&text_of(input, "name")).unwrap_or_default();
         let mut tools = ToolSet::new();
         let me = self.clone();
         tools.insert(
             SAVE_SKILL_TOOL.to_string(),
-            define_tool(
+            undoable(define_tool(
                 "Write down a lesson so you can reuse it later in this session: what you did when you got stuck and what worked. \
 Call it once you have SOLVED a problem that was not obvious - a tool error you worked around, an assumption you had wrong, a procedure you had to look up. \
 Write it for your future self at the START of the same kind of task: begin with what to do from the very first call so the problem never happens, and mention the approach that failed only as what to avoid. Do not retell what happened. \
@@ -374,12 +656,12 @@ Saving the same name again updates your earlier lesson.",
                     async move { me.save(input, ctx).await }
                 },
             )
-            .prompt_hint("{ name: string, description: string, instructions: string, sources?: string[] }"),
+            .prompt_hint("{ name: string, description: string, instructions: string, sources?: string[] }"), saved, false),
         );
         let me = self.clone();
         tools.insert(
             FORGET_SKILL_TOOL.to_string(),
-            define_tool(
+            undoable(define_tool(
                 "Delete a lesson YOU wrote earlier that turned out wrong or outdated. Skills the host configured cannot be deleted.",
                 json!({
                     "type": "object",
@@ -391,7 +673,7 @@ Saving the same name again updates your earlier lesson.",
                     let me = me.clone();
                     async move {
                         let name = text_of(&input, "name");
-                        if !me.forget(&name).await? {
+                        if !me.forget_told(&name, tool_undo_of(&ctx)).await? {
                             let yours: Vec<String> = me.learned().into_iter().map(|s| s.name).collect();
                             return Err(Error::msg(format!(
                                 "there is no lesson of yours named \"{name}\" (yours: {})",
@@ -405,8 +687,49 @@ Saving the same name again updates your earlier lesson.",
                     }
                 },
             )
-            .prompt_hint("{ name: string }"),
+            .prompt_hint("{ name: string }"), |input| text_of(input, "name"), true),
         );
         tools
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn skill(content: &str, learned: bool) -> Skill {
+        define_skill(Skill {
+            name: "mine".into(),
+            description: "when it is mine".into(),
+            content: content.into(),
+            origin: learned.then(|| SkillOrigin {
+                kind: "learned".into(),
+                at: 1,
+                revision: 1,
+                run_id: None,
+                sources: None,
+                fetched: None,
+            }),
+            files: vec![],
+        })
+        .unwrap()
+    }
+
+    /// Whatever the store holds under a name, a skill the host configured stays its own.
+    #[tokio::test]
+    async fn guard_undoing_a_lesson_never_touches_a_skill_of_the_host() {
+        let written = skill("the task's words", true);
+        for before in [None, Some(skill("the words before", true))] {
+            let store = MemorySkillStore::new();
+            store.save(written.clone()).await.unwrap();
+            let book = SkillBook::new(vec![skill("the host's words", false)]).unwrap();
+            let how = restore_lesson(&book, &store, "mine", before, Some(written.clone()))
+                .await
+                .unwrap();
+            assert_eq!(how, UndoOutcome::Undone);
+            let skills = book.skills.lock().unwrap();
+            assert_eq!(skills.len(), 1);
+            assert_eq!(skills[0].content, "the host's words");
+        }
     }
 }

@@ -1304,6 +1304,232 @@ reaches the hooks. Decision models and the search grounding call do not go throu
 The compaction summaries are journaled too (stage `compaction`): a resume replays a summary
 from its record instead of asking for it again.
 
+## Undoing what a task did
+
+A run given a journal keeps what it takes to put its changes back. It is off by default: without
+one nothing is kept, and what a model is sent is the same. An `UndoDesk` holds the journals, one
+per task of yours: the id is yours, and `open` gives the same journal for an id it already holds
+(`drop_task` first, to start a task over).
+
+```rust,no_run
+# use dudko_agent::{Agent, RunOptions, TaskUndoOptions, create_undo_desk, render_task_undo};
+# async fn demo(agent: Agent) -> dudko_agent::Result<()> {
+let desk = create_undo_desk(TaskUndoOptions::default())?;
+
+agent
+    .run(
+        "Tidy the notes",
+        RunOptions {
+            undo: Some(desk.open("tidy-1")),
+            ..Default::default()
+        },
+    )
+    .await?;
+
+// What would be put back, and what cannot be: show it.
+let plan = desk.undoable("tidy-1", None);
+if let Some(report) = desk.undo("tidy-1", plan.as_ref(), None).await {
+    println!("{}", render_task_undo(&report));
+}
+desk.forget_undo(Some("tidy-1")); // its chat was deleted: let the saved versions go
+# Ok(())
+# }
+```
+
+**What can be undone.** Only what a tool says it can, and saved before it changed it:
+
+| Tool | What is put back |
+| ---- | ---------------- |
+| `fs_write`, `fs_delete` (`create_file_tools`) and what `run_js` writes into the workspace | the file as it was, or its absence |
+| `save_skill`, `forget_skill` (`config.learning`) | the lesson as it was, in its store and for the agent that wrote it |
+| your tool, marked `with_undo` | whatever its way back does |
+
+Everything else that may change something - an MCP server's tool, a tool without the mark,
+`generate_image`, a subagent tool of your own (with whatever its agent writes, also through a tool
+of yours that a child on a worker calls) - is counted as **cannot be undone**, with the number of
+calls and the tool's name (an MCP server's own names are left out). Read-only tools are not
+counted. What a helper started with `spawn_subagent` and the nodes of the Orchestrator mode change
+belongs to the task like the rest.
+
+**Files.** Writes of one file with nothing written between them are kept as one version, from
+before the first to after the last; where someone else wrote in between, each step goes back on
+its own. A write that failed is judged by the file: as it was - nothing of the task's; holding the
+words - put back like any other; anything else - "cannot be undone, may have taken effect". A
+deletion that failed is never taken as made: a file that is gone may be your own doing, and is not
+brought back. A lesson whose write failed is judged by its store the same way.
+
+A file is one thing by its workspace and its path: one path in two stores, or in two namespaces of
+one, is two files, and two `VirtualFileSystem`s given the same store (one `Arc`) and namespace are
+the same workspace. While a journal holds a way back in a workspace, changes of one of its files
+made by the file tools, by `run_js` and by an undo take turns, a run's without a journal too (one
+already going when the first such change began took none). Your own `VirtualFileSystem::write` and
+`delete` take none: one made while an undo puts the file back can be written over. A change that was
+waiting its turn behind an undo is not made once its run is stopped. An undo that waits for such a
+change holds up no other: it takes its turn only once the file is free. With no journal there a
+write does nothing but write, and a slow store holds up no other workspace. **Share one store for
+one set of files.** Two store objects are two workspaces even over the same files (a store made for
+every run, say): a write made through one while an undo puts the file back through the other can be
+written over, and what an undo put back through one is unknown to the other, so a change made before
+it through that other one is left: `changed`, or `partly` where the same task's later change of the
+file went back. One store object is taken to hold one set of files for its life: a store of yours
+that switches projects under itself cannot be told apart from itself, and an undo would write one's
+text into the other.
+
+**Lessons of your own store.** Writing over a lesson is undoable with any `SkillStore`. A new
+lesson goes back by `remove` and a forgotten one by `save`, and what your `remove` takes with it
+cannot be known here: such a change is undoable only when the store says
+`removes_only_what_it_saved` (`MemorySkillStore` does). While a journal holds a way back of a
+store's lessons, changes of one lesson of it and its undo take turns, so an undo does not write
+over a save made through `save_skill` or `forget_skill` that it did not see. What you write into
+the store yourself takes no turn: made while an undo writes a lesson back, it can be
+overwritten.
+
+**Your own tool.** Say before a call whether it can be undone, and record each change before you
+make it. The way back compares what is there with what the change left, and puts the earlier
+version back only when they are the same:
+
+```rust
+use dudko_agent::{
+    AgentTool, TaskUndoKind, UndoOutcome, UndoableChange, define_tool, tool_undo_of, with_undo,
+};
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+type Cards = Arc<Mutex<HashMap<String, String>>>;
+
+fn rename_card(cards: Cards) -> AgentTool {
+    let schema = json!({
+        "type": "object",
+        "properties": {"id": {"type": "string"}, "title": {"type": "string"}},
+        "required": ["id", "title"]
+    });
+    let tool = define_tool("Rename a card.", schema, move |input: Value, ctx| {
+        let cards = cards.clone();
+        async move {
+            let id = input["id"].as_str().unwrap_or_default().to_string();
+            let title = input["title"].as_str().unwrap_or_default().to_string();
+            let before = cards.lock().unwrap().get(&id).cloned().unwrap_or_default();
+            if let Some(undo) = tool_undo_of(&ctx) {
+                let (cards, id, before, title) =
+                    (cards.clone(), id.clone(), before.clone(), title.clone());
+                let name = format!("card {id}");
+                let size = before.encode_utf16().count();
+                undo.record(UndoableChange::new(TaskUndoKind::Other, name, size, move |_gave_up| {
+                    let (cards, id, before, title) =
+                        (cards.clone(), id.clone(), before.clone(), title.clone());
+                    async move {
+                        let mut cards = cards.lock().unwrap();
+                        if cards.get(&id) != Some(&title) {
+                            return Ok(UndoOutcome::Changed); // someone else's work: leave it
+                        }
+                        cards.insert(id, before);
+                        Ok(UndoOutcome::Undone)
+                    }
+                }))?;
+            }
+            cards.lock().unwrap().insert(id, title);
+            Ok(json!("renamed"))
+        }
+    });
+    with_undo(tool, |input: Value, room| async move {
+        let name = format!("card {}", input["id"].as_str().unwrap_or_default());
+        room.fits(1_000, TaskUndoKind::Other, &name)
+    })
+}
+```
+
+The mark is a promise: a change the tool makes and does not record is taken as not made. The
+check is asked of the thing the call will record, by its kind and name (`fits`), or of the change
+itself where it has a key or a way back of its own (`fits_of`): a thing with a version that was let
+go takes no more.
+
+`record` answers with an `UndoRecord`. Where the tool learns what came of the change, say it:
+`settle(UndoMade::Made)`, `NotMade` (dropped from the journal) or `Unknown` (never undone, and
+told as one that may have taken effect). The first word counts; with none, a change is made when
+the call ends well and unknown when it fails. A way back that does the work of another tool names
+it (`with_inverse`: a thing that was created is removed again by your delete tool), `with_key`
+tells apart two things of one name, and `joining` lets consecutive changes of one thing be kept
+as one version. The way back is given a `CancellationToken`, cancelled when the undo stops
+waiting for it: one that is still waiting for something of its own (a lock, a queue) should then
+do nothing and return `Error::aborted()`, which is not counted as a failure; one already at work
+goes on.
+
+**Said before the call.** Where a person is asked about a call, `ToolApprovalRequest.undoable` (and
+the `tool.approval-requested` event) is `true` when it can be undone, and `false` (left out of the
+event) when it cannot - also when the earlier version does not fit the limits. A host that runs
+some writes without asking because they can be taken back decides by this field. A call that was
+allowed as undoable makes no change that can no longer be one, on a run resumed later too: a call
+that cannot be kept at all (the run was resumed without a journal, after a restart, say) is not
+run, and a change the journal has no room for fails that `record`. What the call had made before
+such a refusal stays, on the journal. What the
+way back takes counts too: where your rules refuse `fs_delete`, writing a new file is not
+undoable, and writing one that was there is.
+
+**What your rules refuse** is not put back behind their back: give `undoable` and `undo` an
+`UndoDenies` (`Arc::new(|tool| …)`, `true` for a tool you refuse; one that panics refuses it). A
+change that takes such a tool is kept back, and so are the earlier changes of its thing, which are
+reached only through it; the later ones go back. A report names a thing once: as `partly` when some
+of it went back, else by what came of it - `denied` only where nothing else did, so it hides no
+`changed` or `failed`. The plan of `undoable` lists a thing once too: `items` go back, `partly`
+only in part, `denied` and `lost` not. A file changed through two store objects is two things: each
+that goes back is listed, so its path can be there twice. Where something stays, the two are told
+as one if they may be one file - the same path and namespace, in stores not certainly apart (two
+`MemoryVfsStore`s are; of a store of your own nothing is known) - and each on its own if they
+cannot be. The plan cannot tell whether two that may be one are, so it lists such a pair once,
+in `partly`: where they are one, only the later change goes back, and where they are two, both
+do. **Offer the undo when `items` or `partly` is not empty.**
+
+**An undo** stops the task's runs first and waits for them (`wait_ms`), then puts back its own
+changes, the last first. It waits at most `wait_ms` for any one of them too: one that has to wait
+for another write of the thing, or whose way back does not end, is `busy`, the earlier changes of
+that thing stay with it, and the rest goes back. A way back still waiting its turn then is not made
+later, and until then it holds up nobody: a run with no journal changes the thing meanwhile. One
+already at work goes on, and the next `undo` says what came of it without starting it a second time
+(one that has failed meanwhile is started anew). The task is closed: it changes nothing more, and a
+run given its journal afterwards is cancelled. The report is built from what was found and done, by
+no model: `undone`, `already` (as before), `partly` (some of a thing's changes went back and others
+did not: it is neither as before the task nor as the task left it), `changed` (not as the task left
+it - changed since by the person or another task, or the task's write failed: left as it is. What
+looks as before only because a later task changed it, or a file that may be it, is `changed` too,
+and is judged again once that task is undone; and an earlier step of a thing that looks as before
+says nothing while a later one is still `busy`, `failed` or `denied`: its version is kept and it is
+judged again), `busy` (still being changed - by a call of the task, by another write or by the way
+back itself -, or written by the task after the plan was read: ask again), `denied`, `unavailable`,
+`failed` (another `undo` calls the way back again, so have yours look at what is there before it
+acts), `lost` (no earlier version kept: the thing is left as it is, and an older version of it is
+not put in its place), `irreversible`, and `before` (changes an earlier undo put back, not touched
+again). `ask_again` says that something of a `partly` thing was `busy`: another undo in a moment may
+do more. A call whose result comes later (`defer_result`, or a helper it started that waits for an
+answer) is settled when the answer is in. An undo before that lists what the call itself recorded as
+`busy` (what a helper of it had already finished is on record under the helper's own calls, and goes
+back at once); the task is closed then, so no answer can reach the call, and the next undo puts
+those changes back as it finds them - one with no earlier version kept is `lost`. `render_task_undo`
+says it in English. `desk.undone(id)` is set once an undo has put something back: how many changes
+went back and how many did not.
+
+**A way back that never returns** (a store call of its own that hangs, say) keeps the turn of its
+file or lesson: the undo reports it `busy`, but later changes of it by the file tools, `run_js`,
+`save_skill` and `forget_skill` wait as long as that takes, or until their run is stopped.
+`forget_undo` and `drop_task` do not free it.
+
+**Limits.** In memory only: after a restart nothing can be undone. 8 000 000 characters of saved
+versions a task, 24 000 000 in all, 200 changes a task, 24 hours (`TaskUndoOptions`; a computer's
+sleep counts, and what expired during one is let go of before anything next looks at it, though its
+text may stay in memory until then). A version that expires, or that `forget_undo` lets go of, after
+an undo stopped waiting for its way back is listed as `lost` by the next undo, although it may still
+be put back. `drop_task` lets go of a task you no longer have, and dropping the desk lets go of all,
+what a journal or a run you still hold had kept too - once an undo that is going has ended. **Drop
+the tasks you no longer offer to undo:** nothing else lets go of a finished one. Its versions take
+the room all tasks share until they expire, and while that room is full a new change is not
+undoable; its journal, with the names and calls it saw, stays until `drop_task`, however many there
+are.
+
+The journal is the host's: `undo` asks nobody, so
+ask the person first - `items` and `partly` are what it would touch - and give it the plan you
+showed them, so that nothing written after that is taken back unseen. The undo goes straight to the file system and the skill store - it does not
+pass the consent gate, and it emits no event.
+
 ## Storage
 
 `dudko_agent::storage` is the storage layer's set of ports: chats and their messages, the agent's
@@ -1925,7 +2151,8 @@ it does not do, or does otherwise:
 None of these is in the public API:
 
 - **Of the TypeScript cores' agent API**: background tasks (the browser and Node cores'
-  `createTaskBoard` and `createTaskDispatcher`), and the browser core's `agent.decide` (one closed
+  `createTaskBoard` and `createTaskDispatcher`, with the dispatcher's `task_undo` tool - an undo
+  here is the host's call, "Undoing what a task did"), and the browser core's `agent.decide` (one closed
   question outside a run; a decision model here answers the replanner's and a pipeline's route
   calls) and self-settings tools (`createHostSettings`, by which an app lets its agent change the
   app with consent every time).
@@ -1950,6 +2177,23 @@ None of these is in the public API:
   On-device models, any UI.
 
 ## Where the Rust port differs
+
+- **Undoing a task is a desk of journals, not a task board.** This crate has no board, so the host
+  names its tasks (`UndoDesk::open`) and hands a run the journal (`RunOptions.undo`), in place of
+  the cores' `createTaskBoard({ undo })`; `undo`, `undoable`, `undone`, `forget_undo` and the limits
+  are the board's. The desk has no `keepFinished`: the host drops its tasks. There is no
+  `task_undo` tool, so no model can ask for an undo. A file that stays is named once for all the
+  ways it was changed that may be one file (the cores name it once for each way where none of them
+  went back), and the plan lists a file changed two such ways once, in `partly` (the cores name it
+  once for each way in `items`). There are no app settings
+  (`createHostSettings`), so nothing of that kind is recorded, and a setting or action of your own
+  tool that looks as before because a later task changed it is held like a file. A write that a
+  tool of yours makes while a child runs on a worker is not recorded, and the call that started
+  the child is what is counted as one that cannot be undone.
+- **Undo across a parked run.** A call that waits for its result from outside the run is settled
+  by the answer (the cores count it as one that may or may not have taken effect), and a call
+  approved on a card that said `undoable` is not made on a resume that cannot keep it: the call
+  journal's answer entry carries `undoable`.
 
 - **The sandbox's guest runs on a thread, not in a worker that can be terminated.** The cores'
   hard stop is a terminated worker; a thread cannot be killed, so at `timeout_ms` + 1 s the
