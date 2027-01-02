@@ -6,7 +6,6 @@ import { runInNewContext } from 'node:vm'
 import {
   createGeminiDuplexTransport,
   createVoiceSession,
-  GEMINI_DUPLEX_PRICE,
   GeminiDuplexError,
   type GeminiDuplexTransportOptions,
   type SpokenText,
@@ -1680,7 +1679,6 @@ test('what Google counts is told, over interactions too, and the price is there 
   await t.google.quiet(400)
   t.socket().usage(10)
   assert.deepEqual(counted, [15, 30, 40])
-  assert.equal(GEMINI_DUPLEX_PRICE.audioUsdPerMinute, 0.09)
   t.session.dispose()
 })
 

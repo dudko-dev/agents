@@ -1224,6 +1224,7 @@
  "voice.title": "Kunkawan rimanakuy",
  "voice.lead": "Yanapaqqa uyarin, qaparispa kutichin, hinaspa yapamanta uyarin. Nisqakunaqa chatpi qillqa hinam qhipan; uyariyqa mana waqaychasqachu.",
  "voice.ways": "Imayna rimay",
+ "voice.duplexBilling": "Sapa tinkisqa minuto cobrakun, ch’inpas: sapa kuti kawsaq rimaymanta aswan achkatam chanin.",
  "voice.endsBoth([\"Ab «1» x\",\"x\"])": "Kikinmanta tukukun Ab «1» x utaq x.",
  "voice.endsOne([\"Ab «1» x\"])": "Kikinmanta tukukun Ab «1» x.",
  "voice.afterSilence([0])": "⟦qu: 0⟧ minuto ch’in qhipaman",

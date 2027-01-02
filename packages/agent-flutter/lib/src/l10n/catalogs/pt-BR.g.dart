@@ -808,6 +808,8 @@ const Map<String, Object> catalogPtBR = {
   'voice.lead':
       'O assistente ouve, responde em voz alta e volta a ouvir. O que é dito fica no chat como texto; o som não é salvo.',
   'voice.ways': 'Forma de falar',
+  'voice.duplexBilling':
+      'Cada minuto conectado é cobrado, até o silêncio: custa muito mais que uma conversa ao vivo comum.',
   'voice.endsBoth': 'Termina sozinha {silence} ou {time}.',
   'voice.endsOne': 'Termina sozinha {when}.',
   'voice.afterSilence': {

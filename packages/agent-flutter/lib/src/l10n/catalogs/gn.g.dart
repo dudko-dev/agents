@@ -749,6 +749,8 @@ const Map<String, Object> catalogGn = {
   'voice.lead':
       'Pytyvõhára ohendu, ombohovái hatã ha ohendu jey. Oje’éva opyta chat-pe moñe’ẽrã ramo; ñe’ẽ ryapu noñeñongatúi.',
   'voice.ways': 'Mba’éichapa reñe’ẽta',
+  'voice.duplexBilling':
+      'Opa aravo’i oñembojoajúva ohepyme’ẽuka, kirirĩ avei: hepyve eterei peteĩ ñemongeta en vivo jepiveguágui.',
   'voice.endsBoth': 'Opa ijeheguiete {silence} térã {time}.',
   'voice.endsOne': 'Opa ijeheguiete {when}.',
   'voice.afterSilence': {

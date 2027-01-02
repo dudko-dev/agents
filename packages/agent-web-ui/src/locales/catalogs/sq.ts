@@ -753,6 +753,8 @@ export const catalog: AgentLabelCatalog = {
   'voice.lead':
     'Asistenti dëgjon, përgjigjet me zë dhe dëgjon sërish. Ajo që thuhet mbetet në bisedë si tekst; zëri nuk ruhet.',
   'voice.ways': 'Mënyra e të folurit',
+  'voice.duplexBilling':
+    'Faturohet çdo minutë lidhjeje, edhe heshtja: kushton shumë më tepër se një bisedë e zakonshme e drejtpërdrejtë.',
   'voice.endsBoth': 'Mbyllet vetë {silence} ose {time}.',
   'voice.endsOne': 'Mbyllet vetë {when}.',
   'voice.afterSilence': {

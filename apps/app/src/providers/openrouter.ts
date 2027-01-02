@@ -126,8 +126,6 @@ export const openrouter: ProviderDef = {
     // vendors behind it differ: the app's own bound (32).
     maxPerCall: 32,
     dimensions: () => undefined,
-    // The listing's own price (`pricing.prompt`, per token → per million), read with the listing.
-    price: (_id, m) => (m ? priceOf(m) : undefined),
     build: async (modelId, credential) => {
       const { createOpenRouter } = await import('@openrouter/ai-sdk-provider')
       return createOpenRouter({

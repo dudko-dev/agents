@@ -431,14 +431,12 @@ const ro: Catalog = {
   'search.costGoogle':
     'Fiecare căutare este un apel scurt către Gemini cu Google Search. Nivelul gratuit Google permite aproximativ 20 de căutări pe zi pentru fiecare model și cheie; unele modele, și conturile mai noi, nu au căutări gratuite.',
   'search.costAnthropic':
-    'Anthropic taxează 10 USD pentru 1.000 de căutări. Un administrator al contului poate dezactiva căutarea pe web.',
-  'search.costOpenai':
-    'OpenAI taxează 10 USD pentru 1.000 de căutări cu un model de raționament, 25 USD fără.',
+    'Anthropic taxează fiecare căutare. Un administrator al contului poate dezactiva căutarea pe web.',
+  'search.costOpenai': 'OpenAI taxează fiecare căutare.',
   'search.costOpenrouter':
-    'OpenRouter scade fiecare căutare din creditele dumneavoastră (circa 0,007 USD cu căutarea Exa), și cu un model gratuit.',
-  'search.costKimi': 'Moonshot AI taxează 0,005 USD pe căutare.',
-  'search.costQwen':
-    'Model Studio taxează fiecare căutare: 10 USD pentru 1.000 în Singapore, circa 0,57 USD pentru 1.000 în Beijing.',
+    'OpenRouter scade fiecare căutare din creditele dumneavoastră, și cu un model gratuit.',
+  'search.costKimi': 'Moonshot AI taxează fiecare căutare.',
+  'search.costQwen': 'Model Studio taxează fiecare căutare.',
   'search.tokens':
     'Tokenii modelului de căutare se adaugă; ei intră în consumul răspunsului, taxele pe căutare nu.',
   'search.failed': 'Căutarea pe web nu a rulat ({model}). {reason} Răspunsul a continuat fără ea.',
@@ -457,7 +455,7 @@ const ro: Catalog = {
   'voice.sttModel': 'Model vorbire în text',
   'voice.sttSound':
     'Sunetul ajunge la {provider} cu cheia dvs., doar când folosiți microfonul sau atașați o înregistrare. Ce aude microfonul nu este păstrat pe acest dispozitiv.',
-  'voice.sttCostOpenai': 'OpenAI taxează pe minut de audio: circa $0.0045 (gpt-transcribe).',
+  'voice.sttCostOpenai': 'OpenAI taxează pe minut de audio.',
   'voice.sttCostGoogle':
     'Google taxează audioul ca tokeni de intrare ai modelului (circa 25 pe secundă); o cheie gratuită are o limită zilnică.',
   'voice.sttCostOpenrouter':
@@ -494,13 +492,10 @@ const ro: Catalog = {
     'Textul răspunsului trece prin Cloudflare AI Gateway al dvs. de fiecare dată când apăsați Ascultă.',
   'voice.sttSoundGateway':
     'Sunetul trece prin Cloudflare AI Gateway al dvs., doar când folosiți microfonul sau atașați o înregistrare. Ce aude microfonul nu este păstrat pe acest dispozitiv.',
-  'voice.sttCostCloudflare':
-    'Workers AI taxează la minutul de audio: circa $0.0005 (whisper-large-v3-turbo).',
-  'voice.ttsCostCloudflare':
-    'Workers AI taxează după textul citit: $0.015 (aura-1) sau $0.030 (aura-2) la o mie de caractere.',
+  'voice.sttCostCloudflare': 'Workers AI taxează la minutul de audio.',
+  'voice.ttsCostCloudflare': 'Workers AI taxează după textul citit.',
   'voice.ttsModel': 'Model text în vorbire',
-  'voice.ttsCostOpenai':
-    'OpenAI taxează textul citit: circa $0.015 pe minut (gpt-4o-mini-tts), $15 pe milion de caractere (tts-1).',
+  'voice.ttsCostOpenai': 'OpenAI taxează textul citit.',
   'voice.ttsCostGoogle':
     'Google taxează vorbirea ca tokeni de ieșire ai modelului; o cheie gratuită are o limită zilnică.',
   'voice.voice': 'Voce',
@@ -534,8 +529,7 @@ const ro: Catalog = {
   'talk.way': 'Cum vorbiți',
   'talk.wayLive': 'Streaming Google AI',
   'talk.wayChain': 'Recunoaștere și citire cu voce tare',
-  'talk.price': 'Circa {price} pe minut',
-  'talk.priceUnder': 'Sub {price} pe minut',
+  'talk.billed': 'Taxat de furnizor',
   'talk.soundLive':
     'Sunetul este transmis către Google AI cu cheia dumneavoastră, iar Google răspunde cu voce tare.',
   'talk.soundSent':
@@ -1216,7 +1210,8 @@ const ro: Catalog = {
   'ks.semSwitch': 'Schimbați și trimiteți din nou',
   'ks.semCost':
     'De trimis pentru ce conține acum indexul: circa {tokens} tokeni, circa {cost} la prețul de listă al furnizorului.',
-  'ks.semCostUnknown': 'De trimis pentru ce conține acum indexul: circa {tokens} tokeni.',
+  'ks.semCostUnknown':
+    'De trimis pentru ce conține acum indexul: circa {tokens} tokeni, taxați de furnizor.',
   'ks.semProgress': 'Părți din index cu vectori: {embedded} din {chunks}.',
   'ks.semStarting': 'Începe când o conversație e deschisă.',
   'ks.semBuilding': 'Se fac vectorii, câteva părți o dată…',

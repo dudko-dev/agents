@@ -101,7 +101,8 @@ test('off by default and nothing sent; on, the indexed chunks are embedded and a
   expect(filesResult(calls, before)).not.toContain('pipes.md')
   expect(embeddings).toHaveLength(0)
 
-  // Settings → Memory: the switch is off, says what is sent where, and what it would cost.
+  // Settings → Memory: the switch is off, says what is sent where, and how much of it - with no
+  // amount of money, which Google's listing does not give.
   await openMemory(page)
   const part = page.getByTestId('semantic-search')
   const toggle = part.getByRole('switch', { name: 'Search by meaning' })
@@ -110,7 +111,8 @@ test('off by default and nothing sent; on, the indexed chunks are embedded and a
   await expect(page.getByTestId('semantic-sends')).toContainText('stay on this device')
   await expect(page.getByTestId('semantic-sends')).toContainText('a backup does not carry them')
   await expect(page.getByTestId('semantic-estimate')).toContainText('tokens')
-  await expect(page.getByTestId('semantic-estimate')).toContainText('$')
+  await expect(page.getByTestId('semantic-estimate')).toContainText('billed by the provider')
+  await expect(page.getByTestId('semantic-estimate')).not.toContainText('$')
   expect(embeddings).toHaveLength(0)
 
   await toggle.check()

@@ -430,14 +430,12 @@ const sk: Catalog = {
   'search.costGoogle':
     'Každé hľadanie je krátke volanie Gemini s Google Search. Bezplatná úroveň Googlu umožňuje asi 20 hľadaní denne na model a kľúč; niektoré modely a novšie účty nemajú žiadne bezplatné hľadania.',
   'search.costAnthropic':
-    'Anthropic účtuje 10 USD za 1 000 hľadaní. Správca účtu môže vyhľadávanie na webe vypnúť.',
-  'search.costOpenai':
-    'OpenAI účtuje 10 USD za 1 000 hľadaní s uvažujúcim modelom, 25 USD bez neho.',
+    'Anthropic účtuje každé hľadanie. Správca účtu môže vyhľadávanie na webe vypnúť.',
+  'search.costOpenai': 'OpenAI účtuje každé hľadanie.',
   'search.costOpenrouter':
-    'OpenRouter strháva každé hľadanie z vašich kreditov (asi 0,007 USD s vyhľadávaním Exa), aj s bezplatným modelom.',
-  'search.costKimi': 'Moonshot AI účtuje 0,005 USD za hľadanie.',
-  'search.costQwen':
-    'Model Studio účtuje každé hľadanie: 10 USD za 1 000 v Singapure, asi 0,57 USD za 1 000 v Pekingu.',
+    'OpenRouter strháva každé hľadanie z vašich kreditov, aj s bezplatným modelom.',
+  'search.costKimi': 'Moonshot AI účtuje každé hľadanie.',
+  'search.costQwen': 'Model Studio účtuje každé hľadanie.',
   'search.tokens':
     'Tokeny vyhľadávacieho modelu sú navyše; započítavajú sa do spotreby odpovede, poplatky za hľadanie nie.',
   'search.failed':
@@ -456,7 +454,7 @@ const sk: Catalog = {
   'voice.sttModel': 'Model reči na text',
   'voice.sttSound':
     'Zvuk ide do {provider} s vaším kľúčom, len keď použijete mikrofón alebo priložíte nahrávku. To, čo počuje mikrofón, sa v zariadení neuchováva.',
-  'voice.sttCostOpenai': 'OpenAI účtuje za minútu zvuku: asi $0.0045 (gpt-transcribe).',
+  'voice.sttCostOpenai': 'OpenAI účtuje za minútu zvuku.',
   'voice.sttCostGoogle':
     'Google účtuje zvuk ako vstupné tokeny modelu (asi 25 za sekundu); bezplatný kľúč má denný limit.',
   'voice.sttCostOpenrouter':
@@ -493,13 +491,10 @@ const sk: Catalog = {
     'Text odpovede ide cez váš Cloudflare AI Gateway zakaždým, keď stlačíte Vypočuť.',
   'voice.sttSoundGateway':
     'Zvuk ide cez váš Cloudflare AI Gateway, len keď použijete mikrofón alebo priložíte nahrávku. To, čo počuje mikrofón, sa v zariadení neuchováva.',
-  'voice.sttCostCloudflare':
-    'Workers AI účtuje za minútu zvuku: asi $0.0005 (whisper-large-v3-turbo).',
-  'voice.ttsCostCloudflare':
-    'Workers AI účtuje za prečítaný text: $0.015 (aura-1) alebo $0.030 (aura-2) za tisíc znakov.',
+  'voice.sttCostCloudflare': 'Workers AI účtuje za minútu zvuku.',
+  'voice.ttsCostCloudflare': 'Workers AI účtuje za prečítaný text.',
   'voice.ttsModel': 'Model textu na reč',
-  'voice.ttsCostOpenai':
-    'OpenAI účtuje prečítaný text: asi $0.015 za minútu (gpt-4o-mini-tts), $15 za milión znakov (tts-1).',
+  'voice.ttsCostOpenai': 'OpenAI účtuje prečítaný text.',
   'voice.ttsCostGoogle':
     'Google účtuje reč ako výstupné tokeny modelu; bezplatný kľúč má denný limit.',
   'voice.voice': 'Hlas',
@@ -533,8 +528,7 @@ const sk: Catalog = {
   'talk.way': 'Ako hovoriť',
   'talk.wayLive': 'Streamovanie Google AI',
   'talk.wayChain': 'Rozpoznávanie a čítanie nahlas',
-  'talk.price': 'Asi {price} za minútu',
-  'talk.priceUnder': 'Menej ako {price} za minútu',
+  'talk.billed': 'Účtuje poskytovateľ',
   'talk.soundLive': 'Zvuk sa streamuje do Google AI s vaším kľúčom a Google odpovedá nahlas.',
   'talk.soundSent': 'Zvuk sa posiela do {provider} s vaším kľúčom, aby sa prepísal na text.',
   'talk.soundServer': 'Zvuk sa posiela na váš server, {provider}, aby sa prepísal na text.',
@@ -1204,7 +1198,8 @@ const sk: Catalog = {
   'ks.semSwitch': 'Prejsť a odoslať znova',
   'ks.semCost':
     'Na odoslanie toho, čo index teraz obsahuje: asi {tokens} tokenov, asi {cost} podľa cenníka poskytovateľa.',
-  'ks.semCostUnknown': 'Na odoslanie toho, čo index teraz obsahuje: asi {tokens} tokenov.',
+  'ks.semCostUnknown':
+    'Na odoslanie toho, čo index teraz obsahuje: asi {tokens} tokenov, účtuje ich poskytovateľ.',
   'ks.semProgress': 'Časti indexu s vektormi: {embedded} z {chunks}.',
   'ks.semStarting': 'Začne, keď je otvorený chat.',
   'ks.semBuilding': 'Vytvárajú sa vektory, po niekoľkých častiach…',

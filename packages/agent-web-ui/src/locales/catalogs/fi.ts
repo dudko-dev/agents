@@ -750,6 +750,8 @@ export const catalog: AgentLabelCatalog = {
   'voice.lead':
     'Avustaja kuuntelee, vastaa ääneen ja kuuntelee taas. Puhe jää keskusteluun tekstinä; ääntä ei tallenneta.',
   'voice.ways': 'Puhetapa',
+  'voice.duplexBilling':
+    'Jokainen yhteysminuutti laskutetaan, myös hiljaisuus: se maksaa paljon enemmän kuin tavallinen live-keskustelu.',
   'voice.endsBoth': 'Se päättyy itsestään {silence} tai {time}.',
   'voice.endsOne': 'Se päättyy itsestään {when}.',
   'voice.afterSilence': {

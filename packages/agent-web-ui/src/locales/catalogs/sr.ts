@@ -764,6 +764,8 @@ export const catalog: AgentLabelCatalog = {
   'voice.lead':
     'Асистент слуша, одговара наглас и поново слуша. Реплике остају у ћаскању као текст, звук се не чува.',
   'voice.ways': 'Како разговарати',
+  'voice.duplexBilling':
+    'Наплаћује се сваки минут везе, и тишина: кошта много више од обичног разговора уживо.',
   'voice.endsBoth': 'Завршиће се сам {silence} или {time}.',
   'voice.endsOne': 'Завршиће се сам {when}.',
   'voice.afterSilence': {

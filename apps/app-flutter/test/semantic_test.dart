@@ -276,7 +276,7 @@ void main() {
       );
     });
 
-    test('the key of the vectors, and the estimate', () {
+    test('the key of the vectors, and the estimate, priced only by the listing', () {
       expect(embeddingKey('google', 'gemini-embedding-001'), 'google|gemini-embedding-001|768');
       expect(embeddingKey('openai', 'text-embedding-3-small'), 'openai|text-embedding-3-small|768');
       expect(
@@ -285,15 +285,13 @@ void main() {
       );
       expect(embeddingKey('openrouter', 'baai/bge-m3'), 'openrouter|baai/bge-m3|native');
       expect(embeddingKey('qwen', 'text-embedding-v4'), 'qwen|text-embedding-v4|768');
-      final e = embeddingEstimate('openai', 'text-embedding-3-small', 1000000);
+      // A listing with no price (OpenAI's): the volume alone - the app compiles no price in.
+      final e = embeddingEstimate(1000000, m('text-embedding-3-small'));
       expect(e.tokens, 1000000);
-      expect(e.usd, closeTo(0.02, 1e-9));
-      expect(embeddingEstimate('openrouter', 'x', 10).usd, isNull);
-      expect(
-        embeddingEstimate('openrouter', 'x', 1000000, m('x', price: 0.01)).usd,
-        closeTo(0.01, 1e-9),
-      );
-      expect(embeddingEstimate('google', 'gemini-embedding-001', -3).tokens, 0);
+      expect(e.usd, isNull);
+      expect(embeddingEstimate(10).usd, isNull);
+      expect(embeddingEstimate(1000000, m('x', price: 0.01)).usd, closeTo(0.01, 1e-9));
+      expect(embeddingEstimate(-3).tokens, 0);
     });
 
     group('on, off, not known, gone (resolveSemantic)', () {

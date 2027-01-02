@@ -784,6 +784,8 @@ export const catalog: AgentLabelCatalog = {
   'voice.lead':
     'L’assistent escolta, respon en veu alta i torna a escoltar. El que es diu queda al xat com a text; el so no es desa.',
   'voice.ways': 'Com parlar',
+  'voice.duplexBilling':
+    'Es cobra cada minut de connexió, també el silenci: costa molt més que una conversa en directe normal.',
   'voice.endsBoth': 'S’acaba sola {silence} o {time}.',
   'voice.endsOne': 'S’acaba sola {when}.',
   'voice.afterSilence': {

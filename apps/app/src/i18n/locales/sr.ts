@@ -426,14 +426,12 @@ const sr: Catalog = {
   'search.costGoogle':
     'Свака претрага је кратак позив Gemini-ју са Google Search-ом. Google-ов бесплатни ниво дозвољава око 20 претрага дневно по моделу и кључу; неки модели и новији налози немају бесплатних претрага.',
   'search.costAnthropic':
-    'Anthropic наплаћује 10 USD за 1.000 претрага. Администратор налога може да искључи претрагу веба.',
-  'search.costOpenai':
-    'OpenAI наплаћује 10 USD за 1.000 претрага са моделом који резонује, 25 USD без њега.',
+    'Anthropic наплаћује сваку претрагу. Администратор налога може да искључи претрагу веба.',
+  'search.costOpenai': 'OpenAI наплаћује сваку претрагу.',
   'search.costOpenrouter':
-    'OpenRouter сваку претрагу наплаћује са ваших кредита (око 0,007 USD са претрагом Exa), и са бесплатним моделом.',
-  'search.costKimi': 'Moonshot AI наплаћује 0,005 USD по претрази.',
-  'search.costQwen':
-    'Model Studio наплаћује сваку претрагу: 10 USD за 1.000 у Сингапуру, око 0,57 USD за 1.000 у Пекингу.',
+    'OpenRouter сваку претрагу наплаћује са ваших кредита, и са бесплатним моделом.',
+  'search.costKimi': 'Moonshot AI наплаћује сваку претрагу.',
+  'search.costQwen': 'Model Studio наплаћује сваку претрагу.',
   'search.tokens':
     'Токени модела за претрагу долазе поврх тога; рачунају се у потрошњу одговора, накнаде по претрази не.',
   'search.failed': 'Претрага веба није изведена ({model}). {reason} Одговор је настављен без ње.',
@@ -452,7 +450,7 @@ const sr: Catalog = {
   'voice.sttModel': 'Модел говора у текст',
   'voice.sttSound':
     'Звук иде у {provider} са вашим кључем, само када користите микрофон или приложите снимак. Оно што микрофон чује не чува се на овом уређају.',
-  'voice.sttCostOpenai': 'OpenAI наплаћује по минуту звука: око $0.0045 (gpt-transcribe).',
+  'voice.sttCostOpenai': 'OpenAI наплаћује по минуту звука.',
   'voice.sttCostGoogle':
     'Google наплаћује звук као улазне токене модела (око 25 у секунди); бесплатни кључ има дневно ограничење.',
   'voice.sttCostOpenrouter':
@@ -489,13 +487,10 @@ const sr: Catalog = {
     'Текст одговора пролази кроз ваш Cloudflare AI Gateway сваки пут када притиснете Слушај.',
   'voice.sttSoundGateway':
     'Звук пролази кроз ваш Cloudflare AI Gateway, само када користите микрофон или приложите снимак. Оно што микрофон чује не чува се на овом уређају.',
-  'voice.sttCostCloudflare':
-    'Workers AI наплаћује по минуту звука: око $0.0005 (whisper-large-v3-turbo).',
-  'voice.ttsCostCloudflare':
-    'Workers AI наплаћује по прочитаном тексту: $0.015 (aura-1) или $0.030 (aura-2) за хиљаду знакова.',
+  'voice.sttCostCloudflare': 'Workers AI наплаћује по минуту звука.',
+  'voice.ttsCostCloudflare': 'Workers AI наплаћује по прочитаном тексту.',
   'voice.ttsModel': 'Модел текста у говор',
-  'voice.ttsCostOpenai':
-    'OpenAI наплаћује прочитани текст: око $0.015 по минуту (gpt-4o-mini-tts), $15 за милион знакова (tts-1).',
+  'voice.ttsCostOpenai': 'OpenAI наплаћује прочитани текст.',
   'voice.ttsCostGoogle':
     'Google наплаћује говор као излазне токене модела; бесплатни кључ има дневно ограничење.',
   'voice.voice': 'Глас',
@@ -528,8 +523,7 @@ const sr: Catalog = {
   'talk.way': 'Како разговарати',
   'talk.wayLive': 'Google AI стримовање',
   'talk.wayChain': 'Препознавање и читање наглас',
-  'talk.price': 'Око {price} по минуту',
-  'talk.priceUnder': 'Мање од {price} по минуту',
+  'talk.billed': 'Наплаћује добављач',
   'talk.soundLive': 'Звук се преноси у Google AI с вашим кључем и Google одговара наглас.',
   'talk.soundSent': 'Звук се шаље у {provider} с вашим кључем да би био записан као текст.',
   'talk.soundServer': 'Звук се шаље на ваш сервер, {provider}, да би био записан као текст.',
@@ -1200,7 +1194,8 @@ const sr: Catalog = {
   'ks.semSwitch': 'Пређи и пошаљи поново',
   'ks.semCost':
     'За слање онога што индекс сада садржи: око {tokens} токена, око {cost} по ценовнику добављача.',
-  'ks.semCostUnknown': 'За слање онога што индекс сада садржи: око {tokens} токена.',
+  'ks.semCostUnknown':
+    'За слање онога што индекс сада садржи: око {tokens} токена, наплаћује их добављач.',
   'ks.semProgress': 'Делови индекса са векторима: {embedded} од {chunks}.',
   'ks.semStarting': 'Почиње када је отворено ћаскање.',
   'ks.semBuilding': 'Праве се вектори, по неколико делова…',

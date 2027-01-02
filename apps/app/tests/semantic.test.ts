@@ -1456,15 +1456,15 @@ describe('the providers that embed, and the call', () => {
       modelId: 'gemini-embedding-001',
     })
   })
-  test('the key of the vectors names the model and its size; the estimate', () => {
+  test('the key of the vectors names the model and its size; the estimate has no price', () => {
     assert.equal(embeddingKey('google', 'gemini-embedding-001'), MODEL)
     assert.equal(
       embeddingKey('openai', 'text-embedding-ada-002'),
       'openai|text-embedding-ada-002|native',
     )
-    const e = embeddingEstimate('openai', 'text-embedding-3-small', 1_000_000)
-    assert.equal(e.tokens, 1_000_000)
-    assert.ok(Math.abs((e.usd ?? 0) - 0.02) < 1e-9)
+    // A listing with no price (OpenAI's): the volume alone - the app compiles no price in.
+    const listed = { id: 'text-embedding-3-small', label: 'text-embedding-3-small', tools: false }
+    assert.deepEqual(embeddingEstimate(1_000_000, listed), { tokens: 1_000_000, usd: undefined })
   })
   test('what a failed call is - never the provider’s text', () => {
     const call = (statusCode: number, body: unknown = {}) => ({ statusCode, body })
@@ -1712,14 +1712,9 @@ describe('OpenRouter embeds (its embedding models, recorded live 2026-11-30)', (
 
   test('the cost is the listing’s own price', () => {
     const m = model('baai/bge-m3', 0.01)
-    assert.ok(
-      Math.abs((embeddingEstimate('openrouter', m.id, 2_000_000, m).usd ?? 0) - 0.02) < 1e-9,
-    )
-    assert.equal(
-      embeddingEstimate('openrouter', 'baai/bge-m3', 10, model('baai/bge-m3')).usd,
-      undefined,
-    )
-    assert.equal(embeddingEstimate('openrouter', 'baai/bge-m3', 10).usd, undefined)
+    assert.ok(Math.abs((embeddingEstimate(2_000_000, m).usd ?? 0) - 0.02) < 1e-9)
+    assert.equal(embeddingEstimate(10, model('baai/bge-m3')).usd, undefined)
+    assert.equal(embeddingEstimate(10).usd, undefined)
   })
 
   /** The embedder against a scripted endpoint (the page's fetch replaced): what it sends. */

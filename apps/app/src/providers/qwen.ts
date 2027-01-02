@@ -99,14 +99,13 @@ export const qwen: ProviderDef = {
   // region's own host (both hosts answer a browser's preflight - `*`, `authorization,
   // content-type` - checked with curl 2026-11-29). text-embedding-v3 / v4 (Model Studio's
   // "Embedding" docs, read 2026-11-29): at most 10 texts a request, `dimensions` 768 among the
-  // sizes they take; about $0.07 per million tokens (Singapore). The listing's other embedding
-  // models (multimodal, `qwen…-text-embedding`) are not offered: their docs give another request.
+  // sizes they take. The listing's other embedding models (multimodal, `qwen…-text-embedding`)
+  // are not offered: their docs give another request.
   embeddings: {
     is: (m) => /^text-embedding-v[34]$/.test(m.id),
     rank: (m) => [...versionOfId(m.id.replace(/^text-embedding-v/, ''))],
     maxPerCall: 10,
     dimensions: () => 768,
-    price: () => 0.072,
     build: async (modelId, credential) => {
       const { createOpenAICompatible } = await import('@ai-sdk/openai-compatible')
       return createOpenAICompatible({

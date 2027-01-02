@@ -533,7 +533,7 @@ const voice = useVoiceChat({
   onEnd: () => store.stop(),
   onAnswer: (id, decision) => (decision === 'allow' ? chat.approve(id) : chat.deny(id)),
   onAutopilotOff: () => store.setAutopilot(false),
-  ways: [{ id: 'live', title: 'Gemini Live', price: '≈ $0.02 / min' }],
+  ways: [{ id: 'live', title: 'Gemini Live', price: 'Billed by your provider' }],
   limits: { silenceMinutes: 3, maxMinutes: 30 },
   warnAutopilot: true,
 })
@@ -549,7 +549,7 @@ const voice = useVoiceChat({
 | `onMute`, `onAutopilotOff` | Without them there is no such control |
 | `onSendOverheard` | `(id)`: "Send" beside `state.overheard`, words heard and not taken as said to the assistant. Without it they are only shown |
 | `onRetry`, `onDismiss` | After a failure; Retry is `onStart` with the last choice unless you say |
-| `ways`, `way`, `onWayChange` | The ways to talk in the dialog, each with your `price` and `note` as text |
+| `ways`, `way`, `onWayChange` | The ways to talk in the dialog, each with your `price` and `note` as text. Under a way with the id `gemini-duplex` the dialog also says that every connected minute is billed (`labels.voice.duplexBilling`) |
 | `limits` | `{ silenceMinutes, maxMinutes, inSettings }`: what the dialog says of the end |
 | `warnAutopilot`, `approvalModeName` | The dialog's autopilot warning, and the mode it names |
 | `confirm` | `false`: the button starts at once (the autopilot warning is asked anyway) |

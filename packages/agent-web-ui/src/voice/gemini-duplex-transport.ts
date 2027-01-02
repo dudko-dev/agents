@@ -109,13 +109,12 @@ export interface GeminiDuplexTransportOptions extends GeminiLiveAudioOptions {
   setTimer?: (run: () => void, ms: number) => () => void
 }
 
-export const GEMINI_DUPLEX_MODEL = 'gemini-live-duplex-1'
-
 /**
- * What Google asked for the audio when this was written: every connected minute, silence too. The
- * model's thinking is paid for by the token besides. For a price to show; check it with Google.
+ * Google bills every connected minute of it, silence too, and the model's thinking by the token
+ * besides: it costs much more than the ordinary live way (`labels.voice.duplexBilling` says so to
+ * the person). No amount is compiled in.
  */
-export const GEMINI_DUPLEX_PRICE = { asOf: '2026-12', audioUsdPerMinute: 0.09 } as const
+export const GEMINI_DUPLEX_MODEL = 'gemini-live-duplex-1'
 
 /** Samples in a ms of the microphone. */
 const IN = 16

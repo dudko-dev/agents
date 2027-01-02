@@ -1224,6 +1224,7 @@
  "voice.title": "Talesamtale",
  "voice.lead": "Assistenten lytter, svarer høyt og lytter igjen. Det som blir sagt, blir liggende i chatten som tekst; lyden lagres ikke.",
  "voice.ways": "Måte å snakke på",
+ "voice.duplexBilling": "Hvert tilkoblet minutt belastes, også stillhet: det koster mye mer enn en vanlig direktesamtale.",
  "voice.endsBoth([\"Ab «1» x\",\"x\"])": "Den avsluttes av seg selv Ab «1» x eller x.",
  "voice.endsOne([\"Ab «1» x\"])": "Den avsluttes av seg selv Ab «1» x.",
  "voice.afterSilence([0])": "etter ⟦nb: 0⟧ minutter med stillhet",

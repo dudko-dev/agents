@@ -1224,6 +1224,7 @@
  "voice.title": "Sesli görüşme",
  "voice.lead": "Asistan dinler, sesli yanıt verir ve yeniden dinler. Söylenenler sohbette metin olarak kalır; ses kaydedilmez.",
  "voice.ways": "Konuşma şekli",
+ "voice.duplexBilling": "Bağlı kalınan her dakika ücretlendirilir, sessizlik de: sıradan bir canlı konuşmadan çok daha pahalıdır.",
  "voice.endsBoth([\"Ab «1» x\",\"x\"])": "Ab «1» x veya x kendiliğinden biter.",
  "voice.endsOne([\"Ab «1» x\"])": "Ab «1» x kendiliğinden biter.",
  "voice.afterSilence([0])": "⟦tr: 0⟧ dakikalık sessizlikten sonra",

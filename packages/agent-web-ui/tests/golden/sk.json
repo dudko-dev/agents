@@ -1224,6 +1224,7 @@
  "voice.title": "Hlasový rozhovor",
  "voice.lead": "Asistent počúva, odpovedá nahlas a znova počúva. Čo zaznie, zostane v chate ako text; zvuk sa neukladá.",
  "voice.ways": "Ako hovoriť",
+ "voice.duplexBilling": "Účtuje sa každá minúta spojenia, aj ticho: stojí to oveľa viac než bežný živý rozhovor.",
  "voice.endsBoth([\"Ab «1» x\",\"x\"])": "Skončí sa sám Ab «1» x alebo x.",
  "voice.endsOne([\"Ab «1» x\"])": "Skončí sa sám Ab «1» x.",
  "voice.afterSilence([0])": "po ⟦sk: 0⟧ minútach ticha",

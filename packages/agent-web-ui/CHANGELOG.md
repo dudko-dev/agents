@@ -5,9 +5,15 @@
 - `createEchoGate` (the judge of `'auto'`, its thresholds options: `createVoiceTurns({ echoGate })`; `echoGate.onDeviceChange` tells it that the sound goes another way, by default the browser's `devicechange`), `createBandMeter`, `bandFrames`; `VoiceFrame.bands` from the built-in detector; a speech queue can be turned down (`duck`, `duckable`) and says nothing of where it is once its player has stalled
 - Labels: `turns.leadAutoBargeIn`, `turns.hintReadingStop`, `turns.settling`, `turns.hintSettling` and `turns.hintReadingFallback` are new
 - Label `changeBusy` is new, in every language: the line under an answer says it when its "Undo" is refused because another "Undo" of the same action is still running
-
+- Labels: `voice.duplexBilling`, what a screen says where Google's duplex way (`gemini-duplex`) is
+  offered: every connected minute is billed, silence too, and it costs much more than the ordinary
+  live way. In words, with no amount.
 
 ### :boom: Changes
+- **`GEMINI_DUPLEX_PRICE` is removed** from `@dudko.dev/agent-web-ui/voice-session`: the library
+  compiles in no price, which goes stale unnoticed. A host that imports it drops the import; one that
+  shows an amount shows its own (`voiceWays({ pricePerMinute })` stays and passes it through), and
+  `onUsage` still says how many seconds of audio a conversation used.
 - The built-in detector posts no frame while it is paused (its worklet had posted silence). A page that serves its own copy of the worklet (`workletUrl`) needs the text of the new `VOICE_DETECTOR_WORKLET`
 
 # 1.19.0 / 2027-01-01

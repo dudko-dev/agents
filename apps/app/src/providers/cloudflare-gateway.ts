@@ -313,7 +313,6 @@ export const cloudflareGateway: ProviderDef = {
     defaultable: (m) => /\/(?:bge-m3|text-embedding-3-small)$/.test(m.id),
     maxPerCall: 32,
     dimensions: () => undefined,
-    price: () => undefined,
     build: async (modelId, credential) => {
       const baseURL = gatewayCompatOf(credential)
       const fetch = gatewayFetch(credential)

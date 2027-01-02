@@ -5,7 +5,7 @@ import { voiceWordsIn } from '../i18n/catalogs.ts'
 import { localeOf, type Translate } from '../i18n/format.ts'
 import { PROVIDERS } from '../providers/registry.ts'
 import { isGatewayProvider, isServerProvider } from '../providers/types.ts'
-import { priceOf, type ChainRoute, type MinutePrice, type VoiceWay } from './logic.ts'
+import { isBilled, type ChainRoute, type VoiceWay } from './logic.ts'
 
 /** The words of a conversation, in the language `t` translates into. */
 export const voiceWordsOf = (t: Translate): VoiceChatWords => voiceWordsIn(localeOf(t))
@@ -33,13 +33,12 @@ export const readSentence = (t: Translate, way: VoiceWay, chain: ChainRoute): st
 }
 
 /** What writes the words down and what reads the answers, as voice turn by turn names them, and
- * what it costs and where the sound goes. */
+ * whether a provider bills it and where the sound goes. */
 export const turnEngines = (
   t: Translate,
   chain: ChainRoute,
 ): { recognition: string; voice: string; note: string } => {
   const { stt, tts } = chain
-  const price = priceOf('chain', chain)
   return {
     recognition: !stt ? '' : 'device' in stt ? t('od.title') : PROVIDERS[stt.provider].label,
     voice:
@@ -53,7 +52,7 @@ export const turnEngines = (
                 : 'voice.readDevice',
           ),
     note: [
-      price ? `${priceText(t, price)}.` : '',
+      isBilled('chain', chain) ? `${t('talk.billed')}.` : '',
       soundSentence(t, 'chain', chain),
       readSentence(t, 'chain', chain),
     ]
@@ -63,9 +62,5 @@ export const turnEngines = (
 }
 
 /** The name a way is chosen by. */
-/** A way's price, as the start dialog and the settings say it. */
-export const priceText = (t: Translate, { price, under }: MinutePrice): string =>
-  t(under ? 'talk.priceUnder' : 'talk.price', { price })
-
 export const wayTitle = (t: Translate, way: VoiceWay): string =>
   t(way === 'gemini-live' ? 'talk.wayLive' : 'talk.wayChain')

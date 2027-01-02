@@ -148,9 +148,10 @@ test('on from the start: consent, the dialog, talk; the words are ordinary messa
   expect(await micAsked(page)).toBe(0)
   await openVoiceSettings(page)
   await expect(talkSwitch(page)).toBeChecked()
-  // With a Google key: streaming by default, each way with its price and where the sound goes.
+  // With a Google key: streaming by default, each way with who bills it and where the sound goes.
   await expect(block(page).getByRole('radio', { name: /Google AI streaming/ })).toBeChecked()
-  await expect(page.getByTestId('talk-way')).toContainText('About $0.012 a minute')
+  await expect(page.getByTestId('talk-way')).toContainText('Billed by the provider')
+  await expect(page.getByTestId('talk-way')).not.toContainText('$')
   await expect(page.getByTestId('talk-way')).toContainText(
     'Sound is sent to Google AI with your key to be written down.',
   )
@@ -909,9 +910,11 @@ test('the streamed way: Google’s socket gets the key and the sound, End closes
   })
   await open(page)
   await openVoiceSettings(page)
-  // With a Google key the streamed way is the one, at its price, until another is chosen.
+  // With a Google key the streamed way is the one, billed, until another is chosen.
   await expect(block(page).getByRole('radio', { name: /Google AI streaming/ })).toBeChecked()
-  await expect(block(page).locator('[data-way="gemini-live"]')).toContainText('$0.012')
+  await expect(block(page).locator('[data-way="gemini-live"]')).toContainText(
+    'Billed by the provider',
+  )
   await backToChat(page)
   await tapTalk(page)
   await page.waitForTimeout(750)

@@ -754,6 +754,8 @@ const Map<String, Object> catalogSv = {
   'voice.lead':
       'Assistenten lyssnar, svarar högt och lyssnar igen. Det som sägs finns kvar i chatten som text; ljudet sparas inte.',
   'voice.ways': 'Hur du vill prata',
+  'voice.duplexBilling':
+      'Varje uppkopplad minut debiteras, även tystnad: det kostar mycket mer än ett vanligt livesamtal.',
   'voice.endsBoth': 'Det avslutas av sig självt {silence} eller {time}.',
   'voice.endsOne': 'Det avslutas av sig självt {when}.',
   'voice.afterSilence': {

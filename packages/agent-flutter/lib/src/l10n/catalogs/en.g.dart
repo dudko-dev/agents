@@ -598,6 +598,8 @@ const Map<String, Object> catalogEn = {
   'voice.lead':
       'The assistant listens, answers aloud and listens again. What is said stays in the chat as text; the sound is not kept.',
   'voice.ways': 'How to talk',
+  'voice.duplexBilling':
+      'Billed for every connected minute, silence too: much more than an ordinary live conversation costs.',
   'voice.endsBoth': 'It ends by itself {silence} or {time}.',
   'voice.endsOne': 'It ends by itself {when}.',
   'voice.afterSilence': {

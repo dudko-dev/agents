@@ -2,6 +2,13 @@
 
 The extension's own versions (`manifest.json`), newest first. Not published on the site.
 
+## Unreleased
+
+- **No prices in the side panel.** Voice, speech to text, read aloud, web search and Search by
+  meaning say who bills you and show no amount: prices are between you and the provider, and a
+  number built into an app goes stale unnoticed. A price is shown only where the provider's own
+  model list gives it (OpenRouter).
+
 ## 1.8.0 / 2027-01-01
 
 - **Voice modes in the side panel, as in the web app**: turn by turn (the waveform button under the
