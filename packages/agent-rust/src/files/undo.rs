@@ -23,16 +23,18 @@ fn same_file(a: &VirtualFile, b: &VirtualFile) -> bool {
 /// Put a version back. It is written with a new time: the file system remembers the times it had,
 /// so that an earlier change of the task still knows it for its own.
 async fn restore(vfs: &VirtualFileSystem, path: &str, file: &VirtualFile) -> Result<()> {
-    vfs.write(
-        path,
-        file.content.as_str(),
-        Some(&file.mime_type),
-        Some(&file.encoding),
-    )
-    .await?;
-    if let Ok(Some(now)) = vfs.read(path).await {
-        vfs.note_put_back(&now, file.updated_at);
-    }
+    let written = vfs
+        .write(
+            path,
+            file.content.as_str(),
+            Some(&file.mime_type),
+            Some(&file.encoding),
+        )
+        .await?;
+    // The time of this very write: read back, another's of the same words could be taken for it.
+    let mut now = file.clone();
+    (now.path, now.updated_at) = (written.path, written.updated_at);
+    vfs.note_put_back(&now, file.updated_at);
     Ok(())
 }
 
@@ -173,9 +175,18 @@ pub(crate) trait Happened {
     fn happened(&self) -> bool {
         true
     }
+
+    /// When it wrote the file, where the answer says.
+    fn written_at(&self) -> Option<u64> {
+        None
+    }
 }
 
-impl Happened for VirtualFileInfo {}
+impl Happened for VirtualFileInfo {
+    fn written_at(&self) -> Option<u64> {
+        Some(self.updated_at)
+    }
+}
 
 /// A deletion: `false` where there was nothing to delete.
 impl Happened for bool {
@@ -239,11 +250,14 @@ pub(crate) async fn change_file<T: Happened>(
     let kept = undo.record_told(way_back(vfs, &path, before.clone(), this, names), told)?;
     match change.await {
         Ok(out) => {
+            // A file that holds something else by now was overtaken: what the task wrote is not
+            // there. The time is the write's own: read back, another's of the same words could be
+            // taken for it.
             if let Some(body) = body
                 && let Ok(Some(now)) = vfs.read(&path).await
                 && now.text() == body
             {
-                *written_at.lock().unwrap() = Some(now.updated_at);
+                *written_at.lock().unwrap() = Some(out.written_at().unwrap_or(now.updated_at));
             }
             kept.settle(made(&out));
             Ok(out)
