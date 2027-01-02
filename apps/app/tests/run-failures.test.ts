@@ -488,7 +488,11 @@ describe('a run’s record goes whatever the run, or a listener, does', () => {
   test('the app drops its controller’s runs when the view goes', () => {
     const hook = readFileSync(new URL('../src/agent/use-app-agent.ts', import.meta.url), 'utf8')
     assert.match(hook, /useEffect\(\(\) => \(\) => owned\.drop\(\), \[owned\]\)/)
-    assert.match(hook, /onRunEvent: owned\.observe,/)
+    // Every event reaches the record of this view's runs first, then the host's listener.
+    assert.match(
+      hook,
+      /onRunEvent: \(event, run\) => \{\s+owned\.observe\(event, run\)\s+options\.onRunEvent\?\.\(event, run\)/,
+    )
     // After `useAgent`, whose own cleanup disposes the controller: React runs them in order.
     assert.ok(hook.indexOf('= useAgent(') < hook.indexOf('owned.drop()'))
   })
