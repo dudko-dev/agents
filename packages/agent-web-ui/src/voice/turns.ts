@@ -235,7 +235,8 @@ export interface VoiceTurnsOptions
    * The host's word that the person cannot be heard over a reading here: its microphone is
    * silenced then, or hears the loudspeaker with nothing to take it out. Asked as each reading
    * begins: where it says so, that reading is as with `'off'`, and the snapshot has
-   * `bargeInUnavailable: 'speaker'`.
+   * `bargeInUnavailable: 'speaker'`. A host that finds it out while a reading goes on says so by
+   * `reviewBargeIn()`.
    */
   bargeInBlocked?: () => boolean
   /**
@@ -292,6 +293,12 @@ export interface VoiceTurns {
   stopReading(): void
   /** From here on the calls the agent asks about wait for the person. */
   autopilotOff(): void
+  /**
+   * Ask `bargeInBlocked` again while a reading goes on: the host has found that nobody can be heard
+   * over it after all. The snapshot says so at once, and what began over the reading is not taken.
+   * The microphone is the host's to silence.
+   */
+  reviewBargeIn(): void
   /** Read an answer aloud, from its start. */
   read(messageId: string): void
   /** Read on from where the reading stopped (`ChatMessage.heardUpTo`). */
@@ -437,6 +444,8 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
   let banded = false
   /** The host says nobody can be heard over this reading (`bargeInBlocked`). */
   let blocked = false
+  /** Utterances begun over a reading that the host then called unheard (`reviewBargeIn`). */
+  const unheardOver = new Set<string>()
   /** A reading's samples could not be had. */
   let unreadable = false
   /** `'auto'` was given up for this session. */
@@ -1202,7 +1211,8 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
       const over = overReading.get(id)
       overReading.delete(id)
       // Its own voice through the loudspeaker is nobody's message.
-      const own = over !== undefined && isOwn(raw, over, context?.over)
+      const dropped = unheardOver.delete(id)
+      const own = dropped || (over !== undefined && isOwn(raw, over, context?.over))
       const text = own ? '' : raw.trim()
       // A yes or a no belongs to the request; nothing said meanwhile becomes a message.
       if (status === 'asking') {
@@ -1326,6 +1336,12 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
       meters.add(listener)
       return () => void meters.delete(listener)
     },
+    reviewBargeIn() {
+      if (!on() || blocked || !options.bargeInBlocked?.()) return
+      blocked = true
+      for (const id of overReading.keys()) unheardOver.add(id)
+      closeOverReading()
+    },
     async start() {
       if (disposed) throw new Error('The voice mode is disposed')
       if (on()) return
@@ -1348,6 +1364,7 @@ export const createVoiceTurns = (options: VoiceTurnsOptions): VoiceTurns => {
       shut = false
       reopenMs = undefined
       banded = unbanded = unreadable = fellBack = blocked = false
+      unheardOver.clear()
       strikes = clean = 0
       struck = probing = false
       spokenOver = unheard()

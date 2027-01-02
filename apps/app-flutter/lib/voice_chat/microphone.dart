@@ -7,9 +7,9 @@
 // sound is written to disk: a recording stays in memory until it is sent to be written down, or is
 // thrown away.
 //
-// Off the web the answers are read by another player than the one the system's echo cancellation
-// listens to, so while the agent is heard - and a moment after - what the microphone hears is
-// silence: the agent does not stop itself. Headphones on Android need none of that.
+// Off the web, while the agent is heard - and a moment after - what the microphone hears is
+// silence: the agent does not stop itself. Headphones on a phone need none of that; neither does a
+// reading that a phone's echo cancellation was seen to take out (`SpeakerCheck`).
 
 import 'dart:async';
 import 'dart:typed_data';
@@ -22,6 +22,7 @@ import 'package:flutter/foundation.dart';
 import '../engines/live_audio/headphones.dart';
 import '../engines/live_audio/live_audio.dart';
 import '../engines/live_audio/pausable.dart';
+import 'speaker_check.dart';
 
 /// How long the room and the loudspeaker's buffer go on after the agent's last word.
 const voiceEchoTailMs = 400;
@@ -42,6 +43,7 @@ class ChainMicrophone implements PausableVoiceDetector {
     bool Function()? agentSpeaks,
     Future<bool> Function()? echoStaysOut,
     int Function()? now,
+    this.speaker,
   }) : _make = audio ?? platformLiveAudio,
        _agentSpeaks = agentSpeaks ?? (() => false),
        _echoStaysOut = echoStaysOut ?? platformEchoStaysOut,
@@ -52,15 +54,23 @@ class ChainMicrophone implements PausableVoiceDetector {
   final Future<bool> Function() _echoStaysOut;
   final int Function() _now;
 
+  /// What is read and heard meanwhile, where the readings are checked for their echo.
+  final SpeakerCheck? speaker;
+
   _Open? _open;
 
   /// Whether what the loudspeaker says was found to stay out of this microphone, when it was last
   /// asked (at each opening); false until it is known.
   bool get echoStaysOut => _open?.apart ?? false;
 
-  void _route(_Open open) => unawaited(
-    _echoStaysOut().then((out) => open.apart = out, onError: (Object _) => open.apart = false),
-  );
+  void _route(_Open open) {
+    void apart(bool out) {
+      open.apart = out;
+      if (!open.closed) speaker?.apart = out;
+    }
+
+    unawaited(_echoStaysOut().then(apart, onError: (Object _) => apart(false)));
+  }
 
   @override
   Future<void> start(
@@ -80,7 +90,7 @@ class ChainMicrophone implements PausableVoiceDetector {
   }
 
   /// Open [_Open.audio] and judge what it hears.
-  Future<void> _listen(_Open open) {
+  Future<void> _listen(_Open open) async {
     final turn = ++open.turn;
     bool current() => !open.closed && open.turn == turn;
     // Until it is known that the agent's voice stays out, it is taken as coming in.
@@ -94,7 +104,10 @@ class ChainMicrophone implements PausableVoiceDetector {
         if (!open.apart) {
           final now = _now();
           if (_agentSpeaks()) spokeAt = now;
-          if (now - spokeAt < voiceEchoTailMs) pcm = Int16List(heard.length);
+          speaker?.heard(heard);
+          if (now - spokeAt < voiceEchoTailMs && !(speaker?.passes ?? false)) {
+            pcm = Int16List(heard.length);
+          }
         }
         open.detector.push(pcm).forEach(open.onFrame);
         for (final tap in open.taps) {
@@ -106,7 +119,8 @@ class ChainMicrophone implements PausableVoiceDetector {
       },
     );
     _route(open);
-    return opening;
+    await opening;
+    if (current() && !open.paused) speaker?.listening = true;
   }
 
   @override
@@ -114,6 +128,7 @@ class ChainMicrophone implements PausableVoiceDetector {
     final open = _open;
     if (open == null || open.paused) return;
     open.paused = true;
+    speaker?.listening = false;
     if (open.audio case final PausableLiveAudio audio) {
       audio.pauseMicrophone();
     } else {
@@ -129,7 +144,9 @@ class ChainMicrophone implements PausableVoiceDetector {
     if (open.audio case final PausableLiveAudio audio) {
       // Headphones may have come or gone while it was paused.
       _route(open);
-      return audio.resumeMicrophone();
+      await audio.resumeMicrophone();
+      if (identical(_open, open) && !open.paused) speaker?.listening = true;
+      return;
     }
     // A closed one does not open again: another, as `start` makes it.
     open.audio = _make();
@@ -145,6 +162,7 @@ class ChainMicrophone implements PausableVoiceDetector {
   void stop() {
     final open = _open;
     _open = null;
+    speaker?.listening = false;
     if (open != null) _close(open);
   }
 

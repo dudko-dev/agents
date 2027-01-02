@@ -1269,6 +1269,7 @@
  "voice.hintListening": "Speak as usual",
  "voice.hintThinking": "You can keep talking",
  "voice.hintSpeaking": "Start talking to interrupt",
+ "voice.hintSpeakingNoVoice": "Your voice cannot stop it here",
  "voice.hintReconnecting": "Nothing is heard until the connection is back",
  "voice.text": "Text",
  "voice.backToVoice": "Voice",

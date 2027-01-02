@@ -183,6 +183,8 @@ class GatewaySpeechModel implements SpeechModel {
     final answer = await _native.post({
       'text': request.text,
       if (voice.isNotEmpty) 'speaker': voice,
+      // Samples for a host that plays them itself; else the model's own choice (MP3).
+      if (request.outputFormat == 'wav') ...{'encoding': 'linear16', 'container': 'wav'},
     }, signal);
     // Audio is the body itself: nothing, or JSON, is no audio.
     if (answer.bytes.isEmpty || _jsonOf(answer.bytes) != null) {

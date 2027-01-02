@@ -131,8 +131,12 @@ TurnMode _mode(AgentController chat, _Setup s) => TurnMode(
       s.asks.add('run');
       return s.allowRun;
     },
-    audio: (reading, onProblem) => (
-      input: turnsInput(audio: PausableFakeAudio.new, reading: (s.reading..add(reading)).last),
+    audio: (reading, onProblem, speaker) => (
+      input: turnsInput(
+        audio: PausableFakeAudio.new,
+        reading: (s.reading..add(reading)).last,
+        speaker: speaker,
+      ),
       transcribe: (_, {required lang, required signal}) async => _question,
       synthesize: null,
       createPlayer: null,

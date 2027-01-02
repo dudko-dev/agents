@@ -529,10 +529,15 @@ void main() {
       final signal = AbortController().signal;
       expect(await model.generate(const SpeechRequest(text: 'hi'), signal), mp3);
       await model.generate(const SpeechRequest(text: 'hi', voice: 'luna'), signal);
+      await model.generate(const SpeechRequest(text: 'hi', outputFormat: 'wav'), signal);
+      // A format nobody plays from samples is left to the model.
+      await model.generate(const SpeechRequest(text: 'hi', outputFormat: 'mp3'), signal);
       expect(g.requests.map((r) => r.path).toSet(), {'/workers-ai/@cf/deepgram/aura-2-en'});
       expect(g.requests.map((r) => jsonDecode(r.body)), [
         {'text': 'hi'},
         {'text': 'hi', 'speaker': 'luna'},
+        {'text': 'hi', 'encoding': 'linear16', 'container': 'wav'},
+        {'text': 'hi'},
       ]);
       g.answer = (r) => reply({
         'success': false,

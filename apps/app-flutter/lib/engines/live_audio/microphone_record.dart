@@ -36,6 +36,7 @@ class RecordMicrophone implements LiveMicrophone {
     TargetPlatform? platform,
     LiveRecorder Function()? recorder,
     Future<bool> Function()? headphones,
+    this.processing = true,
   }) : _platform = platform ?? defaultTargetPlatform,
        _make = recorder ?? _PluginRecorder.new,
        _headphones = headphones ?? headphonesConnected;
@@ -43,6 +44,9 @@ class RecordMicrophone implements LiveMicrophone {
   final TargetPlatform _platform;
   final LiveRecorder Function() _make;
   final Future<bool> Function() _headphones;
+
+  /// False only for the sound check's comparison: nothing is cancelled then.
+  final bool processing;
   LiveRecorder? _recorder;
   bool _closed = false;
 
@@ -69,7 +73,9 @@ class RecordMicrophone implements LiveMicrophone {
     final loud = _platform == TargetPlatform.android && !await _headphones();
     if (_closed) throw _gone();
     try {
-      return await recorder.startStream(liveRecordConfig(speakerphone: loud));
+      return await recorder.startStream(
+        liveRecordConfig(speakerphone: loud, processing: processing),
+      );
     } catch (err) {
       throw MicError('busy', '$err');
     }
@@ -87,20 +93,21 @@ class RecordMicrophone implements LiveMicrophone {
   static StateError _gone() => StateError('The microphone was closed');
 }
 
-RecordConfig liveRecordConfig({required bool speakerphone}) => RecordConfig(
+RecordConfig liveRecordConfig({required bool speakerphone, bool processing = true}) => RecordConfig(
   encoder: AudioEncoder.pcm16bits,
   sampleRate: geminiLiveInputRate,
   numChannels: 1,
-  echoCancel: true,
-  noiseSuppress: true,
-  autoGain: true,
+  echoCancel: processing,
+  noiseSuppress: processing,
+  autoGain: processing,
   // A phone call stops it and its end starts it again; one that lasts ends the session.
   audioInterruption: AudioInterruptionMode.pauseResume,
   audioRouteChange: AudioRouteChangeMode.follow,
   androidConfig: AndroidRecordConfig(
     // What a call uses: the systems cancel echo for it. The speaker by hand, or such a sound goes to
     // the earpiece.
-    audioSource: AndroidAudioSource.voiceCommunication,
+    // Without processing, the plain source: the call's one cancels by itself on many phones.
+    audioSource: processing ? AndroidAudioSource.voiceCommunication : AndroidAudioSource.mic,
     audioManagerMode: AudioManagerMode.modeInCommunication,
     speakerphone: speakerphone,
   ),

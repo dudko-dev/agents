@@ -79,6 +79,9 @@ class FakeLiveAudio implements GeminiLiveAudio {
     }
   }
 
+  /// Samples as they come, whatever they are.
+  void push(Int16List pcm) => _hear!(pcm);
+
   void _frame(bool loud) => _hear!(
     Int16List.fromList([for (var i = 0; i < 800; i++) !loud ? 0 : (i.isEven ? 9000 : -9000)]),
   );
@@ -361,7 +364,7 @@ Conversation _conversation(
     toolTitle: (_) => null,
     taskAgent: () => throw StateError('no task here'),
     onTaskEvent: (_, _) {},
-    transport: (way, agentSpeaks, onProblem) => chainTransport(
+    transport: (way, agentSpeaks, onProblem, speaker) => chainTransport(
       transcribe: (_, {required lang, required signal}) async => transcript,
       speak: (text, {lang, required onState}) {
         said.add(text);

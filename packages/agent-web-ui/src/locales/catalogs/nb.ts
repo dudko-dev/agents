@@ -774,6 +774,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.hintListening': 'Snakk som vanlig',
   'voice.hintThinking': 'Du kan snakke videre',
   'voice.hintSpeaking': 'Begynn å snakke for å avbryte',
+  'voice.hintSpeakingNoVoice': 'Stemmen din kan ikke stoppe det her',
   'voice.hintReconnecting': 'Ingenting høres før forbindelsen er tilbake',
   'voice.text': 'Tekst',
   'voice.backToVoice': 'Tale',

@@ -801,6 +801,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.hintListening': 'Μιλήστε όπως συνήθως',
   'voice.hintThinking': 'Μπορείτε να συνεχίσετε να μιλάτε',
   'voice.hintSpeaking': 'Αρχίστε να μιλάτε για να διακόψετε',
+  'voice.hintSpeakingNoVoice': 'Εδώ η φωνή σας δεν το σταματά',
   'voice.hintReconnecting': 'Δεν ακούγεται τίποτα μέχρι να επανέλθει η σύνδεση',
   'voice.text': 'Κείμενο',
   'voice.backToVoice': 'Φωνή',

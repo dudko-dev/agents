@@ -779,6 +779,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.hintListening': 'Prata som vanligt',
   'voice.hintThinking': 'Du kan prata vidare',
   'voice.hintSpeaking': 'Börja prata för att avbryta',
+  'voice.hintSpeakingNoVoice': 'Rösten kan inte stoppa det här',
   'voice.hintReconnecting': 'Inget hörs förrän anslutningen är tillbaka',
   'voice.text': 'Text',
   'voice.backToVoice': 'Röst',

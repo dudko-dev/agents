@@ -175,6 +175,21 @@ void main() {
       l.t('voice.errorNetwork'),
     );
     expect(hint(on(status: VoiceSessionStatus.speaking)), l.t('voice.hintSpeaking'));
+    final deaf = voiceViewStateOf(
+      const VoiceSessionSnapshot(
+        status: VoiceSessionStatus.speaking,
+        microphone: VoiceMicrophone.on,
+      ),
+      elapsedSeconds: 0,
+      heard: '',
+      said: '',
+      level: 0,
+      autopilot: false,
+      voiceInterrupts: false,
+    );
+    expect(hint(deaf), l.t('voice.hintSpeakingNoVoice'));
+    expect(l.t('voice.hintSpeakingNoVoice'), isNot('voice.hintSpeakingNoVoice'));
+    expect(deaf == on(status: VoiceSessionStatus.speaking), isFalse);
     expect(hint(on(working: true)), '');
     expect(hint(on(muted: true)), '');
     // Every key the lines name exists, in every language of the catalogs.

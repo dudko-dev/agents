@@ -796,6 +796,7 @@ const Map<String, Object> catalogNl = {
   'voice.hintListening': 'Praat zoals je gewend bent',
   'voice.hintThinking': 'Je kunt nog verder praten',
   'voice.hintSpeaking': 'Begin te praten om te onderbreken',
+  'voice.hintSpeakingNoVoice': 'Met je stem kun je dit hier niet stoppen',
   'voice.hintReconnecting': 'Zolang er geen verbinding is, wordt er niets gehoord',
   'voice.text': 'Tekst',
   'voice.backToVoice': 'Spraak',

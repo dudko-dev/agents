@@ -467,6 +467,7 @@ class _VoiceScreenState extends State<VoiceScreen> {
                     'hintListening',
                     'hintThinking',
                     'hintSpeaking',
+                    'hintSpeakingNoVoice',
                     'hintReconnecting',
                   ])
                     l.t('voice.$hint'),

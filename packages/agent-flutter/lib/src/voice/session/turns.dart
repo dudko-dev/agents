@@ -535,7 +535,8 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
   /// The host's word that the person cannot be heard over a reading here: its microphone is
   /// silenced then, or hears the loudspeaker with nothing to take it out. Asked as each reading
   /// begins: where it says so, that reading is as with [VoiceTurnsBargeIn.off], and the snapshot
-  /// has [VoiceTurnsBargeInUnavailable.speaker].
+  /// has [VoiceTurnsBargeInUnavailable.speaker]. A host that finds it out while a reading goes on
+  /// says so by [VoiceTurns.reviewBargeIn].
   final bool Function()? bargeInBlocked;
   final VoiceTurnsEchoGateOptions echoGate;
   final num echoTailMs;
@@ -562,6 +563,9 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
 
   /// The host says nobody can be heard over this reading ([bargeInBlocked]).
   var _blocked = false;
+
+  /// Utterances begun over a reading that the host then called unheard ([reviewBargeIn]).
+  final _unheard = <String>{};
 
   /// A reading's samples could not be had.
   var _unreadable = false;
@@ -648,6 +652,16 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
 
   @override
   VoiceTurnsSnapshot get value => _snapshot;
+
+  /// Ask [bargeInBlocked] again while a reading goes on: the host has found that nobody can be
+  /// heard over it after all. The snapshot says so at once, and what began over the reading is not
+  /// taken. The microphone is the host's to silence.
+  void reviewBargeIn() {
+    if (!_on || _blocked || !(bargeInBlocked?.call() ?? false)) return;
+    _blocked = true;
+    _unheard.addAll(_overReading.keys);
+    _closeOverReading();
+  }
 
   /// How loud the microphone is, 0 to 1, frame by frame. Returns what stops it.
   VoidCallback subscribeLevel(void Function(double level) listener) {
@@ -1503,6 +1517,7 @@ class VoiceTurns extends ChangeNotifier implements ValueListenable<VoiceTurnsSna
     _shut = false;
     _reopenMs = null;
     _banded = _unbanded = _unreadable = _fellBack = _blocked = false;
+    _unheard.clear();
     _strikes = _clean = 0;
     _struck = _probing = false;
     _over = _Spoken();
@@ -1749,7 +1764,8 @@ class _Handlers extends VoiceTransportHandlers {
     t._partial = '';
     final began = t._overReading.remove(id);
     // Its own voice through the loudspeaker is nobody's message.
-    final own = began != null && t._isOwn(raw, began, over);
+    final unheard = t._unheard.remove(id);
+    final own = unheard || (began != null && t._isOwn(raw, began, over));
     final text = own ? '' : raw.trim();
     // A yes or a no belongs to the request; nothing said meanwhile becomes a message.
     if (t._status == VoiceTurnsStatus.asking) {

@@ -22,6 +22,7 @@ import '../app/controls.dart';
 import 'conversation.dart';
 import 'logic.dart';
 import 'microphone.dart';
+import 'speaker_check.dart';
 import 'words.dart';
 
 /// What the mode hears and speaks with: the chain's.
@@ -72,8 +73,13 @@ class TurnsHost {
   final Future<bool> Function(String way) allow;
 
   /// [reading]: whether the answer is being read now. [onProblem]: a call for speech failed, in
-  /// the app's words; null: one worked again.
-  final TurnsAudio Function(bool Function() reading, void Function(String? words) onProblem) audio;
+  /// the app's words; null: one worked again. [speaker]: where the readings' echo is checked.
+  final TurnsAudio Function(
+    bool Function() reading,
+    void Function(String? words) onProblem,
+    SpeakerCheck speaker,
+  )
+  audio;
 
   /// Settings → Voice: what recognises speech and reads the answers.
   final VoidCallback onSettings;
@@ -215,11 +221,12 @@ class TurnMode extends ChangeNotifier implements AgentChatTurns {
       VoiceTurnsBargeIn.auto => false,
       _ => _onPhone(),
     };
+    final speaker = SpeakerCheck();
     final audio = host.audio(() => zeroed() && made?.value.status == VoiceTurnsStatus.reading, (
       words,
     ) {
       if (!_disposed) problem.value = words;
-    });
+    }, speaker);
     final mic = _Agreed(audio.input, () => _agree(sound), () => made?.stop());
     final heard = audio.input.detector;
     final turns = made = VoiceTurns(
@@ -233,18 +240,21 @@ class TurnMode extends ChangeNotifier implements AgentChatTurns {
       autopilot: autopilot,
       approvals: talk.strict ? VoiceTurnsApprovals.card : VoiceTurnsApprovals.voice,
       bargeIn: choice.bargeIn,
-      // A phone's loudspeaker: the system's echo cancellation does not take the reading out of
-      // what the microphone hears, so nothing said over it is taken, and the screen says so.
+      // A phone's loudspeaker: where the reading cannot go through the one the system's echo
+      // cancellation listens to, or was heard to come through it, nothing said over it is taken,
+      // and the screen says so.
       bargeInBlocked: () =>
           _onPhone() &&
           choice.bargeIn != VoiceTurnsBargeIn.auto &&
           heard is ChainMicrophone &&
-          !heard.echoStaysOut,
+          !heard.echoStaysOut &&
+          speaker.blocked,
       words: voiceWords(),
       silenceTimeoutMs: talk.silenceMinutes * 60000,
       maxDurationMs: talk.maxMinutes * 60000,
       send: choice.send,
     );
+    speaker.addListener(turns.reviewBargeIn);
     // The warning is shown once: accepted, and the mode began.
     if (warned && autopilot) {
       void seen() {

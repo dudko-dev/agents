@@ -812,6 +812,7 @@ const Map<String, Object> catalogSrLatn = {
   'voice.hintListening': 'Govorite kao i obično',
   'voice.hintThinking': 'Možete da nastavite da govorite',
   'voice.hintSpeaking': 'Počnite da govorite da biste prekinuli',
+  'voice.hintSpeakingNoVoice': 'Ovde ga glasom ne možete zaustaviti',
   'voice.hintReconnecting': 'Dok nema veze, ništa se ne čuje',
   'voice.text': 'Tekstom',
   'voice.backToVoice': 'Glasom',

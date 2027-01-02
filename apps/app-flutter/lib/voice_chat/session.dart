@@ -6,6 +6,7 @@ import 'package:dudko_agent_flutter/voice_session.dart';
 
 import '../app/i18n.dart';
 import 'microphone.dart';
+import 'speaker_check.dart';
 
 /// The streamed way. [apiKey]: the Google key, from the vault, at each connection.
 VoiceChatTransport liveTransport({
@@ -28,12 +29,13 @@ VoiceChatTransport liveTransport({
 );
 
 /// What voice turn by turn hears with: the chain's microphone, which lets go while the agent
-/// works. [reading]: whether the answer is being read now.
+/// works. [reading]: whether the answer is being read now. [speaker]: where its echo is checked.
 VoiceInput turnsInput({
   required GeminiLiveAudio Function() audio,
   required bool Function() reading,
+  SpeakerCheck? speaker,
 }) {
-  final microphone = ChainMicrophone(audio: audio, agentSpeaks: reading);
+  final microphone = ChainMicrophone(audio: audio, agentSpeaks: reading, speaker: speaker);
   return VoiceInput(detector: microphone, record: microphone.record);
 }
 
@@ -47,9 +49,10 @@ VoiceChatTransport chainTransport({
   required String lang,
   required bool Function() agentSpeaks,
   required GeminiLiveAudio Function() audio,
+  SpeakerCheck? speaker,
 }) {
   return VoiceChatChain(
-    inputs: [turnsInput(audio: audio, reading: agentSpeaks)],
+    inputs: [turnsInput(audio: audio, reading: agentSpeaks, speaker: speaker)],
     transcribe: transcribe,
     synthesize: synthesize,
     createPlayer: createPlayer,

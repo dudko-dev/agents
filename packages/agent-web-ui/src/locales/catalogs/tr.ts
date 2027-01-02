@@ -778,6 +778,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.hintListening': 'Her zamanki gibi konuşun',
   'voice.hintThinking': 'Konuşmaya devam edebilirsiniz',
   'voice.hintSpeaking': 'Sözünü kesmek için konuşmaya başlayın',
+  'voice.hintSpeakingNoVoice': 'Burada sesinizle durdurulamaz',
   'voice.hintReconnecting': 'Bağlantı geri gelene kadar hiçbir şey duyulmaz',
   'voice.text': 'Metin',
   'voice.backToVoice': 'Ses',

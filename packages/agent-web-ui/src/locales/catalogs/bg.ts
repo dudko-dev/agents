@@ -784,6 +784,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.hintListening': 'Говорете както обикновено',
   'voice.hintThinking': 'Можете да довършите',
   'voice.hintSpeaking': 'Заговорете, за да прекъснете',
+  'voice.hintSpeakingNoVoice': 'Тук с глас не може да се спре',
   'voice.hintReconnecting': 'Докато няма връзка, нищо не се чува',
   'voice.text': 'Текст',
   'voice.backToVoice': 'Глас',

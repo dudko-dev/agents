@@ -806,6 +806,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.hintListening': 'Sapa kuti hina rimay',
   'voice.hintThinking': 'Rimayllapuni atinki',
   'voice.hintSpeaking': 'Hark’anapaqqa rimay qallariy',
+  'voice.hintSpeakingNoVoice': 'Kaypiqa kunkaykiwan manam sayachiy atikunchu',
   'voice.hintReconnecting': 'Tinkiy kutimunankama manam imapas uyarikunchu',
   'voice.text': 'Qillqa',
   'voice.backToVoice': 'Kunka',

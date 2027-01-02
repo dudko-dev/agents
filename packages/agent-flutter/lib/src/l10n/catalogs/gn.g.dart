@@ -780,6 +780,7 @@ const Map<String, Object> catalogGn = {
   'voice.hintListening': 'Eñe’ẽ jepi reñe’ẽháicha',
   'voice.hintThinking': 'Ikatu reñe’ẽve',
   'voice.hintSpeaking': 'Eñepyrũ reñe’ẽ rejoko hag̃ua',
+  'voice.hintSpeakingNoVoice': 'Ápe ne ñe’ẽ ndaikatúi ombopyta',
   'voice.hintReconnecting': 'Ndojehendúi mba’eve ojevy peve ñembojoaju',
   'voice.text': 'Moñe’ẽrã',
   'voice.backToVoice': 'Ñe’ẽ',

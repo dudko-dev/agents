@@ -848,6 +848,7 @@ const Map<String, Object> catalogFrCA = {
   'voice.hintListening': 'Parlez comme d’habitude',
   'voice.hintThinking': 'Vous pouvez continuer à parler',
   'voice.hintSpeaking': 'Commencez à parler pour interrompre',
+  'voice.hintSpeakingNoVoice': 'La voix ne peut pas l’arrêter ici',
   'voice.hintReconnecting': 'Rien n’est entendu tant que la connexion n’est pas revenue',
   'voice.text': 'Texte',
   'voice.backToVoice': 'Voix',

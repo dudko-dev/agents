@@ -855,6 +855,7 @@ const Map<String, Object> catalogCs = {
   'voice.hintListening': 'Mluvte jako obvykle',
   'voice.hintThinking': 'Můžete mluvit dál',
   'voice.hintSpeaking': 'Začněte mluvit a přerušíte odpověď',
+  'voice.hintSpeakingNoVoice': 'Hlasem to tady zastavit nejde',
   'voice.hintReconnecting': 'Dokud se spojení neobnoví, nic není slyšet',
   'voice.text': 'Textem',
   'voice.backToVoice': 'Hlasem',

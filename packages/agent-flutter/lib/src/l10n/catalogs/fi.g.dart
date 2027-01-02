@@ -783,6 +783,7 @@ const Map<String, Object> catalogFi = {
   'voice.hintListening': 'Puhu tavalliseen tapaan',
   'voice.hintThinking': 'Voit jatkaa puhumista',
   'voice.hintSpeaking': 'Keskeytä alkamalla puhua',
+  'voice.hintSpeakingNoVoice': 'Äänellä sitä ei voi tässä pysäyttää',
   'voice.hintReconnecting': 'Mitään ei kuulu ennen kuin yhteys palaa',
   'voice.text': 'Teksti',
   'voice.backToVoice': 'Puhe',

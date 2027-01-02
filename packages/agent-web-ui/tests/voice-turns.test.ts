@@ -2827,6 +2827,37 @@ describe('where a voice cannot be heard over a reading', () => {
       if (bargeIn !== 'auto') assert.equal(h.turns.getSnapshot().bargeIn, bargeIn)
     })
 
+  for (const bargeIn of ['confirmed', 'instant'] as const)
+    test(`${bargeIn}: blocked in the middle of a reading - the microphone is closed at once, and what was heard over it is not taken`, async () => {
+      let blocked = false
+      let held = () => {}
+      const h = await setup({
+        bargeIn,
+        bargeInBlocked: () => blocked,
+        transcribe: async (recorded) => {
+          const text = await recorded.blob.text()
+          if (text === 'send this') await new Promise<void>((done) => (held = done))
+          return text === '~' ? '' : text
+        },
+      })
+      await toReading(h)
+      h.turns.reviewBargeIn()
+      assert.equal(h.turns.getSnapshot().bargeIn, bargeIn, 'nothing said against it')
+      // Words still being written down when the host finds out.
+      await h.say('send this')
+      blocked = true
+      h.turns.reviewBargeIn()
+      // `instant` has stopped the reading by then; `confirmed` goes on, closed over from here.
+      assert.equal(h.mic.state.paused, bargeIn === 'confirmed')
+      assert.equal(h.turns.getSnapshot().bargeInUnavailable, 'speaker')
+      assert.equal(h.turns.getSnapshot().bargeIn, undefined)
+      held()
+      await settled()
+      await h.clock.advance(3000)
+      assert.equal(h.runs.length, 1, 'nothing of it was sent')
+      if (bargeIn === 'confirmed') assert.equal(h.status(), 'reading')
+    })
+
   test('off: the host’s word changes nothing, and nothing is said', async () => {
     const h = await setup({ bargeInBlocked: () => true })
     await toReading(h)

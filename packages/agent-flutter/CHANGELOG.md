@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `VoiceTurns.reviewBargeIn()`: a host whose answer to `bargeInBlocked` changed while a reading goes
+  on says so: the reading is closed over from there, and what was heard over it is not taken.
+- `VoiceViewState.voiceInterrupts` (`voiceViewStateOf(voiceInterrupts:)`): false where the person's
+  voice cannot stop the reading of a conversation; the face says so (`voice.hintSpeakingNoVoice`)
+  instead of inviting them to speak.
 - `VoiceTurns(bargeInBlocked:)`: the host says where nobody can be heard over a reading; that
   reading is as with `off`, `bargeInUnavailable` is `speaker`, and the face says that a voice cannot
   stop it there (also where `auto` cannot work). `VoiceTurnsBargeIn.auto` is marked experimental.

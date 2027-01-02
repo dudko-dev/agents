@@ -809,6 +809,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.hintListening': 'Sprechen Sie wie gewohnt',
   'voice.hintThinking': 'Sie können weiterreden',
   'voice.hintSpeaking': 'Zum Unterbrechen einfach losreden',
+  'voice.hintSpeakingNoVoice': 'Per Stimme lässt er sich hier nicht stoppen',
   'voice.hintReconnecting': 'Bis die Verbindung wieder steht, ist nichts zu hören',
   'voice.text': 'Text',
   'voice.backToVoice': 'Sprache',

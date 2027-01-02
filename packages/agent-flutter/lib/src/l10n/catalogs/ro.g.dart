@@ -834,6 +834,7 @@ const Map<String, Object> catalogRo = {
   'voice.hintListening': 'Vorbiți ca de obicei',
   'voice.hintThinking': 'Puteți vorbi în continuare',
   'voice.hintSpeaking': 'Începeți să vorbiți ca să întrerupeți',
+  'voice.hintSpeakingNoVoice': 'Aici vocea nu îl poate opri',
   'voice.hintReconnecting': 'Nu se aude nimic până revine conexiunea',
   'voice.text': 'Text',
   'voice.backToVoice': 'Voce',

@@ -862,6 +862,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.hintListening': 'Mów jak zwykle',
   'voice.hintThinking': 'Możesz mówić dalej',
   'voice.hintSpeaking': 'Zacznij mówić, żeby przerwać',
+  'voice.hintSpeakingNoVoice': 'Głosem nie można tu tego przerwać',
   'voice.hintReconnecting': 'Dopóki nie ma połączenia, nic nie słychać',
   'voice.text': 'Tekstem',
   'voice.backToVoice': 'Głosem',

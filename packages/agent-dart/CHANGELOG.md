@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A Cloudflare AI Gateway's speech asked for `wav` gives linear PCM in a WAV file
+  (`encoding: linear16`, `container: wav`).
 - **A transcription told what it is about to hear.** `HintedTranscriptionModel.transcribeHinted(
   audio, signal, language:, prompt:)`, implemented for OpenAI (`language`, `languages[]` of
   `gpt-transcribe`, a `prompt` for the `gpt-` models), Google (`language_codes`) and a Cloudflare AI

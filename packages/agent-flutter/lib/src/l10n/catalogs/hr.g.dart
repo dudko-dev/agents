@@ -815,6 +815,7 @@ const Map<String, Object> catalogHr = {
   'voice.hintListening': 'Govorite kao i obično',
   'voice.hintThinking': 'Možete nastaviti govoriti',
   'voice.hintSpeaking': 'Počnite govoriti da biste prekinuli',
+  'voice.hintSpeakingNoVoice': 'Ovdje ga glasom ne možete zaustaviti',
   'voice.hintReconnecting': 'Dok nema veze, ništa se ne čuje',
   'voice.text': 'Tekstom',
   'voice.backToVoice': 'Glasom',

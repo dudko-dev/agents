@@ -20,6 +20,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/voice_session.dart' show GeminiLiveAudio;
+import 'package:dudko_agent_app/engines/live_audio/pcm_player.dart' show PcmPlayer;
 import 'package:dudko_agent_app/device_chat/built_in.dart';
 import 'package:dudko_agent_app/device_chat/web_chat.dart';
 import 'package:dudko_agent_app/tts/tts_model.dart' show DeviceTts;
@@ -206,6 +207,8 @@ Future<DemoAppState> pumpApp(
   // A conversation by voice: its microphone and loudspeaker, and the player of a provider's voice.
   GeminiLiveAudio Function()? liveAudio,
   SpeechAudioPlayer Function()? talkPlayer,
+  PcmPlayer Function()? talkOutput,
+  GeminiLiveAudio Function({required bool processing})? checkAudio,
   DeviceVoiceWords? voiceWords,
   CreateAudioCapture? capture,
   PdfTextEngine? pdf,
@@ -262,6 +265,8 @@ Future<DemoAppState> pumpApp(
     audioPlayer: audioPlayer,
     liveAudio: liveAudio,
     talkPlayer: talkPlayer,
+    talkOutput: talkOutput,
+    checkAudio: checkAudio,
     capture: capture,
     voiceWords: voiceWords,
     listOnOpen: listOnOpen,

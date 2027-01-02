@@ -3169,6 +3169,35 @@ void main() {
       });
     }
 
+    for (final bargeIn in [VoiceTurnsBargeIn.confirmed, VoiceTurnsBargeIn.instant]) {
+      test(
+        '${bargeIn.name}: blocked in the middle of a reading - the microphone is closed at once, '
+        'and what was heard over it is not taken',
+        () async {
+          var blocked = false;
+          final h = _Setup(bargeIn: bargeIn, bargeInBlocked: () => blocked);
+          await h.start();
+          await h.toReading();
+          h.turns.reviewBargeIn();
+          expect(h.turns.value.bargeIn, bargeIn, reason: 'nothing said against it');
+          // Words still being written down when the host finds out.
+          h.holds['send this'] = Completer<void>();
+          await h.say('send this');
+          blocked = true;
+          h.turns.reviewBargeIn();
+          // "instant" has stopped the reading by then; "confirmed" goes on, closed over from here.
+          expect(h.mic.paused, bargeIn == VoiceTurnsBargeIn.confirmed);
+          expect(h.turns.value.bargeInUnavailable, VoiceTurnsBargeInUnavailable.speaker);
+          expect(h.turns.value.bargeIn, isNull);
+          h.holds['send this']!.complete();
+          await settled();
+          await h.clock.advance(3000);
+          expect(h.chat.runs, hasLength(1), reason: 'nothing of it was sent');
+          if (bargeIn == VoiceTurnsBargeIn.confirmed) expect(h.status, VoiceTurnsStatus.reading);
+        },
+      );
+    }
+
     test('auto with samples to compare: blocked, it is as with off - no gate, nothing waited '
         'for', () async {
       final h = await _smart(bargeInBlocked: () => true);

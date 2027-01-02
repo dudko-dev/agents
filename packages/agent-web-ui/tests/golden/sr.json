@@ -1269,6 +1269,7 @@
  "voice.hintListening": "Говорите као и обично",
  "voice.hintThinking": "Можете да наставите да говорите",
  "voice.hintSpeaking": "Почните да говорите да бисте прекинули",
+ "voice.hintSpeakingNoVoice": "Овде га гласом не можете зауставити",
  "voice.hintReconnecting": "Док нема везе, ништа се не чује",
  "voice.text": "Текстом",
  "voice.backToVoice": "Гласом",

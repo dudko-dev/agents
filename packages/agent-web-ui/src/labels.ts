@@ -1014,6 +1014,8 @@ export interface VoiceLabels {
   hintListening: string
   hintThinking: string
   hintSpeaking: string
+  /** Where the person's voice cannot stop what is said. */
+  hintSpeakingNoVoice: string
   hintReconnecting: string
   /** The bar's and the screen's controls: to the message box, back, and the end. */
   text: string
@@ -1921,6 +1923,7 @@ export const defaultLabels: AgentLabels = {
     hintListening: 'Speak as usual',
     hintThinking: 'You can keep talking',
     hintSpeaking: 'Start talking to interrupt',
+    hintSpeakingNoVoice: 'Your voice cannot stop it here',
     hintReconnecting: 'Nothing is heard until the connection is back',
     text: 'Text',
     backToVoice: 'Voice',

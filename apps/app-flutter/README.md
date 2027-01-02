@@ -1310,6 +1310,17 @@ only, so what the agent says goes to each system's own player for raw samples:
 | Windows    | `record_windows`                                | nothing                                            | `waveOut` by `dart:ffi`                           |
 | Linux      | `parecord`                                      | PulseAudio's filter modules; PipeWire: none        | `pacat` (`pulseaudio-utils`, as for the recorder) |
 
+- **A reading on a phone** (the chain of a conversation and voice turn by turn, Android and iOS):
+  a provider's voice, asked for WAV, and an on-device model's play through the loudspeaker for
+  samples of the table above (`lib/voice_chat/speaker_player.dart`), and the audio session is not
+  touched meanwhile. What the microphone hears is held against what is played
+  (`speaker_check.dart`): on a loudspeaker it gives silence over a reading until the reading is seen
+  to stay out of it - the first seconds of the first reading at least -, and where it is seen to come
+  through, nothing said over a reading is taken for the rest of that conversation, and the screen
+  says so. The device's own voices, and audio that is not WAV, play by the ordinary player and are
+  not checked: on a loudspeaker a voice does not stop them. **Settings → Voice → Sound check** plays
+  a test sound both ways, with the system's voice processing and without, and shows the numbers;
+  only the numbers are kept, and they leave the device only when copied.
 - **Speaking over the agent** (barge-in) lets its voice die away in 150 ms, on the web, Android,
   iOS and macOS, and with a provider's read aloud; on Windows and Linux the streamed voice stops at
   once, as a device's own voice does everywhere. Where nothing cancels the echo the microphone
@@ -1353,10 +1364,12 @@ for you: the stop button ends the reading, and it listens. **Interrupt the readi
 (Settings → Voice) has two choices:
 
 - **Off** (the default): the microphone is closed over a reading.
-- **Always**, for headphones: your words stop the reading, and the words being read are taken for
-  their echo and dropped. On a phone (Android, iOS) without headphones nothing said over a reading
-  is taken: the microphone is closed over it, the screen says that a voice cannot stop it there, and
-  the button does.
+- **Always**: your words stop the reading, and the words being read are taken for their echo and
+  dropped. Made for headphones. On a phone's loudspeaker it works with a provider's or an on-device
+  model's voice where the reading stays out of the microphone ([a reading on a
+  phone](#the-sound-of-a-voice-conversation)); where it does not, and with the device's own voices,
+  the microphone is closed over a reading, the screen says that a voice cannot stop it there, and the
+  button does.
 
 The web build keeps the screen awake where the browser can; the others do not keep it on.
 

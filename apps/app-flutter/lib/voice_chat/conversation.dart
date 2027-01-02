@@ -23,6 +23,7 @@ import 'package:flutter/widgets.dart';
 import '../app/controls.dart';
 import '../app/i18n.dart';
 import 'logic.dart';
+import 'speaker_check.dart';
 import 'tasks.dart';
 import 'words.dart';
 
@@ -95,10 +96,12 @@ class ConversationHost {
 
   /// How a conversation this way hears and speaks. [agentSpeaks]: whether the agent is heard now.
   /// [onProblem]: a call for speech failed, in the app's words; null: one worked again.
+  /// [speaker]: where the readings' echo is checked.
   final VoiceChatTransport Function(
     String way,
     bool Function() agentSpeaks,
     void Function(String? words) onProblem,
+    SpeakerCheck speaker,
   )
   transport;
 }
@@ -153,6 +156,9 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
 
   VoiceChat? _voice;
   ({String way, bool autopilot})? _begun;
+
+  /// The echo check of the conversation going.
+  SpeakerCheck? _speaker;
   var _asking = false;
   var _disposed = false;
 
@@ -370,6 +376,7 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
     final board = talk.tasks || tasksGo ? taskBoard.of(talk.taskTokens) : null;
     VoiceChat? made;
     final VoiceChat voice;
+    final speaker = SpeakerCheck()..addListener(_show);
     try {
       voice = made = VoiceChat(
         chat: chat,
@@ -379,6 +386,7 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
           (words) {
             if (!_disposed) problem.value = words;
           },
+          speaker,
         ),
         autopilot: autopilot,
         // Null: one run of the chat at a time.
@@ -404,6 +412,8 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
     // The one before lets its tasks go to this one.
     _end();
     _voice = voice;
+    // The streamed way is the provider's own: nothing of it is checked here.
+    _speaker = way == voiceWayLive ? null : speaker;
     voice.addListener(_show);
     unawaited(
       voice.start().then(
@@ -438,6 +448,7 @@ class Conversation extends ChangeNotifier implements AgentChatVoice {
       autopilot: s.autopilot && carries(talk.approvalMode),
       assistantName: s.assistantName,
       overheard: s.overheard,
+      voiceInterrupts: !(_speaker?.blocked ?? false),
     );
     // The request in hand: said in words on its card, also while it is only announced.
     final request = s.approval;

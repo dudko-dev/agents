@@ -787,6 +787,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.hintListening': 'Flisni si zakonisht',
   'voice.hintThinking': 'Mund të vazhdoni të flisni',
   'voice.hintSpeaking': 'Filloni të flisni për të ndërprerë',
+  'voice.hintSpeakingNoVoice': 'Këtu zëri juaj nuk e ndal dot',
   'voice.hintReconnecting': 'Nuk dëgjohet asgjë derisa të kthehet lidhja',
   'voice.text': 'Tekst',
   'voice.backToVoice': 'Zë',

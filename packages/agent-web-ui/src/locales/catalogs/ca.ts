@@ -820,6 +820,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.hintListening': 'Parleu com sempre',
   'voice.hintThinking': 'Podeu continuar parlant',
   'voice.hintSpeaking': 'Comenceu a parlar per interrompre',
+  'voice.hintSpeakingNoVoice': 'Aquí la veu no l’atura',
   'voice.hintReconnecting': 'No se sent res fins que torni la connexió',
   'voice.text': 'Text',
   'voice.backToVoice': 'Veu',

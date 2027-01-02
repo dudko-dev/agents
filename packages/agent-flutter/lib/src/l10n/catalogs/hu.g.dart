@@ -792,6 +792,7 @@ const Map<String, Object> catalogHu = {
   'voice.hintListening': 'Beszéljen a szokásos módon',
   'voice.hintThinking': 'Tovább is beszélhet',
   'voice.hintSpeaking': 'A közbeszóláshoz kezdjen el beszélni',
+  'voice.hintSpeakingNoVoice': 'Itt hanggal nem állítható le',
   'voice.hintReconnecting': 'Amíg nincs kapcsolat, semmi sem hallható',
   'voice.text': 'Szöveg',
   'voice.backToVoice': 'Hang',

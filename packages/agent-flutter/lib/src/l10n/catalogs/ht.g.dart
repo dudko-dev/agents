@@ -767,6 +767,7 @@ const Map<String, Object> catalogHt = {
   'voice.hintListening': 'Pale jan ou konn pale',
   'voice.hintThinking': 'Ou ka kontinye pale',
   'voice.hintSpeaking': 'Kòmanse pale pou koupe lapawòl',
+  'voice.hintSpeakingNoVoice': 'Vwa w pa ka kanpe l isit la',
   'voice.hintReconnecting': 'Anyen p ap tande jiskaske koneksyon an tounen',
   'voice.text': 'Tèks',
   'voice.backToVoice': 'Vwa',

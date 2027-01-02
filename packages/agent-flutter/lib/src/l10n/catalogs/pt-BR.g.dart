@@ -844,6 +844,7 @@ const Map<String, Object> catalogPtBR = {
   'voice.hintListening': 'Fale normalmente',
   'voice.hintThinking': 'Você pode continuar falando',
   'voice.hintSpeaking': 'Comece a falar para interromper',
+  'voice.hintSpeakingNoVoice': 'Aqui a voz não faz parar',
   'voice.hintReconnecting': 'Nada é ouvido até a conexão voltar',
   'voice.text': 'Texto',
   'voice.backToVoice': 'Voz',

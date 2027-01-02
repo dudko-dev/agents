@@ -775,6 +775,7 @@ const Map<String, Object> catalogDa = {
   'voice.hintListening': 'Tal som du plejer',
   'voice.hintThinking': 'Du kan tale videre',
   'voice.hintSpeaking': 'Begynd at tale for at afbryde',
+  'voice.hintSpeakingNoVoice': 'Din stemme kan ikke stoppe det her',
   'voice.hintReconnecting': 'Intet høres, før forbindelsen er tilbage',
   'voice.text': 'Tekst',
   'voice.backToVoice': 'Tale',

@@ -860,6 +860,7 @@ const Map<String, Object> catalogBe = {
   'voice.hintListening': 'Кажыце як звычайна',
   'voice.hintThinking': 'Можна дагаварыць',
   'voice.hintSpeaking': 'Пачніце казаць, каб перабіць',
+  'voice.hintSpeakingNoVoice': 'Тут голасам яго не спыніць',
   'voice.hintReconnecting': 'Пакуль няма сувязі, нічога не чуваць',
   'voice.text': 'Тэкстам',
   'voice.backToVoice': 'Голасам',

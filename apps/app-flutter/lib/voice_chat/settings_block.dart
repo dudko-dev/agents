@@ -26,6 +26,7 @@ class ConversationBlock extends StatefulWidget {
     required this.nameOf,
     required this.onChange,
     required this.onVoiceSettings,
+    this.onSoundCheck,
   });
   final ConversationSettings settings;
   final ConversationRoute route;
@@ -34,6 +35,9 @@ class ConversationBlock extends StatefulWidget {
 
   /// Settings → Voice: what recognises speech and reads the answers.
   final VoidCallback onVoiceSettings;
+
+  /// The sound check of a phone (`sound_check.dart`); null: no button.
+  final VoidCallback? onSoundCheck;
 
   @override
   State<ConversationBlock> createState() => _ConversationBlockState();
@@ -267,9 +271,22 @@ class _ConversationBlockState extends State<ConversationBlock> {
                 onChanged: (choice) => onChange({'voiceTurnsBargeInMode': choice}),
               ),
               Text(switch (talk.turnsBargeIn) {
-                'confirmed' => tr('talk.bargeInAlwaysHint'),
+                // A phone's loudspeaker can work: its readings are checked for their echo.
+                'confirmed' => tr(
+                  widget.onSoundCheck == null
+                      ? 'talk.bargeInAlwaysHint'
+                      : 'fl.talk.alwaysPhoneHint',
+                ),
                 _ => tr('talk.bargeInOffHint'),
               }, style: small),
+              if (widget.onSoundCheck case final check?)
+                AppButton(
+                  key: const ValueKey('sound-check-open'),
+                  label: tr('fl.check.title'),
+                  small: true,
+                  ghost: true,
+                  onPressed: check,
+                ),
             ],
           ),
       ],

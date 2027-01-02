@@ -282,7 +282,7 @@ Future<_Talk> _talk({
       toolTitle: (_) => null,
       taskAgent: chat.taskAgent,
       onTaskEvent: (event, task) => runs.observe(event, chat: task.sessionId),
-      transport: (way, agentSpeaks, onProblem) => chainTransport(
+      transport: (way, agentSpeaks, onProblem, speaker) => chainTransport(
         transcribe: (_, {required lang, required signal}) async => talk.heard.removeAt(0),
         speak: (text, {lang, required onState}) {
           talk.said.add(text);

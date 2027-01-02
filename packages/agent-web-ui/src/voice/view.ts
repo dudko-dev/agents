@@ -69,6 +69,8 @@ export interface VoiceViewState {
   readonly autopilot: boolean
   /** The person turned the microphone off for a while (a host that can mute). */
   readonly muted?: boolean
+  /** `false`: the person's voice cannot stop what is said here (default: it can). */
+  readonly voiceInterrupts?: boolean
   /** Why it failed, when the host knows better than `voiceProblemOf(error)`. */
   readonly problem?: VoiceProblem
   /** What the assistant is called, for the person to call it by. Without it the label. */
@@ -92,6 +94,7 @@ export const voiceViewStateOf = (
     | 'level'
     | 'autopilot'
     | 'muted'
+    | 'voiceInterrupts'
     | 'problem'
     | 'assistantName'
     | 'overheard'
@@ -225,7 +228,7 @@ export const voiceHintText = (state: VoiceViewState, labels: AgentLabels): strin
     case 'thinking':
       return L.hintThinking
     case 'speaking':
-      return L.hintSpeaking
+      return state.voiceInterrupts === false ? L.hintSpeakingNoVoice : L.hintSpeaking
     case 'reconnecting':
       return L.hintReconnecting
     case 'error':

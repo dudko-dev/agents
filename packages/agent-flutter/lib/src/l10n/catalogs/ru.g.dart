@@ -868,6 +868,7 @@ const Map<String, Object> catalogRu = {
   'voice.hintListening': 'Говорите как обычно',
   'voice.hintThinking': 'Можно договорить',
   'voice.hintSpeaking': 'Начните говорить, чтобы перебить',
+  'voice.hintSpeakingNoVoice': 'Голосом его здесь не остановить',
   'voice.hintReconnecting': 'Пока связи нет, ничего не слышно',
   'voice.text': 'Текстом',
   'voice.backToVoice': 'Голосом',

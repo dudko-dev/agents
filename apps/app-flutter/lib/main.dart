@@ -61,6 +61,7 @@ import 'engines/pdf_engine.dart';
 import 'engines/pdf_licences.dart';
 import 'engines/sql.dart';
 import 'engines/speech_out.dart';
+import 'engines/live_audio/live_audio.dart';
 import 'engines/recorder.dart';
 import 'engines/speech_plugin.dart';
 import 'app/voice_ui.dart';
@@ -201,6 +202,8 @@ Future<void> runAgentApp({
     speechEngine: platformSpeechEngine(),
     audioPlayer: platformAudioPlayer,
     talkPlayer: platformTalkPlayer,
+    talkOutput: platformTalkOutput(),
+    checkAudio: platformSoundCheckAudio,
     voiceWords: kIsWeb
         ? browserVoiceWords
         : defaultTargetPlatform == TargetPlatform.linux

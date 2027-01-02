@@ -856,6 +856,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.hintListening': 'Hovorte ako zvyčajne',
   'voice.hintThinking': 'Môžete hovoriť ďalej',
   'voice.hintSpeaking': 'Začnite hovoriť a prerušíte odpoveď',
+  'voice.hintSpeakingNoVoice': 'Hlasom to tu zastaviť nejde',
   'voice.hintReconnecting': 'Kým sa spojenie neobnoví, nič nepočuť',
   'voice.text': 'Textom',
   'voice.backToVoice': 'Hlasom',

@@ -196,6 +196,7 @@ export const VoiceScreen = forwardRef<HTMLDivElement, VoiceScreenProps>(
               L.voice.hintListening,
               L.voice.hintThinking,
               L.voice.hintSpeaking,
+              L.voice.hintSpeakingNoVoice,
               L.voice.hintReconnecting,
             ]}
           />

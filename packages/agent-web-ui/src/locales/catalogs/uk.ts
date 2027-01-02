@@ -856,6 +856,7 @@ export const catalog: AgentLabelCatalog = {
   'voice.hintListening': 'Говоріть як зазвичай',
   'voice.hintThinking': 'Можна договорити',
   'voice.hintSpeaking': 'Почніть говорити, щоб перебити',
+  'voice.hintSpeakingNoVoice': 'Голосом його тут не зупинити',
   'voice.hintReconnecting': 'Поки немає зв’язку, нічого не чути',
   'voice.text': 'Текстом',
   'voice.backToVoice': 'Голосом',
