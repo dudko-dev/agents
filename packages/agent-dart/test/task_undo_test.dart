@@ -277,7 +277,7 @@ AgentTool _undoable(
 );
 
 UndoableChange _thing(String name, FutureOr<UndoOutcome> Function() undo, [int size = 1]) =>
-    UndoableChange(kind: 'other', name: name, size: size, undo: undo);
+    UndoableChange(kind: 'other', name: name, size: size, undo: (_) => undo());
 
 /// Asks about what changes things, writes each question down and says yes.
 (List<ToolApprovalRequest>, ToolApprovalConfig) _asking([
@@ -689,7 +689,7 @@ UndoableChange _change(
   name: name,
   size: size,
   under: under,
-  undo: () {
+  undo: (_) {
     done?.add(name);
     if (fails) throw StateError('no');
     return how;
@@ -702,7 +702,7 @@ UndoableChange _joins(String name, List<String> done, String step, [int size = 1
       kind: 'file',
       name: name,
       size: size,
-      undo: () {
+      undo: (_) {
         done.add(step);
         return UndoOutcome.undone;
       },
@@ -714,7 +714,7 @@ UndoableChange _step(String name, String step, List<String> done, [int size = 1]
   kind: 'file',
   name: name,
   size: size,
-  undo: () {
+  undo: (_) {
     done.add(step);
     return UndoOutcome.undone;
   },
@@ -887,7 +887,7 @@ void main() {
                   kind: 'other',
                   name: 'card',
                   size: before.length,
-                  undo: () {
+                  undo: (_) {
                     title = before;
                     return UndoOutcome.undone;
                   },
@@ -1123,7 +1123,7 @@ void main() {
               kind: 'file',
               name: 'a',
               size: 1,
-              undo: () {
+              undo: (_) {
                 desk.forget('t');
                 return UndoOutcome.undone;
               },
@@ -1168,7 +1168,7 @@ void main() {
               name: 'a',
               size: 1,
               under: 'fs_write',
-              undo: () => UndoOutcome.undone,
+              undo: (_) => UndoOutcome.undone,
             ),
           );
       expect(desk.plan('t', _label).tools, ['run_js', 'fs_write']);
@@ -3976,7 +3976,7 @@ void main() {
             kind: 'file',
             name: 'slow',
             size: 1,
-            undo: () async {
+            undo: (_) async {
               await _pause(700);
               return UndoOutcome.undone;
             },
@@ -4055,8 +4055,8 @@ void main() {
                 takenBack++;
                 return UndoOutcome.undone;
               }),
-              apply: (doing) {
-                doing(false);
+              apply: (doing, _) {
+                doing();
                 if (fails) throw StateError('half way');
                 return {'changed': false};
               },
@@ -4927,7 +4927,7 @@ void main() {
                 kind: 'file',
                 name: '/a.md',
                 size: 1,
-                undo: () => UndoOutcome.unavailable,
+                undo: (_) => UndoOutcome.unavailable,
               ),
             );
             return 'done';
@@ -4955,7 +4955,7 @@ void main() {
                 name: '/a.md',
                 workspace: const UndoWorkspace(),
                 size: 1,
-                undo: () => UndoOutcome.changed,
+                undo: (_) => UndoOutcome.changed,
               ),
             );
             return 'done';
@@ -5130,7 +5130,7 @@ void main() {
       journal.begin('w', true)
         ..record(_change('a', under: 'fs_delete'))
         ..record(
-          UndoableChange(kind: 'file', name: 'a', size: 1, undo: () => throw StateError('no')),
+          UndoableChange(kind: 'file', name: 'a', size: 1, undo: (_) => throw StateError('no')),
         )
         ..end(UndoCallEnd.done);
       final report = await desk.undo('t', _label, null, (tool) => tool == 'fs_delete');
@@ -5413,12 +5413,281 @@ void main() {
       expect(_names((await t.undone(one)).changed), ['/a.md']);
     });
 
+    test('guard: an undo that gave up on a lesson holds up nobody else', () async {
+      final store = _HeldStore();
+      final b = await lessons(store);
+      final one = await b.run([_lesson('tip', 'first')]);
+      final a = await lessons(store, undo: false);
+      final gate = store.holdNext();
+      final hung = a.start([_lesson('tip', 'hung')]);
+      await store.held.future;
+      expect(_names((await b.undone(one).timeout(late)).busy), ['tip']);
+      final c = await lessons(store, undo: false);
+      await c.run([_lesson('tip', 'third')]).timeout(late);
+      expect(store.list().single.content, endsWith('third'));
+      gate.complete();
+      await a.tasks.wait(hung);
+    });
+
+    /// Holds the write of `stuck` to `/a.md` until the returned completer is completed.
+    Future<(Completer<void>, Completer<void>)> stuckWrite(_Vfs vfs) async {
+      final gate = Completer<void>();
+      final reached = Completer<void>();
+      vfs.beforeWrite = (content) {
+        if (content != 'stuck') return Future.value();
+        reached.complete();
+        return gate.future;
+      };
+      return (gate, reached);
+    }
+
+    test('guard: an undo that gave up on a file holds up nobody else', () async {
+      final b = await _setUp(undo: short);
+      await b.vfs.write('/a.md', 'old');
+      final one = await b.run([_write('/a.md', 'new')]);
+      final a = await _setUp(undo: false, vfs: b.vfs);
+      final (gate, reached) = await stuckWrite(b.vfs);
+      final hung = a.start([_write('/a.md', 'stuck')]);
+      await reached.future;
+      expect(_names((await b.undone(one).timeout(late)).busy), ['/a.md']);
+      final c = await _setUp(undo: false, vfs: b.vfs);
+      await c.run([_write('/a.md', 'third')]).timeout(late);
+      expect(await b.text('/a.md'), 'third');
+      gate.complete();
+      await a.tasks.wait(hung);
+    });
+
+    test('guard: a task stopped while it waited for a turn holds up nobody else', () async {
+      final b = await _setUp(undo: short);
+      final a = await _setUp(undo: false, vfs: b.vfs);
+      final (gate, reached) = await stuckWrite(b.vfs);
+      final hung = a.start([_write('/a.md', 'stuck')]);
+      await reached.future;
+      final waiting = b.start([_write('/a.md', 'mine')]);
+      await _pause(50);
+      b.tasks.stop(waiting);
+      await b.tasks.wait(waiting);
+      final c = await _setUp(undo: false, vfs: b.vfs);
+      await c.run([_write('/a.md', 'third')]).timeout(late);
+      gate.complete();
+      await a.tasks.wait(hung);
+      await _pause(20);
+      // The stopped task's write is never made.
+      expect(await b.text('/a.md'), 'stuck');
+    });
+
+    test('guard: writes of one file from a stopped run behind an undo are all refused', () async {
+      final b = await _setUp();
+      await b.vfs.write('/a.md', 'old');
+      final one = await b.run([_write('/a.md', 'new')]);
+      final gate = Completer<void>();
+      final reached = Completer<void>();
+      b.vfs.beforeWrite = (content) {
+        if (content != 'old') return Future.value();
+        reached.complete();
+        return gate.future;
+      };
+      final undoing = b.undone(one);
+      await reached.future;
+      final tools = createFileTools(b.vfs);
+      final stop = AbortController();
+      Future<Object?> write(String content) => Future.sync(
+        () => tools['fs_write']!.execute!({
+          'path': '/a.md',
+          'content': content,
+        }, ToolCallOptions(toolCallId: content, abortSignal: stop.signal)),
+      );
+      final writes = [write('one'), write('two')];
+      final refused = [for (final w in writes) expectLater(w, throwsA(isA<AbortError>()))];
+      await _pause(20);
+      stop.abort();
+      // Refused while the undo still holds the file.
+      await Future.wait(refused).timeout(late);
+      gate.complete();
+      expect(_names((await undoing).undone), ['/a.md']);
+      expect(await b.text('/a.md'), 'old');
+    });
+
+    test('guard: an undo whose own write never returns is busy, and not made twice', () async {
+      final t = await _setUp(undo: short);
+      await t.vfs.write('/a.md', 'old');
+      await t.vfs.write('/b.md', 'old b');
+      final one = await t.run([_write('/b.md', 'new b'), _write('/a.md', 'new')]);
+      final gate = Completer<void>();
+      var writes = 0;
+      t.vfs.beforeWrite = (content) {
+        if (content != 'old') return Future.value();
+        writes++;
+        return gate.future;
+      };
+      final report = await t.undone(one).timeout(late);
+      expect(
+        [_names(report.undone), _names(report.busy)],
+        [
+          ['/b.md'],
+          ['/a.md'],
+        ],
+      );
+      expect(_names((await t.undone(one).timeout(late)).busy), ['/a.md']);
+      expect(writes, 1);
+      gate.complete();
+      expect(_names((await t.undone(one).timeout(late)).undone), ['/a.md']);
+      expect(writes, 1);
+      expect(await t.text('/a.md'), 'old');
+    });
+
+    test("guard: an action's undo that does not return is busy, and is not run twice", () async {
+      final app = _Counter();
+      final (_, toolApproval) = _asking();
+      final t = await _setUp(tools: app.settings.tools, toolApproval: toolApproval, undo: short);
+      final one = await t.run([_act('add')]);
+      final gate = app.gate = Completer<void>();
+      expect(_names((await t.undone(one).timeout(late)).busy), ['Add one']);
+      expect(_names((await t.undone(one).timeout(late)).busy), ['Add one']);
+      expect(app.takenBack, 1);
+      gate.complete();
+      expect(_names((await t.undone(one).timeout(late)).undone), ['Add one']);
+      expect(app.takenBack, 1);
+    });
+
+    test('guard: what is behind one that left goes as if it had never waited', () async {
+      final turns = RecordedTurns();
+      final began = <String>[];
+      final gates = <String, Completer<void>>{};
+      Future<void> change(String name, {bool recorded = false, AbortSignal? stop}) =>
+          turns.run('k', recorded, () {
+            began.add(name);
+            return (gates[name] = Completer<void>()).future;
+          }, stop);
+      Future<void> end(String name) async {
+        gates[name]!.complete();
+        await _pause();
+      }
+
+      final stop = AbortController();
+      final first = [change('a'), change('b')];
+      final gone = expectLater(
+        change('gone', recorded: true, stop: stop.signal),
+        throwsA(isA<AbortError>()),
+      );
+      final c = change('c');
+      final failed = expectLater(c, throwsStateError);
+      final later = [change('d', recorded: true), change('e')];
+      await _pause();
+      expect(began, ['a', 'b']);
+      stop.abort();
+      await gone;
+      await _pause();
+      // `c` waited only for the one that left; `d` still waits for `a`, `b` and `c`.
+      expect(began, ['a', 'b', 'c']);
+      await end('b');
+      // One that fails has left too.
+      gates['c']!.completeError(StateError('failed'));
+      await failed;
+      await _pause();
+      expect(began, ['a', 'b', 'c']);
+      await end('a');
+      expect(began, ['a', 'b', 'c', 'd']);
+      await end('d');
+      expect(began, ['a', 'b', 'c', 'd', 'e']);
+      await end('e');
+      await Future.wait([...first, ...later]);
+    });
+
+    /// A host's tool whose change is put back by [way].
+    Future<(_Bench, String)> ownWay(FutureOr<UndoOutcome> Function(AbortSignal) way) async {
+      final t = await _setUp(
+        undo: short,
+        tools: {
+          'host_thing': _undoable((_, options) {
+            toolUndoOf(
+              options,
+            )!.record(UndoableChange(kind: 'other', name: 'card', size: 1, undo: way));
+            return 'done';
+          }),
+        },
+      );
+      return (t, await t.run([('host_thing', const {})]));
+    }
+
+    test('guard: a way back is told when its undo stops waiting for it', () async {
+      final signals = <AbortSignal>[];
+      final answer = Completer<UndoOutcome>();
+      final (t, id) = await ownWay((gaveUp) {
+        signals.add(gaveUp);
+        return answer.future;
+      });
+      expect(_names((await t.undone(id).timeout(late)).busy), ['card']);
+      expect([for (final s in signals) s.aborted], [true]);
+      expect(signals.single.reason, isA<UndoStillBusyError>());
+      answer.complete(UndoOutcome.undone);
+      expect(_names((await t.undone(id)).undone), ['card']);
+      expect(signals, hasLength(1));
+    });
+
+    test('guard: a way back that failed after the undo gave up is started anew', () async {
+      var started = 0;
+      final first = Completer<UndoOutcome>();
+      final (t, id) = await ownWay((_) {
+        started++;
+        return started == 1 ? first.future : UndoOutcome.undone;
+      });
+      expect(_names((await t.undone(id).timeout(late)).busy), ['card']);
+      first.completeError(StateError('no'));
+      await _pause();
+      expect(_names((await t.undone(id)).undone), ['card']);
+      expect(started, 2);
+    });
+
+    test('guard: a setting given up by its undo is not put back later', () async {
+      final app = _App();
+      final release = Completer<void>();
+      final writing = Completer<void>();
+      app.writeTheme = (value) {
+        if (value != 'blue') {
+          app.theme = value;
+          return null;
+        }
+        writing.complete();
+        return release.future;
+      };
+      final settings = _settingsOf(app);
+      final (_, toolApproval) = _asking();
+      final t = await _setUp(tools: settings.tools, toolApproval: toolApproval, undo: short);
+      final one = await t.run([_set('theme', 'dark')]);
+      final two = t.start([_set('theme', 'blue')]);
+      await writing.future;
+      expect(_names((await t.undone(one).timeout(late)).busy), ['Theme']);
+      release.completeError(StateError('the app failed'));
+      await t.tasks.wait(two);
+      await _pause(20);
+      expect(app.theme, 'dark');
+      expect(_names((await t.undone(one)).undone), ['Theme']);
+      expect(app.theme, 'light');
+    });
+
+    test("guard: an action given up behind the card's Undo is not taken back later", () async {
+      final app = _Counter();
+      final (_, toolApproval) = _asking();
+      final t = await _setUp(tools: app.settings.tools, toolApproval: toolApproval, undo: short);
+      final one = await t.run([_act('add')]);
+      final card = app.settings.changeOf('run_app_action', _outputs(t, 'run_app_action').last)!;
+      final gate = app.gate = Completer<void>();
+      final clicked = expectLater(app.settings.undo(card), throwsStateError);
+      await app.reached.future;
+      expect(_names((await t.undone(one).timeout(late)).busy), ['Add one']);
+      gate.completeError(StateError('the app failed'));
+      await clicked;
+      await _pause(20);
+      expect([app.takenBack, app.count], [1, 1]);
+    });
+
     test('guard: a version let go while its undo waited for a turn is named as lost', () async {
       final t = await _setUp(undo: short);
       await t.vfs.write('/a.md', 'old');
       final one = await t.run([_write('/a.md', 'new')]);
       final gate = Completer<void>();
-      unawaited(inFileTurn(t.vfs, '/a.md', true, (_) => gate.future));
+      unawaited(inFileTurn(t.vfs, '/a.md', true, () => gate.future));
       final undoing = t.undone(one);
       await _pause(30);
       t.tasks.forgetUndo(one);
@@ -5559,7 +5828,7 @@ void main() {
         ('docs_write', {'path': '/a.md', 'content': 'v2'}),
       ]);
       final gate = Completer<void>();
-      unawaited(inFileTurn(one, '/a.md', true, (_) => gate.future));
+      unawaited(inFileTurn(one, '/a.md', true, () => gate.future));
       final report = await t.undone(id).timeout(late);
       expect(_names(report.partly), ['/a.md']);
       expect(report.askAgain, isTrue);
@@ -5648,7 +5917,7 @@ void main() {
       final stop = AbortController();
       final host = createFileHost(files, null, null, null, stop.signal);
       final gate = Completer<void>();
-      unawaited(inFileTurn(vfs, '/a.md', true, (_) => gate.future));
+      unawaited(inFileTurn(vfs, '/a.md', true, () => gate.future));
       final writing = host('writeFile', ['/a.md', 'late']);
       final refused = expectLater(writing, throwsA(isA<AbortError>()));
       await _pause();
@@ -5707,7 +5976,7 @@ void main() {
       await t.vfs.write('/a.md', 'old');
       final one = await t.run([_write('/a.md', 'new')]);
       final gate = Completer<void>();
-      unawaited(inFileTurn(t.vfs, '/a.md', true, (_) => gate.future));
+      unawaited(inFileTurn(t.vfs, '/a.md', true, () => gate.future));
       expect(_names((await t.undone(one).timeout(late)).busy), ['/a.md']);
       t.tasks.forgetUndo(one);
       expect(_names((await t.undone(one)).lost), ['/a.md']);
@@ -5884,7 +6153,7 @@ void main() {
       final t = await _setUp(sandbox: const SandboxConfig(worker: _worker));
       await t.vfs.write('/a.md', 'old');
       final gate = Completer<void>();
-      unawaited(inFileTurn(t.vfs, '/a.md', true, (_) => gate.future));
+      unawaited(inFileTurn(t.vfs, '/a.md', true, () => gate.future));
       final id = t.start([
         _runJs([('/a.md', 'theirs')]),
       ]);
@@ -6164,7 +6433,7 @@ void main() {
       final turns = RecordedTurns();
       final began = <int>[];
       final release = Completer<void>();
-      Future<void> change(int n, {bool recorded = false}) => turns.run('k', recorded, (_) async {
+      Future<void> change(int n, {bool recorded = false}) => turns.run('k', recorded, () async {
         began.add(n);
         await release.future;
       });

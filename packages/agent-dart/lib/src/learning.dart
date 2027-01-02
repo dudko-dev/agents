@@ -407,7 +407,7 @@ Future<Learning> createLearning(
       size: before?.content.length ?? 0,
       // A new lesson is forgotten again; another is saved as it was.
       inverse: before == null ? forgetSkillToolName : saveSkillToolName,
-      undo: () => _lessonTurns.run('${_placeOf(store)}\n$name', true, (_) async {
+      undo: (gaveUp) => _lessonTurns.run('${_placeOf(store)}\n$name', true, () async {
         final now = await storedLesson(name);
         final inFiles = folder != null;
         if (!_isLeft(now, left, inFiles)) {
@@ -436,7 +436,7 @@ Future<Learning> createLearning(
           skills.add(before);
         }
         return UndoOutcome.undone;
-      }),
+      }, gaveUp),
     );
   }
 
@@ -449,8 +449,7 @@ Future<Learning> createLearning(
     Skill? after,
     FutureOr<bool> Function() write, [
     AbortSignal? stop,
-  ]) => _lessonTurns.run('${_placeOf(store)}\n$name', undo != null, (waited) async {
-    if (waited) stop?.throwIfAborted();
+  ]) => _lessonTurns.run('${_placeOf(store)}\n$name', undo != null, () async {
     if (undo == null) {
       await write();
       return;
@@ -498,7 +497,7 @@ Future<Learning> createLearning(
       rethrow;
     }
     record.settle(done ? UndoMade.made : UndoMade.notMade);
-  });
+  }, stop);
 
   Future<bool> canUndoLesson(Object? input, UndoRoom room, bool forgetting) async {
     final name = input is Map ? normalizeSkillName('${input['name'] ?? ''}') : null;

@@ -15,6 +15,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import '../abort.dart';
 import '../agent/task_undo_shared.dart'
     show
         RecordedTurns,
@@ -22,9 +23,8 @@ import '../agent/task_undo_shared.dart'
         UndoMade,
         UndoOutcome,
         UndoRecord,
-        UndoableChange,
-        turnWaitBounded,
-        withTurnWait;
+        UndoStillBusyError,
+        UndoableChange;
 import '../json.dart';
 import '../learning.dart' show findSecret;
 import '../tools/approval.dart' show cleanApprovalSummary;
@@ -541,13 +541,7 @@ class HostSettings {
     // It writes over the newest write that had returned: one still on its way is not this one's,
     // nor is one made while this waits. Picked now, taken out by its number.
     final over = _inForce[key]?.reversed.where((w) => !_onItsWay.contains(w)).firstOrNull;
-    // A task's undo comes with the bound of its board.
-    final (how, wrote) = await (turnWaitBounded
-        ? _takeBack(change)
-        : withTurnWait(
-            Duration(milliseconds: const TaskUndoOptions().waitMs),
-            () => _takeBack(change),
-          ));
+    final (how, wrote) = await _takeBack(change);
     // What was written back is no longer in force for a task either; nothing written, nothing is:
     // the one in force may be another task's.
     if (wrote) _drop(key, over);
@@ -555,11 +549,24 @@ class HostSettings {
   }
 
   /// What [undo] does; the second of the answer: the app was asked to change something. An app's
-  /// `undo.run` is not to be run twice at once; the value of a setting may be written twice.
-  Future<(HostUndoResult, bool)> _takeBack(HostChange change) =>
-      _journaled && change.kind == 'action'
-      ? _takingBack.run(_keyOfChange(change), true, (_) => _takeBackNow(change))
-      : _takeBackNow(change);
+  /// `undo.run` is not to be run twice at once; the value of a setting may be written twice. The
+  /// wait for another one of the action ends with [gaveUp] (a task's undo); without it, after the
+  /// default [TaskUndoOptions.waitMs].
+  Future<(HostUndoResult, bool)> _takeBack(HostChange change, [AbortSignal? gaveUp]) {
+    if (!_journaled || change.kind != 'action') return _takeBackNow(change);
+    final key = _keyOfChange(change);
+    if (gaveUp != null) {
+      return _takingBack.run(key, true, () => _takeBackNow(change), gaveUp);
+    }
+    final own = AbortController();
+    final bound = Timer(
+      Duration(milliseconds: const TaskUndoOptions().waitMs),
+      () => own.abort(UndoStillBusyError()),
+    );
+    return _takingBack
+        .run(key, true, () => _takeBackNow(change), own.signal)
+        .whenComplete(bound.cancel);
+  }
 
   Future<(HostUndoResult, bool)> _takeBackNow(HostChange change) async {
     switch (await changeState(change)) {
@@ -630,8 +637,8 @@ final _turns = RecordedTurns();
 
 /// The actions being taken back.
 final _takingBack = RecordedTurns();
-Future<T> _inTurn<T>(String key, Future<T> Function(bool waited) change) =>
-    _journaled ? _turns.run(key, true, change) : change(false);
+Future<T> _inTurn<T>(String key, Future<T> Function() change, [AbortSignal? stop]) =>
+    _journaled ? _turns.run(key, true, change, stop) : change();
 
 /// This write is not in force: it was not made, or it was taken back.
 void _drop(String key, int? number) => _inForce[key]?.remove(number);
@@ -954,7 +961,7 @@ HostSettings createHostSettings(
       name: change.label,
       key: key,
       size: jsonEncode(change.toJson()).length,
-      undo: () => _inTurn(key, (_) async {
+      undo: (gaveUp) => _inTurn(key, () async {
         final held = _heldAt(key);
         final top = held.lastOrNull;
         final latest = top == mine.number;
@@ -968,7 +975,7 @@ HostSettings createHostSettings(
         }
         // Done again since, perhaps with the same value: not this change's to take back.
         if (!latest) return UndoOutcome.changed;
-        final (how, wrote) = await self._takeBack(change);
+        final (how, wrote) = await self._takeBack(change, gaveUp);
         // By its number: the person's own Undo may have taken another out while this waited.
         if (wrote) held.remove(mine.number);
         // Found as before by the time of the write: nothing was put back.
@@ -978,7 +985,7 @@ HostSettings createHostSettings(
           HostUndoResult.changed => UndoOutcome.changed,
           HostUndoResult.unavailable || HostUndoResult.refused => UndoOutcome.unavailable,
         };
-      }),
+      }, gaveUp),
     );
   }
 
@@ -1053,7 +1060,7 @@ HostSettings createHostSettings(
       ),
       key: 'setting:${s.id}=${jsonEncode(value)}',
       back: records && offered ? wayBack(made, mine) : null,
-      apply: (doing) => _inTurn(key, (waited) async {
+      apply: (doing, stop) => _inTurn(key, () async {
         // What the person saw was "from → to": anything else by now is not what they allowed.
         if (!_same(await s._read(), current)) {
           return _unchanged(
@@ -1064,7 +1071,7 @@ HostSettings createHostSettings(
         if (again.value == null || await s._check(value) != null) {
           return _unchanged('that value can no longer be set');
         }
-        final record = doing(waited);
+        final record = doing();
         if (_journaled) _onWay(key, mine);
         try {
           await s._write(value);
@@ -1076,7 +1083,7 @@ HostSettings createHostSettings(
         }
         record?.settle(UndoMade.made);
         return made.toJson();
-      }),
+      }, stop),
     );
   }
 
@@ -1191,13 +1198,13 @@ HostSettings createHostSettings(
           ),
           key: 'action:${action.id}:${jsonEncode(input)}',
           back: records && offered ? wayBack(made(), mine) : null,
-          apply: (doing) async {
+          apply: (doing, _) async {
             final HostActionOutcome outcome;
             final key = _actionKey(action.id, input);
             if (offered && records && await stateNow() == HostUndoState.applied) {
               return _unchanged('the app had done it by the time the user allowed it');
             }
-            final record = doing(false);
+            final record = doing();
             if (_journaled) _onWay(key, mine);
             try {
               outcome = await action.run(input);

@@ -32,21 +32,22 @@ FileToolNames namesFor(FileToolNames made, Object? undo) {
 final _turns = RecordedTurns();
 
 /// Changes of one file, one after the other where one of them is [recorded]. One file is a path in
-/// one workspace: a write that never ends in another holds nothing up. [fn] is told whether it had
-/// to wait.
+/// one workspace: a write that never ends in another holds nothing up. One that [stop] aborts while
+/// it waits is not made.
 Future<T> inFileTurn<T>(
   VirtualFileSystem vfs,
   String path,
   bool recorded,
-  Future<T> Function(bool waited) fn,
-) {
+  Future<T> Function() fn, [
+  AbortSignal? stop,
+]) {
   final String key;
   try {
     key = _keyFor(vfs, normalizePath(path));
   } catch (_) {
-    return fn(false); // the file system refuses the path itself
+    return fn(); // the file system refuses the path itself
   }
-  return _turns.run(key, recorded, fn);
+  return _turns.run(key, recorded, fn, stop);
 }
 
 /// A file system as an undo knows it, settled the first time it is asked: keep one object to one
@@ -222,7 +223,7 @@ class _FileWay {
     return _FileWay(vfs, path, earlier.way.before, left, tools, under, putBack).change();
   }
 
-  Future<UndoOutcome> back() => inFileTurn(vfs, path, true, (_) async {
+  Future<UndoOutcome> back(AbortSignal gaveUp) => inFileTurn(vfs, path, true, () async {
     // A write that outlived its call, and failed after all.
     final failed = left.failed;
     if (failed != null) return failed;
@@ -240,7 +241,7 @@ class _FileWay {
       await vfs.delete(path);
     }
     return UndoOutcome.undone;
-  });
+  }, gaveUp);
 }
 
 class _FileChange extends UndoableChange {

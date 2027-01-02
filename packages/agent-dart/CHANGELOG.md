@@ -21,9 +21,10 @@
   of a `SkillStore` of your own is undoable only where the store says `RemovesOnlyWhatItSaved`. Two
   `VirtualFileSystem` objects are one workspace only where that is certain (the class itself over
   one store object and namespace; `UndoWorkspace` is what is known of one otherwise). An undo waits
-  `waitMs` at most for another change of the same thing and then reports it `busy`
+  `waitMs` at most for another change of the same thing, or for its own way back (which is given a
+  signal, `gaveUp`, and is not started twice), and then reports the thing `busy`
   (`TaskUndoReport.askAgain` where part of it did go back); `HostSettings.undo` throws
-  `UndoStillBusyError` there. With the option off nothing changes: no journal, no tool, the same
+  `UndoStillBusyError` for an action another Undo is still taking back. With the option off nothing changes: no journal, no tool, the same
   prompts.
 
 ## 0.3.6

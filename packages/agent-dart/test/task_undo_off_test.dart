@@ -275,7 +275,7 @@ void main() {
     final consent = consentEveryTimeOf(settings.tools['set_app_setting']!)!;
     Future<Object?> set(String value) async {
       final asked = await consent.prepare({'setting': 'theme', 'value': value}, false);
-      return (asked as ConsentAsk).apply((_) => null);
+      return (asked as ConsentAsk).apply(() => null, null);
     }
 
     final hung = set('blue');
@@ -314,7 +314,7 @@ void main() {
     );
     final consent = consentEveryTimeOf(settings.tools['run_app_action']!)!;
     final asked = await consent.prepare({'action': 'do_it'}, false) as ConsentAsk;
-    final card = settings.changeOf('run_app_action', await asked.apply((_) => null))!;
+    final card = settings.changeOf('run_app_action', await asked.apply(() => null, null))!;
     final both = [settings.undo(card), settings.undo(card)];
     await pumpEventQueue();
     expect(takenBack, 2);

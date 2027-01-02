@@ -406,16 +406,15 @@ ToolExecute _consented(
       var begun = false;
       UndoRecord? record;
       try {
-        final output = await apply((waited) {
-          // Stopped while it waited for its turn, or since the person allowed it: not made.
-          if (journal != null || waited) {
-            (options.abortSignal ?? o.signal)?.throwIfAborted();
-          }
+        final stop = options.abortSignal ?? o.signal;
+        final output = await apply(() {
+          // Stopped since the person allowed it: a task's change is not made.
+          if (journal != null) stop?.throwIfAborted();
           // Recorded before the app changes anything.
           if (back != null) record = kept?.record(back, told);
           begun = true;
           return record;
-        });
+        }, stop);
         settle?.call((output: output));
         final done = output is Map && output['changed'] == true;
         // What the tool did not settle itself.

@@ -4,6 +4,7 @@
 
 import 'dart:async';
 
+import '../abort.dart';
 import '../agent/task_undo_shared.dart' show UndoRecord, UndoableChange;
 import '../json.dart';
 import 'tool.dart';
@@ -111,11 +112,11 @@ class ConsentAsk extends ConsentPrepared {
   /// The identity of this change: a refusal of it is remembered for the run.
   final String key;
 
-  /// Once a person allowed it. Calls `doing` right before it asks the app to change anything, saying
-  /// whether it had to wait for its turn (it throws where the run was stopped: ask for nothing), and
-  /// says with what comes back how that went. Answers with the call's result: `changed: true` when
-  /// the change was made.
-  final FutureOr<Object?> Function(UndoRecord? Function(bool waited) doing) apply;
+  /// Once a person allowed it. Calls `doing` right before it asks the app to change anything (it
+  /// throws where a task was stopped: ask for nothing), and says with what comes back how that
+  /// went. Answers with the call's result: `changed: true` when the change was made. [stop]: the
+  /// call's - once it is aborted, a change still waiting for its turn is not made.
+  final FutureOr<Object?> Function(UndoRecord? Function() doing, AbortSignal? stop) apply;
 
   /// The change with its way back, for a task's undo journal: known before it is made. Null: it
   /// cannot be undone.

@@ -124,9 +124,7 @@ SandboxHostCall createFileHost(
       }
       final asked = approve?.call(write, {'path': path, 'content': content}, false);
       final allowed = await (asked as Future<Object?>?);
-      final info = await inFileTurn(files.vfs, path, undo != null, (waited) async {
-        // Stopped while it waited for its turn: nothing is written.
-        if (waited) signal?.throwIfAborted();
+      final info = await inFileTurn(files.vfs, path, undo != null, () async {
         return changeFile(
           files.vfs,
           path,
@@ -139,7 +137,7 @@ SandboxHostCall createFileHost(
           under: write,
           stop: signal,
         );
-      });
+      }, signal);
       onWrite?.call(info);
       return null;
     case 'readdir':

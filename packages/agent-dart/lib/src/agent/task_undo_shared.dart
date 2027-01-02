@@ -110,8 +110,10 @@ class UndoableChange extends UndoSubject {
   final String? under;
 
   /// Compare what is there now with what this change left, and put the version before back. Only
-  /// when they are the same: anything else is [UndoOutcome.changed].
-  final FutureOr<UndoOutcome> Function() undo;
+  /// when they are the same: anything else is [UndoOutcome.changed]. [gaveUp]: aborted when the
+  /// undo stops waiting for it. One still waiting for another change of the thing to end is then
+  /// not made; one at work goes on, and the next undo asks after it.
+  final FutureOr<UndoOutcome> Function(AbortSignal gaveUp) undo;
 }
 
 /// How a recorded change came out. [unknown]: it may have taken effect - told as that, never
@@ -176,7 +178,8 @@ class TaskUndoOptions {
   /// use of the board.
   final int maxAgeMs;
 
-  /// How long an undo waits for a call that is still going (ms, default 10 000).
+  /// How long an undo waits for what is still going - a call of the task, another change of a
+  /// thing, its own way back - before it says so (ms, default 10 000).
   final int waitMs;
 }
 
@@ -351,7 +354,7 @@ class UndoNotKeptError extends NamedError {
       'Nothing was done: the change was allowed as one that can be undone, and it no longer can be. Call the tool again to have it decided anew.';
 }
 
-/// A change gave up waiting for its turn.
+/// A change gave up waiting for its turn, or an undo for its way back.
 class UndoStillBusyError extends NamedError {
   @override
   String get name => 'UndoStillBusyError';
@@ -359,63 +362,61 @@ class UndoStillBusyError extends NamedError {
   String get message => 'Another change of it has not ended yet: ask again in a moment.';
 }
 
-/// How long a change waits for its turn inside [withTurnWait]; nowhere else: as long as it takes.
-const _turnWait = #dudkoAgentUndoTurnWait;
+/// One change of a thing, in its place among the others of it.
+class _Turn {
+  _Turn(this.recorded);
+  final bool recorded;
 
-/// [body], in which a change waits for its turn at most [wait]: [UndoStillBusyError] after that,
-/// and that change is never made.
-T withTurnWait<T>(Duration wait, T Function() body) =>
-    runZoned(body, zoneValues: {_turnWait: wait});
-
-/// Whether a wait has such a bound already.
-bool get turnWaitBounded => Zone.current[_turnWait] != null;
+  /// Completed when it may go.
+  final may = Completer<void>();
+}
 
 /// Changes of one thing, one after the other where one of them is recorded: a recorded one (a
 /// task's change, or an undo) waits for every change of the thing that began before it, and any
 /// other waits for the recorded ones. Where nothing is recorded - no board with undo - nothing
-/// waits for anything. [change] is told whether it had to wait.
+/// waits for anything.
 class RecordedTurns {
-  final _recorded = <String, Future<void>>{};
-  final _others = <String, Set<Future<void>>>{};
+  final _queues = <String, List<_Turn>>{};
 
-  Future<T> run<T>(String key, bool recorded, Future<T> Function(bool waited) change) {
-    final before = [?_recorded[key], if (recorded) ...?_others[key]];
-    Future<void>? ahead;
-    final Future<T> out;
-    if (before.isEmpty) {
-      out = Future.sync(() => change(false));
-    } else {
-      ahead = Future.wait(before).then((_) {});
-      final wait = Zone.current[_turnWait] as Duration?;
-      final turn = wait == null
-          ? ahead
-          : ahead.timeout(wait, onTimeout: () => throw UndoStillBusyError());
-      out = turn.then((_) => change(true));
-    }
-    // One that gave up keeps its place: those behind it still wait for the ones before it.
-    final done = Future.wait([
-      ?ahead,
-      out.then<void>((_) {}, onError: (Object _) {}),
-    ]).then<void>((_) {});
-    if (recorded) {
-      _recorded[key] = done;
-      unawaited(
-        done.then((_) {
-          if (identical(_recorded[key], done)) _recorded.remove(key);
-        }),
-      );
-    } else {
-      (_others[key] ??= {}).add(done);
-      unawaited(
-        done.then((_) {
-          final others = _others[key];
-          others?.remove(done);
-          if (others != null && others.isEmpty) _others.remove(key);
-        }),
-      );
-    }
-    return out;
+  /// [change] in its turn. One that [stop] aborts while it waits leaves at once with the signal's
+  /// reason: it is never made, and nobody waits behind it.
+  Future<T> run<T>(String key, bool recorded, Future<T> Function() change, [AbortSignal? stop]) {
+    final queue = _queues[key] ??= [];
+    final waits = recorded ? queue.isNotEmpty : queue.any((turn) => turn.recorded);
+    final turn = _Turn(recorded);
+    queue.add(turn);
+    final out = waits
+        ? _turnOrStop(turn.may.future, stop).then((_) => change())
+        : Future.sync(change);
+    return out.whenComplete(() => _leave(key, turn));
   }
+
+  /// [turn] is over. Those that may go now are told: the others up to the first recorded one, and
+  /// that one once it is the first of all.
+  void _leave(String key, _Turn turn) {
+    final queue = _queues[key]!..remove(turn);
+    if (queue.isEmpty) {
+      _queues.remove(key);
+      return;
+    }
+    for (final (i, next) in queue.indexed) {
+      if (next.recorded && i > 0) return;
+      if (!next.may.isCompleted) next.may.complete();
+      if (next.recorded) return;
+    }
+  }
+}
+
+/// Until [turn] comes, unless [stop] aborts first: then its reason is thrown.
+Future<void> _turnOrStop(Future<void> turn, AbortSignal? stop) async {
+  if (stop == null) return turn;
+  final stopped = Completer<void>();
+  final forget = stop.addListener(() {
+    if (!stopped.isCompleted) stopped.complete();
+  });
+  await Future.any([turn, stopped.future]);
+  forget();
+  stop.throwIfAborted();
 }
 
 /// Lost changes named; the others count under the last name.
@@ -465,6 +466,9 @@ class _Change extends _Recorded {
 
   /// The way back, dropped with the saved version.
   UndoableChange? way;
+
+  /// The way back that was started and has not been heard of.
+  ({Future<UndoOutcome> back, AbortController gaveUp})? running;
 
   /// The earlier change this one took the place of, until this one is known to be made.
   _Change? replaced;
@@ -734,6 +738,37 @@ class UndoDesk {
     timer.cancel();
   }
 
+  /// The way back of [change], waited for at most `waitMs`: [UndoStillBusyError] after that. One
+  /// still waiting for its turn is then never made; one at work goes on, and the next undo asks
+  /// after it. None is started a second time while it is at work.
+  Future<UndoOutcome> _putBack(_Change change, UndoableChange way) async {
+    var running = change.running;
+    if (running == null) {
+      final gaveUp = AbortController();
+      final back = Future.sync(() => way.undo(gaveUp.signal));
+      running = change.running = (back: back, gaveUp: gaveUp);
+      // A failed one is started anew by the next undo.
+      unawaited(
+        back.then<void>(
+          (_) {},
+          onError: (Object _) {
+            change.running = null;
+          },
+        ),
+      );
+    }
+    final started = running;
+    final how = await started.back.timeout(
+      Duration(milliseconds: math.min(_waitMs, _maxTimerMs)),
+      onTimeout: () {
+        started.gaveUp.abort(UndoStillBusyError());
+        throw UndoStillBusyError();
+      },
+    );
+    change.running = null;
+    return how;
+  }
+
   Future<TaskUndoReport> _undoAll(
     _Journal j,
     String? Function(String tool) label,
@@ -773,14 +808,11 @@ class UndoDesk {
       UndoOutcome? how;
       try {
         j.putting = change;
-        how = await withTurnWait(
-          Duration(milliseconds: math.min(_waitMs, _maxTimerMs)),
-          () async => await way.undo(),
-        );
+        how = await _putBack(change, way);
         // Not final then: the version stays, and a later undo judges it again.
         if (how == UndoOutcome.already && _changedLater(j, change)) how = UndoOutcome.changed;
       } on UndoStillBusyError {
-        // Another change of it has not ended: neither this step nor an earlier one of the thing.
+        // It, or another change of the thing, has not ended: neither this step nor an earlier one.
         j.putting = null;
         held.add(change.id);
         busy.add(change.item);

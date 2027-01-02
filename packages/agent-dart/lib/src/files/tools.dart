@@ -212,9 +212,7 @@ ToolSet createFileTools(VirtualFileSystem vfs, [FileToolsOptions opts = const Fi
       // Where a change of the file is recorded, no other one runs alongside it.
       final info = await serialised(
         path,
-        () => inFileTurn(vfs, path, undo != null, (waited) async {
-          // Stopped while it waited for its turn: nothing is written.
-          if (waited) options.abortSignal?.throwIfAborted();
+        () => inFileTurn(vfs, path, undo != null, () async {
           var body = content;
           if (a['append'] == true) {
             final before = await vfs.read(path);
@@ -233,7 +231,7 @@ ToolSet createFileTools(VirtualFileSystem vfs, [FileToolsOptions opts = const Fi
             tools: namesFor(made, undo),
             stop: options.abortSignal,
           );
-        }),
+        }, options.abortSignal),
       );
       final run = toolRunContextOf(options);
       run?.emit(
@@ -260,8 +258,7 @@ ToolSet createFileTools(VirtualFileSystem vfs, [FileToolsOptions opts = const Fi
     execute: (input, options) async {
       final path = '${_args(input)['path'] ?? ''}';
       final undo = toolUndoOf(options);
-      final deleted = await inFileTurn(vfs, path, undo != null, (waited) async {
-        if (waited) options.abortSignal?.throwIfAborted();
+      final deleted = await inFileTurn(vfs, path, undo != null, () async {
         return changeFile(
           vfs,
           path,
@@ -271,7 +268,7 @@ ToolSet createFileTools(VirtualFileSystem vfs, [FileToolsOptions opts = const Fi
           tools: namesFor(made, undo),
           stop: options.abortSignal,
         );
-      });
+      }, options.abortSignal);
       final run = toolRunContextOf(options);
       if (deleted) run?.emit(FileDeletedEvent(path: normalizePath(path), step: run.step));
       return {'deleted': deleted};

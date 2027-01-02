@@ -798,7 +798,7 @@ final rename = withUndo(
           kind: 'other',
           name: 'card $id',
           size: before.length,
-          undo: () async {
+          undo: (gaveUp) async {
             // Someone else's work since: leave it.
             if (await cards.titleOf(id) != title) return UndoOutcome.changed;
             await cards.rename(id, before);
@@ -826,6 +826,10 @@ The mark is a promise: a change the tool makes and does not record is taken as n
 you will pass: a thing whose earlier version is not kept takes no later one, and a rule may refuse
 what putting it back takes. Asked about anything else, a call can be announced undoable and then
 refused.
+
+**The way back** is waited for at most `waitMs`, and is not started a second time while it is at
+work. `gaveUp` is aborted when the undo stops waiting: a way back that queues its work makes nothing
+of it after that.
 
 **Say what came of it.** `record` answers with an `UndoRecord`, whose `settle(UndoMade.made |
 notMade | unknown)` takes the first word. A change that was not made is dropped. One that may or may
@@ -882,24 +886,36 @@ one workspace only where that is certain: both `VirtualFileSystem` itself, no cl
 over one store object and namespace. Every other one is a workspace of its own, so no text of one
 lands in another (keep one object to one workspace for its life). Where two of those hold one file
 all the same, each knows only what it wrote: a version the other put back is not taken for the
-task's, and the file is reported as put back in part. Two files of one path that cannot be one - in
-two `MemoryVfsStore`s, or in two namespaces - are each told of on their own. Changes and undos of one
-file run one at a time: one path in one workspace.
+task's, so a change from before that is left and reported as `changed` - or as `partly`, where the
+same task changed the file through both and one step did go back. Two files of one path that cannot
+be one - in two `MemoryVfsStore`s, or in two namespaces - are each told of on their own. Changes and
+undos of one file run one at a time: one path in one workspace.
 
 A lesson has a turn too: while a task keeps versions, `save_skill`, `forget_skill`,
-`forgetSkill` and an undo of one lesson - one name in one store, or in one folder of a
+`forgetSkill` and an undo of one lesson - one name in one store object, or in one folder of a
 `VfsSkillStore` - run one at a time, so an undo writes over none of those unseen: one made meanwhile
 comes after it, or is found and left as `changed`. Nothing else takes this turn. A `store.save` of
 your own, or an edit of `SKILL.md`, that lands while the undo is writing is written over, and the
 lesson is reported as put back. Two programs that share a store have no turn either.
 
-**Nothing waits without end for a turn.** An undo waits `waitMs` for a change of the same file,
-lesson, setting or action that has not ended, then reports that thing `busy`, leaves it as it is and
-goes on with the rest; ask again in a moment (where part of the thing did go back, it is in `partly`
-and `askAgain` is `true`). `HostSettings.undo` does the same for an action already being taken back:
-after the default `waitMs` it throws `UndoStillBusyError`. The bound is on waiting for another
-change, not on the undo's own write: a store or an `undo.run` that never answers that one keeps
-`undo` waiting. A call of a run that is stopped while it waits for its turn changes nothing.
+**One workspace, one store object.** A turn goes by the object: two store objects over one database
+share none, even where they are `==` (as two `PortSkillStore`s over one backend are), so a write
+through the second while an undo writes through the first can be written over and reported as put
+back. Give the agent and your own code the same object.
+
+**No undo waits without end.** An undo waits `waitMs` at a time - for a call of the task that is
+still going, for another change of the same file, lesson, setting or action, for its own way back -
+then reports that thing `busy` and goes on with the rest; ask again in a moment (where part of the
+thing did go back, it is in `partly` and `askAgain` is `true`). A way back still waiting for its turn
+is then not made; one already at work goes on, and the next undo says what came of it without
+starting it again. What has given up holds nobody else up. `HostSettings.undo` waits the default
+`waitMs` for an action already being taken back, then throws `UndoStillBusyError` and runs nothing;
+an app's `undo.run`, once begun, is not timed there.
+
+A write of a run that is behind a task's write, or behind a way back at work, waits as long as that
+takes. A call waiting for its turn when its run is stopped leaves at once and changes nothing. In a
+run that keeps no versions, a write that was only behind another write of the same path by the same
+file tools, with no turn to wait for, is made as without `undo`.
 
 A setting is told by its value and by the agent's own writes of it: one that a later task has set is
 not taken back by an earlier one, even to the same value. An app action is the latest run's: only the
@@ -915,8 +931,8 @@ so it is taken back with the task.
 
 **Limits.** In memory only: once the app is closed nothing can be undone. 8 000 000 characters of
 saved versions a task (the version before each thing's first change), 24 000 000 in all, 200 changes a task, 24 hours; a finished task the board
-drops (`keepFinished`) takes its versions with it. An undo waits `waitMs` (10 seconds) for a call
-that is still going. Saved versions are in no event, log, checkpoint, model request or report.
+drops (`keepFinished`) takes its versions with it. An undo waits `waitMs` (10 seconds) at a
+time for what is still going (below). Saved versions are in no event, log, checkpoint, model request or report.
 `board.undo` asks nobody: ask the person first, and give it the plan you showed
 (`board.undo(id, board.undoable(id))`), so that nothing written after that is taken back unseen. It
 knows no rules either: a host with `deny` rules passes them to both, as `bool denies(String tool)` -
