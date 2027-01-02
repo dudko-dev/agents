@@ -14,8 +14,8 @@
  * the device its entry names (`device`): the small ones on onnxruntime-web's WebAssembly build
  * (CPU, every browser with SIMD), a big one on its WebGPU build (the graphics chip) - offered only
  * where WebGPU gives an adapter, never on WebAssembly instead (too slow to be of use: said in
- * words, `od.gpuOnly`). The WebGPU build's WebAssembly is 25.6 MiB, over the 25 MiB a file
- * Cloudflare serves as a static asset: the app serves it gzipped (`WEBGPU_WASM`, 6.3 MB) and its
+ * words, `od.gpuOnly`). The WebGPU build's WebAssembly is 27.4 MiB, over the 25 MiB a file
+ * Cloudflare serves as a static asset: the app serves it gzipped (`WEBGPU_WASM`, 6.8 MB) and its
  * worker unpacks and checks it - the app loads its runtimes from its own address only, never a CDN.
  */
 
@@ -34,11 +34,12 @@ export const GB = 1_024 * MB
 
 /**
  * The runtime, served by this site (`/app/assets/`) and fetched at the first use: the worker
- * (44,606 bytes, and 26,012 of Kokoro's phonemes, loaded only for it), transformers.js with onnxruntime-web's JavaScript (537,610) and its WebAssembly
- * (14,264,838) - 14.1 MB, what the consent says. The build fails when the files it makes are more
- * than 1 % away from this (`vite.config.ts`), so the consent never says a stale size.
+ * (121,904 bytes, and 25,860 of Kokoro's phonemes, loaded only for it), transformers.js with
+ * onnxruntime-web's JavaScript (597,285) and its WebAssembly (14,848,852) - 14.9 MB, what the
+ * consent says. The build fails when the files it makes are more than 1 % away from this
+ * (`vite.config.ts`), so the consent never says a stale size.
  */
-export const RUNTIME_BYTES = 14_873_066
+export const RUNTIME_BYTES = 15_593_901
 
 /**
  * onnxruntime-web's WebGPU build's WebAssembly (`ort-wasm-simd-threaded.asyncify.wasm` of the
@@ -47,19 +48,19 @@ export const RUNTIME_BYTES = 14_873_066
  * The site serves it gzipped (`vite.config.ts`: one file under 25 MiB).
  */
 export const WEBGPU_WASM = {
-  bytes: 26_861_777,
-  sha256: '49871f5a4409519797e127440868a6d1923339d9185907f301a5b2a1d90af082',
+  bytes: 28_747_738,
+  sha256: 'ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec',
 } as const
 
 /**
  * The WebGPU runtime, a worker of its own (`device-models-gpu.worker.ts`), served by this site and
- * fetched with the first model for the graphics chip: the worker (119,955 bytes, and Kokoro's phonemes, 26,012), transformers.js with
- * onnxruntime-web's WebGPU build (582,396) and that build's WebAssembly gzipped (6,625,019) - 7 MB,
- * what that model's consent
- * says (`od.gpuFirst` while it is the first). The build fails when its files are more than 1 % away
+ * fetched with the first model for the graphics chip: the worker (121,920 bytes, and Kokoro's
+ * phonemes, 25,860), transformers.js with onnxruntime-web's WebGPU build (642,852) and that
+ * build's WebAssembly gzipped (7,131,690) - 7.6 MB, what that model's consent says
+ * (`od.gpuFirst` while it is the first). The build fails when its files are more than 1 % away
  * from this (`vite.config.ts`). Never fetched for a model on the CPU.
  */
-export const WEBGPU_RUNTIME_BYTES = 7_353_005
+export const WEBGPU_RUNTIME_BYTES = 7_922_322
 
 /**
  * Kokoro's phoneme data (misaki-js's `data/`: lexicons, its tagger, the BART fallback - both

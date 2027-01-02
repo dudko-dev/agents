@@ -26,7 +26,7 @@ String get deviceRuntimeNote =>
 
 /// What `web/ort/` holds, in bytes - `tool/ort_worker.mjs` fails when its files are more than 1 %
 /// away from this, so the consent never says a stale size.
-const ortWebRuntimeBytes = 3773891;
+const ortWebRuntimeBytes = 3911037;
 
 /// Where the files are kept, as the consent says it (the app's words).
 String get deviceKeptWhere => tr('fl.od.keptWeb');

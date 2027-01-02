@@ -832,6 +832,9 @@ describe('the runtime’s fetch: nothing but the app’s own files', () => {
       [`https://huggingface.co/${e5.repo}/resolve/main/special_tokens_map.json`, range],
       ['https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm', range],
       [modelFileUrl(e5, cfg), { ...range, method: 'POST' }],
+      // transformers.js 4.4.0's refresh of the file it keys anew: answered, the runtime would
+      // store it under that key and delete the app's entry.
+      [modelFileUrl(e5, cfg), { cache: 'reload' }],
     ] as [string, RequestInit][])
       assert.equal((await gate(url, init)).status, 404, `${url} ${JSON.stringify(init)}`)
     assert.equal(catalogueFileOf('https://huggingface.co/x/y/resolve/main/config.json'), undefined)
@@ -952,23 +955,25 @@ describe('the runtime’s fetch: nothing but the app’s own files', () => {
 
   test('transformers.js is the version these settings were checked on, exactly; its own network calls are the ones gated', () => {
     const app = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
-    assert.equal(app.dependencies['@huggingface/transformers'], '4.3.2')
+    assert.equal(app.dependencies['@huggingface/transformers'], '4.4.0')
     const tfDir = new URL('../node_modules/@huggingface/transformers/', import.meta.url)
     const tf = JSON.parse(readFileSync(new URL('package.json', tfDir), 'utf8'))
-    assert.equal(tf.version, '4.3.2')
+    assert.equal(tf.version, '4.4.0')
     // Its WebAssembly is the app's own copy of the SAME onnxruntime-web it was built against.
     assert.equal(app.dependencies['onnxruntime-web'], tf.dependencies['onnxruntime-web'])
     const web = readFileSync(new URL('dist/transformers.web.js', tfDir), 'utf8')
-    // Every request it makes for a file goes through `env.fetch`, but ONE: the Hugging Face hash
-    // lookup of its cross-origin storage, which the worker turns off - and which, as any call of
-    // the global fetch there, the worker's gate answers 404.
-    const bare = [...web.matchAll(/(?<![.\w])fetch\(/g)].length
-    assert.equal(bare, 1)
-    assert.match(web, /const text = await fetch\(rawUrl\)/)
+    // Every request it makes for a file goes through `env.fetch`: no call of the global `fetch`
+    // is left, and its default `env.fetch` is the global as bound at import - by then the worker's
+    // gate has taken its place. Its cross-origin storage (whose lookups take `env.fetch` too) is
+    // on only by a setting the worker turns off.
+    assert.equal([...web.matchAll(/(?<![.\w])fetch\(/g)].length, 0)
+    assert.match(web, /var DEFAULT_FETCH = .*globalThis\.fetch\.bind\(globalThis\)/)
     assert.match(
       web,
-      /env\.experimental_useCrossOriginStorage && CrossOriginStorage\.isAvailable\(\)/,
+      /settings\.experimental_useCrossOriginStorage && CrossOriginStorage\.isAvailable\(\)/,
     )
+    // The one file it keys anew in the cache (`gate.ts`): another would be asked for again.
+    assert.match(web, /ASSET_CACHE_VERSIONS = .*new Map\(\[\["tokenizer_config\.json", 1\]\]\)/)
     // The CDN default it sets when the app gives none: replaced by the worker before any session.
     assert.match(web, /cdn\.jsdelivr\.net\/npm\/onnxruntime-web@/)
   })
@@ -1018,12 +1023,12 @@ describe('the runtime’s fetch: nothing but the app’s own files', () => {
       new URL('../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm', import.meta.url),
     ).size
     assert.ok(RUNTIME_BYTES > wasm && RUNTIME_BYTES < wasm * 1.1, `${RUNTIME_BYTES} vs ${wasm}`)
-    assert.equal(formatBytes('en', RUNTIME_BYTES), '14.2 MB')
+    assert.equal(formatBytes('en', RUNTIME_BYTES), '14.9 MB')
     const vite = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8')
     assert.match(vite, /if \(Math\.abs\(runtime - RUNTIME_BYTES\) > RUNTIME_BYTES \/ 100\)/)
     // The WebGPU runtime: its worker, transformers.js with the WebGPU build, the gzipped
     // WebAssembly - held by the build the same way.
-    assert.equal(formatBytes('en', WEBGPU_RUNTIME_BYTES), '7 MB')
+    assert.equal(formatBytes('en', WEBGPU_RUNTIME_BYTES), '7.6 MB')
     assert.match(
       vite,
       /if \(Math\.abs\(gpuRuntime - WEBGPU_RUNTIME_BYTES\) > WEBGPU_RUNTIME_BYTES \/ 100\)/,
