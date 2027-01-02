@@ -159,7 +159,20 @@ jobs:
       - run: flutter --version
       - run: flutter pub get
       - name: Build (${{ matrix.build }})
+        if: matrix.platform != 'windows'
         run: ${{ matrix.build }}
+      # On Windows CMake downloads the WebView2 SDK from NuGet while it builds
+      # (desktop_webview_window), and one cut transfer fails the build: two more tries, of this
+      # step only. A try keeps what the ones before it built.
+      - name: Build (${{ matrix.build }}), up to three tries
+        if: matrix.platform == 'windows'
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            ${{ matrix.build }} && exit 0
+            echo "::warning::Try $attempt of 3 failed: ${{ matrix.build }}"
+          done
+          exit 1
 
       # The reading-aloud plugin's own logic (packages/agent-flutter-tts/android), on the JVM; the
       # Gradle wrapper is the one the build above wrote.

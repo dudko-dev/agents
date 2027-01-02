@@ -2,8 +2,8 @@
 // old database and one new store take turns, a process that dies holding the lock gives it up by
 // dying, and the other goes on from the place that was saved.
 //
-// Each process is a `dart run`, which compiles first: most of a minute on a busy machine, and a
-// test starts two.
+// Each process is a `dart run` of a script compiled once for the file (`helpers/compiled.dart`):
+// the first test to need one pays a minute on a busy machine, and a test starts two.
 
 @Timeout(Duration(minutes: 5))
 library;
@@ -15,6 +15,7 @@ import 'dart:io';
 import 'package:dudko_agent_flutter/migration.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers/compiled.dart';
 import 'helpers/migration_fixture.dart';
 import 'helpers/sqlite_backend.dart';
 import 'helpers/tap_backend.dart';
@@ -52,7 +53,9 @@ class Child {
   final _waiting = <(String, Completer<void>)>[];
 
   static Future<Child> start(String script, List<String> args) async {
-    final child = Child._(await Process.start('dart', ['run', script, ...args]));
+    final child = Child._(
+      await Process.start(dartExecutable, [...await compiledRun(script), ...args]),
+    );
     // A test that fails leaves no process behind.
     addTearDown(() => child.process.kill());
     return child;
@@ -73,6 +76,7 @@ class Child {
 }
 
 void main() {
+  tearDownAll(deleteCompiled);
   late Moved m;
   late Directory sqliteDir;
   late String reference;
