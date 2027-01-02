@@ -41,12 +41,16 @@ const thingKey = (vfs: VirtualFileSystem, path: string): string => `${workspaceO
  */
 const inTurn = createTurns()
 
-/** A change of a file in its turn (`createTurns`). `undo`: this one is kept for a task's undo. */
+/**
+ * A change of a file in its turn (`createTurns`). `undo`: this one is kept for a task's undo.
+ * `signal`: the call's - one stopped while it waited writes nothing.
+ */
 export const inFileTurn = <T>(
   vfs: VirtualFileSystem,
   path: string,
   fn: () => Promise<T>,
   undo?: unknown,
+  signal?: AbortSignal,
 ): Promise<T> => {
   let key: string
   try {
@@ -54,7 +58,7 @@ export const inFileTurn = <T>(
   } catch {
     return fn() // the file system refuses the path itself
   }
-  return inTurn(key, fn, !!undo)
+  return inTurn(key, fn, !!undo, signal)
 }
 
 /**
@@ -156,7 +160,7 @@ const wayBack = (
     workspace: workspaceOf(vfs).at,
     size: (before?.content.length ?? 0) + (body?.length ?? 0),
     ...(inverse ? { inverse } : {}),
-    undo: () => inTurn(key, back, true),
+    undo: (gaveUp) => inTurn(key, back, true, gaveUp),
   }
   fileChanges.set(change, { before, body, writtenAt })
   if (joinable) {

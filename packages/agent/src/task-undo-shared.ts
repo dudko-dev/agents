@@ -68,9 +68,11 @@ export interface UndoableChange extends TaskUndoItem {
   workspace?: UndoWorkspace
   /**
    * Compare what is there now with what this change left, and put the version before back. Only when
-   * they are the same: anything else is `'changed'`.
+   * they are the same: anything else is `'changed'`. `signal`: aborted when the undo stops waiting
+   * for it. One still waiting for another change of the thing to end is then not made; one at work
+   * goes on, and the next undo asks after it.
    */
-  undo: () => UndoOutcome | Promise<UndoOutcome>
+  undo: (signal?: AbortSignal) => UndoOutcome | Promise<UndoOutcome>
   /**
    * This change taken together with `earlier`, the task's last one of the same thing, where nothing
    * came between the two: one way back, from before the earlier one to after this one. Undefined:
@@ -144,7 +146,10 @@ export interface TaskUndoOptions {
   maxChanges?: number
   /** How long a saved version is held (ms, default 24 hours). */
   maxAgeMs?: number
-  /** How long an undo waits for a call that is still going (ms, default 10 000). */
+  /**
+   * How long an undo waits for what is still going - a call of the task, a write or an app's undo it
+   * has to wait for, its own way back - before it says so (ms, default 10 000).
+   */
   waitMs?: number
 }
 
@@ -289,7 +294,9 @@ interface Change extends Recorded {
   at: number
   /** What was recorded, for a later change of the thing to go on from. */
   source: UndoableChange
-  undo: (() => UndoOutcome | Promise<UndoOutcome>) | undefined
+  /** The way back that was started and has not been heard of: none is started twice. */
+  running?: { back: Promise<UndoOutcome>; gaveUp: AbortController } | undefined
+  undo: UndoableChange['undo'] | undefined
   /** The earlier change this one took the place of, until this one is known to be made. */
   replaced?: Change | undefined
   /** Its number among the changes of the task, from 1. */
@@ -387,18 +394,65 @@ const among = (things: readonly Thing[], thing: Thing): boolean =>
 const onceTold = <T extends Thing>(things: readonly T[]): T[] =>
   things.reduce<T[]>((taken, thing) => (among(taken, thing) ? taken : [...taken, thing]), [])
 
+const LATE = Symbol('late')
+
+/** What `work` came to, or `LATE` after `ms`: it goes on, and nothing of it is lost. */
+const inTime = <T>(work: Promise<T>, ms: number): Promise<T | typeof LATE> =>
+  new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(LATE), Math.min(ms, MAX_TIMER_MS))
+    work.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (err) => {
+        clearTimeout(timer)
+        reject(err)
+      },
+    )
+  })
+
+/** Until it is this one's turn, or `signal` aborts. */
+const turnOrStop = (before: Promise<void>, signal: AbortSignal): Promise<void> =>
+  new Promise((resolve) => {
+    if (signal.aborted) return resolve()
+    const over = (): void => {
+      signal.removeEventListener('abort', over)
+      resolve()
+    }
+    signal.addEventListener('abort', over, { once: true })
+    void before.then(over)
+  })
+
 /**
  * Changes of one thing (`key`), one after the other - where one of them is kept for a task's undo
  * (`journaled`), the undo's own write included. With none in flight a change starts at once, as
- * without the feature. Things of different keys never wait for each other.
+ * without the feature. Things of different keys never wait for each other. `signal`: a stopped run's,
+ * or an undo's that stopped waiting - a change waiting for another leaves at once when it aborts,
+ * and is not made.
  */
 export const createTurns = () => {
   const queues = new Map<string, { done: Promise<void>; journaled: boolean }>()
   const nothing = (): void => {}
-  return <T>(key: string, fn: () => Promise<T>, journaled: boolean): Promise<T> => {
+  return <T>(
+    key: string,
+    fn: () => Promise<T>,
+    journaled: boolean,
+    signal?: AbortSignal,
+  ): Promise<T> => {
     const prev = queues.get(key)
     const waits = journaled || !!prev?.journaled
-    const next = prev && waits ? prev.done.then(fn) : fn()
+    const next =
+      !prev || !waits
+        ? fn()
+        : !signal
+          ? prev.done.then(fn)
+          : turnOrStop(prev.done, signal).then(() => {
+              if (!signal.aborted) return fn()
+              // One that left holds nobody up whom the one before it would not have.
+              turn.journaled = prev.journaled
+              throw signal.reason
+            })
     const done = next.then(nothing, nothing)
     const turn = {
       done: prev ? Promise.all([prev.done, done]).then(nothing) : done,
@@ -549,15 +603,28 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
 
   /** Until the calls still going have ended, at most `waitMs`. */
   const settled = async (j: Journal): Promise<void> => {
-    if (!j.open.size) return
-    let timer: ReturnType<typeof setTimeout> | undefined
-    await Promise.race([
-      Promise.all([...j.open].map((call) => call.ended)),
-      new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, Math.min(waitMs, MAX_TIMER_MS))
-      }),
-    ])
-    clearTimeout(timer)
+    if (j.open.size) await inTime(Promise.all([...j.open].map((call) => call.ended)), waitMs)
+  }
+
+  /**
+   * The way back of a change, waited for at most `waitMs`. One at work by then goes on, and the next
+   * undo asks after it; one that failed, or was still waiting for its turn, is started anew then.
+   */
+  const putBack = async (change: Change): Promise<UndoOutcome | typeof LATE> => {
+    let running = change.running
+    if (!running) {
+      const gaveUp = new AbortController()
+      const back = (async () => change.undo!(gaveUp.signal))()
+      running = { back, gaveUp }
+      change.running = running
+      back.catch(() => {
+        change.running = undefined
+      })
+    }
+    const came = await inTime(running.back, waitMs)
+    if (came === LATE) running.gaveUp.abort()
+    else change.running = undefined
+    return came
   }
 
   const undoAll = async (
@@ -593,12 +660,13 @@ export const createUndoDesk = (options: TaskUndoOptions = {}): UndoDesk => {
       }
       // Let go of meanwhile, with every other version of its thing: left as it is.
       if (!change.undo) continue
-      let how: UndoOutcome | 'failed'
+      let how: UndoOutcome | 'failed' | 'busy'
       try {
         j.putting = change
-        how = await change.undo()
+        const came = await putBack(change)
+        if (came === LATE) how = 'busy'
         // A way back that does not say what came of it did not put it back.
-        if (!['undone', 'already', 'changed', 'unavailable'].includes(how)) how = 'failed'
+        else how = ['undone', 'already', 'changed', 'unavailable'].includes(came) ? came : 'failed'
         // Not final then: the version stays, and a later undo judges it again.
         if (how === 'already' && changedLater(j, change)) how = 'changed'
       } catch {

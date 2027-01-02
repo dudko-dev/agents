@@ -294,8 +294,12 @@ export const createLearning = async (
           a.origin?.runId === b.origin?.runId))
     )
   }
-  const inTurn = <T>(name: string, fn: () => Promise<T>, journaled: boolean): Promise<T> =>
-    inLessonTurn(`${placeOf(store)}\n${name}`, fn, journaled)
+  const inTurn = <T>(
+    name: string,
+    fn: () => Promise<T>,
+    journaled: boolean,
+    signal?: AbortSignal,
+  ): Promise<T> => inLessonTurn(`${placeOf(store)}\n${name}`, fn, journaled, signal)
   const storedAs = async (name: string): Promise<ISkill | undefined> =>
     (await store.list()).find((s) => s.name === name)
   /** Is this what the task's change left? A store may keep a lesson's files through a save, or not. */
@@ -350,7 +354,7 @@ export const createLearning = async (
       size: content.length + (after && before ? before.content.length : 0),
       // A new lesson is forgotten again; another is saved as it was.
       inverse: before ? SAVE_SKILL_TOOL : FORGET_SKILL_TOOL,
-      undo: () =>
+      undo: (gaveUp) =>
         inTurn(
           name,
           async () => {
@@ -375,6 +379,7 @@ export const createLearning = async (
             return 'undone'
           },
           true,
+          gaveUp,
         ),
     }
   }
@@ -422,6 +427,7 @@ export const createLearning = async (
   const save = async (
     input: ISaveSkillInput,
     undo?: ToolUndo,
+    signal?: AbortSignal,
   ): Promise<{ saved: true; name: string; update: boolean }> => {
     const name = normalizeSkillName(input.name)
     if (!name) {
@@ -498,7 +504,7 @@ export const createLearning = async (
         skills.push(skill)
       }
     }
-    await inTurn(name, write, !!undo)
+    await inTurn(name, write, !!undo, signal)
     ;(run?.emit ?? emit)({
       type: 'skill.learned',
       name,
@@ -510,7 +516,11 @@ export const createLearning = async (
     return { saved: true, name, update: Boolean(existing) }
   }
 
-  const forget = async (rawName: string, undo?: ToolUndo): Promise<boolean> => {
+  const forget = async (
+    rawName: string,
+    undo?: ToolUndo,
+    signal?: AbortSignal,
+  ): Promise<boolean> => {
     const find = (): number =>
       skills.findIndex((s) => s.name === rawName && s.origin?.kind === 'learned')
     const found = find()
@@ -532,7 +542,7 @@ export const createLearning = async (
         skills.splice(at, 1)
       }
     }
-    await inTurn(rawName, remove, !!undo)
+    await inTurn(rawName, remove, !!undo, signal)
     ;(runContext.getStore()?.emit ?? emit)({ type: 'skill.forgotten', name: rawName })
     return true
   }
@@ -563,14 +573,14 @@ export const createLearning = async (
           .optional()
           .describe('Where the solution came from (URLs, doc names), if you looked it up'),
       }),
-      execute: async (input, options) => save(input, toolUndoOf(options)),
+      execute: async (input, options) => save(input, toolUndoOf(options), options.abortSignal),
     }),
     [FORGET_SKILL_TOOL]: tool({
       description:
         'Delete a lesson YOU wrote earlier that turned out wrong or outdated. Skills the operator configured cannot be deleted.',
       inputSchema: z.object({ name: z.string().describe('The name of your own skill') }),
       execute: async ({ name }, options) => {
-        if (!(await forget(name, toolUndoOf(options)))) {
+        if (!(await forget(name, toolUndoOf(options), options.abortSignal))) {
           throw new Error(
             `there is no lesson of yours named "${name}" (yours: ${
               learned()

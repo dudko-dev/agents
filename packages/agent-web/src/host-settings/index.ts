@@ -12,7 +12,12 @@
  * and never from the model's words. Helpers, subagents and WebMCP do not get these tools. See
  * docs/host-settings.md for the threat model.
  */
-import type { UndoMade, UndoOutcome, UndoRecord } from '../agent/task-undo-shared.js'
+import {
+  createTurns,
+  type UndoMade,
+  type UndoOutcome,
+  type UndoRecord,
+} from '../agent/task-undo-shared.js'
 import { jsonSchema } from 'ai'
 import { findSecret } from '../learning.js'
 import { cleanApprovalSummary, markReadOnly } from '../tools/approval.js'
@@ -193,8 +198,9 @@ const heldAt = (key: string): number[] => {
   return held
 }
 const settingKey = (id: string): string => `setting:${id}`
+/** One input, one action: a stored transcript may hand its fields back in another order. */
 const actionKey = (id: string, input: HostActionInput): string =>
-  `action:${id}:${JSON.stringify(input)}`
+  `action:${id}:${JSON.stringify(Object.fromEntries(Object.entries(input).sort(([a], [b]) => (a < b ? -1 : 1))))}`
 const keyOfChange = (c: HostChange): string =>
   c.kind === 'setting' ? settingKey(c.id) : actionKey(c.id, c.input)
 const onWay = (key: string, mine: { write?: number }): void => {
@@ -222,28 +228,12 @@ let journaled = false
  * The actions being taken back. While a task keeps versions, an action is taken back by one at a
  * time: a second Undo of it - the card's or a task's - waits, then reads how things are.
  */
-const takingBack = new Map<string, Promise<unknown>>()
+const takingBack = createTurns()
 
 /** What is done to one of them, one after the other: a slow write never lands over a later one. */
-const turns = new Map<string, Promise<unknown>>()
-const queued = <T>(
-  queues: Map<string, Promise<unknown>>,
-  key: string,
-  fn: () => Promise<T>,
-): Promise<T> => {
-  const next = (queues.get(key) ?? Promise.resolve()).then(fn, fn)
-  const tail = next.then(
-    () => undefined,
-    () => undefined,
-  )
-  queues.set(key, tail)
-  void tail.then(() => {
-    if (queues.get(key) === tail) queues.delete(key)
-  })
-  return next
-}
-const inTurn = <T>(key: string, fn: () => Promise<T>): Promise<T> =>
-  journaled ? queued(turns, key, fn) : fn()
+const turns = createTurns()
+const inTurn = <T>(key: string, fn: () => Promise<T>, signal?: AbortSignal): Promise<T> =>
+  journaled ? turns(key, fn, true, signal) : fn()
 
 const ID = /^[a-z][a-z0-9_.-]{0,63}$/i
 const FIELD = /^[a-z][a-z0-9_]{0,31}$/i
@@ -524,8 +514,8 @@ export const createHostSettings = (
     size: JSON.stringify(change).length,
     ...(offered
       ? {
-          undo: (): Promise<UndoOutcome> =>
-            inTurn(keyOfChange(change), async () => {
+          undo: (gaveUp?: AbortSignal): Promise<UndoOutcome> => {
+            const back = async (): Promise<UndoOutcome> => {
               const held = heldAt(keyOfChange(change))
               const top = held[held.length - 1]
               const latest = top === mine.write
@@ -538,11 +528,13 @@ export const createHostSettings = (
               }
               // Done again since, perhaps with the same value: not this change's to take back.
               if (!latest) return 'changed'
-              const { how, wrote } = await takeBack(change)
+              const { how, wrote } = await takeBack(change, gaveUp)
               if (wrote) held.pop()
               if (how === 'undone' && !wrote) return 'already'
               return how === 'refused' ? 'unavailable' : how
-            }),
+            }
+            return inTurn(keyOfChange(change), back, gaveUp)
+          },
         }
       : {}),
   })
@@ -617,8 +609,8 @@ export const createHostSettings = (
         ...(note ? { note: line(note, 400) } : {}),
       },
       key: `setting:${s.id}=${JSON.stringify(wanted.value)}`,
-      apply: (doing) =>
-        inTurn(settingKey(s.id), async () => {
+      apply: (doing, signal) => {
+        const change = async () => {
           // What the person saw was "from → to": anything else by now is not what they allowed.
           if (!Object.is(await s.read(), current))
             return unchanged(
@@ -639,7 +631,9 @@ export const createHostSettings = (
           }
           record?.settle('made')
           return made
-        }),
+        }
+        return inTurn(settingKey(s.id), change, signal)
+      },
       back: backOf(made, mine, offered),
     }
   }
@@ -822,9 +816,9 @@ export const createHostSettings = (
   /** `wrote`: the app was asked to change something; 'undone' alone may mean it already was. */
   type TakenBack = { how: Awaited<ReturnType<HostSettings['undo']>>; wrote: boolean }
   // An app's `undo.run` is not to be run twice at once; the value of a setting may be written twice.
-  const takeBack = (change: HostChange): Promise<TakenBack> =>
+  const takeBack = (change: HostChange, signal?: AbortSignal): Promise<TakenBack> =>
     journaled && change.kind === 'action'
-      ? queued(takingBack, keyOfChange(change), () => takeBackNow(change))
+      ? takingBack(keyOfChange(change), () => takeBackNow(change), true, signal)
       : takeBackNow(change)
   const takeBackNow = async (change: HostChange): Promise<TakenBack> => {
     const not = (how: Awaited<ReturnType<HostSettings['undo']>>) => ({ how, wrote: false })

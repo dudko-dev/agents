@@ -386,7 +386,15 @@ A change of a file waits its turn only where one that the journal records is in 
 that path of that workspace: with undo off nothing waits that did not before, another workspace never
 waits, and a write that never ends holds up only what is journaled after it on the same file, and
 what follows that. A lesson's changes take turns the same way, so that an undo, which looks and then
-writes, writes over no save in between.
+writes, writes over no save made through `save_skill` or `forget_skill` in between; a host's own
+`store.save` or a direct edit of the file during that write can still be overwritten.
+
+An undo does not wait for such a write longer than `waitMs`: one signal, aborted when it stops
+waiting, takes its way back out of the queue, so that nothing is written after the report said
+`busy`. A way back already at work cannot be cancelled; it is kept, and asked after rather than
+started again. The signal of a stopped run takes its waiting write out the same way. An app action
+is told apart by its input with the fields in one order, so that a transcript which stored them in
+another order cannot run `undo.run` beside the task's undo.
 
 Two file systems can be one workspace under two identities, or look like one and be two: a store per
 project, a view that puts its paths in a folder. Writing one's text into the other loses a file, and

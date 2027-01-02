@@ -28,6 +28,7 @@ import {
 } from '../src/index.ts'
 import { portOf } from '../src/control.ts'
 import {
+  createTurns,
   createUndoAsk,
   createUndoDesk,
   personAllowsUndo,
@@ -98,6 +99,76 @@ test('guard: changes are put back in the reverse order, and a failure does not h
     [['d', 'a'], ['b'], ['c']],
   )
   assert.deepEqual(desk.undoneOf('t'), { undone: 2, left: 2 })
+})
+
+test('guard: a way back that does not return is busy, and is not started a second time', async () => {
+  const desk = createUndoDesk({ waitMs: 30 })
+  const call = desk.open('t').begin('w', true)
+  const done: string[] = []
+  let started = 0
+  let end!: (how: UndoOutcome) => void
+  call.record(change('a', 1, 'undone', done))
+  call.record(change('b', 1, 'undone', done))
+  call.record({
+    kind: 'action',
+    name: 'slow',
+    size: 1,
+    undo: () => {
+      started += 1
+      return new Promise<UndoOutcome>((resolve) => (end = resolve))
+    },
+  })
+  call.end('done')
+  const first = await desk.undo('t', label)
+  assert.deepEqual([names(first.busy), names(first.undone)], [['slow'], ['b', 'a']])
+  assert.match(renderTaskUndo(first), /not put back yet: 1 thing\. Ask again/)
+  const second = await desk.undo('t', label)
+  assert.deepEqual([names(second.busy), started], [['slow'], 1])
+  end('undone')
+  const third = await desk.undo('t', label)
+  assert.deepEqual([names(third.undone), names(third.busy), started], [['slow'], [], 1])
+})
+
+test('guard: a way back that failed late is started anew by the next undo', async () => {
+  const desk = createUndoDesk({ waitMs: 30 })
+  const call = desk.open('t').begin('w', true)
+  let started = 0
+  let fail!: (err: Error) => void
+  call.record({
+    kind: 'action',
+    name: 'slow',
+    size: 1,
+    undo: () => {
+      started += 1
+      if (started > 1) return 'undone'
+      return new Promise<UndoOutcome>((_resolve, reject) => (fail = reject))
+    },
+  })
+  call.end('done')
+  assert.deepEqual(names((await desk.undo('t', label)).busy), ['slow'])
+  fail(new Error('the app is gone'))
+  await new Promise((resolve) => setImmediate(resolve))
+  const again = await desk.undo('t', label)
+  assert.deepEqual([names(again.undone), started], [['slow'], 2])
+})
+
+test('guard: a change that left its turn is never made, and holds nobody up', async () => {
+  const turns = createTurns()
+  const ran: string[] = []
+  const log = (what: string) => async () => void ran.push(what)
+  let release = (): void => {}
+  // A change of a run without undo, which has not ended.
+  void turns('k', () => new Promise<void>((resolve) => (release = resolve)), false)
+  const stop = new AbortController()
+  const late = turns('k', log('late'), true, stop.signal)
+  stop.abort(new Error('no longer waited for'))
+  await assert.rejects(late, /no longer waited for/)
+  // It waits for nothing the one before it would not have made it wait for.
+  await turns('k', log('next'), false)
+  assert.deepEqual(ran, ['next'])
+  release()
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  assert.deepEqual(ran, ['next'])
 })
 
 test('guard: a thing put back only in part is said to be, never called untouched', async () => {
@@ -1246,6 +1317,143 @@ test('guard: a lesson saved while its undo is being written is not written over'
       await board.wait(later.id)
       assert.deepEqual(names((await undoing)?.undone ?? []), ['one'])
       assert.match((await inner.list())[0].content, /v2$/)
+    },
+  )
+})
+
+/** Two tasks of one board: the first saves what `first` says, the one titled SECOND what `then` says. */
+const twoSavers = (
+  store: ISkillStore,
+  first: Call[],
+  then: Call[],
+  fn: (board: ReturnType<typeof createTaskBoard>, id: string) => Promise<void>,
+  waitMs?: number,
+): Promise<void> =>
+  withLlm(
+    (req) => inTurn(userOf(req).includes('SECOND') ? then : first)(req),
+    async ({ llm, open }) => {
+      const agent = await open(config(llm.baseURL, { planning: false, learning: { store } }))
+      const board = createTaskBoard({ agent, undo: waitMs ? { waitMs } : true })
+      const { id } = board.start('Do it', { title: 'Do it' })
+      await board.wait(id)
+      await fn(board, id)
+    },
+  )
+const saving = (name: string, version: string): Call => [
+  'save_skill',
+  { name, description: 'When it fails', instructions: `${LESSON} ${version}` },
+]
+const after = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms, 'waited'))
+
+/** A store whose `save` of `held` text waits at a gate: `entered`, then `release` or `fail`. */
+const gatedStore = () => {
+  const inner = new MemorySkillStore()
+  let held = ''
+  let release = (): void => {}
+  let fail = (): void => {}
+  let enter = (): void => {}
+  const gate = new Promise<void>((resolve, reject) => {
+    release = resolve
+    fail = () => reject(new Error('the disk is full'))
+  })
+  gate.catch(() => {})
+  const entered = new Promise<void>((resolve) => (enter = resolve))
+  const store: ISkillStore = {
+    list: () => inner.list(),
+    save: async (skill) => {
+      if (held && skill.content.includes(held)) {
+        enter()
+        await gate
+      }
+      return inner.save(skill)
+    },
+    remove: (name) => inner.remove(name),
+    removesOnlyWhatItSaved: true,
+  }
+  const text = async (name: string) => (await inner.list()).find((s) => s.name === name)?.content
+  return { store, text, entered, hold: (of: string) => (held = of), release, fail }
+}
+
+test('guard: a lesson still being written is busy, and the rest is put back', async () => {
+  const g = gatedStore()
+  await twoSavers(
+    g.store,
+    [saving('one', 'v1'), saving('two', 'v1')],
+    [saving('one', 'v2')],
+    async (board, id) => {
+      g.hold('v2')
+      const second = board.start('SECOND', { title: 'Second' })
+      await g.entered
+      const report = (await Promise.race([board.undo(id), after(10_000)])) as TaskUndoReport
+      assert.ok(report.busy, 'the undo did not return')
+      assert.deepEqual([names(report.busy), names(report.undone)], [['one'], ['two']])
+      g.fail()
+      await board.wait(second.id)
+      await after(100)
+      // The undo that gave up writes nothing later.
+      assert.match((await g.text('one'))!, /v1/)
+      assert.deepEqual(names((await board.undo(id))!.undone), ['one'])
+      assert.equal(await g.text('one'), undefined)
+    },
+    50,
+  )
+})
+
+test('guard: a save waiting for an undo writes nothing once its task is stopped', async () => {
+  const g = gatedStore()
+  await g.store.save(elsewhere(5))
+  await twoSavers(g.store, [saving('one', 'v1')], [saving('one', 'v2')], async (board, id) => {
+    g.hold('In another tab.')
+    const undoing = board.undo(id)
+    await g.entered
+    const second = board.start('SECOND', { title: 'Second' })
+    await after(200)
+    board.stop(second.id)
+    g.release()
+    assert.deepEqual(names((await undoing)!.undone), ['one'])
+    await board.wait(second.id)
+    await after(100)
+    assert.equal(await g.text('one'), elsewhere(5).content)
+  })
+})
+
+test('guard: a removal waiting for an undo removes nothing once its task is stopped', async () => {
+  const g = gatedStore()
+  await g.store.save(elsewhere(5))
+  const forgetting: Call[] = [['forget_skill', { name: 'one' }]]
+  await twoSavers(g.store, [saving('one', 'v1')], forgetting, async (board, id) => {
+    g.hold('In another tab.')
+    const undoing = board.undo(id)
+    await g.entered
+    const second = board.start('SECOND', { title: 'Second' })
+    await after(200)
+    board.stop(second.id)
+    g.release()
+    assert.deepEqual(names((await undoing)!.undone), ['one'])
+    await board.wait(second.id)
+    await after(100)
+    assert.equal(await g.text('one'), elsewhere(5).content)
+  })
+})
+
+test('guard: an agent without undo waits for no other store’s lesson of that name', async () => {
+  const stuck = gatedStore()
+  stuck.hold('v1')
+  const own = new MemorySkillStore()
+  const saveOne: Call[] = [saving('one', 'v1')]
+  await withLlm(
+    (req) => inTurn(saveOne)(req),
+    async ({ llm, open }) => {
+      const learning = (store: ISkillStore) =>
+        config(llm.baseURL, { planning: false, learning: { store } })
+      const board = createTaskBoard({ agent: await open(learning(stuck.store)), undo: true })
+      void board.start('Do it', { title: 'Do it' })
+      await stuck.entered
+      const plain = await open(learning(own))
+      const ran = await Promise.race([plain.run({ input: 'Do it' }), after(10_000)])
+      assert.notEqual(ran, 'waited')
+      assert.equal((await own.list()).length, 1)
+      stuck.release()
     },
   )
 })

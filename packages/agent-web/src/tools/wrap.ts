@@ -397,7 +397,7 @@ const consented =
         if (back.undo) record = kept?.record({ ...back, undo: back.undo }, told)
         begun = true
         return record
-      })
+      }, abortSignal ?? o.signal)
       settle?.({ output })
       // Without a way back: done, or begun and not known to have finished.
       const done = (output as { changed?: unknown } | null)?.changed === true

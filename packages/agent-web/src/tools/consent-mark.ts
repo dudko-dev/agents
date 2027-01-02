@@ -56,9 +56,10 @@ export type ConsentPrepared =
       /**
        * Once a person allowed it. Calls `doing` right before it asks the app to change anything, and
        * settles what that gives back once it knows how the change came out. Returns the call's
-       * result: `changed: true` when the change was made.
+       * result: `changed: true` when the change was made. `signal`: the call's - once it is
+       * stopped, a change that waited its turn is not made.
        */
-      apply: (doing: () => UndoRecord | undefined) => unknown
+      apply: (doing: () => UndoRecord | undefined, signal?: AbortSignal) => unknown
       /**
        * What changes, known before it is made: what a task's undo journal is told. Without `undo`
        * it cannot be undone.

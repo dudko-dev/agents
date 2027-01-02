@@ -196,6 +196,7 @@ export const createSandbox = (
               ...(agentRun.step ? { step: agentRun.step } : {}),
             }),
           agentRun?.undo,
+          signal,
         )
       : undefined
     return queue(async () => {

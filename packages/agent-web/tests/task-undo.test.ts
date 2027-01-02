@@ -3090,6 +3090,296 @@ test('guard: an action the task’s undo is taking back is not taken back by the
   assert.deepEqual([runs.count, list], [1, ['other']])
 })
 
+// ── waits that end, and a stopped task ──────────────────────────────────────
+
+const after = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms, 'waited'))
+
+/** Holds what `held` picks: `entered`, then `release` (it goes through) or `fail`. */
+const holding = () => {
+  let release = (): void => {}
+  let fail = (): void => {}
+  let enter = (): void => {}
+  const gate = new Promise<void>((resolve, reject) => {
+    release = resolve
+    fail = () => reject(new Error('the disk is full'))
+  })
+  gate.catch(() => {})
+  const entered = new Promise<void>((resolve) => (enter = resolve))
+  let on = false
+  const pass = async (picked: boolean): Promise<void> => {
+    if (!on || !picked) return
+    on = false
+    enter()
+    await gate
+  }
+  return { pass, arm: () => void (on = true), entered, release, fail }
+}
+
+/** A workspace whose write or delete of the content `of` waits. */
+const slowDisk = (vfs: VirtualFileSystem, of: string) => {
+  const held = holding()
+  const write = vfs.write.bind(vfs)
+  vfs.write = async (path, content, options) => {
+    await held.pass(content === of)
+    return write(path, content, options)
+  }
+  return held
+}
+
+const startTask = (t: Awaited<ReturnType<typeof setUp>>, ...did: Call[]) =>
+  t.tasks.start(goalOf(...did), { title: 'Second', onEvent: (e) => t.events.push(e) })
+
+/** Stops the task once its call is waiting, then lets the undo go on. */
+const stopped = async (
+  t: Awaited<ReturnType<typeof setUp>>,
+  id: string,
+  go: () => void,
+): Promise<void> => {
+  await after(200)
+  t.tasks.stop(id)
+  go()
+  await t.tasks.wait(id)
+  await after(100)
+}
+
+test('guard: a file still being written is busy, and the rest is put back', async () => {
+  const t = await setUp({}, { waitMs: 60 })
+  await t.vfs.write('/a.md', 'v0')
+  const id = await t.run(write('/b.md', 'new'), write('/a.md', 'v1'))
+  const held = slowDisk(t.vfs, 'v2')
+  held.arm()
+  const second = startTask(t, write('/a.md', 'v2'))
+  await held.entered
+  const report = (await Promise.race([t.undone(id), after(10_000)])) as TaskUndoReport
+  assert.ok(report.busy, 'the undo did not return')
+  assert.deepEqual([names(report.busy), names(report.undone)], [['/a.md'], ['/b.md']])
+  held.fail()
+  await t.tasks.wait(second.id)
+  await after(100)
+  // The undo that gave up writes nothing later.
+  assert.equal(await t.text('/a.md'), 'v1')
+  assert.deepEqual(names((await t.undone(id)).undone), ['/a.md'])
+  assert.equal(await t.text('/a.md'), 'v0')
+})
+
+test('guard: a lesson still being written is busy, and the rest is put back', async () => {
+  const inner = new MemorySkillStore()
+  const held = holding()
+  const store: SkillStore = {
+    list: () => inner.list(),
+    save: async (skill) => {
+      await held.pass(skill.content.includes('v2'))
+      return inner.save(skill)
+    },
+    remove: (name) => inner.remove(name),
+    removesOnlyWhatItSaved: true,
+  }
+  const t = await setUp({ learning: { store } }, { waitMs: 60 })
+  const id = await t.run(lesson('one', 'v1'), lesson('two', 'v1'))
+  held.arm()
+  const second = startTask(t, lesson('one', 'v2'))
+  await held.entered
+  const report = (await Promise.race([t.undone(id), after(10_000)])) as TaskUndoReport
+  assert.ok(report.busy, 'the undo did not return')
+  assert.deepEqual([names(report.busy), names(report.undone)], [['one'], ['two']])
+  held.fail()
+  await t.tasks.wait(second.id)
+  await after(100)
+  assert.match((await inner.list())[0].content, /v1/)
+})
+
+test('guard: a setting still being written is busy', async () => {
+  const app = { theme: 'light' }
+  const held = holding()
+  const settings = themeSettings(app, async (value) => {
+    await held.pass(value === 'blue')
+    app.theme = value
+  })
+  const t = await setUp(
+    { tools: settings.tools, toolApproval: asking().toolApproval },
+    { waitMs: 60 },
+  )
+  const id = await t.run(setTheme('dark'))
+  held.arm()
+  const second = startTask(t, setTheme('blue'))
+  await held.entered
+  const report = (await Promise.race([t.undone(id), after(10_000)])) as TaskUndoReport
+  assert.ok(report.busy, 'the undo did not return')
+  assert.deepEqual([names(report.busy), report.undone], [['Theme'], []])
+  held.fail()
+  await t.tasks.wait(second.id)
+  await after(100)
+  assert.equal(app.theme, 'dark')
+})
+
+/** One action that can be taken back, with an `undo.run` that waits. */
+const heldTags = (list: string[]) => {
+  const held = holding()
+  const runs = { count: 0 }
+  const settings = createHostSettings({
+    actions: [
+      {
+        id: 'add_tag',
+        label: 'Add a tag',
+        input: { tag: { type: 'string' }, colour: { type: 'string', optional: true } },
+        run: ({ tag }) => {
+          list.push(String(tag))
+          return { status: 'done' as const }
+        },
+        undo: {
+          state: ({ tag }) => (list.includes(String(tag)) ? 'applied' : 'undone'),
+          run: async ({ tag }) => {
+            runs.count += 1
+            await held.pass(true)
+            list.splice(list.lastIndexOf(String(tag)), 1)
+          },
+        },
+      },
+    ],
+  })
+  return { settings, held, runs }
+}
+const withTags = (settings: ReturnType<typeof createHostSettings>, waitMs?: number) =>
+  setUp(
+    { tools: settings.tools, toolApproval: asking().toolApproval },
+    waitMs === undefined ? true : { waitMs },
+  )
+
+test('guard: an action the card is still taking back is busy, and is not run again', async () => {
+  const list: string[] = []
+  const { settings, held, runs } = heldTags(list)
+  const t = await withTags(settings, 60)
+  const id = await t.run(write('/b.md', 'new'), addTag)
+  const card = settings.changeOf('run_app_action', outputs(t, 'run_app_action')[0])!
+  held.arm()
+  const first = settings.undo(card).catch(() => 'failed')
+  await held.entered
+  const report = (await Promise.race([t.undone(id), after(10_000)])) as TaskUndoReport
+  assert.ok(report.busy, 'the undo did not return')
+  assert.deepEqual([names(report.busy), names(report.undone)], [['Add a tag'], ['/b.md']])
+  held.fail()
+  assert.equal(await first, 'failed')
+  await after(100)
+  assert.equal(runs.count, 1)
+})
+
+test('guard: an action’s undo that does not return is busy, and is not run a second time', async () => {
+  const list: string[] = []
+  const { settings, held, runs } = heldTags(list)
+  const t = await withTags(settings, 60)
+  const id = await t.run(addTag)
+  held.arm()
+  const first = (await Promise.race([t.undone(id), after(10_000)])) as TaskUndoReport
+  assert.ok(first.busy, 'the undo did not return')
+  assert.deepEqual(names(first.busy), ['Add a tag'])
+  assert.deepEqual([names((await t.undone(id)).busy), runs.count], [['Add a tag'], 1])
+  held.release()
+  assert.deepEqual([names((await t.undone(id)).undone), runs.count], [['Add a tag'], 1])
+  assert.deepEqual(list, [])
+})
+
+test('guard: an action is the same one with its input’s fields in another order', async () => {
+  const list: string[] = []
+  const { settings, held, runs } = heldTags(list)
+  const t = await withTags(settings)
+  const id = await t.run(['run_app_action', { action: 'add_tag', tag: 'x', colour: 'red' }])
+  const card = settings.changeOf('run_app_action', outputs(t, 'run_app_action')[0])!
+  assert.ok(card.kind === 'action')
+  const stored = { ...card, input: { colour: card.input.colour, tag: card.input.tag } }
+  held.arm()
+  const first = t.undone(id)
+  await held.entered
+  const second = settings.undo(stored)
+  await after(50)
+  held.release()
+  assert.deepEqual(names((await first).undone), ['Add a tag'])
+  await second
+  assert.equal(runs.count, 1)
+})
+
+test('guard: a save and a removal waiting for an undo write nothing once stopped', async () => {
+  for (const then of [lesson('one', 'v2'), ['forget_skill', { name: 'one' }] as Call]) {
+    const inner = new MemorySkillStore()
+    const held = holding()
+    const store: SkillStore = {
+      list: () => inner.list(),
+      save: async (skill) => {
+        await held.pass(skill.content.includes('v0'))
+        return inner.save(skill)
+      },
+      remove: (name) => inner.remove(name),
+      removesOnlyWhatItSaved: true,
+    }
+    const t = await setUp({ learning: { store } })
+    await t.run(lesson('one', 'v0'))
+    const id = await t.run(lesson('one', 'v1'))
+    held.arm()
+    const undoing = t.undone(id)
+    await held.entered
+    await stopped(t, startTask(t, then).id, held.release)
+    assert.deepEqual(names((await undoing).undone), ['one'])
+    assert.match((await inner.list())[0]?.content ?? 'gone', /v0/)
+  }
+})
+
+test('guard: a file write and a removal waiting for an undo are not made once stopped', async () => {
+  const programme = 'fs.writeFile("/a.md", "v2"); 1'
+  for (const then of [
+    write('/a.md', 'v2'),
+    ['fs_delete', { path: '/a.md' }] as Call,
+    ['run_js', { code: programme }] as Call,
+  ]) {
+    const t = await setUp({ sandbox: true, toolApproval: asking().toolApproval })
+    await t.vfs.write('/a.md', 'v0')
+    const id = await t.run(write('/a.md', 'v1'))
+    const held = slowDisk(t.vfs, 'v0')
+    held.arm()
+    const undoing = t.undone(id)
+    await held.entered
+    await stopped(t, startTask(t, then).id, held.release)
+    assert.deepEqual(names((await undoing).undone), ['/a.md'])
+    assert.equal((await t.text('/a.md')) ?? 'gone', 'v0', then[0])
+  }
+})
+
+test('guard: a setting waiting for an undo is not written once stopped', async () => {
+  const app = { theme: 'light' }
+  const held = holding()
+  const settings = themeSettings(app, async (value) => {
+    await held.pass(value === 'light')
+    app.theme = value
+  })
+  const t = await withSettings(settings)
+  const id = await t.run(setTheme('dark'))
+  held.arm()
+  const undoing = t.undone(id)
+  await held.entered
+  // The undo's write fails: the setting stays what the second task was allowed to change.
+  await stopped(t, startTask(t, setTheme('blue')).id, held.fail)
+  assert.deepEqual(names((await undoing).failed), ['Theme'])
+  assert.equal(app.theme, 'dark')
+})
+
+test('guard: an agent without undo waits for no other store’s lesson of that name', async () => {
+  const held = holding()
+  const stuck = new MemorySkillStore()
+  const save = stuck.save.bind(stuck)
+  stuck.save = async (skill) => {
+    await held.pass(true)
+    return save(skill)
+  }
+  const journaled = await setUp({ learning: { store: stuck } })
+  held.arm()
+  startTask(journaled, lesson('one'))
+  await held.entered
+  const own = new MemorySkillStore()
+  const plain = await setUp({ learning: { store: own } })
+  const ran = await Promise.race([plain.agent.run(goalOf(lesson('one'))), after(10_000)])
+  assert.notEqual(ran, 'waited')
+  assert.equal((await own.list()).length, 1)
+  held.release()
+})
+
 // ── what is held ────────────────────────────────────────────────────────────
 
 setFlagsFromString('--expose-gc')

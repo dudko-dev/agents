@@ -1847,8 +1847,10 @@ undoable; a new lesson or a forgotten one only when the store says `removesOnlyW
 its `remove` takes away only what `save` wrote, and `save` brings a removed lesson back whole. A
 store whose `remove` takes a whole folder must not say it. `MemorySkillStore` and `DirSkillStore`
 themselves need no such word. A lesson's changes and its undo take turns - by its name in a
-`DirSkillStore`'s folder, else in the store object - so an undo does not write over a save it did not
-see.
+`DirSkillStore`'s folder, else in the store object - so an undo does not write over a save made
+through `save_skill` or `forget_skill`. Your own `store.save`, or a direct edit of the file, made
+during the undo's write can be overwritten. A `save_skill` or `forget_skill` that had to take turns
+with an undo is not made if its run was stopped meanwhile.
 
 Everything else that may change something - an MCP server's tool, a tool without the mark, a
 subagent tool of your own - is counted as **cannot be undone**, with the tool's name and how many
@@ -1862,8 +1864,10 @@ Saved versions are in
 memory only, limited in size, number and time, and gone with the task or with `forgetUndo`. The
 report names what was put back, what was put back only in part (`partly`), what was changed since
 and left (also what looks as before only because a later task changed it: it is judged again once
-that task is undone), what a call is still changing (`busy`: its tool does not heed the stop; an undo waits
-`waitMs`, 10 seconds, and leaves it), what the rules do not let it put back (`denied`: that change and
+that task is undone), what is still being changed (`busy`: an undo waits at most `waitMs`, 10 seconds,
+at a time - for a call that does not heed the stop, for another write of the thing, for its own way
+back - then goes on with the rest. A way back still waiting its turn is not made later; one at work
+goes on, and the next undo says what came of it without starting it again), what the rules do not let it put back (`denied`: that change and
 the earlier ones of the same thing stay, later ones still go back and the thing is `partly`), what failed
 and what cannot be undone (`renderTaskUndo` says it in words; `askAgain` on the report says that
 something of a `partly` thing was busy). Each thing is in one list: `partly`

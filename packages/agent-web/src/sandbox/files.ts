@@ -105,6 +105,8 @@ export const createFileHost =
     onWrite?: (file: VirtualFileInfo) => void,
     /** Told of every write before it is made (a task's undo journal). */
     undo?: ToolUndo,
+    /** The program's call: once it is stopped, a write that waited its turn is not made. */
+    signal?: AbortSignal,
   ): SandboxHostCall =>
   async (op, args) => {
     switch (op) {
@@ -142,7 +144,7 @@ export const createFileHost =
           changeFile(files.vfs, path, content, told, allowed?.undoable, names, () =>
             files.vfs.write(path, content),
           )
-        const info = await inFileTurn(files.vfs, path, write, told)
+        const info = await inFileTurn(files.vfs, path, write, told, signal)
         onWrite?.(info)
         return undefined
       }

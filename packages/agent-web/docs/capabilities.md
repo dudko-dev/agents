@@ -3062,7 +3062,9 @@ forgotten one is undoable only when the store says `removesOnlyWhatItSaved: true
 takes away only what `save` wrote, and `save` brings a removed lesson back whole. Writing over a
 lesson needs no such word, and `MemorySkillStore` and `VfsSkillStore` need none at all. A lesson's
 changes and its undo take turns - by its name in a `VfsSkillStore`'s folder, else in the store object
-- so an undo does not write over a save it did not see. A host that runs some writes without asking
+- so an undo does not write over a save made through `save_skill` or `forget_skill`. Your own
+`store.save`, or a direct edit of the file, made during the undo's write can be overwritten. A host
+that runs some writes without asking
 because they can be taken back decides by this field. A call that was allowed as undoable and no
 longer can be by the time it runs fails with nothing done. In a task that keeps undo, a setting whose
 earlier value its own rules would refuse now is not said to be undoable, and neither is an app action
@@ -3075,8 +3077,8 @@ run.
 nor, it may be, as the task left it), `changed` (not as the task left it - changed since by the person or another
 task, or the task's write failed: left as it is. Something that looks as before only because a later
 task changed it is `changed` too, and is judged again once that task is undone), `busy` (a call of the task is still changing it,
-because its tool does not heed the stop, or wrote to it after the plan was read: left alone, ask
-again), `denied` (putting a change back takes a tool that the rules refuse: that change stays, and so
+because its tool does not heed the stop, or wrote to it after the plan was read, or the undo waited
+`waitMs` and went on without it: ask again), `denied` (putting a change back takes a tool that the rules refuse: that change stays, and so
 do the earlier ones of the same thing; later ones still go back, and the thing is then `partly`),
 `unavailable`,
 `failed` (another `undo` tries again), `lost` (there is no saved version to go back to: the
@@ -3123,8 +3125,16 @@ task.
 
 **Limits.** In memory only: after a reload nothing can be undone. 8 000 000 characters of saved
 versions a task, 24 000 000 in all, 200 changes a task, 24 hours; a finished task the board drops
-(`keepFinished`) takes its versions with it. An undo waits `waitMs` (10 seconds) for a call that is
-still going. `board.undo` asks nobody: ask the person first, and give it the plan you showed
+(`keepFinished`) takes its versions with it.
+
+**Nothing waits for ever.** An undo waits at most `waitMs` (10 seconds) at a time - for the task's
+calls still going, for another write of a thing, for a card's Undo, for its own way back - then says
+`busy` of that thing and goes on with the rest. A way back that was still waiting its turn is not made
+later; one already at work goes on, and the next undo says what came of it without starting it again.
+A `save_skill`, `forget_skill`, file write, deletion or setting change that had to take turns with an
+undo is not made if its run was stopped meanwhile.
+
+`board.undo` asks nobody: ask the person first, and give it the plan you showed
 (`board.undo(id, board.undoable(id))`), so that nothing written after that is taken back unseen. It
 knows no rules either: a host with `deny` rules passes them to both, as
 `denies = (tool) => boolean` - `board.undoable(id, denies)` lists what they keep in `plan.denied`, and
