@@ -101,9 +101,9 @@ class _PutBack {
   final at = <String, Set<int>>{};
 }
 
-/// One version of a file: the record it is, what it holds and the time it was written ([at]).
-String _versionOf(VirtualFile file, [int? at]) =>
-    '${at ?? file.updatedAt}\n${file.path}\n${file.encoding}\n${_digest(file.content)}';
+/// One version of a file: the record it is, what it holds and the time it was written.
+String _versionOf(VirtualFile file) =>
+    '${file.updatedAt}\n${file.path}\n${file.encoding}\n${_digest(file.content)}';
 
 final _putBack = <String, WeakReference<_PutBack>>{};
 final _letGo = Finalizer<String>((key) {
@@ -144,15 +144,16 @@ Future<VirtualFile?> _readOrNull(VirtualFileSystem vfs, String path) async {
 }
 
 Future<void> _restore(VirtualFileSystem vfs, String path, VirtualFile file, _PutBack memory) async {
-  final wrote = await vfs.write(
-    path,
-    file.content,
-    mimeType: file.mimeType,
-    encoding: file.encoding,
-  );
-  // The time of this very write: read back, another's of the same words could be taken for it.
-  final now = _versionOf(file, wrote.updatedAt);
-  memory.at[now] = {...?memory.at[now], ...?memory.at[_versionOf(file)], file.updatedAt};
+  await vfs.write(path, file.content, mimeType: file.mimeType, encoding: file.encoding);
+  // Read back for its time: the store's is the one kept, and a store may stamp its own.
+  final now = await _readOrNull(vfs, path);
+  // Overtaken already: what was put back is not what is there.
+  if (now == null || now.content != file.content || now.encoding != file.encoding) return;
+  memory.at[_versionOf(now)] = {
+    ...?memory.at[_versionOf(now)],
+    ...?memory.at[_versionOf(file)],
+    file.updatedAt,
+  };
 }
 
 bool _sameFile(VirtualFile a, VirtualFile b) =>
@@ -343,11 +344,7 @@ Future<T> changeFile<T>(
   if (body != null) {
     // A file that holds something else by now was overtaken: what the task wrote is not there.
     final now = await _readOrNull(vfs, path);
-    // The time is the write's own where it says one: read back, another's of the same words could
-    // be taken for it.
-    if (now != null && now.text == body) {
-      left.writtenAt = out is VirtualFileInfo ? out.updatedAt : now.updatedAt;
-    }
+    if (now != null && now.text == body) left.writtenAt = now.updatedAt;
   }
   record.settle(UndoMade.made);
   return out;

@@ -915,8 +915,10 @@ starting it again. What has given up holds nobody else up. `HostSettings.undo` w
 `waitMs` for an action already being taken back, then throws `UndoStillBusyError` and runs nothing;
 an app's `undo.run`, once begun, is not timed there.
 
-An undo, or a task's write, that is still waiting for its turn holds back no file or lesson write of
-a run that keeps no versions: that one goes first, and the undo then finds it and leaves it. (Writes
+An undo and a task's writes of one file or lesson take their turns in the order they ask. One that
+is still waiting for its turn holds back no file or lesson write of a run that keeps no versions:
+that one goes first, and the undo then finds it and leaves it. So writes of one file that never let
+up can keep an undo, or a task's write, of that file waiting (an undo gives up and says `busy`). (Writes
 of one setting are made one at a time, in the order they came.) A write of a run that is behind a
 task's write, or behind a way back at work, waits as long as that takes. A call waiting for its turn when its run is stopped leaves at once and changes nothing. In a
 run that keeps no versions, a write that was only behind another write of the same path by the same
@@ -1230,11 +1232,6 @@ Every feature of the browser core is here, or has an analogue below.
   task left is `changed`, also where it reads as it did before the task (the browser core says
   `already` there). And two file systems are one only where both are `VirtualFileSystem` itself (the
   browser core also takes a subclass that changes none of `read`, `write`, `delete` and `key`).
-- **A write no journal keeps never waits behind an undo that has not started**: a file or lesson
-  write of a run that keeps no versions goes ahead of an undo, or of a task's write, that is still
-  waiting for its turn (the browser core holds it there until that one is done or gives up). So
-  writes of one file that never let up can keep an undo, or a task's write, of that file waiting
-  (an undo gives up and says `busy`).
 - **Undo keeps a digest of what a change left**, not its text, for a file and a lesson: only the
   version before takes room under `maxTaskChars` and `maxChars`.
 - **`plan.thought-delta`** is not emitted: the Node core streams the planner's `thought` from its

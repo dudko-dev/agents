@@ -6780,51 +6780,59 @@ void main() {
       expect((await two.read('/a.md'))?.content, 'the same words');
     });
 
-    test('guard: the same words written while an undo puts the file back are not taken for its '
-        'own', () async {
-      var now = 1000;
-      final vfs = _Vfs(now: () => now);
-      final t = await _setUp(vfs: vfs);
-      await vfs.write('/a.md', 'v0');
-      now += 10;
-      final first = await t.run([_write('/a.md', 'v1')]);
-      now += 10;
-      final second = await t.run([_write('/a.md', 'v2')]);
-      now += 10;
-      int? other;
-      vfs.afterWrite = (path) async {
-        vfs.afterWrite = null;
-        // The same words again, by somebody else, before anything is read back.
-        other = now += 10;
-        await vfs.write(path, 'v1');
-      };
-      expect(_names((await t.undone(second)).undone), ['/a.md']);
-      expect(other, isNotNull);
-      expect(_names((await t.undone(first)).changed), ['/a.md']);
-      expect((await vfs.read('/a.md'))?.updatedAt, other);
-    });
+    for (final putMs in [0, 3]) {
+      final slow = putMs > 0 ? ', slowly' : '';
 
-    test('guard: the same words written right after a task wrote them are not taken for its '
-        'own', () async {
-      var now = 1000;
-      final vfs = _Vfs(now: () => now);
-      final t = await _setUp(vfs: vfs);
-      await vfs.write('/a.md', 'v0');
-      now += 10;
-      await t.run([_write('/a.md', 'v1')]);
-      now += 10;
-      int? other;
-      vfs.afterWrite = (path) async {
-        vfs.afterWrite = null;
-        other = now += 10;
-        await vfs.write(path, 'v2');
-      };
-      final second = await t.run([_write('/a.md', 'v2')]);
-      now += 10;
-      expect(_names((await t.undone(second)).changed), ['/a.md']);
-      expect(await t.text('/a.md'), 'v2');
-      expect((await vfs.read('/a.md'))?.updatedAt, other);
-    });
+      /// A bench over a store that stamps its own time, with `a.md` there already.
+      Future<_Bench> over() async {
+        final vfs = _Vfs(store: _Stamping(putMs));
+        final t = await _setUp(vfs: vfs);
+        await vfs.write('/a.md', 'v0');
+        return t;
+      }
+
+      test('over a store that stamps its own time$slow, what a task wrote is put back', () async {
+        final t = await over();
+        final report = await t.undone(await t.run([_write('/a.md', 'v1')]));
+        expect(
+          [_names(report.undone), _names(report.changed)],
+          [
+            ['/a.md'],
+            <String>[],
+          ],
+        );
+        expect(await t.text('/a.md'), 'v0');
+      });
+
+      test('over a store that stamps its own time$slow, writes one after another are one '
+          'change', () async {
+        final t = await over();
+        final id = await t.run([
+          _write('/a.md', 'v1'),
+          _write('/a.md', '+', {'append': true}),
+        ]);
+        final report = await t.undone(id);
+        expect(
+          [_names(report.undone), _names(report.changed)],
+          [
+            ['/a.md'],
+            <String>[],
+          ],
+        );
+        expect(await t.text('/a.md'), 'v0');
+      });
+
+      test('over a store that stamps its own time$slow, an earlier change goes back after a '
+          'later one', () async {
+        final t = await over();
+        final first = await t.run([_write('/a.md', 'v1')]);
+        final second = await t.run([_write('/a.md', 'v2')]);
+        expect(_names((await t.undone(second)).undone), ['/a.md']);
+        expect(await t.text('/a.md'), 'v1');
+        expect(_names((await t.undone(first)).undone), ['/a.md']);
+        expect(await t.text('/a.md'), 'v0');
+      });
+    }
   });
 
   // A store that hangs, and what an undo, a task and a run without undo do meanwhile. The
@@ -7009,6 +7017,26 @@ void main() {
       expect(await b.text('/a.md'), 'kept');
       expect(_names((await b.undone(queued)).undone), ['/a.md']);
       expect(await b.text('/a.md'), 'hung');
+    });
+
+    test('one set of file tools: a run without undo is not held by a kept write that is only '
+        'waiting', () async {
+      final b = await _setUp(undo: const TaskUndoOptions(waitMs: 2000));
+      await b.vfs.write('/a.md', 'v0');
+      final (gate, reached, written) = slowDisk(b.vfs, 'hung');
+      // Other tools hold the turn of the file.
+      final other = await plain(b.vfs);
+      final first = other.start([_write('/a.md', 'hung')]);
+      await reached.future;
+      // The one set both of these use: the task's write waits for its turn, the other goes.
+      final queued = b.start([_write('/a.md', 'kept')]);
+      await _pause(100);
+      await b.agent.run(_goalOf([_write('/a.md', 'third')])).timeout(const Duration(seconds: 1));
+      expect(written, ['third']);
+      gate.complete();
+      await other.tasks.wait(first);
+      expect((await b.tasks.wait(queued))?.state, TaskState.done);
+      expect(written, ['third', 'hung', 'kept']);
     });
 
     test('a waiter that gives up leaves the queue', () async {
@@ -7301,6 +7329,30 @@ class _Journal implements ToolUndo, UndoRecord {
 
   @override
   void settle(UndoMade how) {}
+}
+
+/// A store that stamps a file with a time of its own, as one over a storage port does: what the
+/// file system answered a write with is not the time that is kept.
+class _Stamping extends MemoryVfsStore {
+  _Stamping(this.putMs);
+  final int putMs;
+  var _at = 0;
+
+  @override
+  Future<void> put(String key, VirtualFile file) async {
+    if (putMs > 0) await Future<void>.delayed(Duration(milliseconds: putMs));
+    await super.put(
+      key,
+      VirtualFile(
+        path: file.path,
+        content: file.content,
+        encoding: file.encoding,
+        mimeType: file.mimeType,
+        size: file.size,
+        updatedAt: _at += 7,
+      ),
+    );
+  }
 }
 
 /// A store that takes a write and never answers, once told to.
